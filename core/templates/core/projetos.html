@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<div class="sectionhead">
+  <p>cada projeto guarda o link da pasta, o responsavel e o quanto ja andou</p>
+  <div class="spacer"></div>
+  <a class="btn tiny" href="{% url 'admin:core_projeto_add' %}">+ Projeto</a>
+</div>
+
+<div class="projects">
+  {% for p in projetos %}
+    <div class="proj">
+      <div style="display:flex;gap:8px;align-items:center">
+        <h3>{{ p.nome }}</h3>
+        <span class="pill {% if p.status == 'andamento' %}accent{% elif p.status == 'concluido' %}ok{% elif p.status == 'pausado' %}warn{% endif %}">{{ p.get_status_display }}</span>
+      </div>
+      {% if p.descricao %}<p>{{ p.descricao }}</p>{% endif %}
+      <div class="bar"><i style="width:{{ p.progresso }}%"></i></div>
+      <div class="foot">
+        <span>{{ p.responsavel|default:"sem responsavel" }} · prazo {{ p.prazo|date:"d/m"|default:"—" }} · {{ p.progresso }}%</span>
+        <div class="spacer"></div>
+        {% if p.pasta %}<a href="{{ p.pasta }}" target="_blank" rel="noopener">abrir pasta</a>{% endif %}
+        <a class="btn tiny ghost" href="{% url 'admin:core_projeto_change' p.pk %}">editar</a>
+      </div>
+    </div>
+  {% empty %}
+    <div class="empty">Nenhum projeto cadastrado ainda.</div>
+  {% endfor %}
+</div>
+
+<section class="panel">
+  <header><h2>Arquivos e pastas</h2><div class="spacer"></div>
+    <a class="btn tiny" href="{% url 'admin:core_arquivo_add' %}">+ Arquivo</a></header>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Arquivo</th><th>Tipo</th><th>Projeto</th><th>Link</th><th></th></tr></thead>
+      <tbody>
+        {% for a in arquivos %}
+          <tr>
+            <td class="rowmain">{{ a.nome }}</td>
+            <td><span class="pill">{{ a.get_tipo_display }}</span></td>
+            <td>{{ a.projeto|default:"—" }}</td>
+            <td>{% if a.url %}<a href="{{ a.url }}" target="_blank" rel="noopener">abrir</a>{% else %}—{% endif %}</td>
+            <td class="acts"><a class="btn tiny ghost" href="{% url 'admin:core_arquivo_change' a.pk %}">editar</a></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5"><div class="empty">Nada cadastrado ainda.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

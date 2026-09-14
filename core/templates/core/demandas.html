@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<form class="filters" method="get">
+  <select name="canal" onchange="this.form.submit()">
+    <option value="">Todos os canais</option>
+    {% for valor, rotulo in canais %}
+      <option value="{{ valor }}" {% if valor == canal_atual %}selected{% endif %}>{{ rotulo }}</option>
+    {% endfor %}
+  </select>
+  <input type="search" name="q" value="{{ busca }}" placeholder="Buscar no titulo…">
+  <button class="btn tiny" type="submit">Filtrar</button>
+  <a class="btn tiny ghost" href="{% url 'core:demandas' %}">Limpar</a>
+  <div class="spacer"></div>
+  <a class="btn tiny" href="{% url 'admin:core_demanda_add' %}">+ Demanda</a>
+</form>
+
+<div class="board">
+  {% for coluna in colunas %}
+    <div class="col">
+      <header><h3>{{ coluna.nome }}</h3><span class="count">{{ coluna.itens|length }}</span></header>
+      <div class="stack">
+        {% for d in coluna.itens %}
+          <div class="card p-{{ d.prioridade }}">
+            <a class="t" href="{% url 'admin:core_demanda_change' d.pk %}" style="text-decoration:none">{{ d.titulo }}</a>
+            <div class="meta">
+              {% if d.canal %}<span class="pill accent">{{ d.get_canal_display }}</span>{% endif %}
+              {% if d.prazo %}<span class="pill {% if d.atrasada %}crit{% endif %}">{{ d.prazo|date:"d/m" }}</span>{% endif %}
+              {% if d.responsavel %}<span class="who">{{ d.responsavel }}</span>{% endif %}
+            </div>
+            <form method="post" action="{% url 'core:mover_demanda' d.pk %}" style="display:flex;gap:6px">
+              {% csrf_token %}
+              <button class="btn tiny ghost" name="direcao" value="tras" type="submit">&larr;</button>
+              <button class="btn tiny ghost" name="direcao" value="frente" type="submit">avancar &rarr;</button>
+            </form>
+          </div>
+        {% empty %}
+          <div class="empty">vazio</div>
+        {% endfor %}
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

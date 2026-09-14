@@ -1,0 +1,23 @@
+<aside class="rail">
+  <div class="brand">
+    <b>Central de Marketing</b>
+    <span>Zen Seguros</span>
+  </div>
+  <nav class="navgroup" aria-label="Operacao">
+    <p>Operacao</p>
+    <a class="navbtn" href="{% url 'core:visao_geral' %}" {% if aba == 'visao' %}aria-current="true"{% endif %}>Visao geral</a>
+    <a class="navbtn" href="{% url 'core:agenda' %}" {% if aba == 'agenda' %}aria-current="true"{% endif %}>Agenda semanal</a>
+    <a class="navbtn" href="{% url 'core:demandas' %}" {% if aba == 'demandas' %}aria-current="true"{% endif %}>Demandas</a>
+  </nav>
+  <nav class="navgroup" aria-label="Conteudo">
+    <p>Conteudo</p>
+    <a class="navbtn" href="{% url 'core:projetos' %}" {% if aba == 'projetos' %}aria-current="true"{% endif %}>Projetos e arquivos</a>
+    <a class="navbtn" href="{% url 'core:novelinhas' %}" {% if aba == 'novelinhas' %}aria-current="true"{% endif %}>Novelinhas</a>
+  </nav>
+  <nav class="navgroup" aria-label="Audiencia">
+    <p>Audiencia</p>
+    <a class="navbtn" href="{% url 'core:canais' %}" {% if aba == 'canais' %}aria-current="true"{% endif %}>Canais e metricas</a>
+    <a class="navbtn" href="{% url 'core:influenciadores' %}" {% if aba == 'influenciadores' %}aria-current="true"{% endif %}>Influenciadores</a>
+    <a class="navbtn" href="{% url 'core:perfis' %}" {% if aba == 'perfis' %}aria-current="true"{% endif %}>Perfis dos diretores</a>
+  </nav>
+</aside>

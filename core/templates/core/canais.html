@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<div class="sectionhead">
+  <p>enquanto as APIs nao entram, cada periodo e lancado a mao — o historico alimenta o grafico</p>
+  <div class="spacer"></div>
+  <a class="btn tiny" href="{% url 'admin:core_metrica_add' %}">+ Lancar metrica</a>
+</div>
+
+<div class="channels">
+  {% for c in cartoes %}
+    <div class="chcard">
+      <div class="top">
+        <h3>{{ c.canal }}</h3>
+        <div class="spacer"></div>
+        {% if c.variacao is not None %}
+          <span class="pill {% if c.variacao >= 0 %}ok{% else %}crit{% endif %}">{{ c.variacao }}% leads</span>
+        {% endif %}
+      </div>
+      <div class="rowsub">{{ c.atual.periodo|date:"m/Y" }}</div>
+      <dl>
+        <dt>Investimento</dt><dd>R$ {{ c.atual.investimento|floatformat:0 }}</dd>
+        <dt>Alcance</dt><dd>{{ c.atual.alcance }}</dd>
+        <dt>Leads</dt><dd>{{ c.atual.leads }}</dd>
+        <dt>Custo por lead</dt><dd>{% if c.atual.custo_por_lead %}R$ {{ c.atual.custo_por_lead|floatformat:0 }}{% else %}—{% endif %}</dd>
+      </dl>
+    </div>
+  {% empty %}
+    <div class="empty">Nenhuma metrica lancada. Comece por “+ Lancar metrica”.</div>
+  {% endfor %}
+</div>
+
+<section class="panel">
+  <header><h2>Evolucao de leads</h2>
+    <div class="spacer"></div>
+    <form method="get">
+      <select name="canal" onchange="this.form.submit()">
+        <option value="">Todos os canais</option>
+        {% for valor, rotulo in canais %}
+          <option value="{{ valor }}" {% if valor == canal_atual %}selected{% endif %}>{{ rotulo }}</option>
+        {% endfor %}
+      </select>
+    </form>
+  </header>
+  <div class="body">
+    {% if serie %}
+      <div style="display:flex;align-items:flex-end;gap:14px;height:200px">
+        {% for ponto in serie %}
+          <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end">
+            <span style="font-size:12px;color:var(--ink-2)">{{ ponto.m.leads }}</span>
+            <div style="width:100%;max-width:56px;background:#fff;border-radius:4px;height:{{ ponto.altura }}%"></div>
+            <span style="font-size:11px;color:var(--faint)">{{ ponto.m.periodo|date:"m/y" }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty">Sem lancamentos para este canal.</div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="panel">
+  <header><h2>Lancamentos por periodo</h2></header>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Canal</th><th>Periodo</th><th class="num">Investimento</th><th class="num">Alcance</th><th class="num">Leads</th><th class="num">Conversas</th><th>Origem</th></tr></thead>
+      <tbody>
+        {% for m in metricas %}
+          <tr>
+            <td class="rowmain">{{ m.get_canal_display }}</td>
+            <td>{{ m.periodo|date:"m/Y" }}</td>
+            <td class="num">R$ {{ m.investimento|floatformat:0 }}</td>
+            <td class="num">{{ m.alcance }}</td>
+            <td class="num">{{ m.leads }}</td>
+            <td class="num">{{ m.conversas }}</td>
+            <td><span class="pill">{{ m.origem }}</span></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7"><div class="empty">Nada lancado ainda.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

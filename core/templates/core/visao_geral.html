@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<div class="kpis">
+  <div class="kpi"><div class="k">Demandas abertas</div><div class="v">{{ total_abertas }}</div><div class="n">em backlog, producao, aprovacao ou agendadas</div></div>
+  <div class="kpi"><div class="k">Aguardando aprovacao</div><div class="v">{{ em_aprovacao }}</div><div class="n">travadas ate alguem aprovar</div></div>
+  <div class="kpi {% if atrasadas %}alert{% endif %}"><div class="k">Prazos vencidos</div><div class="v">{{ atrasadas }}</div><div class="n">{% if atrasadas %}precisam de replanejamento{% else %}nenhum prazo estourado{% endif %}</div></div>
+  <div class="kpi"><div class="k">Publicacoes na semana</div><div class="v">{{ publicacoes_semana }}</div><div class="n">itens de agenda do tipo publicacao</div></div>
+  <div class="kpi"><div class="k">Projetos ativos</div><div class="v">{{ projetos_ativos }}</div><div class="n">em andamento</div></div>
+</div>
+
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
+  <section class="panel">
+    <header><h2>Precisa de atencao</h2><span class="hint">prazo em ate 3 dias ou vencido</span></header>
+    <div class="body">
+      {% for d in atencao %}
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+          <div style="flex:1;min-width:0">
+            <div class="rowmain">{{ d.titulo }}</div>
+            <div class="rowsub">{{ d.get_canal_display|default:"—" }} · {{ d.responsavel|default:"sem responsavel" }} · {{ d.get_etapa_display }}</div>
+          </div>
+          <span class="pill {% if d.atrasada %}crit{% else %}warn{% endif %}"><span class="dot"></span>
+            {% if d.dias_ate_prazo < 0 %}atrasada{% elif d.dias_ate_prazo == 0 %}hoje{% else %}em {{ d.dias_ate_prazo }}d{% endif %}
+          </span>
+        </div>
+      {% empty %}
+        <div class="empty">Nenhuma demanda com prazo curto. Semana tranquila.</div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="panel">
+    <header><h2>Funil de demandas</h2><span class="hint">por etapa</span></header>
+    <div class="body">
+      {% for linha in funil %}
+        <div style="margin-bottom:11px">
+          <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px">
+            <span>{{ linha.etapa }}</span><span style="color:var(--muted)">{{ linha.n }}</span>
+          </div>
+          <div class="bar"><i style="width:{{ linha.largura }}%"></i></div>
+        </div>
+      {% empty %}
+        <div class="empty">Nenhuma demanda cadastrada ainda.</div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
+  <section class="panel">
+    <header><h2>Agenda de hoje</h2></header>
+    <div class="body">
+      {% for item in hoje_agenda %}
+        <div style="display:flex;gap:10px;align-items:baseline;margin-bottom:8px">
+          <span style="color:var(--muted);font-size:12px">{{ item.hora|time:"H:i"|default:"--:--" }}</span>
+          <div>
+            <div class="rowmain">{{ item.titulo }}</div>
+            <div class="rowsub">{{ item.get_tipo_display }} · {{ item.get_canal_display|default:"—" }}</div>
+          </div>
+        </div>
+      {% empty %}
+        <div class="empty">Nada agendado para hoje.</div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="panel">
+    <header><h2>Projetos em andamento</h2></header>
+    <div class="body">
+      {% for p in projetos %}
+        <div style="margin-bottom:12px">
+          <div style="display:flex;justify-content:space-between;gap:10px;margin-bottom:5px">
+            <span class="rowmain">{{ p.nome }}</span><span style="color:var(--muted);font-size:12px">{{ p.progresso }}%</span>
+          </div>
+          <div class="bar"><i style="width:{{ p.progresso }}%"></i></div>
+          <div class="rowsub">{{ p.responsavel|default:"—" }} · prazo {{ p.prazo|date:"d/m"|default:"—" }}</div>
+        </div>
+      {% empty %}
+        <div class="empty">Nenhum projeto em andamento.</div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

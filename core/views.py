@@ -1,0 +1,232 @@
+"""
+Telas da central. Toda view exige login — a central nao tem area publica.
+"""
+
+import datetime as dt
+
+from django.contrib.auth.decorators import login_required
+from django.db.models import Count, Q
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_POST
+
+from .models import (
+    Arquivo,
+    Demanda,
+    Influenciador,
+    ItemAgenda,
+    Metrica,
+    Novelinha,
+    PerfilDiretor,
+    Projeto,
+)
+
+
+def inicio_da_semana(dia=None):
+    """Domingo da semana do dia informado."""
+    dia = dia or timezone.localdate()
+    return dia - dt.timedelta(days=(dia.weekday() + 1) % 7)
+
+
+def funil_por_etapa():
+    """Contagem por etapa, com rotulo legivel e largura ja calculada em %."""
+    contagem = dict(
+        Demanda.objects.values_list("etapa").annotate(n=Count("id")).values_list("etapa", "n")
+    )
+    maximo = max(contagem.values(), default=0) or 1
+    return [
+        {
+            "etapa": etapa.label,
+            "n": contagem.get(etapa.value, 0),
+            "largura": round(contagem.get(etapa.value, 0) / maximo * 100),
+        }
+        for etapa in Demanda.Etapa
+    ]
+
+
+@login_required
+def visao_geral(request):
+    hoje = timezone.localdate()
+    abertas = Demanda.objects.exclude(etapa=Demanda.Etapa.PUBLICADO)
+
+    contexto = {
+        "aba": "visao",
+        "titulo": "Visao geral",
+        "subtitulo": "o que esta aberto, o que vence e o que vai ao ar",
+        "total_abertas": abertas.count(),
+        "em_aprovacao": abertas.filter(etapa=Demanda.Etapa.APROVACAO).count(),
+        "atrasadas": abertas.filter(prazo__lt=hoje).count(),
+        "projetos_ativos": Projeto.objects.filter(status=Projeto.Status.ANDAMENTO).count(),
+        "publicacoes_semana": ItemAgenda.objects.filter(
+            tipo=ItemAgenda.Tipo.PUBLICACAO, data__gte=inicio_da_semana()
+        ).count(),
+        "atencao": abertas.filter(prazo__lte=hoje + dt.timedelta(days=3)).select_related(
+            "responsavel"
+        )[:7],
+        "funil": funil_por_etapa(),
+        "hoje_agenda": ItemAgenda.objects.filter(data=hoje).select_related("responsavel"),
+        "projetos": Projeto.objects.filter(status=Projeto.Status.ANDAMENTO)[:5],
+    }
+    return render(request, "core/visao_geral.html", contexto)
+
+
+@login_required
+def agenda(request):
+    try:
+        deslocamento = int(request.GET.get("semana", 0))
+    except ValueError:
+        deslocamento = 0
+
+    inicio = inicio_da_semana() + dt.timedelta(weeks=deslocamento)
+    fim = inicio + dt.timedelta(days=6)
+    itens = ItemAgenda.objects.filter(data__range=(inicio, fim)).select_related("responsavel")
+
+    dias = []
+    for i in range(7):
+        data = inicio + dt.timedelta(days=i)
+        dias.append({
+            "data": data,
+            "hoje": data == timezone.localdate(),
+            "itens": [x for x in itens if x.data == data],
+        })
+
+    return render(request, "core/agenda.html", {
+        "aba": "agenda",
+        "titulo": "Agenda semanal",
+        "subtitulo": f"semana de {inicio:%d/%m} a {fim:%d/%m}",
+        "dias": dias,
+        "semana_anterior": deslocamento - 1,
+        "semana_proxima": deslocamento + 1,
+    })
+
+
+@login_required
+def demandas(request):
+    consulta = Demanda.objects.select_related("responsavel", "projeto")
+
+    canal = request.GET.get("canal") or ""
+    busca = request.GET.get("q") or ""
+    if canal:
+        consulta = consulta.filter(canal=canal)
+    if busca:
+        consulta = consulta.filter(Q(titulo__icontains=busca) | Q(observacoes__icontains=busca))
+
+    colunas = [
+        {"chave": etapa.value, "nome": etapa.label,
+         "itens": [d for d in consulta if d.etapa == etapa.value]}
+        for etapa in Demanda.Etapa
+    ]
+
+    return render(request, "core/demandas.html", {
+        "aba": "demandas",
+        "titulo": "Demandas",
+        "subtitulo": "quadro de etapas do time de marketing",
+        "colunas": colunas,
+        "canais": Demanda._meta.get_field("canal").choices,
+        "canal_atual": canal,
+        "busca": busca,
+    })
+
+
+@login_required
+@require_POST
+def mover_demanda(request, pk):
+    """Avanca ou volta uma demanda de etapa. Chamado pelos botoes do cartao."""
+    demanda = get_object_or_404(Demanda, pk=pk)
+    etapas = [e.value for e in Demanda.Etapa]
+    atual = etapas.index(demanda.etapa)
+    destino = request.POST.get("para")
+
+    if destino in etapas:
+        demanda.etapa = destino
+    elif request.POST.get("direcao") == "frente" and atual < len(etapas) - 1:
+        demanda.etapa = etapas[atual + 1]
+    elif request.POST.get("direcao") == "tras" and atual > 0:
+        demanda.etapa = etapas[atual - 1]
+
+    demanda.save(update_fields=["etapa", "atualizado_em"])
+
+    # So volta para a pagina anterior se ela for deste mesmo site — evita
+    # que um link de fora use esta view como trampolim de redirecionamento.
+    origem = request.META.get("HTTP_REFERER", "")
+    if origem and url_has_allowed_host_and_scheme(origem, {request.get_host()}, request.is_secure()):
+        return redirect(origem)
+    return redirect("core:demandas")
+
+
+@login_required
+def projetos(request):
+    return render(request, "core/projetos.html", {
+        "aba": "projetos",
+        "titulo": "Projetos e arquivos",
+        "subtitulo": "projetos em andamento e onde ficam os arquivos",
+        "projetos": Projeto.objects.select_related("responsavel"),
+        "arquivos": Arquivo.objects.select_related("projeto"),
+    })
+
+
+@login_required
+def canais(request):
+    metricas = Metrica.objects.all()
+    canal_grafico = request.GET.get("canal") or ""
+
+    resumo = {}
+    for m in metricas:
+        resumo.setdefault(m.canal, []).append(m)
+    cartoes = []
+    for canal, serie in resumo.items():
+        serie.sort(key=lambda x: x.periodo)
+        atual, anterior = serie[-1], (serie[-2] if len(serie) > 1 else None)
+        variacao = None
+        if anterior and anterior.leads:
+            variacao = round((atual.leads - anterior.leads) / anterior.leads * 100)
+        cartoes.append({"canal": atual.get_canal_display(), "atual": atual, "variacao": variacao})
+
+    serie_grafico = [m for m in metricas if not canal_grafico or m.canal == canal_grafico]
+    serie_grafico.sort(key=lambda x: x.periodo)
+    maximo = max((m.leads for m in serie_grafico), default=1) or 1
+
+    return render(request, "core/canais.html", {
+        "aba": "canais",
+        "titulo": "Canais e metricas",
+        "subtitulo": "desempenho por canal e periodo",
+        "cartoes": cartoes,
+        "metricas": metricas,
+        "serie": [{"m": m, "altura": round(m.leads / maximo * 100)} for m in serie_grafico],
+        "canais": Metrica._meta.get_field("canal").choices,
+        "canal_atual": canal_grafico,
+    })
+
+
+@login_required
+def influenciadores(request):
+    return render(request, "core/lista_simples.html", {
+        "aba": "influenciadores",
+        "titulo": "Influenciadores",
+        "subtitulo": "contrato, entregas combinadas e status de cada parceiro",
+        "objetos": Influenciador.objects.all(),
+        "modelo": "influenciador",
+    })
+
+
+@login_required
+def novelinhas(request):
+    return render(request, "core/lista_simples.html", {
+        "aba": "novelinhas",
+        "titulo": "Novelinhas",
+        "subtitulo": "episodios em roteiro, gravacao, edicao e no ar",
+        "objetos": Novelinha.objects.select_related("responsavel"),
+        "modelo": "novelinha",
+    })
+
+
+@login_required
+def perfis(request):
+    return render(request, "core/lista_simples.html", {
+        "aba": "perfis",
+        "titulo": "Perfis dos diretores",
+        "subtitulo": "meta de publicacoes por semana e o que ja saiu",
+        "objetos": PerfilDiretor.objects.all(),
+        "modelo": "perfildiretor",
+    })

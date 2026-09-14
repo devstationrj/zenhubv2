@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<div class="sectionhead">
+  <p>clique em um item para editar no cadastro</p>
+  <div class="spacer"></div>
+  <a class="btn tiny" href="?semana={{ semana_anterior }}">&larr; Semana anterior</a>
+  <a class="btn tiny" href="?semana=0">Esta semana</a>
+  <a class="btn tiny" href="?semana={{ semana_proxima }}">Proxima semana &rarr;</a>
+</div>
+
+<div class="week">
+  {% for dia in dias %}
+    <div class="day {% if dia.hoje %}today{% endif %}">
+      <header>
+        <span class="d">{{ dia.data|date:"d" }}</span>
+        <span class="m">{{ dia.data|date:"D" }} · {{ dia.data|date:"M" }}</span>
+      </header>
+      <div class="stack">
+        {% for item in dia.itens %}
+          <a class="slot" href="{% url 'admin:core_itemagenda_change' item.pk %}">
+            <span class="h">{{ item.hora|time:"H:i"|default:"--:--" }}</span>
+            <span class="t">{{ item.titulo }}</span>
+            <span class="c">{{ item.get_tipo_display }}{% if item.canal %} · {{ item.get_canal_display }}{% endif %}</span>
+          </a>
+        {% endfor %}
+        <a class="add" href="{% url 'admin:core_itemagenda_add' %}?data={{ dia.data|date:'Y-m-d' }}">+ adicionar</a>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

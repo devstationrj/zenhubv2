@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<div class="sectionhead">
+  <p>{{ subtitulo }}</p>
+  <div class="spacer"></div>
+  <a class="btn tiny" href="{% url 'admin:core_'|add:modelo|add:'_add' %}">+ Novo</a>
+</div>
+
+<section class="panel">
+  <div class="tablewrap">
+    <table>
+      <thead>
+        <tr>
+          {% if modelo == 'influenciador' %}
+            <th>Nome</th><th>Rede</th><th class="num">Seguidores</th><th>Status</th><th class="num">Entregas/mes</th><th>Proxima entrega</th><th></th>
+          {% elif modelo == 'novelinha' %}
+            <th class="num">Ep.</th><th>Titulo</th><th>Status</th><th>Canal</th><th>Responsavel</th><th>Publicacao</th><th></th>
+          {% else %}
+            <th>Diretor</th><th>Rede</th><th class="num">Meta/semana</th><th class="num">Publicados</th><th>Aderencia</th><th>Ultimo post</th><th></th>
+          {% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for o in objetos %}
+          <tr>
+            {% if modelo == 'influenciador' %}
+              <td><div class="rowmain">{{ o.nome }}</div><div class="rowsub">{{ o.handle }}</div></td>
+              <td>{{ o.get_rede_display|default:"—" }}</td>
+              <td class="num">{{ o.seguidores }}</td>
+              <td><span class="pill {% if o.status == 'ativo' %}ok{% elif o.status == 'encerrado' %}crit{% elif o.status == 'negociacao' or o.status == 'pausado' %}warn{% endif %}">{{ o.get_status_display }}</span></td>
+              <td class="num">{{ o.entregas_mes }}</td>
+              <td>{{ o.proxima_entrega|date:"d/m"|default:"—" }}</td>
+            {% elif modelo == 'novelinha' %}
+              <td class="num">{{ o.episodio|default:"—" }}</td>
+              <td class="rowmain">{{ o.titulo }}</td>
+              <td><span class="pill {% if o.status == 'publicado' %}ok{% elif o.status == 'aprovacao' %}warn{% endif %}">{{ o.get_status_display }}</span></td>
+              <td>{{ o.get_canal_display|default:"—" }}</td>
+              <td>{{ o.responsavel|default:"—" }}</td>
+              <td>{{ o.publicacao|date:"d/m"|default:"—" }}</td>
+            {% else %}
+              <td><div class="rowmain">{{ o.nome }}</div><div class="rowsub">{{ o.cargo }} {{ o.handle }}</div></td>
+              <td>{{ o.get_rede_display|default:"—" }}</td>
+              <td class="num">{{ o.meta_semanal }}</td>
+              <td class="num">{{ o.posts_semana }}</td>
+              <td>{% if o.aderencia is not None %}<span class="pill {% if o.aderencia >= 100 %}ok{% elif o.aderencia >= 50 %}warn{% else %}crit{% endif %}">{{ o.aderencia }}%</span>{% else %}<span class="pill">sem meta</span>{% endif %}</td>
+              <td>{{ o.ultimo_post|date:"d/m"|default:"—" }}</td>
+            {% endif %}
+            <td class="acts"><a class="btn tiny ghost" href="/admin/core/{{ modelo }}/{{ o.pk }}/change/">editar</a></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7"><div class="empty">Nada cadastrado ainda.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
