@@ -34,19 +34,64 @@ futuro, ainda não implementado.
 - **Destino de produção: VPS na Hetzner, região Ashburn (us-east).** A hospedagem
   atual da empresa é HostGator compartilhada, que só oferece Python 3.6 e Django
   até 3.2 — versões sem suporte de segurança. Por isso a mudança.
-- **Um nível de acesso só** por enquanto: o time de marketing. Sem perfis
-  distintos de permissão.
-- **Kwai e 21 Live não têm API** de criador. Esses números são lançados à mão pelo
-  `/admin`. É por isso que `Metrica` tem o campo `origem`.
+- **Kwai e 21 Live não têm API** de criador. Esses números são lançados à mão.
+  É por isso que `Metrica` tem o campo `origem`.
+
+## Acesso e cadastro — decidido em 14/09/2026
+
+Estas três decisões substituem o "um nível de acesso só" que valia antes.
+
+**Dois grupos de usuário**, criados por data migration, não à mão:
+
+- `Marketing` — lê e edita tudo.
+- `Diretoria` — só lê. Acompanha números e agenda sem risco de apagar algo.
+
+Superusuário conta como Marketing. A regra de "pode editar" mora num único lugar
+(`core/permissoes.py`), exposta aos templates por context processor, para que
+botão de editar e de excluir simplesmente não sejam renderizados para quem não
+pode. Nunca esconda um botão sem também barrar a view: o template é conveniência,
+a view é a segurança.
+
+**Usuários são criados à mão pelo Guilherme** no `/admin`, e ele entrega a senha.
+Sem autocadastro, sem convite por e-mail, sem OAuth. É um time pequeno e fechado;
+quando isso mudar, a decisão se revisita.
+
+**O cadastro do dia a dia acontece no próprio painel**, não no `/admin`. Cada
+modelo ganha `ModelForm` e telas de criar/editar/excluir dentro do painel, com o
+mesmo visual do resto. O `/admin` continua existindo como ferramenta do Guilherme
+(criar usuário, corrigir dado estranho, inspecionar), mas a equipe não precisa
+entrar lá.
+
+Formulário em página própria, não em modal: sem framework de frontend, modal
+exigiria JavaScript que não paga o custo. Para não perder o contexto, cada
+formulário aceita `?next=` e volta para a tela de origem depois de salvar.
+
+**Um formulário só para todo mundo.** `core/templates/core/formulario.html`
+serve qualquer `ModelForm`: a view manda `form`, `titulo`, `subtitulo` e,
+na edição, `objeto` + `url_excluir`. Os campos se organizam sozinhos; campo
+de texto longo ocupa a linha inteira. `confirmar_exclusao.html` faz o mesmo
+para excluir. Modelo novo = um `ModelForm` em `core/forms.py` e três views
+curtas — nenhum template novo.
+
+Em `core/forms.py`, nunca `fields = "__all__"`: campo de integração
+(`trello_card_id`, `mlabs_post_id`) é coisa de sistema e não deve aparecer
+sozinho para quem cadastra. A lista de campos é escrita à mão.
+
+**A demanda tem arte** (`Demanda.imagem`, `ImageField`, exige Pillow). Clicar
+no cartão do quadro abre `core:demanda_detalhe`, que mostra a arte grande, o
+briefing e a ficha ao lado. Abrir é leitura — a Diretoria também vê. Os
+uploads vão para `media/`, que **não** vai para o git, é servida pelo nginx em
+produção e precisa de backup próprio: não dá para recriar a partir do código.
 
 ## Estrutura
 
 ```
 config/          settings, urls, wsgi
-core/            o painel: models, admin, views, templates
+core/            o painel: models, forms, permissoes, views, templates
 integracoes/     APIs externas + o comando de coleta diária
 static/css/      painel.css — o visual inteiro
-templates/       base.html
+templates/       base.html, registration/login.html
+media/           artes enviadas pelo time (fora do git)
 ```
 
 Comandos próprios:
@@ -64,10 +109,26 @@ Comandos próprios:
   quem cadastra.
 - **Nenhum segredo no código.** Chave, token e senha vêm do `.env` via
   `django-environ`. O `.env` não vai para o git.
-- **O CSS é um arquivo só** (`static/css/painel.css`), linguagem visual escura
-  inspirada no site da OpenAI: fundo preto, tipografia Inter com tracking negativo,
-  botões em pílula, superfícies planas sem sombra. Cor só para estado
-  (ok/atenção/crítico) e para o indicador de "ao vivo".
+- **Visual: preto espacial, Open Sans, botões em pílula, superfícies planas sem
+  sombra.** `static/css/painel.css` é o arquivo do painel; `static/css/admin-zen.css`
+  tema o admin apenas redefinindo as variáveis CSS do Django — nunca reescreva o
+  CSS do admin, que muda a cada versão. Cor só para estado (ok / atenção / crítico),
+  para o "ao vivo" e para o azul de estrela (`--estrela`), que é brilho e foco,
+  nunca texto corrido.
+- **O céu de estrelas** (`static/js/estrelas.js`, canvas) tem duas intensidades,
+  escolhidas pelo atributo `data-ceu` no `<body>`: `forte` no login, `discreto`
+  no painel e no admin. Respeita `prefers-reduced-motion`, pausa com a aba em
+  segundo plano e pode ser desligado pelo botão do topo, com a escolha guardada
+  por pessoa. As superfícies continuam opacas: estrela aparece na margem e no
+  vão, nunca por baixo de texto pequeno — legibilidade ganha de efeito.
+- **O login é a frase, não o formulário.** "Aqui é onde as suas ideias / se
+  tornam realidade" vem grande e solta sobre o céu; a caixa de entrar fica
+  abaixo, pequena. Sem planeta e sem linha de horizonte.
+- **A frase usa Big Shoulders Display 800, toda branca** (decidido em 15/09/2026,
+  comparando treze famílias). Condensada e alta: o impacto vem do empuxo
+  vertical. A profundidade vem da camada borrada atrás do texto, não de sombra.
+  O login carrega duas famílias e esse é o teto — cada uma a mais é peso baixado
+  em toda visita.
 - **Sem framework de frontend.** Templates do Django e CSS. Se precisar de
   interatividade, prefira uma solução pequena a trazer React para cá.
 

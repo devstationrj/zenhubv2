@@ -8,3 +8,6 @@ staticfiles/
 media/
 .ruff_cache/
 .DS_Store
+
+# Configuracao local do Claude Code — e da maquina, nao do projeto
+.claude/

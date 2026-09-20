@@ -3,7 +3,7 @@
 <div class="sectionhead">
   <p>cada projeto guarda o link da pasta, o responsavel e o quanto ja andou</p>
   <div class="spacer"></div>
-  <a class="btn tiny" href="{% url 'admin:core_projeto_add' %}">+ Projeto</a>
+  {% if pode_editar %}<a class="btn tiny" href="{% url 'core:criar_cadastro' 'projeto' %}">+ Projeto</a>{% endif %}
 </div>
 
 <div class="projects">
@@ -19,7 +19,7 @@
         <span>{{ p.responsavel|default:"sem responsavel" }} · prazo {{ p.prazo|date:"d/m"|default:"—" }} · {{ p.progresso }}%</span>
         <div class="spacer"></div>
         {% if p.pasta %}<a href="{{ p.pasta }}" target="_blank" rel="noopener">abrir pasta</a>{% endif %}
-        <a class="btn tiny ghost" href="{% url 'admin:core_projeto_change' p.pk %}">editar</a>
+        {% if pode_editar %}<a class="btn tiny ghost" href="{% url 'core:editar_cadastro' 'projeto' p.pk %}">editar</a>{% endif %}
       </div>
     </div>
   {% empty %}
@@ -29,7 +29,7 @@
 
 <section class="panel">
   <header><h2>Arquivos e pastas</h2><div class="spacer"></div>
-    <a class="btn tiny" href="{% url 'admin:core_arquivo_add' %}">+ Arquivo</a></header>
+    {% if pode_editar %}<a class="btn tiny" href="{% url 'core:criar_cadastro' 'arquivo' %}">+ Arquivo</a>{% endif %}</header>
   <div class="tablewrap">
     <table>
       <thead><tr><th>Arquivo</th><th>Tipo</th><th>Projeto</th><th>Link</th><th></th></tr></thead>
@@ -40,7 +40,7 @@
             <td><span class="pill">{{ a.get_tipo_display }}</span></td>
             <td>{{ a.projeto|default:"—" }}</td>
             <td>{% if a.url %}<a href="{{ a.url }}" target="_blank" rel="noopener">abrir</a>{% else %}—{% endif %}</td>
-            <td class="acts"><a class="btn tiny ghost" href="{% url 'admin:core_arquivo_change' a.pk %}">editar</a></td>
+            <td class="acts">{% if pode_editar %}<a class="btn tiny ghost" href="{% url 'core:editar_cadastro' 'arquivo' a.pk %}">editar</a>{% endif %}</td>
           </tr>
         {% empty %}
           <tr><td colspan="5"><div class="empty">Nada cadastrado ainda.</div></td></tr>

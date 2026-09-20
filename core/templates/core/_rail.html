@@ -20,4 +20,9 @@
     <a class="navbtn" href="{% url 'core:influenciadores' %}" {% if aba == 'influenciadores' %}aria-current="true"{% endif %}>Influenciadores</a>
     <a class="navbtn" href="{% url 'core:perfis' %}" {% if aba == 'perfis' %}aria-current="true"{% endif %}>Perfis dos diretores</a>
   </nav>
+  <nav class="navgroup" aria-label="Sistema">
+    <p>Sistema</p>
+    <a class="navbtn" href="{% url 'core:equipe' %}" {% if aba == 'equipe' %}aria-current="true"{% endif %}>Equipe</a>
+    <a class="navbtn" href="{% url 'core:conexoes' %}" {% if aba == 'conexoes' %}aria-current="true"{% endif %}>Conexoes</a>
+  </nav>
 </aside>

@@ -6,10 +6,13 @@
   <title>{{ titulo }} — Central de Marketing</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;450;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap">
   <link rel="stylesheet" href="{% static 'css/painel.css' %}">
 </head>
-<body>
+{# data-ceu="discreto": aqui o céu é pano de fundo, não protagonista #}
+<body data-ceu="discreto">
+<canvas id="ceu" aria-hidden="true"></canvas>
+
 <div class="app">
   {% include "core/_rail.html" %}
   <main>
@@ -19,13 +22,24 @@
         <div class="sub">{{ subtitulo }}</div>
       </div>
       <div class="spacer"></div>
-      <a class="btn" href="{% url 'admin:index' %}">Administracao</a>
-      <a class="btn primary" href="{% url 'admin:core_demanda_add' %}">Nova demanda</a>
+      {% if not pode_editar %}
+        {# Sem isso, quem só lê acha que o painel quebrou. #}
+        <span class="pill" title="Sua conta acompanha, mas não altera">Somente leitura</span>
+      {% endif %}
+      <button class="ceu-toggle" type="button" data-ceu-toggle>Desligar o céu</button>
+      {% if user.is_staff %}
+        <a class="btn" href="{% url 'admin:index' %}">Administracao</a>
+      {% endif %}
+      {% if pode_editar %}
+        <a class="btn primary" href="{% url 'core:criar_demanda' %}?next={{ request.get_full_path|urlencode }}">Nova demanda</a>
+      {% endif %}
     </header>
     <div class="content">
       {% block conteudo %}{% endblock %}
     </div>
   </main>
 </div>
+
+<script src="{% static 'js/estrelas.js' %}" defer></script>
 </body>
 </html>

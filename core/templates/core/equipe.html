@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+
+{% comment %}
+  Equipe — a lista de quem pode ser responsavel por uma demanda.
+
+  Espera: ativas, inativas (cada pessoa ja vem com n_demandas e n_agenda).
+{% endcomment %}
+
+{% block conteudo %}
+
+<div class="sectionhead">
+  <p>responsavel e sempre uma <b>pessoa</b> — o setor dela vai no campo area</p>
+  <div class="spacer"></div>
+  {% if pode_editar %}
+    <a class="btn tiny" href="{% url 'core:criar_cadastro' 'responsavel' %}">+ Pessoa</a>
+  {% endif %}
+</div>
+
+<section class="panel">
+  <div class="tablewrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Pessoa</th><th>Area</th>
+          <th class="num">Demandas</th><th class="num">Na agenda</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in ativas %}
+          <tr>
+            <td class="rowmain">{{ p.nome }}</td>
+            <td>{{ p.area|default:"—" }}</td>
+            <td class="num">{{ p.n_demandas }}</td>
+            <td class="num">{{ p.n_agenda }}</td>
+            <td class="acts">
+              {% if pode_editar %}
+                <a class="btn tiny ghost" href="{% url 'core:editar_cadastro' 'responsavel' p.pk %}">editar</a>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="5">
+              <div class="empty">
+                Ninguem cadastrado. Enquanto a lista estiver vazia, toda demanda
+                fica “sem responsavel”.
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% if inativas %}
+  <section class="panel">
+    <header><h2>Fora da equipe</h2>
+      <span class="hint">nao aparecem mais na escolha, mas seguem nas demandas antigas</span>
+    </header>
+    <div class="tablewrap">
+      <table>
+        <tbody>
+          {% for p in inativas %}
+            <tr>
+              <td class="rowmain">{{ p.nome }}</td>
+              <td>{{ p.area|default:"—" }}</td>
+              <td class="num">{{ p.n_demandas }}</td>
+              <td class="num">{{ p.n_agenda }}</td>
+              <td class="acts">
+                {% if pode_editar %}
+                  <a class="btn tiny ghost" href="{% url 'core:editar_cadastro' 'responsavel' p.pk %}">reativar</a>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endif %}
+
+<section class="panel">
+  <header><h2>Equipe e acesso sao duas listas</h2></header>
+  <div class="body">
+    <div class="detalhe-texto">
+      <p>
+        Esta tela diz <b>quem faz</b>. Quem <b>entra no painel</b> e outra lista, criada
+        no <a href="{% url 'admin:index' %}">/admin</a> com login e senha. Elas podem
+        ter os mesmos nomes sem serem a mesma coisa: um freelancer pode ser responsavel
+        por uma demanda sem nunca entrar aqui, e a diretoria pode entrar para acompanhar
+        sem ser responsavel por nada.
+      </p>
+    </div>
+  </div>
+</section>
+
+{% endblock %}

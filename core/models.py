@@ -94,6 +94,10 @@ class Demanda(models.Model):
     prioridade = models.CharField("prioridade", max_length=10, choices=Prioridade, default=Prioridade.MEDIA)
     prazo = models.DateField("prazo", null=True, blank=True)
     observacoes = models.TextField("observacoes", blank=True)
+    imagem = models.ImageField(
+        "arte", upload_to="demandas/%Y/%m", blank=True,
+        help_text="A peca pronta ou a referencia. Aparece na tela da demanda.",
+    )
     trello_card_id = models.CharField("id do card no Trello", max_length=40, blank=True, db_index=True)
     criado_em = models.DateTimeField("criado em", auto_now_add=True)
     atualizado_em = models.DateTimeField("atualizado em", auto_now=True)

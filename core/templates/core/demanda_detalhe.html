@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+
+{% comment %}
+  Detalhe da demanda — a tela que abre ao clicar no card do kanban.
+
+  A view precisa mandar:
+    demanda    a instância (obrigatório)
+    titulo     o título da demanda, para o topo
+    subtitulo  algo como "demanda · <projeto>"
+    etapas     lista de (valor, rótulo) das etapas, para os botões de mover
+               (opcional; sem ela os botões de etapa não aparecem)
+
+  A imagem vem de demanda.imagem. Enquanto o campo não existir no modelo,
+  o bloco simplesmente não renderiza — a tela funciona mesmo assim.
+{% endcomment %}
+
+{% block conteudo %}
+
+<div class="detalhe-acoes">
+  <a class="btn tiny ghost" href="{% url 'core:demandas' %}">&larr; Voltar ao quadro</a>
+  <div class="spacer"></div>
+  {% if pode_editar %}
+    <a class="btn tiny" href="{% url 'core:editar_demanda' demanda.pk %}?next={{ request.path }}">Editar</a>
+  {% endif %}
+</div>
+
+<div class="detalhe">
+
+  {# ---------------- coluna principal: a imagem e o texto ------------- #}
+  <div class="detalhe-principal">
+
+    {% if demanda.imagem %}
+      <a class="detalhe-imagem" href="{{ demanda.imagem.url }}" target="_blank" rel="noopener"
+         title="Abrir em tamanho original">
+        <img src="{{ demanda.imagem.url }}" alt="Arte da demanda: {{ demanda.titulo }}">
+      </a>
+    {% else %}
+      <div class="detalhe-sem-imagem">
+        {% if pode_editar %}
+          <p>Nenhuma arte anexada ainda.</p>
+          <a class="btn tiny" href="{% url 'core:editar_demanda' demanda.pk %}?next={{ request.path }}">Anexar imagem</a>
+        {% else %}
+          <p>Nenhuma arte anexada.</p>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    <section class="panel">
+      <header><h2>Descrição</h2></header>
+      <div class="body">
+        {% if demanda.observacoes %}
+          <div class="detalhe-texto">{{ demanda.observacoes|linebreaks }}</div>
+        {% else %}
+          <div class="empty">Sem descrição. É aqui que entra o briefing da peça.</div>
+        {% endif %}
+      </div>
+    </section>
+
+  </div>
+
+  {# ---------------- coluna lateral: a ficha -------------------------- #}
+  <aside class="detalhe-ficha">
+    <section class="panel">
+      <header><h2>Ficha</h2></header>
+      <div class="body">
+        <dl class="ficha">
+
+          <dt>Etapa</dt>
+          <dd><span class="pill accent">{{ demanda.get_etapa_display }}</span></dd>
+
+          <dt>Prazo</dt>
+          <dd>
+            {% if demanda.prazo %}
+              <span class="pill {% if demanda.atrasada %}crit{% endif %}">
+                {{ demanda.prazo|date:"d/m/Y" }}
+              </span>
+              {% if demanda.atrasada %}<small class="ficha-alerta">atrasada</small>{% endif %}
+            {% else %}—{% endif %}
+          </dd>
+
+          <dt>Prioridade</dt>
+          <dd>{{ demanda.get_prioridade_display }}</dd>
+
+          <dt>Canal</dt>
+          <dd>{{ demanda.get_canal_display|default:"—" }}</dd>
+
+          <dt>Responsável</dt>
+          <dd>{{ demanda.responsavel|default:"sem responsável" }}</dd>
+
+          <dt>Projeto</dt>
+          <dd>{{ demanda.projeto|default:"—" }}</dd>
+
+        </dl>
+      </div>
+    </section>
+
+    {% if pode_editar and etapas %}
+      <section class="panel">
+        <header><h2>Mover para</h2></header>
+        <div class="body">
+          <form method="post" action="{% url 'core:mover_demanda' demanda.pk %}" class="ficha-etapas">
+            {% csrf_token %}
+            {% for valor, rotulo in etapas %}
+              <button class="btn tiny {% if valor == demanda.etapa %}primary{% endif %}"
+                      name="para" value="{{ valor }}" type="submit"
+                      {% if valor == demanda.etapa %}disabled{% endif %}>{{ rotulo }}</button>
+            {% endfor %}
+          </form>
+        </div>
+      </section>
+    {% endif %}
+
+    <p class="detalhe-rodape">
+      Criada em {{ demanda.criado_em|date:"d/m/Y" }}·
+      última alteração {{ demanda.atualizado_em|date:"d/m/Y H:i" }}
+    </p>
+  </aside>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,75 @@
+{% load static %}<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Entrar — Central de Marketing</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  {% comment %}
+    Open Sans para a interface, Big Shoulders Display para a frase. Duas
+    familias e o teto: cada uma a mais e peso baixado em toda visita.
+  {% endcomment %}
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=Big+Shoulders+Display:wght@800&display=swap">
+  <link rel="stylesheet" href="{% static 'css/painel.css' %}">
+</head>
+{# data-ceu="forte": no login o céu é o assunto #}
+<body data-ceu="forte">
+<canvas id="ceu" aria-hidden="true"></canvas>
+
+<div class="login-tela">
+
+  {% comment %}
+    data-eco repete o texto: e ele que o ::before usa para montar a camada
+    borrada que da profundidade. Se mudar a frase, mude os dois.
+  {% endcomment %}
+  <h1 class="login-frase">
+    <span class="fraco">Aqui é onde as suas ideias</span>
+    <span class="brilho" data-eco="se tornam realidade">se tornam realidade</span>
+  </h1>
+
+  <div class="login-caixa">
+
+    <div class="login-marca">
+      <b>Central de Marketing</b>
+      <span>Zen Seguros</span>
+    </div>
+
+    {% if form.errors %}
+      <div class="login-erro">
+        Usuário ou senha não conferem. A senha diferencia maiúscula de minúscula.
+      </div>
+    {% endif %}
+
+    <form method="post" action="{% url 'login' %}" class="login-campos">
+      {% csrf_token %}
+
+      <label class="field" for="id_username">
+        <span>Usuário</span>
+        <input type="text" name="username" id="id_username"
+               autocomplete="username" autocapitalize="none" autofocus required>
+      </label>
+
+      <label class="field" for="id_password">
+        <span>Senha</span>
+        <input type="password" name="password" id="id_password"
+               autocomplete="current-password" required>
+      </label>
+
+      <input type="hidden" name="next" value="{{ next }}">
+      <button class="btn primary" type="submit">Entrar</button>
+    </form>
+
+    <p class="login-ajuda">
+      Sem acesso? Fale com o administrador — as contas são criadas uma a uma.
+    </p>
+
+  </div>
+
+  <img class="login-logo" src="{% static 'img/zen-seguros.png' %}"
+       alt="Zen Seguros" width="440" height="151">
+</div>
+
+<script src="{% static 'js/estrelas.js' %}" defer></script>
+</body>
+</html>

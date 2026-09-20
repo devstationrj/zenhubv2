@@ -6,11 +6,15 @@ import datetime as dt
 
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
+from .cadastros import CADASTROS
+from .forms import DemandaForm, ItemAgendaForm
 from .models import (
     Arquivo,
     Demanda,
@@ -20,7 +24,24 @@ from .models import (
     Novelinha,
     PerfilDiretor,
     Projeto,
+    Responsavel,
 )
+from .permissoes import exige_edicao
+from integracoes.registro import INTEGRACOES, estado
+
+
+def destino_seguro(request, padrao):
+    """
+    Para onde voltar depois de salvar.
+
+    Le o ?next= (ou o campo escondido do formulario) e so aceita se o
+    endereco for deste mesmo site. Sem essa checagem, um link de fora
+    poderia usar nossas telas como trampolim de redirecionamento.
+    """
+    alvo = request.POST.get("next") or request.GET.get("next") or ""
+    if alvo and url_has_allowed_host_and_scheme(alvo, {request.get_host()}, request.is_secure()):
+        return alvo
+    return padrao
 
 
 def inicio_da_semana(dia=None):
@@ -129,7 +150,7 @@ def demandas(request):
     })
 
 
-@login_required
+@exige_edicao
 @require_POST
 def mover_demanda(request, pk):
     """Avanca ou volta uma demanda de etapa. Chamado pelos botoes do cartao."""
@@ -207,6 +228,7 @@ def influenciadores(request):
         "subtitulo": "contrato, entregas combinadas e status de cada parceiro",
         "objetos": Influenciador.objects.all(),
         "modelo": "influenciador",
+        "rotulo_novo": "Influenciador",
     })
 
 
@@ -218,6 +240,7 @@ def novelinhas(request):
         "subtitulo": "episodios em roteiro, gravacao, edicao e no ar",
         "objetos": Novelinha.objects.select_related("responsavel"),
         "modelo": "novelinha",
+        "rotulo_novo": "Novelinha",
     })
 
 
@@ -228,5 +251,287 @@ def perfis(request):
         "titulo": "Perfis dos diretores",
         "subtitulo": "meta de publicacoes por semana e o que ja saiu",
         "objetos": PerfilDiretor.objects.all(),
-        "modelo": "perfildiretor",
+        "modelo": "perfil",
+        "rotulo_novo": "Perfil",
+    })
+
+
+# ===========================================================================
+# Cadastro dentro do painel
+#
+# O time nao entra no /admin: cria, edita e exclui por aqui. Toda view que
+# altera dado usa @exige_edicao — que ja exige login. Esconder o botao no
+# template e conveniencia; quem garante a regra e a view.
+# ===========================================================================
+
+
+def _salvar(request, form, destino_padrao):
+    """Valida e grava. Devolve o redirect quando deu certo, None quando nao."""
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        return redirect(destino_seguro(request, destino_padrao))
+    return None
+
+
+# ------------------------------------------------------------------ demanda
+
+
+@login_required
+def demanda_detalhe(request, pk):
+    """A tela que abre ao clicar no cartao: a arte, o briefing e a ficha."""
+    demanda = get_object_or_404(
+        Demanda.objects.select_related("responsavel", "projeto"), pk=pk
+    )
+    return render(request, "core/demanda_detalhe.html", {
+        "aba": "demandas",
+        "titulo": demanda.titulo,
+        "subtitulo": f"demanda · {demanda.projeto or 'sem projeto'}",
+        "demanda": demanda,
+        "etapas": [(e.value, e.label) for e in Demanda.Etapa],
+    })
+
+
+@exige_edicao
+def criar_demanda(request):
+    form = DemandaForm(request.POST or None, request.FILES or None)
+    pronto = _salvar(request, form, reverse("core:demandas"))
+    if pronto:
+        return pronto
+    return render(request, "core/formulario.html", {
+        "aba": "demandas",
+        "titulo": "Nova demanda",
+        "subtitulo": "um cartao novo no quadro",
+        "form": form,
+        "voltar_para": reverse("core:demandas"),
+    })
+
+
+@exige_edicao
+def editar_demanda(request, pk):
+    demanda = get_object_or_404(Demanda, pk=pk)
+    form = DemandaForm(request.POST or None, request.FILES or None, instance=demanda)
+    pronto = _salvar(request, form, reverse("core:demanda_detalhe", args=[demanda.pk]))
+    if pronto:
+        return pronto
+    return render(request, "core/formulario.html", {
+        "aba": "demandas",
+        "titulo": "Editar demanda",
+        "subtitulo": demanda.titulo,
+        "form": form,
+        "objeto": demanda,
+        "url_excluir": "core:excluir_demanda",
+        "voltar_para": reverse("core:demanda_detalhe", args=[demanda.pk]),
+    })
+
+
+@exige_edicao
+def excluir_demanda(request, pk):
+    demanda = get_object_or_404(Demanda, pk=pk)
+    if request.method == "POST":
+        demanda.delete()
+        return redirect("core:demandas")
+    return render(request, "core/confirmar_exclusao.html", {
+        "aba": "demandas",
+        "titulo": "Excluir demanda",
+        "subtitulo": "confirme antes — nao da para desfazer",
+        "objeto": demanda,
+        "descricao": demanda.get_etapa_display(),
+        "voltar_para": reverse("core:demanda_detalhe", args=[demanda.pk]),
+    })
+
+
+# ------------------------------------------------------------- item da agenda
+
+
+@exige_edicao
+def criar_item_agenda(request):
+    # A agenda manda ?data=AAAA-MM-DD no link "+ adicionar" de cada dia.
+    inicial = {}
+    if request.GET.get("data"):
+        inicial["data"] = request.GET["data"]
+
+    form = ItemAgendaForm(request.POST or None, initial=inicial)
+    pronto = _salvar(request, form, reverse("core:agenda"))
+    if pronto:
+        return pronto
+    return render(request, "core/formulario.html", {
+        "aba": "agenda",
+        "titulo": "Novo item na agenda",
+        "subtitulo": "gravacao, live, publicacao, reuniao ou entrega",
+        "form": form,
+        "voltar_para": reverse("core:agenda"),
+    })
+
+
+@exige_edicao
+def editar_item_agenda(request, pk):
+    item = get_object_or_404(ItemAgenda, pk=pk)
+    form = ItemAgendaForm(request.POST or None, instance=item)
+    pronto = _salvar(request, form, reverse("core:agenda"))
+    if pronto:
+        return pronto
+    return render(request, "core/formulario.html", {
+        "aba": "agenda",
+        "titulo": "Editar item da agenda",
+        "subtitulo": item.titulo,
+        "form": form,
+        "objeto": item,
+        "url_excluir": "core:excluir_item_agenda",
+        "voltar_para": reverse("core:agenda"),
+    })
+
+
+@exige_edicao
+def excluir_item_agenda(request, pk):
+    item = get_object_or_404(ItemAgenda, pk=pk)
+    if request.method == "POST":
+        item.delete()
+        return redirect("core:agenda")
+    return render(request, "core/confirmar_exclusao.html", {
+        "aba": "agenda",
+        "titulo": "Excluir item da agenda",
+        "subtitulo": "confirme antes — nao da para desfazer",
+        "objeto": item,
+        "descricao": f"{item.data:%d/%m/%Y} · {item.get_tipo_display()}",
+        "voltar_para": reverse("core:agenda"),
+    })
+
+
+# ===========================================================================
+# Cadastros simples — Projeto, Arquivo, Metrica, Influenciador, Novelinha e
+# PerfilDiretor.
+#
+# Uma view de cada tipo serve os seis. O que muda entre eles esta em
+# core/cadastros.py; aqui so tem o que e igual para todos. Cadastro novo nao
+# precisa de view nova.
+# ===========================================================================
+
+
+def _cadastro(tipo):
+    """Acha a ficha do cadastro pela chave da URL. Chave errada = 404."""
+    try:
+        return CADASTROS[tipo]
+    except KeyError:
+        raise Http404(f"Nao existe cadastro chamado '{tipo}'.")
+
+
+@exige_edicao
+def criar_cadastro(request, tipo):
+    ficha = _cadastro(tipo)
+    form = ficha["form"](request.POST or None)
+    destino = reverse(ficha["volta"])
+
+    pronto = _salvar(request, form, destino)
+    if pronto:
+        return pronto
+
+    artigo = "Nova" if ficha["artigo"] == "a" else "Novo"
+    return render(request, "core/formulario.html", {
+        "aba": ficha["aba"],
+        "titulo": f"{artigo} {ficha['singular']}",
+        "subtitulo": "preencha e salve — volta para a lista depois",
+        "form": form,
+        "voltar_para": destino,
+    })
+
+
+@exige_edicao
+def editar_cadastro(request, tipo, pk):
+    ficha = _cadastro(tipo)
+    objeto = get_object_or_404(ficha["modelo"], pk=pk)
+    form = ficha["form"](request.POST or None, instance=objeto)
+    destino = reverse(ficha["volta"])
+
+    pronto = _salvar(request, form, destino)
+    if pronto:
+        return pronto
+
+    return render(request, "core/formulario.html", {
+        "aba": ficha["aba"],
+        "titulo": f"Editar {ficha['singular']}",
+        "subtitulo": str(objeto),
+        "form": form,
+        "objeto": objeto,
+        # A rota de excluir recebe o tipo junto com o pk, entao o template
+        # generico nao da conta: mandamos o endereco ja montado.
+        "url_excluir_pronta": reverse("core:excluir_cadastro", args=[tipo, objeto.pk]),
+        "voltar_para": destino,
+    })
+
+
+@exige_edicao
+def excluir_cadastro(request, tipo, pk):
+    ficha = _cadastro(tipo)
+    objeto = get_object_or_404(ficha["modelo"], pk=pk)
+
+    if request.method == "POST":
+        objeto.delete()
+        return redirect(ficha["volta"])
+
+    return render(request, "core/confirmar_exclusao.html", {
+        "aba": ficha["aba"],
+        "titulo": f"Excluir {ficha['singular']}",
+        "subtitulo": "confirme antes — nao da para desfazer",
+        "objeto": objeto,
+        "descricao": ficha["descreve"](objeto),
+        "voltar_para": reverse("core:editar_cadastro", args=[tipo, objeto.pk]),
+    })
+
+
+@login_required
+def conexoes(request):
+    """
+    Tela de Conexoes: o que a central puxa sozinha e o que ainda depende de
+    alguem colar uma chave no .env.
+
+    Nao chama nenhuma API — so compara o catalogo com o que existe no
+    ambiente. E de proposito: a tela tem que abrir rapido e nunca quebrar
+    porque um servico de fora caiu.
+    """
+    hoje = timezone.localdate()
+    # Quantos numeros deste mes ja vieram de cada integracao, para dizer
+    # "esta ligada e trouxe dado" em vez de so "esta ligada".
+    colhido = dict(
+        Metrica.objects.filter(periodo=hoje.replace(day=1))
+        .exclude(origem="manual")
+        .values_list("origem")
+        .annotate(n=Count("id"))
+        .values_list("origem", "n")
+    )
+
+    lista = []
+    for i in INTEGRACOES:
+        situacao, faltando = estado(i)
+        lista.append({**i, "situacao": situacao, "faltando": faltando,
+                      "colhido": colhido.get(i["chave"], 0)})
+
+    ligadas = sum(1 for i in lista if i["situacao"] == "configurada")
+    return render(request, "core/conexoes.html", {
+        "aba": "conexoes",
+        "titulo": "Conexoes",
+        "subtitulo": f"{ligadas} de {len(lista)} ferramentas ligadas",
+        "integracoes": lista,
+        "manuais": Metrica.objects.filter(origem="manual").count(),
+    })
+
+
+@login_required
+def equipe(request):
+    """
+    Quem pode ser responsavel por uma demanda.
+
+    Sao pessoas, nao setores: o setor de cada uma vai no campo area. Quem sai
+    da equipe e desativado, nao apagado — assim as demandas antigas continuam
+    dizendo quem fez.
+    """
+    pessoas = Responsavel.objects.annotate(
+        n_demandas=Count("demanda", distinct=True),
+        n_agenda=Count("itemagenda", distinct=True),
+    )
+    return render(request, "core/equipe.html", {
+        "aba": "equipe",
+        "titulo": "Equipe",
+        "subtitulo": "quem aparece na lista de responsavel pelas demandas",
+        "ativas": [p for p in pessoas if p.ativo],
+        "inativas": [p for p in pessoas if not p.ativo],
     })

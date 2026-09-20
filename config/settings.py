@@ -58,6 +58,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "core.context_processors.permissoes",
             ],
         },
     },
@@ -97,10 +98,20 @@ STORAGES = {
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
 }
 
+# ------------------------------------------------------------------ midia
+# Arquivo que o time envia (a arte da demanda). Diferente de estatico:
+# estatico e nosso e vai no git; midia e deles e fica fora do git.
+# No servidor quem entrega esta pasta e o nginx — e ela precisa de backup,
+# porque nao da pra recriar a partir do codigo.
+MEDIA_URL = "media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-LOGIN_URL = "admin:login"
+# A tela de entrada do painel e a nossa, nao a do admin.
+LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "/"
+LOGOUT_REDIRECT_URL = "login"
 
 # -------------------------------------------------------------- seguranca
 # Estas so entram em vigor quando DEBUG=False, ou seja, no servidor.

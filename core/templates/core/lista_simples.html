@@ -3,7 +3,7 @@
 <div class="sectionhead">
   <p>{{ subtitulo }}</p>
   <div class="spacer"></div>
-  <a class="btn tiny" href="{% url 'admin:core_'|add:modelo|add:'_add' %}">+ Novo</a>
+  {% if pode_editar %}<a class="btn tiny" href="{% url 'core:criar_cadastro' modelo %}">+ {{ rotulo_novo|default:"Novo" }}</a>{% endif %}
 </div>
 
 <section class="panel">
@@ -45,7 +45,7 @@
               <td>{% if o.aderencia is not None %}<span class="pill {% if o.aderencia >= 100 %}ok{% elif o.aderencia >= 50 %}warn{% else %}crit{% endif %}">{{ o.aderencia }}%</span>{% else %}<span class="pill">sem meta</span>{% endif %}</td>
               <td>{{ o.ultimo_post|date:"d/m"|default:"—" }}</td>
             {% endif %}
-            <td class="acts"><a class="btn tiny ghost" href="/admin/core/{{ modelo }}/{{ o.pk }}/change/">editar</a></td>
+            <td class="acts">{% if pode_editar %}<a class="btn tiny ghost" href="{% url 'core:editar_cadastro' modelo o.pk %}">editar</a>{% endif %}</td>
           </tr>
         {% empty %}
           <tr><td colspan="7"><div class="empty">Nada cadastrado ainda.</div></td></tr>

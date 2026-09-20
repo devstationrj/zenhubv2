@@ -6,3 +6,4 @@ requests>=2.32            # chamadas as APIs de Meta Ads, YouTube e Trello
 django-environ>=0.12      # configuracao por variavel de ambiente
 gunicorn>=23.0            # servidor de producao (Linux/Hetzner)
 whitenoise>=6.8           # entrega dos arquivos estaticos
+Pillow>=11.0              # exigido pelo ImageField (arte da demanda)

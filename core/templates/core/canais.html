@@ -3,7 +3,7 @@
 <div class="sectionhead">
   <p>enquanto as APIs nao entram, cada periodo e lancado a mao — o historico alimenta o grafico</p>
   <div class="spacer"></div>
-  <a class="btn tiny" href="{% url 'admin:core_metrica_add' %}">+ Lancar metrica</a>
+  {% if pode_editar %}<a class="btn tiny" href="{% url 'core:criar_cadastro' 'metrica' %}">+ Lancar metrica</a>{% endif %}
 </div>
 
 <div class="channels">
@@ -62,7 +62,7 @@
   <header><h2>Lancamentos por periodo</h2></header>
   <div class="tablewrap">
     <table>
-      <thead><tr><th>Canal</th><th>Periodo</th><th class="num">Investimento</th><th class="num">Alcance</th><th class="num">Leads</th><th class="num">Conversas</th><th>Origem</th></tr></thead>
+      <thead><tr><th>Canal</th><th>Periodo</th><th class="num">Investimento</th><th class="num">Alcance</th><th class="num">Leads</th><th class="num">Conversas</th><th>Origem</th><th></th></tr></thead>
       <tbody>
         {% for m in metricas %}
           <tr>
@@ -73,9 +73,10 @@
             <td class="num">{{ m.leads }}</td>
             <td class="num">{{ m.conversas }}</td>
             <td><span class="pill">{{ m.origem }}</span></td>
+            <td class="acts">{% if pode_editar %}<a class="btn tiny ghost" href="{% url 'core:editar_cadastro' 'metrica' m.pk %}">editar</a>{% endif %}</td>
           </tr>
         {% empty %}
-          <tr><td colspan="7"><div class="empty">Nada lancado ainda.</div></td></tr>
+          <tr><td colspan="8"><div class="empty">Nada lancado ainda.</div></td></tr>
         {% endfor %}
       </tbody>
     </table>

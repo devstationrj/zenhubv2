@@ -19,36 +19,40 @@ from django.utils import timezone
 
 from core.models import Arquivo, Canal, ItemAgenda, Projeto, Responsavel
 
+# Responsavel e PESSOA, nunca setor: o setor vai na segunda coluna (`area`).
+# A primeira versao deste comando semeava setores aqui ("Marketing", "Design"),
+# e isso vazava para a tela de cadastro — "Marketing" como responsavel nao diz
+# a ninguem quem vai fazer. A area fica em branco de proposito: quem sabe o
+# setor de cada um e o Guilherme, e ele preenche na tela de Equipe.
 RESPONSAVEIS = [
-    ("Marketing", "Marketing"),
-    ("Design", "Criacao"),
-    ("Audiovisual", "Criacao"),
-    ("Comercial", "Vendas"),
-    ("Diretoria", "Diretoria"),
-    ("Guilherme", "Marketing"),
+    ("Thais", ""),
+    ("Erick", ""),
+    ("Matheus Passos", ""),
+    ("Guilherme", ""),
+    ("Matsui", ""),
 ]
 
 # dia da semana (0 = segunda) -> compromisso fixo
 ROTINA = [
-    (0, "09:00", "Reuniao de pauta da semana", ItemAgenda.Tipo.REUNIAO, Canal.INTERNO, "Marketing"),
-    (1, "21:00", "21 Live", ItemAgenda.Tipo.LIVE, Canal.LIVE_21, "Diretoria"),
-    (2, "14:00", "Gravacao do podcast", ItemAgenda.Tipo.GRAVACAO, Canal.PODCAST, "Audiovisual"),
-    (3, "18:30", "Publicacao da novelinha", ItemAgenda.Tipo.PUBLICACAO, Canal.NOVELINHAS, "Marketing"),
-    (4, "17:00", "Fechamento dos numeros da semana", ItemAgenda.Tipo.ENTREGA, Canal.INTERNO, "Marketing"),
+    (0, "09:00", "Reuniao de pauta da semana", ItemAgenda.Tipo.REUNIAO, Canal.INTERNO, None),
+    (1, "21:00", "21 Live", ItemAgenda.Tipo.LIVE, Canal.LIVE_21, None),
+    (2, "14:00", "Gravacao do podcast", ItemAgenda.Tipo.GRAVACAO, Canal.PODCAST, None),
+    (3, "18:30", "Publicacao da novelinha", ItemAgenda.Tipo.PUBLICACAO, Canal.NOVELINHAS, None),
+    (4, "17:00", "Fechamento dos numeros da semana", ItemAgenda.Tipo.ENTREGA, Canal.INTERNO, None),
 ]
 
 PROJETOS = [
     ("Central de Marketing", Projeto.Status.ANDAMENTO, "Guilherme", 30,
      "Reunir agenda, demandas, projetos, metricas e parceiros em um lugar so."),
-    ("Trafego pago — cotacao de seguro", Projeto.Status.ANDAMENTO, "Marketing", 40,
+    ("Trafego pago — cotacao de seguro", Projeto.Status.ANDAMENTO, None, 40,
      "Campanhas de Meta e Google voltadas para pedido de cotacao."),
-    ("Novelinhas", Projeto.Status.PLANEJAMENTO, "Audiovisual", 15,
+    ("Novelinhas", Projeto.Status.PLANEJAMENTO, None, 15,
      "Serie de videos curtos em formato de historia, para Instagram e Kwai."),
-    ("Podcast", Projeto.Status.ANDAMENTO, "Audiovisual", 50,
+    ("Podcast", Projeto.Status.ANDAMENTO, None, 50,
      "Episodios quinzenais mais os cortes para os canais verticais."),
-    ("Perfis da diretoria", Projeto.Status.PLANEJAMENTO, "Diretoria", 10,
+    ("Perfis da diretoria", Projeto.Status.PLANEJAMENTO, None, 10,
      "Calendario de conteudo para os perfis pessoais dos diretores."),
-    ("Influenciadores", Projeto.Status.PLANEJAMENTO, "Comercial", 10,
+    ("Influenciadores", Projeto.Status.PLANEJAMENTO, None, 10,
      "Prospeccao, contrato e acompanhamento de entregas dos parceiros."),
 ]
 
