@@ -4,7 +4,9 @@ Telas da central. Toda view exige login — a central nao tem area publica.
 
 import datetime as dt
 
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Q
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -14,7 +16,13 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from .cadastros import CADASTROS
-from .forms import DemandaForm, ItemAgendaForm
+from .forms import (
+    ComentarioForm,
+    DemandaForm,
+    ItemAgendaForm,
+    PessoaComContaForm,
+    TrocarSenhaForm,
+)
 from .models import (
     Arquivo,
     Demanda,
@@ -22,13 +30,16 @@ from .models import (
     Influenciador,
     ItemAgenda,
     Metrica,
+    Movimento,
     Novelinha,
     PerfilDiretor,
     Projeto,
     Responsavel,
 )
-from .permissoes import exige_edicao
+from .permissoes import NIVEIS, exige_administracao, exige_edicao, nivel_de
 from integracoes.registro import INTEGRACOES, estado
+
+User = get_user_model()
 
 
 def destino_seguro(request, padrao):
@@ -148,16 +159,40 @@ def agenda(request):
     })
 
 
+def _meu_responsavel(usuario):
+    """
+    Qual Responsavel e esta pessoa, se alguem fez a ligacao.
+
+    Devolve None quando a conta nao esta ligada a ninguem — e nesse caso o
+    atalho "minhas" nao aparece, em vez de aparecer e nao filtrar nada.
+    """
+    if not usuario.is_authenticated:
+        return None
+    return Responsavel.objects.filter(usuario=usuario).first()
+
+
 @login_required
 def demandas(request):
     consulta = Demanda.objects.select_related("responsavel", "projeto")
 
     canal = request.GET.get("canal") or ""
     busca = request.GET.get("q") or ""
+    quem = request.GET.get("quem") or ""
+    eu = _meu_responsavel(request.user)
+
     if canal:
         consulta = consulta.filter(canal=canal)
     if busca:
         consulta = consulta.filter(Q(titulo__icontains=busca) | Q(observacoes__icontains=busca))
+
+    # "minhas" e um atalho para o filtro por pessoa, nao um caminho separado:
+    # um codigo so, e a tela decide como oferecer.
+    if quem == "minhas" and eu:
+        consulta = consulta.filter(responsavel=eu)
+    elif quem == "ninguem":
+        consulta = consulta.filter(responsavel__isnull=True)
+    elif quem.isdigit():
+        consulta = consulta.filter(responsavel_id=int(quem))
 
     colunas = [
         {"chave": etapa.value, "nome": etapa.label,
@@ -173,6 +208,10 @@ def demandas(request):
         "canais": Demanda._meta.get_field("canal").choices,
         "canal_atual": canal,
         "busca": busca,
+        "quem": quem,
+        "eu": eu,
+        "pessoas": Responsavel.objects.filter(ativo=True),
+        "algum_filtro": bool(canal or busca or quem),
     })
 
 
@@ -181,6 +220,7 @@ def demandas(request):
 def mover_demanda(request, pk):
     """Avanca ou volta uma demanda de etapa. Chamado pelos botoes do cartao."""
     demanda = get_object_or_404(Demanda, pk=pk)
+    etapa_antiga = demanda.etapa
     etapas = [e.value for e in Demanda.Etapa]
     atual = etapas.index(demanda.etapa)
     destino = request.POST.get("para")
@@ -192,7 +232,12 @@ def mover_demanda(request, pk):
     elif request.POST.get("direcao") == "tras" and atual > 0:
         demanda.etapa = etapas[atual - 1]
 
-    demanda.save(update_fields=["etapa", "atualizado_em"])
+    if demanda.etapa != etapa_antiga:
+        demanda.save(update_fields=["etapa", "atualizado_em"])
+        Movimento.objects.create(
+            demanda=demanda, usuario=request.user, tipo=Movimento.Tipo.ETAPA,
+            texto=f"{dict(Demanda.Etapa.choices)[etapa_antiga]} para {demanda.get_etapa_display()}",
+        )
 
     # So volta para a pagina anterior se ela for deste mesmo site — evita
     # que um link de fora use esta view como trampolim de redirecionamento.
@@ -330,6 +375,37 @@ def _conflitou(request, objeto):
     return bool(enviado) and enviado != _versao(objeto)
 
 
+# Campos cuja mudanca vale anotar. Os de fora (observacoes, imagem) mudam
+# demais e encheriam a linha do tempo de ruido sem dizer nada util.
+VIGIADOS = ["titulo", "canal", "etapa", "prioridade", "prazo", "responsavel", "projeto"]
+
+
+def _retrato(demanda):
+    """
+    Como a demanda esta agora, em texto.
+
+    Tem que ser chamado ANTES de o formulario ser validado: o ModelForm
+    escreve os valores novos na propria instancia durante o is_valid(), e
+    depois disso o "antes" ja virou o "depois".
+    """
+    return {c: str(getattr(demanda, c) or "—") for c in VIGIADOS}
+
+
+def _anotar_alteracoes(demanda, antes, usuario):
+    """Compara o retrato antigo com o atual e anota o que mudou."""
+    rotulos = {c: demanda._meta.get_field(c).verbose_name for c in VIGIADOS}
+    mudancas = [
+        f"{rotulos[c]}: {antes[c]} para {str(getattr(demanda, c) or '—')}"
+        for c in VIGIADOS
+        if antes[c] != str(getattr(demanda, c) or "—")
+    ]
+    if mudancas:
+        Movimento.objects.create(
+            demanda=demanda, usuario=usuario,
+            tipo=Movimento.Tipo.ALTERACAO, texto="; ".join(mudancas),
+        )
+
+
 def _salvar_com_trava(request, form, objeto, destino_padrao):
     """
     Como `_salvar`, mas confere a versao antes de gravar.
@@ -358,6 +434,8 @@ def demanda_detalhe(request, pk):
         "subtitulo": f"demanda · {demanda.projeto or 'sem projeto'}",
         "demanda": demanda,
         "etapas": [(e.value, e.label) for e in Demanda.Etapa],
+        "movimentos": demanda.movimentos.select_related("usuario")[:50],
+        "form_comentario": ComentarioForm(),
     })
 
 
@@ -366,6 +444,10 @@ def criar_demanda(request):
     form = DemandaForm(request.POST or None, request.FILES or None)
     pronto = _salvar(request, form, reverse("core:demandas"))
     if pronto:
+        Movimento.objects.create(
+            demanda=form.instance, usuario=request.user,
+            tipo=Movimento.Tipo.CRIACAO, texto="Demanda criada.",
+        )
         return pronto
     return render(request, "core/formulario.html", {
         "aba": "demandas",
@@ -379,11 +461,13 @@ def criar_demanda(request):
 @exige_edicao
 def editar_demanda(request, pk):
     demanda = get_object_or_404(Demanda, pk=pk)
+    antes = _retrato(demanda)  # antes do form tocar na instancia
     form = DemandaForm(request.POST or None, request.FILES or None, instance=demanda)
     pronto, conflitou = _salvar_com_trava(
         request, form, demanda, reverse("core:demanda_detalhe", args=[demanda.pk])
     )
     if pronto:
+        _anotar_alteracoes(demanda, antes, request.user)
         return pronto
     return render(request, "core/formulario.html", {
         "aba": "demandas",
@@ -692,3 +776,144 @@ def largar_ponto(request):
             tipo=tipo, objeto_id=objeto_id, usuario=request.user
         ).delete()
     return JsonResponse({"ok": True})
+
+
+@exige_edicao
+@require_POST
+def comentar_demanda(request, pk):
+    """
+    Guarda um recado na linha do tempo da demanda.
+
+    Nao tem tela propria: o formulario mora na propria demanda e volta para
+    ela, com ou sem erro. Um comentario vazio nao vira movimento — a tela
+    apenas recarrega.
+    """
+    demanda = get_object_or_404(Demanda, pk=pk)
+    form = ComentarioForm(request.POST)
+    if form.is_valid():
+        Movimento.objects.create(
+            demanda=demanda,
+            usuario=request.user,
+            tipo=Movimento.Tipo.COMENTARIO,
+            texto=form.cleaned_data["texto"],
+        )
+    return redirect("core:demanda_detalhe", pk=demanda.pk)
+
+
+# ===========================================================================
+# Administracao — pessoas, contas e niveis
+#
+# Existe para o /admin do Django deixar de ser necessario no dia a dia. La
+# um clique errado apaga coisa; aqui as acoes sao poucas e explicadas.
+#
+# Toda view daqui usa @exige_administracao: quem edita demanda nao mexe em
+# quem tem login.
+# ===========================================================================
+
+
+@exige_administracao
+def administracao(request):
+    """Quem existe, quem entra, com que nivel e quando entrou pela ultima vez."""
+    pessoas = Responsavel.objects.select_related("usuario").order_by("-ativo", "nome")
+    linhas = [
+        {
+            "pessoa": p,
+            "conta": p.usuario,
+            "nivel": nivel_de(p.usuario) if p.usuario else "sem acesso",
+            "bloqueada": bool(p.usuario and not p.usuario.is_active),
+        }
+        for p in pessoas
+    ]
+
+    # Contas que existem mas nao estao ligadas a ninguem da equipe. Quase
+    # sempre e o superusuario de desenvolvimento — mas pode ser conta
+    # esquecida, e conta esquecida com senha velha e porta aberta.
+    ligadas = Responsavel.objects.exclude(usuario=None).values_list("usuario_id", flat=True)
+    soltas = User.objects.exclude(pk__in=list(ligadas)).order_by("username")
+
+    return render(request, "core/administracao.html", {
+        "aba": "administracao",
+        "titulo": "Administracao",
+        "subtitulo": "pessoas da equipe, contas de acesso e niveis",
+        "linhas": linhas,
+        "soltas": soltas,
+        "niveis": NIVEIS,
+    })
+
+
+@exige_administracao
+def criar_pessoa(request):
+    form = PessoaComContaForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        form.salvar()
+        return redirect("core:administracao")
+    return render(request, "core/formulario.html", {
+        "aba": "administracao",
+        "titulo": "Nova pessoa",
+        "subtitulo": "cadastra a pessoa e, se ela entrar no painel, o acesso dela",
+        "form": form,
+        "voltar_para": reverse("core:administracao"),
+    })
+
+
+@exige_administracao
+def editar_pessoa(request, pk):
+    pessoa = get_object_or_404(Responsavel, pk=pk)
+    form = PessoaComContaForm(request.POST or None, pessoa=pessoa)
+    if request.method == "POST" and form.is_valid():
+        form.salvar()
+        return redirect("core:administracao")
+    return render(request, "core/formulario.html", {
+        "aba": "administracao",
+        "titulo": "Editar pessoa e acesso",
+        "subtitulo": pessoa.nome,
+        "form": form,
+        "objeto": pessoa,
+        "voltar_para": reverse("core:administracao"),
+    })
+
+
+@exige_administracao
+def trocar_senha(request, pk):
+    pessoa = get_object_or_404(Responsavel.objects.select_related("usuario"), pk=pk)
+    if not pessoa.usuario:
+        raise Http404("Esta pessoa nao tem conta de acesso.")
+
+    form = TrocarSenhaForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        pessoa.usuario.set_password(form.cleaned_data["senha"])
+        pessoa.usuario.save(update_fields=["password"])
+        return redirect("core:administracao")
+
+    return render(request, "core/formulario.html", {
+        "aba": "administracao",
+        "titulo": "Trocar senha",
+        "subtitulo": f"{pessoa.nome} · usuario {pessoa.usuario.username}",
+        "form": form,
+        "voltar_para": reverse("core:administracao"),
+    })
+
+
+@exige_administracao
+@require_POST
+def alternar_acesso(request, pk):
+    """
+    Liga ou desliga a entrada de alguem, sem apagar nada.
+
+    E o certo para quem sai da empresa: a conta para de entrar, mas a pessoa
+    continua nas demandas antigas dizendo quem fez o que. Apagar quebraria o
+    historico, que e justamente o que se quer preservar.
+    """
+    pessoa = get_object_or_404(Responsavel.objects.select_related("usuario"), pk=pk)
+    conta = pessoa.usuario
+    if not conta:
+        raise Http404("Esta pessoa nao tem conta de acesso.")
+
+    # Ninguem se tranca fora sozinho: sem isso da para perder a unica conta
+    # que administra o painel com um clique.
+    if conta == request.user:
+        raise PermissionDenied("Voce nao pode desligar o proprio acesso.")
+
+    conta.is_active = not conta.is_active
+    conta.save(update_fields=["is_active"])
+    return redirect("core:administracao")

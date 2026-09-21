@@ -85,11 +85,12 @@
   <div class="body">
     <div class="detalhe-texto">
       <p>
-        Esta tela diz <b>quem faz</b>. Quem <b>entra no painel</b> e outra lista, criada
-        no <a href="{% url 'admin:index' %}">/admin</a> com login e senha. Elas podem
-        ter os mesmos nomes sem serem a mesma coisa: um freelancer pode ser responsavel
-        por uma demanda sem nunca entrar aqui, e a diretoria pode entrar para acompanhar
-        sem ser responsavel por nada.
+        Esta tela diz <b>quem faz</b>. Quem <b>entra no painel</b> e com que
+        permissao fica em
+        {% if pode_administrar %}<a href="{% url 'core:administracao' %}">Administracao</a>{% else %}Administracao, visivel para quem administra o painel{% endif %}.
+        Elas podem ter os mesmos nomes sem serem a mesma coisa: um freelancer pode
+        ser responsavel por uma demanda sem nunca entrar aqui, e a diretoria pode
+        entrar para acompanhar sem ser responsavel por nada.
       </p>
     </div>
   </div>

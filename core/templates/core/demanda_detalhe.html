@@ -56,6 +56,54 @@
       </div>
     </section>
 
+    {% comment %}
+      Conversa e histórico na mesma lista, em ordem de tempo. Quem abre a
+      demanda quer ver as duas coisas juntas — separar em duas abas obrigaria
+      a pessoa a cruzar na cabeça o que aconteceu com o que foi dito.
+
+      Quando a trava recusa um salvamento, é aqui que a pessoa descobre quem
+      alterou e o quê.
+    {% endcomment %}
+    <section class="panel">
+      <header><h2>Conversa e histórico</h2>
+        <div class="spacer"></div>
+        <span class="hint">{{ movimentos|length }} registro{{ movimentos|length|pluralize }}</span>
+      </header>
+
+      {% if pode_editar %}
+        <div class="body">
+          <form method="post" action="{% url 'core:comentar_demanda' demanda.pk %}" class="comentar">
+            {% csrf_token %}
+            {{ form_comentario.texto }}
+            <div class="comentar-acoes">
+              <button class="btn tiny primary" type="submit">Enviar</button>
+            </div>
+          </form>
+        </div>
+      {% endif %}
+
+      <div class="body linha-tempo">
+        {% for m in movimentos %}
+          <div class="movimento m-{{ m.tipo }}">
+            <div class="mov-topo">
+              <b>{{ m.quem }}</b>
+              <span class="mov-quando">{{ m.criado_em|date:"d/m/Y H:i" }}</span>
+            </div>
+            {% if m.tipo == 'comentario' %}
+              <div class="mov-texto">{{ m.texto|linebreaks }}</div>
+            {% else %}
+              <div class="mov-sistema">{{ m.texto }}</div>
+            {% endif %}
+          </div>
+        {% empty %}
+          <div class="empty">
+            Nada aconteceu nesta demanda ainda. O que for mudado daqui pra
+            frente aparece aqui sozinho.
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+
   </div>
 
   {# ---------------- coluna lateral: a ficha -------------------------- #}

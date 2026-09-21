@@ -23,6 +23,9 @@
   <nav class="navgroup" aria-label="Sistema">
     <p>Sistema</p>
     <a class="navbtn" href="{% url 'core:equipe' %}" {% if aba == 'equipe' %}aria-current="true"{% endif %}>Equipe</a>
+    {% if pode_administrar %}
+      <a class="navbtn" href="{% url 'core:administracao' %}" {% if aba == 'administracao' %}aria-current="true"{% endif %}>Administracao</a>
+    {% endif %}
     <a class="navbtn" href="{% url 'core:conexoes' %}" {% if aba == 'conexoes' %}aria-current="true"{% endif %}>Conexoes</a>
   </nav>
 </aside>

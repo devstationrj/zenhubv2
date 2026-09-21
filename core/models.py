@@ -37,6 +37,15 @@ class Responsavel(models.Model):
     nome = models.CharField("nome", max_length=80, unique=True)
     area = models.CharField("area", max_length=60, blank=True)
     ativo = models.BooleanField("ativo", default=True)
+    # A ponte entre "quem faz" e "quem entra no painel". Opcional de
+    # proposito: um freelancer e responsavel sem ter login, e a diretoria
+    # tem login sem ser responsavel por nada. Quando preenchida, e ela que
+    # faz o filtro "minhas demandas" funcionar.
+    usuario = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="responsavel", verbose_name="conta de acesso",
+        help_text="So preencha se esta pessoa entra no painel. Serve para ela ver as demandas dela.",
+    )
 
     atualizado_em = models.DateTimeField("atualizado em", auto_now=True)
 
@@ -362,3 +371,56 @@ class EdicaoAberta(models.Model):
             .select_related("usuario")
         )
         return [p.usuario.get_full_name() or p.usuario.get_username() for p in pessoas]
+
+
+class Movimento(models.Model):
+    """
+    A linha do tempo de uma demanda: o que aconteceu, quando e por quem.
+
+    Duas coisas moram na mesma tabela de proposito, porque na tela elas se
+    leem juntas — quem abre a demanda quer ver a conversa e as mudancas na
+    mesma ordem, nao em duas listas separadas:
+
+      comentario  alguem escreveu um recado
+      alteracao   alguem mudou um campo (o painel anota sozinho)
+      etapa       alguem moveu de coluna no quadro
+
+    Isto tambem e o que faz a trava de salvamento parar de irritar: quando o
+    painel recusa gravar dizendo "alguem alterou", a pessoa desce a tela e ve
+    exatamente quem, quando e o que.
+
+    Nunca se edita nem se apaga um movimento. E registro, nao rascunho.
+    """
+
+    class Tipo(models.TextChoices):
+        COMENTARIO = "comentario", "Comentario"
+        ALTERACAO = "alteracao", "Alteracao"
+        ETAPA = "etapa", "Mudanca de etapa"
+        CRIACAO = "criacao", "Criacao"
+
+    demanda = models.ForeignKey(
+        Demanda, on_delete=models.CASCADE, related_name="movimentos", verbose_name="demanda"
+    )
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+        verbose_name="quem fez",
+    )
+    tipo = models.CharField("tipo", max_length=20, choices=Tipo, default=Tipo.COMENTARIO)
+    texto = models.TextField("texto")
+    criado_em = models.DateTimeField("quando", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "movimento"
+        verbose_name_plural = "movimentos"
+        ordering = ["-criado_em"]
+        indexes = [models.Index(fields=["demanda", "-criado_em"])]
+
+    def __str__(self):
+        return f"{self.get_tipo_display()} em {self.demanda_id}"
+
+    @property
+    def quem(self):
+        """Nome de quem fez, ou 'o sistema' quando veio da rotina de coleta."""
+        if not self.usuario:
+            return "o sistema"
+        return self.usuario.get_full_name() or self.usuario.get_username()

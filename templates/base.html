@@ -27,8 +27,12 @@
         <span class="pill" title="Sua conta acompanha, mas não altera">Somente leitura</span>
       {% endif %}
       <button class="ceu-toggle" type="button" data-ceu-toggle>Desligar o céu</button>
-      {% if user.is_staff %}
-        <a class="btn" href="{% url 'admin:index' %}">Administracao</a>
+      {% comment %}
+        O /admin do Django fica so para o superusuario, como ferramenta de
+        socorro. A administracao do dia a dia acontece na nossa tela.
+      {% endcomment %}
+      {% if user.is_superuser %}
+        <a class="btn" href="{% url 'admin:index' %}" title="Ferramenta de socorro do Django">/admin</a>
       {% endif %}
       {% if pode_editar %}
         <a class="btn primary" href="{% url 'core:criar_demanda' %}?next={{ request.get_full_path|urlencode }}">Nova demanda</a>

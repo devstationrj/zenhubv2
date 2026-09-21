@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+
+{% comment %}
+  Administracao — pessoas, contas e niveis num lugar so.
+
+  Espera: linhas (pessoa, conta, nivel, bloqueada), soltas, niveis.
+{% endcomment %}
+
+{% block conteudo %}
+
+<div class="sectionhead">
+  <p>quem faz parte da equipe, quem entra no painel e com que permissao</p>
+  <div class="spacer"></div>
+  <a class="btn tiny primary" href="{% url 'core:criar_pessoa' %}">+ Pessoa</a>
+</div>
+
+<section class="panel">
+  <div class="tablewrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Pessoa</th><th>Usuario</th><th>Nivel</th><th>Ultimo acesso</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for l in linhas %}
+          <tr class="{% if not l.pessoa.ativo %}linha-apagada{% endif %}">
+            <td>
+              <div class="rowmain">{{ l.pessoa.nome }}</div>
+              <div class="rowsub">
+                {{ l.pessoa.area|default:"sem area" }}
+                {% if not l.pessoa.ativo %} · fora da equipe{% endif %}
+              </div>
+            </td>
+
+            <td>
+              {% if l.conta %}
+                <code class="envvar">{{ l.conta.username }}</code>
+                {% if l.bloqueada %}<span class="pill crit">bloqueada</span>{% endif %}
+              {% else %}
+                <span class="rowsub">nao entra no painel</span>
+              {% endif %}
+            </td>
+
+            <td>
+              {% if l.conta %}
+                <span class="pill {% if l.nivel == 'Administrador' or l.nivel == 'Superusuario' %}accent{% endif %}">{{ l.nivel }}</span>
+              {% else %}—{% endif %}
+            </td>
+
+            <td>
+              {% if l.conta and l.conta.last_login %}
+                {{ l.conta.last_login|date:"d/m/Y H:i" }}
+              {% elif l.conta %}
+                <span class="rowsub">nunca entrou</span>
+              {% else %}—{% endif %}
+            </td>
+
+            <td class="acts">
+              <a class="btn tiny ghost" href="{% url 'core:editar_pessoa' l.pessoa.pk %}">editar</a>
+              {% if l.conta %}
+                <a class="btn tiny ghost" href="{% url 'core:trocar_senha' l.pessoa.pk %}">senha</a>
+                {% if l.conta != user %}
+                  <form method="post" action="{% url 'core:alternar_acesso' l.pessoa.pk %}" class="acao-inline">
+                    {% csrf_token %}
+                    <button class="btn tiny ghost" type="submit">
+                      {% if l.bloqueada %}liberar{% else %}bloquear{% endif %}
+                    </button>
+                  </form>
+                {% endif %}
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5"><div class="empty">Ninguem cadastrado ainda.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% if soltas %}
+  <section class="panel">
+    <header><h2>Contas sem dono</h2>
+      <span class="hint">existem no sistema mas nao estao ligadas a ninguem da equipe</span>
+    </header>
+    <div class="body">
+      <div class="detalhe-texto">
+        <p>
+          Quase sempre e o superusuario de desenvolvimento, e ai esta tudo certo.
+          Mas conta esquecida com senha velha e porta aberta: se alguma destas
+          nao deveria mais existir, vale bloquear.
+        </p>
+      </div>
+      <ul class="contas-soltas">
+        {% for c in soltas %}
+          <li>
+            <code class="envvar">{{ c.username }}</code>
+            {% if c.is_superuser %}<span class="pill accent">superusuario</span>{% endif %}
+            {% if not c.is_active %}<span class="pill crit">bloqueada</span>{% endif %}
+            <span class="rowsub">
+              {% if c.last_login %}ultimo acesso {{ c.last_login|date:"d/m/Y" }}{% else %}nunca entrou{% endif %}
+            </span>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </section>
+{% endif %}
+
+<section class="panel">
+  <header><h2>O que cada nivel pode</h2></header>
+  <div class="body">
+    <dl class="ficha">
+      {% for grupo, rotulo, explicacao in niveis %}
+        <dt>{{ rotulo }}</dt>
+        <dd>{{ explicacao }}</dd>
+      {% endfor %}
+    </dl>
+    <div class="detalhe-texto" style="margin-top:14px">
+      <p>
+        A linha que separa <b>Administrador</b> de <b>Editor</b> e so uma: mexer
+        em quem tem acesso. Quem edita uma demanda nao precisa poder dar login
+        para alguem de fora.
+      </p>
+    </div>
+  </div>
+</section>
+
+{% endblock %}

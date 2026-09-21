@@ -22,6 +22,7 @@ urlpatterns = [
     path("demandas/<int:pk>/editar/", views.editar_demanda, name="editar_demanda"),
     path("demandas/<int:pk>/excluir/", views.excluir_demanda, name="excluir_demanda"),
     path("demandas/<int:pk>/mover/", views.mover_demanda, name="mover_demanda"),
+    path("demandas/<int:pk>/comentar/", views.comentar_demanda, name="comentar_demanda"),
 
     # ------------------------------------------------- cadastros simples
     # Tres rotas servem os seis cadastros. O <str:tipo> e a chave do
@@ -38,6 +39,13 @@ urlpatterns = [
     path("perfis/", views.perfis, name="perfis"),
     path("equipe/", views.equipe, name="equipe"),
     path("conexoes/", views.conexoes, name="conexoes"),
+
+    # ---------------------------------------------------- administracao
+    path("administracao/", views.administracao, name="administracao"),
+    path("administracao/nova/", views.criar_pessoa, name="criar_pessoa"),
+    path("administracao/<int:pk>/editar/", views.editar_pessoa, name="editar_pessoa"),
+    path("administracao/<int:pk>/senha/", views.trocar_senha, name="trocar_senha"),
+    path("administracao/<int:pk>/acesso/", views.alternar_acesso, name="alternar_acesso"),
 
     # ------------------------------------------------ atualizacao viva
     # Chamadas de fundo, feitas pelo navegador. Devolvem um pedaco de

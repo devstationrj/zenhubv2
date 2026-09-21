@@ -592,3 +592,31 @@ code{font-family:var(--mono); font-size:.92em}
 .aviso-conflito{margin-bottom:16px}
 .aviso-conflito p:first-child{font-size:14.5px}
 .aviso-conflito p + p{color:var(--ink-2); font-size:13.5px; line-height:1.55}
+
+/* ---------- conversa e histórico ---------- */
+.comentar{display:flex; flex-direction:column; gap:10px}
+.comentar textarea{min-height:64px}
+.comentar-acoes{display:flex; justify-content:flex-end}
+.linha-tempo{display:flex; flex-direction:column; gap:0; border-top:1px solid var(--line-soft)}
+.movimento{padding:14px 0; border-bottom:1px solid var(--line-soft)}
+.movimento:last-child{border-bottom:0; padding-bottom:0}
+.mov-topo{display:flex; align-items:baseline; gap:8px; margin-bottom:4px}
+.mov-topo b{font-size:13.5px; font-weight:600}
+.mov-quando{font-size:12px; color:var(--faint); font-variant-numeric:tabular-nums}
+.mov-texto{font-size:14px; line-height:1.6; color:var(--ink-2); max-width:70ch}
+.mov-texto p{margin:0 0 .6em}
+.mov-texto p:last-child{margin-bottom:0}
+/* Registro do sistema é informação de segundo plano: menor e mais apagado
+   que um recado de gente, para a conversa continuar sendo o que se lê. */
+.mov-sistema{font-size:13px; color:var(--faint); line-height:1.55}
+.m-etapa .mov-sistema{color:var(--estrela)}
+.m-criacao .mov-sistema{color:var(--muted)}
+
+/* ---------- administração ---------- */
+/* Quem saiu da equipe continua na lista, mas recuado: está ali como
+   histórico, não como opção. */
+.linha-apagada{opacity:.5}
+.acts{display:flex; gap:6px; align-items:center; flex-wrap:wrap}
+.acao-inline{display:inline}
+.contas-soltas{list-style:none; margin:14px 0 0; padding:0; display:flex; flex-direction:column; gap:8px}
+.contas-soltas li{display:flex; align-items:center; gap:8px; flex-wrap:wrap}

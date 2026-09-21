@@ -7,9 +7,22 @@
       <option value="{{ valor }}" {% if valor == canal_atual %}selected{% endif %}>{{ rotulo }}</option>
     {% endfor %}
   </select>
+  {% comment %}
+    "Minhas" e o primeiro item de propriedade porque e o que quase todo mundo
+    quer ao abrir o quadro. So aparece para quem tem conta ligada a uma pessoa
+    da equipe — sem a ligacao ele filtraria nada e so confundiria.
+  {% endcomment %}
+  <select name="quem" onchange="this.form.submit()">
+    <option value="">Todo mundo</option>
+    {% if eu %}<option value="minhas" {% if quem == 'minhas' %}selected{% endif %}>Minhas ({{ eu.nome }})</option>{% endif %}
+    <option value="ninguem" {% if quem == 'ninguem' %}selected{% endif %}>Sem responsavel</option>
+    {% for p in pessoas %}
+      <option value="{{ p.pk }}" {% if quem == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.nome }}</option>
+    {% endfor %}
+  </select>
   <input type="search" name="q" value="{{ busca }}" placeholder="Buscar no titulo…">
   <button class="btn tiny" type="submit">Filtrar</button>
-  <a class="btn tiny ghost" href="{% url 'core:demandas' %}">Limpar</a>
+  {% if algum_filtro %}<a class="btn tiny ghost" href="{% url 'core:demandas' %}">Limpar</a>{% endif %}
   <div class="spacer"></div>
   {% if pode_editar %}<a class="btn tiny" href="{% url 'core:criar_demanda' %}">+ Demanda</a>{% endif %}
 </form>
