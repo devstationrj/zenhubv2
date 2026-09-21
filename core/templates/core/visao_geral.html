@@ -1,11 +1,7 @@
 {% extends "base.html" %}
 {% block conteudo %}
-<div class="kpis">
-  <div class="kpi"><div class="k">Demandas abertas</div><div class="v">{{ total_abertas }}</div><div class="n">em backlog, producao, aprovacao ou agendadas</div></div>
-  <div class="kpi"><div class="k">Aguardando aprovacao</div><div class="v">{{ em_aprovacao }}</div><div class="n">travadas ate alguem aprovar</div></div>
-  <div class="kpi {% if atrasadas %}alert{% endif %}"><div class="k">Prazos vencidos</div><div class="v">{{ atrasadas }}</div><div class="n">{% if atrasadas %}precisam de replanejamento{% else %}nenhum prazo estourado{% endif %}</div></div>
-  <div class="kpi"><div class="k">Publicacoes na semana</div><div class="v">{{ publicacoes_semana }}</div><div class="n">itens de agenda do tipo publicacao</div></div>
-  <div class="kpi"><div class="k">Projetos ativos</div><div class="v">{{ projetos_ativos }}</div><div class="n">em andamento</div></div>
+<div class="kpis" data-vivo data-vivo-url="{% url 'core:pedaco_visao' %}">
+  {% include "core/_visao_numeros.html" %}
 </div>
 
 <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">

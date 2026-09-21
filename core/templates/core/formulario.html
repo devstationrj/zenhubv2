@@ -18,9 +18,46 @@
 
 {% block conteudo %}
 
+{% comment %}
+  Dois avisos sobre trabalho ao mesmo tempo, e eles nao sao a mesma coisa:
+
+  o de cima   aparece quando alguem mais abriu este registro agora. E um
+              lembrete, nao um impedimento — quem preenche o bloco e o
+              vivo.js, batendo ponto de tempos em tempos.
+  o de baixo  aparece quando o registro mudou depois que voce abriu o
+              formulario. Ai o salvamento foi recusado: nada se perdeu, mas
+              voce precisa decidir o que fazer com a mudanca do outro.
+{% endcomment %}
+{% if presenca_tipo %}
+  <div class="aviso-presenca" hidden
+       data-presenca
+       data-presenca-tipo="{{ presenca_tipo }}"
+       data-presenca-id="{{ presenca_id }}"
+       data-presenca-url="{% url 'core:bater_ponto' %}"
+       data-presenca-saida="{% url 'core:largar_ponto' %}">
+    <b></b> tambem esta com esta tela aberta agora.
+  </div>
+{% endif %}
+
+{% if conflitou %}
+  <div class="form-erro-geral aviso-conflito">
+    <p><b>Nao salvei.</b> Alguem alterou este registro enquanto voce preenchia.</p>
+    <p>
+      O que voce digitou continua aqui na tela. Abra o registro em outra aba
+      para ver o que mudou e decida: se a sua versao ainda vale, salve de novo
+      e ela passa a valer; se nao, cancele e comece da versao nova.
+    </p>
+  </div>
+{% endif %}
+
 <form method="post" enctype="multipart/form-data" class="form-pagina" novalidate>
   {% csrf_token %}
   <input type="hidden" name="next" value="{{ request.GET.next|default:'' }}">
+  {% comment %}
+    A hora que este formulario leu o registro. A view compara com a hora que
+    esta no banco na hora de gravar — se mudou, recusa.
+  {% endcomment %}
+  {% if versao %}<input type="hidden" name="versao" value="{{ versao }}">{% endif %}
 
   {% if form.non_field_errors %}
     <div class="form-erro-geral">

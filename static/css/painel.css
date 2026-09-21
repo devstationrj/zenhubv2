@@ -572,3 +572,23 @@ dl.ficha dd{margin:0; font-size:13.5px; text-align:right; min-width:0; overflow-
   border-radius:5px; padding:1px 6px; margin:0 4px 4px 0; color:var(--ink-2);
 }
 code{font-family:var(--mono); font-size:.92em}
+
+/* ---------- trabalho ao mesmo tempo ---------- */
+/* Sem isto, qualquer display: em .aviso-presenca vence o atributo hidden. */
+[hidden]{display:none !important}
+.aviso-presenca{
+  display:flex; align-items:center; gap:8px;
+  background:var(--warn-soft); border:1px solid var(--warn);
+  border-radius:var(--r-sm); padding:10px 14px;
+  font-size:13.5px; color:var(--ink-2); margin-bottom:16px;
+}
+.aviso-presenca b{color:var(--ink); font-weight:600}
+/* O ponto pulsante diz "isto é agora", não "isto aconteceu". */
+.aviso-presenca::before{
+  content:""; width:7px; height:7px; border-radius:50%;
+  background:var(--warn); flex:none; animation:respira 2s ease-in-out infinite;
+}
+@keyframes respira{0%,100%{opacity:1}50%{opacity:.3}}
+.aviso-conflito{margin-bottom:16px}
+.aviso-conflito p:first-child{font-size:14.5px}
+.aviso-conflito p + p{color:var(--ink-2); font-size:13.5px; line-height:1.55}

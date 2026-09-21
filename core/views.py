@@ -6,7 +6,7 @@ import datetime as dt
 
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q
-from django.http import Http404
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -18,6 +18,7 @@ from .forms import DemandaForm, ItemAgendaForm
 from .models import (
     Arquivo,
     Demanda,
+    EdicaoAberta,
     Influenciador,
     ItemAgenda,
     Metrica,
@@ -66,6 +67,26 @@ def funil_por_etapa():
     ]
 
 
+def _numeros_da_visao():
+    """
+    Os cinco numeros do topo.
+
+    Em funcao propria porque a tela recarrega so este pedaco de tempos em
+    tempos — o resto da pagina fica parado.
+    """
+    hoje = timezone.localdate()
+    abertas = Demanda.objects.exclude(etapa=Demanda.Etapa.PUBLICADO)
+    return {
+        "total_abertas": abertas.count(),
+        "em_aprovacao": abertas.filter(etapa=Demanda.Etapa.APROVACAO).count(),
+        "atrasadas": abertas.filter(prazo__lt=hoje).count(),
+        "projetos_ativos": Projeto.objects.filter(status=Projeto.Status.ANDAMENTO).count(),
+        "publicacoes_semana": ItemAgenda.objects.filter(
+            tipo=ItemAgenda.Tipo.PUBLICACAO, data__gte=inicio_da_semana()
+        ).count(),
+    }
+
+
 @login_required
 def visao_geral(request):
     hoje = timezone.localdate()
@@ -75,13 +96,7 @@ def visao_geral(request):
         "aba": "visao",
         "titulo": "Visao geral",
         "subtitulo": "o que esta aberto, o que vence e o que vai ao ar",
-        "total_abertas": abertas.count(),
-        "em_aprovacao": abertas.filter(etapa=Demanda.Etapa.APROVACAO).count(),
-        "atrasadas": abertas.filter(prazo__lt=hoje).count(),
-        "projetos_ativos": Projeto.objects.filter(status=Projeto.Status.ANDAMENTO).count(),
-        "publicacoes_semana": ItemAgenda.objects.filter(
-            tipo=ItemAgenda.Tipo.PUBLICACAO, data__gte=inicio_da_semana()
-        ).count(),
+        **_numeros_da_visao(),
         "atencao": abertas.filter(prazo__lte=hoje + dt.timedelta(days=3)).select_related(
             "responsavel"
         )[:7],
@@ -92,8 +107,8 @@ def visao_geral(request):
     return render(request, "core/visao_geral.html", contexto)
 
 
-@login_required
-def agenda(request):
+def _semana_da_agenda(request):
+    """Os sete dias e o que ha em cada um. Serve a tela e o recarregamento."""
     try:
         deslocamento = int(request.GET.get("semana", 0))
     except ValueError:
@@ -112,13 +127,24 @@ def agenda(request):
             "itens": [x for x in itens if x.data == data],
         })
 
+    return {
+        "dias": dias,
+        "inicio": inicio,
+        "fim": fim,
+        "semana_anterior": deslocamento - 1,
+        "semana_proxima": deslocamento + 1,
+        "deslocamento": deslocamento,
+    }
+
+
+@login_required
+def agenda(request):
+    semana = _semana_da_agenda(request)
     return render(request, "core/agenda.html", {
         "aba": "agenda",
         "titulo": "Agenda semanal",
-        "subtitulo": f"semana de {inicio:%d/%m} a {fim:%d/%m}",
-        "dias": dias,
-        "semana_anterior": deslocamento - 1,
-        "semana_proxima": deslocamento + 1,
+        "subtitulo": f"semana de {semana['inicio']:%d/%m} a {semana['fim']:%d/%m}",
+        **semana,
     })
 
 
@@ -273,6 +299,50 @@ def _salvar(request, form, destino_padrao):
     return None
 
 
+# ---------------------------------------------------------------------------
+# Trabalho ao mesmo tempo
+#
+# Duas pessoas no mesmo registro e situacao normal num time. O que nao pode e
+# a segunda gravar por cima da primeira sem ninguem perceber. Sao duas defesas,
+# e elas resolvem coisas diferentes:
+#
+#   a trava   recusa o salvamento quando o registro mudou depois que o
+#             formulario foi aberto. E ela que protege o trabalho.
+#   o aviso   mostra "fulano esta editando" ao abrir. E ela que evita o
+#             encontro, mas nao garante nada sozinha.
+# ---------------------------------------------------------------------------
+
+
+def _versao(objeto):
+    """A hora da ultima alteracao, em texto, para viajar no formulario."""
+    return objeto.atualizado_em.isoformat()
+
+
+def _conflitou(request, objeto):
+    """
+    True quando o registro mudou entre abrir o formulario e salvar.
+
+    Formulario sem o campo `versao` (uma tela antiga, um robo) passa direto:
+    a trava vale para quem a carrega, e recusar o resto quebraria mais do que
+    protege.
+    """
+    enviado = request.POST.get("versao") or ""
+    return bool(enviado) and enviado != _versao(objeto)
+
+
+def _salvar_com_trava(request, form, objeto, destino_padrao):
+    """
+    Como `_salvar`, mas confere a versao antes de gravar.
+
+    Devolve (redirect_ou_None, conflitou). Quando conflitou, quem chama
+    re-desenha o formulario com o que a pessoa digitou — nada se perde,
+    ela so precisa decidir o que fazer com a mudanca do outro.
+    """
+    if request.method == "POST" and _conflitou(request, objeto):
+        return None, True
+    return _salvar(request, form, destino_padrao), False
+
+
 # ------------------------------------------------------------------ demanda
 
 
@@ -310,7 +380,9 @@ def criar_demanda(request):
 def editar_demanda(request, pk):
     demanda = get_object_or_404(Demanda, pk=pk)
     form = DemandaForm(request.POST or None, request.FILES or None, instance=demanda)
-    pronto = _salvar(request, form, reverse("core:demanda_detalhe", args=[demanda.pk]))
+    pronto, conflitou = _salvar_com_trava(
+        request, form, demanda, reverse("core:demanda_detalhe", args=[demanda.pk])
+    )
     if pronto:
         return pronto
     return render(request, "core/formulario.html", {
@@ -319,6 +391,10 @@ def editar_demanda(request, pk):
         "subtitulo": demanda.titulo,
         "form": form,
         "objeto": demanda,
+        "versao": _versao(demanda),
+        "conflitou": conflitou,
+        "presenca_tipo": "demanda",
+        "presenca_id": demanda.pk,
         "url_excluir": "core:excluir_demanda",
         "voltar_para": reverse("core:demanda_detalhe", args=[demanda.pk]),
     })
@@ -367,7 +443,7 @@ def criar_item_agenda(request):
 def editar_item_agenda(request, pk):
     item = get_object_or_404(ItemAgenda, pk=pk)
     form = ItemAgendaForm(request.POST or None, instance=item)
-    pronto = _salvar(request, form, reverse("core:agenda"))
+    pronto, conflitou = _salvar_com_trava(request, form, item, reverse("core:agenda"))
     if pronto:
         return pronto
     return render(request, "core/formulario.html", {
@@ -376,6 +452,10 @@ def editar_item_agenda(request, pk):
         "subtitulo": item.titulo,
         "form": form,
         "objeto": item,
+        "versao": _versao(item),
+        "conflitou": conflitou,
+        "presenca_tipo": "agenda",
+        "presenca_id": item.pk,
         "url_excluir": "core:excluir_item_agenda",
         "voltar_para": reverse("core:agenda"),
     })
@@ -442,7 +522,7 @@ def editar_cadastro(request, tipo, pk):
     form = ficha["form"](request.POST or None, instance=objeto)
     destino = reverse(ficha["volta"])
 
-    pronto = _salvar(request, form, destino)
+    pronto, conflitou = _salvar_com_trava(request, form, objeto, destino)
     if pronto:
         return pronto
 
@@ -452,6 +532,10 @@ def editar_cadastro(request, tipo, pk):
         "subtitulo": str(objeto),
         "form": form,
         "objeto": objeto,
+        "versao": _versao(objeto),
+        "conflitou": conflitou,
+        "presenca_tipo": tipo,
+        "presenca_id": objeto.pk,
         # A rota de excluir recebe o tipo junto com o pk, entao o template
         # generico nao da conta: mandamos o endereco ja montado.
         "url_excluir_pronta": reverse("core:excluir_cadastro", args=[tipo, objeto.pk]),
@@ -535,3 +619,76 @@ def equipe(request):
         "ativas": [p for p in pessoas if p.ativo],
         "inativas": [p for p in pessoas if not p.ativo],
     })
+
+
+# ===========================================================================
+# Atualizacao sem recarregar a pagina
+#
+# Nada de WebSocket aqui: o navegador pergunta de tempos em tempos e troca o
+# pedaco que mudou. Com um time pequeno isso e indistinguivel de tempo real,
+# roda no mesmo nginx + gunicorn de sempre e nao tem como derrubar o painel.
+#
+# Se um dia doze segundos incomodarem, o transporte troca sem mexer nestas
+# views: elas continuam devolvendo o mesmo pedaco de HTML.
+# ===========================================================================
+
+
+@login_required
+def pedaco_visao(request):
+    """Os cinco numeros do topo da visao geral, sozinhos."""
+    return render(request, "core/_visao_numeros.html", _numeros_da_visao())
+
+
+@login_required
+def pedaco_agenda(request):
+    """A grade dos sete dias, sozinha. Respeita o ?semana= da tela."""
+    return render(request, "core/_agenda_semana.html", _semana_da_agenda(request))
+
+
+@login_required
+@require_POST
+def bater_ponto(request):
+    """
+    "Ainda estou com esta tela aberta."
+
+    Chamado pelo navegador de quem esta num formulario, a cada meio minuto.
+    Devolve quem mais esta no mesmo registro, para a tela avisar.
+
+    Nunca levanta erro por dado estranho: e uma chamada de fundo, e uma tela
+    quebrada por causa dela seria pior do que o aviso que ela entrega.
+    """
+    tipo = (request.POST.get("tipo") or "").strip()[:40]
+    try:
+        objeto_id = int(request.POST.get("id") or 0)
+    except (TypeError, ValueError):
+        objeto_id = 0
+
+    if not tipo or objeto_id <= 0:
+        return JsonResponse({"outros": []})
+
+    EdicaoAberta.objects.update_or_create(
+        tipo=tipo, objeto_id=objeto_id, usuario=request.user, defaults={}
+    )
+
+    # Faxina oportunista: so das linhas velhas deste mesmo registro. Barato,
+    # e evita precisar de uma tarefa agendada so para isto.
+    corte = timezone.now() - dt.timedelta(seconds=EdicaoAberta.VALIDADE * 4)
+    EdicaoAberta.objects.filter(tipo=tipo, objeto_id=objeto_id, visto_em__lt=corte).delete()
+
+    return JsonResponse({"outros": EdicaoAberta.outros_editando(tipo, objeto_id, request.user)})
+
+
+@login_required
+@require_POST
+def largar_ponto(request):
+    """Saiu da tela de propria vontade. Some da lista na hora, sem esperar."""
+    tipo = (request.POST.get("tipo") or "").strip()[:40]
+    try:
+        objeto_id = int(request.POST.get("id") or 0)
+    except (TypeError, ValueError):
+        objeto_id = 0
+    if tipo and objeto_id > 0:
+        EdicaoAberta.objects.filter(
+            tipo=tipo, objeto_id=objeto_id, usuario=request.user
+        ).delete()
+    return JsonResponse({"ok": True})

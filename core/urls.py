@@ -38,4 +38,12 @@ urlpatterns = [
     path("perfis/", views.perfis, name="perfis"),
     path("equipe/", views.equipe, name="equipe"),
     path("conexoes/", views.conexoes, name="conexoes"),
+
+    # ------------------------------------------------ atualizacao viva
+    # Chamadas de fundo, feitas pelo navegador. Devolvem um pedaco de
+    # HTML ou um JSON curto, nunca uma pagina inteira.
+    path("vivo/visao/", views.pedaco_visao, name="pedaco_visao"),
+    path("vivo/agenda/", views.pedaco_agenda, name="pedaco_agenda"),
+    path("vivo/ponto/", views.bater_ponto, name="bater_ponto"),
+    path("vivo/ponto/sair/", views.largar_ponto, name="largar_ponto"),
 ]

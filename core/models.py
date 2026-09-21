@@ -5,6 +5,9 @@ Cada classe aqui vira uma tabela no banco e uma tela pronta no /admin.
 Mexeu em campo? Rode: python manage.py makemigrations && python manage.py migrate
 """
 
+import datetime as dt
+
+from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
@@ -35,6 +38,8 @@ class Responsavel(models.Model):
     area = models.CharField("area", max_length=60, blank=True)
     ativo = models.BooleanField("ativo", default=True)
 
+    atualizado_em = models.DateTimeField("atualizado em", auto_now=True)
+
     class Meta:
         verbose_name = "responsavel"
         verbose_name_plural = "responsaveis"
@@ -61,6 +66,8 @@ class Projeto(models.Model):
     pasta = models.URLField("link da pasta", blank=True)
     descricao = models.TextField("descricao", blank=True)
     criado_em = models.DateTimeField("criado em", auto_now_add=True)
+
+    atualizado_em = models.DateTimeField("atualizado em", auto_now=True)
 
     class Meta:
         verbose_name = "projeto"
@@ -143,6 +150,8 @@ class ItemAgenda(models.Model):
     observacoes = models.TextField("observacoes", blank=True)
     mlabs_post_id = models.CharField("id do post no mLabs", max_length=40, blank=True)
 
+    atualizado_em = models.DateTimeField("atualizado em", auto_now=True)
+
     class Meta:
         verbose_name = "item da agenda"
         verbose_name_plural = "agenda"
@@ -166,6 +175,8 @@ class Metrica(models.Model):
         help_text="manual, meta_ads, youtube... preenchido pela rotina de coleta.",
     )
     observacoes = models.TextField("observacoes", blank=True)
+
+    atualizado_em = models.DateTimeField("atualizado em", auto_now=True)
 
     class Meta:
         verbose_name = "metrica"
@@ -203,6 +214,8 @@ class Influenciador(models.Model):
     proxima_entrega = models.DateField("proxima entrega", null=True, blank=True)
     observacoes = models.TextField("observacoes", blank=True)
 
+    atualizado_em = models.DateTimeField("atualizado em", auto_now=True)
+
     class Meta:
         verbose_name = "influenciador"
         verbose_name_plural = "influenciadores"
@@ -230,6 +243,8 @@ class Novelinha(models.Model):
     publicacao = models.DateField("publicacao", null=True, blank=True)
     sinopse = models.TextField("sinopse", blank=True)
 
+    atualizado_em = models.DateTimeField("atualizado em", auto_now=True)
+
     class Meta:
         verbose_name = "novelinha"
         verbose_name_plural = "novelinhas"
@@ -248,6 +263,8 @@ class PerfilDiretor(models.Model):
     posts_semana = models.PositiveSmallIntegerField("publicados nesta semana", default=0)
     ultimo_post = models.DateField("ultimo post", null=True, blank=True)
     observacoes = models.TextField("pauta / observacoes", blank=True)
+
+    atualizado_em = models.DateTimeField("atualizado em", auto_now=True)
 
     class Meta:
         verbose_name = "perfil de diretor"
@@ -285,6 +302,8 @@ class Arquivo(models.Model):
     url = models.URLField("link", blank=True)
     observacoes = models.TextField("observacoes", blank=True)
 
+    atualizado_em = models.DateTimeField("atualizado em", auto_now=True)
+
     class Meta:
         verbose_name = "arquivo"
         verbose_name_plural = "arquivos e pastas"
@@ -292,3 +311,54 @@ class Arquivo(models.Model):
 
     def __str__(self):
         return self.nome
+
+
+class EdicaoAberta(models.Model):
+    """
+    Quem esta com um formulario aberto agora.
+
+    Existe para avisar antes do estrago: se a Thais abriu a demanda 12, o
+    Erick ve "Thais esta editando" ao abrir a mesma. Nao e uma trava — ele
+    ainda pode editar. A trava de verdade e a comparacao de `atualizado_em`
+    no momento de salvar, que recusa gravar por cima de uma versao velha.
+
+    O navegador de quem esta com a tela aberta bate ponto de tempos em tempos.
+    Quem parar de bater ponto some da lista sozinho, sem precisar de limpeza:
+    a consulta so olha os registros recentes. Fechar a aba, cair a internet ou
+    desligar o PC dao no mesmo, que e o que se quer — nenhuma dessas situacoes
+    avisa o servidor.
+    """
+
+    #: Segundos sem bater ponto ate a pessoa ser considerada fora.
+    VALIDADE = 90
+
+    tipo = models.CharField("tipo de registro", max_length=40)
+    objeto_id = models.PositiveIntegerField("id do registro")
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, verbose_name="usuario"
+    )
+    visto_em = models.DateTimeField("visto em", auto_now=True)
+
+    class Meta:
+        verbose_name = "edicao aberta"
+        verbose_name_plural = "edicoes abertas"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tipo", "objeto_id", "usuario"], name="uma_edicao_por_pessoa_e_registro"
+            )
+        ]
+        indexes = [models.Index(fields=["tipo", "objeto_id", "visto_em"])]
+
+    def __str__(self):
+        return f"{self.usuario} em {self.tipo}#{self.objeto_id}"
+
+    @classmethod
+    def outros_editando(cls, tipo, objeto_id, usuario):
+        """Nomes de quem mais esta com este registro aberto, fora o proprio."""
+        corte = timezone.now() - dt.timedelta(seconds=cls.VALIDADE)
+        pessoas = (
+            cls.objects.filter(tipo=tipo, objeto_id=objeto_id, visto_em__gte=corte)
+            .exclude(usuario=usuario)
+            .select_related("usuario")
+        )
+        return [p.usuario.get_full_name() or p.usuario.get_username() for p in pessoas]

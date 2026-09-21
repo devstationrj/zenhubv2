@@ -1,0 +1,34 @@
+{% comment %}
+  A grade dos sete dias.
+
+  Mesmo HTML na tela e no recarregamento de fundo (core:pedaco_agenda).
+  Espera: dias, pode_editar.
+{% endcomment %}
+{% for dia in dias %}
+  <div class="day {% if dia.hoje %}today{% endif %}">
+    <header>
+      <span class="d">{{ dia.data|date:"d" }}</span>
+      <span class="m">{{ dia.data|date:"D" }} · {{ dia.data|date:"M" }}</span>
+    </header>
+    <div class="stack">
+      {% for item in dia.itens %}
+        {% if pode_editar %}
+          <a class="slot" href="{% url 'core:editar_item_agenda' item.pk %}?next={{ request.get_full_path|urlencode }}">
+            <span class="h">{{ item.hora|time:"H:i"|default:"--:--" }}</span>
+            <span class="t">{{ item.titulo }}</span>
+            <span class="c">{{ item.get_tipo_display }}{% if item.canal %} · {{ item.get_canal_display }}{% endif %}</span>
+          </a>
+        {% else %}
+          <div class="slot slot-leitura">
+            <span class="h">{{ item.hora|time:"H:i"|default:"--:--" }}</span>
+            <span class="t">{{ item.titulo }}</span>
+            <span class="c">{{ item.get_tipo_display }}{% if item.canal %} · {{ item.get_canal_display }}{% endif %}</span>
+          </div>
+        {% endif %}
+      {% endfor %}
+      {% if pode_editar %}
+        <a class="add" href="{% url 'core:criar_item_agenda' %}?data={{ dia.data|date:'Y-m-d' }}&amp;next={{ request.get_full_path|urlencode }}">+ adicionar</a>
+      {% endif %}
+    </div>
+  </div>
+{% endfor %}
