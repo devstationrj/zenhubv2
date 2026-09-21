@@ -33,19 +33,27 @@
       <header><h3>{{ coluna.nome }}</h3><span class="count">{{ coluna.itens|length }}</span></header>
       <div class="stack">
         {% for d in coluna.itens %}
-          <div class="card p-{{ d.prioridade }}">
+          <div class="card p-{{ d.prioridade }} {% if pode_editar %}cartao-clicavel{% endif %}">
             {% comment %}
               Abrir o cartao e leitura, nao edicao: a Diretoria tambem ve a
               arte e o briefing. Quem edita e so quem pode, la dentro.
             {% endcomment %}
             <a class="t" href="{% url 'core:demanda_detalhe' d.pk %}">{{ d.titulo }}</a>
             {% if d.imagem %}<span class="card-tem-arte" title="tem arte anexada">arte</span>{% endif %}
+            <p class="cartao-descricao">{{ d.observacoes|default:"Briefing ainda não informado."|truncatechars:170 }}</p>
+            <dl class="cartao-ficha">
+              <div><dt>Responsável</dt><dd>{{ d.responsavel|default:"A definir" }}</dd></div>
+              <div><dt>Prioridade</dt><dd>{{ d.get_prioridade_display }}</dd></div>
+              <div><dt>Projeto</dt><dd>{{ d.projeto|default:"Sem projeto" }}</dd></div>
+              <div><dt>Prazo</dt><dd>{{ d.prazo|date:"d/m/Y"|default:"A definir" }}</dd></div>
+            </dl>
             <div class="meta">
               {% if d.canal %}<span class="pill accent">{{ d.get_canal_display }}</span>{% endif %}
               {% if d.prazo %}<span class="pill {% if d.atrasada %}crit{% endif %}">{{ d.prazo|date:"d/m" }}</span>{% endif %}
               {% if d.responsavel %}<span class="who">{{ d.responsavel }}</span>{% endif %}
             </div>
             {% if pode_editar %}
+              <a class="btn tiny editar-cartao" href="{% url 'core:editar_demanda' d.pk %}?next={{ request.get_full_path|urlencode }}">Editar demanda ↗</a>
               <form method="post" action="{% url 'core:mover_demanda' d.pk %}" style="display:flex;gap:6px">
                 {% csrf_token %}
                 <button class="btn tiny ghost" name="direcao" value="tras" type="submit">&larr;</button>

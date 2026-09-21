@@ -1,52 +1,26 @@
 {% extends "base.html" %}
 {% block conteudo %}
-<div class="sectionhead">
-  <p>cada projeto guarda o link da pasta, o responsavel e o quanto ja andou</p>
-  <div class="spacer"></div>
-  {% if pode_editar %}<a class="btn tiny" href="{% url 'core:criar_cadastro' 'projeto' %}">+ Projeto</a>{% endif %}
-</div>
-
+<div class="sectionhead"><p>Objetivos, responsáveis e próximos prazos em um só lugar.</p><div class="spacer"></div>{% if pode_editar %}<a class="btn primary" href="{% url 'core:criar_cadastro' 'projeto' %}">+ Projeto</a>{% endif %}</div>
 <div class="projects">
-  {% for p in projetos %}
-    <div class="proj">
-      <div style="display:flex;gap:8px;align-items:center">
-        <h3>{{ p.nome }}</h3>
-        <span class="pill {% if p.status == 'andamento' %}accent{% elif p.status == 'concluido' %}ok{% elif p.status == 'pausado' %}warn{% endif %}">{{ p.get_status_display }}</span>
-      </div>
-      {% if p.descricao %}<p>{{ p.descricao }}</p>{% endif %}
-      <div class="bar"><i style="width:{{ p.progresso }}%"></i></div>
-      <div class="foot">
-        <span>{{ p.responsavel|default:"sem responsavel" }} · prazo {{ p.prazo|date:"d/m"|default:"—" }} · {{ p.progresso }}%</span>
-        <div class="spacer"></div>
-        {% if p.pasta %}<a href="{{ p.pasta }}" target="_blank" rel="noopener">abrir pasta</a>{% endif %}
-        {% if pode_editar %}<a class="btn tiny ghost" href="{% url 'core:editar_cadastro' 'projeto' p.pk %}">editar</a>{% endif %}
-      </div>
-    </div>
-  {% empty %}
-    <div class="empty">Nenhum projeto cadastrado ainda.</div>
-  {% endfor %}
+{% for p in projetos %}
+<article class="proj {% if pode_editar %}cartao-clicavel{% endif %}">
+  <div class="registro-cabecalho"><h3>{{ p.nome }}</h3><span class="pill {% if p.status == 'concluido' %}ok{% elif p.status == 'pausado' %}warn{% else %}accent{% endif %}">{{ p.get_status_display }}</span></div>
+  <p>{{ p.descricao|default:"Descrição ainda não informada." }}</p>
+  <dl class="cartao-ficha"><div><dt>Responsável</dt><dd>{{ p.responsavel|default:"A definir" }}</dd></div><div><dt>Prazo</dt><dd>{{ p.prazo|date:"d/m/Y"|default:"A definir" }}</dd></div><div><dt>Progresso</dt><dd>{{ p.progresso }}%</dd></div></dl>
+  <div class="bar"><i style="width:{{ p.progresso }}%"></i></div>
+  <footer class="cartao-rodape">{% if pode_editar %}<a class="btn tiny editar-cartao" href="{% url 'core:editar_cadastro' 'projeto' p.pk %}?next={{ request.get_full_path|urlencode }}">Editar projeto ↗</a>{% endif %}{% if p.pasta %}<a class="btn tiny ghost" href="{{ p.pasta }}" target="_blank" rel="noopener">Abrir pasta</a>{% endif %}</footer>
+</article>
+{% empty %}<div class="empty">Nenhum projeto cadastrado ainda.</div>{% endfor %}
 </div>
-
-<section class="panel">
-  <header><h2>Arquivos e pastas</h2><div class="spacer"></div>
-    {% if pode_editar %}<a class="btn tiny" href="{% url 'core:criar_cadastro' 'arquivo' %}">+ Arquivo</a>{% endif %}</header>
-  <div class="tablewrap">
-    <table>
-      <thead><tr><th>Arquivo</th><th>Tipo</th><th>Projeto</th><th>Link</th><th></th></tr></thead>
-      <tbody>
-        {% for a in arquivos %}
-          <tr>
-            <td class="rowmain">{{ a.nome }}</td>
-            <td><span class="pill">{{ a.get_tipo_display }}</span></td>
-            <td>{{ a.projeto|default:"—" }}</td>
-            <td>{% if a.url %}<a href="{{ a.url }}" target="_blank" rel="noopener">abrir</a>{% else %}—{% endif %}</td>
-            <td class="acts">{% if pode_editar %}<a class="btn tiny ghost" href="{% url 'core:editar_cadastro' 'arquivo' a.pk %}">editar</a>{% endif %}</td>
-          </tr>
-        {% empty %}
-          <tr><td colspan="5"><div class="empty">Nada cadastrado ainda.</div></td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</section>
+<div class="sectionhead"><h2>Arquivos e pastas</h2><div class="spacer"></div>{% if pode_editar %}<a class="btn" href="{% url 'core:criar_cadastro' 'arquivo' %}">+ Arquivo</a>{% endif %}</div>
+<div class="registros">
+{% for a in arquivos %}
+<article class="registro-card {% if pode_editar %}cartao-clicavel{% endif %}">
+  <div class="registro-cabecalho"><h3>{{ a.nome }}</h3><span class="pill">{{ a.get_tipo_display }}</span></div>
+  <dl class="cartao-ficha"><div><dt>Projeto</dt><dd>{{ a.projeto|default:"Sem projeto vinculado" }}</dd></div></dl>
+  {% if a.observacoes %}<p class="cartao-descricao">{{ a.observacoes|truncatechars:220 }}</p>{% endif %}
+  <footer class="cartao-rodape">{% if pode_editar %}<a class="btn tiny editar-cartao" href="{% url 'core:editar_cadastro' 'arquivo' a.pk %}?next={{ request.get_full_path|urlencode }}">Editar arquivo ↗</a>{% endif %}{% if a.url %}<a class="btn tiny ghost" href="{{ a.url }}" target="_blank" rel="noopener">Abrir arquivo</a>{% endif %}</footer>
+</article>
+{% empty %}<div class="empty">Nenhum arquivo cadastrado ainda.</div>{% endfor %}
+</div>
 {% endblock %}

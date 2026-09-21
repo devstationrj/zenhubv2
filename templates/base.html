@@ -6,12 +6,12 @@
   <title>{{ titulo }} — Central de Marketing</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="{% static 'css/painel.css' %}">
+  <link rel="stylesheet" href="{% static 'css/area-trabalho.css' %}?v=7">
 </head>
-{# data-ceu="discreto": aqui o céu é pano de fundo, não protagonista #}
-<body data-ceu="discreto">
-<canvas id="ceu" aria-hidden="true"></canvas>
+<body class="area-trabalho">
+
 
 <div class="app">
   {% include "core/_rail.html" %}
@@ -26,7 +26,7 @@
         {# Sem isso, quem só lê acha que o painel quebrou. #}
         <span class="pill" title="Sua conta acompanha, mas não altera">Somente leitura</span>
       {% endif %}
-      <button class="ceu-toggle" type="button" data-ceu-toggle>Desligar o céu</button>
+      
       {% comment %}
         O /admin do Django fica so para o superusuario, como ferramenta de
         socorro. A administracao do dia a dia acontece na nossa tela.
@@ -44,7 +44,7 @@
   </main>
 </div>
 
-<script src="{% static 'js/estrelas.js' %}" defer></script>
+<script src="{% static 'js/cartoes.js' %}?v=1" defer></script>
 <script src="{% static 'js/vivo.js' %}" defer></script>
 </body>
 </html>

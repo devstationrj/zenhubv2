@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% block conteudo %}
 <div class="sectionhead">
-  <p>{% if pode_editar %}clique em um item para editar{% else %}sua conta tem acesso de leitura{% endif %}</p>
+  <p>{% if pode_editar %}Clique em um cartão para editar horário, responsável e detalhes.{% else %}sua conta tem acesso de leitura{% endif %}</p>
   <div class="spacer"></div>
   <a class="btn tiny" href="?semana={{ semana_anterior }}">&larr; Semana anterior</a>
   <a class="btn tiny" href="?semana=0">Esta semana</a>
-  <a class="btn tiny" href="?semana={{ semana_proxima }}">Proxima semana &rarr;</a>
+  <a class="btn tiny" href="?semana={{ semana_proxima }}">Próxima semana &rarr;</a>
 </div>
 
 {% comment %}

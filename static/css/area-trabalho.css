@@ -1,0 +1,185 @@
+/* Área de trabalho: cartões brancos. Login e administração Django mantêm seu tema. */
+body.area-trabalho{
+ --ground:#f4f6fa;--surface:#fff;--surface-2:#f7f9fc;--surface-3:#eef2f8;
+ --line:#dfe5ee;--line-soft:#e8edf4;--line-strong:#bbc9df;
+ --ink:#1d2940;--ink-2:#40516b;--muted:#60718a;--faint:#6f7e93;
+ --accent:#365fe5;--accent-2:#284bc4;--on-accent:#fff;--accent-soft:#edf2ff;
+ --estrela:#365fe5;--estrela-forte:#284bc4;--estrela-fraca:#edf2ff;
+ --ok:#21764e;--ok-soft:#eaf7ef;--warn:#8c5b10;--warn-soft:#fff5df;
+ --crit:#b63750;--crit-soft:#fff0f2;--live:#b84628;--live-soft:#fff0e8;
+ --r:18px;--r-sm:12px;--r-pill:10px;color-scheme:light;
+ font-size:14px;line-height:1.65;
+}
+.area-trabalho a{text-decoration-color:var(--line-strong)}
+.area-trabalho :focus-visible{outline:3px solid #5277eb;outline-offset:3px}
+.area-trabalho .app{grid-template-columns:236px minmax(0,1fr)}
+.area-trabalho .rail{background:#fff;padding:30px 18px;gap:26px;border-color:var(--line)}
+.area-trabalho .brand{padding:0 10px 24px;border-bottom:1px solid var(--line)}
+.area-trabalho .brand b{font-size:16px;font-weight:700;letter-spacing:-.04em}
+.area-trabalho .brand span{font-size:11px;margin-top:5px}
+.area-trabalho .navgroup>p{font-size:10px;text-transform:uppercase;letter-spacing:.12em;font-weight:700;margin-bottom:9px}
+.area-trabalho .navbtn{padding:10px 12px;font-size:12px;margin:2px 0}
+.area-trabalho .navbtn:hover{background:var(--surface-2)}
+.area-trabalho .navbtn[aria-current="true"]{background:var(--accent-soft);color:var(--accent);font-weight:700}
+.area-trabalho .topbar{background:#ffffffed;border-color:var(--line);padding:24px 30px}
+.area-trabalho .topbar h1{font-size:23px;font-weight:700;letter-spacing:-.04em}
+.area-trabalho .topbar .sub{margin-top:5px;font-size:12px}
+.area-trabalho .content{padding:28px 30px 70px;gap:24px}
+.area-trabalho .btn{font-size:12px;font-weight:600;padding:9px 14px;background:#fff;border-color:var(--line)}
+.area-trabalho .btn:hover{background:var(--accent-soft);border-color:#b7c8f5}
+.area-trabalho .btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.area-trabalho .btn.primary:hover{background:var(--accent-2);border-color:var(--accent-2)}
+.area-trabalho .btn.ghost{background:transparent;border-color:transparent;color:var(--accent)}
+.area-trabalho .btn.tiny{padding:6px 10px;font-size:11px}
+.area-trabalho input,.area-trabalho select,.area-trabalho textarea{background:#fff;min-height:43px;border-color:var(--line)}
+.area-trabalho input[type="checkbox"]{min-height:auto;width:auto}
+.area-trabalho .panel,.area-trabalho .kpi,.area-trabalho .card,.area-trabalho .slot,.area-trabalho .proj,.area-trabalho .chcard,.area-trabalho .integ,.area-trabalho .conexao,.registro-card,.resumo-card{
+ background:#fff;border:1px solid var(--line);box-shadow:0 4px 18px #24395b05;border-radius:var(--r);min-width:0;
+}
+.area-trabalho .panel>header{padding:20px 22px;flex-wrap:wrap}
+.area-trabalho .panel>header h2{font-weight:600;font-size:15px}
+.area-trabalho .panel .body{padding:22px}
+.area-trabalho .kpis{gap:16px;background:none;border:0;overflow:visible}
+.area-trabalho .kpi{padding:22px;gap:10px}.area-trabalho .kpi .v{font-weight:600;font-size:36px}
+.area-trabalho .kpi .k{font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+.area-trabalho .pill{background:var(--surface-3);color:var(--ink-2);font-size:10px;font-weight:600;white-space:normal;line-height:1.5}
+.area-trabalho .pill.ok{background:var(--ok-soft);color:var(--ok)}
+.area-trabalho .pill.warn{background:var(--warn-soft);color:var(--warn)}
+.area-trabalho .pill.crit{background:var(--crit-soft);color:var(--crit)}
+.area-trabalho .pill.accent{background:var(--accent-soft);color:var(--accent)}
+.area-trabalho .pill.live{background:var(--live-soft);color:var(--live)}
+.area-trabalho .week{gap:12px;background:none;border:0;border-radius:0;overflow-x:auto;grid-template-columns:repeat(7,minmax(174px,1fr));padding:2px 2px 14px}
+.area-trabalho .day{background:#eaf0f6;border:1px solid #e4eaf3;border-radius:16px;min-height:350px}
+.area-trabalho .day.today{background:#e8efff;border-color:#bbcafa}
+.area-trabalho .day>header{padding:16px 13px 14px;align-items:center;flex-wrap:wrap}
+.area-trabalho .day>header .d{font-size:22px;font-weight:700}.area-trabalho .day.today>header .d{color:var(--accent)}
+.area-trabalho .day.today>header .d:after{background:var(--accent)}
+.area-trabalho .day .stack{gap:12px;padding:0 10px 12px}
+.area-trabalho .slot{gap:10px;padding:16px 13px;border-radius:13px;color:var(--ink);transition:box-shadow .18s,border-color .18s}
+.area-trabalho a.slot:hover{border-color:#9eb6f2;box-shadow:0 8px 20px #365fe514}
+.area-trabalho .slot .h{font-size:11px;font-weight:700;color:var(--accent)}
+.area-trabalho .slot .t{font-size:13px;font-weight:600;line-height:1.6}
+.area-trabalho .slot .c{font-size:11px}.area-trabalho .day .add{background:#ffffffb3;border:1px dashed #c2cede;text-align:center;padding:10px;color:var(--muted);margin-top:4px}
+.area-trabalho .day .add:hover{background:#fff;color:var(--accent)}
+.slot-responsavel{font-size:11px;color:var(--ink-2);padding-top:9px;border-top:1px solid var(--line-soft)}
+.slot-nota{font-size:11px;color:var(--muted);line-height:1.7}
+.editar-indicacao{font-size:10px;color:var(--accent);font-weight:600}
+.dia-vazio{font-size:11px;padding:18px 5px;color:var(--faint);text-align:center}
+.area-trabalho .board{gap:16px;grid-template-columns:repeat(5,minmax(245px,1fr));padding-bottom:18px}
+.area-trabalho .col{background:#eaf0f6;border-color:var(--line);border-radius:16px}
+.area-trabalho .col>header{padding:18px 16px}.area-trabalho .col>header h3{font-weight:600;color:var(--ink-2)}
+.area-trabalho .col .stack{gap:12px;padding:0 12px 12px}
+.area-trabalho .card{padding:18px;gap:14px;cursor:default}.area-trabalho .card:hover{background:#fff;border-color:#b7c8f5}
+.area-trabalho .card .t{font-size:14px;font-weight:600;line-height:1.6}.area-trabalho .card:before{width:26px;height:3px}
+.area-trabalho .card.p-baixa:before{background:#8fa5c3}
+.cartao-descricao{font-size:12px;color:var(--muted);line-height:1.75;margin:0}
+.cartao-ficha{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin:0}
+.cartao-ficha>div{min-width:0}.cartao-ficha dt{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);margin-bottom:4px}
+.cartao-ficha dd{font-size:12px;color:var(--ink-2);margin:0;overflow-wrap:anywhere}
+.cartao-rodape{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:14px;border-top:1px solid var(--line-soft)}
+.registros{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:18px}
+.registro-card{display:flex;flex-direction:column;gap:18px;padding:22px}
+.registro-card h3{font-size:17px;font-weight:600;overflow-wrap:anywhere}
+.registro-cabecalho{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.cartao-clicavel{cursor:pointer!important;transition:box-shadow .18s,border-color .18s}
+.cartao-clicavel:hover{border-color:#b7c8f5;box-shadow:0 8px 24px #365fe50b}
+.area-trabalho .projects,.area-trabalho .channels,.area-trabalho .integrs{gap:18px}
+.area-trabalho .proj,.area-trabalho .chcard,.area-trabalho .integ{padding:24px;gap:18px}
+.area-trabalho .proj h3,.area-trabalho .chcard h3{font-size:17px;font-weight:600}
+.area-trabalho .bar{height:5px;background:#e8edf6}.area-trabalho .bar>i{background:var(--accent)}
+.area-trabalho .chart .cbar,.area-trabalho .spark .area{fill:var(--accent)}
+.area-trabalho .spark .line{stroke:var(--accent)}
+.area-trabalho .chart text{fill:var(--muted)}.area-trabalho .chart .grid-l{stroke:var(--line)}
+.area-trabalho th{background:var(--surface-2);color:var(--muted)}.area-trabalho tbody tr:hover{background:var(--surface-2)}
+.area-trabalho .form-pagina{max-width:1000px}.area-trabalho .form-campos{gap:24px}
+.area-trabalho .form-acoes{padding:18px 0}.area-trabalho .form-acoes .primary{padding:12px 22px}
+.resumo-card{padding:17px;margin-bottom:12px}.resumo-card:last-child{margin-bottom:0}
+.area-trabalho .empty{background:#ffffffa6;line-height:1.7}
+.area-trabalho .conexoes{grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr))}
+.area-trabalho .detalhe-sem-imagem{background:#fff}
+.area-trabalho .movimento{background:#fff}
+
+/* Cards de informação (kpi, canais, projetos, integrações, conexões,
+   registro-card, resumo-card): texto em negrito para leitura mais rápida
+   de longe. O card do quadro (.card, demanda) e o slot da agenda ficam
+   de fora — são item de trabalho, não leitura de número. */
+.area-trabalho .kpi .k,
+.area-trabalho .kpi .n,
+.area-trabalho .chcard dt,
+.area-trabalho .chcard dd,
+.area-trabalho .cartao-ficha dd,
+.area-trabalho .cartao-descricao,
+.area-trabalho .proj p,
+.area-trabalho .integ h3,
+.area-trabalho .integ p,
+.area-trabalho .conexao h3,
+.area-trabalho .conexao-traz,
+.area-trabalho .conexao-como,
+.area-trabalho .resumo-card .rowmain,
+.area-trabalho .resumo-card .rowsub{
+ font-weight:600;
+}
+@media(min-width:1800px){.area-trabalho .content{max-width:1900px;width:100%;margin:auto}}
+@media(max-width:1100px){.area-trabalho .week{grid-template-columns:repeat(7,minmax(190px,1fr))}}
+@media(max-width:900px){.area-trabalho .app{grid-template-columns:1fr}.area-trabalho .rail{padding:16px;gap:12px}.area-trabalho .brand{padding:0 15px 0 0;border:0}.area-trabalho .navbtn{white-space:nowrap}.area-trabalho .topbar{position:static;padding:20px}.area-trabalho .content{padding:22px 16px 50px}}
+@media(max-width:600px){.area-trabalho .week{grid-template-columns:1fr;overflow:visible}.area-trabalho .day{min-height:140px}.area-trabalho .day .stack{padding:0 14px 14px}.area-trabalho .topbar h1{font-size:21px}.area-trabalho .sectionhead{gap:8px}.area-trabalho .sectionhead>p{width:100%}.area-trabalho .content>.grid{grid-template-columns:1fr!important}.area-trabalho .projects{grid-template-columns:1fr}.area-trabalho .board{grid-template-columns:repeat(5, minmax(270px,85vw))}.area-trabalho .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.area-trabalho .kpi{padding:16px}}
+@media print{.area-trabalho .rail,.area-trabalho .topbar .btn,.cartao-rodape,.area-trabalho .day .add{display:none}.area-trabalho .app{display:block}.area-trabalho .topbar{position:static}.area-trabalho .week{grid-template-columns:repeat(3,1fr);overflow:visible}.area-trabalho .slot,.registro-card{break-inside:avoid;box-shadow:none}}
+
+/* Fundo escuro; somente os balões de informação são brancos. */
+body.area-trabalho{
+ --ground:#000;--surface:#0b0e14;--surface-2:#11151d;--surface-3:#1a2029;
+ --line:#252b36;--line-soft:#1b2029;--line-strong:#404b5d;
+ --ink:#fff;--ink-2:#d3dae5;--muted:#a0acc0;--faint:#8f9bb0;
+ --accent:#6996ff;--accent-2:#4879ea;--accent-soft:#15213b;
+ --estrela:#8fc3ff;--ok:#7fc9a3;--ok-soft:#163025;
+ --warn:#ddb265;--warn-soft:#302817;--crit:#e8877a;--crit-soft:#351f23;
+ color-scheme:dark;
+}
+.area-trabalho .rail{background:#000}
+.area-trabalho .topbar{background:rgba(0,0,0,.9)}
+/* Aba do menu: retângulo branco cheio, texto bem pesado, para destacar
+   sobre o fundo preto da barra lateral. */
+.area-trabalho .navbtn{
+ background:#fff; color:#12151c; font-weight:800;
+ border:1px solid rgba(255,255,255,.3); border-radius:6px;
+}
+.area-trabalho .navbtn:hover{background:#eef2f8; border-color:rgba(255,255,255,.55)}
+.area-trabalho .navbtn[aria-current="true"]{background:#fff; color:#2952d1; border-color:#fff; font-weight:800}
+.area-trabalho .panel{background:var(--surface);border-color:var(--line-soft);box-shadow:none}
+.area-trabalho .day,.area-trabalho .col{background:#0b0e14;border-color:#202630}
+.area-trabalho .day.today{background:#111827;border-color:#35486c}
+.area-trabalho .day .add{background:transparent;border-color:#354054;color:#a0acc0}
+.area-trabalho .day .add:hover{background:#172135;color:#dce6ff}
+.area-trabalho .btn{background:transparent;border-color:var(--line);color:var(--ink)}
+.area-trabalho .btn:hover{background:var(--accent-soft);border-color:var(--line-strong)}
+.area-trabalho .btn.primary{background:#365fe5;border-color:#365fe5;color:#fff}
+.area-trabalho .btn.primary:hover{background:#284bc4;border-color:#284bc4}
+.area-trabalho .empty{background:transparent}
+.area-trabalho input,.area-trabalho select,.area-trabalho textarea{background:var(--surface-2);color:var(--ink)}
+.area-trabalho :is(.kpi,.card,.slot,.proj,.chcard,.integ,.conexao,.registro-card,.resumo-card,.form-pagina .panel,.detalhe .panel,.detalhe-sem-imagem){
+ --surface:#fff;--surface-2:#f7f9fc;--surface-3:#eef2f8;
+ --line:#dfe5ee;--line-soft:#e8edf4;--line-strong:#bbc9df;
+ --ink:#1d2940;--ink-2:#40516b;--muted:#60718a;--faint:#6f7e93;
+ --accent:#365fe5;--accent-2:#284bc4;--accent-soft:#edf2ff;
+ --estrela:#365fe5;--ok:#21764e;--ok-soft:#eaf7ef;
+ --warn:#8c5b10;--warn-soft:#fff5df;--crit:#b63750;--crit-soft:#fff0f2;
+ --live:#b84628;--live-soft:#fff0e8;
+ color-scheme:light;background:#fff;color:var(--ink);border-color:var(--line);
+}
+.area-trabalho .detalhe-sem-imagem{color:#40516b}
+.area-trabalho .form-acoes .btn.ghost{color:#a8c3ff}
+.area-trabalho .bar{background:var(--line)}
+
+/* =====================================================================
+   FUNDO DA ÁREA DE TRABALHO — sem estrelas, sem preto liso: um azul-noite
+   em degradê, mais claro nos cantos, escurecendo pro centro. Aplicado no
+   background do próprio elemento (rail e main), então continua atrás dos
+   cartões brancos e dos botões do menu.
+   ===================================================================== */
+.area-trabalho .rail,
+.area-trabalho main{
+ background-color:#060819;
+ background-image:
+  radial-gradient(ellipse 75% 65% at 6% 4%, rgba(37,68,224,.65), transparent 62%),
+  radial-gradient(ellipse 70% 60% at 96% 96%, rgba(20,38,170,.6), transparent 62%);
+}

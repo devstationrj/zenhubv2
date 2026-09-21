@@ -8,7 +8,7 @@
 
 <div class="channels">
   {% for c in cartoes %}
-    <div class="chcard">
+    <div class="chcard {% if pode_editar %}cartao-clicavel{% endif %}">
       <div class="top">
         <h3>{{ c.canal }}</h3>
         <div class="spacer"></div>
@@ -23,6 +23,7 @@
         <dt>Leads</dt><dd>{{ c.atual.leads }}</dd>
         <dt>Custo por lead</dt><dd>{% if c.atual.custo_por_lead %}R$ {{ c.atual.custo_por_lead|floatformat:0 }}{% else %}—{% endif %}</dd>
       </dl>
+      {% if pode_editar %}<footer class="cartao-rodape"><a class="btn tiny editar-cartao" href="{% url 'core:editar_cadastro' 'metrica' c.atual.pk %}?next={{ request.get_full_path|urlencode }}">Editar métricas ↗</a></footer>{% endif %}
     </div>
   {% empty %}
     <div class="empty">Nenhuma metrica lancada. Comece por “+ Lancar metrica”.</div>
@@ -47,7 +48,7 @@
         {% for ponto in serie %}
           <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end">
             <span style="font-size:12px;color:var(--ink-2)">{{ ponto.m.leads }}</span>
-            <div style="width:100%;max-width:56px;background:#fff;border-radius:4px;height:{{ ponto.altura }}%"></div>
+            <div style="width:100%;max-width:56px;background:var(--accent);border-radius:4px;height:{{ ponto.altura }}%"></div>
             <span style="font-size:11px;color:var(--faint)">{{ ponto.m.periodo|date:"m/y" }}</span>
           </div>
         {% endfor %}
@@ -60,26 +61,21 @@
 
 <section class="panel">
   <header><h2>Lancamentos por periodo</h2></header>
-  <div class="tablewrap">
-    <table>
-      <thead><tr><th>Canal</th><th>Periodo</th><th class="num">Investimento</th><th class="num">Alcance</th><th class="num">Leads</th><th class="num">Conversas</th><th>Origem</th><th></th></tr></thead>
-      <tbody>
-        {% for m in metricas %}
-          <tr>
-            <td class="rowmain">{{ m.get_canal_display }}</td>
-            <td>{{ m.periodo|date:"m/Y" }}</td>
-            <td class="num">R$ {{ m.investimento|floatformat:0 }}</td>
-            <td class="num">{{ m.alcance }}</td>
-            <td class="num">{{ m.leads }}</td>
-            <td class="num">{{ m.conversas }}</td>
-            <td><span class="pill">{{ m.origem }}</span></td>
-            <td class="acts">{% if pode_editar %}<a class="btn tiny ghost" href="{% url 'core:editar_cadastro' 'metrica' m.pk %}">editar</a>{% endif %}</td>
-          </tr>
-        {% empty %}
-          <tr><td colspan="8"><div class="empty">Nada lancado ainda.</div></td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  <div class="body registros">
+    {% for m in metricas %}
+    <article class="registro-card {% if pode_editar %}cartao-clicavel{% endif %}">
+      <div class="registro-cabecalho"><h3>{{ m.get_canal_display }}</h3><span class="pill accent">{{ m.periodo|date:"m/Y" }}</span></div>
+      <dl class="cartao-ficha">
+        <div><dt>Investimento</dt><dd>R$ {{ m.investimento|floatformat:2 }}</dd></div>
+        <div><dt>Alcance</dt><dd>{{ m.alcance }}</dd></div>
+        <div><dt>Leads</dt><dd>{{ m.leads }}</dd></div>
+        <div><dt>Conversas</dt><dd>{{ m.conversas }}</dd></div>
+        <div><dt>Origem</dt><dd>{{ m.origem }}</dd></div>
+      </dl>
+      {% if m.observacoes %}<p class="cartao-descricao">{{ m.observacoes|truncatechars:200 }}</p>{% endif %}
+      {% if pode_editar %}<footer class="cartao-rodape"><a class="btn tiny editar-cartao" href="{% url 'core:editar_cadastro' 'metrica' m.pk %}?next={{ request.get_full_path|urlencode }}">Editar lançamento ↗</a></footer>{% endif %}
+    </article>
+    {% empty %}<div class="empty">Nenhum lançamento cadastrado.</div>{% endfor %}
   </div>
 </section>
 {% endblock %}

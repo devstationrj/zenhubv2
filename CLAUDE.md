@@ -109,7 +109,7 @@ Comandos próprios:
   quem cadastra.
 - **Nenhum segredo no código.** Chave, token e senha vêm do `.env` via
   `django-environ`. O `.env` não vai para o git.
-- **Visual: preto espacial, Open Sans, botões em pílula, superfícies planas sem
+- **Visual: preto espacial, Rubik, botões em pílula, superfícies planas sem
   sombra.** `static/css/painel.css` é o arquivo do painel; `static/css/admin-zen.css`
   tema o admin apenas redefinindo as variáveis CSS do Django — nunca reescreva o
   CSS do admin, que muda a cada versão. Cor só para estado (ok / atenção / crítico),

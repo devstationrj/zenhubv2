@@ -30,7 +30,7 @@
   --crit:#E8877A; --crit-soft:rgba(232,135,122,.12);
   --live:#FF6A55; --live-soft:rgba(255,106,85,.14);
   --r:14px; --r-sm:10px; --r-pill:999px;
-  --sans:"Open Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  --sans:"Rubik", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
   --display:var(--sans);
   --mono:"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   color-scheme: dark;
