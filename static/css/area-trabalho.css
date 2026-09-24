@@ -15,7 +15,8 @@ body.area-trabalho{
 .area-trabalho .app{grid-template-columns:236px minmax(0,1fr)}
 .area-trabalho .rail{background:#fff;padding:30px 18px;gap:26px;border-color:var(--line)}
 .area-trabalho .brand{padding:0 10px 24px;border-bottom:1px solid var(--line)}
-.area-trabalho .brand b{font-size:16px;font-weight:700;letter-spacing:-.04em}
+/* Só essa frase (logo abaixo da marca) foge do Rubik do resto do site. */
+.area-trabalho .brand b{font-family:"Manrope", var(--sans);font-size:16px;font-weight:700;letter-spacing:-.02em}
 .area-trabalho .brand span{font-size:11px;margin-top:5px}
 .area-trabalho .navgroup>p{font-size:10px;text-transform:uppercase;letter-spacing:.12em;font-weight:700;margin-bottom:9px}
 .area-trabalho .navbtn{padding:10px 12px;font-size:12px;margin:2px 0}
@@ -31,7 +32,7 @@ body.area-trabalho{
 .area-trabalho .btn.primary:hover{background:var(--accent-2);border-color:var(--accent-2)}
 .area-trabalho .btn.ghost{background:transparent;border-color:transparent;color:var(--accent)}
 .area-trabalho .btn.tiny{padding:6px 10px;font-size:11px}
-.area-trabalho input,.area-trabalho select,.area-trabalho textarea{background:#fff;min-height:43px;border-color:var(--line)}
+.area-trabalho input,.area-trabalho select,.area-trabalho textarea{background-color:#fff;min-height:43px;border-color:var(--line)}
 .area-trabalho input[type="checkbox"]{min-height:auto;width:auto}
 .area-trabalho .panel,.area-trabalho .kpi,.area-trabalho .card,.area-trabalho .slot,.area-trabalho .proj,.area-trabalho .chcard,.area-trabalho .integ,.area-trabalho .conexao,.registro-card,.resumo-card{
  background:#fff;border:1px solid var(--line);box-shadow:0 4px 18px #24395b05;border-radius:var(--r);min-width:0;
@@ -48,7 +49,7 @@ body.area-trabalho{
 .area-trabalho .pill.crit{background:var(--crit-soft);color:var(--crit)}
 .area-trabalho .pill.accent{background:var(--accent-soft);color:var(--accent)}
 .area-trabalho .pill.live{background:var(--live-soft);color:var(--live)}
-.area-trabalho .week{gap:12px;background:none;border:0;border-radius:0;overflow-x:auto;grid-template-columns:repeat(7,minmax(174px,1fr));padding:2px 2px 14px}
+.area-trabalho .week{gap:12px;background:none;border:0;border-radius:0;overflow-x:auto;grid-template-columns:repeat(7,minmax(174px,1fr));padding:22px 20px 26px}
 .area-trabalho .day{background:#eaf0f6;border:1px solid #e4eaf3;border-radius:16px;min-height:350px}
 .area-trabalho .day.today{background:#e8efff;border-color:#bbcafa}
 .area-trabalho .day>header{padding:16px 13px 14px;align-items:center;flex-wrap:wrap}
@@ -65,11 +66,12 @@ body.area-trabalho{
 .slot-nota{font-size:11px;color:var(--muted);line-height:1.7}
 .editar-indicacao{font-size:10px;color:var(--accent);font-weight:600}
 .dia-vazio{font-size:11px;padding:18px 5px;color:var(--faint);text-align:center}
-.area-trabalho .board{gap:16px;grid-template-columns:repeat(5,minmax(245px,1fr));padding-bottom:18px}
+.area-trabalho .board{gap:16px;grid-template-columns:repeat(5,minmax(245px,1fr));padding:22px 20px 26px}
 .area-trabalho .col{background:#eaf0f6;border-color:var(--line);border-radius:16px}
 .area-trabalho .col>header{padding:18px 16px}.area-trabalho .col>header h3{font-weight:600;color:var(--ink-2)}
 .area-trabalho .col .stack{gap:12px;padding:0 12px 12px}
 .area-trabalho .card{padding:18px;gap:14px;cursor:default}.area-trabalho .card:hover{background:#fff;border-color:#b7c8f5}
+.area-trabalho :is(.card,.slot,.proj,.chcard,.registro-card,.resumo-card,.detalhe-texto,.mov-texto){overflow-wrap:anywhere}
 .area-trabalho .card .t{font-size:14px;font-weight:600;line-height:1.6}.area-trabalho .card:before{width:26px;height:3px}
 .area-trabalho .card.p-baixa:before{background:#8fa5c3}
 .cartao-descricao{font-size:12px;color:var(--muted);line-height:1.75;margin:0}
@@ -150,12 +152,18 @@ body.area-trabalho{
 .area-trabalho .day.today{background:#111827;border-color:#35486c}
 .area-trabalho .day .add{background:transparent;border-color:#354054;color:#a0acc0}
 .area-trabalho .day .add:hover{background:#172135;color:#dce6ff}
-.area-trabalho .btn{background:transparent;border-color:var(--line);color:var(--ink)}
-.area-trabalho .btn:hover{background:var(--accent-soft);border-color:var(--line-strong)}
+/* Botão padrão (ex.: /admin) vira cartão branco, igual ao resto da área
+   de trabalho — sobre o fundo azul-marinho ele ficava quase invisível.
+   O primary continua azul: é a ação de destaque, tem que se diferenciar
+   até do botão branco. */
+.area-trabalho .btn{background:#fff;border-color:var(--line);color:#12151c}
+.area-trabalho .btn:hover{background:#eef2f8;border-color:var(--line-strong)}
 .area-trabalho .btn.primary{background:#365fe5;border-color:#365fe5;color:#fff}
 .area-trabalho .btn.primary:hover{background:#284bc4;border-color:#284bc4}
+.area-trabalho .btn.ghost{background:transparent;border-color:transparent;color:var(--accent)}
+.area-trabalho .btn.ghost:hover{background:var(--accent-soft)}
 .area-trabalho .empty{background:transparent}
-.area-trabalho input,.area-trabalho select,.area-trabalho textarea{background:var(--surface-2);color:var(--ink)}
+.area-trabalho input,.area-trabalho select,.area-trabalho textarea{background-color:var(--surface-2);color:var(--ink)}
 .area-trabalho :is(.kpi,.card,.slot,.proj,.chcard,.integ,.conexao,.registro-card,.resumo-card,.form-pagina .panel,.detalhe .panel,.detalhe-sem-imagem){
  --surface:#fff;--surface-2:#f7f9fc;--surface-3:#eef2f8;
  --line:#dfe5ee;--line-soft:#e8edf4;--line-strong:#bbc9df;
@@ -169,6 +177,26 @@ body.area-trabalho{
 .area-trabalho .detalhe-sem-imagem{color:#40516b}
 .area-trabalho .form-acoes .btn.ghost{color:#a8c3ff}
 .area-trabalho .bar{background:var(--line)}
+
+/* Cartão do quadro (Demandas): fundo branco garantido e texto em cores
+   neutras (grafite/cinza), nunca herdando a paleta escura da coluna —
+   é o que precisa ser lido rápido, então o contraste vem em primeiro. */
+.area-trabalho .card{background:#fff;border-color:#dfe5ee;color:#1d2940}
+.area-trabalho .card .t{color:#1d2940}
+.area-trabalho .card .t:hover{color:#365fe5}
+.area-trabalho .card .meta .who,
+.area-trabalho .card-tem-arte{color:#60718a;border-color:#dfe5ee}
+
+/* Contorno neon azul: todo contêiner de fundo preto (coluna do quadro,
+   coluna da agenda, painel de informação) ganha essa borda com brilho —
+   arredondada, sem mudar o raio já usado em cada um. */
+.area-trabalho .panel,
+.area-trabalho .day,
+.area-trabalho .day.today,
+.area-trabalho .col{
+ border:1.5px solid #3b5bff;
+ box-shadow:0 0 0 1px rgba(59,91,255,.35), 0 0 18px 2px rgba(59,91,255,.5), inset 0 0 14px rgba(59,91,255,.10);
+}
 
 /* =====================================================================
    FUNDO DA ÁREA DE TRABALHO — sem estrelas, sem preto liso: um azul-noite

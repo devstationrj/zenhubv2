@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block conteudo %}
 <form class="filters" method="get">
-  <select name="canal" onchange="this.form.submit()">
+  <select name="canal" aria-label="Filtrar por canal" onchange="this.form.submit()">
     <option value="">Todos os canais</option>
     {% for valor, rotulo in canais %}
       <option value="{{ valor }}" {% if valor == canal_atual %}selected{% endif %}>{{ rotulo }}</option>
@@ -12,7 +12,7 @@
     quer ao abrir o quadro. So aparece para quem tem conta ligada a uma pessoa
     da equipe — sem a ligacao ele filtraria nada e so confundiria.
   {% endcomment %}
-  <select name="quem" onchange="this.form.submit()">
+  <select name="quem" aria-label="Filtrar por responsável" onchange="this.form.submit()">
     <option value="">Todo mundo</option>
     {% if eu %}<option value="minhas" {% if quem == 'minhas' %}selected{% endif %}>Minhas ({{ eu.nome }})</option>{% endif %}
     <option value="ninguem" {% if quem == 'ninguem' %}selected{% endif %}>Sem responsavel</option>
@@ -20,7 +20,7 @@
       <option value="{{ p.pk }}" {% if quem == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.nome }}</option>
     {% endfor %}
   </select>
-  <input type="search" name="q" value="{{ busca }}" placeholder="Buscar no titulo…">
+  <input type="search" name="q" value="{{ busca }}" aria-label="Buscar no título" placeholder="Buscar no titulo…">
   <button class="btn tiny" type="submit">Filtrar</button>
   {% if algum_filtro %}<a class="btn tiny ghost" href="{% url 'core:demandas' %}">Limpar</a>{% endif %}
   <div class="spacer"></div>

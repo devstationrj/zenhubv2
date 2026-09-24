@@ -51,8 +51,8 @@
       rotular();
       if (!corpo.classList.contains("sem-ceu")) {
         dimensionar();
-        if (!rodando) laco();
       }
+      atualizar();
     });
   }
 
@@ -69,7 +69,7 @@
   var larg = 0;
   var alt = 0;
   var dpr = 1;
-  var rodando = false;
+  var quadro = null;
   var mouseX = 0;
   var mouseY = 0;
   var alvoX = 0;
@@ -78,9 +78,10 @@
   var pyPonteiro = -9999;
   var cadente = null;     // a estrela cadente da vez, ou null
 
-  var semMovimento = window.matchMedia
-    ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    : false;
+  var preferenciaMovimento = window.matchMedia
+    ? window.matchMedia("(prefers-reduced-motion: reduce)")
+    : null;
+  var semMovimento = preferenciaMovimento ? preferenciaMovimento.matches : false;
 
   function aleatorio(min, max) {
     return min + Math.random() * (max - min);
@@ -133,7 +134,7 @@
     ctx.clearRect(0, 0, larg, alt);
 
     // paralaxe: o céu acompanha o mouse de leve, só no login
-    if (CONF.paralaxe) {
+    if (CONF.paralaxe && !semMovimento) {
       mouseX += (alvoX - mouseX) * 0.04;
       mouseY += (alvoY - mouseY) * 0.04;
     }
@@ -154,12 +155,12 @@
         ? e.base
         : e.base * (0.42 + 0.58 * Math.sin(t * 0.0016 * e.ritmo + e.fase));
 
-      var px = e.x + mouseX * CONF.paralaxe * e.z;
-      var py = e.y + mouseY * CONF.paralaxe * e.z;
+      var px = semMovimento ? e.x : e.x + mouseX * CONF.paralaxe * e.z;
+      var py = semMovimento ? e.y : e.y + mouseY * CONF.paralaxe * e.z;
 
       // perto do cursor as estrelas acendem — a interação que dá a sensação
       // de que o campo reage a quem está olhando
-      if (CONF.halo) {
+      if (CONF.halo && !semMovimento) {
         var dx = px - pxPonteiro;
         var dy = py - pyPonteiro;
         var dist = Math.sqrt(dx * dx + dy * dy);
@@ -225,28 +226,59 @@
   }
 
   function laco() {
+    quadro = null;
     if (corpo.classList.contains("sem-ceu") || document.hidden) {
-      rodando = false;
       return;
     }
-    rodando = true;
     desenhar(performance.now());
-    requestAnimationFrame(laco);
+    // No modo reduzido, uma pintura basta: não há paralaxe nem cintilação.
+    if (!semMovimento) quadro = requestAnimationFrame(laco);
+  }
+
+  function pausar() {
+    if (quadro !== null) cancelAnimationFrame(quadro);
+    quadro = null;
+    tAnterior = 0;
+  }
+
+  function atualizar() {
+    pausar();
+    laco();
   }
 
   // --- eventos ---------------------------------------------------------
   var timerResize;
   window.addEventListener("resize", function () {
     clearTimeout(timerResize);
-    timerResize = setTimeout(dimensionar, 160);
+    timerResize = setTimeout(function () {
+      dimensionar();
+      atualizar();
+    }, 160);
   });
 
   document.addEventListener("visibilitychange", function () {
-    if (!document.hidden && !rodando) laco();
+    if (document.hidden) pausar();
+    else atualizar();
   });
+
+  if (preferenciaMovimento) {
+    var mudarMovimento = function (evento) {
+      semMovimento = evento.matches;
+      mouseX = mouseY = alvoX = alvoY = 0;
+      pxPonteiro = pyPonteiro = -9999;
+      cadente = null;
+      atualizar();
+    };
+    if (preferenciaMovimento.addEventListener) {
+      preferenciaMovimento.addEventListener("change", mudarMovimento);
+    } else if (preferenciaMovimento.addListener) {
+      preferenciaMovimento.addListener(mudarMovimento);
+    }
+  }
 
   if (CONF.paralaxe) {
     window.addEventListener("pointermove", function (ev) {
+      if (semMovimento) return;
       alvoX = (ev.clientX / window.innerWidth - 0.5) * 2;
       alvoY = (ev.clientY / window.innerHeight - 0.5) * 2;
       pxPonteiro = ev.clientX;

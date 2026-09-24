@@ -54,4 +54,6 @@ urlpatterns = [
     path("vivo/agenda/", views.pedaco_agenda, name="pedaco_agenda"),
     path("vivo/ponto/", views.bater_ponto, name="bater_ponto"),
     path("vivo/ponto/sair/", views.largar_ponto, name="largar_ponto"),
+    path("vivo/canais/", views.pedaco_canais, name="pedaco_canais"),
+    path("vivo/canais/atualizar/", views.atualizar_canais, name="atualizar_canais"),
 ]

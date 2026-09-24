@@ -4,51 +4,40 @@ Rotina diaria de coleta.
 Rode a mao:      python manage.py coletar_metricas
 No servidor:     cron chamando esse mesmo comando as 3h da manha.
 
+O que sabe buscar mora em integracoes/coleta.py — a tela de Canais usa a
+mesma funcao quando alguem abre a pagina. Duas copias da mesma logica dariam,
+mais cedo ou mais tarde, numeros diferentes dependendo de por onde vieram.
+
 Cada integracao que nao estiver configurada no .env e simplesmente pulada,
 entao da para ligar uma de cada vez sem quebrar as outras.
 """
 
-import datetime as dt
-
 from django.core.management.base import BaseCommand
-from django.utils import timezone
 
-from core.models import Canal, Metrica
-from integracoes import meta_ads, youtube
+from integracoes.coleta import coletar
 
 
 class Command(BaseCommand):
     help = "Busca os numeros do mes corrente nas APIs e grava em Metrica."
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--apenas", nargs="+", metavar="CHAVE",
+            help="Coleta so estas integracoes (ex.: --apenas google_ads meta_ads).",
+        )
+
     def handle(self, *args, **opcoes):
-        hoje = timezone.localdate()
-        inicio = hoje.replace(day=1)
-        periodo = inicio
-
-        coletas = [
-            ("Meta Ads", Canal.TRAFEGO, lambda: meta_ads.buscar_insights(inicio, hoje)),
-            ("YouTube", Canal.YOUTUBE, youtube.estatisticas_do_canal),
-        ]
-
-        for nome, canal, buscar in coletas:
-            try:
-                dados = buscar()
-            except Exception as erro:  # noqa: BLE001 — uma falha nao pode derrubar as outras
-                self.stderr.write(self.style.ERROR(f"{nome}: falhou — {erro}"))
-                continue
-
-            if dados is None:
+        # A rotina diaria sempre busca de novo: e ela que garante o fechamento
+        # do dia, mesmo que alguem tenha aberto a tela cinco minutos antes.
+        for r in coletar(chaves=opcoes.get("apenas"), forcar=True):
+            nome, situacao = r["nome"], r["situacao"]
+            if situacao == "gravado":
+                self.stdout.write(self.style.SUCCESS(f"{nome}: gravado."))
+            elif situacao == "sem_chave":
                 self.stdout.write(f"{nome}: sem credencial no .env, pulando.")
-                continue
-
-            Metrica.objects.update_or_create(
-                canal=canal,
-                periodo=periodo,
-                defaults={
-                    "investimento": dados.get("investimento", 0),
-                    "alcance": dados.get("alcance", 0),
-                    "leads": dados.get("leads", 0),
-                    "origem": nome.lower().replace(" ", "_"),
-                },
-            )
-            self.stdout.write(self.style.SUCCESS(f"{nome}: gravado para {periodo:%m/%Y}."))
+            elif situacao == "vazia":
+                self.stdout.write(f"{nome}: configurada, mas a API nao devolveu dado no periodo.")
+            elif situacao == "fresca":
+                self.stdout.write(f"{nome}: buscada ha instantes, mantida.")
+            else:
+                self.stderr.write(self.style.ERROR(f"{nome}: falhou — {r.get('erro')}"))

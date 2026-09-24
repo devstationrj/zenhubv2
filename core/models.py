@@ -19,6 +19,7 @@ class Canal(models.TextChoices):
     LIVE_21 = "21live", "21 Live"
     PODCAST = "podcast", "Podcast"
     TRAFEGO = "trafego", "Trafego pago"
+    GOOGLE_ADS = "google_ads", "Google Ads"
     TIKTOK = "tiktok", "TikTok"
     WHATSAPP = "whatsapp", "WhatsApp"
     NOVELINHAS = "novelinhas", "Novelinhas"

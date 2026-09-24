@@ -1,40 +1,39 @@
 {% extends "base.html" %}
 {% block conteudo %}
 <div class="sectionhead">
-  <p>enquanto as APIs nao entram, cada periodo e lancado a mao — o historico alimenta o grafico</p>
+  <p>
+    {% if tem_automatica %}
+      os canais com integração ligada são buscados ao abrir esta tela; Kwai e 21 Live não têm API e continuam sendo lançados à mão
+    {% else %}
+      nenhuma integração ligada ainda — cada período é lançado à mão, e o histórico alimenta o gráfico
+    {% endif %}
+  </p>
   <div class="spacer"></div>
+  {% if tem_automatica %}
+    {% comment %}
+      O botão existe para quem acabou de mexer na campanha e quer conferir.
+      Ele fura a validade de 5 minutos, mas não o piso de 30 segundos — a
+      API cobra cota por chamada e consolida em horas, então insistir mais
+      que isso devolveria o mesmo número.
+    {% endcomment %}
+    <button class="btn tiny" type="button" data-atualizar-canais>Atualizar agora</button>
+  {% endif %}
   {% if pode_editar %}<a class="btn tiny" href="{% url 'core:criar_cadastro' 'metrica' %}">+ Lancar metrica</a>{% endif %}
 </div>
 
-<div class="channels">
-  {% for c in cartoes %}
-    <div class="chcard {% if pode_editar %}cartao-clicavel{% endif %}">
-      <div class="top">
-        <h3>{{ c.canal }}</h3>
-        <div class="spacer"></div>
-        {% if c.variacao is not None %}
-          <span class="pill {% if c.variacao >= 0 %}ok{% else %}crit{% endif %}">{{ c.variacao }}% leads</span>
-        {% endif %}
-      </div>
-      <div class="rowsub">{{ c.atual.periodo|date:"m/Y" }}</div>
-      <dl>
-        <dt>Investimento</dt><dd>R$ {{ c.atual.investimento|floatformat:0 }}</dd>
-        <dt>Alcance</dt><dd>{{ c.atual.alcance }}</dd>
-        <dt>Leads</dt><dd>{{ c.atual.leads }}</dd>
-        <dt>Custo por lead</dt><dd>{% if c.atual.custo_por_lead %}R$ {{ c.atual.custo_por_lead|floatformat:0 }}{% else %}—{% endif %}</dd>
-      </dl>
-      {% if pode_editar %}<footer class="cartao-rodape"><a class="btn tiny editar-cartao" href="{% url 'core:editar_cadastro' 'metrica' c.atual.pk %}?next={{ request.get_full_path|urlencode }}">Editar métricas ↗</a></footer>{% endif %}
-    </div>
-  {% empty %}
-    <div class="empty">Nenhuma metrica lancada. Comece por “+ Lancar metrica”.</div>
-  {% endfor %}
+<div class="aviso-coleta" hidden data-coleta-aviso></div>
+
+<div class="channels"
+     data-vivo data-vivo-url="{% url 'core:pedaco_canais' %}"
+     {% if tem_automatica %}data-vivo-disparar="{% url 'core:atualizar_canais' %}"{% endif %}>
+  {% include "core/_canais_cartoes.html" %}
 </div>
 
 <section class="panel">
   <header><h2>Evolucao de leads</h2>
     <div class="spacer"></div>
     <form method="get">
-      <select name="canal" onchange="this.form.submit()">
+      <select name="canal" aria-label="Canal do gráfico" onchange="this.form.submit()">
         <option value="">Todos os canais</option>
         {% for valor, rotulo in canais %}
           <option value="{{ valor }}" {% if valor == canal_atual %}selected{% endif %}>{{ rotulo }}</option>
@@ -44,14 +43,21 @@
   </header>
   <div class="body">
     {% if serie %}
-      <div style="display:flex;align-items:flex-end;gap:14px;height:200px">
-        {% for ponto in serie %}
-          <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end">
-            <span style="font-size:12px;color:var(--ink-2)">{{ ponto.m.leads }}</span>
-            <div style="width:100%;max-width:56px;background:var(--accent);border-radius:4px;height:{{ ponto.altura }}%"></div>
-            <span style="font-size:11px;color:var(--faint)">{{ ponto.m.periodo|date:"m/y" }}</span>
-          </div>
-        {% endfor %}
+      <div class="grafico-rolagem" role="region" aria-label="Evolução de leads por canal e período" tabindex="0">
+        <div class="grafico-leads">
+          {% for ponto in serie %}
+            <div class="grafico-coluna">
+              <span class="grafico-valor">{{ ponto.m.leads }}</span>
+              <div class="grafico-faixa" aria-hidden="true">
+                <div class="grafico-barra" style="height:{{ ponto.altura }}%"></div>
+              </div>
+              <span class="grafico-periodo">
+                {{ ponto.m.periodo|date:"m/y" }}
+                {% if not canal_atual %}<small>{{ ponto.m.get_canal_display }}</small>{% endif %}
+              </span>
+            </div>
+          {% endfor %}
+        </div>
       </div>
     {% else %}
       <div class="empty">Sem lancamentos para este canal.</div>

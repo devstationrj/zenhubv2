@@ -92,16 +92,23 @@ INTEGRACOES = [
         "chave": "google_ads",
         "nome": "Google Ads",
         "categoria": "Anuncios",
-        "traz": "Investimento, impressoes e conversoes das campanhas.",
-        "onde": "Canais e metricas, somado ao Trafego pago",
-        "variaveis": ["GOOGLE_ADS_DEVELOPER_TOKEN", "GOOGLE_ADS_CUSTOMER_ID", "GOOGLE_ADS_REFRESH_TOKEN"],
+        "traz": "Investimento, impressoes (alcance) e leads (conversoes) das campanhas.",
+        "onde": "Canais e metricas, no canal Google Ads — separado do Meta Ads, para comparar",
+        "variaveis": [
+            "GOOGLE_ADS_CLIENT_ID", "GOOGLE_ADS_CLIENT_SECRET", "GOOGLE_ADS_REFRESH_TOKEN",
+            "GOOGLE_ADS_DEVELOPER_TOKEN", "GOOGLE_ADS_CUSTOMER_ID",
+        ],
         "como": (
-            "O developer token sai do Google Ads > Ferramentas > Centro de API e passa "
-            "por aprovacao do Google, que costuma demorar alguns dias. E a mais lenta "
-            "de liberar — se for ligar alguma, peca esta primeiro."
+            "O developer token sai do Google Ads > Ferramentas e configuracoes > Centro de "
+            "API e passa por aprovacao do Google, que costuma demorar alguns dias — a mais "
+            "lenta de liberar, entao peca primeiro se for ligar alguma. O client_id e o "
+            "client_secret vem de um app OAuth no Google Cloud Console; o refresh token sai "
+            "de rodar o fluxo OAuth uma vez com esse app e a conta do Google Ads. "
+            "GOOGLE_ADS_LOGIN_CUSTOMER_ID e opcional, so entra se a conta for acessada por "
+            "uma conta gerenciadora (MCC)."
         ),
         "quem": "Quem for administrador da conta do Google Ads.",
-        "pronta": False,
+        "pronta": True,
     },
 ]
 

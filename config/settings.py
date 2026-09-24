@@ -95,7 +95,13 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
-    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+    # Manifest (hash no nome do arquivo) so no servidor: em dev ele exige
+    # collectstatic a cada troca de CSS/JS, senão o navegador continua
+    # recebendo a copia velha de staticfiles/ em vez do arquivo editado.
+    "staticfiles": {
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
+        if DEBUG else "whitenoise.storage.CompressedManifestStaticFilesStorage"
+    },
 }
 
 # ------------------------------------------------------------------ midia

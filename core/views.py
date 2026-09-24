@@ -37,6 +37,7 @@ from .models import (
     Responsavel,
 )
 from .permissoes import NIVEIS, exige_administracao, exige_edicao, nivel_de
+from integracoes.coleta import coletar
 from integracoes.registro import INTEGRACOES, estado
 
 User = get_user_model()
@@ -258,22 +259,44 @@ def projetos(request):
     })
 
 
-@login_required
-def canais(request):
-    metricas = Metrica.objects.all()
-    canal_grafico = request.GET.get("canal") or ""
+def _cartoes_de_canal():
+    """
+    Um cartao por canal, com o mes mais recente e a variacao contra o anterior.
 
+    Separado da view porque a tela recarrega so este pedaco de tempos em
+    tempos, e porque a busca sob demanda precisa devolver exatamente o mesmo
+    HTML — se fossem duas montagens diferentes, uma sairia do lugar.
+    """
+    agora = timezone.now()
     resumo = {}
-    for m in metricas:
+    for m in Metrica.objects.all():
         resumo.setdefault(m.canal, []).append(m)
+
     cartoes = []
-    for canal, serie in resumo.items():
+    for serie in resumo.values():
         serie.sort(key=lambda x: x.periodo)
         atual, anterior = serie[-1], (serie[-2] if len(serie) > 1 else None)
         variacao = None
         if anterior and anterior.leads:
             variacao = round((atual.leads - anterior.leads) / anterior.leads * 100)
-        cartoes.append({"canal": atual.get_canal_display(), "atual": atual, "variacao": variacao})
+        cartoes.append({
+            "canal": atual.get_canal_display(),
+            "atual": atual,
+            "variacao": variacao,
+            # Quem ve o numero precisa saber de quando ele e. Sem isso, um
+            # valor velho por falha de API passa por atual.
+            "automatica": atual.origem != "manual",
+            "minutos": int((agora - atual.atualizado_em).total_seconds() // 60),
+        })
+    return cartoes
+
+
+@login_required
+def canais(request):
+    metricas = Metrica.objects.all()
+    canal_grafico = request.GET.get("canal") or ""
+
+    cartoes = _cartoes_de_canal()
 
     serie_grafico = [m for m in metricas if not canal_grafico or m.canal == canal_grafico]
     serie_grafico.sort(key=lambda x: x.periodo)
@@ -288,6 +311,7 @@ def canais(request):
         "serie": [{"m": m, "altura": round(m.leads / maximo * 100)} for m in serie_grafico],
         "canais": Metrica._meta.get_field("canal").choices,
         "canal_atual": canal_grafico,
+        "tem_automatica": any(estado(i)[0] == "configurada" for i in INTEGRACOES),
     })
 
 
@@ -917,3 +941,45 @@ def alternar_acesso(request, pk):
     conta.is_active = not conta.is_active
     conta.save(update_fields=["is_active"])
     return redirect("core:administracao")
+
+
+@login_required
+def pedaco_canais(request):
+    """Os cartoes de canal, sozinhos. So banco — nao chama API nenhuma."""
+    return render(request, "core/_canais_cartoes.html", {"cartoes": _cartoes_de_canal()})
+
+
+@login_required
+@require_POST
+def atualizar_canais(request):
+    """
+    Busca os numeros nas APIs agora.
+
+    Chamada quando alguem abre a tela de Canais e pelo botao "Atualizar".
+    A tela nao espera por ela: a pagina ja abriu com o que estava guardado, e
+    o bloco de cartoes troca sozinho quando o numero novo chegar.
+
+    Dois freios moram em integracoes/coleta.py e valem aqui:
+      - numero buscado ha menos de 5 minutos nao e buscado de novo;
+      - nem o botao fura o piso de 30 segundos entre duas buscas.
+
+    Sem eles, cada F5 viraria uma rodada de chamadas as plataformas — que
+    consolidam em horas e cobram cota por chamada.
+
+    Aviso de projeto: a busca acontece dentro da requisicao, entao ela segura
+    um worker enquanto a API responde. Para cinco pessoas e tranquilo. Se um
+    dia o time crescer, isto vira tarefa de fundo — e o unico lugar a mudar
+    e aqui.
+    """
+    forcar = request.POST.get("forcar") == "1"
+    try:
+        resultados = coletar(forcar=forcar)
+    except Exception as erro:  # noqa: BLE001 — nunca derrubar a tela por causa de API de fora
+        return JsonResponse({"ok": False, "erro": str(erro), "resultados": []})
+
+    return JsonResponse({
+        "ok": True,
+        "resultados": resultados,
+        # A tela usa isto para so trocar o HTML quando algo realmente mudou.
+        "mudou": any(r["situacao"] == "gravado" for r in resultados),
+    })

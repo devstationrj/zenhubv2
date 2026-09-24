@@ -37,6 +37,68 @@
 
   /* -------------------------------------------------- blocos que se atualizam */
 
+  /* Avisa o que aconteceu na busca, sem assustar quem so queria ver numero. */
+  function avisar(texto, ruim) {
+    var caixa = document.querySelector("[data-coleta-aviso]");
+    if (!caixa) return;
+    if (!texto) {
+      caixa.hidden = true;
+      return;
+    }
+    caixa.textContent = texto;
+    caixa.classList.toggle("ruim", !!ruim);
+    caixa.hidden = false;
+  }
+
+  function resumoDaColeta(dados) {
+    if (!dados || !dados.ok) {
+      return ["Nao consegui falar com as plataformas agora. Os numeros na tela sao os ultimos que tinha.", true];
+    }
+    var falhou = (dados.resultados || []).filter(function (r) {
+      return r.situacao === "falhou";
+    });
+    if (falhou.length) {
+      return [
+        falhou
+          .map(function (r) {
+            return r.nome + " nao respondeu";
+          })
+          .join("; ") + ". Os numeros desses canais sao os ultimos que tinha.",
+        true,
+      ];
+    }
+    return [null, false];
+  }
+
+  /* Pede ao servidor que busque nas plataformas agora.
+     A tela nao espera: ela ja abriu com o que estava guardado. */
+  function dispararColeta(url, forcar, aoTerminar) {
+    var corpo = new URLSearchParams();
+    if (forcar) corpo.set("forcar", "1");
+
+    return fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "X-CSRFToken": csrf(),
+      },
+      credentials: "same-origin",
+      body: corpo,
+    })
+      .then(function (r) {
+        return r.ok ? r.json() : null;
+      })
+      .then(function (dados) {
+        var aviso = resumoDaColeta(dados);
+        avisar(aviso[0], aviso[1]);
+        if (aoTerminar) aoTerminar(dados);
+      })
+      .catch(function () {
+        avisar("Nao consegui falar com as plataformas agora. Os numeros na tela sao os ultimos que tinha.", true);
+        if (aoTerminar) aoTerminar(null);
+      });
+  }
+
   function ligarBloco(elemento) {
     var url = elemento.getAttribute("data-vivo-url");
     if (!url) return;
@@ -82,6 +144,30 @@
           espera = Math.min(espera * 2, TETO_ESPERA);
           proxima();
         });
+    }
+
+    // Alguns blocos nao so leem: eles mandam o servidor ir buscar la fora
+    // antes. E o caso dos canais — abrir a tela dispara a consulta as
+    // plataformas, e o numero novo entra no lugar quando chega.
+    var disparo = elemento.getAttribute("data-vivo-disparar");
+    if (disparo) {
+      dispararColeta(disparo, false, function () {
+        rodar();
+      });
+
+      var botao = document.querySelector("[data-atualizar-canais]");
+      if (botao) {
+        botao.addEventListener("click", function () {
+          botao.disabled = true;
+          var antes = botao.textContent;
+          botao.textContent = "Buscando...";
+          dispararColeta(disparo, true, function () {
+            botao.disabled = false;
+            botao.textContent = antes;
+            rodar();
+          });
+        });
+      }
     }
 
     proxima();
