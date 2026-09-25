@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<section class="panel">
+  <header><h2>{{ titulo }}</h2></header>
+  <div class="body">
+    <p class="cartao-descricao">{{ mensagem }}</p>
+    <p><a class="btn" href="{{ url('visao_geral') }}">Voltar ao início</a></p>
+  </div>
+</section>
+{% endblock %}

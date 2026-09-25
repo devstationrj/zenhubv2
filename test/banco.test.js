@@ -1,0 +1,236 @@
+import assert from "node:assert/strict";
+import { copyFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { describe, test } from "node:test";
+
+import { newDb } from "pg-mem";
+
+import { arquivoSqliteDe, abrirBanco } from "../src/banco/index.js";
+import { GRUPOS, migrar } from "../src/banco/migracoes.js";
+import { BancoPostgres, numerarMarcas } from "../src/banco/postgres.js";
+import { BancoSqlite } from "../src/banco/sqlite.js";
+import { RAIZ } from "../src/config.js";
+
+const TABELAS = [
+  "auth_group", "auth_user", "auth_user_groups", "sessoes", "core_responsavel", "core_projeto",
+  "core_demanda", "core_itemagenda", "core_metrica", "core_influenciador", "core_novelinha",
+  "core_perfildiretor", "core_arquivo", "core_movimento",
+];
+
+async function nomesDasTabelasSqlite(banco) {
+  return (await banco.consultar("SELECT name FROM sqlite_master WHERE type = 'table'")).map((l) => l.name);
+}
+
+describe("SQLite: banco novo", () => {
+  test("a migracao cria o esquema e os tres grupos, e rodar de novo nao faz nada", async () => {
+    const banco = new BancoSqlite(":memory:");
+    assert.deepEqual(await migrar(banco), ["0001_base"]);
+    assert.deepEqual(await migrar(banco), []);
+
+    const tabelas = await nomesDasTabelasSqlite(banco);
+    for (const t of TABELAS) assert.ok(tabelas.includes(t), `falta a tabela ${t}`);
+
+    const grupos = (await banco.consultar("SELECT name FROM auth_group ORDER BY name")).map((g) => g.name);
+    assert.deepEqual(grupos, [...GRUPOS].sort());
+    await banco.fechar();
+  });
+
+  test("inserir devolve o id, e booleano e undefined viram 0/1 e NULL", async () => {
+    const banco = new BancoSqlite(":memory:");
+    await migrar(banco);
+    const id = await banco.inserir("core_responsavel", {
+      nome: "Thais", area: "", ativo: true, atualizado_em: "2026-09-25 10:00:00.000000", usuario_id: undefined,
+    });
+    assert.equal(id, 1);
+    const linha = await banco.um("SELECT ativo, usuario_id FROM core_responsavel WHERE id = ?", [id]);
+    assert.deepEqual(linha, { ativo: 1, usuario_id: null });
+    await banco.fechar();
+  });
+
+  test("a restricao de unico e respeitada", async () => {
+    const banco = new BancoSqlite(":memory:");
+    await migrar(banco);
+    const dados = { nome: "Erick", area: "", ativo: 1, atualizado_em: "2026-09-25 10:00:00.000000" };
+    await banco.inserir("core_responsavel", dados);
+    await assert.rejects(banco.inserir("core_responsavel", dados), /UNIQUE/);
+    await banco.fechar();
+  });
+});
+
+describe("SQLite: transacoes", () => {
+  test("rollback desfaz o que foi feito dentro dela", async () => {
+    const banco = new BancoSqlite(":memory:");
+    await migrar(banco);
+    await assert.rejects(
+      banco.transacao(async (tx) => {
+        await tx.inserir("auth_group", { name: "Temporario" });
+        throw new Error("falhou no meio");
+      }),
+      /falhou no meio/,
+    );
+    assert.equal(await banco.um("SELECT id FROM auth_group WHERE name = 'Temporario'"), undefined);
+    await banco.fechar();
+  });
+
+  test("comando de outra requisicao nao entra na transacao aberta", async () => {
+    const banco = new BancoSqlite(":memory:");
+    await migrar(banco);
+
+    // A transacao insere, espera um pouco (deixando outras tarefas rodarem) e
+    // desfaz. Enquanto isso, "de fora", alguem grava outro grupo. Sem a fila,
+    // o ROLLBACK levaria o grupo do outro junto.
+    const dentro = banco
+      .transacao(async (tx) => {
+        await tx.inserir("auth_group", { name: "DaTransacao" });
+        await new Promise((ok) => setTimeout(ok, 40));
+        throw new Error("desfaz");
+      })
+      .catch(() => "desfeita");
+
+    await new Promise((ok) => setTimeout(ok, 5));
+    const fora = banco.inserir("auth_group", { name: "DeFora" });
+
+    assert.equal(await dentro, "desfeita");
+    await fora;
+
+    const nomes = (await banco.consultar("SELECT name FROM auth_group")).map((g) => g.name);
+    assert.ok(nomes.includes("DeFora"), "o grupo gravado de fora sobreviveu");
+    assert.ok(!nomes.includes("DaTransacao"), "o da transacao foi desfeito");
+    await banco.fechar();
+  });
+
+  test("duas transacoes seguidas nao se misturam", async () => {
+    const banco = new BancoSqlite(":memory:");
+    await migrar(banco);
+    const ordem = [];
+    const uma = (nome, espera) =>
+      banco.transacao(async (tx) => {
+        ordem.push(`${nome}:começa`);
+        await new Promise((ok) => setTimeout(ok, espera));
+        await tx.inserir("auth_group", { name: nome });
+        ordem.push(`${nome}:termina`);
+      });
+    await Promise.all([uma("A", 30), uma("B", 1)]);
+    assert.deepEqual(ordem, ["A:começa", "A:termina", "B:começa", "B:termina"]);
+    await banco.fechar();
+  });
+});
+
+describe("SQLite: o db.sqlite3 que o Django deixou", () => {
+  const original = path.join(RAIZ, "db.sqlite3");
+
+  test("e adotado sem perder a conta de acesso, e as tabelas novas aparecem", { skip: !existsSync(original) }, async () => {
+    const pasta = mkdtempSync(path.join(os.tmpdir(), "central-"));
+    const copia = path.join(pasta, "legado.sqlite3");
+    copyFileSync(original, copia);
+    try {
+      const banco = new BancoSqlite(copia);
+      const usuariosAntes = await banco.consultar("SELECT username, password FROM auth_user");
+
+      await migrar(banco);
+
+      assert.deepEqual(await banco.consultar("SELECT username, password FROM auth_user"), usuariosAntes);
+      const tabelas = await nomesDasTabelasSqlite(banco);
+      for (const t of ["sessoes", "migracoes_node", "django_migrations"]) {
+        assert.ok(tabelas.includes(t), `falta ${t}`);
+      }
+      // um grupo que ja existia nao foi duplicado
+      const marketing = await banco.consultar("SELECT id FROM auth_group WHERE name = 'Marketing'");
+      assert.equal(marketing.length, 1);
+      await banco.fechar();
+    } finally {
+      rmSync(pasta, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("abrirBanco", () => {
+  test("le a DATABASE_URL", () => {
+    const raiz = path.join(os.tmpdir(), "raiz");
+    assert.equal(arquivoSqliteDe("sqlite:///dados.sqlite3", raiz), path.join(raiz, "dados.sqlite3"));
+    assert.equal(arquivoSqliteDe("sqlite:////var/dados.sqlite3", raiz), "/var/dados.sqlite3");
+    assert.equal(arquivoSqliteDe("sqlite:///C:/pasta/dados.sqlite3", raiz), "C:/pasta/dados.sqlite3");
+    assert.equal(arquivoSqliteDe(":memory:", raiz), ":memory:");
+    assert.throws(() => abrirBanco("mysql://x", raiz), /nao reconhecida/);
+  });
+});
+
+describe("PostgreSQL (simulado por pg-mem)", () => {
+  function novoBanco() {
+    const { Pool } = newDb().adapters.createPg();
+    return new BancoPostgres(new Pool());
+  }
+
+  test("as marcas ? viram $1, $2...", () => {
+    assert.equal(numerarMarcas("SELECT * FROM t WHERE a = ? AND b > ?"), "SELECT * FROM t WHERE a = $1 AND b > $2");
+  });
+
+  test("a migracao roda e cria os grupos", async () => {
+    const banco = novoBanco();
+    // Uma vez so: o pg-mem recusa CREATE TABLE IF NOT EXISTS quando a tabela ja
+    // existe (o PostgreSQL de verdade aceita). A idempotencia fica coberta no SQLite.
+    assert.deepEqual(await migrar(banco), ["0001_base"]);
+    const grupos = (await banco.consultar("SELECT name FROM auth_group ORDER BY name")).map((g) => g.name);
+    assert.deepEqual(grupos, [...GRUPOS].sort());
+  });
+
+  test("inserir, consultar e atualizar", async () => {
+    const banco = novoBanco();
+    await migrar(banco);
+    const id = await banco.inserir("core_responsavel", {
+      nome: "Thais", area: "Design", ativo: true, atualizado_em: "2026-09-25 10:00:00.000000",
+    });
+    assert.equal(typeof id, "number");
+
+    const linha = await banco.um("SELECT nome, ativo FROM core_responsavel WHERE id = ?", [id]);
+    assert.deepEqual(linha, { nome: "Thais", ativo: 1 });
+
+    const r = await banco.executar("UPDATE core_responsavel SET area = ? WHERE id = ?", ["Video", id]);
+    assert.equal(r.alterados, 1);
+    assert.equal((await banco.um("SELECT area FROM core_responsavel WHERE id = ?", [id])).area, "Video");
+  });
+
+  // O pg-mem ignora ROLLBACK (mesmo num cliente puro, sem este codigo), entao
+  // nao da para conferir o efeito. O que se confere aqui e o que o adaptador
+  // manda: BEGIN, os comandos, e COMMIT ou ROLLBACK conforme o resultado.
+  test("a transacao manda BEGIN e COMMIT, ou BEGIN e ROLLBACK se der erro", async () => {
+    const { Pool } = newDb().adapters.createPg();
+    const pool = new Pool();
+    const enviados = [];
+    const conectar = pool.connect.bind(pool);
+    pool.connect = async () => {
+      const cliente = await conectar();
+      if (cliente.espionado) return cliente; // o pg-mem devolve sempre o mesmo objeto
+      cliente.espionado = true;
+      const consultar = cliente.query.bind(cliente);
+      let dentro = false; // o query do pg-mem chama a si mesmo
+      cliente.query = (sql, ...resto) => {
+        if (!dentro) enviados.push(String(sql).split(" ")[0]);
+        const estava = dentro;
+        dentro = true;
+        try {
+          return consultar(sql, ...resto);
+        } finally {
+          dentro = estava;
+        }
+      };
+      return cliente;
+    };
+    const banco = new BancoPostgres(pool);
+    await banco.executarDdl(["CREATE TABLE t (id SERIAL PRIMARY KEY, v text)"]);
+
+    await banco.transacao((tx) => tx.executar("INSERT INTO t (v) VALUES (?)", ["a"]));
+    assert.deepEqual(enviados, ["BEGIN", "INSERT", "COMMIT"]);
+
+    enviados.length = 0;
+    await assert.rejects(
+      banco.transacao(async (tx) => {
+        await tx.executar("INSERT INTO t (v) VALUES (?)", ["b"]);
+        throw new Error("desfaz");
+      }),
+      /desfaz/,
+    );
+    assert.deepEqual(enviados, ["BEGIN", "INSERT", "ROLLBACK"]);
+  });
+});

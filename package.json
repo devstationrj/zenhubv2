@@ -1,0 +1,28 @@
+{
+  "name": "central-zen",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Central de Marketing da Zen Seguros: painel operacional com tempo real (Node.js).",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node servidor.js",
+    "dev": "node --watch servidor.js",
+    "migrar": "node cli.js migrar",
+    "popular": "node cli.js popular-inicial",
+    "superusuario": "node cli.js criar-superusuario",
+    "coletar": "node cli.js coletar",
+    "test": "node --test --test-timeout=60000 \"test/**/*.test.js\""
+  },
+  "dependencies": {
+    "busboy": "^1.6.0",
+    "express": "^5.1.0",
+    "nunjucks": "^3.2.4",
+    "pg": "^8.13.0"
+  },
+  "devDependencies": {
+    "pg-mem": "^3.0.5"
+  }
+}

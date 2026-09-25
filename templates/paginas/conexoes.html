@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+
+{#
+  Conexões — o que entra sozinho e o que ainda depende de uma chave.
+
+  Sem esta tela, integração desligada e integração quebrada se parecem. Aqui
+  cada uma diz em que pé está, o que traz quando ligar, onde o dado aparece,
+  e o que exatamente falta no .env.
+#}
+
+{% block conteudo %}
+
+<div class="sectionhead">
+  <p>as chaves ficam no arquivo <code>.env</code>, fora do git — nenhuma delas aparece nesta tela</p>
+</div>
+
+<div class="conexoes">
+  {% for i in integracoes %}
+    <section class="conexao {{ i.situacao }}">
+
+      <header>
+        <div>
+          <h3>{{ i.nome }}</h3>
+          <span class="rowsub">{{ i.categoria }}</span>
+        </div>
+        <div class="spacer"></div>
+        {% if i.situacao == 'configurada' %}
+          <span class="pill ok">ligada</span>
+        {% elif i.situacao == 'parcial' %}
+          <span class="pill warn">incompleta</span>
+        {% else %}
+          <span class="pill">desligada</span>
+        {% endif %}
+      </header>
+
+      <p class="conexao-traz">{{ i.traz }}</p>
+
+      <dl class="ficha">
+        <dt>Aparece em</dt>
+        <dd>{{ i.onde }}</dd>
+
+        {% if i.situacao == 'configurada' %}
+          <dt>Neste mes</dt>
+          <dd>
+            {% if i.colhido %}
+              <span class="pill ok">{{ i.colhido }} lancamento{{ i.colhido | pluralize }} coletado{{ i.colhido | pluralize }}</span>
+            {% else %}
+              <span class="pill warn">chave no lugar, mas nada coletado ainda</span>
+              <small class="ficha-alerta">abra <b>Canais e métricas</b> ou rode <code>npm run coletar</code></small>
+            {% endif %}
+          </dd>
+        {% else %}
+          <dt>Falta no .env</dt>
+          <dd>
+            {% for v in i.faltando %}<code class="envvar">{{ v }}</code>{% endfor %}
+            {% if i.situacao == 'parcial' %}
+              <small class="ficha-alerta">
+                parte das chaves já está preenchida — confira se não houve erro de digitação
+              </small>
+            {% endif %}
+          </dd>
+
+          <dt>Como obter</dt>
+          <dd class="conexao-como">{{ i.como }}</dd>
+
+          <dt>Quem consegue</dt>
+          <dd>{{ i.quem }}</dd>
+        {% endif %}
+
+        <dt>Codigo</dt>
+        <dd>
+          {% if i.pronta %}
+            <span class="pill accent">escrito — liga na hora que a chave chegar</span>
+          {% else %}
+            <span class="pill">a escrever — depende de ver a resposta real da API</span>
+          {% endif %}
+        </dd>
+      </dl>
+
+    </section>
+  {% endfor %}
+</div>
+
+<section class="panel">
+  <header><h2>Enquanto isso</h2></header>
+  <div class="body">
+    <div class="detalhe-texto">
+      <p>
+        Nada aqui impede o painel de funcionar. Hoje há
+        <b>{{ manuais }}</b> lançamento{{ manuais | pluralize }} de métrica feito à mão, e
+        essa continua sendo a forma de registrar o que não tem API — Kwai e 21 Live
+        não oferecem API de criador, então esses dois seguem manuais para sempre.
+      </p>
+      <p>
+        Quando uma chave chegar, ela entra no <code>.env</code> e a integração acende
+        sozinha nesta tela (reinicie o servidor para ele ler o arquivo de novo). A busca
+        roda sozinha enquanto alguém acompanha os Canais, e uma vez por dia, às 3h da
+        manhã, para o fechamento existir mesmo que ninguém abra o painel.
+      </p>
+    </div>
+  </div>
+</section>
+
+{% endblock %}

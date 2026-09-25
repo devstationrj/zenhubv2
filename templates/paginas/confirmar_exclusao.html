@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{#
+  Confirmação de exclusão — vale para qualquer cadastro.
+
+  A rota manda:
+    objeto_texto  o que vai sumir (obrigatório)
+    descricao     uma linha de apoio (etapa, data...) para não apagar o errado
+    voltar_para   para onde o Cancelar aponta
+
+  Excluir só por POST: link de GET some com dado se um robô passar por cima.
+#}
+
+{% block conteudo %}
+
+<div class="confirma-exclusao">
+
+  <div class="alvo">
+    <b>{{ objeto_texto }}</b>
+    {% if descricao %}<span>{{ descricao }}</span>{% endif %}
+  </div>
+
+  <p class="detalhe-texto">
+    Isso apaga o registro de vez — não dá para desfazer. Se a ideia é só
+    tirar do caminho, prefira mudar a etapa ou o status.
+  </p>
+
+  <form method="post" class="form-acoes">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <button class="btn primary form-excluir" type="submit">Excluir mesmo assim</button>
+    <a class="btn" href="{{ voltar_para }}">Cancelar</a>
+  </form>
+
+</div>
+
+{% endblock %}

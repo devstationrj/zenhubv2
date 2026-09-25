@@ -1,0 +1,36 @@
+// O canal de tempo real (Server-Sent Events).
+//
+// A tela abre uma conexao por pagina, dizendo quais assuntos quer acompanhar
+// (?assuntos=agenda,visao) e, se for uma tela de edicao, qual registro esta
+// aberto (?editando=demanda:12). Quem trata a conexao e o Hub.
+
+import { podeEditar } from "../../dominio/permissoes.js";
+import { ROTAS } from "../rotas.js";
+import { exigirLogin } from "../seguranca.js";
+
+const ASSUNTO = /^[a-z0-9_:-]{1,40}$/;
+const REGISTRO = /^[a-z0-9_]{1,30}:\d{1,10}$/;
+
+export function registrarEventos(app, ctx) {
+  app.get(ROTAS.eventos, exigirLogin, (req, res) => {
+    const assuntos = String(req.query.assuntos ?? "")
+      .split(",")
+      .map((a) => a.trim())
+      .filter((a) => ASSUNTO.test(a))
+      .slice(0, 20);
+
+    // So quem edita "consta" como editando: quem so le nunca aparece no aviso
+    // de ninguem, e nao da para inventar presenca de mentira.
+    const pedido = String(req.query.editando ?? "");
+    const editando = REGISTRO.test(pedido) && podeEditar(req.usuario) ? pedido : null;
+
+    ctx.hub.abrir({ req, res, usuario: req.usuario, sessao: req.sessao, assuntos, editando });
+
+    // Quem abre os Canais quer o numero de agora: a coleta so vai as APIs se o
+    // que esta guardado ja tem mais de 5 minutos, e junta-se a uma que ja esteja
+    // rodando. O numero novo chega pelo proprio canal, sem a tela esperar.
+    if (assuntos.includes("canais")) {
+      ctx.coleta.coletar().catch((erro) => ctx.registrar.error(`[coleta] ${erro.message}`));
+    }
+  });
+}

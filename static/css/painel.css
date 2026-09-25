@@ -644,3 +644,10 @@ code{font-family:var(--mono); font-size:.92em}
   font-size:13.5px; color:var(--ink-2);
 }
 .aviso-coleta.ruim{background:var(--warn-soft); border-color:var(--warn)}
+
+/* ---------- tempo real ---------- */
+/* Um bloco que se atualiza sozinho, mas cujos filhos precisam continuar sendo
+   filhos diretos do layout (a grade da pagina, o espacamento do .content). */
+.vivo-solto{display:contents}
+.aviso-coleta p{margin:0}
+.aviso-coleta p + p{margin-top:6px}

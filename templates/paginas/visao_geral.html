@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block conteudo %}
+{# A tela inteira acompanha o que muda: números, prazos, funil, agenda de hoje e projetos. #}
+<div class="vivo-solto" data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="visao demandas agenda projetos">
+  {% include "parciais/_visao.html" %}
+</div>
+{% endblock %}

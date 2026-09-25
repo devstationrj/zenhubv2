@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<div class="vivo-solto" data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="{{ aba }}">
+  {% include "parciais/_lista.html" %}
+</div>
+{% endblock %}

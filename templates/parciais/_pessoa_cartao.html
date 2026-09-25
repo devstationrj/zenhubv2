@@ -1,0 +1,6 @@
+<article class="registro-card {% if pode_editar %}cartao-clicavel{% endif %}">
+<div class="registro-cabecalho"><h3>{{ p.nome }}</h3><span class="pill {% if p.ativo %}ok{% endif %}">{% if p.ativo %}Ativo{% else %}Inativo{% endif %}</span></div>
+<p class="cartao-descricao">{{ p.area or "Área não informada" }}</p>
+<dl class="cartao-ficha"><div><dt>Demandas</dt><dd>{{ p.n_demandas }}</dd></div><div><dt>Itens na agenda</dt><dd>{{ p.n_agenda }}</dd></div></dl>
+{% if pode_editar %}<footer class="cartao-rodape"><a class="btn tiny editar-cartao" href="{{ url('editar_cadastro', 'responsavel', p.id) }}?next={{ caminho_completo | urlencode }}">Editar pessoa ↗</a></footer>{% endif %}
+</article>

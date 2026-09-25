@@ -1,13 +1,19 @@
 .env
 db.sqlite3
-__pycache__/
-*.py[cod]
+db.sqlite3-shm
+db.sqlite3-wal
+node_modules/
+media/
+.DS_Store
+
+# Resto do Python/Django de antes da reescrita em Node — a pasta do ambiente
+# virtual continua na sua maquina se voce nao apagou.
 .venv/
 venv/
+__pycache__/
+*.py[cod]
 staticfiles/
-media/
 .ruff_cache/
-.DS_Store
 
 # Configuracao local do Claude Code — e da maquina, nao do projeto
 .claude/

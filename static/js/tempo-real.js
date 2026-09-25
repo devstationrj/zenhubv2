@@ -1,0 +1,279 @@
+/* Central de Marketing — tempo real.
+
+   Como funciona:
+     1. A pagina abre UMA conexao com o servidor (/eventos/) dizendo quais
+        assuntos acompanha (agenda, demandas, canais...).
+     2. Quando alguem muda algo, o servidor empurra um recado curto pela
+        conexao — na hora, sem ninguem perguntar.
+     3. A pagina pede de novo a propria URL com ?parcial=<bloco> e troca so
+        aquele pedaco de HTML. O pedaco sempre reflete os mesmos filtros da URL.
+
+   Tres coisas moram aqui:
+     - blocos:   qualquer elemento com data-vivo, data-vivo-url e
+                 data-vivo-assunto se atualiza sozinho;
+     - presenca: a tela de edicao mostra "fulano tambem esta com esta tela
+                 aberta" — e o aviso some no instante em que ele fecha a aba;
+     - canais:   o botao "Atualizar agora" e os avisos da busca nas plataformas.
+
+   Regras que valem para tudo:
+     - nada e trocado embaixo de quem esta com o foco dentro do bloco;
+     - aba em segundo plano nao gasta requisicao (atualiza ao voltar);
+     - queda de rede nao quebra a tela: a conexao reconecta sozinha e, ao
+       voltar, os blocos sao conferidos de novo;
+     - uma revisao a cada minuto cobre o caso de algum proxy segurar os avisos.
+*/
+(function () {
+  "use strict";
+
+  var REVISAO_MS = 60 * 1000;   // rede de seguranca, nao o mecanismo principal
+  var AGRUPAR_MS = 120;         // varios avisos juntos viram uma busca so
+
+  function csrf() {
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? meta.getAttribute("content") : "";
+  }
+
+  function visivel() {
+    return document.visibilityState !== "hidden";
+  }
+
+  function lerJson(texto) {
+    try {
+      return JSON.parse(texto);
+    } catch (e) {
+      return {};
+    }
+  }
+
+  /* ---------------------------------------------------------------- blocos */
+
+  var blocos = Array.prototype.map.call(document.querySelectorAll("[data-vivo]"), function (el) {
+    return {
+      el: el,
+      url: el.getAttribute("data-vivo-url"),
+      assuntos: (el.getAttribute("data-vivo-assunto") || "").split(/\s+/).filter(Boolean),
+      ultimo: null,      // o ultimo HTML recebido (nao o innerHTML: o navegador o reescreve)
+      buscando: false,
+      pendente: false,
+      timer: null,
+    };
+  }).filter(function (b) {
+    return b.url;
+  });
+
+  function focoDentro(bloco) {
+    var ativo = document.activeElement;
+    return ativo && ativo !== document.body && bloco.el.contains(ativo);
+  }
+
+  function buscar(bloco) {
+    bloco.timer = null;
+
+    // Nao troca o HTML embaixo de quem esta usando o bloco, nem gasta busca com
+    // a aba escondida: fica pendente e roda quando der.
+    if (!visivel() || focoDentro(bloco)) {
+      bloco.pendente = true;
+      return;
+    }
+    if (bloco.buscando) {
+      bloco.pendente = true;
+      return;
+    }
+
+    bloco.buscando = true;
+    fetch(bloco.url, {
+      headers: { "X-Requested-With": "fetch" },
+      credentials: "same-origin",
+      cache: "no-store",
+    })
+      .then(function (resposta) {
+        // Sessao expirada: recarregar leva para a tela de entrada.
+        if (resposta.status === 401) {
+          window.location.reload();
+          return null;
+        }
+        if (!resposta.ok) throw new Error(String(resposta.status));
+        return resposta.text();
+      })
+      .then(function (html) {
+        // So mexe no DOM se o servidor mandou algo diferente do que ja mostrou.
+        if (html !== null && html !== bloco.ultimo) {
+          bloco.ultimo = html;
+          bloco.el.innerHTML = html;
+        }
+      })
+      .catch(function () {
+        /* rede caiu: a conexao de eventos reconecta e confere de novo */
+      })
+      .then(function () {
+        bloco.buscando = false;
+        if (bloco.pendente) {
+          bloco.pendente = false;
+          agendar(bloco);
+        }
+      });
+  }
+
+  function agendar(bloco) {
+    if (bloco.timer) return;
+    bloco.timer = window.setTimeout(function () {
+      buscar(bloco);
+    }, AGRUPAR_MS);
+  }
+
+  function conferirTodos() {
+    blocos.forEach(agendar);
+  }
+
+  // Saiu do bloco (fechou o campo, largou o link): se algo mudou enquanto isso, atualiza.
+  document.addEventListener("focusout", function () {
+    window.setTimeout(function () {
+      blocos.forEach(function (b) {
+        if (b.pendente && !focoDentro(b)) {
+          b.pendente = false;
+          agendar(b);
+        }
+      });
+    }, 0);
+  });
+
+  /* -------------------------------------------------------------- avisos */
+
+  function mostrarAvisos(avisos) {
+    var caixa = document.querySelector("[data-coleta-aviso]");
+    if (!caixa) return;
+    while (caixa.firstChild) caixa.removeChild(caixa.firstChild);
+    if (!avisos || !avisos.length) {
+      caixa.hidden = true;
+      return;
+    }
+    var algumRuim = false;
+    avisos.forEach(function (aviso) {
+      var p = document.createElement("p");
+      p.textContent = aviso.texto;
+      caixa.appendChild(p);
+      if (aviso.ruim) algumRuim = true;
+    });
+    caixa.classList.toggle("ruim", algumRuim);
+    caixa.hidden = false;
+  }
+
+  function mostrarPresenca(outros) {
+    var aviso = document.querySelector("[data-presenca]");
+    if (!aviso) return;
+    if (!outros || !outros.length) {
+      aviso.hidden = true;
+      return;
+    }
+    var texto =
+      outros.length === 1
+        ? outros[0]
+        : outros.slice(0, -1).join(", ") + " e " + outros[outros.length - 1];
+    var nomes = aviso.querySelector("b");
+    if (nomes) nomes.textContent = texto;
+    aviso.hidden = false;
+  }
+
+  /* ---------------------------------------------------------------- canal */
+
+  var assuntos = [];
+  blocos.forEach(function (b) {
+    b.assuntos.forEach(function (a) {
+      if (assuntos.indexOf(a) < 0) assuntos.push(a);
+    });
+  });
+  var avisoDePresenca = document.querySelector("[data-presenca]");
+  var chaveEditando = avisoDePresenca ? avisoDePresenca.getAttribute("data-presenca-chave") : null;
+
+  function conectar() {
+    if (!window.EventSource) return; // so a revisao de seguranca cobre este navegador
+
+    var endereco = "/eventos/?assuntos=" + encodeURIComponent(assuntos.join(","));
+    if (chaveEditando) endereco += "&editando=" + encodeURIComponent(chaveEditando);
+
+    var fonte = new EventSource(endereco);
+    var jaAbriu = false;
+
+    fonte.addEventListener("open", function () {
+      // Reabriu depois de uma queda: pode ter perdido avisos, entao confere tudo.
+      if (jaAbriu) conferirTodos();
+      jaAbriu = true;
+    });
+
+    fonte.addEventListener("mudou", function (evento) {
+      var dados = lerJson(evento.data);
+      blocos.forEach(function (b) {
+        if (b.assuntos.indexOf(dados.assunto) >= 0) agendar(b);
+      });
+      if (dados.assunto === "canais" && dados.avisos) mostrarAvisos(dados.avisos);
+    });
+
+    fonte.addEventListener("presenca", function (evento) {
+      mostrarPresenca(lerJson(evento.data).outros);
+    });
+
+    fonte.addEventListener("error", function () {
+      // O navegador reconecta sozinho (readyState CONNECTING). Se ele desistiu
+      // (CLOSED), o servidor recusou — quase sempre sessao expirada.
+      if (fonte.readyState === 2) window.setTimeout(function () { window.location.reload(); }, 2000);
+    });
+
+    // Fechar a aba derruba a conexao no servidor, e ele avisa os outros na hora.
+    window.addEventListener("pagehide", function () {
+      fonte.close();
+    });
+  }
+
+  if (assuntos.length || chaveEditando) conectar();
+
+  window.setInterval(function () {
+    if (visivel()) conferirTodos();
+  }, REVISAO_MS);
+
+  document.addEventListener("visibilitychange", function () {
+    if (visivel()) conferirTodos();
+  });
+
+  /* --------------------------------------------------- "Atualizar agora" */
+
+  var botao = document.querySelector("[data-atualizar-canais]");
+  if (botao) {
+    botao.addEventListener("click", function () {
+      var rotulo = botao.textContent;
+      botao.disabled = true;
+      botao.textContent = "Buscando...";
+
+      var corpo = new URLSearchParams();
+      corpo.set("forcar", "1");
+
+      fetch(botao.getAttribute("data-atualizar-canais"), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          "X-CSRF-Token": csrf(),
+          "X-Requested-With": "fetch",
+        },
+        credentials: "same-origin",
+        body: corpo,
+      })
+        .then(function (r) {
+          return r.ok ? r.json() : null;
+        })
+        .then(function (dados) {
+          if (!dados || !dados.ok) {
+            mostrarAvisos([{ ruim: true, texto: "Nao consegui falar com as plataformas agora. Os numeros na tela sao os ultimos que tinha." }]);
+          } else {
+            mostrarAvisos(dados.avisos);
+          }
+        })
+        .catch(function () {
+          mostrarAvisos([{ ruim: true, texto: "Nao consegui falar com as plataformas agora. Os numeros na tela sao os ultimos que tinha." }]);
+        })
+        .then(function () {
+          botao.disabled = false;
+          botao.textContent = rotulo;
+          conferirTodos();
+        });
+    });
+  }
+})();

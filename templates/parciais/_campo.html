@@ -1,0 +1,47 @@
+{#
+  Um campo de formulario. Serve para qualquer tipo: o objeto `c` vem pronto do
+  motor de formularios (web/formulario.js) com tudo que precisa — rotulo, valor,
+  erros, opcoes, dica. Um campo de texto longo ocupa a linha inteira sozinho.
+
+  Uso:  {% from "parciais/_campo.html" import campo %}  ...  {{ campo(c) }}
+#}
+{% macro campo(c) %}
+<label class="field {% if c.largo %}wide{% endif %} {% if c.erros | length %}com-erro{% endif %}" for="{{ c.id }}">
+  <span>{{ c.rotulo }}{% if c.obrigatorio %} <i class="obrigatorio" title="obrigatório">*</i>{% endif %}</span>
+
+  {% if c.widget == "textarea" %}
+    <textarea name="{{ c.nome }}" id="{{ c.id }}" rows="{{ c.linhas }}"
+      {% if c.placeholder %}placeholder="{{ c.placeholder }}"{% endif %}
+      {% if c.maxlength %}maxlength="{{ c.maxlength }}"{% endif %}>{{ c.valor }}</textarea>
+
+  {% elif c.widget == "select" %}
+    <select name="{{ c.nome }}" id="{{ c.id }}">
+      {% for o in c.opcoes %}<option value="{{ o.valor }}" {% if o.selecionada %}selected{% endif %}>{{ o.rotulo }}</option>{% endfor %}
+    </select>
+
+  {% elif c.widget == "checkbox" %}
+    <input type="checkbox" name="{{ c.nome }}" id="{{ c.id }}" {% if c.marcado %}checked{% endif %}>
+
+  {% elif c.widget == "arquivo" %}
+    {% if c.arquivoAtual %}
+      <small class="form-ajuda">Arte atual: <a href="/media/{{ c.arquivoAtual }}" target="_blank" rel="noopener">abrir</a></small>
+    {% endif %}
+    <input type="file" name="{{ c.nome }}" id="{{ c.id }}" accept="{{ c.aceita }}">
+    {% if c.arquivoAtual %}
+      <small class="form-ajuda"><input type="checkbox" name="{{ c.nome }}-limpar" id="{{ c.id }}_limpar"> Remover a arte atual</small>
+    {% endif %}
+
+  {% else %}
+    <input type="{{ c.tipoHtml }}" name="{{ c.nome }}" id="{{ c.id }}" value="{{ c.valor }}"
+      {% if c.placeholder %}placeholder="{{ c.placeholder }}"{% endif %}
+      {% if c.maxlength %}maxlength="{{ c.maxlength }}"{% endif %}
+      {% if c.min !== null %}min="{{ c.min }}"{% endif %}
+      {% if c.max !== null %}max="{{ c.max }}"{% endif %}
+      {% if c.passo !== null %}step="{{ c.passo }}"{% endif %}
+      {% if c.widget == "senha" %}autocomplete="new-password"{% endif %}>
+  {% endif %}
+
+  {% if c.ajuda %}<small class="form-ajuda">{{ c.ajuda }}</small>{% endif %}
+  {% for erro in c.erros %}<small class="form-erro">{{ erro }}</small>{% endfor %}
+</label>
+{% endmacro %}

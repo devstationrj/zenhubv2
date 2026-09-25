@@ -1,0 +1,196 @@
+// O esquema das tabelas.
+//
+// Os nomes de tabela e coluna sao os mesmos do banco que o Django criou
+// (core_demanda, auth_user...). Isso e de proposito: quem ja tem um
+// db.sqlite3 de antes continua com os dados e com a conta de acesso, sem
+// migracao de dados — todos os comandos aqui sao CREATE ... IF NOT EXISTS, e
+// uma tabela que ja existe nao e tocada.
+//
+// Tipos: SQLite e PostgreSQL discordam em alguns nomes, e so nisso.
+// Booleano e sempre 0/1 (SMALLINT no PostgreSQL) para o SQL do projeto nao
+// precisar saber em qual dos dois esta.
+
+function tipos(dialeto) {
+  const sqlite = dialeto === "sqlite";
+  return {
+    pk: sqlite ? "INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT" : "SERIAL PRIMARY KEY",
+    texto: (n) => `varchar(${n})`,
+    longo: "text",
+    inteiro: "integer",
+    pequeno: "smallint",
+    booleano: sqlite ? "bool" : "SMALLINT",
+    data: "date",
+    hora: "time",
+    dataHora: sqlite ? "datetime" : "TIMESTAMP",
+    decimal: sqlite ? "decimal" : "NUMERIC(10,2)",
+  };
+}
+
+/** Todos os comandos que criam o esquema, na ordem em que se referenciam. */
+export function ddlBase(dialeto) {
+  const t = tipos(dialeto);
+  const nn = "NOT NULL";
+  const naoNegativo = (coluna) => `CHECK (${coluna} >= 0)`;
+
+  return [
+    // ---------------------------------------------------------------- acesso
+    `CREATE TABLE IF NOT EXISTS auth_group (
+       id ${t.pk},
+       name ${t.texto(150)} ${nn} UNIQUE)`,
+
+    `CREATE TABLE IF NOT EXISTS auth_user (
+       id ${t.pk},
+       password ${t.texto(128)} ${nn},
+       last_login ${t.dataHora} NULL,
+       is_superuser ${t.booleano} ${nn},
+       username ${t.texto(150)} ${nn} UNIQUE,
+       last_name ${t.texto(150)} ${nn},
+       email ${t.texto(254)} ${nn},
+       is_staff ${t.booleano} ${nn},
+       is_active ${t.booleano} ${nn},
+       date_joined ${t.dataHora} ${nn},
+       first_name ${t.texto(150)} ${nn})`,
+
+    `CREATE TABLE IF NOT EXISTS auth_user_groups (
+       id ${t.pk},
+       user_id ${t.inteiro} ${nn} REFERENCES auth_user (id) ON DELETE CASCADE,
+       group_id ${t.inteiro} ${nn} REFERENCES auth_group (id) ON DELETE CASCADE)`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_grupos_do_usuario ON auth_user_groups (user_id, group_id)`,
+
+    // Sessoes de login. Guarda o hash do identificador, nao o identificador: quem
+    // le o banco nao consegue se passar por ninguem.
+    `CREATE TABLE IF NOT EXISTS sessoes (
+       id_hash ${t.texto(64)} PRIMARY KEY,
+       usuario_id ${t.inteiro} NULL REFERENCES auth_user (id) ON DELETE CASCADE,
+       csrf ${t.texto(64)} ${nn},
+       criada_em ${t.dataHora} ${nn},
+       expira_em ${t.dataHora} ${nn})`,
+    `CREATE INDEX IF NOT EXISTS idx_sessoes_usuario ON sessoes (usuario_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_sessoes_expira ON sessoes (expira_em)`,
+
+    // ------------------------------------------------------------- o trabalho
+    `CREATE TABLE IF NOT EXISTS core_responsavel (
+       id ${t.pk},
+       nome ${t.texto(80)} ${nn} UNIQUE,
+       area ${t.texto(60)} ${nn},
+       ativo ${t.booleano} ${nn},
+       atualizado_em ${t.dataHora} ${nn},
+       usuario_id ${t.inteiro} NULL UNIQUE REFERENCES auth_user (id) ON DELETE SET NULL)`,
+
+    `CREATE TABLE IF NOT EXISTS core_projeto (
+       id ${t.pk},
+       nome ${t.texto(140)} ${nn},
+       status ${t.texto(20)} ${nn},
+       prazo ${t.data} NULL,
+       progresso ${t.pequeno} ${nn} ${naoNegativo("progresso")},
+       pasta ${t.texto(200)} ${nn},
+       descricao ${t.longo} ${nn},
+       criado_em ${t.dataHora} ${nn},
+       responsavel_id ${t.inteiro} NULL REFERENCES core_responsavel (id) ON DELETE SET NULL,
+       atualizado_em ${t.dataHora} ${nn})`,
+    `CREATE INDEX IF NOT EXISTS idx_projeto_responsavel ON core_projeto (responsavel_id)`,
+
+    `CREATE TABLE IF NOT EXISTS core_demanda (
+       id ${t.pk},
+       titulo ${t.texto(200)} ${nn},
+       canal ${t.texto(20)} ${nn},
+       etapa ${t.texto(20)} ${nn},
+       prioridade ${t.texto(10)} ${nn},
+       prazo ${t.data} NULL,
+       observacoes ${t.longo} ${nn},
+       trello_card_id ${t.texto(40)} ${nn},
+       criado_em ${t.dataHora} ${nn},
+       atualizado_em ${t.dataHora} ${nn},
+       projeto_id ${t.inteiro} NULL REFERENCES core_projeto (id) ON DELETE SET NULL,
+       responsavel_id ${t.inteiro} NULL REFERENCES core_responsavel (id) ON DELETE SET NULL,
+       imagem ${t.texto(100)} ${nn})`,
+    `CREATE INDEX IF NOT EXISTS idx_demanda_trello ON core_demanda (trello_card_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_demanda_projeto ON core_demanda (projeto_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_demanda_responsavel ON core_demanda (responsavel_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_demanda_etapa ON core_demanda (etapa)`,
+
+    `CREATE TABLE IF NOT EXISTS core_itemagenda (
+       id ${t.pk},
+       titulo ${t.texto(200)} ${nn},
+       data ${t.data} ${nn},
+       hora ${t.hora} NULL,
+       tipo ${t.texto(20)} ${nn},
+       canal ${t.texto(20)} ${nn},
+       observacoes ${t.longo} ${nn},
+       mlabs_post_id ${t.texto(40)} ${nn},
+       responsavel_id ${t.inteiro} NULL REFERENCES core_responsavel (id) ON DELETE SET NULL,
+       atualizado_em ${t.dataHora} ${nn})`,
+    `CREATE INDEX IF NOT EXISTS idx_agenda_data ON core_itemagenda (data)`,
+    `CREATE INDEX IF NOT EXISTS idx_agenda_responsavel ON core_itemagenda (responsavel_id)`,
+
+    `CREATE TABLE IF NOT EXISTS core_metrica (
+       id ${t.pk},
+       canal ${t.texto(20)} ${nn},
+       periodo ${t.data} ${nn},
+       investimento ${t.decimal} ${nn},
+       alcance ${t.inteiro} ${nn} ${naoNegativo("alcance")},
+       leads ${t.inteiro} ${nn} ${naoNegativo("leads")},
+       conversas ${t.inteiro} ${nn} ${naoNegativo("conversas")},
+       origem ${t.texto(20)} ${nn},
+       observacoes ${t.longo} ${nn},
+       atualizado_em ${t.dataHora} ${nn},
+       CONSTRAINT metrica_unica_por_canal_periodo UNIQUE (canal, periodo))`,
+
+    `CREATE TABLE IF NOT EXISTS core_influenciador (
+       id ${t.pk},
+       nome ${t.texto(120)} ${nn},
+       rede ${t.texto(20)} ${nn},
+       handle ${t.texto(80)} ${nn},
+       seguidores ${t.inteiro} ${nn} ${naoNegativo("seguidores")},
+       status ${t.texto(20)} ${nn},
+       contrato_ate ${t.data} NULL,
+       entregas_mes ${t.pequeno} ${nn} ${naoNegativo("entregas_mes")},
+       proxima_entrega ${t.data} NULL,
+       observacoes ${t.longo} ${nn},
+       atualizado_em ${t.dataHora} ${nn})`,
+
+    `CREATE TABLE IF NOT EXISTS core_novelinha (
+       id ${t.pk},
+       titulo ${t.texto(160)} ${nn},
+       episodio ${t.pequeno} NULL ${naoNegativo("episodio")},
+       status ${t.texto(20)} ${nn},
+       canal ${t.texto(20)} ${nn},
+       publicacao ${t.data} NULL,
+       sinopse ${t.longo} ${nn},
+       responsavel_id ${t.inteiro} NULL REFERENCES core_responsavel (id) ON DELETE SET NULL,
+       atualizado_em ${t.dataHora} ${nn})`,
+    `CREATE INDEX IF NOT EXISTS idx_novelinha_responsavel ON core_novelinha (responsavel_id)`,
+
+    `CREATE TABLE IF NOT EXISTS core_perfildiretor (
+       id ${t.pk},
+       nome ${t.texto(120)} ${nn},
+       cargo ${t.texto(80)} ${nn},
+       rede ${t.texto(20)} ${nn},
+       handle ${t.texto(80)} ${nn},
+       meta_semanal ${t.pequeno} ${nn} ${naoNegativo("meta_semanal")},
+       posts_semana ${t.pequeno} ${nn} ${naoNegativo("posts_semana")},
+       ultimo_post ${t.data} NULL,
+       observacoes ${t.longo} ${nn},
+       atualizado_em ${t.dataHora} ${nn})`,
+
+    `CREATE TABLE IF NOT EXISTS core_arquivo (
+       id ${t.pk},
+       nome ${t.texto(160)} ${nn},
+       tipo ${t.texto(20)} ${nn},
+       url ${t.texto(200)} ${nn},
+       observacoes ${t.longo} ${nn},
+       projeto_id ${t.inteiro} NULL REFERENCES core_projeto (id) ON DELETE SET NULL,
+       atualizado_em ${t.dataHora} ${nn})`,
+    `CREATE INDEX IF NOT EXISTS idx_arquivo_projeto ON core_arquivo (projeto_id)`,
+
+    `CREATE TABLE IF NOT EXISTS core_movimento (
+       id ${t.pk},
+       tipo ${t.texto(20)} ${nn},
+       texto ${t.longo} ${nn},
+       criado_em ${t.dataHora} ${nn},
+       demanda_id ${t.inteiro} ${nn} REFERENCES core_demanda (id) ON DELETE CASCADE,
+       usuario_id ${t.inteiro} NULL REFERENCES auth_user (id) ON DELETE SET NULL)`,
+    `CREATE INDEX IF NOT EXISTS idx_movimento_demanda ON core_movimento (demanda_id, criado_em)`,
+    `CREATE INDEX IF NOT EXISTS idx_movimento_usuario ON core_movimento (usuario_id)`,
+  ];
+}

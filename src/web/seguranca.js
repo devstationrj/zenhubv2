@@ -1,0 +1,278 @@
+// Tudo que protege o painel antes de qualquer tela rodar.
+//
+// Em ordem de uso: quem pode falar com o servidor (host), o que o navegador
+// pode fazer com a resposta (cabecalhos), quem e a pessoa (sessao), se o
+// pedido e mesmo dela (CSRF), e o que ela pode (permissoes).
+
+import { timingSafeEqual } from "node:crypto";
+
+import * as contas from "../dominio/contas.js";
+import { podeAdministrar, podeEditar } from "../dominio/permissoes.js";
+import { url } from "./rotas.js";
+
+const METODOS_SEGUROS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+// ---------------------------------------------------------------------- host
+
+function semPorta(host) {
+  if (host.startsWith("[")) return host.slice(0, host.indexOf("]") + 1); // IPv6: [::1]:8000
+  return host.replace(/:\d+$/, "");
+}
+
+/** Recusa pedido para um endereco que nao e o do painel (defesa contra Host forjado). */
+export function verificarHost(config) {
+  const permitidos = config.hostsPermitidos;
+  const vale = (host) =>
+    permitidos.some((h) => h === "*" || h === host || (h.startsWith(".") && (host === h.slice(1) || host.endsWith(h))));
+
+  return (req, res, next) => {
+    const host = semPorta(String(req.headers.host ?? "").toLowerCase());
+    if (!host || !vale(host)) return res.status(400).type("text/plain").send("Endereco nao permitido.");
+    next();
+  };
+}
+
+// ----------------------------------------------------------------- cabecalhos
+
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'", // nenhum script inline: por isso os botoes usam data-* e nao onclick
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com",
+  "img-src 'self' data:",
+  "connect-src 'self'",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+].join("; ");
+
+export function cabecalhosDeSeguranca(config) {
+  return (req, res, next) => {
+    // Em producao o painel so fala HTTPS.
+    if (config.producao && req.protocol !== "https") {
+      return res.redirect(301, `https://${req.headers.host}${req.originalUrl}`);
+    }
+    res.set({
+      "Content-Security-Policy": CSP,
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Referrer-Policy": "same-origin",
+      "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+      "Cross-Origin-Opener-Policy": "same-origin",
+    });
+    if (config.producao) {
+      res.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
+    }
+    next();
+  };
+}
+
+// -------------------------------------------------------------------- cookies
+
+export function lerCookies(cabecalho) {
+  const cookies = Object.create(null);
+  for (const parte of String(cabecalho ?? "").split(";")) {
+    const i = parte.indexOf("=");
+    if (i < 0) continue;
+    const nome = parte.slice(0, i).trim();
+    if (!nome) continue;
+    try {
+      cookies[nome] = decodeURIComponent(parte.slice(i + 1).trim());
+    } catch {
+      /* cookie malformado: ignora */
+    }
+  }
+  return cookies;
+}
+
+/** __Host- obriga Secure, Path=/ e sem Domain: o navegador recusa o cookie se algo falhar. */
+export const nomeDoCookie = (config) => (config.producao ? "__Host-sessao" : "sessao");
+
+function gravarCookie(res, config, valor, segundos) {
+  const partes = [
+    `${nomeDoCookie(config)}=${encodeURIComponent(valor)}`,
+    "Path=/", "HttpOnly", "SameSite=Lax", `Max-Age=${segundos}`,
+  ];
+  if (config.producao) partes.push("Secure");
+  res.append("Set-Cookie", partes.join("; "));
+}
+
+// --------------------------------------------------------------------- sessao
+
+/** Carrega a sessao e a conta. Conta desligada ou apagada derruba a sessao na hora. */
+export function carregarSessao({ config, banco }) {
+  const nome = nomeDoCookie(config);
+  return async (req, res, next) => {
+    req.sessao = null;
+    req.usuario = null;
+
+    const cookie = lerCookies(req.headers.cookie)[nome];
+    const sessao = cookie ? await contas.localizarSessao(banco, config, cookie) : null;
+    if (sessao) {
+      req.sessao = sessao;
+      if (sessao.usuarioId) {
+        const usuario = await contas.carregarUsuario(banco, sessao.usuarioId);
+        if (usuario?.is_active) {
+          req.usuario = usuario;
+          await contas.renovarSessao(banco, config, sessao);
+        } else {
+          await contas.destruirSessao(banco, sessao.idHash);
+          req.sessao = null;
+        }
+      }
+    }
+    next();
+  };
+}
+
+/** Quem ainda nao entrou precisa de uma sessao para o formulario de login ter CSRF. */
+export async function garantirSessao(req, res, { config, banco }) {
+  if (req.sessao) return req.sessao;
+  const nova = await contas.criarSessao(banco, config, null);
+  gravarCookie(res, config, nova.cookie, config.diasDeSessao * 86_400);
+  req.sessao = { idHash: nova.idHash, usuarioId: null, csrf: nova.csrf };
+  return req.sessao;
+}
+
+/** Entrou: troca a sessao anonima por uma nova, ja com a conta (evita fixacao de sessao). */
+export async function iniciarSessaoDe(req, res, { config, banco }, usuarioId) {
+  if (req.sessao) await contas.destruirSessao(banco, req.sessao.idHash);
+  const nova = await contas.criarSessao(banco, config, usuarioId);
+  gravarCookie(res, config, nova.cookie, config.diasDeSessao * 86_400);
+  req.sessao = { idHash: nova.idHash, usuarioId, csrf: nova.csrf };
+  return req.sessao;
+}
+
+export async function encerrarSessao(req, res, { config, banco }) {
+  if (req.sessao) await contas.destruirSessao(banco, req.sessao.idHash);
+  gravarCookie(res, config, "", 0);
+  req.sessao = null;
+  req.usuario = null;
+}
+
+// ----------------------------------------------------------------------- CSRF
+
+function iguais(a, b) {
+  const x = Buffer.from(String(a));
+  const y = Buffer.from(String(b));
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+
+/**
+ * Todo pedido que altera algo precisa trazer o token da sessao — e vir do
+ * proprio site. Sao duas camadas: o token (que um site de fora nao conhece) e a
+ * checagem de origem (que o navegador faz por nos).
+ */
+export function verificarCsrf() {
+  return (req, res, next) => {
+    if (METODOS_SEGUROS.has(req.method)) return next();
+
+    const origem = req.headers.origin;
+    if (origem && origem !== "null") {
+      let host = null;
+      try {
+        host = new URL(origem).host;
+      } catch {
+        /* origem ilegivel: cai na recusa abaixo */
+      }
+      if (host !== req.headers.host) return recusar(req, res);
+    }
+    if (req.headers["sec-fetch-site"] === "cross-site") return recusar(req, res);
+
+    const enviado = req.body?._csrf ?? req.headers["x-csrf-token"];
+    const esperado = req.sessao?.csrf;
+    if (!esperado || !enviado || !iguais(enviado, esperado)) return recusar(req, res);
+    next();
+  };
+}
+
+function recusar(req, res) {
+  if (ehChamadaDeFundo(req)) return res.status(403).json({ ok: false, erro: "Sessao invalida. Recarregue a pagina." });
+  return res.status(403).renderizar("erros/403.html", {
+    titulo: "Envio nao confirmado",
+    mensagem: "Nao deu para confirmar que este envio veio da sua tela — a pagina pode ter ficado aberta por muito tempo. Volte, recarregue e tente de novo.",
+  });
+}
+
+// ------------------------------------------------------------------- permissao
+
+/** Chamada de fundo (fetch, EventSource): quem responde nao e uma pagina inteira. */
+export function ehChamadaDeFundo(req) {
+  return (
+    req.path === "/eventos/" ||
+    Boolean(req.query?.parcial) ||
+    req.headers["x-requested-with"] === "fetch" ||
+    String(req.headers.accept ?? "").includes("application/json")
+  );
+}
+
+export function exigirLogin(req, res, next) {
+  if (req.usuario) return next();
+  if (ehChamadaDeFundo(req)) return res.status(401).json({ ok: false, erro: "Sessao expirada." });
+  return res.redirect(`${url("entrar")}?next=${encodeURIComponent(req.originalUrl)}`);
+}
+
+function exigir(teste, mensagem) {
+  return (req, res, next) => {
+    if (!req.usuario) return exigirLogin(req, res, next);
+    if (teste(req.usuario)) return next();
+    if (ehChamadaDeFundo(req)) return res.status(403).json({ ok: false, erro: mensagem });
+    return res.status(403).renderizar("erros/403.html", { titulo: "Sem permissao", mensagem });
+  };
+}
+
+// Ja exigem login, entao substituem exigirLogin — nao empilhar os dois.
+//
+// O template pode usar `pode_editar` e `pode_administrar` para nem mostrar o
+// botao, mas quem garante a regra e sempre a rota. Esconder botao e
+// conveniencia; barrar e seguranca.
+export const exigirEdicao = exigir(podeEditar, "Sua conta so tem acesso de leitura.");
+export const exigirAdministracao = exigir(
+  podeAdministrar,
+  "So quem administra o painel pode mexer em contas e acessos.",
+);
+
+// ----------------------------------------------------------- tentativas de login
+
+/**
+ * Limite de erros de senha. Sem ele, quem descobre o endereco do painel
+ * (que estara na internet) pode testar senhas o dia inteiro.
+ *
+ * Duas chaves: (IP + usuario) barra quem insiste numa conta; so o IP barra
+ * quem varre varias contas. Guardado em memoria: reiniciar o servidor zera, o
+ * que e aceitavel para este porte.
+ */
+export class LimiteDeTentativas {
+  #falhas = new Map();
+
+  constructor({ janelaMs = 15 * 60_000, porConta = 8, porIp = 40 } = {}) {
+    this.janelaMs = janelaMs;
+    this.porConta = porConta;
+    this.porIp = porIp;
+  }
+
+  #recentes(chave, agora) {
+    const lista = (this.#falhas.get(chave) ?? []).filter((t) => agora - t < this.janelaMs);
+    if (lista.length) this.#falhas.set(chave, lista);
+    else this.#falhas.delete(chave);
+    return lista;
+  }
+
+  bloqueado(ip, usuario, agora = Date.now()) {
+    return (
+      this.#recentes(`ip:${ip}`, agora).length >= this.porIp ||
+      this.#recentes(`conta:${ip}|${String(usuario).toLowerCase()}`, agora).length >= this.porConta
+    );
+  }
+
+  falhou(ip, usuario, agora = Date.now()) {
+    for (const chave of [`ip:${ip}`, `conta:${ip}|${String(usuario).toLowerCase()}`]) {
+      this.#falhas.set(chave, [...this.#recentes(chave, agora), agora]);
+    }
+  }
+
+  acertou(ip, usuario) {
+    this.#falhas.delete(`conta:${ip}|${String(usuario).toLowerCase()}`);
+  }
+}

@@ -1,0 +1,70 @@
+// Configuracao do projeto — tudo que muda entre a sua maquina e o servidor vem
+// do arquivo .env, nunca daqui. Assim o mesmo codigo roda nos dois lugares.
+//
+// Os nomes das variaveis sao os mesmos de antes (SECRET_KEY, DEBUG,
+// ALLOWED_HOSTS, DATABASE_URL), para o .env existente continuar valendo.
+
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+/** Le o .env da raiz para process.env. Nao sobrescreve o que ja existe. */
+export function carregarEnv(arquivo = path.join(RAIZ, ".env")) {
+  if (existsSync(arquivo)) process.loadEnvFile(arquivo);
+}
+
+function booleano(valor, padrao) {
+  if (valor === undefined || valor === "") return padrao;
+  return ["1", "true", "sim", "yes", "on"].includes(String(valor).trim().toLowerCase());
+}
+
+const SEGREDO_DE_DESENVOLVIMENTO = "chave-insegura-so-para-desenvolvimento";
+// Quem copia o .env.example sem trocar a chave nao pode subir em producao:
+// com ela, qualquer pessoa que leia este repositorio forja um cookie.
+const PARECE_EXEMPLO = /troque-esta-chave|insegura|changeme|exemplo/i;
+
+/**
+ * Monta a configuracao a partir de variaveis de ambiente.
+ * Funcao pura (recebe o ambiente) para poder ser testada.
+ */
+export function montarConfig(env = process.env, raiz = RAIZ) {
+  const debug = booleano(env.DEBUG, false);
+  const producao = !debug;
+
+  let segredo = env.SECRET_KEY || "";
+  if (producao) {
+    if (segredo.length < 32 || PARECE_EXEMPLO.test(segredo)) {
+      throw new Error(
+        "SECRET_KEY ausente, curta ou ainda igual a do exemplo. Em producao (DEBUG=False) " +
+          "ela precisa ter 32 caracteres ou mais e ser unica deste servidor. " +
+          "Gere uma com: node -e \"console.log(require('crypto').randomBytes(48).toString('base64url'))\"",
+      );
+    }
+  } else if (!segredo) {
+    segredo = SEGREDO_DE_DESENVOLVIMENTO;
+  }
+
+  const hostsPermitidos = (env.ALLOWED_HOSTS ?? "127.0.0.1,localhost")
+    .split(",")
+    .map((h) => h.trim().toLowerCase())
+    .filter(Boolean);
+
+  return {
+    debug,
+    producao,
+    segredo,
+    hostsPermitidos,
+    bancoUrl: env.DATABASE_URL || "",
+    host: env.HOST || "127.0.0.1",
+    // 0 e valido (o sistema escolhe uma porta livre — usado nos testes).
+    porta: env.PORT === undefined || env.PORT === "" ? 8000 : Number(env.PORT),
+    fuso: "America/Sao_Paulo",
+    diasDeSessao: 14,
+    raiz,
+    pastaEstatica: path.join(raiz, "static"),
+    pastaTemplates: path.join(raiz, "templates"),
+    pastaMidia: path.join(raiz, "media"),
+  };
+}

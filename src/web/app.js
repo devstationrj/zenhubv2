@@ -1,0 +1,143 @@
+// Monta o servidor web: a ordem das camadas e o que cada uma protege.
+//
+// Recebe tudo pronto (config, banco, hub...) em vez de criar por conta propria —
+// e assim os testes sobem o mesmo app com um banco em memoria.
+
+import path from "node:path";
+
+import express from "express";
+
+import { criarServicos } from "../dominio/servicos.js";
+import { podeAdministrar, podeEditar, nivelDe } from "../dominio/permissoes.js";
+import { ROTAS, caminhoSeguro } from "./rotas.js";
+import {
+  carregarSessao, cabecalhosDeSeguranca, exigirLogin, verificarCsrf, verificarHost,
+} from "./seguranca.js";
+import { criarMotorDeTemplates } from "./templates.js";
+import { lerCorpo } from "./uploads.js";
+import { registrarAdministracao } from "./visoes/administracao.js";
+import { registrarAgenda } from "./visoes/agenda.js";
+import { registrarContas } from "./visoes/contas.js";
+import { registrarDemandas } from "./visoes/demandas.js";
+import { registrarEventos } from "./visoes/eventos.js";
+import { registrarInicio } from "./visoes/inicio.js";
+import { registrarPaginas } from "./visoes/paginas.js";
+
+/**
+ * @param {object} deps  { config, banco, hub, coleta, env, registrar, limiteDeLogin? }
+ */
+export function criarApp(deps) {
+  const { config, banco, hub } = deps;
+  const ctx = {
+    ...deps,
+    env: deps.env ?? process.env,
+    registrar: deps.registrar ?? console,
+    servicos: criarServicos({ banco, hub }),
+  };
+  const motor = criarMotorDeTemplates(config);
+
+  const app = express();
+  app.disable("x-powered-by");
+  app.disable("etag");
+  // Atras do nginx: o IP e o https reais vem do primeiro proxy.
+  app.set("trust proxy", config.producao ? 1 : false);
+
+  app.use(verificarHost(config));
+
+  // `res.renderizar` existe desde o comeco: ate a pagina de erro de host ou de
+  // CSRF usa o mesmo visual.
+  app.use((req, res, next) => {
+    res.renderizar = (nome, dados = {}) =>
+      res.set("Cache-Control", "no-store").type("html").send(motor.renderizar(nome, { ...res.locals, ...dados }));
+    next();
+  });
+
+  app.use(cabecalhosDeSeguranca(config));
+
+  // Arquivos estaticos (CSS, JS, logo). O ?v=<versao> do endereco muda com o
+  // arquivo, entao o navegador pode guardar por muito tempo.
+  app.use(
+    ROTAS.estaticos,
+    express.static(config.pastaEstatica, {
+      index: false, dotfiles: "ignore", maxAge: config.producao ? "30d" : 0, immutable: config.producao,
+    }),
+  );
+
+  app.use(carregarSessao({ config, banco }));
+
+  // O que toda tela precisa saber de quem esta olhando.
+  app.use((req, res, next) => {
+    res.locals.usuario = req.usuario;
+    res.locals.pode_editar = podeEditar(req.usuario);
+    res.locals.pode_administrar = podeAdministrar(req.usuario);
+    res.locals.nivel = req.usuario ? nivelDe(req.usuario) : "";
+    res.locals.csrf = req.sessao?.csrf ?? "";
+    res.locals.caminho = req.path;
+    res.locals.debug = config.debug;
+
+    // A pagina, sem o ?parcial= — mesmo quando quem pede e um bloco. E este
+    // endereco que vai no "?next=" dos links de editar: se ele levasse o
+    // ?parcial=, salvar devolveria a pessoa para um pedaco de HTML sem visual.
+    const pagina = new URL(req.originalUrl, "http://local");
+    pagina.searchParams.delete("parcial");
+    res.locals.caminho_completo = pagina.pathname + pagina.search;
+
+    // Endereco de um bloco desta mesma pagina, com os mesmos filtros da URL.
+    res.locals.url_do_bloco = (nome = "principal") => {
+      const u = new URL(pagina);
+      u.searchParams.set("parcial", nome);
+      return u.pathname + u.search;
+    };
+    next();
+  });
+
+  app.use(lerCorpo());
+  // Para onde voltar depois de salvar: so endereco deste site (nunca o ?next= cru).
+  app.use((req, res, next) => {
+    res.locals.proximo = caminhoSeguro(req.body?.next || req.query?.next, "");
+    next();
+  });
+  app.use(verificarCsrf());
+
+  // As artes enviadas: so para quem esta logado (nao ha link publico para elas).
+  app.get(`${ROTAS.midia}*path`, exigirLogin, (req, res) => {
+    const relativo = [].concat(req.params.path).join("/");
+    res.set({ "Cache-Control": "private, max-age=86400", "Content-Disposition": "inline" });
+    res.sendFile(relativo, { root: path.resolve(config.pastaMidia), dotfiles: "deny" }, (erro) => {
+      if (erro && !res.headersSent) res.status(404).type("text/plain").send("Nao encontrado.");
+    });
+  });
+
+  registrarContas(app, ctx);
+  registrarEventos(app, ctx);
+  registrarInicio(app, ctx);
+  registrarAgenda(app, ctx);
+  registrarDemandas(app, ctx);
+  registrarPaginas(app, ctx);
+  registrarAdministracao(app, ctx);
+
+  app.use((req, res) => {
+    if (req.usuario) return res.status(404).renderizar("erros/404.html", { titulo: "Nao encontrado", mensagem: "Esta pagina nao existe." });
+    return res.status(404).type("text/plain").send("Nao encontrado.");
+  });
+
+  // Erro inesperado: a pessoa ve uma mensagem calma; o detalhe vai para o log,
+  // nunca para a tela.
+  // eslint-disable-next-line no-unused-vars
+  app.use((erro, req, res, _next) => {
+    if (erro.type === "entity.too.large") return res.status(413).type("text/plain").send("Envio grande demais.");
+    if (erro.status && erro.status < 500) return res.status(erro.status).type("text/plain").send("Pedido invalido.");
+
+    ctx.registrar.error(`[erro] ${req.method} ${req.originalUrl}: ${erro.stack ?? erro}`);
+    if (res.headersSent) return res.end();
+    if (req.usuario && !req.query?.parcial) {
+      return res.status(500).renderizar("erros/500.html", {
+        titulo: "Algo deu errado",
+        mensagem: "Nao consegui completar isto agora. Nada foi perdido; tente de novo em instantes.",
+      });
+    }
+    return res.status(500).json({ ok: false, erro: "Erro interno." });
+  });
+
+  return app;
+}

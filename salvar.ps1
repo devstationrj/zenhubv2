@@ -39,11 +39,17 @@ if (-not $pendentes) {
 git add -A | Out-Null
 
 # --- 3. escapou algum segredo? ---------------------------------------
-$perigosos = @(".env", "db.sqlite3", ".venv/", "media/")
+# Confere pelo NOME do arquivo, nao por "contem o texto". Antes, ".env" casava
+# com ".env.example" e o script barrava um arquivo que deve, sim, ir para o git.
+$perigosos = @(
+    '(^|/)\.env$',                     # o .env de verdade (nao o .env.example)
+    '(^|/)db\.sqlite3(-wal|-shm)?$',   # o banco de desenvolvimento
+    '(^|/)(\.venv|venv|node_modules|media)/'
+)
 $staged = git diff --cached --name-only
 $achados = @()
 foreach ($p in $perigosos) {
-    $achados += $staged | Where-Object { $_ -like "*$p*" }
+    $achados += $staged | Where-Object { $_ -match $p }
 }
 
 if ($achados.Count -gt 0) {

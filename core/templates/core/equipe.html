@@ -1,7 +1,0 @@
-{% extends "base.html" %}
-{% block conteudo %}
-<div class="sectionhead"><p>Pessoas, áreas e distribuição do trabalho.</p><div class="spacer"></div>{% if pode_editar %}<a class="btn primary" href="{% url 'core:criar_cadastro' 'responsavel' %}">+ Pessoa</a>{% endif %}</div>
-<div class="registros">{% for p in ativas %}{% include "core/_pessoa_cartao.html" %}{% empty %}<div class="empty">Nenhuma pessoa cadastrada.</div>{% endfor %}</div>
-{% if inativas %}<div class="sectionhead"><h2>Fora da equipe</h2><p>Histórico preservado nas demandas anteriores.</p></div><div class="registros">{% for p in inativas %}{% include "core/_pessoa_cartao.html" %}{% endfor %}</div>{% endif %}
-<section class="panel"><header><h2>Equipe e acesso</h2></header><div class="body"><p class="cartao-descricao">Esta tela organiza quem executa o trabalho. As contas e permissões de acesso são gerenciadas {% if pode_administrar %}<a href="{% url 'core:administracao' %}">na Administração</a>{% else %}por quem administra o painel{% endif %}.</p></div></section>
-{% endblock %}

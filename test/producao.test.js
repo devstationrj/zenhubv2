@@ -1,0 +1,107 @@
+// O modo producao (DEBUG=False): o que muda, e o que impede de subir errado.
+
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+
+import { montarConfig } from "../src/config.js";
+import { SENHA, subir } from "./apoio-web.js";
+
+const CHAVE_BOA = "k".repeat(24) + "-uma-chave-de-producao-de-verdade-9x";
+
+describe("configuracao", () => {
+  test("em producao, chave ausente, curta ou de exemplo impede de subir", () => {
+    for (const chave of [undefined, "", "curta", "troque-esta-chave-antes-de-subir", "chave-insegura-so-para-desenvolvimento-mesmo-comprida-x", "changeme".repeat(6)]) {
+      assert.throws(() => montarConfig({ DEBUG: "False", SECRET_KEY: chave }), /SECRET_KEY/, String(chave));
+    }
+    assert.throws(() => montarConfig({}), /SECRET_KEY/, "sem DEBUG conta como producao: o padrao e o seguro");
+    assert.doesNotThrow(() => montarConfig({ DEBUG: "False", SECRET_KEY: CHAVE_BOA }));
+  });
+
+  test("em desenvolvimento a chave e opcional (ha uma so para desenvolvimento)", () => {
+    const c = montarConfig({ DEBUG: "True" });
+    assert.equal(c.producao, false);
+    assert.ok(c.segredo.length > 0);
+  });
+
+  test("le DEBUG, ALLOWED_HOSTS e PORT como o .env de antes escrevia", () => {
+    assert.equal(montarConfig({ DEBUG: "true" }).debug, true);
+    assert.equal(montarConfig({ DEBUG: "1" }).debug, true);
+    assert.equal(montarConfig({ DEBUG: "False", SECRET_KEY: CHAVE_BOA }).debug, false);
+    assert.deepEqual(montarConfig({ DEBUG: "True", ALLOWED_HOSTS: "a.com, B.com ,,c.com" }).hostsPermitidos, ["a.com", "b.com", "c.com"]);
+    assert.deepEqual(montarConfig({ DEBUG: "True" }).hostsPermitidos, ["127.0.0.1", "localhost"]);
+    assert.equal(montarConfig({ DEBUG: "True" }).porta, 8000);
+    assert.equal(montarConfig({ DEBUG: "True", PORT: "0" }).porta, 0);
+    assert.equal(montarConfig({ DEBUG: "True", PORT: "9000" }).porta, 9000);
+  });
+});
+
+describe("servidor em producao (atras do nginx)", () => {
+  let app;
+  before(async () => {
+    const config = montarConfig({
+      DEBUG: "False", SECRET_KEY: CHAVE_BOA, PORT: "0", HOST: "127.0.0.1", ALLOWED_HOSTS: "127.0.0.1,painel.zen.com.br",
+    });
+    app = await subir({ config });
+    await app.criarConta("editor", "Marketing");
+  });
+  after(() => app.encerrar());
+
+  const HTTPS = { "x-forwarded-proto": "https" };
+
+  test("quem chega por HTTP e mandado para HTTPS", async () => {
+    const r = await app.navegador().get("/contas/entrar/");
+    assert.equal(r.status, 301);
+    assert.match(r.local, /^https:\/\//);
+  });
+
+  test("por HTTPS (o nginx avisa) abre, com HSTS e demais cabecalhos", async () => {
+    const r = await app.navegador().get("/contas/entrar/", { cabecalhos: HTTPS });
+    assert.equal(r.status, 200);
+    assert.match(r.cabecalhos.get("strict-transport-security"), /max-age=31536000; includeSubDomains/);
+    assert.match(r.cabecalhos.get("content-security-policy"), /script-src 'self'/);
+  });
+
+  test("o cookie de sessao e __Host-, Secure, HttpOnly e SameSite", async () => {
+    const n = app.navegador();
+    const r = await n.get("/contas/entrar/", { cabecalhos: HTTPS });
+    const cookie = r.cabecalhos.getSetCookie().find((c) => c.startsWith("__Host-sessao="));
+    assert.ok(cookie, "o nome com __Host-");
+    assert.match(cookie, /; Secure/);
+    assert.match(cookie, /; HttpOnly/);
+    assert.match(cookie, /; SameSite=Lax/);
+    assert.match(cookie, /; Path=\//);
+    assert.ok(!/Domain=/i.test(cookie), "__Host- proibe Domain");
+  });
+
+  test("entrar e usar o painel funciona por HTTPS", async () => {
+    const n = app.navegador();
+    await n.get("/contas/entrar/", { cabecalhos: HTTPS });
+    const r = await n.post("/contas/entrar/", { username: "editor", password: SENHA }, { cabecalhos: HTTPS });
+    assert.equal(r.status, 302);
+    assert.equal((await n.get("/", { cabecalhos: HTTPS })).status, 200);
+  });
+
+  test("erro inesperado mostra mensagem calma, sem trilha de erro nem caminho de arquivo", async () => {
+    const n = app.navegador();
+    await n.get("/contas/entrar/", { cabecalhos: HTTPS });
+    await n.post("/contas/entrar/", { username: "editor", password: SENHA }, { cabecalhos: HTTPS });
+    await n.get("/", { cabecalhos: HTTPS });
+    const original = app.banco.consultar.bind(app.banco);
+    app.banco.consultar = async (sql, ...resto) => {
+      if (sql.includes("core_projeto")) throw new Error("falha interna com /caminho/secreto/no/servidor");
+      return original(sql, ...resto);
+    };
+    try {
+      const r = await n.get("/projetos/", { cabecalhos: HTTPS });
+      assert.equal(r.status, 500);
+      assert.match(r.texto, /Algo deu errado/);
+      assert.ok(!r.texto.includes("caminho/secreto"), "o detalhe fica no log, nao na tela");
+      assert.ok(!/at .*\.js/.test(r.texto), "sem stack trace");
+      const bloco = await n.get("/projetos/?parcial=principal", { cabecalhos: HTTPS });
+      assert.equal(bloco.status, 500);
+      assert.deepEqual(JSON.parse(bloco.texto), { ok: false, erro: "Erro interno." });
+    } finally {
+      app.banco.consultar = original;
+    }
+  });
+});

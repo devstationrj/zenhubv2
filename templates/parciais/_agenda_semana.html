@@ -1,0 +1,21 @@
+{% for dia in dias %}
+<section class="day {% if dia.hoje %}today{% endif %}" aria-label="{{ dia.data | data('l, d/m') }}">
+  <header><span class="d">{{ dia.data | data("d") }}</span><span class="m">{{ dia.data | data("D") }} · {{ dia.data | data("M") }}</span>{% if dia.hoje %}<span class="pill accent">Hoje</span>{% endif %}</header>
+  <div class="stack">
+    {% for item in dia.itens %}
+      {% if pode_editar %}
+      <a class="slot" href="{{ url('editar_item_agenda', item.id) }}?next={{ (url('agenda') + '?semana=' + deslocamento) | urlencode }}" aria-label="Editar {{ item.titulo }}">
+      {% else %}<div class="slot slot-leitura">{% endif %}
+        <span class="h">{{ item.hora | hora("H:i") or "Sem horário" }}</span>
+        <span class="t">{{ item.titulo }}</span>
+        <span class="c">{{ item.tipo_rotulo }}{% if item.canal %} · {{ item.canal_rotulo }}{% endif %}</span>
+        {% if item.observacoes %}<span class="slot-nota">{{ item.observacoes | truncatechars(140) }}</span>{% endif %}
+        <span class="slot-responsavel">Responsável<br><strong>{{ item.responsavel or "A definir" }}</strong></span>
+        {% if pode_editar %}<span class="editar-indicacao">Editar informações ↗</span></a>{% else %}</div>{% endif %}
+    {% else %}
+      <div class="dia-vazio">Nenhum compromisso.</div>
+    {% endfor %}
+    {% if pode_editar %}<a class="add" href="{{ url('criar_item_agenda') }}?data={{ dia.data }}&amp;next={{ (url('agenda') + '?semana=' + deslocamento) | urlencode }}">+ Adicionar item</a>{% endif %}
+  </div>
+</section>
+{% endfor %}

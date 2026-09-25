@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{#
+  Detalhe da demanda — a tela que abre ao clicar no card do quadro.
+
+  Três pedaços se atualizam sozinhos quando alguém mexe nesta demanda (o
+  servidor avisa pelo assunto "demanda:<id>"): a arte e o briefing, a conversa
+  e a ficha. O formulário de comentário fica de fora de propósito: trocar o
+  HTML embaixo de quem está digitando apagaria o texto.
+#}
+
+{% block conteudo %}
+
+<div class="detalhe-acoes">
+  <a class="btn tiny ghost" href="{{ url('demandas') }}">&larr; Voltar ao quadro</a>
+  <div class="spacer"></div>
+  {% if pode_editar %}
+    <a class="btn tiny" href="{{ url('editar_demanda', demanda.id) }}?next={{ caminho | urlencode }}">Editar</a>
+  {% endif %}
+</div>
+
+<div class="detalhe">
+
+  {# ---------------- coluna principal: a imagem e o texto ------------- #}
+  <div class="detalhe-principal">
+
+    <div class="vivo-solto" data-vivo data-vivo-url="{{ url_do_bloco('corpo') }}" data-vivo-assunto="demanda:{{ demanda.id }}">
+      {% include "parciais/_demanda_corpo.html" %}
+    </div>
+
+    {#
+      Conversa e histórico na mesma lista, em ordem de tempo. Quem abre a
+      demanda quer ver as duas coisas juntas — separar em duas abas obrigaria
+      a pessoa a cruzar na cabeça o que aconteceu com o que foi dito.
+
+      Quando a trava recusa um salvamento, é aqui que a pessoa descobre quem
+      alterou e o quê.
+    #}
+    <section class="panel">
+      <header><h2>Conversa e histórico</h2></header>
+
+      {% if pode_editar %}
+        <div class="body">
+          <form method="post" action="{{ url('comentar_demanda', demanda.id) }}" class="comentar">
+            <input type="hidden" name="_csrf" value="{{ csrf }}">
+            <textarea name="texto" id="id_texto" rows="3" required
+              placeholder="{{ campo_comentario.placeholder }}"></textarea>
+            <div class="comentar-acoes">
+              <button class="btn tiny primary" type="submit">Enviar</button>
+            </div>
+          </form>
+        </div>
+      {% endif %}
+
+      <div class="body linha-tempo" data-vivo data-vivo-url="{{ url_do_bloco('historico') }}" data-vivo-assunto="demanda:{{ demanda.id }}">
+        {% include "parciais/_demanda_historico.html" %}
+      </div>
+    </section>
+
+  </div>
+
+  {# ---------------- coluna lateral: a ficha -------------------------- #}
+  <aside class="detalhe-ficha" data-vivo data-vivo-url="{{ url_do_bloco('ficha') }}" data-vivo-assunto="demanda:{{ demanda.id }}">
+    {% include "parciais/_demanda_ficha.html" %}
+  </aside>
+
+</div>
+
+{% endblock %}
