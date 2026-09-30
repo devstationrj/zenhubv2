@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { coletar, periodoDe, redigir } from "../../src/integracoes/coleta.js";
+import { coletar, periodoDe, redigir } from "../../backend/integracoes/coleta.js";
 
 function fonte(chave, buscar, variaveis = [`${chave.toUpperCase()}_TOKEN`]) {
   return { chave, variaveis, buscar };

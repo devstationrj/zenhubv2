@@ -1,7 +1,7 @@
 # Central de Marketing — Zen Seguros
 
 Painel operacional do marketing: agenda semanal, quadro de demandas, projetos e
-arquivos, métricas por canal, influenciadores, novelinhas e perfis dos diretores.
+arquivos, métricas por canal, influenciadores e perfis dos diretores.
 Tudo **em tempo real**: quando alguém muda algo, a tela dos outros muda na hora.
 
 **Node.js (22.13 ou mais novo) + Express + Nunjucks. SQLite em desenvolvimento,
@@ -37,17 +37,18 @@ Para uso normal (sem reiniciar a cada mudança): `npm start`.
 
 ```
 central-zen/
-├── servidor.js             liga o painel (npm start)
-├── cli.js                  comandos de manutenção
-├── src/
+├── backend/                o servidor (Node.js)
+│   ├── servidor.js         liga o painel (npm start)
+│   ├── cli.js              comandos de manutenção
 │   ├── config.js           lê o .env (recusa subir em produção com a chave de exemplo)
 │   ├── banco/              SQLite e PostgreSQL, esquema, migrações
 │   ├── dominio/            modelos, validação, consultas, contas, permissões
 │   ├── integracoes/        Meta Ads, Google Ads, YouTube, Trello + a coleta e o agendador
 │   ├── tempo-real/hub.js   o canal de eventos e a presença ("fulano está editando")
 │   └── web/                rotas, segurança, formulários, uploads
-├── templates/              o HTML de cada tela (páginas, blocos e erros)
-├── static/                 css, js e imagens
+├── frontend/               o que o navegador recebe
+│   ├── templates/          o HTML de cada tela (páginas, blocos e erros)
+│   └── static/             css, js e imagens
 ├── test/                   testes (npm test)
 └── .env                    suas chaves. NUNCA vai para o git.
 ```
@@ -56,11 +57,11 @@ central-zen/
 
 | Quero… | Abra |
 |---|---|
-| criar ou mudar um campo | `src/dominio/modelos.js` + `src/banco/migracoes.js` (uma migração nova) |
-| mudar que campos aparecem num formulário | `src/web/definicoes.js` |
-| mudar o visual | `static/css/painel.css` e `static/css/area-trabalho.css` |
-| mudar o que aparece numa tela | `templates/paginas/` e `templates/parciais/` |
-| saber quem pode o quê | `src/dominio/permissoes.js` |
+| criar ou mudar um campo | `backend/dominio/modelos.js` + `backend/banco/migracoes.js` (uma migração nova) |
+| mudar que campos aparecem num formulário | `backend/web/definicoes.js` |
+| mudar o visual | `frontend/static/css/painel.css` e `frontend/static/css/area-trabalho.css` |
+| mudar o que aparece numa tela | `frontend/templates/paginas/` e `frontend/templates/parciais/` |
+| saber quem pode o quê | `backend/dominio/permissoes.js` |
 
 ### Comandos
 
@@ -69,11 +70,12 @@ central-zen/
 | `npm start` / `npm run dev` | liga o painel |
 | `npm run migrar` | aplica as mudanças de tabela que faltam |
 | `npm run superusuario` | cria uma conta de superusuário (a senha é perguntada, não fica no histórico) |
-| `node cli.js trocar-senha <usuario>` | troca a senha de uma conta |
+| `node backend/cli.js trocar-senha <usuario>` | troca a senha de uma conta |
 | `npm run popular` | equipe, projetos, pastas e rotina da semana (pode repetir sem medo) |
 | `npm run coletar` | busca os números nas plataformas agora |
-| `node cli.js trello` | confere a chave do Trello (mostra os cards) |
+| `node backend/cli.js trello` | confere a chave do Trello (mostra os cards) |
 | `npm test` | roda todos os testes, sem internet |
+| `npm run test:pg` | roda os mesmos testes num PostgreSQL de verdade (endereço no `.env.teste`) |
 
 ---
 
@@ -111,53 +113,48 @@ por chamada e só consolidam em horas). Ninguém olhando = nenhuma chamada.
 de um canal num mês, ele vira "manual" e a coleta não o sobrescreve. Para voltar ao
 automático, apague o lançamento.
 
-O Kwai e o 21 Live não têm API de criador — esses números continuam sendo lançados à mão.
+O Kwai não tem API de criador — esses números continuam sendo lançados à mão.
 
 ---
 
-## Subir no servidor (Hetzner, Ashburn)
+## Subir no servidor (HostGator, VPS simples, Brasil)
 
-Resumo do caminho:
+O servidor é um **VPS simples da HostGator** (sem cPanel) com **Ubuntu 22.04 LTS**, em
+data center no Brasil — os dados ficam no país (LGPD) e o painel responde rápido para
+a equipe. A HostGator **não** faz backup desse plano: o backup é nosso (passo 5).
 
-1. Servidor CX23 com Ubuntu LTS, na região `ash`. Firewall liberando só 22, 80 e 443;
-   login por chave SSH, senha desabilitada.
-2. Node.js 22 (ou 24) e PostgreSQL instalados. `npm ci --omit=dev` na pasta do projeto.
-3. No `.env` de produção: `DEBUG=False`, `SECRET_KEY` nova (48 bytes aleatórios — o
-   `.env.example` mostra o comando; **o servidor não sobe** com chave curta ou de exemplo),
-   `ALLOWED_HOSTS` com o domínio, `DATABASE_URL=postgres://...`, `HOST=127.0.0.1`.
-4. `node cli.js migrar` e `node cli.js criar-superusuario`.
-5. O painel como serviço (systemd), **um processo só**:
+Os scripts da pasta `deploy/` fazem o trabalho. Na primeira vez:
 
-   ```ini
-   [Service]
-   WorkingDirectory=/srv/central
-   ExecStart=/usr/bin/node servidor.js
-   Restart=always
-   User=central
+1. No computador: envie o código para o GitHub (`.salvar.ps1 "..."`).
+2. No servidor, como root, baixe e rode o instalador, com o domínio do painel:
+
+   ```bash
+   curl -fsSLO https://raw.githubusercontent.com/pooscam/central-zen/master/deploy/instalar.sh
+   bash instalar.sh central.suaempresa.com.br
    ```
 
-6. nginx na frente, com o certificado do Let's Encrypt (`certbot`). A rota do tempo real
-   precisa de duas linhas a mais — sem elas o nginx segura os avisos e a tela só
-   atualiza de minuto em minuto:
+   Se o repositório for privado, o `curl` não baixa: copie o arquivo para o servidor
+   (por exemplo, `scp deploy/instalar.sh root@IP-DO-SERVIDOR:`) e rode do mesmo jeito.
 
-   ```nginx
-   location / {
-       proxy_pass http://127.0.0.1:8000;
-       proxy_set_header Host $host;
-       proxy_set_header X-Forwarded-Proto $scheme;
-       proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-   }
-   location /eventos/ {
-       proxy_pass http://127.0.0.1:8000;
-       proxy_set_header Host $host;
-       proxy_set_header X-Forwarded-Proto $scheme;
-       proxy_buffering off;
-       proxy_read_timeout 1h;
-   }
-   ```
+   Ele instala Node 22, PostgreSQL, nginx e o firewall; cria o usuário `central`, o
+   banco com senha nova e o `.env` de produção com uma `SECRET_KEY` nova; baixa o
+   código (pede para cadastrar uma *deploy key* de leitura no GitHub); aplica as
+   migrações; liga o painel como serviço e agenda o backup diário.
+3. Aponte o domínio para o IP do servidor (registro A) e ligue o HTTPS:
+   `certbot --nginx -d central.suaempresa.com.br --redirect`.
+   Em produção o painel **só abre por HTTPS**.
+4. Crie a primeira conta: `sudo -u central node /srv/central/backend/cli.js criar-superusuario`.
+5. Backup: `deploy/backup.sh` roda todo dia às 02:30 e guarda 14 dias do banco e da
+   pasta `media/` (as artes das demandas — não dá para recriar a partir do código) em
+   `/var/backups/central`. **Leve essas cópias para fora do servidor.**
+6. Antes de liberar para a equipe, rode a suíte contra o PostgreSQL de verdade (num banco
+   de teste separado): `bash /srv/central/deploy/testar-postgres.sh`.
 
-7. Backup diário do banco (`pg_dump`) **e da pasta `media/`** (as artes das demandas — não
-   dá para recriar a partir do código), guardados fora do servidor.
+Depois, para cada versão nova: envie para o GitHub e rode no servidor
+`bash /srv/central/deploy/atualizar.sh` (faz backup, baixa, aplica migrações e reinicia).
+
+O painel roda como **um processo só** (`systemctl status central`); o nginx aceita
+envios de até 90 MB (10 imagens de 8 MB) e não segura o tempo real (`/eventos/`).
 
 Com `DEBUG=False` o painel já liga sozinho HTTPS obrigatório, cookie de sessão seguro,
 HSTS e proteção contra clickjacking. Não precisa lembrar de nada disso — mas também não
@@ -171,10 +168,10 @@ adianta subir com `DEBUG=True`.
   confere antes de mandar. O `db.sqlite3` é só para desenvolvimento; em produção,
   PostgreSQL.
 - **Troque a senha do superusuário de desenvolvimento** antes de qualquer deploy
-  (`node cli.js trocar-senha <usuario>`).
-- Os testes do PostgreSQL rodam num simulador (`TESTE_BANCO=pg npm test`), que tem
-  limites conhecidos (está anotado nos testes o que ele não confere). Antes do primeiro
-  deploy, rode o painel uma vez contra um PostgreSQL de verdade e passe pelas telas.
+  (`node backend/cli.js trocar-senha <usuario>`).
+- Antes de cada deploy, rode `npm run test:pg`: a suíte inteira contra um PostgreSQL de
+  verdade. O simulador (`TESTE_BANCO=pg npm test`) tem limites conhecidos, anotados nos
+  testes.
 - Se um dia o painel precisar de mais de um servidor, a lista de "quem está com qual tela
   aberta" e as conexões de tempo real (hoje na memória de um processo) precisam ser
-  compartilhadas — `src/tempo-real/hub.js` tem a nota de como.
+  compartilhadas — `backend/tempo-real/hub.js` tem a nota de como.

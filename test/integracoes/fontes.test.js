@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, test } from "node:test";
 
-import { googleAds } from "../../src/integracoes/fontes/google_ads.js";
-import { metaAds } from "../../src/integracoes/fontes/meta_ads.js";
-import { youtube } from "../../src/integracoes/fontes/youtube.js";
-import { restaurarRede, simularRede } from "../../apoio/rede.js";
+import { googleAds } from "../../backend/integracoes/fontes/google_ads.js";
+import { metaAds } from "../../backend/integracoes/fontes/meta_ads.js";
+import { youtube } from "../../backend/integracoes/fontes/youtube.js";
+import { restaurarRede, simularRede } from "../apoio-rede.js";
 
 const periodo = { inicio: "2026-09-01", fim: "2026-09-25" };
 

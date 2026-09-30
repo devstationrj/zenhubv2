@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<div class="sectionhead">
+  <p>Tudo aqui vem das plataformas integradas — nada é digitado. Passe o mouse (ou use as setas) sobre um gráfico para ver cada valor.</p>
+</div>
+
+{#
+  O funil do CRM avisa pelo assunto "canais" quando chegam números novos; o
+  bloco então se troca sozinho, com os mesmos gráficos atualizados.
+#}
+<div class="vivo-solto" data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="canais">
+  {% include "parciais/_metricas.html" %}
+</div>
+{% endblock %}

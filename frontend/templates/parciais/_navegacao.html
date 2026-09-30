@@ -1,0 +1,52 @@
+{# Barra de abas no topo. As abas vêm em grupos (operação, conteúdo,
+   audiência, sistema): cada grupo é uma caixinha discreta com o nome dele
+   em cima, pequeno — dá para ver onde um termina e o outro começa sem ler
+   tudo. #}
+<header class="navtopo">
+  <a class="navtopo-marca" href="{{ url('visao_geral') }}" title="Central de Marketing — Zen Seguros">
+    <img src="{{ estatico('img/zen-seguros.png') }}" alt="Zen Seguros" width="440" height="151">
+  </a>
+  <nav class="navtopo-abas" aria-label="Seções do painel">
+    <div class="aba-grupo" role="group" aria-label="Operação">
+      <span class="aba-grupo-nome" aria-hidden="true">Operação</span>
+      <div class="aba-grupo-itens">
+        <a class="aba" href="{{ url('visao_geral') }}" {% if aba == 'visao' %}aria-current="page"{% endif %}>Visão geral</a>
+        <a class="aba" href="{{ url('agenda') }}" {% if aba == 'agenda' %}aria-current="page"{% endif %}>Agenda</a>
+        <a class="aba" href="{{ url('demandas') }}" {% if aba == 'demandas' %}aria-current="page"{% endif %}>Demandas</a>
+      </div>
+    </div>
+    <div class="aba-grupo" role="group" aria-label="Conteúdo">
+      <span class="aba-grupo-nome" aria-hidden="true">Conteúdo</span>
+      <div class="aba-grupo-itens">
+        <a class="aba" href="{{ url('projetos') }}" {% if aba == 'projetos' %}aria-current="page"{% endif %}>Projetos</a>
+      </div>
+    </div>
+    <div class="aba-grupo" role="group" aria-label="Audiência">
+      <span class="aba-grupo-nome" aria-hidden="true">Audiência</span>
+      <div class="aba-grupo-itens">
+        <a class="aba" href="{{ url('canais') }}" {% if aba == 'canais' %}aria-current="page"{% endif %}>Canais</a>
+        <a class="aba" href="{{ url('metricas') }}" {% if aba == 'metricas' %}aria-current="page"{% endif %}>Métricas</a>
+        <a class="aba" href="{{ url('influenciadores') }}" {% if aba == 'influenciadores' %}aria-current="page"{% endif %}>Influenciadores</a>
+        <a class="aba" href="{{ url('perfis') }}" {% if aba == 'perfis' %}aria-current="page"{% endif %}>Diretores</a>
+      </div>
+    </div>
+    <div class="aba-grupo" role="group" aria-label="Sistema">
+      <span class="aba-grupo-nome" aria-hidden="true">Sistema</span>
+      <div class="aba-grupo-itens">
+        <a class="aba" href="{{ url('equipe') }}" {% if aba == 'equipe' %}aria-current="page"{% endif %}>Equipe</a>
+        {% if pode_administrar %}
+          <a class="aba" href="{{ url('administracao') }}" {% if aba == 'administracao' %}aria-current="page"{% endif %}>Administração</a>
+        {% endif %}
+        <a class="aba" href="{{ url('conexoes') }}" {% if aba == 'conexoes' %}aria-current="page"{% endif %}>Conexões</a>
+      </div>
+    </div>
+  </nav>
+  <div class="navtopo-conta">
+    <a class="aba" href="{{ url('usuario_proprio') }}" title="Trocar o nome de usuário">{{ usuario.username }}</a>
+    <a class="aba" href="{{ url('senha_propria') }}" title="Trocar a senha de {{ usuario.username }}">Senha</a>
+    <form method="post" action="{{ url('sair') }}" class="acao-inline">
+      <input type="hidden" name="_csrf" value="{{ csrf }}">
+      <button class="aba" type="submit" title="Sair de {{ usuario.username }}">Sair</button>
+    </form>
+  </div>
+</header>

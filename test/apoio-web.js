@@ -1,13 +1,14 @@
 // Ferramentas dos testes de tela: sobe o painel de verdade (banco em memoria,
 // porta livre) e um "navegador" que guarda cookies e cuida do token de CSRF.
 
+import pg from "pg";
 import { newDb } from "pg-mem";
 
-import { BancoPostgres } from "../src/banco/postgres.js";
-import { BancoSqlite } from "../src/banco/sqlite.js";
-import { montarConfig } from "../src/config.js";
-import * as contas from "../src/dominio/contas.js";
-import { iniciar } from "../src/iniciar.js";
+import { BancoPostgres } from "../backend/banco/postgres.js";
+import { BancoSqlite } from "../backend/banco/sqlite.js";
+import { montarConfig } from "../backend/config.js";
+import * as contas from "../backend/dominio/contas.js";
+import { iniciar } from "../backend/iniciar.js";
 
 // O fetch verdadeiro, guardado antes de qualquer teste trocar o global para
 // simular as APIs de fora. O "navegador" abaixo nunca usa o simulado.
@@ -28,11 +29,16 @@ export async function subir({ env = {}, config: extraConfig = {}, limiteDeLogin 
     }),
     ...extraConfig,
   };
-  // TESTE_BANCO=pg roda a mesma suite contra o PostgreSQL simulado (pg-mem): e o
-  // que mais se aproxima do banco de producao sem instalar um servidor.
-  const banco = process.env.TESTE_BANCO === "pg"
-    ? new BancoPostgres(new (newDb().adapters.createPg().Pool)())
-    : new BancoSqlite(":memory:");
+  // TESTE_BANCO=pg roda a mesma suite contra o PostgreSQL simulado (pg-mem).
+  // TESTE_BANCO=pg-real roda contra um PostgreSQL de verdade (TESTE_DATABASE_URL):
+  // cada subida ganha um esquema proprio, apagado no fim, e os arquivos de teste
+  // podem rodar em paralelo sem um ver as tabelas do outro.
+  const esquema = process.env.TESTE_BANCO === "pg-real" ? await criarEsquemaDeTeste() : null;
+  const banco = esquema
+    ? new BancoPostgres(comEsquema(process.env.TESTE_DATABASE_URL, esquema))
+    : process.env.TESTE_BANCO === "pg"
+      ? new BancoPostgres(new (newDb().adapters.createPg().Pool)())
+      : new BancoSqlite(":memory:");
   // (o iniciar() ja migra — migrar duas vezes so incomoda o pg-mem)
   const central = await iniciar({ config, banco, env, registrar: silencioso, agendar: false, limiteDeLogin });
   const base = `http://127.0.0.1:${central.porta}`;
@@ -52,8 +58,36 @@ export async function subir({ env = {}, config: extraConfig = {}, limiteDeLogin 
   return {
     base, banco, central, config, hub: central.hub, coleta: central.coleta, criarConta,
     navegador: () => new Navegador(base),
-    encerrar: () => central.encerrar(),
+    encerrar: async () => {
+      await central.encerrar();
+      if (esquema) await comCliente((c) => c.query(`DROP SCHEMA ${esquema} CASCADE`));
+    },
   };
+}
+
+async function comCliente(corpo) {
+  const url = process.env.TESTE_DATABASE_URL;
+  if (!url) throw new Error("TESTE_BANCO=pg-real precisa de TESTE_DATABASE_URL (postgres://...)");
+  const cliente = new pg.Client({ connectionString: url });
+  await cliente.connect();
+  try {
+    return await corpo(cliente);
+  } finally {
+    await cliente.end();
+  }
+}
+
+async function criarEsquemaDeTeste() {
+  const esquema = `teste_${process.pid}_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
+  await comCliente((c) => c.query(`CREATE SCHEMA ${esquema}`));
+  return esquema;
+}
+
+/** A mesma URL, com as tabelas indo para (e sendo lidas de) `esquema`. */
+function comEsquema(url, esquema) {
+  const u = new URL(url);
+  u.searchParams.set("options", `-c search_path=${esquema}`);
+  return u.toString();
 }
 
 /** Um navegador minimo: cookies, sem seguir redirecionamento, e o token de CSRF da ultima pagina. */

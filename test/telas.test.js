@@ -5,8 +5,8 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 
-import * as repo from "../src/dominio/repositorio.js";
-import { hojeNoFuso, inicioDaSemana, somarDias } from "../src/dominio/tempo.js";
+import * as repo from "../backend/dominio/repositorio.js";
+import { hojeNoFuso, inicioDaSemana, somarDias } from "../backend/dominio/tempo.js";
 import { SENHA, subir } from "./apoio-web.js";
 
 let app;
@@ -27,10 +27,9 @@ async function semear() {
     titulo: "Carrossel <script>alert(1)</script> de seguro", canal: "instagram", etapa: "producao", prioridade: "alta",
     prazo: hoje, responsavel: thais, projeto, observacoes: "Linha um\nLinha <b>dois</b>\n\nOutro paragrafo",
   });
-  await repo.inserir(app.banco, "itemagenda", { titulo: "Live de terca", data: hoje, hora: "21:00:00", tipo: "live", canal: "21live", responsavel: erick });
+  await repo.inserir(app.banco, "itemagenda", { titulo: "Live de terca", data: hoje, hora: "21:00:00", tipo: "live", canal: "youtube", responsavel: erick });
   await repo.inserir(app.banco, "metrica", { canal: "instagram", periodo: `${hoje.slice(0, 7)}-01`, investimento: 1234.5, alcance: 5000, leads: 50, conversas: 3 });
   await repo.inserir(app.banco, "influenciador", { nome: "Lia Influencer", rede: "instagram", handle: "@lia", status: "ativo", seguidores: 12000 });
-  await repo.inserir(app.banco, "novelinha", { titulo: "Episodio piloto", episodio: 1, status: "roteiro", canal: "kwai" });
   await repo.inserir(app.banco, "perfil", { nome: "Diretor Silva", cargo: "CEO", meta_semanal: 4, posts_semana: 2 });
   await repo.inserir(app.banco, "arquivo", { nome: "Roteiros", tipo: "pasta", projeto, url: "https://drive.google.com/x" });
   return { thais, erick, projeto, demanda };
@@ -61,7 +60,7 @@ after(() => app.encerrar());
 describe("as telas mostram os dados", () => {
   test("todas abrem, escapam o que vem do usuario e nao vazam 'undefined'", async () => {
     const paginas = ["/", "/agenda/", "/demandas/", `/demandas/${base.demanda}/`, "/projetos/", "/canais/",
-      "/influenciadores/", "/novelinhas/", "/perfis/", "/equipe/", "/conexoes/"];
+      "/influenciadores/", "/perfis/", "/equipe/", "/conexoes/"];
     for (const caminho of paginas) {
       const { status, texto } = await editor.get(caminho);
       assert.equal(status, 200, caminho);
@@ -73,7 +72,7 @@ describe("as telas mostram os dados", () => {
 
   test("todo link de editar de todas as telas abre", async () => {
     let total = 0;
-    for (const caminho of ["/", "/agenda/", "/demandas/", "/projetos/", "/canais/", "/influenciadores/", "/novelinhas/", "/perfis/", "/equipe/"]) {
+    for (const caminho of ["/", "/agenda/", "/demandas/", "/projetos/", "/canais/", "/influenciadores/", "/perfis/", "/equipe/"]) {
       const { texto } = await editor.get(caminho);
       for (const [, href] of texto.matchAll(/href="([^"]*\/editar\/[^"]*)"/g)) {
         total++;
@@ -112,7 +111,6 @@ describe("as telas mostram os dados", () => {
     assert.match(t, /Instagram/);
     assert.match(t, /lançado à mão/);
     assert.match(t, /R\$ 1\.235/); // investimento arredondado, com milhar
-    assert.match(t, /R\$ 1\.234,50/); // no lancamento, duas casas
     assert.match(t, /Custo por lead<\/dt><dd>R\$ 25</); // 1234,5 / 50
   });
 });
@@ -124,7 +122,7 @@ describe("filtros do quadro e blocos", () => {
     await repo.inserir(app.banco, "demanda", { titulo: "Promo 100% off", canal: "youtube", etapa: "backlog", observacoes: "" });
     await repo.inserir(app.banco, "demanda", { titulo: "Promo 100 por cento", canal: "youtube", etapa: "backlog", observacoes: "" });
 
-    const cards = async (q) => (await editor.get(`/demandas/${q}`)).texto.match(/class="t"/g)?.length ?? 0;
+    const cards = async (q) => (await editor.get(`/demandas/${q}`)).texto.match(/class="t( [^"]*)?"/g)?.length ?? 0;
     assert.equal(await cards("?canal=youtube"), 2);
     assert.equal(await cards("?canal=instagram"), 1);
     assert.equal(await cards("?q=promo"), 2);
@@ -164,7 +162,8 @@ describe("filtros do quadro e blocos", () => {
   // REGRESSAO: no painel antigo o link "Editar" do cartao, depois da primeira
   // atualizacao de fundo, apontava para /vivo/canais/ (o pedaco de HTML cru).
   test("REGRESSAO: o next dos links de editar nunca leva o ?parcial=", async () => {
-    for (const caminho of ["/canais/", "/demandas/?canal=instagram", "/projetos/", "/equipe/", "/influenciadores/"]) {
+    // (o quadro de demandas e a agenda nao tem mais link de editar no cartao: e no detalhe)
+    for (const caminho of ["/projetos/", "/equipe/", "/influenciadores/"]) {
       const { texto } = await editor.get(`${caminho}${caminho.includes("?") ? "&" : "?"}parcial=principal`);
       const nexts = [...texto.matchAll(/[?&]next=([^"&]+)/g)].map((m) => decodeURIComponent(m[1]));
       assert.ok(nexts.length > 0, `sem links de editar em ${caminho}`);
@@ -211,7 +210,7 @@ describe("agenda", () => {
       criados.push(await repo.inserir(app.banco, "itemagenda", { titulo: `Post ${dia}`, data: dia, tipo: "publicacao" }));
     }
     const t = html((await editor.get("/")).texto);
-    assert.match(t, /Publicacoes na semana<\/div><div class="v">2</, "so o primeiro e o ultimo dia desta semana");
+    assert.match(t, /Publicações na semana<\/div><div class="v">2</, "so o primeiro e o ultimo dia desta semana");
     for (const id of criados) await app.banco.executar("DELETE FROM core_itemagenda WHERE id = ?", [id]);
   });
 
@@ -250,7 +249,8 @@ describe("demandas: criar, mover, comentar, editar, excluir", () => {
     const linha = await app.banco.um("SELECT * FROM core_demanda WHERE titulo = 'Post do dia das maes'");
     assert.ok(linha, "titulo sem os espacos das pontas");
     id = linha.id;
-    assert.equal(linha.responsavel_id, base.thais);
+    const eu = await app.banco.um("SELECT id FROM core_responsavel WHERE nome = 'Conta do Editor'");
+    assert.equal(linha.responsavel_id, eu.id, "o responsavel e quem criou — o que o formulario mandou nao vale");
     assert.equal(linha.projeto_id, null);
     assert.equal(linha.trello_card_id, "", "campo de integracao nao e tocado pelo formulario");
     const historico = await app.banco.consultar("SELECT tipo, texto FROM core_movimento WHERE demanda_id = ?", [id]);
@@ -268,10 +268,31 @@ describe("demandas: criar, mover, comentar, editar, excluir", () => {
     assert.match(t, /value="31\/12\/2026"/, "o valor errado continua no campo");
   });
 
-  test("responsavel de outra tabela ou inexistente e recusado", async () => {
-    await editor.get("/demandas/nova/");
-    const r = await editor.post("/demandas/nova/", { titulo: "x", etapa: "backlog", prioridade: "media", responsavel: "999999" });
-    assert.match(r.texto, /Faça uma escolha válida\. Sua escolha não é uma das disponíveis\./);
+  test("o formulario nem tem o campo responsavel: e sempre quem salva", async () => {
+    const tela = (await editor.get("/demandas/nova/")).texto;
+    assert.ok(!tela.includes('name="responsavel"'));
+    const r = await editor.post("/demandas/nova/", { titulo: "Forjada", etapa: "backlog", prioridade: "media", responsavel: "999999" });
+    assert.equal(r.status, 302);
+    const d = await app.banco.um("SELECT r.nome FROM core_demanda d JOIN core_responsavel r ON r.id = d.responsavel_id WHERE d.titulo = 'Forjada'");
+    assert.equal(d.nome, "Conta do Editor");
+    await app.banco.executar("DELETE FROM core_movimento WHERE demanda_id IN (SELECT id FROM core_demanda WHERE titulo = 'Forjada')");
+    await app.banco.executar("DELETE FROM core_demanda WHERE titulo = 'Forjada'");
+  });
+
+  test("conta sem pessoa na equipe ganha uma ao salvar, uma vez so", async () => {
+    for (const titulo of ["Do admin 1", "Do admin 2"]) {
+      await admin.get("/demandas/nova/");
+      assert.equal((await admin.post("/demandas/nova/", { titulo, etapa: "backlog", prioridade: "media" })).status, 302);
+    }
+    const pessoas = await app.banco.consultar(
+      "SELECT r.id, r.nome FROM core_responsavel r JOIN auth_user u ON u.id = r.usuario_id WHERE u.username = 'admin'",
+    );
+    assert.equal(pessoas.length, 1);
+    assert.equal(pessoas[0].nome, "admin");
+    const donos = await app.banco.consultar("SELECT DISTINCT responsavel_id FROM core_demanda WHERE titulo LIKE 'Do admin%'");
+    assert.deepEqual(donos.map((d) => d.responsavel_id), [pessoas[0].id]);
+    await app.banco.executar("DELETE FROM core_movimento WHERE demanda_id IN (SELECT id FROM core_demanda WHERE titulo LIKE 'Do admin%')");
+    await app.banco.executar("DELETE FROM core_demanda WHERE titulo LIKE 'Do admin%'");
   });
 
   test("mover avanca, volta e vai direto; nao passa das pontas; anota no historico", async () => {
@@ -290,7 +311,7 @@ describe("demandas: criar, mover, comentar, editar, excluir", () => {
     assert.equal(await etapa(), "publicado");
 
     const historico = (await app.banco.consultar("SELECT texto FROM core_movimento WHERE tipo = 'etapa' AND demanda_id = ? ORDER BY id", [id])).map((m) => m.texto);
-    assert.deepEqual(historico, ["Backlog para Producao", "Producao para Backlog", "Backlog para Publicado"]);
+    assert.deepEqual(historico, ["Backlog para Produção", "Produção para Backlog", "Backlog para Publicado"]);
   });
 
   test("dois cliques rapidos em 'avancar' andam uma casa so", async () => {
@@ -302,7 +323,7 @@ describe("demandas: criar, mover, comentar, editar, excluir", () => {
       editor.post(`/demandas/${id}/mover/`, { para: "producao" }),
     ]);
     assert.deepEqual([a.status, b.status], [302, 302]);
-    const anotacoes = await app.banco.consultar("SELECT id FROM core_movimento WHERE tipo = 'etapa' AND texto = 'Backlog para Producao'");
+    const anotacoes = await app.banco.consultar("SELECT id FROM core_movimento WHERE tipo = 'etapa' AND texto = 'Backlog para Produção'");
     assert.equal(anotacoes.length, 2, "as duas linhas do teste anterior + esta");
     assert.equal((await app.banco.um("SELECT etapa FROM core_demanda WHERE id = ?", [id])).etapa, "producao");
   });
@@ -318,6 +339,15 @@ describe("demandas: criar, mover, comentar, editar, excluir", () => {
     assert.match(t, /Conta do Editor/, "quem fez");
   });
 
+  test("REGRESSAO: o atalho do cartao da demanda abre o detalhe, nao a edicao — e vale para a leitura", async () => {
+    for (const quem of [editor, leitor]) {
+      const quadro = html((await quem.get("/demandas/")).texto);
+      const cartao = /<div class="card [^"]*cartao-clicavel[^"]*"[^>]*>(.*?)class="cartao-selos"/.exec(quadro);
+      assert.ok(cartao, "o cartao e clicavel");
+      assert.match(cartao[1], /class="t abrir-cartao" href="\/demandas\/\d+\/"/);
+    }
+  });
+
   test("leitura le o detalhe mas nao comenta, nem move", async () => {
     assert.equal((await leitor.get(`/demandas/${id}/`)).status, 200);
     // ("m-comentario" e a classe de um comentario que ja existe; o que nao pode ter e o formulario)
@@ -326,16 +356,17 @@ describe("demandas: criar, mover, comentar, editar, excluir", () => {
     assert.equal((await leitor.post(`/demandas/${id}/mover/`, { direcao: "frente" })).status, 403);
   });
 
-  test("editar anota so o que mudou, com nomes legiveis", async () => {
+  test("editar anota so o que mudou, com nomes legiveis — e quem editou vira o responsavel", async () => {
+    await app.banco.executar("UPDATE core_demanda SET responsavel_id = ? WHERE id = ?", [base.thais, id]);
     await editor.get(`/demandas/${id}/editar/`);
     await editor.post(`/demandas/${id}/editar/`, {
       titulo: "Post do dia das maes", canal: "instagram", etapa: "producao", prioridade: "media", prazo: somarDias(hoje, 3),
       responsavel: String(base.erick), projeto: String(base.projeto), observacoes: "Briefing editado",
     });
     const a = await app.banco.um("SELECT texto FROM core_movimento WHERE tipo = 'alteracao' AND demanda_id = ?", [id]);
-    assert.match(a.texto, /prioridade: Alta para Media/);
+    assert.match(a.texto, /prioridade: Alta para Média/);
     assert.match(a.texto, /prazo: \d\d\/\d\d\/\d{4} para \d\d\/\d\d\/\d{4}/);
-    assert.match(a.texto, /responsavel: Thais Souza para Erick Lima/);
+    assert.match(a.texto, /responsável: Thais Souza para Conta do Editor/);
     assert.match(a.texto, /projeto: — para Campanha de Natal/);
     assert.ok(!a.texto.includes("titulo:"), "titulo nao mudou");
     assert.ok(!a.texto.includes("observacoes"), "briefing nao e vigiado (mudaria demais)");
@@ -433,34 +464,14 @@ describe("trava de edicao: ninguem grava por cima de ninguem", () => {
 // ============================================================ cadastros
 
 describe("cadastros genericos", () => {
-  test("metrica: periodo vira dia 1, virgula decimal vale, e o lancamento repetido e recusado", async () => {
-    await editor.get("/cadastro/metrica/novo/");
-    const r = await editor.post("/cadastro/metrica/novo/", {
-      canal: "tiktok", periodo: "2026-03-17", investimento: "1.234,56", alcance: "10", leads: "2", conversas: "0", observacoes: "",
-    });
-    assert.equal(r.status, 302);
-    const m = await app.banco.um("SELECT * FROM core_metrica WHERE canal = 'tiktok'");
-    assert.equal(m.periodo, "2026-03-01");
-    assert.equal(m.investimento, 1234.56);
-    assert.equal(m.origem, "manual");
-
-    const repetido = await editor.post("/cadastro/metrica/novo/", {
-      canal: "tiktok", periodo: "2026-03-30", investimento: "1", alcance: "1", leads: "1", conversas: "0",
-    });
-    assert.equal(repetido.status, 200);
-    assert.match(repetido.texto, /Já existe um lançamento deste canal neste mês/);
-  });
-
   test("numeros: vazio, negativo, texto e passando do limite dao erro claro", async () => {
-    await editor.get("/cadastro/metrica/novo/");
-    const r = await editor.post("/cadastro/metrica/novo/", {
-      canal: "kwai", periodo: "2026-04-01", investimento: "abc", alcance: "-5", leads: "", conversas: "99999999999",
-    });
+    await editor.get("/cadastro/perfil/novo/");
+    const r = await editor.post("/cadastro/perfil/novo/", { nome: "Numeros", meta_semanal: "abc", posts_semana: "99999999" });
     const t = html(r.texto);
-    assert.match(t, /Informe um número\./);
-    assert.match(t, /maior ou igual a 0/);
-    assert.match(t, /Este campo é obrigatório\./);
-    assert.match(t, /menor ou igual a 2147483647/);
+    assert.match(t, /Informe um número inteiro\./);
+    assert.match(t, /menor ou igual a 32767/);
+    const neg = html((await editor.post("/cadastro/perfil/novo/", { nome: "Numeros", meta_semanal: "-5", posts_semana: "0" })).texto);
+    assert.match(neg, /maior ou igual a 0/);
   });
 
   test("projeto: progresso passa de 100? recusa. URL com javascript:? recusa", async () => {
@@ -477,13 +488,14 @@ describe("cadastros genericos", () => {
     assert.match(r.texto, /Já existe uma pessoa na equipe com este nome\./);
   });
 
-  test("editar mantem a pessoa desativada na lista de escolha da demanda que ja e dela", async () => {
+  test("editar mantem a pessoa desativada na lista de escolha do projeto que ja e dela", async () => {
     const velha = await repo.inserir(app.banco, "responsavel", { nome: "Saiu da Empresa", ativo: false });
-    const d = await repo.inserir(app.banco, "demanda", { titulo: "Herdada", etapa: "backlog", responsavel: velha, observacoes: "" });
-    const t = (await editor.get(`/demandas/${d}/editar/`)).texto;
+    const p = await repo.inserir(app.banco, "projeto", { nome: "Herdado", status: "andamento", responsavel: velha });
+    const t = (await editor.get(`/cadastro/projeto/${p}/editar/`)).texto;
     assert.match(t, new RegExp(`<option value="${velha}" selected>Saiu da Empresa</option>`), "sem isso, salvar apagaria o responsavel em silencio");
-    const nova = (await editor.get("/demandas/nova/")).texto;
-    assert.ok(!nova.includes("Saiu da Empresa"), "mas nao aparece para uma demanda nova");
+    const novo = (await editor.get("/cadastro/projeto/novo/")).texto;
+    assert.ok(!novo.includes("Saiu da Empresa"), "mas nao aparece para um projeto novo");
+    await app.banco.executar("DELETE FROM core_projeto WHERE id = ?", [p]);
   });
 
   test("apagar uma pessoa limpa as referencias a ela; apagar projeto tambem", async () => {
@@ -516,23 +528,6 @@ describe("cadastros genericos", () => {
     assert.match((await admin.get(`/cadastro/responsavel/${pessoa}/editar/`)).texto, /name="usuario"/);
   });
 
-  // REGRESSAO: editar a mao uma metrica que veio da API deixava a origem como
-  // da API — e a proxima coleta sobrescrevia a correcao em silencio.
-  test("REGRESSAO: metrica editada a mao passa a ser manual", async () => {
-    const m = await repo.inserir(app.banco, "metrica", { canal: "google_ads", periodo: "2026-02-01", origem: "google_ads", leads: 10 });
-    await editor.get(`/cadastro/metrica/${m}/editar/`);
-    await editor.post(`/cadastro/metrica/${m}/editar/`, {
-      canal: "google_ads", periodo: "2026-02-01", investimento: "0", alcance: "0", leads: "999", conversas: "0", observacoes: "corrigido",
-    });
-    const linha = await app.banco.um("SELECT leads, origem FROM core_metrica WHERE id = ?", [m]);
-    assert.deepEqual(linha, { leads: 999, origem: "manual" });
-  });
-});
-
-// ============================================================ seguranca de navegacao
-
-describe("navegacao segura", () => {
-  // REGRESSAO: o botao Cancelar usava o ?next= cru — javascript: virava um link.
   test("REGRESSAO: ?next= de outro site ou javascript: nao vira link nem redirecionamento", async () => {
     for (const next of ["javascript:alert(document.cookie)", "//site-do-mal.com/x", "https://site-do-mal.com", "/\\evil.com"]) {
       const t = (await editor.get(`/demandas/nova/?next=${encodeURIComponent(next)}`)).texto;
@@ -565,9 +560,9 @@ describe("navegacao segura", () => {
   test("pagina inexistente: 404 amigavel para quem entrou, texto simples para visitante", async () => {
     const logado = await editor.get("/nao-existe/");
     assert.equal(logado.status, 404);
-    assert.match(logado.texto, /Esta pagina nao existe/);
+    assert.match(logado.texto, /Esta página não existe/);
     const visitante = await app.navegador().get("/nao-existe/");
     assert.equal(visitante.status, 404);
-    assert.equal(visitante.texto, "Nao encontrado.", "nao entrega nada sobre o painel a quem nao entrou");
+    assert.equal(visitante.texto, "Não encontrado.", "nao entrega nada sobre o painel a quem nao entrou");
   });
 });

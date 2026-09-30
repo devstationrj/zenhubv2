@@ -1,0 +1,471 @@
+/* Área de trabalho: cartões brancos. Login e administração Django mantêm seu tema. */
+body.area-trabalho{
+ --ground:#f4f6fa;--surface:#fff;--surface-2:#f7f9fc;--surface-3:#eef2f8;
+ --line:#dfe5ee;--line-soft:#e8edf4;--line-strong:#bbc9df;
+ --ink:#1d2940;--ink-2:#40516b;--muted:#60718a;--faint:#6f7e93;
+ --accent:#365fe5;--accent-2:#284bc4;--on-accent:#fff;--accent-soft:#edf2ff;
+ --estrela:#365fe5;--estrela-forte:#284bc4;--estrela-fraca:#edf2ff;
+ --ok:#21764e;--ok-soft:#eaf7ef;--warn:#8c5b10;--warn-soft:#fff5df;
+ --crit:#b63750;--crit-soft:#fff0f2;--live:#b84628;--live-soft:#fff0e8;
+ --r:18px;--r-sm:12px;--r-pill:10px;color-scheme:light;
+ font-size:14px;line-height:1.65;
+}
+.area-trabalho a{text-decoration-color:var(--line-strong)}
+.area-trabalho :focus-visible{outline:3px solid #5277eb;outline-offset:3px}
+.area-trabalho .topbar{background:transparent;border-color:var(--line);padding:24px 30px}
+.area-trabalho .topbar h1{font-size:23px;font-weight:700;letter-spacing:-.04em}
+.area-trabalho .topbar .sub{margin-top:5px;font-size:12px}
+.area-trabalho .content{padding:28px 30px 70px;gap:24px}
+.area-trabalho .btn{font-size:12px;font-weight:600;padding:9px 14px;background:#fff;border-color:var(--line)}
+.area-trabalho .btn:hover{background:var(--accent-soft);border-color:#b7c8f5}
+.area-trabalho .btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.area-trabalho .btn.primary:hover{background:var(--accent-2);border-color:var(--accent-2)}
+.area-trabalho .btn.ghost{background:transparent;border-color:transparent;color:var(--accent)}
+.area-trabalho .btn.tiny{padding:6px 10px;font-size:11px}
+.area-trabalho input,.area-trabalho select,.area-trabalho textarea{background-color:#fff;min-height:43px;border-color:var(--line)}
+.area-trabalho input[type="checkbox"]{min-height:auto;width:auto}
+.area-trabalho .panel,.area-trabalho .kpi,.area-trabalho .card,.area-trabalho .slot,.area-trabalho .proj,.area-trabalho .chcard,.area-trabalho .integ,.area-trabalho .conexao,.registro-card,.resumo-card{
+ background:#fff;border:1px solid var(--line);box-shadow:0 4px 18px #24395b05;border-radius:var(--r);min-width:0;
+}
+.area-trabalho .panel>header{padding:20px 22px;flex-wrap:wrap}
+.area-trabalho .panel>header h2{font-weight:600;font-size:15px}
+.area-trabalho .panel .body{padding:22px}
+.area-trabalho .kpis{gap:16px;background:none;border:0;overflow:visible}
+.area-trabalho .kpi{padding:22px;gap:10px}.area-trabalho .kpi .v{font-weight:600;font-size:36px}
+.area-trabalho .kpi .k{font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+.area-trabalho .pill{background:var(--surface-3);color:var(--ink-2);font-size:10px;font-weight:600;white-space:normal;line-height:1.5}
+.area-trabalho .pill.ok{background:var(--ok-soft);color:var(--ok)}
+.area-trabalho .pill.warn{background:var(--warn-soft);color:var(--warn)}
+.area-trabalho .pill.crit{background:var(--crit-soft);color:var(--crit)}
+.area-trabalho .pill.accent{background:var(--accent-soft);color:var(--accent)}
+.area-trabalho .pill.live{background:var(--live-soft);color:var(--live)}
+.area-trabalho .week{gap:12px;background:none;border:0;border-radius:0;overflow-x:auto;grid-template-columns:repeat(7,minmax(174px,1fr));padding:22px 20px 26px}
+.area-trabalho .day{background:#eaf0f6;border:1px solid #e4eaf3;border-radius:16px;min-height:350px}
+.area-trabalho .day.today{background:#e8efff;border-color:#bbcafa}
+.area-trabalho .day>header{padding:16px 13px 14px;align-items:center;flex-wrap:wrap}
+.area-trabalho .day>header .d{font-size:22px;font-weight:700}.area-trabalho .day.today>header .d{color:var(--accent)}
+.area-trabalho .day.today>header .d:after{background:var(--accent)}
+.area-trabalho .day .stack{gap:12px;padding:0 10px 12px}
+.area-trabalho .slot{gap:10px;padding:16px 13px;border-radius:13px;color:var(--ink);transition:box-shadow .18s,border-color .18s}
+.area-trabalho a.slot:hover{border-color:#9eb6f2;box-shadow:0 8px 20px #365fe514}
+.area-trabalho .slot .h{font-size:11px;font-weight:700;color:var(--accent)}
+.area-trabalho .slot .t{font-size:13px;font-weight:600;line-height:1.6}
+.area-trabalho .slot .c{font-size:11px}.area-trabalho .day .add{background:#ffffffb3;border:1px dashed #c2cede;text-align:center;padding:10px;color:var(--muted);margin-top:4px}
+.area-trabalho .day .add:hover{background:#fff;color:var(--accent)}
+.slot-responsavel{font-size:11px;color:var(--ink-2);padding-top:9px;border-top:1px solid var(--line-soft)}
+.slot-nota{font-size:11px;color:var(--muted);line-height:1.7}
+.editar-indicacao{font-size:10px;color:var(--accent);font-weight:600}
+.dia-vazio{font-size:11px;padding:18px 5px;color:var(--faint);text-align:center}
+.area-trabalho .board{gap:16px;grid-template-columns:repeat(5,minmax(245px,1fr));padding:22px 20px 26px}
+.area-trabalho .col{background:#eaf0f6;border-color:var(--line);border-radius:16px}
+.area-trabalho .col>header{padding:18px 16px}.area-trabalho .col>header h3{font-weight:600;color:var(--ink-2)}
+.area-trabalho .col .stack{gap:12px;padding:0 12px 12px}
+.area-trabalho .card{padding:18px;gap:14px;cursor:default}.area-trabalho .card:hover{background:#fff;border-color:#b7c8f5}
+.area-trabalho :is(.card,.slot,.proj,.chcard,.registro-card,.resumo-card,.detalhe-texto,.mov-texto){overflow-wrap:anywhere}
+.area-trabalho .card .t{font-size:14px;font-weight:600;line-height:1.6}.area-trabalho .card:before{width:26px;height:3px}
+.area-trabalho .card.p-baixa:before{background:#8fa5c3}
+.cartao-descricao{font-size:12px;color:var(--muted);line-height:1.75;margin:0}
+.cartao-ficha{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin:0}
+.cartao-ficha>div{min-width:0}.cartao-ficha dt{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);margin-bottom:4px}
+.cartao-ficha dd{font-size:12px;color:var(--ink-2);margin:0;overflow-wrap:anywhere}
+.cartao-rodape{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:14px;border-top:1px solid var(--line-soft)}
+.registros{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:18px}
+.registro-card{display:flex;flex-direction:column;gap:18px;padding:22px}
+.registro-card h3{font-size:17px;font-weight:600;overflow-wrap:anywhere}
+.registro-cabecalho{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.cartao-clicavel{cursor:pointer!important;transition:box-shadow .18s,border-color .18s}
+.cartao-clicavel:hover{border-color:#b7c8f5;box-shadow:0 8px 24px #365fe50b}
+.area-trabalho .projects,.area-trabalho .channels,.area-trabalho .integrs{gap:18px}
+.area-trabalho .proj,.area-trabalho .chcard,.area-trabalho .integ{padding:24px;gap:18px}
+.area-trabalho .proj h3,.area-trabalho .chcard h3{font-size:17px;font-weight:600}
+.area-trabalho .bar{height:5px;background:#e8edf6}.area-trabalho .bar>i{background:var(--accent)}
+.area-trabalho .chart .cbar,.area-trabalho .spark .area{fill:var(--accent)}
+.area-trabalho .spark .line{stroke:var(--accent)}
+.area-trabalho .chart text{fill:var(--muted)}.area-trabalho .chart .grid-l{stroke:var(--line)}
+.area-trabalho th{background:var(--surface-2);color:var(--muted)}.area-trabalho tbody tr:hover{background:var(--surface-2)}
+.area-trabalho .form-pagina{max-width:1000px}.area-trabalho .form-campos{gap:24px}
+.area-trabalho .form-acoes{padding:18px 0}.area-trabalho .form-acoes .primary{padding:12px 22px}
+.resumo-card{padding:17px;margin-bottom:12px}.resumo-card:last-child{margin-bottom:0}
+.area-trabalho .empty{background:#ffffffa6;line-height:1.7}
+.area-trabalho .conexoes{grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr))}
+.area-trabalho .detalhe-sem-imagem{background:#fff}
+.area-trabalho .movimento{background:#fff}
+
+/* Cards de informação (kpi, canais, projetos, integrações, conexões,
+   registro-card, resumo-card): texto em negrito para leitura mais rápida
+   de longe. O card do quadro (.card, demanda) e o slot da agenda ficam
+   de fora — são item de trabalho, não leitura de número. */
+.area-trabalho .kpi .k,
+.area-trabalho .kpi .n,
+.area-trabalho .chcard dt,
+.area-trabalho .chcard dd,
+.area-trabalho .cartao-ficha dd,
+.area-trabalho .cartao-descricao,
+.area-trabalho .proj p,
+.area-trabalho .integ h3,
+.area-trabalho .integ p,
+.area-trabalho .conexao h3,
+.area-trabalho .conexao-traz,
+.area-trabalho .conexao-como,
+.area-trabalho .resumo-card .rowmain,
+.area-trabalho .resumo-card .rowsub{
+ font-weight:600;
+}
+@media(min-width:1800px){.area-trabalho .content{max-width:1900px;width:100%;margin:auto}}
+@media(max-width:1100px){.area-trabalho .week{grid-template-columns:repeat(7,minmax(190px,1fr))}}
+@media(max-width:900px){.area-trabalho .topbar{padding:20px}.area-trabalho .content{padding:22px 16px 50px}}
+@media(max-width:600px){.area-trabalho .week{grid-template-columns:1fr;overflow:visible}.area-trabalho .day{min-height:140px}.area-trabalho .day .stack{padding:0 14px 14px}.area-trabalho .topbar h1{font-size:21px}.area-trabalho .sectionhead{gap:8px}.area-trabalho .sectionhead>p{width:100%}.area-trabalho .content>.grid{grid-template-columns:1fr!important}.area-trabalho .projects{grid-template-columns:1fr}.area-trabalho .board{grid-template-columns:repeat(5, minmax(270px,85vw))}.area-trabalho .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.area-trabalho .kpi{padding:16px}}
+@media print{.area-trabalho .navtopo,.area-trabalho .topbar .btn,.cartao-rodape,.area-trabalho .day .add{display:none}.area-trabalho .week{grid-template-columns:repeat(3,1fr);overflow:visible}.area-trabalho .slot,.registro-card{break-inside:avoid;box-shadow:none}}
+
+/* Fundo escuro; somente os balões de informação são brancos. */
+body.area-trabalho{
+ --ground:#000;--surface:#0b0e14;--surface-2:#11151d;--surface-3:#1a2029;
+ --line:#252b36;--line-soft:#1b2029;--line-strong:#404b5d;
+ --ink:#fff;--ink-2:#d3dae5;--muted:#a0acc0;--faint:#8f9bb0;
+ --accent:#6996ff;--accent-2:#4879ea;--accent-soft:#15213b;
+ --estrela:#8fc3ff;--ok:#7fc9a3;--ok-soft:#163025;
+ --warn:#ddb265;--warn-soft:#302817;--crit:#e8877a;--crit-soft:#351f23;
+ color-scheme:dark;
+}
+/* Abas do topo: branco reluzente sobre o azul-noite. Todas brilham de leve,
+   o mouse acende mais, e a atual fica branca e acesa, com o sublinhado branco
+   brilhando. Sem caixa em volta — o menu some, o trabalho fica. */
+.area-trabalho .navtopo{background:rgba(6,8,25,.72);border-bottom:1px solid rgba(143,195,255,.14)}
+.area-trabalho .aba{color:rgba(255,255,255,.78);font-size:14px;font-weight:500;
+ text-shadow:0 0 6px rgba(255,255,255,.18);transition:color .15s ease,text-shadow .15s ease}
+.area-trabalho .aba:hover{color:#fff;text-shadow:0 0 8px rgba(255,255,255,.55),0 0 18px rgba(255,255,255,.25)}
+.area-trabalho .aba[aria-current="page"]{color:#fff;font-weight:600;
+ text-shadow:0 0 8px rgba(255,255,255,.85),0 0 20px rgba(255,255,255,.45),0 0 34px rgba(143,195,255,.35)}
+.area-trabalho .aba[aria-current="page"]::after{background:#fff;
+ box-shadow:0 0 6px rgba(255,255,255,.95),0 0 16px rgba(255,255,255,.6),0 0 28px rgba(143,195,255,.45)}
+.area-trabalho .aba-divisa{background:rgba(255,255,255,.14)}
+/* Grupos do menu: cada um é uma caixinha discreta, com o nome em cima em
+   azul de estrela pequeno. É o separador: dá para ver de relance onde
+   Operação termina e Audiência começa. */
+.area-trabalho .navtopo-abas{gap:10px;align-items:center;padding:6px 0}
+.aba-grupo{
+ flex:0 0 auto;display:flex;flex-direction:column;gap:1px;padding:3px 4px 4px;
+ border:1px solid rgba(143,195,255,.16);border-radius:10px;background:rgba(255,255,255,.035);
+}
+.aba-grupo-nome{
+ padding:0 10px;font-size:9.5px;font-weight:700;line-height:14px;text-transform:uppercase;letter-spacing:.14em;
+ color:rgba(143,195,255,.75);white-space:nowrap;
+}
+.aba-grupo-itens{display:flex;gap:2px}
+.area-trabalho .aba-grupo .aba{min-height:28px;padding:0 10px;border-radius:7px;font-size:13.5px}
+.area-trabalho .aba-grupo .aba:hover{background:rgba(255,255,255,.06)}
+.area-trabalho .aba-grupo .aba[aria-current="page"]{background:rgba(255,255,255,.12)}
+.area-trabalho .aba-grupo .aba[aria-current="page"]::after{left:10px;right:10px;bottom:2px;height:2px}
+.aba-grupo:has(.aba[aria-current="page"]){border-color:rgba(143,195,255,.38);background:rgba(143,195,255,.06)}
+.area-trabalho .panel{background:var(--surface);border-color:var(--line-soft);box-shadow:none}
+.area-trabalho .day,.area-trabalho .col{background:#0b0e14;border-color:#202630}
+.area-trabalho .day.today{background:#111827;border-color:#35486c}
+.area-trabalho .day .add{background:transparent;border-color:#354054;color:#a0acc0}
+.area-trabalho .day .add:hover{background:#172135;color:#dce6ff}
+/* Botão padrão (ex.: /admin) vira cartão branco, igual ao resto da área
+   de trabalho — sobre o fundo azul-marinho ele ficava quase invisível.
+   O primary continua azul: é a ação de destaque, tem que se diferenciar
+   até do botão branco. */
+.area-trabalho .btn{background:#fff;border-color:var(--line);color:#12151c}
+.area-trabalho .btn:hover{background:#eef2f8;border-color:var(--line-strong)}
+.area-trabalho .btn.primary{background:#365fe5;border-color:#365fe5;color:#fff}
+.area-trabalho .btn.primary:hover{background:#284bc4;border-color:#284bc4}
+.area-trabalho .btn.ghost{background:transparent;border-color:transparent;color:var(--accent)}
+.area-trabalho .btn.ghost:hover{background:var(--accent-soft)}
+.area-trabalho .empty{background:transparent}
+.area-trabalho input,.area-trabalho select,.area-trabalho textarea{background-color:var(--surface-2);color:var(--ink)}
+/* (Os cartões dos quadros — .card e .slot — ficam de fora: são grafite, como no Trello.) */
+.area-trabalho :is(.kpi,.proj,.chcard,.integ,.conexao,.registro-card,.resumo-card,.form-pagina .panel,.detalhe .panel,.detalhe-sem-imagem){
+ --surface:#fff;--surface-2:#f7f9fc;--surface-3:#eef2f8;
+ --line:#dfe5ee;--line-soft:#e8edf4;--line-strong:#bbc9df;
+ --ink:#1d2940;--ink-2:#40516b;--muted:#60718a;--faint:#6f7e93;
+ --accent:#365fe5;--accent-2:#284bc4;--accent-soft:#edf2ff;
+ --estrela:#365fe5;--ok:#21764e;--ok-soft:#eaf7ef;
+ --warn:#8c5b10;--warn-soft:#fff5df;--crit:#b63750;--crit-soft:#fff0f2;
+ --live:#b84628;--live-soft:#fff0e8;
+ color-scheme:light;background:#fff;color:var(--ink);border-color:var(--line);
+}
+.area-trabalho .detalhe-sem-imagem{color:#40516b}
+.area-trabalho .form-acoes .btn.ghost{color:#a8c3ff}
+.area-trabalho .bar{background:var(--line)}
+
+/* A pré-visualização fica escura mesmo na área de trabalho: a imagem é o foco. */
+.area-trabalho dialog.previa .btn{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.25);color:#fff}
+.area-trabalho dialog.previa .btn:hover{background:rgba(255,255,255,.2)}
+
+/* Contorno neon azul nos painéis de informação — arredondado, sem mudar o
+   raio já usado em cada um. As colunas dos quadros ficam de fora: seguem o
+   Trello, lisas (mais abaixo). */
+.area-trabalho .panel{
+ border:1.5px solid #3b5bff;
+ box-shadow:0 0 0 1px rgba(59,91,255,.35), 0 0 18px 2px rgba(59,91,255,.5), inset 0 0 14px rgba(59,91,255,.10);
+}
+
+/* =====================================================================
+   FUNDO DA ÁREA DE TRABALHO — sem estrelas, sem preto liso: um azul-noite
+   em degradê, mais claro nos cantos, escurecendo pro centro. Aplicado no
+   fundo da página inteira (.app), então continua atrás dos cartões
+   brancos e da barra de abas do topo.
+   ===================================================================== */
+.area-trabalho main{background:transparent}
+.area-trabalho .app{
+ background-color:#060819;
+ background-image:
+  radial-gradient(ellipse 75% 65% at 6% 4%, rgba(37,68,224,.65), transparent 62%),
+  radial-gradient(ellipse 70% 60% at 96% 96%, rgba(20,38,170,.6), transparent 62%);
+}
+
+/* =====================================================================
+   ARRASTAR CARTÕES (static/js/quadro.js) — agenda e demandas, como no Trello.
+   O cartão pego vira um "fantasma" solto na tela, pendurado e inclinado; no
+   lugar dele fica a vaga, do mesmo tamanho, mostrando onde ele vai cair.
+   ===================================================================== */
+.area-trabalho [data-arrastar]{cursor:grab;-webkit-touch-callout:none}
+.area-trabalho .cartao-fantasma{
+ position:fixed;left:0;top:0;margin:0;z-index:1000;pointer-events:none;
+ cursor:grabbing;will-change:transform;
+ box-shadow:0 22px 44px rgba(3,6,20,.55),0 6px 14px rgba(3,6,20,.35);
+ border-color:#9eb6f2;
+}
+.area-trabalho .cartao-vaga{
+ background:rgba(143,195,255,.08)!important;border:1.5px dashed rgba(143,195,255,.5)!important;
+ box-shadow:none!important;
+}
+.area-trabalho .cartao-vaga>*,.area-trabalho .cartao-vaga::before{visibility:hidden}
+.stack:has(>.cartao-vaga)>.dia-vazio,.stack:has(>.cartao-vaga)>.empty{display:none}
+body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
+.area-trabalho .day.recebendo,.area-trabalho .col.recebendo{
+ background:#0f1a36;border-color:#6f8cff;
+ box-shadow:0 0 0 1px rgba(111,140,255,.5),0 0 26px 4px rgba(59,91,255,.6),inset 0 0 18px rgba(59,91,255,.18);
+}
+
+/* =====================================================================
+   QUADROS NO JEITO DO TRELLO (agenda e demandas)
+   Coluna quase preta e lisa, título em caixa alta com a contagem ao lado.
+   Cartão grafite, capa de borda a borda, etiquetas coloridas, título e uma
+   linha de selos — nada de ficha dentro do cartão: o resto está no detalhe.
+   As cores das etiquetas são as do tema escuro do Trello (fundo escuro,
+   texto claro da mesma cor): leem bem sem gritar.
+   ===================================================================== */
+.area-trabalho .day,.area-trabalho .col,.area-trabalho .day.today{
+ background:#101204;border:1px solid rgba(255,255,255,.06);border-radius:12px;box-shadow:none;min-height:0;
+}
+.area-trabalho .day.today{border-color:rgba(133,184,255,.45)}
+.area-trabalho .day>header,.area-trabalho .col>header{padding:12px 14px 10px;gap:8px;align-items:center}
+.area-trabalho .col>header h3,.area-trabalho .day>header .m{
+ font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#b6c2cf;
+}
+.area-trabalho .day>header .d{font-size:14px;font-weight:700;color:#dee4ea}
+.area-trabalho .day.today>header .d{color:#85b8ff}
+.area-trabalho .day.today>header .d::after{display:none}
+.area-trabalho .day>header .count,.area-trabalho .col>header .count{margin-left:auto;font-size:12.5px;color:#8c9bab;font-weight:500}
+.area-trabalho .day .stack,.area-trabalho .col .stack{gap:8px;padding:0 8px 8px}
+.area-trabalho .week{grid-template-columns:repeat(7,minmax(248px,1fr));align-items:start;gap:12px}
+.area-trabalho .board{align-items:start;gap:12px;grid-template-columns:repeat(5,minmax(262px,1fr))}
+.area-trabalho .day .add{
+ border:0;background:transparent;color:#9fadbc;text-align:left;padding:8px 10px;border-radius:8px;
+ font-size:13.5px;font-weight:500;margin-top:2px;text-decoration:none;
+}
+.area-trabalho .day .add:hover{background:rgba(166,197,226,.16);color:#dee4ea}
+.area-trabalho .dia-vazio{display:none}
+.area-trabalho .col .empty{border:0;padding:6px;color:#8c9bab;font-size:12.5px}
+
+.area-trabalho .cartao-trello{
+ --ink:#dee4ea;
+ display:flex;flex-direction:column;gap:6px;padding:8px 12px 10px;
+ background:#22272b;color:#dee4ea;border:0;border-radius:8px;
+ box-shadow:0 1px 1px rgba(3,4,4,.5),0 0 1px rgba(3,4,4,.5);
+ outline:2px solid transparent;outline-offset:-2px;transition:outline-color .12s ease,background .12s ease;
+}
+.area-trabalho .cartao-trello:hover{background:#282e33;outline-color:#85b8ff;border-color:transparent;box-shadow:0 1px 1px rgba(3,4,4,.5)}
+.area-trabalho .cartao-trello::before{display:none}
+.area-trabalho .cartao-trello .card-capa{
+ order:0;display:block;margin:-8px -12px 4px;border-radius:8px 8px 0 0;overflow:hidden;background:#161a1d;line-height:0;
+}
+.area-trabalho .cartao-trello .card-capa img{display:block;width:100%;height:auto;max-height:260px;object-fit:cover}
+.area-trabalho .cartao-trello .t{
+ font-size:14px;font-weight:400;line-height:1.43;letter-spacing:0;color:#dee4ea;text-decoration:none;overflow-wrap:anywhere;
+}
+.area-trabalho .cartao-trello .t:hover{color:#fff}
+
+.cartao-etiquetas{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
+.etiqueta{
+ display:inline-flex;align-items:center;min-height:20px;padding:0 8px;border-radius:4px;
+ font-size:11.5px;font-weight:700;line-height:20px;text-transform:uppercase;letter-spacing:.02em;
+ background:#2c333a;color:#b6c2cf;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+/* etapas da demanda: da fila ao ar */
+.etiqueta.etapa-backlog{background:#2c333a;color:#b6c2cf}
+.etiqueta.etapa-producao{background:#09326c;color:#cce0ff}
+.etiqueta.etapa-aprovacao{background:#533f04;color:#f8e6a0}
+.etiqueta.etapa-agendado{background:#164555;color:#c6edfb}
+.etiqueta.etapa-publicado{background:#164b35;color:#baf3db}
+/* tipos da agenda */
+.etiqueta.tipo-gravacao{background:#702e00;color:#fedec8}
+.etiqueta.tipo-live{background:#5d1f1a;color:#ffd5d2}
+.etiqueta.tipo-publicacao{background:#164b35;color:#baf3db}
+.etiqueta.tipo-reuniao{background:#09326c;color:#cce0ff}
+.etiqueta.tipo-edicao{background:#164555;color:#c6edfb}
+.etiqueta.tipo-entrega{background:#533f04;color:#f8e6a0}
+/* o canal é sempre roxo, como a etiqueta DESIGN do quadro de referência */
+.etiqueta.etiqueta-canal{background:#352c63;color:#dfd8fd}
+.etiqueta.etiqueta-alta{background:#5d1f1a;color:#ffd5d2}
+
+.cartao-selos{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;color:#9fadbc;font-size:12px;min-height:24px}
+.cartao-selos .selo,.cartao-selos .selo-data,.area-trabalho .cartao-selos .card-anexos{
+ display:inline-flex;align-items:center;gap:4px;color:#9fadbc;font-size:12px;font-variant-numeric:tabular-nums;
+}
+.cartao-selos .selo-data{padding:1px 4px;margin-left:-4px;border-radius:3px}
+.cartao-selos .selo-data.feito{background:#1f845a;color:#fff}
+.cartao-selos .selo-data.atrasado{background:#ae2e24;color:#fff}
+.cartao-selos .avatar{
+ margin-left:auto;width:24px;height:24px;border-radius:50%;display:inline-grid;place-items:center;
+ background:#0c66e4;color:#fff;font-size:10.5px;font-weight:700;letter-spacing:.02em;
+}
+
+/* arrastando: o fantasma é o próprio cartão grafite, e a vaga um vão escuro */
+.area-trabalho .cartao-trello.cartao-fantasma{outline-color:transparent;box-shadow:0 18px 38px rgba(0,0,0,.6),0 4px 10px rgba(0,0,0,.4)}
+.area-trabalho .cartao-trello.cartao-vaga{background:rgba(255,255,255,.07)!important;border:0!important;outline:0}
+.area-trabalho .day.recebendo,.area-trabalho .col.recebendo{background:#161a0a;border-color:rgba(133,184,255,.6);box-shadow:0 0 0 1px rgba(133,184,255,.35)}
+
+/* =====================================================================
+   FORMULÁRIO — centralizado e enxuto, como criar um cartão no Trello.
+   O título vem grande, sem caixa; o resto em pares, com rótulo pequeno.
+   ===================================================================== */
+.pagina-formulario .topbar{justify-content:center;text-align:center;border-bottom:0;padding-bottom:6px}
+.pagina-formulario .topbar .spacer,.pagina-formulario .topbar .btn,.pagina-formulario .topbar .pill{display:none}
+.pagina-formulario .topbar h1{font-size:22px}
+.pagina-formulario .content{align-items:center}
+.pagina-formulario .content>*{width:100%;max-width:640px}
+.area-trabalho.pagina-formulario .form-pagina{max-width:640px;margin:0 auto;gap:14px}
+.pagina-formulario .form-pagina .panel{border-radius:14px}
+.pagina-formulario .form-pagina .panel .body{padding:22px 24px 24px}
+.area-trabalho.pagina-formulario .form-campos{gap:16px 14px}
+.pagina-formulario .form-campos .field>span{
+ font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#6f7e93;
+}
+.area-trabalho.pagina-formulario .form-campos input:not([type="checkbox"]):not([type="file"]),
+.area-trabalho.pagina-formulario .form-campos select,
+.area-trabalho.pagina-formulario .form-campos textarea{
+ border:1px solid transparent;background-color:#f1f4f9;border-radius:10px;min-height:40px;
+ transition:border-color .12s ease,background-color .12s ease;
+}
+.area-trabalho.pagina-formulario .form-campos :is(input,select,textarea):focus{
+ background-color:#fff;border-color:#365fe5;outline:0;box-shadow:0 0 0 3px rgba(54,95,229,.15);
+}
+/* o primeiro campo (o título) ocupa a linha e vem grande */
+.pagina-formulario .form-campos>.field:first-child{grid-column:1/-1}
+.pagina-formulario .form-campos>.field:first-child>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.area-trabalho.pagina-formulario .form-campos>.field:first-child input{
+ font-size:20px;font-weight:600;min-height:52px;background-color:transparent;border-color:transparent;
+ border-bottom:1px solid #dfe5ee;border-radius:0;padding-left:2px;
+}
+.area-trabalho.pagina-formulario .form-campos>.field:first-child input:focus{box-shadow:none;border-color:transparent;border-bottom-color:#365fe5}
+/* imagem: uma área tracejada, não um botão cinza */
+.pagina-formulario .form-campos .field:has(input[type="file"]){grid-column:1/-1}
+.area-trabalho.pagina-formulario .form-campos input[type="file"]{
+ width:100%;padding:18px;border:1.5px dashed #bbc9df;border-radius:12px;background:#f7f9fc;text-align:center;
+}
+.pagina-formulario .form-campos input[type="file"]::file-selector-button{border-color:#bbc9df;color:#1d2940;background:#fff}
+.pagina-formulario .form-ajuda{color:#8391a6}
+.area-trabalho.pagina-formulario .form-acoes{justify-content:center;padding:6px 0 0}
+.pagina-formulario .form-acoes .spacer{display:none}
+.pagina-formulario .form-acoes .btn.primary{min-width:160px;justify-content:center;text-align:center}
+
+/* =====================================================================
+   FUNIL DE VENDAS (RD Station CRM), na tela de Canais — só contagens.
+   ===================================================================== */
+.funil>header h2 small{font-size:11px;font-weight:600;color:var(--faint);margin-left:6px;text-transform:uppercase;letter-spacing:.06em}
+.funil .body{display:flex;flex-direction:column;gap:18px}
+.funil-colunas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px}
+.funil-lista{background:#101204;border:1px solid rgba(255,255,255,.06);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.funil-lista h3{font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#b6c2cf;margin:0 0 2px;display:flex;gap:8px}
+.funil-lista h3 small{margin-left:auto;color:#8c9bab;font-weight:500}
+.funil-linha{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;align-items:center;gap:10px;font-size:13px;color:#dee4ea}
+.funil-nome{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.funil-barra{height:8px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}
+.funil-barra i{display:block;height:100%;border-radius:4px;background:#579dff}
+.funil-linha b{font-variant-numeric:tabular-nums;font-weight:600;min-width:2.5ch;text-align:right}
+.funil .aviso-coleta{margin:0}
+
+/* =====================================================================
+   MÉTRICAS — gráficos de montanha em cartões brancos.
+   Uma série por gráfico, azul (#2a78d6, validado contra o branco), linha
+   de 2px e o preenchimento bem suave por baixo; grade fina e discreta.
+   Texto nunca na cor da série: valores e rótulos usam a tinta do cartão.
+   ===================================================================== */
+.metricas-secao{display:flex;flex-direction:column;gap:14px}
+.metricas-titulo{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.metricas-titulo h2{font-size:18px;font-weight:700;color:#fff}
+.metricas-titulo h2 small,.metricas-subtitulo small{font-size:12px;font-weight:500;color:#a0acc0;margin-left:8px}
+.metricas-subtitulo{font-size:14px;font-weight:700;color:#dee4ea;margin:8px 0 0}
+.metricas-titulo .frescor{margin-left:auto;font-size:12px;color:#a0acc0}
+
+.metricas-cartao,.montanha,.metricas-numero{
+ background:#fff;color:#0b0b0b;border-radius:14px;border:1px solid rgba(11,11,11,.10);
+ box-shadow:0 1px 2px rgba(0,0,0,.12);
+}
+.metricas-cartao{padding:18px 20px}
+.metricas-cartao.vazio{color:#52514e;text-align:center;padding:28px 20px}
+.metricas-cartao.vazio a{color:#2a78d6}
+
+.metricas-numeros{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:14px}
+.metricas-numero{padding:16px 20px;display:flex;flex-direction:column;gap:4px}
+.metricas-numero span{font-size:12.5px;color:#52514e;font-weight:500}
+.metricas-numero b{font-size:32px;font-weight:600;line-height:1.1;color:#0b0b0b}
+.metricas-numero.heroi b{font-size:48px}
+.metricas-numero b.nome{font-size:24px;line-height:1.3}
+.metricas-numero small{font-size:12.5px;color:#898781}
+
+.metricas-grade{display:grid;gap:14px}
+.metricas-grade.dois{grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr))}
+.metricas-grade.tres{grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))}
+
+.montanha{margin:0;padding:14px 16px 10px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.montanha-cabeca{display:flex;align-items:flex-start;gap:10px}
+.montanha-cabeca>span{display:flex;flex-direction:column;min-width:0}
+.montanha-cabeca b{font-size:14px;font-weight:600;color:#0b0b0b;overflow-wrap:anywhere}
+.montanha-cabeca small{font-size:12px;color:#898781}
+.montanha-destaque{margin-left:auto;font-size:20px;font-weight:600;color:#0b0b0b}
+.montanha-palco{position:relative}
+.montanha svg{display:block;width:100%;height:auto;overflow:visible;border-radius:6px}
+.montanha svg:focus-visible{outline:2px solid #2a78d6;outline-offset:4px}
+.montanha-grade{stroke:#e1e0d9;stroke-width:1;shape-rendering:crispEdges}
+.montanha-grade.base{stroke:#c3c2b7}
+.montanha-eixo{fill:#898781;font-size:11px;font-variant-numeric:tabular-nums;font-family:var(--sans)}
+.montanha-cor-topo{stop-color:#2a78d6;stop-opacity:.22}
+.montanha-cor-base{stop-color:#2a78d6;stop-opacity:.02}
+.montanha-linha{fill:none;stroke:#2a78d6;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.montanha-linha.zero{stroke:#c3c2b7}
+.montanha-fim,.montanha-mira-ponto{fill:#2a78d6;stroke:#fff;stroke-width:2}
+.montanha-mira{stroke:#52514e;stroke-width:1;vector-effect:non-scaling-stroke}
+.montanha-dica{
+ position:absolute;left:0;top:0;pointer-events:none;z-index:2;
+ background:#0b0b0b;color:#fff;border-radius:8px;padding:6px 10px;
+ display:flex;flex-direction:column;gap:1px;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.2);
+}
+.montanha-dica strong{font-size:14px;font-weight:600}
+.montanha-dica span{font-size:11.5px;color:#c3c2b7}
+.montanha-tabela{font-size:12.5px;color:#52514e}
+.montanha-tabela summary{cursor:pointer;color:#52514e;width:max-content}
+.montanha-tabela summary:hover{color:#0b0b0b}
+.montanha-tabela table{width:100%;margin-top:6px;border-collapse:collapse}
+.montanha-tabela th,.montanha-tabela td{padding:4px 6px;border-bottom:1px solid #e1e0d9;text-align:left;background:transparent;color:#0b0b0b;font-weight:400}
+.montanha-tabela td:last-child,.montanha-tabela th:last-child{text-align:right;font-variant-numeric:tabular-nums}
+
+/* ranking de atendentes */
+.atendentes{width:100%;border-collapse:collapse;font-size:13.5px;color:#0b0b0b}
+.atendentes th,.atendentes td{padding:10px 8px;border-bottom:1px solid #e1e0d9;text-align:left;background:transparent;color:#0b0b0b}
+.atendentes thead th{font-size:11.5px;font-weight:600;color:#52514e;text-transform:uppercase;letter-spacing:.04em}
+.atendentes tbody th{font-weight:600}
+.atendentes .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.atendentes .barra-col{width:22%}
+.atendentes .barra{display:block;height:8px;border-radius:4px;background:#eef2f8;overflow:hidden}
+.atendentes .barra i{display:block;height:100%;border-radius:0 4px 4px 0;background:#2a78d6}
+.atendentes tr.lider th,.atendentes tr.lider td{background:#f3f8ff}
+.atendentes .vazio{text-align:center;color:#52514e}
+.selo-lider{display:inline-grid;place-items:center;min-width:26px;height:20px;padding:0 6px;margin-right:6px;border-radius:10px;background:#0b0b0b;color:#fff;font-size:11px;font-weight:700}
+.atendentes .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.metricas-nota{margin:12px 0 0;font-size:12.5px;line-height:1.6;color:#52514e}
+.metricas-nota b{color:#0b0b0b;font-weight:600}
+@media(max-width:700px){.atendentes .barra-col{display:none}.metricas-numero.heroi b{font-size:40px}}

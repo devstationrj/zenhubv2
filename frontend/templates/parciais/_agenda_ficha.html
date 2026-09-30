@@ -1,0 +1,25 @@
+<section class="panel">
+  <header><h2>Ficha</h2></header>
+  <div class="body">
+    <dl class="ficha">
+
+      <dt>Dia</dt>
+      <dd><span class="pill accent">{{ item.data | data("l, d/m/Y") }}</span></dd>
+
+      <dt>Horário</dt>
+      <dd>{{ item.hora | hora("H:i") or "sem horário" }}</dd>
+
+      <dt>Tipo</dt>
+      <dd>{{ item.tipo_rotulo }}</dd>
+
+      <dt>Canal</dt>
+      <dd>{{ item.canal_rotulo or "—" }}</dd>
+
+      <dt>Responsável</dt>
+      <dd>{{ item.responsavel or "a definir" }}</dd>
+
+    </dl>
+  </div>
+</section>
+
+<p class="detalhe-rodape">Última alteração {{ item.atualizado_em | data("d/m/Y H:i") }}</p>

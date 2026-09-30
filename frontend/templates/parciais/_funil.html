@@ -1,0 +1,71 @@
+{#
+  Funil de vendas do mês, vindo do RD Station CRM (integracoes/rd_crm.js).
+  Só contagens: quantas negociações entraram, de onde vieram e em que etapa
+  estão. Nenhum nome de cliente passa por aqui.
+
+  A tela nunca espera a RD: mostra o último resumo; quando o novo chega, o
+  servidor avisa pelo tempo real e este bloco se troca sozinho.
+#}
+{% if funil.ligado %}
+<section class="panel funil">
+  <header>
+    <h2>Funil de vendas <small>RD Station CRM</small></h2>
+    <div class="spacer"></div>
+    <span class="rowsub">
+      {% if funil.resumo %}
+        {{ funil.resumo.inicio | data("F") }}
+        · <span class="frescor {% if funil.minutos > 120 %}velho{% endif %}">
+          {% if funil.minutos < 2 %}agora mesmo{% else %}há {{ funil.minutos }} min{% endif %}
+        </span>
+      {% elif funil.buscando %}buscando…{% endif %}
+    </span>
+  </header>
+  <div class="body">
+    {% if funil.erro %}
+      <p class="aviso-coleta ruim">O RD Station CRM não respondeu ({{ funil.erro }}).{% if funil.resumo %} Estes são os últimos números que chegaram.{% endif %}</p>
+    {% endif %}
+
+    {% if funil.resumo %}
+      {% set r = funil.resumo %}
+      <div class="kpis funil-kpis">
+        <div class="kpi"><div class="k">Entraram no mês</div><div class="v">{{ r.total }}</div><div class="n">negociações criadas desde o dia 1º</div></div>
+        <div class="kpi"><div class="k">Em aberto</div><div class="v">{{ r.abertas }}</div><div class="n">ainda em andamento no funil</div></div>
+        <div class="kpi"><div class="k">Ganhas</div><div class="v">{{ r.ganhas }}</div><div class="n">das que entraram neste mês</div></div>
+        <div class="kpi"><div class="k">Perdidas</div><div class="v">{{ r.perdidas }}</div><div class="n">das que entraram neste mês</div></div>
+      </div>
+
+      <div class="funil-colunas">
+        <div class="funil-lista">
+          <h3>De onde vieram</h3>
+          {% for o in r.origens %}
+            <div class="funil-linha">
+              <span class="funil-nome" title="{{ o.nome }}">{{ o.nome }}</span>
+              <span class="funil-barra" aria-hidden="true"><i style="width:{{ o.pct }}%"></i></span>
+              <b>{{ o.n }}</b>
+            </div>
+          {% else %}
+            <div class="empty">Nenhuma negociação entrou neste mês ainda.</div>
+          {% endfor %}
+        </div>
+
+        {% for f in r.funis %}
+          <div class="funil-lista">
+            <h3>{{ f.nome }} <small>{{ f.total }}</small></h3>
+            {% for e in f.etapas %}
+              <div class="funil-linha">
+                <span class="funil-nome" title="{{ e.nome }}">{{ e.nome }}</span>
+                <span class="funil-barra" aria-hidden="true"><i style="width:{{ e.pct }}%"></i></span>
+                <b>{{ e.n }}</b>
+              </div>
+            {% endfor %}
+          </div>
+        {% endfor %}
+      </div>
+      {% if r.incompleto %}<p class="tip">Mais de 6.000 negociações no mês: a contagem parou aí.</p>{% endif %}
+      <p class="tip">A etapa é onde a negociação está agora. Ganhas e perdidas saem do funil, mas continuam contando como entradas do mês.</p>
+    {% elif not funil.erro %}
+      <div class="empty">Buscando os números do CRM… a tela se atualiza sozinha.</div>
+    {% endif %}
+  </div>
+</section>
+{% endif %}

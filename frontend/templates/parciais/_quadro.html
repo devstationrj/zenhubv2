@@ -1,0 +1,64 @@
+{#
+  O quadro de demandas, no jeito do Trello: cada cartão é capa, etiquetas,
+  título e uma linha de selos (prazo, briefing, imagens, quem é o
+  responsável). O resto — briefing inteiro, projeto, editar, mover pelos
+  botões — fica no detalhe, que abre ao clicar. Abrir é leitura: a Diretoria
+  também vê. Para quem edita, o cartão se arrasta de uma etapa para outra
+  (static/js/quadro.js).
+#}
+{% for coluna in colunas %}
+  <div class="col">
+    <header><h3>{{ coluna.nome }}</h3><span class="count">{{ coluna.itens | length }}</span></header>
+    <div class="stack" {% if pode_editar %}data-soltar-em="{{ coluna.chave }}"{% endif %}>
+      {% for d in coluna.itens %}
+        <div class="card cartao-trello p-{{ d.prioridade }} cartao-clicavel" data-cartao="{{ d.id }}"
+          {% if pode_editar %}data-arrastar data-mover="{{ url('mover_demanda', d.id) }}" data-de="{{ d.etapa }}"{% endif %}>
+          {#
+            A capa ocupa o topo do cartão. O link repete o do título, então sai
+            da ordem do teclado e do leitor de tela (o título já diz tudo).
+          #}
+          {% if d.imagem %}
+            <a class="card-capa" href="{{ url('demanda_detalhe', d.id) }}" tabindex="-1" aria-hidden="true">
+              <img src="/media/{{ d.imagem }}" alt="" loading="lazy" decoding="async" draggable="false">
+            </a>
+          {% endif %}
+          <div class="cartao-etiquetas">
+            <span class="etiqueta etapa-{{ d.etapa }}">{{ d.etapa_rotulo }}</span>
+            {% if d.canal %}<span class="etiqueta etiqueta-canal">{{ d.canal_rotulo }}</span>{% endif %}
+            {% if d.prioridade == "alta" %}<span class="etiqueta etiqueta-alta">Prioridade alta</span>{% endif %}
+          </div>
+          <a class="t abrir-cartao" href="{{ url('demanda_detalhe', d.id) }}">{{ d.titulo }}</a>
+          <div class="cartao-selos">
+            {% if d.prazo %}
+              <span class="selo-data {% if d.etapa == 'publicado' %}feito{% elif d.atrasada %}atrasado{% endif %}"
+                    title="Prazo: {{ d.prazo | data('d/m/Y') }}{% if d.atrasada %} (atrasada){% endif %}">
+                {% if d.etapa == "publicado" %}
+                  <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor" opacity=".25"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                {% else %}
+                  <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                {% endif %}
+                {{ d.prazo | data("d.m") }}
+              </span>
+            {% endif %}
+            {% if d.observacoes %}
+              <span class="selo" title="Tem briefing">
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              </span>
+            {% endif %}
+            {% if d.anexos %}
+              <span class="selo card-anexos" title="{{ d.anexos }} {% if d.anexos > 1 %}imagens anexadas{% else %}imagem anexada{% endif %}">
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                {{ d.anexos }}
+              </span>
+            {% endif %}
+            {% if d.responsavel %}
+              <span class="avatar" title="Responsável: {{ d.responsavel }}">{{ d.responsavel_iniciais }}</span>
+            {% endif %}
+          </div>
+        </div>
+      {% else %}
+        <div class="empty">vazio</div>
+      {% endfor %}
+    </div>
+  </div>
+{% endfor %}

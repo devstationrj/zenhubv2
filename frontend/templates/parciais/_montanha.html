@@ -1,0 +1,57 @@
+{#
+  Um gráfico de montanha (área de uma série), num cartão branco.
+
+  `g` vem pronto de backend/web/graficos.js (montanha): caminhos, grade,
+  rótulos. Aqui só se desenha. static/js/graficos.js põe por cima a linha que
+  segue o mouse (ou as setas do teclado) e a caixinha com o valor; sem ele, o
+  gráfico continua aí e a tabela embaixo traz todos os números.
+
+  Uso: {% from "parciais/_montanha.html" import montanha %}
+       {{ montanha(g, "entradas", "Entradas por dia", "negociações criadas em cada dia") }}
+#}
+{% macro montanha(g, id, titulo, subtitulo="", destaque="") %}
+<figure class="montanha" data-montanha="{{ g.dados }}">
+  <figcaption class="montanha-cabeca">
+    <span>
+      <b>{{ titulo }}</b>
+      {% if subtitulo %}<small>{{ subtitulo }}</small>{% endif %}
+    </span>
+    {% if destaque %}<strong class="montanha-destaque">{{ destaque }}</strong>{% endif %}
+  </figcaption>
+  <div class="montanha-palco">
+    <svg viewBox="0 0 {{ g.largura }} {{ g.altura }}" role="img" tabindex="0"
+         aria-label="{{ titulo }}{% if g.ultimo %}: último valor {{ g.ultimo.texto }} em {{ g.ultimo.rotulo }}{% endif %}. Use as setas para percorrer.">
+      <defs>
+        <linearGradient id="montanha-{{ id }}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" class="montanha-cor-topo"/>
+          <stop offset="1" class="montanha-cor-base"/>
+        </linearGradient>
+      </defs>
+      {% for linha in g.grade %}
+        <line class="montanha-grade {% if loop.first %}base{% endif %}" x1="{{ g.esquerda }}" x2="{{ g.direita }}" y1="{{ linha.y }}" y2="{{ linha.y }}"/>
+        <text class="montanha-eixo" x="{{ g.esquerda - 8 }}" y="{{ linha.y + 4 }}" text-anchor="end">{{ linha.texto }}</text>
+      {% endfor %}
+      {% for r in g.eixoX %}
+        <text class="montanha-eixo" x="{{ r.x }}" y="{{ g.base + 18 }}" text-anchor="{% if loop.last %}end{% elif loop.first %}start{% else %}middle{% endif %}">{{ r.texto }}</text>
+      {% endfor %}
+      {% if not g.vazio %}
+        <path class="montanha-area" d="{{ g.area }}" fill="url(#montanha-{{ id }})"/>
+        <path class="montanha-linha" d="{{ g.linha }}"/>
+        {% if g.ultimo %}<circle class="montanha-fim" cx="{{ g.ultimo.x }}" cy="{{ g.ultimo.y }}" r="4"/>{% endif %}
+      {% else %}
+        <path class="montanha-linha zero" d="{{ g.linha }}"/>
+      {% endif %}
+      <line class="montanha-mira" x1="0" x2="0" y1="{{ g.topo }}" y2="{{ g.base }}" visibility="hidden"/>
+      <circle class="montanha-mira-ponto" cx="0" cy="0" r="4.5" visibility="hidden"/>
+    </svg>
+    <div class="montanha-dica" role="status" hidden><strong></strong><span></span></div>
+  </div>
+  <details class="montanha-tabela">
+    <summary>Ver os números</summary>
+    <table>
+      <thead><tr><th scope="col">Quando</th><th scope="col">{{ titulo }}</th></tr></thead>
+      <tbody>{% for p in g.pontos %}<tr><td>{{ p.rotulo }}</td><td>{{ p.texto }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </details>
+</figure>
+{% endmacro %}

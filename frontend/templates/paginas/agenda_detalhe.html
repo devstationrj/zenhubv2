@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{#
+  Tela do item da agenda — abre ao clicar no cartão da semana, como a demanda.
+  A capa e as imagens (a arte do post, o roteiro da gravação, o print da
+  live...) e a ficha se atualizam sozinhas quando alguém mexe neste item
+  (assunto "itemagenda:<id>").
+#}
+
+{% block conteudo %}
+
+<div class="detalhe-acoes">
+  <a class="btn tiny ghost" href="{{ url('agenda') }}?semana={{ semana_do_item }}">&larr; Voltar à semana</a>
+  <div class="spacer"></div>
+  {% if pode_editar %}
+    <a class="btn tiny" href="{{ url('editar_item_agenda', item.id) }}?next={{ caminho | urlencode }}">Editar</a>
+  {% endif %}
+</div>
+
+<div class="detalhe">
+
+  <div class="detalhe-principal">
+    {# Fora do bloco vivo: senão a próxima atualização levaria o aviso embora. #}
+    {% if aviso_imagens %}
+      <div class="form-erro-geral" role="alert"><p>{{ aviso_imagens }}</p></div>
+    {% endif %}
+
+    <div class="vivo-solto" data-vivo data-vivo-url="{{ url_do_bloco('corpo') }}" data-vivo-assunto="itemagenda:{{ item.id }}">
+      {% include "parciais/_agenda_corpo.html" %}
+    </div>
+  </div>
+
+  <aside class="detalhe-ficha" data-vivo data-vivo-url="{{ url_do_bloco('ficha') }}" data-vivo-assunto="itemagenda:{{ item.id }}">
+    {% include "parciais/_agenda_ficha.html" %}
+  </aside>
+
+</div>
+
+{% endblock %}

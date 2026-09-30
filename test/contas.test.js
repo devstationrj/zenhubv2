@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, test } from "node:test";
 
-import { BancoSqlite } from "../src/banco/sqlite.js";
-import { migrar } from "../src/banco/migracoes.js";
-import { montarConfig } from "../src/config.js";
-import * as contas from "../src/dominio/contas.js";
+import { BancoSqlite } from "../backend/banco/sqlite.js";
+import { migrar } from "../backend/banco/migracoes.js";
+import { montarConfig } from "../backend/config.js";
+import * as contas from "../backend/dominio/contas.js";
 import {
   nivelDe, podeAdministrar, podeEditar, podeMexerNaConta,
-} from "../src/dominio/permissoes.js";
-import { conferirSenha, hashSenha, SEM_SENHA, validarSenha } from "../src/dominio/senhas.js";
+} from "../backend/dominio/permissoes.js";
+import { conferirSenha, hashSenha, SEM_SENHA, validarSenha } from "../backend/dominio/senhas.js";
 
 const config = montarConfig({ DEBUG: "True", SECRET_KEY: "segredo-de-teste-com-mais-de-32-caracteres" });
 
@@ -67,7 +67,7 @@ describe("permissoes", () => {
     assert.deepEqual([admin, editor, leitor, dono].map(podeEditar), [true, true, false, true]);
     assert.deepEqual([admin, editor, leitor, dono].map(podeAdministrar), [true, false, false, true]);
     assert.deepEqual([admin, editor, leitor, dono, u([])].map(nivelDe), [
-      "Administrador", "Editor", "Leitura", "Superusuario", "sem nivel",
+      "Administrador", "Editor", "Leitura", "Superusuário", "sem nível",
     ]);
     assert.equal(podeEditar(null), false);
     assert.equal(nivelDe(null), "sem acesso");

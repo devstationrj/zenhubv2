@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<div class="sectionhead">
+  <p>{% if pode_editar %}Clique num cartão para ver as imagens e os detalhes; arraste para mudar de dia.{% else %}Clique num cartão para ver as imagens e os detalhes.{% endif %}</p>
+  <div class="spacer"></div>
+  <a class="btn tiny" href="?semana={{ semana_anterior }}">&larr; Semana anterior</a>
+  <a class="btn tiny" href="?semana=0">Esta semana</a>
+  <a class="btn tiny" href="?semana={{ semana_proxima }}">Próxima semana &rarr;</a>
+</div>
+
+{#
+  data-vivo faz este bloco se atualizar sozinho quando alguém muda a agenda: o
+  servidor avisa pelo canal de tempo real e a tela pede este mesmo endereço de
+  novo (com a mesma semana) para trocar só o que mudou.
+#}
+<div class="week" data-quadro="data" data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="agenda">
+  {% include "parciais/_agenda_semana.html" %}
+</div>
+{% endblock %}

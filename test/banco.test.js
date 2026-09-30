@@ -6,16 +6,16 @@ import { describe, test } from "node:test";
 
 import { newDb } from "pg-mem";
 
-import { arquivoSqliteDe, abrirBanco } from "../src/banco/index.js";
-import { GRUPOS, migrar } from "../src/banco/migracoes.js";
-import { BancoPostgres, numerarMarcas } from "../src/banco/postgres.js";
-import { BancoSqlite } from "../src/banco/sqlite.js";
-import { RAIZ } from "../src/config.js";
+import { arquivoSqliteDe, abrirBanco } from "../backend/banco/index.js";
+import { GRUPOS, MIGRACOES, migrar } from "../backend/banco/migracoes.js";
+import { BancoPostgres, numerarMarcas } from "../backend/banco/postgres.js";
+import { BancoSqlite } from "../backend/banco/sqlite.js";
+import { RAIZ } from "../backend/config.js";
 
 const TABELAS = [
   "auth_group", "auth_user", "auth_user_groups", "sessoes", "core_responsavel", "core_projeto",
-  "core_demanda", "core_itemagenda", "core_metrica", "core_influenciador", "core_novelinha",
-  "core_perfildiretor", "core_arquivo", "core_movimento",
+  "core_demanda", "core_itemagenda", "core_metrica", "core_influenciador",
+  "core_perfildiretor", "core_arquivo", "core_movimento", "core_anexo",
 ];
 
 async function nomesDasTabelasSqlite(banco) {
@@ -25,7 +25,7 @@ async function nomesDasTabelasSqlite(banco) {
 describe("SQLite: banco novo", () => {
   test("a migracao cria o esquema e os tres grupos, e rodar de novo nao faz nada", async () => {
     const banco = new BancoSqlite(":memory:");
-    assert.deepEqual(await migrar(banco), ["0001_base"]);
+    assert.deepEqual(await migrar(banco), ["0001_base", "0002_anexos", "0003_imagens_da_agenda", "0004_sem_21live_e_novelinhas"]);
     assert.deepEqual(await migrar(banco), []);
 
     const tabelas = await nomesDasTabelasSqlite(banco);
@@ -54,6 +54,25 @@ describe("SQLite: banco novo", () => {
     const dados = { nome: "Erick", area: "", ativo: 1, atualizado_em: "2026-09-25 10:00:00.000000" };
     await banco.inserir("core_responsavel", dados);
     await assert.rejects(banco.inserir("core_responsavel", dados), /UNIQUE/);
+    await banco.fechar();
+  });
+});
+
+describe("SQLite: a arte de antes vira anexo", () => {
+  test("a demanda que ja tinha arte ganha o anexo, e a arte continua de capa", async () => {
+    const banco = new BancoSqlite(":memory:");
+    // Um banco parado na 0001, com uma demanda com arte e outra sem.
+    await banco.transacao((tx) => MIGRACOES[0].aplicar(tx));
+    await banco.executarDdl(["CREATE TABLE migracoes_node (id varchar(100) PRIMARY KEY, aplicada_em datetime NOT NULL)"]);
+    await banco.executar("INSERT INTO migracoes_node VALUES ('0001_base', '2026-01-01 00:00:00')");
+    const linha = { canal: "", etapa: "backlog", prioridade: "media", observacoes: "", trello_card_id: "", criado_em: "2026-09-01 10:00:00.000000", atualizado_em: "2026-09-02 10:00:00.000000" };
+    const comArte = await banco.inserir("core_demanda", { ...linha, titulo: "Com arte", imagem: "demandas/2026/09/a.png" });
+    await banco.inserir("core_demanda", { ...linha, titulo: "Sem arte", imagem: "" });
+
+    assert.deepEqual(await migrar(banco), ["0002_anexos", "0003_imagens_da_agenda", "0004_sem_21live_e_novelinhas"]);
+    const anexos = await banco.consultar("SELECT demanda_id, arquivo FROM core_anexo");
+    assert.deepEqual(anexos, [{ demanda_id: comArte, arquivo: "demandas/2026/09/a.png" }]);
+    assert.equal((await banco.um("SELECT imagem FROM core_demanda WHERE id = ?", [comArte])).imagem, "demandas/2026/09/a.png");
     await banco.fechar();
   });
 });
@@ -170,7 +189,7 @@ describe("PostgreSQL (simulado por pg-mem)", () => {
     const banco = novoBanco();
     // Uma vez so: o pg-mem recusa CREATE TABLE IF NOT EXISTS quando a tabela ja
     // existe (o PostgreSQL de verdade aceita). A idempotencia fica coberta no SQLite.
-    assert.deepEqual(await migrar(banco), ["0001_base"]);
+    assert.deepEqual(await migrar(banco), ["0001_base", "0002_anexos", "0003_imagens_da_agenda", "0004_sem_21live_e_novelinhas"]);
     const grupos = (await banco.consultar("SELECT name FROM auth_group ORDER BY name")).map((g) => g.name);
     assert.deepEqual(grupos, [...GRUPOS].sort());
   });

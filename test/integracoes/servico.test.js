@@ -4,13 +4,13 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, test } from "node:test";
 
-import { migrar } from "../../src/banco/migracoes.js";
-import { BancoSqlite } from "../../src/banco/sqlite.js";
-import { hojeNoFuso, primeiroDoMes } from "../../src/dominio/tempo.js";
-import { iniciarAgendador } from "../../src/integracoes/agendador.js";
-import { criarServicoDeColeta, avisosDaColeta, CANAL_DA_INTEGRACAO } from "../../src/integracoes/servico.js";
-import { INTEGRACOES, estado, temColetaAutomatica } from "../../src/integracoes/registro.js";
-import { FONTES } from "../../src/integracoes/fontes/index.js";
+import { migrar } from "../../backend/banco/migracoes.js";
+import { BancoSqlite } from "../../backend/banco/sqlite.js";
+import { hojeNoFuso, primeiroDoMes } from "../../backend/dominio/tempo.js";
+import { iniciarAgendador } from "../../backend/integracoes/agendador.js";
+import { criarServicoDeColeta, avisosDaColeta, CANAL_DA_INTEGRACAO } from "../../backend/integracoes/servico.js";
+import { INTEGRACOES, estado, temColetaAutomatica } from "../../backend/integracoes/registro.js";
+import { FONTES } from "../../backend/integracoes/fontes/index.js";
 
 const FUSO = "America/Sao_Paulo";
 const silencioso = { log() {}, warn() {}, error() {} };
@@ -152,7 +152,7 @@ describe("lancamento manual e sagrado", () => {
     assert.equal(f.chamadas, 0, "nem gasta cota");
     assert.equal((await linha("trafego")).investimento, 999);
     assert.deepEqual(avisosDaColeta(r), [{ ruim: false, texto: avisosDaColeta(r)[0].texto }]);
-    assert.match(avisosDaColeta(r)[0].texto, /Apague o lancamento para voltar ao automatico/);
+    assert.match(avisosDaColeta(r)[0].texto, /Apague o lançamento para voltar ao automático/);
   });
 
   test("e se a pessoa lancar a mao NO MEIO da busca, a gravacao nao passa por cima", async () => {
@@ -225,6 +225,33 @@ describe("uma coleta de cada vez", () => {
     assert.equal(f.chamadas, 2);
   });
 
+  test("REGRESSAO: a coleta de um dia de outro mes grava naquele mes e busca ate aquele dia", async () => {
+    let periodoPedido;
+    const f = meta((p) => { periodoPedido = p; return DADOS; });
+    const r = await servico([f]).coletar({ chaves: ["meta_ads"], forcar: true, dia: "2026-08-31" });
+    assert.equal(r[0].situacao, "gravado");
+    assert.deepEqual(periodoPedido, { inicio: "2026-08-01", fim: "2026-08-31" });
+    assert.ok(await banco.um("SELECT id FROM core_metrica WHERE canal = 'trafego' AND periodo = '2026-08-01'"));
+  });
+
+  test("REGRESSAO: o fechamento de outro dia nao pega carona na coleta de hoje em andamento", async () => {
+    let liberar;
+    let segurar = true;
+    const pedidos = [];
+    const f = meta((p) => {
+      pedidos.push(p.fim);
+      return segurar ? new Promise((ok) => { liberar = () => ok(DADOS); }) : DADOS;
+    });
+    const s = servico([f]);
+    const deHoje = s.coletar({ chaves: ["meta_ads"] });
+    const fechamento = s.coletar({ chaves: ["meta_ads"], forcar: true, dia: "2026-08-31" });
+    await new Promise((ok) => setTimeout(ok, 20));
+    segurar = false;
+    liberar();
+    await Promise.all([deHoje, fechamento]);
+    assert.deepEqual(pedidos, [hoje, "2026-08-31"]);
+  });
+
   test("uma coleta que estoura excecao nao trava as proximas", async () => {
     await banco.executarDdl(["DROP TABLE core_metrica"]);
     const s = servico([meta(DADOS)]);
@@ -250,7 +277,7 @@ describe("avisar quem esta olhando", () => {
     await s.coletar({ chaves: ["meta_ads"] });
     await s.coletar({ chaves: ["meta_ads"] });
     assert.equal(publicados.length, 1);
-    assert.match(publicados[0].dados.avisos[0].texto, /Meta Ads nao respondeu/);
+    assert.match(publicados[0].dados.avisos[0].texto, /Meta Ads não respondeu/);
     assert.equal(publicados[0].dados.avisos[0].ruim, true);
     assert.equal(s.ultimo().avisos.length, 1, "quem abre a tela depois tambem sabe");
   });
@@ -317,13 +344,22 @@ describe("agendador", () => {
 
     agora.atual = new Date("2026-09-25T06:30:00Z"); // 03:30
     await ag.passo();
-    assert.deepEqual(chamadas, [{ forcar: true }]);
+    assert.deepEqual(chamadas, [{ forcar: true, dia: "2026-09-24" }], "fecha o dia que terminou");
     await ag.passo();
     assert.equal(chamadas.length, 1, "no mesmo dia, so uma vez");
 
     agora.atual = new Date("2026-09-26T06:30:00Z");
     await ag.passo();
     assert.equal(chamadas.length, 2, "no dia seguinte, de novo");
+    ag.parar();
+  });
+
+  test("REGRESSAO: no dia 1, o fechamento e do ultimo dia do mes anterior", async () => {
+    const agora = { atual: new Date("2026-10-01T05:00:00Z") }; // 02:00 do dia 1 em Sao Paulo
+    const { chamadas, ag } = preparar({ interessados: false, agora });
+    agora.atual = new Date("2026-10-01T06:30:00Z");
+    await ag.passo();
+    assert.deepEqual(chamadas, [{ forcar: true, dia: "2026-09-30" }]);
     ag.parar();
   });
 

@@ -4,7 +4,7 @@ import { describe, test } from "node:test";
 import {
   agoraParaBanco, bancoParaDate, corteEmMinutos, dataValida, diaDaSemana, diferencaDias,
   hojeNoFuso, inicioDaSemana, instanteParaBanco, minutosDesde, primeiroDoMes, somarDias,
-} from "../src/dominio/tempo.js";
+} from "../backend/dominio/tempo.js";
 
 describe("dias", () => {
   test("hoje no fuso da empresa nao e o dia do servidor", () => {

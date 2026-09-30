@@ -1,0 +1,23 @@
+{#
+  A capa grande, as imagens do item e as observações. Clicar numa imagem abre
+  a pré-visualização em tela cheia (static/js/previa.js).
+#}
+{% if item.imagem %}
+  <a class="detalhe-imagem" href="/media/{{ item.imagem }}" target="_blank" rel="noopener"
+     data-previa data-previa-atalho title="Ver em tela cheia">
+    <img src="/media/{{ item.imagem }}" alt="Capa: {{ item.titulo }}">
+  </a>
+{% endif %}
+
+{% include "parciais/_imagens.html" %}
+
+<section class="panel">
+  <header><h2>Observações</h2></header>
+  <div class="body">
+    {% if item.observacoes %}
+      <div class="detalhe-texto">{{ item.observacoes | linebreaks }}</div>
+    {% else %}
+      <div class="empty">Sem observações.</div>
+    {% endif %}
+  </div>
+</section>

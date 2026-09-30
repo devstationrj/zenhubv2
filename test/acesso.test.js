@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 
-import { LimiteDeTentativas, verificarHost } from "../src/web/seguranca.js";
+import { LimiteDeTentativas, verificarHost } from "../backend/web/seguranca.js";
 import { SENHA, subir } from "./apoio-web.js";
 
 let app;
@@ -232,7 +232,7 @@ describe("cabecalhos e host", () => {
 describe("permissoes", () => {
   const rotasDeEdicao = [
     ["GET", "/demandas/nova/"], ["GET", "/agenda/nova/"], ["GET", "/cadastro/projeto/novo/"],
-    ["GET", "/cadastro/metrica/novo/"], ["POST", "/canais/atualizar/"],
+    ["GET", "/cadastro/influenciador/novo/"], ["POST", "/canais/atualizar/"],
   ];
   const rotasDeAdministracao = [
     ["GET", "/administracao/"], ["GET", "/administracao/nova/"], ["POST", "/administracao/1/acesso/"],

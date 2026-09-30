@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 
-import { montarConfig } from "../src/config.js";
+import { montarConfig } from "../backend/config.js";
 import { SENHA, subir } from "./apoio-web.js";
 
 const CHAVE_BOA = "k".repeat(24) + "-uma-chave-de-producao-de-verdade-9x";

@@ -1,0 +1,69 @@
+{#
+  As imagens de um registro (demanda ou item da agenda), como no Trello:
+  miniaturas, capa marcada, e os três jeitos de anexar. `imagens` traz as
+  rotas e o id do dono (visoes/imagens.js, rotasDasImagens).
+#}
+<section class="panel" id="imagens">
+  <header>
+    <h2>Imagens</h2>
+    <span class="hint">{{ anexos | length }}</span>
+  </header>
+  <div class="body anexos-corpo">
+
+    {% if anexos | length %}
+      <div class="anexos">
+        {% for a in anexos %}
+          <figure class="anexo {% if a.capa %}e-capa{% endif %}">
+            <a class="anexo-miniatura" href="/media/{{ a.arquivo }}" target="_blank" rel="noopener"
+               data-previa data-previa-nome="{{ a.nome }}" title="Ver em tela cheia">
+              <img src="/media/{{ a.arquivo }}" alt="{{ a.nome }}" loading="lazy" decoding="async">
+              {% if a.capa %}<span class="anexo-selo">capa</span>{% endif %}
+            </a>
+            <figcaption>
+              <span class="anexo-nome" title="{{ a.nome }}">{{ a.nome }}</span>
+              <small>{% if a.quem %}{{ a.quem }} · {% endif %}{{ a.criado_em | data("d/m H:i") }}</small>
+              {% if pode_editar %}
+                <span class="anexo-acoes">
+                  <form method="post" action="{{ url(imagens.capa, imagens.dono, a.id) }}">
+                    <input type="hidden" name="_csrf" value="{{ csrf }}">
+                    {% if a.capa %}
+                      <button class="btn tiny ghost" name="acao" value="tirar" type="submit">Tirar capa</button>
+                    {% else %}
+                      <button class="btn tiny ghost" name="acao" value="por" type="submit">Pôr de capa</button>
+                    {% endif %}
+                  </form>
+                  <form method="post" action="{{ url(imagens.excluir, imagens.dono, a.id) }}"
+                        data-confirmar="Remover a imagem {{ a.nome }}? Não dá para desfazer.">
+                    <input type="hidden" name="_csrf" value="{{ csrf }}">
+                    <button class="btn tiny ghost anexo-remover" type="submit">Remover</button>
+                  </form>
+                </span>
+              {% endif %}
+            </figcaption>
+          </figure>
+        {% endfor %}
+      </div>
+    {% elif not pode_editar %}
+      <div class="empty">Nenhuma imagem anexada.</div>
+    {% endif %}
+
+    {% if pode_editar %}
+      {#
+        Três jeitos de anexar, como no Trello: escolher no computador, arrastar
+        para a página ou colar (Ctrl+V) um print. Os dois últimos são do
+        previa.js; sem JavaScript, escolhe e clica em Anexar.
+      #}
+      <form class="soltar-imagens" method="post" enctype="multipart/form-data"
+            action="{{ url(imagens.anexar, imagens.dono) }}" data-soltar-imagens>
+        <input type="hidden" name="_csrf" value="{{ csrf }}">
+        <label>
+          <input type="file" name="imagem" multiple accept="image/png,image/jpeg,image/gif,image/webp">
+          <b>Arraste imagens para cá</b>, cole um print com Ctrl+V ou <u>escolha no computador</u>
+          <small>PNG, JPEG, GIF ou WebP · até 8 MB cada · até 10 por vez</small>
+        </label>
+        <button class="btn tiny" type="submit">Anexar</button>
+      </form>
+    {% endif %}
+
+  </div>
+</section>

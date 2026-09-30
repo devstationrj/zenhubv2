@@ -1,0 +1,3 @@
+# Scripts de servidor sempre com quebra de linha do Linux: com a do Windows (CRLF)
+# o bash no servidor falha com erros estranhos.
+*.sh text eol=lf

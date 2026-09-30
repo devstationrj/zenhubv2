@@ -81,7 +81,7 @@ describe("com a integracao ligada", () => {
     assert.deepEqual([linha.investimento, linha.alcance, linha.leads, linha.origem], [321.5, 9000, 27, "meta_ads"]);
 
     const t = (await editor.get("/canais/")).texto.replace(/\s+/g, " ");
-    assert.match(t, /Trafego pago/);
+    assert.match(t, /Tráfego pago/);
     assert.match(t, /agora mesmo/);
     assert.match(t, /Custo por lead<\/dt><dd>R\$ 12</); // 321,5 / 27
     assert.ok(!t.includes("lançado à mão"), "veio da API, nao a mao");
@@ -115,7 +115,7 @@ describe("com a integracao ligada", () => {
     assert.equal(j.resultados[0].situacao, "falhou");
     assert.equal(j.mudou, false);
     assert.equal(j.avisos[0].ruim, true);
-    assert.match(j.avisos[0].texto, /Meta Ads nao respondeu\. Os numeros desses canais sao os ultimos que tinha\./);
+    assert.match(j.avisos[0].texto, /Meta Ads não respondeu\. Os números desses canais são os últimos que tinha\./);
 
     for (const [onde, texto] of [["JSON", r.texto], ["pagina", (await editor.get("/canais/")).texto]]) {
       assert.ok(!texto.includes(TOKEN), `token vazou em ${onde}`);
@@ -126,7 +126,7 @@ describe("com a integracao ligada", () => {
 
   test("quem abre a tela depois da falha tambem ve o aviso (nao so quem apertou o botao)", async () => {
     const t = (await leitor.get("/canais/")).texto;
-    assert.match(t, /class="aviso-coleta ruim" data-coleta-aviso\s*>\s*<p>Meta Ads nao respondeu/);
+    assert.match(t, /class="aviso-coleta ruim" data-coleta-aviso\s*>\s*<p>Meta Ads não respondeu/);
   });
 
   test("a API fora do ar (rede) tambem e so um aviso", async () => {
@@ -155,7 +155,7 @@ describe("tempo real nos Canais", () => {
 
     // e o bloco atualizado que a tela pede agora ja traz o numero
     const bloco = await leitor.get("/canais/?parcial=principal");
-    assert.match(bloco.texto.replace(/\s+/g, " "), /Trafego pago/);
+    assert.match(bloco.texto.replace(/\s+/g, " "), /Tráfego pago/);
     assert.ok(!bloco.texto.includes("<html"));
     await fluxo.fechar();
   });
@@ -185,15 +185,18 @@ describe("lancamento manual convive com a integracao", () => {
   test("numero digitado a mao neste mes nao e sobrescrito pela API — e a tela explica", async () => {
     await limpar();
     simularMeta(() => ({ corpo: NUMEROS }));
-    await editor.get("/cadastro/metrica/novo/");
+    // Lancamento a mao saiu da tela, mas um que ja existia no banco continua valendo.
     const hoje = new Date().toISOString().slice(0, 7);
-    await editor.post("/cadastro/metrica/novo/", { canal: "trafego", periodo: `${hoje}-10`, investimento: "10", alcance: "10", leads: "1", conversas: "0" });
+    await app.banco.inserir("core_metrica", {
+      canal: "trafego", periodo: `${hoje}-01`, investimento: 10, alcance: 10, leads: 1, conversas: 0, observacoes: "",
+      origem: "manual", atualizado_em: "2020-01-01 00:00:00.000000",
+    });
 
     await app.banco.executar("UPDATE core_metrica SET atualizado_em = '2020-01-01 00:00:00.000000'");
     const j = JSON.parse((await atualizar(editor)).texto);
     assert.equal(j.resultados[0].situacao, "manual");
     assert.equal(chamadasNaMeta.length, 0, "nem gasta cota");
     assert.equal((await app.banco.um("SELECT leads FROM core_metrica WHERE canal = 'trafego'")).leads, 1);
-    assert.match(j.avisos[0].texto, /Apague o lancamento para voltar ao automatico/);
+    assert.match(j.avisos[0].texto, /Apague o lançamento para voltar ao automático/);
   });
 });

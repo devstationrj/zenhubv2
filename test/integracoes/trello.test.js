@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 
-import { listarCards } from "../../src/integracoes/trello.js";
-import { restaurarRede, simularRede } from "../../apoio/rede.js";
+import { listarCards } from "../../backend/integracoes/trello.js";
+import { restaurarRede, simularRede } from "../apoio-rede.js";
 
 const env = { TRELLO_KEY: "chave-do-trello", TRELLO_TOKEN: "token-do-trello", TRELLO_BOARD_ID: "quadro1" };
 

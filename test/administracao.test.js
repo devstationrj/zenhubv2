@@ -3,8 +3,8 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 
-import * as contas from "../src/dominio/contas.js";
-import { conferirSenha } from "../src/dominio/senhas.js";
+import * as contas from "../backend/dominio/contas.js";
+import { conferirSenha } from "../backend/dominio/senhas.js";
 import { SENHA, subir } from "./apoio-web.js";
 
 let app;
@@ -61,6 +61,23 @@ describe("criar pessoa (com ou sem acesso)", () => {
     const p = await pessoa("Freela");
     assert.equal(p.usuario_id, null);
     assert.equal(p.ativo, 1);
+  });
+
+  test("REGRESSAO: dar acesso depois a quem ja estava na equipe pede a senha inicial, e ela entra", async () => {
+    await admin.get("/administracao/nova/");
+    await admin.post("/administracao/nova/", { nome: "Freela Dois", area: "Video", ativo: "on" });
+    const p = await pessoa("Freela Dois");
+    assert.match((await admin.get(`/administracao/${p.id}/editar/`)).texto, /name="senha"/);
+    const semSenha = await admin.post(`/administracao/${p.id}/editar/`, { nome: "Freela Dois", area: "Video", usuario: "freela", nivel: "Marketing", ativo: "on" });
+    assert.match(html(semSenha.texto), /Defina uma senha inicial/);
+    assert.ok(!(await conta("freela")), "sem senha, a conta nao nasce");
+
+    const r = await admin.post(`/administracao/${p.id}/editar/`, {
+      nome: "Freela Dois", area: "Video", usuario: "freela", senha: "Outra-Senha-Boa-77", nivel: "Marketing", ativo: "on",
+    });
+    assert.equal(r.status, 302);
+    const dela = app.navegador();
+    assert.equal((await dela.entrar("freela", "Outra-Senha-Boa-77")).status, 302);
   });
 
   test("as regras do formulario, cada uma com a sua mensagem", async () => {
@@ -124,7 +141,7 @@ describe("editar pessoa e acesso", () => {
     await admin.get(`/administracao/${eu.id}/editar/`);
     const r = await admin.post(`/administracao/${eu.id}/editar/`, { nome: "Admin da Silva", usuario: "", nivel: "", ativo: "on" });
     assert.equal(r.status, 200);
-    assert.match(r.texto, /Voce nao pode remover o proprio acesso/);
+    assert.match(r.texto, /Você não pode remover o próprio acesso/);
     assert.equal((await conta("admin")).is_active, 1);
   });
 });
@@ -254,6 +271,34 @@ describe("a propria senha", () => {
 
   test("precisa estar logado", async () => {
     assert.equal((await app.navegador().get("/contas/senha/")).status, 302);
+  });
+});
+
+describe("o proprio nome de usuario", () => {
+  test("troca so com a senha, recusa nome ocupado ou invalido, e a senha continua a mesma", async () => {
+    await app.criarConta("renata", "Diretoria");
+    const a = app.navegador();
+    await a.entrar("renata");
+
+    await a.get("/contas/usuario/");
+    const errada = await a.post("/contas/usuario/", { novo: "renata.lima", atual: "nao-e-esta" });
+    assert.match(errada.texto, /A senha não confere/);
+    const ocupado = await a.post("/contas/usuario/", { novo: "ADMIN", atual: SENHA });
+    assert.match(ocupado.texto, /Já existe uma conta com este usuário/);
+    const espaco = await a.post("/contas/usuario/", { novo: "renata lima", atual: SENHA });
+    assert.match(espaco.texto, /sem espaço/);
+    assert.ok(await conta("renata"), "nada mudou enquanto havia erro");
+
+    assert.equal((await a.post("/contas/usuario/", { novo: "renata.lima", atual: SENHA })).status, 302);
+    assert.equal(await conta("renata"), undefined);
+    assert.equal((await a.get("/")).status, 200, "a sessao em uso continua");
+    assert.equal((await app.navegador().entrar("renata.lima")).status, 302, "entra com o nome novo e a mesma senha");
+    assert.equal((await app.navegador().entrar("renata")).status, 200, "o nome antigo nao entra mais");
+  });
+
+  test("precisa estar logado", async () => {
+    assert.equal((await app.navegador().get("/contas/usuario/")).status, 302);
+    assert.equal((await app.navegador().post("/contas/usuario/", { novo: "x-y-z", atual: SENHA }, { comCsrf: false })).status, 403);
   });
 });
 

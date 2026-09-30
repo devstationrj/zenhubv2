@@ -1,0 +1,123 @@
+{% from "parciais/_montanha.html" import montanha %}
+{#
+  A aba Métricas: o funil de vendas do mês (RD Station CRM), o time de
+  atendimento e os números que as plataformas de anúncio mandam por mês.
+  Só dados integrados. Os nomes que aparecem são do time da Zen (o
+  responsável pela negociação no CRM), nunca de cliente.
+#}
+
+{# ------------------------------------------------ funil de vendas (CRM) #}
+{% if funil.ligado %}
+<section class="metricas-secao">
+  <header class="metricas-titulo">
+    <h2>Funil de vendas <small>RD Station CRM · {% if crm %}{{ crm.inicio | data("F") }}{% else %}este mês{% endif %}</small></h2>
+    {% if funil.resumo %}
+      <span class="frescor {% if funil.minutos > 120 %}velho{% endif %}">atualizado {% if funil.minutos < 2 %}agora mesmo{% else %}há {{ funil.minutos }} min{% endif %}</span>
+    {% endif %}
+  </header>
+
+  {% if funil.erro %}
+    <p class="aviso-coleta ruim">O RD Station CRM não respondeu ({{ funil.erro }}).{% if crm %} Estes são os últimos números que chegaram.{% endif %}</p>
+  {% endif %}
+
+  {% if crm %}
+    <div class="metricas-numeros">
+      <div class="metricas-numero heroi">
+        <span>Entraram no mês</span>
+        <b>{{ crm.total }}</b>
+        <small>negociações criadas desde o dia 1º</small>
+      </div>
+      <div class="metricas-numero">
+        <span>Vendas no mês</span>
+        <b>{{ crm.vendas.n }}</b>
+        <small>{{ crm.vendas_valor }} em negócios ganhos</small>
+      </div>
+      <div class="metricas-numero">
+        <span>Quem mais vendeu</span>
+        {% if crm.lider %}
+          <b class="nome">{{ crm.lider.nome }}</b>
+          <small>{{ crm.lider.vendas }} venda{% if crm.lider.vendas > 1 %}s{% endif %} · {{ crm.lider.valor_texto }}</small>
+        {% else %}
+          <b class="nome">—</b>
+          <small>nenhuma venda fechada neste mês ainda</small>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="metricas-grade dois">
+      {{ montanha(crm.entradas, "entradas", "Entradas por dia", "negociações criadas em cada dia do mês") }}
+      {{ montanha(crm.acumulado, "acumulado", "Acumulado no mês", "total de negociações até cada dia", crm.total) }}
+    </div>
+
+    {% if crm.origens_graficos | length %}
+      <h3 class="metricas-subtitulo">Por origem <small>mesma escala nos três, para comparar a altura</small></h3>
+      <div class="metricas-grade tres">
+        {% for o in crm.origens_graficos %}
+          {{ montanha(o.grafico, "origem-" ~ loop.index, o.nome, "negociações por dia", o.total) }}
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    {# -------------------------------------------- o time de atendimento #}
+    <h3 class="metricas-subtitulo">Atendentes <small>responsável pela negociação no CRM · quem mais vendeu primeiro</small></h3>
+    <div class="metricas-cartao">
+      <table class="atendentes">
+        <thead>
+          <tr>
+            <th scope="col">Atendente</th>
+            <th scope="col" class="num">Pessoas atendidas</th>
+            <th scope="col" class="barra-col"><span class="sr">Proporção</span></th>
+            <th scope="col" class="num">Avançaram</th>
+            <th scope="col" class="num">Vendas</th>
+            <th scope="col" class="num">Valor vendido</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in crm.atendentes %}
+            <tr {% if crm.lider and a.nome == crm.lider.nome %}class="lider"{% endif %}>
+              <th scope="row">
+                {% if crm.lider and a.nome == crm.lider.nome %}<span class="selo-lider" title="Quem mais vendeu no mês">1º</span>{% endif %}
+                {{ a.nome }}
+              </th>
+              <td class="num">{{ a.atendidas }}</td>
+              <td class="barra-col"><span class="barra"><i style="width:{{ a.pct }}%"></i></span></td>
+              <td class="num">{{ a.avancaram }}</td>
+              <td class="num">{{ a.vendas }}</td>
+              <td class="num">{{ a.valor_texto }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="6" class="vazio">Nenhuma negociação neste mês ainda.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p class="metricas-nota">
+        <b>Pessoas atendidas</b>: negociações criadas no mês com a pessoa como responsável.
+        <b>Avançaram</b>: as que saíram da primeira etapa do funil (alguém falou com o cliente).
+        <b>Vendas</b>: negócios ganhos que fecharam neste mês, mesmo que tenham entrado antes.
+      </p>
+    </div>
+    {% if crm.incompleto %}<p class="tip">Mais de 6.000 negociações no mês: a contagem parou aí.</p>{% endif %}
+  {% elif not funil.erro %}
+    <div class="metricas-cartao vazio">Buscando os números do CRM… a tela se atualiza sozinha.</div>
+  {% endif %}
+</section>
+{% endif %}
+
+{# ------------------------------------------------ canais (plataformas) #}
+<section class="metricas-secao">
+  <header class="metricas-titulo">
+    <h2>Anúncios e canais <small>últimos 12 meses, somando as plataformas</small></h2>
+  </header>
+  {% if canais.tem %}
+    <div class="metricas-grade tres">
+      {{ montanha(canais.leads, "leads", "Leads", "por mês") }}
+      {{ montanha(canais.investimento, "investimento", "Investimento", "por mês") }}
+      {{ montanha(canais.custo, "custo", "Custo por lead", "investimento ÷ leads") }}
+    </div>
+  {% else %}
+    <div class="metricas-cartao vazio">
+      Nenhuma plataforma de anúncios mandou números ainda. Quando o Meta Ads ou o Google Ads
+      forem ligados em <a href="{{ url('conexoes') }}">Conexões</a>, os gráficos aparecem aqui sozinhos.
+    </div>
+  {% endif %}
+</section>

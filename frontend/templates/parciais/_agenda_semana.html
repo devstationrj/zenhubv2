@@ -1,0 +1,53 @@
+{#
+  A semana, um dia por coluna, com cartões no jeito do Trello: capa, etiquetas
+  (tipo e canal), título e selos (horário, observações, imagens, responsável).
+  Cada cartão abre a tela do item (leitura: a Diretoria também vê a arte).
+  Para quem edita, o cartão pode ser arrastado para outro dia
+  (static/js/quadro.js): data-mover é para onde avisar, data-de é o dia em que
+  ele estava quando a pessoa o viu, e cada coluna diz que dia é em data-soltar-em.
+#}
+{% for dia in dias %}
+<section class="day {% if dia.hoje %}today{% endif %}" aria-label="{{ dia.data | data('l, d/m') }}">
+  <header><span class="d">{{ dia.data | data("d") }}</span><span class="m">{{ dia.data | data("D") }} · {{ dia.data | data("M") }}</span>{% if dia.hoje %}<span class="pill accent">Hoje</span>{% endif %}<span class="count">{{ dia.itens | length }}</span></header>
+  <div class="stack" {% if pode_editar %}data-soltar-em="{{ dia.data }}"{% endif %}>
+    {% for item in dia.itens %}
+      <article class="slot cartao-trello cartao-clicavel" data-cartao="{{ item.id }}"
+        {% if pode_editar %}data-arrastar data-mover="{{ url('mover_item_agenda', item.id) }}" data-de="{{ item.data }}"{% endif %}>
+        {% if item.imagem %}
+          <a class="card-capa" href="{{ url('item_agenda_detalhe', item.id) }}" tabindex="-1" aria-hidden="true">
+            <img src="/media/{{ item.imagem }}" alt="" loading="lazy" decoding="async" draggable="false">
+          </a>
+        {% endif %}
+        <div class="cartao-etiquetas">
+          <span class="etiqueta tipo-{{ item.tipo }}">{{ item.tipo_rotulo }}</span>
+          {% if item.canal %}<span class="etiqueta etiqueta-canal">{{ item.canal_rotulo }}</span>{% endif %}
+        </div>
+        <a class="t abrir-cartao" href="{{ url('item_agenda_detalhe', item.id) }}">{{ item.titulo }}</a>
+        <div class="cartao-selos">
+          <span class="selo-data" title="Horário">
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            {{ item.hora | hora("H:i") or "sem horário" }}
+          </span>
+          {% if item.observacoes %}
+            <span class="selo" title="{{ item.observacoes | truncatechars(140) }}">
+              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            </span>
+          {% endif %}
+          {% if item.anexos %}
+            <span class="selo card-anexos" title="{{ item.anexos }} {% if item.anexos > 1 %}imagens anexadas{% else %}imagem anexada{% endif %}">
+              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              {{ item.anexos }}
+            </span>
+          {% endif %}
+          {% if item.responsavel %}
+            <span class="avatar" title="Responsável: {{ item.responsavel }}">{{ item.responsavel_iniciais }}</span>
+          {% endif %}
+        </div>
+      </article>
+    {% else %}
+      <div class="dia-vazio">Nenhum compromisso.</div>
+    {% endfor %}
+    {% if pode_editar %}<a class="add" href="{{ url('criar_item_agenda') }}?data={{ dia.data }}&amp;next={{ (url('agenda') + '?semana=' + deslocamento) | urlencode }}">+ Adicionar um cartão</a>{% endif %}
+  </div>
+</section>
+{% endfor %}

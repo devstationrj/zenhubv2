@@ -8,13 +8,14 @@
     "node": ">=22.13"
   },
   "scripts": {
-    "start": "node servidor.js",
-    "dev": "node --watch servidor.js",
-    "migrar": "node cli.js migrar",
-    "popular": "node cli.js popular-inicial",
-    "superusuario": "node cli.js criar-superusuario",
-    "coletar": "node cli.js coletar",
-    "test": "node --test --test-timeout=60000 \"test/**/*.test.js\""
+    "start": "node backend/servidor.js",
+    "dev": "node --watch backend/servidor.js",
+    "migrar": "node backend/cli.js migrar",
+    "popular": "node backend/cli.js popular-inicial",
+    "superusuario": "node backend/cli.js criar-superusuario",
+    "coletar": "node backend/cli.js coletar",
+    "test": "node --test --test-timeout=60000 \"test/**/*.test.js\"",
+    "test:pg": "node --env-file-if-exists=.env.teste --test --test-timeout=60000 \"test/**/*.test.js\""
   },
   "dependencies": {
     "busboy": "^1.6.0",

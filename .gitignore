@@ -1,4 +1,5 @@
 .env
+.env.teste
 db.sqlite3
 db.sqlite3-shm
 db.sqlite3-wal
@@ -17,3 +18,6 @@ staticfiles/
 
 # Configuracao local do Claude Code — e da maquina, nao do projeto
 .claude/
+
+# Cache de build do Next.js (resto de outro projeto; nao faz parte da Central)
+.next/

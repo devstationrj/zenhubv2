@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { after, before, describe, test } from "node:test";
 
-import * as repo from "../src/dominio/repositorio.js";
-import { Hub } from "../src/tempo-real/hub.js";
+import * as repo from "../backend/dominio/repositorio.js";
+import { Hub } from "../backend/tempo-real/hub.js";
 import { abrirEventos, subir } from "./apoio-web.js";
 
 // ---------------------------------------------------------------- o Hub sozinho
@@ -217,7 +217,7 @@ describe("mudou para um, muda para todos", () => {
     await tela.fechar();
   });
 
-  test("agenda, projetos, equipe e canais tambem avisam quando mudam", async () => {
+  test("agenda, projetos, equipe e influenciadores tambem avisam quando mudam", async () => {
     const f = await abrir(outro, "assuntos=agenda,projetos,equipe,canais,influenciadores");
     await editor.get("/agenda/nova/");
     await editor.post("/agenda/nova/", { titulo: "Item", data: "2026-10-01", tipo: "reuniao" });
@@ -225,12 +225,10 @@ describe("mudou para um, muda para todos", () => {
     await editor.post("/cadastro/projeto/novo/", { nome: "Proj", status: "andamento", progresso: "0" });
     await editor.get("/cadastro/responsavel/novo/");
     await editor.post("/cadastro/responsavel/novo/", { nome: "Nova Pessoa", ativo: "on" });
-    await editor.get("/cadastro/metrica/novo/");
-    await editor.post("/cadastro/metrica/novo/", { canal: "kwai", periodo: "2026-09-01", investimento: "0", alcance: "0", leads: "1", conversas: "0" });
     await editor.get("/cadastro/influenciador/novo/");
     await editor.post("/cadastro/influenciador/novo/", { nome: "Inf", status: "ativo", seguidores: "1", entregas_mes: "1" });
 
-    for (const assunto of ["agenda", "projetos", "equipe", "canais", "influenciadores"]) {
+    for (const assunto of ["agenda", "projetos", "equipe", "influenciadores"]) {
       assert.ok(await f.esperar(mudou(assunto)), assunto);
     }
     await f.fechar();
