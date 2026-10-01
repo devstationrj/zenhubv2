@@ -6,12 +6,12 @@ import { primeiroDoMes } from "../../dominio/tempo.js";
 import { estado, INTEGRACOES, temColetaAutomatica } from "../../integracoes/registro.js";
 import { avisosDaColeta } from "../../integracoes/servico.js";
 import { CADASTROS, cadastroDe } from "../cadastros.js";
-import { maiorDe, montanha } from "../graficos.js";
 import { ROTAS, url } from "../rotas.js";
 import { exigirEdicao, exigirLogin } from "../seguranca.js";
 import { formatarData } from "../templates.js";
 import { fluxoDeCriacao, fluxoDeEdicao, fluxoDeExclusao } from "./crud.js";
 import { hojeDaEmpresa, naoEncontrado, paginaOuBloco } from "./comum.js";
+import { montarNumeros } from "./numeros.js";
 
 export function registrarPaginas(app, ctx) {
   const { banco, config, env, coleta, funil } = ctx;
@@ -31,25 +31,11 @@ export function registrarPaginas(app, ctx) {
     }));
 
   // ---------------------------------------------------------------- canais
+  //
+  // A tela de Canais foi para dentro das Metricas (01/10/2026): o endereco antigo
+  // continua valendo para quem o guardou.
 
-  app.get(ROTAS.canais, exigirLogin, async (req, res) => {
-    return paginaOuBloco(req, res, {
-      pagina: "paginas/canais.html",
-      blocos: { principal: "parciais/_canais.html" },
-      dados: {
-        aba: "canais",
-        titulo: "Canais e métricas",
-        subtitulo: "desempenho por canal e período",
-        cartoes: await consultas.cartoesDeCanal(banco),
-        tem_automatica: temColetaAutomatica(env),
-        // Quem abre depois de uma falha tambem precisa saber dela.
-        avisos: coleta.ultimo().avisos,
-        // O funil do RD Station CRM (so contagens). Pedir aqui e o "alguem esta
-        // olhando": a busca so acontece por causa desta tela, e nunca a faz esperar.
-        funil: funil?.atual() ?? { ligado: false },
-      },
-    });
-  });
+  app.get(ROTAS.canais, exigirLogin, (req, res) => res.redirect(url("metricas")));
 
   /**
    * "Atualizar agora": busca nas APIs. Os freios (5 minutos de validade, piso de
@@ -78,46 +64,23 @@ export function registrarPaginas(app, ctx) {
   // numeros que a coleta trouxe das plataformas (por mes). Nada e digitado.
   // Graficos de montanha, uma serie cada (web/graficos.js).
 
-  const reais = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
-  const inteiro = new Intl.NumberFormat("pt-BR");
-
   app.get(ROTAS.metricas, exigirLogin, async (req, res) => {
-    const f = funil?.atual() ?? { ligado: false };
-    const r = f.resumo;
-    const porDia = (lista, campo) => lista.map((d) => ({
-      rotulo: formatarData(d.dia, "D, d/m", config.fuso), curto: formatarData(d.dia, "d/m", config.fuso), valor: d[campo],
-    }));
+    const { funil: f, crm, canais, plataformas: semCartao } = await montarNumeros({ banco, config, env, funil });
+    // O retrato do mes de cada canal (inclusive os lancados a mao, como o Kwai).
+    const cartoes = await consultas.cartoesDeCanal(banco);
+    const plataformas = semCartao.map((p) => ({ ...p, cartao: cartoes.find((c) => c.chave === p.canal) ?? null }));
 
-    let crm = null;
-    if (r) {
-      const origens = r.origensPorDia.map((o) => ({ nome: o.nome, total: o.total, pontos: porDia(o.dias, "n") }));
-      const escala = maiorDe(...origens.map((o) => o.pontos));
-      const maiorAtendimento = Math.max(1, ...r.atendentes.map((a) => a.atendidas));
-      crm = {
-        ...r,
-        entradas: montanha(porDia(r.dias, "n"), { formatar: (n) => inteiro.format(n) }),
-        acumulado: montanha(porDia(r.dias, "acumulado"), { formatar: (n) => inteiro.format(n) }),
-        // Mesma escala nas origens: a montanha maior e mesmo a origem que trouxe mais.
-        origens_graficos: origens.map((o) => ({ ...o, grafico: montanha(o.pontos, { maximo: escala, formatar: (n) => inteiro.format(n) }) })),
-        atendentes: r.atendentes.map((a) => ({
-          ...a, valor_texto: reais.format(a.valor), pct: Math.round((a.atendidas / maiorAtendimento) * 100),
-        })),
-        lider: r.atendentes.find((a) => a.vendas > 0) ?? null,
-        vendas_valor: reais.format(r.vendas.valor),
-      };
-      if (crm.lider) crm.lider = { ...crm.lider, valor_texto: reais.format(crm.lider.valor) };
-    }
-
-    const meses = await consultas.metricasPorMes(banco, hojeDaEmpresa(config));
-    const porMes = (campo) => meses.map((m) => ({
-      rotulo: formatarData(m.periodo, "F/Y", config.fuso), curto: formatarData(m.periodo, "M/y", config.fuso), valor: m[campo],
-    }));
-    const canais = {
-      tem: meses.some((m) => m.leads || m.investimento),
-      leads: montanha(porMes("leads"), { formatar: (n) => inteiro.format(n) }),
-      investimento: montanha(porMes("investimento"), { formatar: (n) => reais.format(n) }),
-      custo: montanha(porMes("custo_por_lead"), { formatar: (n) => reais.format(n) }),
-    };
+    // O seletor: "todas", o CRM e cada plataforma. A escolha vai na URL (?fonte=),
+    // mas a tela sempre traz todas as secoes — trocar de uma para outra e so visual.
+    const fontes = [
+      { chave: "todas", nome: "Todas", resumo: "o funil e a soma das plataformas", ligada: true },
+      { chave: "rd_crm", nome: "RD Station CRM", resumo: "funil de vendas e atendentes", ligada: Boolean(f.ligado) },
+      ...plataformas.map((p) => ({
+        chave: p.chave, nome: p.nome, ligada: p.situacao === "configurada",
+        resumo: p.chave === "youtube" ? "visualizações do canal" : "leads, investimento e custo",
+      })),
+    ];
+    const fonteAtiva = fontes.some((x) => x.chave === req.query.fonte) ? req.query.fonte : "todas";
 
     return paginaOuBloco(req, res, {
       pagina: "paginas/metricas.html",
@@ -129,6 +92,12 @@ export function registrarPaginas(app, ctx) {
         funil: f,
         crm,
         canais,
+        cartoes,
+        plataformas,
+        // Quem abre depois de uma falha tambem precisa saber dela.
+        avisos: coleta.ultimo().avisos,
+        fontes,
+        fonte_ativa: fonteAtiva,
         tem_automatica: temColetaAutomatica(env),
       },
     });

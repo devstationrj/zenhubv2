@@ -1,4 +1,5 @@
 {% from "parciais/_montanha.html" import montanha %}
+{% from "parciais/_cartao_canal.html" import cartao_canal %}
 {#
   A aba Métricas: o funil de vendas do mês (RD Station CRM), o time de
   atendimento e os números que as plataformas de anúncio mandam por mês.
@@ -8,7 +9,7 @@
 
 {# ------------------------------------------------ funil de vendas (CRM) #}
 {% if funil.ligado %}
-<section class="metricas-secao">
+<section class="metricas-secao" data-fonte="todas rd_crm">
   <header class="metricas-titulo">
     <h2>Funil de vendas <small>RD Station CRM · {% if crm %}{{ crm.inicio | data("F") }}{% else %}este mês{% endif %}</small></h2>
     {% if funil.resumo %}
@@ -58,6 +59,8 @@
       </div>
     {% endif %}
 
+    {% include "parciais/_funil.html" %}
+
     {# -------------------------------------------- o time de atendimento #}
     <h3 class="metricas-subtitulo">Atendentes <small>responsável pela negociação no CRM · quem mais vendeu primeiro</small></h3>
     <div class="metricas-cartao">
@@ -101,13 +104,26 @@
     <div class="metricas-cartao vazio">Buscando os números do CRM… a tela se atualiza sozinha.</div>
   {% endif %}
 </section>
+{% else %}
+<section class="metricas-secao" data-fonte="rd_crm">
+  <header class="metricas-titulo"><h2>Funil de vendas <small>RD Station CRM</small></h2></header>
+  <div class="metricas-cartao vazio">
+    O RD Station CRM ainda não está ligado. Quando o token for preenchido em
+    <a href="{{ url('conexoes') }}">Conexões</a>, o funil de vendas aparece aqui sozinho.
+  </div>
+</section>
 {% endif %}
 
 {# ------------------------------------------------ canais (plataformas) #}
-<section class="metricas-secao">
+<section class="metricas-secao" data-fonte="todas">
   <header class="metricas-titulo">
-    <h2>Anúncios e canais <small>últimos 12 meses, somando as plataformas</small></h2>
+    <h2>Anúncios e canais <small>o mês de cada canal e os últimos 12 meses, somando as plataformas</small></h2>
   </header>
+  {% if cartoes | length %}
+    <div class="channels">
+      {% for c in cartoes %}{{ cartao_canal(c) }}{% endfor %}
+    </div>
+  {% endif %}
   {% if canais.tem %}
     <div class="metricas-grade tres">
       {{ montanha(canais.leads, "leads", "Leads", "por mês") }}
@@ -121,3 +137,37 @@
     </div>
   {% endif %}
 </section>
+
+{# ------------------------------------- uma seção por plataforma (seletor) #}
+{% for p in plataformas %}
+<section class="metricas-secao" data-fonte="{{ p.chave }}">
+  <header class="metricas-titulo">
+    <h2>{{ p.nome }} <small>o mês e os últimos 12 meses</small></h2>
+  </header>
+  {% if p.cartao %}
+    <div class="channels">{{ cartao_canal(p.cartao) }}</div>
+  {% endif %}
+  {% if p.tem %}
+    {% if p.chave == "youtube" %}
+      <div class="metricas-grade dois">
+        {{ montanha(p.alcance, p.chave ~ "-alcance", "Visualizações", "total do canal, mês a mês") }}
+      </div>
+    {% else %}
+      <div class="metricas-grade tres">
+        {{ montanha(p.leads, p.chave ~ "-leads", "Leads", "por mês") }}
+        {{ montanha(p.investimento, p.chave ~ "-investimento", "Investimento", "por mês") }}
+        {{ montanha(p.custo, p.chave ~ "-custo", "Custo por lead", "investimento ÷ leads") }}
+      </div>
+      <div class="metricas-grade dois">
+        {{ montanha(p.alcance, p.chave ~ "-alcance", "Alcance", "pessoas alcançadas por mês") }}
+      </div>
+    {% endif %}
+  {% elif p.situacao == "configurada" %}
+    <div class="metricas-cartao vazio">{{ p.nome }} está ligado, mas ainda não mandou números. Eles chegam sozinhos enquanto alguém acompanha esta tela.</div>
+  {% elif p.situacao == "parcial" %}
+    <div class="metricas-cartao vazio">{{ p.nome }} está com a ligação incompleta: falta alguma chave. Veja o que falta em <a href="{{ url('conexoes') }}">Conexões</a>.</div>
+  {% else %}
+    <div class="metricas-cartao vazio">{{ p.nome }} ainda não está ligado. Quando as chaves forem preenchidas em <a href="{{ url('conexoes') }}">Conexões</a>, os gráficos aparecem aqui sozinhos.</div>
+  {% endif %}
+</section>
+{% endfor %}

@@ -1,4 +1,4 @@
-<div class="sectionhead"><p>{{ subtitulo }}</p><div class="spacer"></div>{% if pode_editar %}<a class="btn primary" href="{{ url('criar_cadastro', modelo) }}">+ {{ rotulo_novo or "Novo" }}</a>{% endif %}</div>
+<div class="sectionhead centro"><div class="spacer"></div>{% if pode_editar %}<a class="btn primary" href="{{ url('criar_cadastro', modelo) }}">+ {{ rotulo_novo or "Novo" }}</a>{% endif %}</div>
 <div class="registros">
 {% for o in objetos %}
 <article class="registro-card {% if pode_editar %}cartao-clicavel{% endif %}">

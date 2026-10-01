@@ -231,6 +231,7 @@
         if (b.assuntos.indexOf(dados.assunto) >= 0) agendar(b);
       });
       if (dados.assunto === "canais" && dados.avisos) mostrarAvisos(dados.avisos);
+      if (dados.novidade) mostrarNovidade(dados.novidade);
     });
 
     fonte.addEventListener("presenca", function (evento) {
@@ -258,6 +259,55 @@
   document.addEventListener("visibilitychange", function () {
     if (visivel()) conferirTodos();
   });
+
+  /* ------------------------------------------- "fulano mexeu em tal coisa" */
+
+  // O servidor manda a frase junto com o aviso de que algo mudou. Quem fez a
+  // mudanca nao e avisado do que acabou de fazer; e a mesma novidade chega uma
+  // vez por assunto acompanhado, entao so a primeira vira aviso na tela.
+  var meuId = (document.querySelector('meta[name="usuario-id"]') || {}).content || "";
+  var novidadesVistas = [];
+
+  function mostrarNovidade(novidade) {
+    if (!novidade.texto || String(novidade.por) === meuId) return;
+    if (novidadesVistas.indexOf(novidade.id) >= 0) return;
+    novidadesVistas.push(novidade.id);
+    if (novidadesVistas.length > 50) novidadesVistas.shift();
+    if (!visivel()) return; // aba escondida: ao voltar, a tela ja esta atualizada
+
+    var lugar = document.querySelector(".avisos-vivos");
+    if (!lugar) {
+      lugar = document.createElement("div");
+      lugar.className = "avisos-vivos";
+      lugar.setAttribute("aria-live", "polite");
+      document.body.appendChild(lugar);
+    }
+    while (lugar.children.length >= 3) lugar.removeChild(lugar.firstChild);
+
+    var aviso = document.createElement("div");
+    aviso.className = "aviso-vivo";
+    aviso.setAttribute("role", "status");
+    var texto = document.createElement("div");
+    // Texto que veio de outra pessoa: sempre textContent, nunca innerHTML.
+    texto.textContent = novidade.texto;
+    var quando = document.createElement("small");
+    quando.textContent = "agora mesmo";
+    texto.appendChild(quando);
+    var fechar = document.createElement("button");
+    fechar.type = "button";
+    fechar.setAttribute("aria-label", "Fechar aviso");
+    fechar.textContent = "×";
+    aviso.appendChild(texto);
+    aviso.appendChild(fechar);
+    lugar.appendChild(aviso);
+
+    function sair() {
+      aviso.classList.add("saindo");
+      window.setTimeout(function () { if (aviso.parentNode) aviso.parentNode.removeChild(aviso); }, 320);
+    }
+    fechar.addEventListener("click", sair);
+    window.setTimeout(sair, 6000);
+  }
 
   /* --------------------------------------------------- "Atualizar agora" */
 

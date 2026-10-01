@@ -6,6 +6,15 @@
   <a class="navtopo-marca" href="{{ url('visao_geral') }}" title="Central de Marketing — Zen Seguros">
     <img src="{{ estatico('img/zen-seguros.png') }}" alt="Zen Seguros" width="440" height="151">
   </a>
+  {#
+    No celular (com JavaScript), as abas e a conta viram um menu lateral, aberto
+    por este botão (static/js/paginas.js). Sem JavaScript o botão não aparece e
+    as abas continuam numa linha que rola de lado, como sempre.
+  #}
+  <button class="menu-botao" type="button" data-menu-abrir aria-controls="menu-principal" aria-expanded="false" aria-label="Abrir o menu">☰</button>
+  <div class="menu-fundo" data-menu-fundo></div>
+  <div class="navtopo-menu" id="menu-principal">
+  <div class="menu-topo"><b>Menu</b><button class="menu-fechar" type="button" data-menu-fechar aria-label="Fechar o menu">×</button></div>
   <nav class="navtopo-abas" aria-label="Seções do painel">
     <div class="aba-grupo" role="group" aria-label="Operação">
       <span class="aba-grupo-nome" aria-hidden="true">Operação</span>
@@ -24,7 +33,6 @@
     <div class="aba-grupo" role="group" aria-label="Audiência">
       <span class="aba-grupo-nome" aria-hidden="true">Audiência</span>
       <div class="aba-grupo-itens">
-        <a class="aba" href="{{ url('canais') }}" {% if aba == 'canais' %}aria-current="page"{% endif %}>Canais</a>
         <a class="aba" href="{{ url('metricas') }}" {% if aba == 'metricas' %}aria-current="page"{% endif %}>Métricas</a>
         <a class="aba" href="{{ url('influenciadores') }}" {% if aba == 'influenciadores' %}aria-current="page"{% endif %}>Influenciadores</a>
         <a class="aba" href="{{ url('perfis') }}" {% if aba == 'perfis' %}aria-current="page"{% endif %}>Diretores</a>
@@ -48,5 +56,6 @@
       <input type="hidden" name="_csrf" value="{{ csrf }}">
       <button class="aba" type="submit" title="Sair de {{ usuario.username }}">Sair</button>
     </form>
+  </div>
   </div>
 </header>

@@ -27,12 +27,18 @@ export async function iniciar({
   if (aplicadas.length) registrar.log(`[banco] migracoes aplicadas: ${aplicadas.join(", ")}`);
 
   const hub = new Hub();
+  // Numero novo das integracoes: quem acompanha os Canais e as Metricas e avisado
+  // pelo assunto "canais"; a Visao geral mostra o resumo deles e tambem se atualiza.
+  const avisar = (assunto, dados) => {
+    hub.publicar(assunto, dados);
+    if (assunto === "canais") hub.publicar("visao");
+  };
   const coleta = criarServicoDeColeta({
-    banco, env, fuso: config.fuso, registrar, publicar: (assunto, dados) => hub.publicar(assunto, dados),
+    banco, env, fuso: config.fuso, registrar, publicar: avisar,
   });
   // O funil do RD Station CRM: so contagens, buscadas enquanto alguem olha os Canais.
   const funil = criarFunilDoCrm({
-    env, hoje: () => hojeNoFuso(config.fuso), registrar, publicar: (assunto) => hub.publicar(assunto),
+    env, hoje: () => hojeNoFuso(config.fuso), registrar, publicar: (assunto) => avisar(assunto),
   });
   const agendador = agendar ? iniciarAgendador({ servico: coleta, hub, fuso: config.fuso, registrar }) : null;
 

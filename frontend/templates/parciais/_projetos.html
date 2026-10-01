@@ -1,4 +1,4 @@
-<div class="sectionhead"><p>Objetivos, responsáveis e próximos prazos em um só lugar.</p><div class="spacer"></div>{% if pode_editar %}<a class="btn primary" href="{{ url('criar_cadastro', 'projeto') }}">+ Projeto</a>{% endif %}</div>
+<div class="sectionhead centro"><p>Objetivos, responsáveis e próximos prazos em um só lugar.</p><div class="spacer"></div>{% if pode_editar %}<a class="btn primary" href="{{ url('criar_cadastro', 'projeto') }}">+ Projeto</a>{% endif %}</div>
 <div class="projects">
 {% for p in projetos %}
 <article class="proj {% if pode_editar %}cartao-clicavel{% endif %}">
@@ -10,7 +10,7 @@
 </article>
 {% else %}<div class="empty">Nenhum projeto cadastrado ainda.</div>{% endfor %}
 </div>
-<div class="sectionhead"><h2>Arquivos e pastas</h2><div class="spacer"></div>{% if pode_editar %}<a class="btn" href="{{ url('criar_cadastro', 'arquivo') }}">+ Arquivo</a>{% endif %}</div>
+<div class="sectionhead centro"><h2>Arquivos e pastas</h2><div class="spacer"></div>{% if pode_editar %}<a class="btn" href="{{ url('criar_cadastro', 'arquivo') }}">+ Arquivo</a>{% endif %}</div>
 <div class="registros">
 {% for a in arquivos %}
 <article class="registro-card {% if pode_editar %}cartao-clicavel{% endif %}">

@@ -12,7 +12,9 @@ import {
   CANAIS, ETAPAS, PRIORIDADES, STATUS_INFLUENCIADOR, STATUS_PROJETO, TIPOS_AGENDA,
   TIPOS_ARQUIVO, rotuloDe,
 } from "./modelos.js";
-import { diferencaDias, inicioDaSemana, minutosDesde, somarDias } from "./tempo.js";
+import {
+  bancoParaDate, diferencaDias, hojeNoFuso, inicioDaSemana, instanteParaBanco, minutosDesde, somarDias,
+} from "./tempo.js";
 
 const PRIORIDADE_ORDEM = "CASE d.prioridade WHEN 'alta' THEN 0 WHEN 'media' THEN 1 ELSE 2 END";
 const ID = /^\d{1,15}$/;
@@ -123,7 +125,32 @@ export async function visaoGeral(banco, hoje) {
       WHERE p.status = 'andamento' ORDER BY (p.prazo IS NULL), p.prazo, p.nome LIMIT 5`,
   );
 
-  return { ...(await numerosDaVisao(banco, hoje)), atencao, funil, hoje_agenda, projetos };
+  // As ultimas que alguem mexeu: e o "o que esta acontecendo" do quadro.
+  const recentes = (
+    await banco.consultar(`${DEMANDA_COM_NOMES} ORDER BY d.atualizado_em DESC, d.id DESC LIMIT 6`)
+  ).map((l) => decorarDemanda(l, hoje));
+
+  return { ...(await numerosDaVisao(banco, hoje)), atencao, funil, hoje_agenda, projetos, recentes };
+}
+
+/**
+ * Quantas demandas foram criadas em cada uma das ultimas `semanas` semanas
+ * (domingo a sabado, no fuso da empresa; a atual incluida). Semana sem demanda
+ * entra com zero.
+ */
+export async function demandasPorSemana(banco, hoje, fuso, semanas = 8) {
+  const primeira = somarDias(inicioDaSemana(hoje), -7 * (semanas - 1));
+  const lista = Array.from({ length: semanas }, (_, i) => ({ inicio: somarDias(primeira, i * 7), n: 0 }));
+  // Um dia de folga no corte: criado_em e UTC, a semana e contada no fuso da empresa.
+  const corte = instanteParaBanco(new Date(`${somarDias(primeira, -1)}T00:00:00Z`));
+  const linhas = await banco.consultar("SELECT criado_em FROM core_demanda WHERE criado_em >= ?", [corte]);
+  for (const l of linhas) {
+    const quando = l.criado_em instanceof Date ? l.criado_em : bancoParaDate(l.criado_em);
+    if (!quando) continue;
+    const semana = lista.find((s) => s.inicio === inicioDaSemana(hojeNoFuso(fuso, quando)));
+    if (semana) semana.n += 1;
+  }
+  return lista;
 }
 
 // --------------------------------------------------------------------- agenda
@@ -309,6 +336,7 @@ export async function cartoesDeCanal(banco, agora = new Date()) {
     const anterior = serie.length > 1 ? serie[serie.length - 2] : null;
     const variacao = anterior?.leads ? Math.round(((atual.leads - anterior.leads) / anterior.leads) * 100) : null;
     return {
+      chave: atual.canal,
       canal: rotuloDe(CANAIS, atual.canal),
       atual: { ...atual, custo_por_lead: atual.leads ? atual.investimento / atual.leads : null },
       variacao,
@@ -339,7 +367,7 @@ export async function metricasEGrafico(banco, canal) {
  * investimento e custo por lead de cada mes. Mes sem numero entra com zero —
  * a montanha nao pode pular o buraco e fingir continuidade.
  */
-export async function metricasPorMes(banco, hoje, meses = 12) {
+export async function metricasPorMes(banco, hoje, meses = 12, canal = null) {
   const [ano, mes] = hoje.split("-").map(Number);
   const lista = Array.from({ length: meses }, (_, i) => {
     const d = new Date(Date.UTC(ano, mes - 1 - (meses - 1 - i), 1));
@@ -347,8 +375,8 @@ export async function metricasPorMes(banco, hoje, meses = 12) {
   });
   const linhas = await banco.consultar(
     `SELECT periodo, SUM(leads) AS leads, SUM(investimento) AS investimento, SUM(alcance) AS alcance
-       FROM core_metrica WHERE periodo >= ? GROUP BY periodo`,
-    [lista[0]],
+       FROM core_metrica WHERE periodo >= ?${canal ? " AND canal = ?" : ""} GROUP BY periodo`,
+    canal ? [lista[0], canal] : [lista[0]],
   );
   const porMes = new Map(linhas.map((l) => [String(l.periodo).slice(0, 10), l]));
   return lista.map((periodo) => {

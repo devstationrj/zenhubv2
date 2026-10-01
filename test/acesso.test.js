@@ -34,7 +34,7 @@ describe("entrar e sair", () => {
     const n = app.navegador();
     const r = await n.get("/contas/entrar/");
     assert.equal(r.status, 200);
-    assert.match(r.texto, /se tornam realidade/);
+    assert.match(r.texto, /tudo em um só lugar/);
     assert.ok(n.csrf.length > 20);
     assert.equal(r.cabecalhos.get("x-powered-by"), null);
   });
@@ -165,7 +165,7 @@ describe("CSRF e origem", () => {
   test("o token tambem vale no cabecalho (chamadas de fundo)", async () => {
     const n = app.navegador();
     await n.entrar("editor");
-    await n.get("/canais/");
+    await n.get("/metricas/");
     const r = await n.pedir("/canais/atualizar/", {
       metodo: "POST", cabecalhos: { "x-csrf-token": n.csrf, "content-type": "application/x-www-form-urlencoded" }, corpo: "forcar=1",
     });
@@ -190,7 +190,7 @@ describe("cabecalhos e host", () => {
   test("a pagina nao usa script nem manipulador inline (a politica os bloquearia)", async () => {
     const n = app.navegador();
     await n.entrar("editor");
-    for (const caminho of ["/", "/demandas/", "/agenda/", "/canais/", "/projetos/", "/equipe/", "/demandas/nova/"]) {
+    for (const caminho of ["/", "/demandas/", "/agenda/", "/metricas/", "/projetos/", "/equipe/", "/demandas/nova/"]) {
       const { texto } = await n.get(caminho);
       assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/.test(texto), `script inline em ${caminho}`);
       assert.ok(!/\son[a-z]+\s*=/.test(texto), `manipulador inline em ${caminho}`);
@@ -241,7 +241,7 @@ describe("permissoes", () => {
   test("leitura: ve as telas, mas toda rota de edicao diz 403", async () => {
     const n = app.navegador();
     await n.entrar("leitor");
-    for (const caminho of ["/", "/agenda/", "/demandas/", "/projetos/", "/canais/", "/equipe/", "/conexoes/"]) {
+    for (const caminho of ["/", "/agenda/", "/demandas/", "/projetos/", "/metricas/", "/equipe/", "/conexoes/"]) {
       assert.equal((await n.get(caminho)).status, 200, caminho);
     }
     for (const [metodo, caminho] of rotasDeEdicao) {

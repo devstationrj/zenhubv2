@@ -4,6 +4,7 @@
 // pode fazer com a resposta (cabecalhos), quem e a pessoa (sessao), se o
 // pedido e mesmo dela (CSRF), e o que ela pode (permissoes).
 
+import { pedidoAtual } from "../dominio/autor.js";
 import { timingSafeEqual } from "node:crypto";
 
 import * as contas from "../dominio/contas.js";
@@ -122,7 +123,8 @@ export function carregarSessao({ config, banco }) {
         }
       }
     }
-    next();
+    // Daqui em diante, o dominio sabe quem esta pedindo (dominio/autor.js).
+    pedidoAtual.run({ usuario: req.usuario }, next);
   };
 }
 

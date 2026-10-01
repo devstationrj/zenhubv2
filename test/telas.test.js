@@ -59,7 +59,7 @@ after(() => app.encerrar());
 
 describe("as telas mostram os dados", () => {
   test("todas abrem, escapam o que vem do usuario e nao vazam 'undefined'", async () => {
-    const paginas = ["/", "/agenda/", "/demandas/", `/demandas/${base.demanda}/`, "/projetos/", "/canais/",
+    const paginas = ["/", "/agenda/", "/demandas/", `/demandas/${base.demanda}/`, "/projetos/", "/metricas/",
       "/influenciadores/", "/perfis/", "/equipe/", "/conexoes/"];
     for (const caminho of paginas) {
       const { status, texto } = await editor.get(caminho);
@@ -72,7 +72,7 @@ describe("as telas mostram os dados", () => {
 
   test("todo link de editar de todas as telas abre", async () => {
     let total = 0;
-    for (const caminho of ["/", "/agenda/", "/demandas/", "/projetos/", "/canais/", "/influenciadores/", "/perfis/", "/equipe/"]) {
+    for (const caminho of ["/", "/agenda/", "/demandas/", "/projetos/", "/metricas/", "/influenciadores/", "/perfis/", "/equipe/"]) {
       const { texto } = await editor.get(caminho);
       for (const [, href] of texto.matchAll(/href="([^"]*\/editar\/[^"]*)"/g)) {
         total++;
@@ -107,7 +107,7 @@ describe("as telas mostram os dados", () => {
   });
 
   test("canais: cartao com a origem e o custo por lead, valores em formato brasileiro", async () => {
-    const t = html((await editor.get("/canais/")).texto);
+    const t = html((await editor.get("/metricas/")).texto);
     assert.match(t, /Instagram/);
     assert.match(t, /lançado à mão/);
     assert.match(t, /R\$ 1\.235/); // investimento arredondado, com milhar
@@ -552,7 +552,7 @@ describe("cadastros genericos", () => {
     for (const q of ["?quem=%C2%B2", "?quem=99999999999999999999", "?quem=-1", "?quem=%00", "?canal=%00", "?q=%25%25%25", "?q=" + "a".repeat(5000)]) {
       assert.equal((await editor.get(`/demandas/${q}`)).status, 200, q);
     }
-    for (const c of ["/canais/?canal=%00", "/agenda/?semana=%00", "/?x=%00"]) {
+    for (const c of ["/metricas/?fonte=%00", "/agenda/?semana=%00", "/?x=%00"]) {
       assert.equal((await editor.get(c)).status, 200, c);
     }
   });

@@ -169,7 +169,7 @@ describe("quando buscar", () => {
   });
 });
 
-describe("na tela de Canais", () => {
+describe("na tela de Metricas", () => {
   let app;
   let leitor;
   before(async () => {
@@ -182,21 +182,24 @@ describe("na tela de Canais", () => {
 
   test("o bloco aparece, busca por tras e depois mostra as contagens — tambem para a Diretoria", async () => {
     simularCrm();
-    const primeira = (await leitor.get("/canais/")).texto;
+    const primeira = (await leitor.get("/metricas/")).texto;
     assert.match(primeira, /Funil de vendas/);
     await app.central.funil.esperar();
-    const t = (await leitor.get("/canais/?parcial=principal")).texto.replace(/\s+/g, " ");
-    assert.match(t, /Entraram no mês<\/div><div class="v">5</);
+    const t = (await leitor.get("/metricas/?parcial=principal")).texto.replace(/\s+/g, " ");
+    assert.match(t, /<span>Entraram no mês<\/span> <b>5<\/b>/);
+    assert.match(t, /Onde estão as negociações/);
     assert.match(t, /Facebook Ads/);
     assert.ok(!t.includes("Maria") && !t.includes(TOKEN), "nada pessoal nem o token na tela");
   });
 
-  test("sem token, o bloco nem aparece", async () => {
+  test("sem token, a secao so explica onde ligar", async () => {
     const outro = await subir({ env: {} });
     await outro.criarConta("x", "Marketing");
     const n = outro.navegador();
     await n.entrar("x");
-    assert.ok(!(await n.get("/canais/")).texto.includes("Funil de vendas"));
+    const t = (await n.get("/metricas/")).texto;
+    assert.match(t, /RD Station CRM ainda não está ligado/);
+    assert.ok(!t.includes("Entraram no mês"));
     await outro.encerrar();
   });
 });

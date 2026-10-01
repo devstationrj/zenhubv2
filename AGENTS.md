@@ -12,7 +12,7 @@ uma parte do painel:
 |---|---|
 | Trello (quadro de demandas) | `backend/integracoes/trello.js` busca os cards; ainda não viram `demanda` |
 | mLabs (agendamento de posts) | catálogo em `backend/integracoes/registro.js`; ainda sem código |
-| RD Station CRM (funil de vendas) | bloco "Funil de vendas" em Canais, `backend/integracoes/rd_crm.js`; **só contagens**, nenhum dado de cliente |
+| RD Station CRM (funil de vendas) | seção do RD Station CRM em Métricas (e o resumo na Visão geral), `backend/integracoes/rd_crm.js`; **só contagens**, nenhum dado de cliente |
 | Tráfego pago (Meta e Google Ads) | canal + `metrica`, busca em `backend/integracoes/fontes/` |
 | YouTube, Kwai, Podcast | canais + `metrica` |
 | Agenda semanal | `itemagenda` |
@@ -51,8 +51,8 @@ futuro, ainda não implementado.
 - **O Kwai não tem API** de criador. Esses números são lançados à mão.
   É por isso que `metrica` tem o campo `origem`. E um lançamento feito (ou corrigido)
   à mão vira `origem = manual` e **a coleta automática nunca o sobrescreve**.
-- **A busca nas APIs roda dentro do servidor**, sozinha: enquanto alguém acompanha os
-  Canais (a cada minuto ela confere, e só vai às plataformas se o número tem mais de
+- **A busca nas APIs roda dentro do servidor**, sozinha: enquanto alguém acompanha as
+  Métricas (a cada minuto ela confere, e só vai às plataformas se o número tem mais de
   5 minutos) e às 3h da manhã (fechamento do dia). Nunca antes de 30 segundos da
   busca anterior, nem pelo botão "Atualizar agora". Ninguém olhando = nenhuma chamada.
 
@@ -181,11 +181,42 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   azul-noite, com contorno azul nos painéis escuros.
 - **O céu de estrelas** (`frontend/static/js/estrelas.js`, canvas) só aparece no login, em
   intensidade forte. Respeita `prefers-reduced-motion` e pausa com a aba em segundo plano.
-- **O login é a frase, não o formulário.** "Aqui é onde as suas ideias / se tornam
-  realidade" vem grande e solta sobre o céu; a caixa de entrar fica abaixo, pequena. Sem
+- **O login é a frase, não o formulário.** "Da ideia ao resultado, / tudo em um só
+  lugar" vem grande e solta sobre o céu; a caixa de entrar fica abaixo, pequena. Sem
   planeta e sem linha de horizonte. A frase usa Big Shoulders Display 800, toda branca;
-  o login carrega duas famílias de fonte e esse é o teto.
-- **Sem framework de frontend.** Templates e CSS; JavaScript só onde paga o custo.
+  o login carrega duas famílias de fonte e esse é o teto. O fundo é o mesmo azul-noite
+  da área de trabalho, com as estrelas por cima, e o botão Entrar usa o azul dos botões do painel.
+- **Sem framework de frontend nas telas do painel.** Templates e CSS; JavaScript só onde
+  paga o custo. **A exceção é a caixa de entrar, que é React** (pedido do Guilherme em
+  01/10/2026): o fonte é `frontend/react/login.jsx` e `npm run build` gera
+  `frontend/static/js/login-react.js`, que **vai para o git** — o servidor não precisa de
+  React nem de esbuild (são `devDependencies`). O template continua mandando o formulário
+  pronto: sem JavaScript ele funciona igual, e o envio segue sendo um POST comum. Mexeu no
+  `.jsx`? Rode `npm run build`; um teste (`test/react.test.js`) acusa pacote velho. Levar
+  React a outra tela é reescrevê-la (tempo real, trava de edição): não é troca de biblioteca.
+- **Métricas tem um seletor de integrações** (Todas, RD Station CRM e cada plataforma de
+  `CANAL_DA_INTEGRACAO`). A escolha vai na URL (`?fonte=`), a tela traz sempre todas as
+  seções e o atributo `data-fonte-ativa` decide qual aparece; `static/js/metricas.js` só
+  anima a troca. Plataforma nova na coleta = uma regra a mais no bloco do seletor em
+  `area-trabalho.css`.
+- **A Visão geral junta tudo** (demandas, vendas do CRM, anúncios, agenda e projetos) com
+  o mesmo seletor (`?ver=`) e as mesmas peças das Métricas; os números integrados das duas
+  telas saem de `backend/web/visoes/numeros.js`. Abri-la pede o funil do CRM (só contagens),
+  mas **não** dispara a coleta das plataformas de anúncio: isso continua sendo só da tela de
+  Métricas. Número novo publicado em `canais` também avisa `visao` (`backend/iniciar.js`).
+- **Não existe mais a aba Canais** (01/10/2026): ela foi para dentro das Métricas — o botão
+  "Atualizar agora", o aviso de falha, o cartão do mês de cada canal e as etapas do funil.
+  `/canais/` redireciona para `/metricas/`. O **assunto** de tempo real continua se chamando
+  `canais`: é acompanhá-lo (ter as Métricas abertas) que faz o servidor buscar nas plataformas.
+- **No celular (até 900px) as abas viram um menu lateral**, aberto pelo ☰ (`static/js/paginas.js`,
+  bloco "MENU DO CELULAR" no `area-trabalho.css`). É o mesmo HTML das abas, só reposicionado;
+  sem JavaScript continua a linha de abas que rola de lado.
+- **Avisos de quem mexeu.** Toda gravação feita por alguém logado leva uma frase no aviso de
+  tempo real ("Ana moveu a demanda “X” para Aprovação"), montada em `dominio/servicos.js`; a
+  tela dos **outros** a mostra num cantinho por alguns segundos (`tempo-real.js`). Quem fez não
+  é avisado. O autor vem de `dominio/autor.js` (o pedido em andamento) — rota nenhuma precisa
+  passá-lo. Sem Bootstrap: foi comparado e descartado em 01/10/2026 (pesava dez vezes mais).
+- **Botão de adicionar fica no meio** da tela (`.sectionhead.centro`), não no canto.
 
 ## Cuidados
 

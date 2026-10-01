@@ -4,9 +4,25 @@
 // avisa quem esta olhando (canal de tempo real). E este o ponto que faz "mudou
 // para um, muda para todos" — nenhuma tela precisa lembrar de avisar.
 
-import { MODELOS } from "./modelos.js";
+import { randomUUID } from "node:crypto";
+
+import { autorAtual } from "./autor.js";
+import { ETAPAS, MODELOS } from "./modelos.js";
 import * as repositorio from "./repositorio.js";
 import { agoraParaBanco } from "./tempo.js";
+
+// Como cada modelo aparece na frase do aviso ("Ana criou a demanda ..."):
+// [com o nome do registro, sem o nome]. Modelo fora daqui nao gera frase.
+const NA_FRASE = {
+  demanda: ["a demanda", "uma demanda"],
+  itemagenda: ["o item da agenda", "um item da agenda"],
+  projeto: ["o projeto", "um projeto"],
+  arquivo: ["o arquivo", "um arquivo"],
+  influenciador: ["o influenciador", "um influenciador"],
+  perfil: ["o perfil", "um perfil de diretor"],
+  responsavel: ["a pessoa", "uma pessoa da equipe"],
+};
+const cortar = (texto, n = 60) => (texto.length > n ? `${texto.slice(0, n - 1)}…` : texto);
 
 // Onde moram as imagens de cada modelo que tem imagens. So estes dois:
 // o nome da tabela entra no SQL, entao nunca vem de fora.
@@ -16,19 +32,34 @@ const IMAGENS = {
 };
 
 export function criarServicos({ banco, hub }) {
-  function avisar(chave, id) {
+  /**
+   * Avisa quem acompanha os assuntos do modelo. Com `acao` (e havendo alguem
+   * logado fazendo o pedido), o aviso leva uma frase — "Ana moveu a demanda
+   * “X” para Aprovação" — que a tela dos OUTROS mostra num cantinho
+   * (static/js/tempo-real.js). `por` e o id de quem fez, para a propria
+   * pessoa nao ser avisada do que acabou de fazer.
+   */
+  function avisar(chave, id, acao = null) {
     const modelo = MODELOS[chave];
     const assuntos = [...modelo.assuntos];
     if (modelo.assuntoDoRegistro && id !== undefined && id !== null) assuntos.push(`${modelo.assuntoDoRegistro}:${id}`);
-    hub.publicarVarios(assuntos);
+
+    const autor = autorAtual();
+    const nomes = NA_FRASE[chave];
+    if (!acao || !autor || !nomes) return hub.publicarVarios(assuntos);
+    const nome = String(acao.nome ?? "").trim();
+    const oQue = nome ? `${nomes[0]} “${cortar(nome)}”` : nomes[1];
+    const texto = `${autor.nome || autor.username} ${acao.verbo} ${oQue}${acao.complemento ? ` ${acao.complemento}` : ""}`;
+    return hub.publicarVarios(assuntos, { novidade: { id: randomUUID(), por: autor.id, texto } });
   }
+  const nomeDe = (valores) => valores?.titulo ?? valores?.nome ?? "";
 
   return {
     /** Devolve { ok: true, id } ou { ok: false, unico: true } (duas pessoas criando o mesmo). */
     async criar(chave, valores) {
       try {
         const id = await repositorio.inserir(banco, chave, valores);
-        avisar(chave, id);
+        avisar(chave, id, { verbo: "criou", nome: nomeDe(valores) });
         return { ok: true, id };
       } catch (erro) {
         if (repositorio.ehViolacaoDeUnico(erro)) return { ok: false, unico: true };
@@ -40,7 +71,7 @@ export function criarServicos({ banco, hub }) {
     async atualizar(chave, id, valores, opcoes) {
       try {
         const r = await repositorio.atualizar(banco, chave, id, valores, opcoes);
-        if (r.ok) avisar(chave, id);
+        if (r.ok) avisar(chave, id, { verbo: "alterou", nome: nomeDe(valores) });
         return r;
       } catch (erro) {
         if (repositorio.ehViolacaoDeUnico(erro)) return { ok: false, unico: true };
@@ -50,7 +81,7 @@ export function criarServicos({ banco, hub }) {
 
     async excluir(chave, id) {
       const apagou = await repositorio.excluir(banco, chave, id);
-      if (apagou) avisar(chave, id);
+      if (apagou) avisar(chave, id, { verbo: "excluiu" });
       return apagou;
     },
 
@@ -124,7 +155,11 @@ export function criarServicos({ banco, hub }) {
         "UPDATE core_itemagenda SET data = ?, atualizado_em = ? WHERE id = ? AND data = ?",
         [para, agoraParaBanco(), id, de],
       );
-      if (r.alterados === 1) avisar("itemagenda", id);
+      if (r.alterados === 1) {
+        const item = await banco.um("SELECT titulo FROM core_itemagenda WHERE id = ?", [id]);
+        const [ano, mes, dia] = String(para).split("-");
+        avisar("itemagenda", id, { verbo: "passou", nome: item?.titulo, complemento: `para ${dia}/${mes}/${ano}` });
+      }
       return r.alterados === 1;
     },
 
@@ -137,7 +172,11 @@ export function criarServicos({ banco, hub }) {
         "UPDATE core_demanda SET etapa = ?, atualizado_em = ? WHERE id = ? AND etapa = ?",
         [para, agoraParaBanco(), id, de],
       );
-      if (r.alterados === 1) avisar("demanda", id);
+      if (r.alterados === 1) {
+        const demanda = await banco.um("SELECT titulo FROM core_demanda WHERE id = ?", [id]);
+        const etapa = ETAPAS.find(([valor]) => valor === para)?.[1] ?? para;
+        avisar("demanda", id, { verbo: "moveu", nome: demanda?.titulo, complemento: `para ${etapa}` });
+      }
       return r.alterados === 1;
     },
   };

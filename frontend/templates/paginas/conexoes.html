@@ -46,7 +46,7 @@
               <span class="pill ok">{{ i.colhido }} lançamento{{ i.colhido | pluralize }} coletado{{ i.colhido | pluralize }}</span>
             {% else %}
               <span class="pill warn">chave no lugar, mas nada coletado ainda</span>
-              <small class="ficha-alerta">abra <b>Canais e métricas</b> ou rode <code>npm run coletar</code></small>
+              <small class="ficha-alerta">abra <b>Métricas</b> ou rode <code>npm run coletar</code></small>
             {% endif %}
           </dd>
         {% else %}
@@ -93,7 +93,7 @@
       <p>
         Quando uma chave chegar, ela entra no <code>.env</code> e a integração acende
         sozinha nesta tela (reinicie o servidor para ele ler o arquivo de novo). A busca
-        roda sozinha enquanto alguém acompanha os Canais, e uma vez por dia, às 3h da
+        roda sozinha enquanto alguém acompanha as Métricas, e uma vez por dia, às 3h da
         manhã, para o fechamento existir mesmo que ninguém abra o painel.
       </p>
     </div>

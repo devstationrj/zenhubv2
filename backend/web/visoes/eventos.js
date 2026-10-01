@@ -26,7 +26,7 @@ export function registrarEventos(app, ctx) {
 
     ctx.hub.abrir({ req, res, usuario: req.usuario, sessao: req.sessao, assuntos, editando });
 
-    // Quem abre os Canais quer o numero de agora: a coleta so vai as APIs se o
+    // Quem abre as Metricas (assunto "canais") quer o numero de agora: a coleta so vai as APIs se o
     // que esta guardado ja tem mais de 5 minutos, e junta-se a uma que ja esteja
     // rodando. O numero novo chega pelo proprio canal, sem a tela esperar.
     if (assuntos.includes("canais")) {

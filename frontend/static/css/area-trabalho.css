@@ -261,7 +261,9 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important;user-s
 .area-trabalho .day>header .count,.area-trabalho .col>header .count{margin-left:auto;font-size:12.5px;color:#8c9bab;font-weight:500}
 .area-trabalho .day .stack,.area-trabalho .col .stack{gap:8px;padding:0 8px 8px}
 .area-trabalho .week{grid-template-columns:repeat(7,minmax(248px,1fr));align-items:start;gap:12px}
-.area-trabalho .board{align-items:start;gap:12px;grid-template-columns:repeat(5,minmax(262px,1fr))}
+.area-trabalho .board{align-items:start;gap:12px;grid-template-columns:repeat(5,minmax(248px,1fr))}
+/* a barra de rolagem dos quadros: fina e escura, não a cinza-clara do sistema */
+.area-trabalho :is(.week,.board){scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.28) transparent}
 .area-trabalho .day .add{
  border:0;background:transparent;color:#9fadbc;text-align:left;padding:8px 10px;border-radius:8px;
  font-size:13.5px;font-weight:500;margin-top:2px;text-decoration:none;
@@ -469,3 +471,223 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important;user-s
 .metricas-nota{margin:12px 0 0;font-size:12.5px;line-height:1.6;color:#52514e}
 .metricas-nota b{color:#0b0b0b;font-weight:600}
 @media(max-width:700px){.atendentes .barra-col{display:none}.metricas-numero.heroi b{font-size:40px}}
+
+/* =====================================================================
+   BOTÕES DE ADICIONAR NO MEIO — o cabeçalho da seção empilha e centraliza
+   (frase em cima, botão embaixo). O aviso de "nada cadastrado" ocupa a
+   largura toda, em vez de uma caixinha no canto.
+   ===================================================================== */
+.area-trabalho .sectionhead.centro{flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px}
+.area-trabalho .sectionhead.centro .spacer{display:none}
+.area-trabalho .sectionhead.centro .btn{padding:11px 26px;font-size:14px}
+.area-trabalho :is(.projects,.registros)>.empty{grid-column:1/-1;padding:28px 18px}
+
+/* =====================================================================
+   SELETOR DE INTEGRAÇÕES (Métricas) — uma lista de escolhas no meio da
+   tela. A "luz" azul desliza até o item escolhido (static/js/metricas.js
+   mede e move); sem JavaScript, o item escolhido fica aceso no lugar.
+   O ponto verde pulsa em integração ligada; cinza, parada, na desligada.
+   ===================================================================== */
+.seletor-fontes{
+ position:relative;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;
+ width:fit-content;max-width:100%;margin:0 auto;padding:8px;border-radius:24px;
+ border:1px solid rgba(143,195,255,.24);background:rgba(8,13,30,.74);
+ backdrop-filter:blur(10px);
+ box-shadow:0 14px 44px rgba(20,60,160,.30),inset 0 1px 0 rgba(255,255,255,.07);
+}
+.seletor-fonte{
+ position:relative;z-index:1;display:flex;align-items:center;gap:11px;
+ padding:11px 20px 11px 16px;border-radius:17px;text-decoration:none;
+ color:rgba(255,255,255,.74);
+ transition:color .2s ease,transform .28s cubic-bezier(.2,.8,.2,1),background-color .2s ease;
+ animation:seletor-chega .5s cubic-bezier(.2,.8,.2,1) both;
+}
+.seletor-fonte:nth-child(3){animation-delay:.06s}
+.seletor-fonte:nth-child(4){animation-delay:.12s}
+.seletor-fonte:nth-child(5){animation-delay:.18s}
+.seletor-fonte:nth-child(6){animation-delay:.24s}
+.seletor-fonte:nth-child(n+7){animation-delay:.30s}
+.seletor-texto{display:flex;flex-direction:column;line-height:1.25;text-align:left}
+.seletor-texto b{font-size:14.5px;font-weight:600;letter-spacing:.01em;white-space:nowrap}
+.seletor-texto small{font-size:11.5px;color:rgba(255,255,255,.52);transition:color .2s ease;white-space:nowrap}
+.seletor-fonte:hover{color:#fff;transform:translateY(-2px);background-color:rgba(143,195,255,.10)}
+.seletor-fonte:hover .seletor-texto small{color:rgba(255,255,255,.78)}
+.seletor-fonte:active{transform:translateY(0) scale(.97)}
+.seletor-fonte:focus-visible{outline:2px solid var(--estrela);outline-offset:2px}
+.seletor-fonte[aria-current="true"]{color:#fff;text-shadow:0 0 14px rgba(255,255,255,.45)}
+.seletor-fonte[aria-current="true"]:hover{background-color:transparent}
+.seletor-fonte[aria-current="true"] .seletor-texto small{color:rgba(255,255,255,.90)}
+.seletor-fonte.desligada:not([aria-current="true"]){color:rgba(255,255,255,.52)}
+
+.seletor-sinal{position:relative;flex:0 0 9px;width:9px;height:9px;border-radius:50%;background:#3ddc84;box-shadow:0 0 10px rgba(61,220,132,.8)}
+.seletor-sinal::after{content:"";position:absolute;inset:-1px;border-radius:50%;border:1px solid #3ddc84;animation:seletor-pulso 2.2s ease-out infinite}
+.seletor-fonte.desligada .seletor-sinal{background:#6b7486;box-shadow:none}
+.seletor-fonte.desligada .seletor-sinal::after{display:none}
+
+/* a luz: some sem JavaScript; com ele, desliza até o item escolhido */
+.seletor-luz{
+ display:none;position:absolute;left:0;top:0;z-index:0;border-radius:17px;pointer-events:none;
+ background:linear-gradient(115deg,#1b4bb8,#2f6fe0 45%,#4a86ea 70%,#2f6fe0);background-size:220% 100%;
+ box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),0 8px 28px rgba(47,111,224,.65),0 0 52px rgba(143,195,255,.38);
+ animation:seletor-brilho 5s ease-in-out infinite alternate;
+}
+.seletor-fontes.com-luz .seletor-luz{display:block}
+.seletor-fontes.viva .seletor-luz{transition:transform .5s cubic-bezier(.3,1.35,.5,1),width .5s cubic-bezier(.3,1.35,.5,1),height .5s cubic-bezier(.3,1.35,.5,1)}
+.seletor-fontes:not(.com-luz) .seletor-fonte[aria-current="true"]{
+ background:linear-gradient(115deg,#1b4bb8,#2f6fe0 60%,#4a86ea);
+ box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),0 8px 28px rgba(47,111,224,.65);
+}
+
+@keyframes seletor-chega{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes seletor-pulso{from{transform:scale(1);opacity:.9}to{transform:scale(2.8);opacity:0}}
+@keyframes seletor-brilho{from{background-position:0 0}to{background-position:100% 0}}
+
+/* só a seção da integração escolhida aparece */
+.metricas-palco[data-fonte-ativa="todas"] .metricas-secao:not([data-fonte~="todas"]),
+.metricas-palco[data-fonte-ativa="rd_crm"] .metricas-secao:not([data-fonte~="rd_crm"]),
+.metricas-palco[data-fonte-ativa="meta_ads"] .metricas-secao:not([data-fonte~="meta_ads"]),
+.metricas-palco[data-fonte-ativa="google_ads"] .metricas-secao:not([data-fonte~="google_ads"]),
+.metricas-palco[data-fonte-ativa="youtube"] .metricas-secao:not([data-fonte~="youtube"]){display:none}
+/* a entrada animada só na troca feita pela pessoa — não quando o tempo real atualiza os números */
+.metricas-palco.trocando .metricas-secao>*{animation:metricas-entra .5s cubic-bezier(.2,.8,.2,1) both}
+.metricas-palco.trocando .metricas-secao>:nth-child(2){animation-delay:.06s}
+.metricas-palco.trocando .metricas-secao>:nth-child(3){animation-delay:.12s}
+.metricas-palco.trocando .metricas-secao>:nth-child(4){animation-delay:.18s}
+.metricas-palco.trocando .metricas-secao>:nth-child(n+5){animation-delay:.24s}
+@keyframes metricas-entra{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:none}}
+
+@media(max-width:700px){
+ .seletor-fontes{flex-direction:column;flex-wrap:nowrap;width:100%;border-radius:20px}
+ .seletor-fonte{padding:12px 16px}
+}
+@media(prefers-reduced-motion:reduce){
+ .seletor-fonte,.seletor-luz,.seletor-sinal::after,.metricas-palco.trocando .metricas-secao>*{animation:none}
+ .seletor-fonte,.seletor-fontes.viva .seletor-luz{transition:none}
+}
+@media print{.seletor-fontes{display:none}}
+
+/* =====================================================================
+   VISÃO GERAL — as mesmas peças das Métricas (seções, cartões brancos de
+   gráfico, seletor), com os painéis escuros da área de trabalho.
+   ===================================================================== */
+.metricas-palco[data-fonte-ativa="tudo"] .metricas-secao:not([data-fonte~="tudo"]),
+.metricas-palco[data-fonte-ativa="demandas"] .metricas-secao:not([data-fonte~="demandas"]),
+.metricas-palco[data-fonte-ativa="vendas"] .metricas-secao:not([data-fonte~="vendas"]),
+.metricas-palco[data-fonte-ativa="anuncios"] .metricas-secao:not([data-fonte~="anuncios"]),
+.metricas-palco[data-fonte-ativa="agenda"] .metricas-secao:not([data-fonte~="agenda"]){display:none}
+/* o palco empilha as seções com respiro entre elas (vale para as Métricas também) */
+.metricas-palco{display:flex;flex-direction:column;gap:34px;min-width:0}
+.visao-grade{grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr))}
+.metricas-titulo .ver-mais{
+ margin-left:auto;font-size:12.5px;font-weight:500;color:var(--estrela);text-decoration:none;
+ padding:5px 12px;border-radius:999px;border:1px solid rgba(143,195,255,.28);
+ transition:background-color .2s ease,color .2s ease,transform .2s ease,box-shadow .2s ease;
+}
+.metricas-titulo .ver-mais:hover{background:rgba(143,195,255,.14);color:#fff;transform:translateX(2px);box-shadow:0 0 18px rgba(143,195,255,.25)}
+.metricas-titulo .frescor+.ver-mais{margin-left:0}
+/* ao abrir a tela, as seções chegam uma depois da outra (paginas.js tira a
+   classe em seguida, para o tempo real não repetir a entrada a cada número novo) */
+.metricas-palco.chegando .metricas-secao{animation:metricas-entra .6s cubic-bezier(.2,.8,.2,1) both}
+.metricas-palco.chegando .metricas-secao:nth-child(2){animation-delay:.10s}
+.metricas-palco.chegando .metricas-secao:nth-child(3){animation-delay:.20s}
+.metricas-palco.chegando .metricas-secao:nth-child(n+4){animation-delay:.30s}
+/* os cartões de número sobem de leve ao passar o mouse */
+.area-trabalho .metricas-palco :is(.kpi,.metricas-numero,.montanha){transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s ease}
+.area-trabalho .metricas-palco :is(.kpi,.metricas-numero,.montanha):hover{transform:translateY(-3px);box-shadow:0 12px 34px rgba(30,80,200,.32)}
+@media(prefers-reduced-motion:reduce){
+ .metricas-palco.chegando .metricas-secao{animation:none}
+ .area-trabalho .metricas-palco :is(.kpi,.metricas-numero,.montanha){transition:none}
+ .area-trabalho .metricas-palco :is(.kpi,.metricas-numero,.montanha):hover{transform:none}
+}
+
+/* =====================================================================
+   MENU DO CELULAR — até 900px, as abas e a conta viram uma gaveta lateral
+   aberta pelo ☰ (static/js/paginas.js põe .com-menu no <html>; sem
+   JavaScript vale a linha de abas que rola de lado). Na tela grande o
+   embrulho .navtopo-menu "não existe" (display:contents).
+   ===================================================================== */
+.navtopo-menu{display:contents}
+.menu-botao,.menu-fundo,.menu-topo{display:none}
+@media(max-width:900px){
+ /* sem o desfoque: ele prenderia a gaveta (que é fixa) dentro da barra */
+ .com-menu .area-trabalho .navtopo{backdrop-filter:none;background:#060819;flex-wrap:nowrap;min-height:60px}
+ .com-menu .menu-botao{
+  display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;margin-left:auto;
+  border-radius:12px;border:1px solid rgba(143,195,255,.28);background:rgba(143,195,255,.08);
+  color:#fff;font-size:20px;cursor:pointer;transition:background-color .2s ease,transform .15s ease;
+ }
+ .com-menu .menu-botao:hover{background:rgba(143,195,255,.18)}
+ .com-menu .menu-botao:active{transform:scale(.94)}
+ .com-menu .menu-botao:focus-visible{outline:2px solid var(--estrela);outline-offset:2px}
+ .com-menu .menu-fundo{
+  display:block;position:fixed;inset:0;z-index:40;background:rgba(2,4,14,.62);
+  opacity:0;pointer-events:none;transition:opacity .28s ease;
+ }
+ .com-menu .menu-fundo.aberto{opacity:1;pointer-events:auto}
+ .com-menu .navtopo-menu{
+  display:flex;flex-direction:column;gap:16px;position:fixed;top:0;bottom:0;left:0;z-index:41;
+  width:min(300px,86%);padding:16px 14px 22px;overflow-y:auto;
+  background:linear-gradient(180deg,#0b1230,#060819 60%);
+  border-right:1px solid rgba(143,195,255,.24);box-shadow:18px 0 50px rgba(10,30,120,.45);
+  transform:translateX(-104%);visibility:hidden;
+  transition:transform .34s cubic-bezier(.2,.8,.2,1),visibility 0s linear .34s;
+ }
+ .com-menu .navtopo-menu.aberto{transform:none;visibility:visible;transition:transform .34s cubic-bezier(.2,.8,.2,1)}
+ .com-menu .menu-topo{display:flex;align-items:center;justify-content:space-between}
+ .com-menu .menu-topo b{font-size:15px;font-weight:600;color:#fff}
+ .com-menu .menu-fechar{width:38px;height:38px;border-radius:10px;border:0;background:transparent;color:#a0acc0;font-size:22px;cursor:pointer}
+ .com-menu .menu-fechar:hover{background:rgba(255,255,255,.08);color:#fff}
+ .com-menu .area-trabalho .navtopo-abas{
+  order:0;flex:0 0 auto;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:14px;
+  overflow:visible;min-height:0;margin:0;padding:0;border:0;align-self:auto;
+ }
+ /* (o :has repete a regra da tela grande, que destaca o grupo da aba atual) */
+ .com-menu .navtopo-menu .aba-grupo,.com-menu .navtopo-menu .aba-grupo:has(.aba[aria-current="page"]){border:0;background:none;padding:0;gap:2px}
+ .com-menu .aba-grupo-nome{padding:0 12px 4px;font-size:10.5px;letter-spacing:.09em}
+ .com-menu .aba-grupo-itens{flex-direction:column;gap:2px}
+ .com-menu .area-trabalho .navtopo-menu .aba{
+  min-height:0;padding:11px 12px;border-radius:11px;font-size:15px;width:100%;justify-content:flex-start;text-shadow:none;
+ }
+ .com-menu .area-trabalho .navtopo-menu .aba:hover{background:rgba(143,195,255,.12)}
+ .com-menu .area-trabalho .navtopo-menu .aba[aria-current="page"]{background:#365fe5;box-shadow:0 6px 22px rgba(54,95,229,.5)}
+ .com-menu .area-trabalho .navtopo-menu .aba[aria-current="page"]::after{display:none}
+ .com-menu .navtopo-conta{
+  flex-direction:column;align-items:stretch;align-self:auto;min-height:0;gap:2px;
+  margin-top:auto;padding-top:14px;border-top:1px solid rgba(143,195,255,.16);
+ }
+ .com-menu .navtopo-conta form{display:block}
+ /* os grupos entram um depois do outro quando a gaveta abre */
+ .com-menu .navtopo-menu.aberto .aba-grupo{animation:menu-chega .4s cubic-bezier(.2,.8,.2,1) both}
+ .com-menu .navtopo-menu.aberto .aba-grupo:nth-child(2){animation-delay:.05s}
+ .com-menu .navtopo-menu.aberto .aba-grupo:nth-child(3){animation-delay:.10s}
+ .com-menu .navtopo-menu.aberto .aba-grupo:nth-child(n+4){animation-delay:.15s}
+}
+@keyframes menu-chega{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+
+/* =====================================================================
+   AVISOS DE TEMPO REAL — "Ana moveu a demanda “X” para Aprovação", num
+   cantinho, quando OUTRA pessoa mexe em algo desta tela. Some sozinho.
+   ===================================================================== */
+.avisos-vivos{
+ position:fixed;right:18px;bottom:18px;z-index:90;display:flex;flex-direction:column;gap:8px;
+ width:min(360px,calc(100vw - 24px));pointer-events:none;
+}
+.aviso-vivo{
+ display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:14px;pointer-events:auto;
+ background:#0b0e14;color:#fff;font-size:13.5px;line-height:1.4;overflow-wrap:anywhere;
+ border:1px solid rgba(143,195,255,.35);box-shadow:0 10px 34px rgba(20,60,160,.45);
+ animation:aviso-entra .35s cubic-bezier(.2,.8,.2,1) both;
+}
+.aviso-vivo::before{content:"";flex:0 0 9px;height:9px;margin-top:5px;border-radius:50%;background:#3ddc84;box-shadow:0 0 10px rgba(61,220,132,.8)}
+.aviso-vivo.saindo{animation:aviso-sai .3s ease forwards}
+.aviso-vivo small{display:block;color:#a0acc0;font-size:12px}
+.aviso-vivo button{margin-left:auto;border:0;background:transparent;color:#a0acc0;font-size:17px;line-height:1;cursor:pointer;padding:2px 4px}
+.aviso-vivo button:hover{color:#fff}
+@keyframes aviso-entra{from{opacity:0;transform:translateY(16px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes aviso-sai{to{opacity:0;transform:translateY(10px)}}
+@media(max-width:600px){.avisos-vivos{left:12px;right:12px;bottom:12px;width:auto}}
+@media(prefers-reduced-motion:reduce){
+ .com-menu .navtopo-menu,.com-menu .menu-fundo{transition:none}
+ .com-menu .navtopo-menu.aberto .aba-grupo,.aviso-vivo,.aviso-vivo.saindo{animation:none}
+}
+@media print{.avisos-vivos,.menu-botao{display:none}}

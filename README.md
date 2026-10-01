@@ -74,6 +74,7 @@ central-zen/
 | `npm run popular` | equipe, projetos, pastas e rotina da semana (pode repetir sem medo) |
 | `npm run coletar` | busca os números nas plataformas agora |
 | `node backend/cli.js trello` | confere a chave do Trello (mostra os cards) |
+| `npm run build` | refaz o JavaScript da tela de entrar (React) depois de mexer em `frontend/react/` |
 | `npm test` | roda todos os testes, sem internet |
 | `npm run test:pg` | roda os mesmos testes num PostgreSQL de verdade (endereço no `.env.teste`) |
 
@@ -87,7 +88,7 @@ central-zen/
   com esta tela aberta". Quando ela fecha a aba, o aviso some na hora.
 - Se duas pessoas editam o mesmo registro e uma salva primeiro, a segunda **não**
   sobrescreve: a tela mostra o que ela digitou e explica o que aconteceu.
-- Nos Canais, o número novo chega sozinho (veja abaixo).
+- Nas Métricas, o número novo chega sozinho (veja abaixo).
 
 ---
 
@@ -104,7 +105,7 @@ o que está ligado e o que falta.
 | YouTube | `YOUTUBE_API_KEY`, `YOUTUBE_CHANNEL_ID` | Google Cloud Console, com a YouTube Data API v3 habilitada |
 | Trello | `TRELLO_KEY`, `TRELLO_TOKEN`, `TRELLO_BOARD_ID` | https://trello.com/power-ups/admin |
 
-**Quando o painel busca nas plataformas:** sozinho, enquanto alguém acompanha os Canais, e
+**Quando o painel busca nas plataformas:** sozinho, enquanto alguém acompanha as Métricas, e
 uma vez por dia às 3h. Um número buscado há menos de 5 minutos não é buscado de novo, e
 nem o botão "Atualizar agora" busca duas vezes em 30 segundos (as plataformas cobram cota
 por chamada e só consolidam em horas). Ninguém olhando = nenhuma chamada.

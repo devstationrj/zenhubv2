@@ -22,7 +22,7 @@ export const INTEGRACOES = [
     nome: "Meta Ads",
     categoria: "Anúncios",
     traz: "Investimento, alcance e leads das campanhas do Facebook e Instagram.",
-    onde: "Canais e métricas, no canal Tráfego pago",
+    onde: "Métricas, na integração Meta Ads (canal Tráfego pago)",
     variaveis: variaveisDe("meta_ads"),
     como:
       "Business Manager > Configurações do negócio > Usuários do sistema. " +
@@ -36,7 +36,7 @@ export const INTEGRACOES = [
     nome: "YouTube",
     categoria: "Conteúdo",
     traz: "Inscritos, visualizações e número de vídeos do canal.",
-    onde: "Canais e métricas, no canal YouTube",
+    onde: "Métricas, na integração YouTube",
     variaveis: variaveisDe("youtube"),
     como:
       "Google Cloud Console > APIs e serviços > Credenciais > Criar chave de API, " +
@@ -76,7 +76,7 @@ export const INTEGRACOES = [
     nome: "RD Station",
     categoria: "Leads",
     traz: "Leads e o estágio de cada um no funil.",
-    onde: "Canais e métricas (contagem de leads) e, depois, a ponte com o CRM de vendas",
+    onde: "Métricas (contagem de leads) e, depois, a ponte com o CRM de vendas",
     variaveis: ["RD_CLIENT_ID", "RD_CLIENT_SECRET", "RD_REFRESH_TOKEN"],
     como:
       "appstore.rdstation.com > área do desenvolvedor: crie um aplicativo e faça " +
@@ -89,7 +89,7 @@ export const INTEGRACOES = [
     nome: "RD Station CRM",
     categoria: "Leads",
     traz: "Quantas negociações entraram no funil de vendas no mês, por origem, funil e etapa — só contagens, nenhum dado de cliente.",
-    onde: "Canais e métricas, no bloco Funil de vendas",
+    onde: "Métricas e Visão geral, no funil de vendas",
     variaveis: VARIAVEIS_RD_CRM,
     como:
       "crm.rdstation.com > clique no seu perfil > Token da instância. É um token " +
@@ -102,7 +102,7 @@ export const INTEGRACOES = [
     nome: "Google Ads",
     categoria: "Anúncios",
     traz: "Investimento, impressões (alcance) e leads (conversões) das campanhas.",
-    onde: "Canais e métricas, no canal Google Ads — separado do Meta Ads, para comparar",
+    onde: "Métricas, na integração Google Ads — separado do Meta Ads, para comparar",
     variaveis: variaveisDe("google_ads"),
     como:
       "O developer token sai do Google Ads > Ferramentas e configurações > Centro de " +
@@ -132,7 +132,7 @@ export function estado(integracao, env = process.env) {
   return ["desligada", faltando];
 }
 
-/** Alguma integracao que traz metrica esta ligada? (decide se a tela de Canais mostra "Atualizar agora") */
+/** Alguma integracao que traz metrica esta ligada? (decide se a tela de Metricas mostra "Atualizar agora") */
 export function temColetaAutomatica(env = process.env) {
   return INTEGRACOES.some((i) => FONTES.some((f) => f.chave === i.chave) && estado(i, env)[0] === "configurada");
 }

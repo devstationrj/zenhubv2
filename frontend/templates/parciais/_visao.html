@@ -1,81 +1,201 @@
-<div class="kpis">
-  <div class="kpi"><div class="k">Demandas abertas</div><div class="v">{{ total_abertas }}</div><div class="n">em backlog, produção, aprovação ou agendadas</div></div>
-  <div class="kpi"><div class="k">Aguardando aprovação</div><div class="v">{{ em_aprovacao }}</div><div class="n">travadas até alguém aprovar</div></div>
-  <div class="kpi {% if atrasadas %}alert{% endif %}"><div class="k">Prazos vencidos</div><div class="v">{{ atrasadas }}</div><div class="n">{% if atrasadas %}precisam de replanejamento{% else %}nenhum prazo estourado{% endif %}</div></div>
-  <div class="kpi"><div class="k">Publicações na semana</div><div class="v">{{ publicacoes_semana }}</div><div class="n">itens de agenda do tipo publicação</div></div>
-  <div class="kpi"><div class="k">Projetos ativos</div><div class="v">{{ projetos_ativos }}</div><div class="n">em andamento</div></div>
-</div>
+{% from "parciais/_montanha.html" import montanha %}
+{#
+  A visão geral: um resumo de cada frente, com os melhores gráficos de cada uma.
+  Cada seção diz em quais escolhas do seletor aparece (data-fonte); "tudo" mostra
+  todas as que têm o que mostrar.
+#}
 
-<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
-  <section class="panel">
-    <header><h2>Precisa de atenção</h2><span class="hint">prazo em até 3 dias ou vencido</span></header>
-    <div class="body">
-      {% for d in atencao %}
-        <div class="resumo-card cartao-clicavel" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-          <div style="flex:1;min-width:0">
-            <a class="rowmain abrir-cartao" href="{{ url('demanda_detalhe', d.id) }}">{{ d.titulo }}</a>
-            {% if pode_editar %}<a class="btn tiny ghost editar-cartao" href="{{ url('editar_demanda', d.id) }}?next=/">Editar ↗</a>{% endif %}
-            <div class="rowsub">{{ d.canal_rotulo or "—" }} · {{ d.responsavel or "sem responsável" }} · {{ d.etapa_rotulo }}</div>
-          </div>
-          <span class="pill {% if d.atrasada %}crit{% else %}warn{% endif %}"><span class="dot"></span>
-            {% if d.dias_ate_prazo < 0 %}atrasada{% elif d.dias_ate_prazo == 0 %}hoje{% else %}em {{ d.dias_ate_prazo }}d{% endif %}
-          </span>
-        </div>
-      {% else %}
-        <div class="empty">Nenhuma demanda com prazo curto. Semana tranquila.</div>
-      {% endfor %}
-    </div>
-  </section>
+{# ---------------------------------------------------------------- demandas #}
+<section class="metricas-secao" data-fonte="tudo demandas">
+  <header class="metricas-titulo">
+    <h2>Demandas <small>o quadro do time, agora</small></h2>
+    <a class="ver-mais" href="{{ url('demandas') }}">abrir o quadro →</a>
+  </header>
 
-  <section class="panel">
-    <header><h2>Funil de demandas</h2><span class="hint">por etapa</span></header>
-    <div class="body">
-      {% for linha in funil %}
-        <div style="margin-bottom:11px">
-          <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px">
-            <span>{{ linha.etapa }}</span><span style="color:var(--muted)">{{ linha.n }}</span>
-          </div>
-          <div class="bar"><i style="width:{{ linha.largura }}%"></i></div>
-        </div>
-      {% else %}
-        <div class="empty">Nenhuma demanda cadastrada ainda.</div>
-      {% endfor %}
-    </div>
-  </section>
-</div>
+  <div class="kpis">
+    <div class="kpi"><div class="k">Demandas abertas</div><div class="v">{{ total_abertas }}</div><div class="n">em backlog, produção, aprovação ou agendadas</div></div>
+    <div class="kpi"><div class="k">Aguardando aprovação</div><div class="v">{{ em_aprovacao }}</div><div class="n">travadas até alguém aprovar</div></div>
+    <div class="kpi {% if atrasadas %}alert{% endif %}"><div class="k">Prazos vencidos</div><div class="v">{{ atrasadas }}</div><div class="n">{% if atrasadas %}precisam de replanejamento{% else %}nenhum prazo estourado{% endif %}</div></div>
+    <div class="kpi"><div class="k">Publicações na semana</div><div class="v">{{ publicacoes_semana }}</div><div class="n">itens de agenda do tipo publicação</div></div>
+    <div class="kpi"><div class="k">Projetos ativos</div><div class="v">{{ projetos_ativos }}</div><div class="n">em andamento</div></div>
+  </div>
 
-<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
-  <section class="panel">
-    <header><h2>Agenda de hoje</h2></header>
-    <div class="body">
-      {% for item in hoje_agenda %}
-        <div class="resumo-card {% if pode_editar %}cartao-clicavel{% endif %}" style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap">
-          <span style="color:var(--muted);font-size:12px">{{ item.hora | hora("H:i") or "--:--" }}</span>
-          <div>
-            <div class="rowmain">{{ item.titulo }}</div>{% if pode_editar %}<a class="btn tiny ghost editar-cartao" href="{{ url('editar_item_agenda', item.id) }}?next=/">Editar ↗</a>{% endif %}
-            <div class="rowsub">{{ item.tipo_rotulo }} · {{ item.canal_rotulo or "—" }}</div>
+  <div class="grid visao-grade">
+    <section class="panel">
+      <header><h2>Precisa de atenção</h2><span class="hint">prazo em até 3 dias ou vencido</span></header>
+      <div class="body">
+        {% for d in atencao %}
+          <div class="resumo-card cartao-clicavel" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <div style="flex:1;min-width:0">
+              <a class="rowmain abrir-cartao" href="{{ url('demanda_detalhe', d.id) }}">{{ d.titulo }}</a>
+              {% if pode_editar %}<a class="btn tiny ghost editar-cartao" href="{{ url('editar_demanda', d.id) }}?next=/">Editar ↗</a>{% endif %}
+              <div class="rowsub">{{ d.canal_rotulo or "—" }} · {{ d.responsavel or "sem responsável" }} · {{ d.etapa_rotulo }}</div>
+            </div>
+            <span class="pill {% if d.atrasada %}crit{% else %}warn{% endif %}"><span class="dot"></span>
+              {% if d.dias_ate_prazo < 0 %}atrasada{% elif d.dias_ate_prazo == 0 %}hoje{% else %}em {{ d.dias_ate_prazo }}d{% endif %}
+            </span>
           </div>
-        </div>
-      {% else %}
-        <div class="empty">Nada agendado para hoje.</div>
-      {% endfor %}
-    </div>
-  </section>
+        {% else %}
+          <div class="empty">Nenhuma demanda com prazo curto. Semana tranquila.</div>
+        {% endfor %}
+      </div>
+    </section>
 
-  <section class="panel">
-    <header><h2>Projetos em andamento</h2></header>
-    <div class="body">
-      {% for p in projetos %}
-        <div class="resumo-card {% if pode_editar %}cartao-clicavel{% endif %}">
-          <div style="display:flex;justify-content:space-between;gap:10px;margin-bottom:5px">
-            <span class="rowmain">{{ p.nome }}</span>{% if pode_editar %}<a class="btn tiny ghost editar-cartao" href="{{ url('editar_cadastro', 'projeto', p.id) }}?next=/">Editar ↗</a>{% endif %}<span style="color:var(--muted);font-size:12px">{{ p.progresso }}%</span>
+    <section class="panel">
+      <header><h2>Funil de demandas</h2><span class="hint">por etapa</span></header>
+      <div class="body">
+        {% for linha in etapas %}
+          <div style="margin-bottom:11px">
+            <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px">
+              <span>{{ linha.etapa }}</span><span style="color:var(--muted)">{{ linha.n }}</span>
+            </div>
+            <div class="bar"><i style="width:{{ linha.largura }}%"></i></div>
           </div>
-          <div class="bar"><i style="width:{{ p.progresso }}%"></i></div>
-          <div class="rowsub">{{ p.responsavel or "—" }} · prazo {{ p.prazo | data("d/m") or "—" }}</div>
-        </div>
-      {% else %}
-        <div class="empty">Nenhum projeto em andamento.</div>
-      {% endfor %}
+        {% else %}
+          <div class="empty">Nenhuma demanda cadastrada ainda.</div>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+
+  <div class="grid visao-grade">
+    {{ montanha(criadas, "criadas", "Demandas criadas", "por semana, nas últimas 8 semanas", criadas_total) }}
+
+    <section class="panel">
+      <header><h2>Últimas movimentações</h2><span class="hint">as demandas em que alguém mexeu por último</span></header>
+      <div class="body">
+        {% for d in recentes %}
+          <div class="resumo-card cartao-clicavel" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <div style="flex:1;min-width:0">
+              <a class="rowmain abrir-cartao" href="{{ url('demanda_detalhe', d.id) }}">{{ d.titulo }}</a>
+              <div class="rowsub">{{ d.canal_rotulo or "—" }} · {{ d.responsavel or "sem responsável" }}</div>
+            </div>
+            <span class="pill">{{ d.etapa_rotulo }}</span>
+          </div>
+        {% else %}
+          <div class="empty">Nenhuma demanda cadastrada ainda.</div>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+</section>
+
+{# ------------------------------------------------------ vendas (RD CRM) #}
+{% if funil.ligado %}
+<section class="metricas-secao" data-fonte="tudo vendas">
+  <header class="metricas-titulo">
+    <h2>Vendas <small>RD Station CRM · {% if crm %}{{ crm.inicio | data("F") }}{% else %}este mês{% endif %}</small></h2>
+    {% if funil.resumo %}
+      <span class="frescor {% if funil.minutos > 120 %}velho{% endif %}">atualizado {% if funil.minutos < 2 %}agora mesmo{% else %}há {{ funil.minutos }} min{% endif %}</span>
+    {% endif %}
+    <a class="ver-mais" href="{{ url('metricas') }}?fonte=rd_crm">origens e atendentes →</a>
+  </header>
+  {% if funil.erro %}
+    <p class="aviso-coleta ruim">O RD Station CRM não respondeu ({{ funil.erro }}).{% if crm %} Estes são os últimos números que chegaram.{% endif %}</p>
+  {% endif %}
+  {% if crm %}
+    <div class="metricas-numeros">
+      <div class="metricas-numero heroi">
+        <span>Entraram no mês</span>
+        <b>{{ crm.total }}</b>
+        <small>negociações criadas desde o dia 1º</small>
+      </div>
+      <div class="metricas-numero">
+        <span>Vendas no mês</span>
+        <b>{{ crm.vendas.n }}</b>
+        <small>{{ crm.vendas_valor }} em negócios ganhos</small>
+      </div>
+      <div class="metricas-numero">
+        <span>Quem mais vendeu</span>
+        {% if crm.lider %}
+          <b class="nome">{{ crm.lider.nome }}</b>
+          <small>{{ crm.lider.vendas }} venda{% if crm.lider.vendas > 1 %}s{% endif %} · {{ crm.lider.valor_texto }}</small>
+        {% else %}
+          <b class="nome">—</b>
+          <small>nenhuma venda fechada neste mês ainda</small>
+        {% endif %}
+      </div>
     </div>
-  </section>
-</div>
+    <div class="metricas-grade dois">
+      {{ montanha(crm.entradas, "entradas", "Entradas por dia", "negociações criadas em cada dia do mês") }}
+      {{ montanha(crm.acumulado, "acumulado", "Acumulado no mês", "total de negociações até cada dia", crm.total) }}
+    </div>
+  {% elif not funil.erro %}
+    <div class="metricas-cartao vazio">Buscando os números do CRM… a tela se atualiza sozinha.</div>
+  {% endif %}
+</section>
+{% else %}
+<section class="metricas-secao" data-fonte="vendas">
+  <header class="metricas-titulo"><h2>Vendas <small>RD Station CRM</small></h2></header>
+  <div class="metricas-cartao vazio">
+    O RD Station CRM ainda não está ligado. Quando o token for preenchido em
+    <a href="{{ url('conexoes') }}">Conexões</a>, o funil de vendas aparece aqui sozinho.
+  </div>
+</section>
+{% endif %}
+
+{# ----------------------------------------------------------------- anúncios #}
+{% if canais.tem %}
+<section class="metricas-secao" data-fonte="tudo anuncios">
+  <header class="metricas-titulo">
+    <h2>Anúncios <small>últimos 12 meses, somando as plataformas</small></h2>
+    <a class="ver-mais" href="{{ url('metricas') }}">cada plataforma →</a>
+  </header>
+  <div class="metricas-grade tres">
+    {{ montanha(canais.leads, "leads", "Leads", "por mês") }}
+    {{ montanha(canais.investimento, "investimento", "Investimento", "por mês") }}
+    {{ montanha(canais.custo, "custo", "Custo por lead", "investimento ÷ leads") }}
+  </div>
+</section>
+{% else %}
+<section class="metricas-secao" data-fonte="anuncios">
+  <header class="metricas-titulo"><h2>Anúncios <small>Meta Ads e Google Ads</small></h2></header>
+  <div class="metricas-cartao vazio">
+    Nenhuma plataforma de anúncios mandou números ainda. Quando o Meta Ads ou o Google Ads
+    forem ligados em <a href="{{ url('conexoes') }}">Conexões</a>, os gráficos aparecem aqui sozinhos.
+  </div>
+</section>
+{% endif %}
+
+{# ------------------------------------------------------- agenda e projetos #}
+<section class="metricas-secao" data-fonte="tudo agenda">
+  <header class="metricas-titulo">
+    <h2>Agenda e projetos <small>o que vai ao ar hoje e o que está em andamento</small></h2>
+    <a class="ver-mais" href="{{ url('agenda') }}">abrir a agenda →</a>
+  </header>
+  <div class="grid visao-grade">
+    <section class="panel">
+      <header><h2>Agenda de hoje</h2></header>
+      <div class="body">
+        {% for item in hoje_agenda %}
+          <div class="resumo-card {% if pode_editar %}cartao-clicavel{% endif %}" style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap">
+            <span style="color:var(--muted);font-size:12px">{{ item.hora | hora("H:i") or "--:--" }}</span>
+            <div>
+              <div class="rowmain">{{ item.titulo }}</div>{% if pode_editar %}<a class="btn tiny ghost editar-cartao" href="{{ url('editar_item_agenda', item.id) }}?next=/">Editar ↗</a>{% endif %}
+              <div class="rowsub">{{ item.tipo_rotulo }} · {{ item.canal_rotulo or "—" }}</div>
+            </div>
+          </div>
+        {% else %}
+          <div class="empty">Nada agendado para hoje.</div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="panel">
+      <header><h2>Projetos em andamento</h2></header>
+      <div class="body">
+        {% for p in projetos %}
+          <div class="resumo-card {% if pode_editar %}cartao-clicavel{% endif %}">
+            <div style="display:flex;justify-content:space-between;gap:10px;margin-bottom:5px">
+              <span class="rowmain">{{ p.nome }}</span>{% if pode_editar %}<a class="btn tiny ghost editar-cartao" href="{{ url('editar_cadastro', 'projeto', p.id) }}?next=/">Editar ↗</a>{% endif %}<span style="color:var(--muted);font-size:12px">{{ p.progresso }}%</span>
+            </div>
+            <div class="bar"><i style="width:{{ p.progresso }}%"></i></div>
+            <div class="rowsub">{{ p.responsavel or "—" }} · prazo {{ p.prazo | data("d/m") or "—" }}</div>
+          </div>
+        {% else %}
+          <div class="empty">Nenhum projeto em andamento.</div>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+</section>

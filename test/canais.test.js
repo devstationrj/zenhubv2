@@ -1,4 +1,4 @@
-// A tela de Canais com integracao ligada, de ponta a ponta: o botao, a coleta
+// A tela de Metricas (que absorveu a de Canais) com integracao ligada, de ponta a ponta: o botao, a coleta
 // automatica ao abrir, os avisos e o segredo que nao pode vazar.
 // A API do Meta e simulada; nada sai pela rede.
 
@@ -53,12 +53,23 @@ const atualizar = (navegador, dados = "forcar=1") =>
   });
 const limpar = () => app.banco.executar("DELETE FROM core_metrica");
 
+describe("a tela de Canais foi para dentro das Metricas", () => {
+  test("o endereco antigo leva para Metricas, e a aba saiu do menu", async () => {
+    const r = await editor.get("/canais/");
+    assert.equal(r.status, 302);
+    assert.equal(r.local, "/metricas/");
+    const t = (await editor.get("/metricas/")).texto;
+    assert.ok(!t.includes('href="/canais/"'), "nenhum link para a tela antiga");
+    assert.match(t, /class="aba" href="\/metricas\/" aria-current="page"/);
+  });
+});
+
 describe("com a integracao ligada", () => {
   test("editor ve o botao; a Diretoria nao ve — e a rota tambem a barra", async () => {
-    assert.match((await editor.get("/canais/")).texto, /data-atualizar-canais="\/canais\/atualizar\/"/);
-    assert.ok(!(await leitor.get("/canais/")).texto.includes("data-atualizar-canais"));
+    assert.match((await editor.get("/metricas/")).texto, /data-atualizar-canais="\/canais\/atualizar\/"/);
+    assert.ok(!(await leitor.get("/metricas/")).texto.includes("data-atualizar-canais"));
     simularMeta(() => ({ corpo: NUMEROS }));
-    await leitor.get("/canais/");
+    await leitor.get("/metricas/");
     assert.equal((await atualizar(leitor)).status, 403);
     assert.equal(chamadasNaMeta.length, 0, "a Diretoria nao gasta cota das plataformas");
   });
@@ -66,7 +77,7 @@ describe("com a integracao ligada", () => {
   test("Atualizar agora busca, grava e a tela passa a mostrar o numero, com a origem e a hora", async () => {
     await limpar();
     simularMeta(() => ({ corpo: NUMEROS }));
-    await editor.get("/canais/");
+    await editor.get("/metricas/");
     const r = await atualizar(editor);
     assert.equal(r.status, 200);
     const j = JSON.parse(r.texto);
@@ -80,7 +91,7 @@ describe("com a integracao ligada", () => {
     const linha = await app.banco.um("SELECT * FROM core_metrica WHERE canal = 'trafego'");
     assert.deepEqual([linha.investimento, linha.alcance, linha.leads, linha.origem], [321.5, 9000, 27, "meta_ads"]);
 
-    const t = (await editor.get("/canais/")).texto.replace(/\s+/g, " ");
+    const t = (await editor.get("/metricas/")).texto.replace(/\s+/g, " ");
     assert.match(t, /Tráfego pago/);
     assert.match(t, /agora mesmo/);
     assert.match(t, /Custo por lead<\/dt><dd>R\$ 12</); // 321,5 / 27
@@ -107,7 +118,7 @@ describe("com a integracao ligada", () => {
     await limpar();
     // Este era o vazamento do painel antigo: o erro da biblioteca carregava a URL com o token.
     simularMeta(() => ({ status: 400, corpo: { error: { message: `Invalid OAuth access token ${TOKEN}` } } }));
-    await editor.get("/canais/");
+    await editor.get("/metricas/");
     const r = await atualizar(editor);
     const j = JSON.parse(r.texto);
 
@@ -117,7 +128,7 @@ describe("com a integracao ligada", () => {
     assert.equal(j.avisos[0].ruim, true);
     assert.match(j.avisos[0].texto, /Meta Ads não respondeu\. Os números desses canais são os últimos que tinha\./);
 
-    for (const [onde, texto] of [["JSON", r.texto], ["pagina", (await editor.get("/canais/")).texto]]) {
+    for (const [onde, texto] of [["JSON", r.texto], ["pagina", (await editor.get("/metricas/")).texto]]) {
       assert.ok(!texto.includes(TOKEN), `token vazou em ${onde}`);
       assert.ok(!texto.includes("graph.facebook.com"), `URL vazou em ${onde}`);
     }
@@ -125,7 +136,7 @@ describe("com a integracao ligada", () => {
   });
 
   test("quem abre a tela depois da falha tambem ve o aviso (nao so quem apertou o botao)", async () => {
-    const t = (await leitor.get("/canais/")).texto;
+    const t = (await leitor.get("/metricas/")).texto;
     assert.match(t, /class="aviso-coleta ruim" data-coleta-aviso\s*>\s*<p>Meta Ads não respondeu/);
   });
 
@@ -154,7 +165,7 @@ describe("tempo real nos Canais", () => {
     assert.equal((await app.banco.um("SELECT leads FROM core_metrica WHERE canal = 'trafego'")).leads, 27);
 
     // e o bloco atualizado que a tela pede agora ja traz o numero
-    const bloco = await leitor.get("/canais/?parcial=principal");
+    const bloco = await leitor.get("/metricas/?parcial=principal");
     assert.match(bloco.texto.replace(/\s+/g, " "), /Tráfego pago/);
     assert.ok(!bloco.texto.includes("<html"));
     await fluxo.fechar();
@@ -167,6 +178,20 @@ describe("tempo real nos Canais", () => {
     await new Promise((ok) => setTimeout(ok, 400));
     assert.equal(chamadasNaMeta.length, 1, "quatro telas, uma busca so");
     await Promise.all(telas.map((t) => t.fechar()));
+  });
+
+  test("a visao geral e avisada do numero novo — mas abri-la nao gasta cota das plataformas", async () => {
+    await limpar();
+    simularMeta(() => ({ corpo: NUMEROS }));
+    const fluxo = await abrirEventos(leitor.base, leitor.cookies, "assuntos=visao");
+    await leitor.get("/");
+    await new Promise((ok) => setTimeout(ok, 150));
+    assert.equal(chamadasNaMeta.length, 0, "so a tela de Canais dispara a busca");
+
+    await editor.get("/metricas/");
+    assert.equal(JSON.parse((await atualizar(editor)).texto).mudou, true);
+    assert.ok(await fluxo.esperar((ev) => ev.some((e) => e.evento === "mudou" && e.dados.assunto === "visao"), 3000));
+    await fluxo.fechar();
   });
 
   test("os avisos viajam junto com o evento, para a tela mostrar sem outra chamada", async () => {

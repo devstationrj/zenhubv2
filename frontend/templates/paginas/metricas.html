@@ -1,14 +1,52 @@
 {% extends "base.html" %}
 {% block conteudo %}
-<div class="sectionhead">
-  <p>Tudo aqui vem das plataformas integradas — nada é digitado. Passe o mouse (ou use as setas) sobre um gráfico para ver cada valor.</p>
+<div class="sectionhead centro">
+  <p>
+    Tudo aqui vem das plataformas integradas — nada é digitado. Os números são buscados
+    sozinhos enquanto alguém acompanha esta tela. Escolha uma integração para ver só os números dela.
+  </p>
+  {% if tem_automatica and pode_editar %}
+    {#
+      O botão existe para quem acabou de mexer na campanha e quer conferir.
+      Ele fura a validade de 5 minutos, mas não o piso de 30 segundos — a
+      API cobra cota por chamada e consolida em horas, então insistir mais
+      que isso devolveria o mesmo número.
+    #}
+    <button class="btn" type="button" data-atualizar-canais="{{ url('atualizar_canais') }}">Atualizar agora</button>
+  {% endif %}
 </div>
 
+{# Avisos da busca nas plataformas: o servidor manda pelo canal de tempo real. #}
+<div class="aviso-coleta {% for a in avisos %}{% if a.ruim %}ruim{% endif %}{% endfor %}" data-coleta-aviso {% if not (avisos | length) %}hidden{% endif %}>{% for a in avisos %}<p>{{ a.texto }}</p>{% endfor %}</div>
+
 {#
-  O funil do CRM avisa pelo assunto "canais" quando chegam números novos; o
-  bloco então se troca sozinho, com os mesmos gráficos atualizados.
+  O seletor de integrações. Cada item é um link de verdade (?fonte=...), então
+  funciona sem JavaScript; com ele (static/js/metricas.js) a troca é na hora,
+  animada, sem recarregar. A tela sempre traz todas as seções: o atributo
+  data-fonte-ativa do palco decide qual aparece (regras no area-trabalho.css).
 #}
-<div class="vivo-solto" data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="canais">
-  {% include "parciais/_metricas.html" %}
+<nav class="seletor-fontes" data-seletor-fontes aria-label="Escolher a integração">
+  <span class="seletor-luz" aria-hidden="true"></span>
+  {% for x in fontes %}
+    <a class="seletor-fonte {% if not x.ligada %}desligada{% endif %}" href="?fonte={{ x.chave }}" data-fonte="{{ x.chave }}"
+       {% if x.chave == fonte_ativa %}aria-current="true"{% endif %}>
+      <span class="seletor-sinal" aria-hidden="true"></span>
+      <span class="seletor-texto">
+        <b>{{ x.nome }}</b>
+        <small>{% if x.ligada %}{{ x.resumo }}{% else %}ainda não ligada{% endif %}</small>
+      </span>
+    </a>
+  {% endfor %}
+</nav>
+
+{#
+  O assunto "canais" é o das integrações: acompanhá-lo é o que faz o servidor
+  buscar nas plataformas, e é por ele que chega o aviso de número novo (da
+  coleta e do funil do CRM); o bloco então se troca sozinho.
+#}
+<div class="metricas-palco" data-metricas-palco data-fonte-ativa="{{ fonte_ativa }}">
+  <div class="vivo-solto" data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="canais">
+    {% include "parciais/_metricas.html" %}
+  </div>
 </div>
 {% endblock %}

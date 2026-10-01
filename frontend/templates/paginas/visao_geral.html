@@ -1,7 +1,28 @@
 {% extends "base.html" %}
 {% block conteudo %}
-{# A tela inteira acompanha o que muda: números, prazos, funil, agenda de hoje e projetos. #}
-<div class="vivo-solto" data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="visao demandas agenda projetos">
-  {% include "parciais/_visao.html" %}
+{#
+  O seletor é o mesmo das Métricas (static/js/metricas.js): cada item é um link
+  (?ver=...) e, com JavaScript, a troca é na hora e animada. A tela traz sempre
+  todas as seções; data-fonte-ativa decide quais aparecem.
+#}
+<nav class="seletor-fontes" data-seletor-fontes data-parametro="ver" aria-label="Escolher o que ver">
+  <span class="seletor-luz" aria-hidden="true"></span>
+  {% for x in secoes %}
+    <a class="seletor-fonte {% if not x.ligada %}desligada{% endif %}" href="?ver={{ x.chave }}" data-fonte="{{ x.chave }}"
+       {% if x.chave == secao_ativa %}aria-current="true"{% endif %}>
+      <span class="seletor-sinal" aria-hidden="true"></span>
+      <span class="seletor-texto">
+        <b>{{ x.nome }}</b>
+        <small>{% if x.ligada %}{{ x.resumo }}{% else %}ainda sem números{% endif %}</small>
+      </span>
+    </a>
+  {% endfor %}
+</nav>
+
+{# A tela inteira acompanha o que muda: números, prazos, etapas, vendas, agenda de hoje e projetos. #}
+<div class="metricas-palco chegando" data-metricas-palco data-chegada data-fonte-ativa="{{ secao_ativa }}">
+  <div class="vivo-solto" data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="visao demandas agenda projetos">
+    {% include "parciais/_visao.html" %}
+  </div>
 </div>
 {% endblock %}

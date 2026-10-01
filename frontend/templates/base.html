@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf }}">
+  {% if usuario %}<meta name="usuario-id" content="{{ usuario.id }}">{% endif %}
   <title>{{ titulo }} — Central de Marketing</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -49,7 +50,10 @@
 <script src="{{ estatico('js/cartoes.js') }}" defer></script>
 <script src="{{ estatico('js/paginas.js') }}" defer></script>
 {% if usuario %}<script src="{{ estatico('js/tempo-real.js') }}" defer></script>{% endif %}
-{% if aba == "metricas" %}<script src="{{ estatico('js/graficos.js') }}" defer></script>{% endif %}
+{% if aba == "metricas" or aba == "visao" %}
+<script src="{{ estatico('js/graficos.js') }}" defer></script>
+<script src="{{ estatico('js/metricas.js') }}" defer></script>
+{% endif %}
 {% if aba == "demandas" or aba == "agenda" %}
 <script src="{{ estatico('js/previa.js') }}" defer></script>
 <script src="{{ estatico('js/quadro.js') }}" defer></script>

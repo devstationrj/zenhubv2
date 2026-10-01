@@ -19,3 +19,53 @@ document.addEventListener("submit", (evento) => {
     evento.preventDefault();
   }
 });
+
+// [data-chegada]: a animacao de entrada vale so ao abrir a pagina. Tirar a classe
+// depois evita que ela se repita quando o tempo-real.js troca o bloco.
+document.querySelectorAll("[data-chegada]").forEach((el) => {
+  window.setTimeout(() => el.classList.remove("chegando"), 1400);
+});
+
+// Menu do celular: o ☰ abre as abas e a conta como uma gaveta lateral (o CSS so
+// vale ate 900px e com a classe .com-menu, que so existe se este arquivo rodou).
+(() => {
+  const botao = document.querySelector("[data-menu-abrir]");
+  const gaveta = botao && document.getElementById(botao.getAttribute("aria-controls"));
+  const fundo = document.querySelector("[data-menu-fundo]");
+  if (!botao || !gaveta || !fundo) return;
+  document.documentElement.classList.add("com-menu");
+
+  const aberto = () => gaveta.classList.contains("aberto");
+  const focaveis = () => [...gaveta.querySelectorAll("a, button")];
+  function abrir() {
+    gaveta.classList.add("aberto");
+    fundo.classList.add("aberto");
+    botao.setAttribute("aria-expanded", "true");
+    (gaveta.querySelector('[aria-current="page"]') ?? focaveis()[0])?.focus();
+  }
+  function fechar({ devolverFoco = true } = {}) {
+    gaveta.classList.remove("aberto");
+    fundo.classList.remove("aberto");
+    botao.setAttribute("aria-expanded", "false");
+    if (devolverFoco) botao.focus();
+  }
+
+  botao.addEventListener("click", () => (aberto() ? fechar() : abrir()));
+  fundo.addEventListener("click", () => fechar());
+  gaveta.querySelector("[data-menu-fechar]")?.addEventListener("click", () => fechar());
+  gaveta.addEventListener("keydown", (evento) => {
+    if (!aberto()) return;
+    if (evento.key === "Escape") return fechar();
+    if (evento.key !== "Tab") return;
+    // Tab nao sai da gaveta enquanto ela esta aberta.
+    const itens = focaveis();
+    const primeiro = itens[0];
+    const ultimo = itens[itens.length - 1];
+    if (evento.shiftKey && document.activeElement === primeiro) { evento.preventDefault(); ultimo.focus(); }
+    else if (!evento.shiftKey && document.activeElement === ultimo) { evento.preventDefault(); primeiro.focus(); }
+  });
+  // Girou o celular ou alargou a janela com a gaveta aberta: ela deixa de existir.
+  window.matchMedia("(min-width: 901px)").addEventListener("change", (m) => {
+    if (m.matches && aberto()) fechar({ devolverFoco: false });
+  });
+})();

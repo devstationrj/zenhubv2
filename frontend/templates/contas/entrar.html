@@ -24,11 +24,18 @@
     borrada que dá profundidade. Se mudar a frase, mude os dois.
   #}
   <h1 class="login-frase">
-    <span class="fraco">Aqui é onde as suas ideias</span>
-    <span class="brilho" data-eco="se tornam realidade">se tornam realidade</span>
+    <span class="fraco">Da ideia ao resultado,</span>
+    <span class="brilho" data-eco="tudo em um só lugar">tudo em um só lugar</span>
   </h1>
 
-  <div class="login-caixa">
+  {#
+    A caixa é assumida pelo React (frontend/react/login.jsx -> static/js/login-react.js),
+    que redesenha este mesmo formulário e acrescenta mostrar/ocultar a senha, o aviso
+    de Caps Lock e o "Entrando…". O que vem abaixo é o que aparece até ele carregar —
+    e o que continua valendo sem JavaScript. Mudou um, mude o outro.
+  #}
+  <div class="login-caixa" data-login-react data-acao="{{ url('entrar') }}" data-csrf="{{ csrf }}"
+       data-proximo="{{ proximo }}" data-erro="{{ erro or '' }}">
 
     <div class="login-marca">
       <b>Central de Marketing</b>
@@ -69,5 +76,6 @@
 </div>
 
 <script src="{{ estatico('js/estrelas.js') }}" defer></script>
+<script src="{{ estatico('js/login-react.js') }}" defer></script>
 </body>
 </html>
