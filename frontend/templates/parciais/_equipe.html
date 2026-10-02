@@ -1,4 +1,16 @@
-<div class="sectionhead centro"><p>Pessoas, áreas e distribuição do trabalho.</p><div class="spacer"></div>{% if pode_editar %}<a class="btn primary" href="{{ url('criar_cadastro', 'responsavel') }}">+ Pessoa</a>{% endif %}</div>
-<div class="registros">{% for p in ativas %}{% include "parciais/_pessoa_cartao.html" %}{% else %}<div class="empty">Nenhuma pessoa cadastrada.</div>{% endfor %}</div>
-{% if inativas | length %}<div class="sectionhead"><h2>Fora da equipe</h2><p>Histórico preservado nas demandas anteriores.</p></div><div class="registros">{% for p in inativas %}{% include "parciais/_pessoa_cartao.html" %}{% endfor %}</div>{% endif %}
+<div class="sectionhead centro"><p>Pessoas, áreas e distribuição do trabalho.</p></div>
+
+{# O topo, no meio, é de quem lidera. Enquanto ninguém foi marcado, o lugar fica guardado. #}
+<div class="equipe-lider">
+  {% for p in lideres %}{% include "parciais/_pessoa_cartao.html" %}{% else %}
+    <div class="pessoa-vaga">
+      <span class="pessoa-foto sem-foto" aria-hidden="true">?</span>
+      <b>Líder da equipe</b>
+      <small>{% if pode_editar %}Ainda não definido. Marque “líder da equipe” ao editar a pessoa e ela vem para cá.{% else %}Ainda não definido.{% endif %}</small>
+    </div>
+  {% endfor %}
+</div>
+
+<div class="registros equipe-pessoas">{% for p in ativas %}{% include "parciais/_pessoa_cartao.html" %}{% else %}{% if not lideres | length %}<div class="empty">Nenhuma pessoa cadastrada.</div>{% endif %}{% endfor %}</div>
+{% if inativas | length %}<div class="sectionhead"><h2>Fora da equipe</h2><p>Histórico preservado nas demandas anteriores.</p></div><div class="registros equipe-pessoas">{% for p in inativas %}{% include "parciais/_pessoa_cartao.html" %}{% endfor %}</div>{% endif %}
 <section class="panel"><header><h2>Equipe e acesso</h2></header><div class="body"><p class="cartao-descricao">Esta tela organiza quem executa o trabalho. As contas e permissões de acesso são gerenciadas {% if pode_administrar %}<a href="{{ url('administracao') }}">na Administração</a>{% else %}por quem administra o painel{% endif %}.</p></div></section>

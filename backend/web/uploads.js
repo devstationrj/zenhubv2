@@ -1,6 +1,7 @@
 // Leitura do corpo do pedido (formulario comum ou com arquivo) e guarda das artes.
 //
-// As imagens (da demanda e do item da agenda) sao o unico upload do painel. Regras:
+// As imagens (da demanda, do item da agenda e a foto da pessoa da equipe) sao o
+// unico upload do painel. Regras:
 //   - so imagem, conferida pelos primeiros bytes do arquivo (o nome e o tipo
 //     que o navegador manda nao provam nada);
 //   - SVG fica de fora de proposito: pode carregar script;
@@ -19,7 +20,8 @@ import express from "express";
 
 export const TAMANHO_MAXIMO_DA_ARTE = 8 * 1024 * 1024;
 export const IMAGENS_POR_ENVIO = 10;
-const CAMPO_DO_ARQUIVO = "imagem";
+// "imagem" e a arte da demanda e do item da agenda; "foto", a da pessoa da equipe.
+const CAMPOS_DE_ARQUIVO = ["imagem", "foto"];
 
 const ASSINATURAS = [
   { ext: "png", confere: (b) => b.length > 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) },
@@ -91,7 +93,7 @@ function lerMultipart(req, res, next) {
   });
 
   leitor.on("file", (nome, fluxo, info) => {
-    if (nome !== CAMPO_DO_ARQUIVO) return fluxo.resume(); // so a imagem e aceita
+    if (!CAMPOS_DE_ARQUIVO.includes(nome)) return fluxo.resume(); // so imagem e aceita
     const pedacos = [];
     let grande = false;
     fluxo.on("data", (p) => pedacos.push(p));

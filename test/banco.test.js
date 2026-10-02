@@ -25,7 +25,7 @@ async function nomesDasTabelasSqlite(banco) {
 describe("SQLite: banco novo", () => {
   test("a migracao cria o esquema e os tres grupos, e rodar de novo nao faz nada", async () => {
     const banco = new BancoSqlite(":memory:");
-    assert.deepEqual(await migrar(banco), ["0001_base", "0002_anexos", "0003_imagens_da_agenda", "0004_sem_21live_e_novelinhas"]);
+    assert.deepEqual(await migrar(banco), ["0001_base", "0002_anexos", "0003_imagens_da_agenda", "0004_sem_21live_e_novelinhas", "0005_foto_e_lider_da_equipe", "0006_biografia_da_equipe"]);
     assert.deepEqual(await migrar(banco), []);
 
     const tabelas = await nomesDasTabelasSqlite(banco);
@@ -69,7 +69,7 @@ describe("SQLite: a arte de antes vira anexo", () => {
     const comArte = await banco.inserir("core_demanda", { ...linha, titulo: "Com arte", imagem: "demandas/2026/09/a.png" });
     await banco.inserir("core_demanda", { ...linha, titulo: "Sem arte", imagem: "" });
 
-    assert.deepEqual(await migrar(banco), ["0002_anexos", "0003_imagens_da_agenda", "0004_sem_21live_e_novelinhas"]);
+    assert.deepEqual(await migrar(banco), ["0002_anexos", "0003_imagens_da_agenda", "0004_sem_21live_e_novelinhas", "0005_foto_e_lider_da_equipe", "0006_biografia_da_equipe"]);
     const anexos = await banco.consultar("SELECT demanda_id, arquivo FROM core_anexo");
     assert.deepEqual(anexos, [{ demanda_id: comArte, arquivo: "demandas/2026/09/a.png" }]);
     assert.equal((await banco.um("SELECT imagem FROM core_demanda WHERE id = ?", [comArte])).imagem, "demandas/2026/09/a.png");
@@ -189,7 +189,7 @@ describe("PostgreSQL (simulado por pg-mem)", () => {
     const banco = novoBanco();
     // Uma vez so: o pg-mem recusa CREATE TABLE IF NOT EXISTS quando a tabela ja
     // existe (o PostgreSQL de verdade aceita). A idempotencia fica coberta no SQLite.
-    assert.deepEqual(await migrar(banco), ["0001_base", "0002_anexos", "0003_imagens_da_agenda", "0004_sem_21live_e_novelinhas"]);
+    assert.deepEqual(await migrar(banco), ["0001_base", "0002_anexos", "0003_imagens_da_agenda", "0004_sem_21live_e_novelinhas", "0005_foto_e_lider_da_equipe", "0006_biografia_da_equipe"]);
     const grupos = (await banco.consultar("SELECT name FROM auth_group ORDER BY name")).map((g) => g.name);
     assert.deepEqual(grupos, [...GRUPOS].sort());
   });

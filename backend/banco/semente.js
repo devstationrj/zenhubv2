@@ -12,7 +12,7 @@ import { diaDaSemana, hojeNoFuso, somarDias } from "../dominio/tempo.js";
 // e isso vazava para a tela de cadastro — "Marketing" como responsavel nao diz
 // a ninguem quem vai fazer. A area fica em branco de proposito: quem sabe o
 // setor de cada um e o Guilherme, e ele preenche na tela de Equipe.
-const RESPONSAVEIS = ["Thais", "Erick", "Matheus Passos", "Guilherme", "Matsui"];
+const RESPONSAVEIS = ["Guilherme", "Erichris", "Matsui", "Thais"];
 
 // dia da semana (0 = segunda) -> compromisso fixo
 const ROTINA = [

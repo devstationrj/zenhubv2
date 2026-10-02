@@ -233,3 +233,21 @@ export function ddlAnexosDaAgenda(dialeto) {
     `CREATE INDEX IF NOT EXISTS idx_anexoagenda_usuario ON core_anexoagenda (usuario_id)`,
   ];
 }
+
+/**
+ * A foto da pessoa da equipe e a marca de lider (migracao 0005). A foto e uma
+ * so e mora na propria linha; o lider e quem aparece no topo da tela Equipe.
+ */
+export function ddlFotoDaEquipe(dialeto) {
+  const t = tipos(dialeto);
+  return [
+    `ALTER TABLE core_responsavel ADD COLUMN foto ${t.texto(100)} NOT NULL DEFAULT ''`,
+    `ALTER TABLE core_responsavel ADD COLUMN lider ${t.booleano} NOT NULL DEFAULT 0`,
+  ];
+}
+
+/** A biografia da pessoa da equipe (migracao 0006): um texto curto, mostrado no cartao. */
+export function ddlBiografiaDaEquipe(dialeto) {
+  const t = tipos(dialeto);
+  return [`ALTER TABLE core_responsavel ADD COLUMN bio ${t.longo} NOT NULL DEFAULT ''`];
+}

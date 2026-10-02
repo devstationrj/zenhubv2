@@ -14,21 +14,32 @@
 // internet, desligou o PC — a conexao cai e ela some NA HORA, sem esperar
 // tempo nenhum. Isso e o que a rotina de "bater ponto" tentava imitar.
 //
+// "Online" (a tela Equipe) tambem sai da conexao: a pessoa esta online enquanto
+// tem alguma tela do painel aberta. Trocar de pagina fecha uma conexao e abre
+// outra, entao ha uma carencia de alguns segundos antes de considerar que ela
+// saiu — sem isso o cartao dela piscaria a cada clique. Sair (logout) vale na
+// hora. Quem acompanha o assunto "online" e avisado quando alguem entra ou sai.
+//
 // Limite conhecido: o estado vive na memoria de UM processo. Para varios
 // processos, o proximo passo e propagar `publicar` entre eles (LISTEN/NOTIFY
 // do PostgreSQL); a interface deste modulo nao muda.
 
 const BATIMENTO_MS = 20_000;
 const MAX_CONEXOES_POR_PESSOA = 12;
+const CARENCIA_MS = 8_000;
+export const ASSUNTO_ONLINE = "online";
 
 let proximoId = 1;
 
 export class Hub {
   #conexoes = new Map();
   #batimento;
+  // id da conta -> o temporizador da saida pendente (null enquanto ha conexao aberta)
+  #online = new Map();
 
-  constructor({ batimentoMs = BATIMENTO_MS, maxPorPessoa = MAX_CONEXOES_POR_PESSOA } = {}) {
+  constructor({ batimentoMs = BATIMENTO_MS, maxPorPessoa = MAX_CONEXOES_POR_PESSOA, carenciaMs = CARENCIA_MS } = {}) {
     this.maxPorPessoa = maxPorPessoa;
+    this.carenciaMs = carenciaMs;
     // Um comentario SSE a cada tanto mantem proxies e balanceadores de conexao aberta.
     this.#batimento = setInterval(() => {
       for (const c of this.#conexoes.values()) this.#escrever(c, ": batimento\n\n");
@@ -88,13 +99,44 @@ export class Hub {
     };
     this.#conexoes.set(conexao.id, conexao);
     req.on("close", () => this.#remover(conexao));
+    this.#chegou(usuario.id);
 
     // Quem acabou de chegar tambem recebe a lista (esta em `editando` ja).
     if (editando) this.#avisarPresenca(editando);
     return conexao;
   }
 
-  #remover(conexao, { fechar = false } = {}) {
+  /** Esta conta tem alguma tela do painel aberta agora (ou acabou de trocar de pagina)? */
+  estaOnline(usuarioId) {
+    return this.#online.has(usuarioId);
+  }
+
+  #temConexao(usuarioId) {
+    for (const c of this.#conexoes.values()) if (c.usuario.id === usuarioId) return true;
+    return false;
+  }
+
+  #chegou(usuarioId) {
+    clearTimeout(this.#online.get(usuarioId) ?? undefined);
+    const novo = !this.#online.has(usuarioId);
+    this.#online.set(usuarioId, null);
+    if (novo) this.publicar(ASSUNTO_ONLINE);
+  }
+
+  /** Uma conexao da conta fechou. `jaSaiu`: foi logout ou bloqueio, nao espera a carencia. */
+  #talvezSaiu(usuarioId, { jaSaiu = false } = {}) {
+    if (!this.#online.has(usuarioId) || this.#temConexao(usuarioId)) return;
+    clearTimeout(this.#online.get(usuarioId) ?? undefined);
+    const sair = () => {
+      if (!this.#temConexao(usuarioId) && this.#online.delete(usuarioId)) this.publicar(ASSUNTO_ONLINE);
+    };
+    if (jaSaiu || this.carenciaMs <= 0) return sair();
+    const espera = setTimeout(sair, this.carenciaMs);
+    espera.unref();
+    this.#online.set(usuarioId, espera);
+  }
+
+  #remover(conexao, { fechar = false, jaSaiu = false } = {}) {
     if (!this.#conexoes.delete(conexao.id)) return;
     if (fechar) {
       try {
@@ -104,6 +146,7 @@ export class Hub {
       }
     }
     if (conexao.editando) this.#avisarPresenca(conexao.editando);
+    this.#talvezSaiu(conexao.usuario.id, { jaSaiu });
   }
 
   /** Um assunto mudou: avisa quem esta olhando. `dados` viaja junto (opcional). */
@@ -141,18 +184,20 @@ export class Hub {
   /** Derruba as conexoes de uma conta (logout, senha trocada, acesso desligado). */
   fecharDaConta(usuarioId, { exceto = null } = {}) {
     for (const c of [...this.#conexoes.values()]) {
-      if (c.usuario.id === usuarioId && c.sessaoHash !== exceto) this.#remover(c, { fechar: true });
+      if (c.usuario.id === usuarioId && c.sessaoHash !== exceto) this.#remover(c, { fechar: true, jaSaiu: true });
     }
   }
 
   fecharDaSessao(sessaoHash) {
     for (const c of [...this.#conexoes.values()]) {
-      if (c.sessaoHash === sessaoHash) this.#remover(c, { fechar: true });
+      if (c.sessaoHash === sessaoHash) this.#remover(c, { fechar: true, jaSaiu: true });
     }
   }
 
   encerrar() {
     clearInterval(this.#batimento);
     for (const c of [...this.#conexoes.values()]) this.#remover(c, { fechar: true });
+    for (const espera of this.#online.values()) clearTimeout(espera ?? undefined);
+    this.#online.clear();
   }
 }

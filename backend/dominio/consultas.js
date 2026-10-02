@@ -420,14 +420,22 @@ export async function equipe(banco) {
   // correlacionados (uma consulta por pessoa).
   const pessoas = (
     await banco.consultar(
-      `SELECT r.*, COALESCE(d.n, 0) AS n_demandas, COALESCE(i.n, 0) AS n_agenda
+      `SELECT r.*, COALESCE(d.n, 0) AS n_demandas, COALESCE(i.n, 0) AS n_agenda, u.is_active AS conta_ativa
          FROM core_responsavel r
+         LEFT JOIN auth_user u ON u.id = r.usuario_id
          LEFT JOIN (SELECT responsavel_id, COUNT(*) AS n FROM core_demanda GROUP BY responsavel_id) d ON d.responsavel_id = r.id
          LEFT JOIN (SELECT responsavel_id, COUNT(*) AS n FROM core_itemagenda GROUP BY responsavel_id) i ON i.responsavel_id = r.id
         ORDER BY r.nome`,
     )
-  ).map((p) => ({ ...p, ativo: Boolean(p.ativo) }));
-  return { ativas: pessoas.filter((p) => p.ativo), inativas: pessoas.filter((p) => !p.ativo) };
+  ).map((p) => ({
+    ...p, ativo: Boolean(p.ativo), lider: Boolean(p.lider), conta_ativa: Boolean(p.conta_ativa), iniciais: iniciais(p.nome),
+  }));
+  // Quem lidera fica sozinho no topo da tela; os demais, na fileira de baixo.
+  return {
+    lideres: pessoas.filter((p) => p.ativo && p.lider),
+    ativas: pessoas.filter((p) => p.ativo && !p.lider),
+    inativas: pessoas.filter((p) => !p.ativo),
+  };
 }
 
 // -------------------------------------------------------------- administracao

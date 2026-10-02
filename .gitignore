@@ -21,3 +21,6 @@ staticfiles/
 
 # Cache de build do Next.js (resto de outro projeto; nao faz parte da Central)
 .next/
+
+# Senhas iniciais das contas de desenvolvimento (ver claude/README-usuarios.md)
+claude/*.local.md

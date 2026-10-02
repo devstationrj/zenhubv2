@@ -24,11 +24,11 @@
 
   {% elif c.widget == "arquivo" %}
     {% if c.arquivoAtual %}
-      <small class="form-ajuda">Arte atual: <a href="/media/{{ c.arquivoAtual }}" target="_blank" rel="noopener">abrir</a></small>
+      <small class="form-ajuda">Imagem atual: <a href="/media/{{ c.arquivoAtual }}" target="_blank" rel="noopener">abrir</a></small>
     {% endif %}
     <input type="file" name="{{ c.nome }}" id="{{ c.id }}" accept="{{ c.aceita }}">
     {% if c.arquivoAtual %}
-      <small class="form-ajuda"><input type="checkbox" name="{{ c.nome }}-limpar" id="{{ c.id }}_limpar"> Remover a arte atual</small>
+      <small class="form-ajuda"><input type="checkbox" name="{{ c.nome }}-limpar" id="{{ c.id }}_limpar"> Remover a imagem atual</small>
     {% endif %}
 
   {% else %}

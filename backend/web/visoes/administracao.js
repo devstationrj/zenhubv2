@@ -103,7 +103,7 @@ export function registrarAdministracao(app, ctx) {
       dados: enviado ? req.body : null,
       usuario: req.usuario,
       instancia: {
-        nome: pessoa.nome, area: pessoa.area, ativo: Boolean(pessoa.ativo),
+        nome: pessoa.nome, area: pessoa.area, ativo: Boolean(pessoa.ativo), lider: Boolean(pessoa.lider),
         usuario: conta?.username ?? "", email: conta?.email ?? "", nivel: conta?.grupos[0] ?? "",
       },
     });

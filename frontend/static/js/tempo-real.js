@@ -250,7 +250,9 @@
     });
   }
 
-  if (assuntos.length || chaveEditando) conectar();
+  // Conecta mesmo sem bloco para acompanhar: e a conexao aberta que faz a
+  // pessoa constar como online na tela Equipe.
+  conectar();
 
   window.setInterval(function () {
     if (visivel()) conferirTodos();

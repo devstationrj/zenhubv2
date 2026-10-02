@@ -23,6 +23,8 @@ import { STATUS_INFLUENCIADOR, STATUS_PROJETO, TIPOS_ARQUIVO, rotuloDe } from ".
 //   aba        qual item do menu lateral fica aceso
 //   texto      como o registro se chama na tela
 //   descreve   resumo de uma linha na tela de exclusao
+//   imagemPropria   { campo, pasta }: o cadastro tem UMA imagem, guardada na propria
+//                   linha (a foto da pessoa). Troca-se e remove-se pelo formulario.
 export const CADASTROS = {
   responsavel: {
     definicao: "responsavel",
@@ -31,6 +33,7 @@ export const CADASTROS = {
     artigo: "a",
     volta: "equipe",
     aba: "equipe",
+    imagemPropria: { campo: "foto", pasta: "equipe" },
     texto: (o) => o.nome,
     descreve: (o) => o.area || "sem área",
   },

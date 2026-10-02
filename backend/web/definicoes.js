@@ -116,7 +116,11 @@ export const DEFINICOES = {
     campos: [
       { nome: "nome", placeholder: "Ex.: Thais" },
       { nome: "area", placeholder: "Ex.: Design, Audiovisual, Diretoria" },
+      { nome: "foto", ajuda: "Opcional. Aparece inteira no cartão da pessoa, em retrato — prefira uma foto em pé." },
+      { nome: "bio", linhas: 4, placeholder: "Ex.: Cuida das artes e dos vídeos curtos. Na Zen desde 2024.",
+        ajuda: "Opcional. Um parágrafo curto (até 400 caracteres), mostrado no cartão da pessoa." },
       { nome: "usuario", somenteQuem: podeAdministrar },
+      { nome: "lider", ajuda: "Quem lidera aparece sozinho no topo da tela Equipe, acima dos demais." },
       {
         nome: "ativo",
         ajuda: "Desmarque quando a pessoa sair: ela some das listas de escolha, mas continua nas demandas antigas.",
@@ -168,6 +172,8 @@ export function definicaoDePessoa(pessoa) {
         ? [{ nome: "senha", tipo: "senha", rotulo: "senha inicial", branco: true,
              ajuda: "Só quando a conta é criada. A pessoa deve trocar no primeiro acesso." }]
         : []),
+      { nome: "lider", tipo: "booleano", rotulo: "líder da equipe", padrao: false,
+        ajuda: "Quem lidera aparece sozinho no topo da tela Equipe, acima dos demais." },
       { nome: "nivel", tipo: "escolha", rotulo: "nível de acesso", opcoes: opcoesDeNivel, branco: true },
       { nome: "ativo", tipo: "booleano", rotulo: "ativo", padrao: true,
         ajuda: "Desmarque quando a pessoa sair: ela some das listas, mas continua nas demandas antigas." },

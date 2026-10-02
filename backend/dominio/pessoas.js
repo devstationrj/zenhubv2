@@ -40,7 +40,13 @@ export async function salvarPessoaComConta(banco, valores, pessoa = null) {
       contaId = null;
     }
 
-    const dados = { nome: valores.nome, area: valores.area, ativo: valores.ativo, usuario: contaId };
+    // `foto` fica de fora de proposito: o arquivo so vai para o disco no caminho
+    // do crud (imagemPropria), e duplicar aquilo aqui seria uma segunda gravacao
+    // de imagem para manter. A foto se poe no "Editar pessoa" da Equipe.
+    const dados = {
+      nome: valores.nome, area: valores.area, ativo: valores.ativo,
+      lider: valores.lider ?? false, usuario: contaId,
+    };
     let pessoaId = pessoa?.id;
     if (pessoa) await repositorio.atualizar(tx, "responsavel", pessoa.id, dados);
     else pessoaId = await repositorio.inserir(tx, "responsavel", dados);

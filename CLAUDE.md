@@ -115,6 +115,26 @@ que **não** vai para o git e precisa de backup próprio: não dá para recriar 
 código. Quem serve é o próprio servidor, só para quem está logado — não há link público
 para as artes. O cartão carrega a imagem original (não há miniatura gerada).
 
+**A tela Equipe tem foto e líder** (02/10/2026, migração `0005`). Cada pessoa tem uma foto só,
+guardada na própria linha (`core_responsavel.foto`, arquivo em `media/equipe/`): entra, troca e
+sai pelo formulário de pessoa (`imagemPropria` em `backend/web/cadastros.js`, tratada em
+`visoes/crud.js`), com as mesmas regras de upload das artes; trocar ou excluir apaga o arquivo
+antigo do disco. O cartão é um retângulo de canto vivo, sem sombra nem selo: o retrato inteiro
+em 3:4 e, embaixo, só o nome e a área (sem foto, entram as iniciais). É a exceção ao canto
+arredondado do resto do painel, a pedido do Guilherme. Quem tem `lider` marcado aparece sozinho
+no topo, no meio, num cartão maior e com os números; sem ninguém marcado, o lugar fica guardado
+com um contorno tracejado. Cada pessoa tem também uma **biografia** curta (migração `0006`,
+até 400 caracteres), editada no formulário e mostrada no cartão.
+
+**Quem está online** aparece no cartão da Equipe: ponto verde e "Online" para a conta que tem
+alguma tela do painel aberta; "Offline" (tem conta, não está) e "Sem acesso ao painel" (sem
+conta ou bloqueada) ficam com o cartão meio transparente. Sai da conexão de tempo real
+(`hub.estaOnline`), então **toda** tela logada abre a conexão, mesmo sem bloco para acompanhar.
+Fechar a aba só tira a pessoa depois de 8 segundos de carência (trocar de página fecha e abre
+conexão; sem a folga o cartão piscaria); "Sair" e bloqueio valem na hora. A tela acompanha o
+assunto `online`. Não há histórico nem "visto por último": é memória do processo, e é
+indicador de painel aberto, não de ponto.
+
 **Arrastar cartões** (`static/js/quadro.js`), na agenda (muda o dia) e nas demandas
 (muda a etapa). O cartão fica "pendurado" onde foi agarrado, inclina e balança; os
 outros deslizam, e o que muda por outra pessoa também desliza (o tempo-real avisa com
@@ -199,6 +219,9 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   seções e o atributo `data-fonte-ativa` decide qual aparece; `static/js/metricas.js` só
   anima a troca. Plataforma nova na coleta = uma regra a mais no bloco do seletor em
   `area-trabalho.css`.
+- **Quem aparece na tabela de atendentes do CRM** sai de duas listas opcionais no `.env`
+  (`RD_CRM_ATENDENTES_FORA` e `RD_CRM_ATENDENTES_SEMPRE`, nomes como estão no CRM). Quem
+  fica de fora some só da tabela e do "quem mais vendeu": os totais do funil não mudam.
 - **A Visão geral junta tudo** (demandas, vendas do CRM, anúncios, agenda e projetos) com
   o mesmo seletor (`?ver=`) e as mesmas peças das Métricas; os números integrados das duas
   telas saem de `backend/web/visoes/numeros.js`. Abri-la pede o funil do CRM (só contagens),

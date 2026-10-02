@@ -104,6 +104,9 @@ export const MODELOS = {
       nome: texto("nome", 80, { unico: true, mensagemUnico: "Já existe uma pessoa na equipe com este nome." }),
       area: texto("área", 60, { branco: true }),
       ativo: { tipo: "booleano", rotulo: "ativo", padrao: true },
+      foto: texto("foto", 100, { branco: true, imagem: true }),
+      lider: { tipo: "booleano", rotulo: "líder da equipe", padrao: false },
+      bio: longo("biografia", { max: 400 }),
       usuario: relacao("usuario", "conta de acesso", "usuario", {
         unico: true,
         mensagemUnico: "Esta conta já está ligada a outra pessoa da equipe.",

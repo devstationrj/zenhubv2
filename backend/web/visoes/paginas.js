@@ -2,6 +2,7 @@
 // genericas de cadastro dos sete modelos simples.
 
 import * as consultas from "../../dominio/consultas.js";
+import * as repositorio from "../../dominio/repositorio.js";
 import { primeiroDoMes } from "../../dominio/tempo.js";
 import { estado, INTEGRACOES, temColetaAutomatica } from "../../integracoes/registro.js";
 import { avisosDaColeta } from "../../integracoes/servico.js";
@@ -120,17 +121,29 @@ export function registrarPaginas(app, ctx) {
 
   // ---------------------------------------------------------------- equipe
 
-  app.get(ROTAS.equipe, exigirLogin, async (req, res) =>
-    paginaOuBloco(req, res, {
+  // Online = a conta da pessoa tem alguma tela do painel aberta agora (o Hub sabe).
+  // Quem nao tem conta, ou esta com ela bloqueada, nunca aparece online — e a tela
+  // diz isso com outra palavra, para "offline" nao parecer que a pessoa so saiu.
+  const comEstado = (pessoas) => pessoas.map((p) => ({
+    ...p,
+    estado: !p.usuario_id || !p.conta_ativa ? "sem-acesso" : ctx.hub.estaOnline(p.usuario_id) ? "online" : "offline",
+  }));
+
+  app.get(ROTAS.equipe, exigirLogin, async (req, res) => {
+    const { lideres, ativas, inativas } = await consultas.equipe(banco);
+    return paginaOuBloco(req, res, {
       pagina: "paginas/equipe.html",
       blocos: { principal: "parciais/_equipe.html" },
       dados: {
         aba: "equipe",
         titulo: "Equipe",
         subtitulo: "quem aparece na lista de responsável pelas demandas",
-        ...(await consultas.equipe(banco)),
+        lideres: comEstado(lideres),
+        ativas: comEstado(ativas),
+        inativas,
       },
-    }));
+    });
+  });
 
   // -------------------------------------------------------------- conexoes
 
@@ -165,6 +178,11 @@ export function registrarPaginas(app, ctx) {
     volta: cadastro.volta,
     presenca: tipo,
     extras: cadastro.extras,
+    imagemPropria: cadastro.imagemPropria,
+    // A foto sai do disco junto com a pessoa.
+    arquivos: cadastro.imagemPropria
+      ? async (id) => [(await repositorio.obter(banco, cadastro.modelo, id))?.[cadastro.imagemPropria.campo]].filter(Boolean)
+      : undefined,
     texto: cadastro.texto,
     descreve: cadastro.descreve,
     urlExcluir: (id) => url("excluir_cadastro", tipo, id),

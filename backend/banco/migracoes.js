@@ -5,7 +5,7 @@
 // nova no fim da lista; nunca edite uma que ja foi aplicada em algum lugar.
 
 import { agoraParaBanco } from "../dominio/tempo.js";
-import { ddlAnexos, ddlAnexosDaAgenda, ddlBase } from "./esquema.js";
+import { ddlAnexos, ddlAnexosDaAgenda, ddlBase, ddlBiografiaDaEquipe, ddlFotoDaEquipe } from "./esquema.js";
 
 // Os tres niveis de acesso. Sao dados do sistema, nao cadastro do dia a dia:
 // nascem com o banco, nunca a mao.
@@ -56,6 +56,20 @@ export const MIGRACOES = [
       await tx.executar("UPDATE core_influenciador SET rede = '' WHERE rede IN (?, ?)", fora);
       await tx.executar("UPDATE core_perfildiretor SET rede = '' WHERE rede IN (?, ?)", fora);
       await tx.executarDdl(["DROP TABLE IF EXISTS core_novelinha"]);
+    },
+  },
+  {
+    id: "0005_foto_e_lider_da_equipe",
+    descricao: "A pessoa da equipe ganha foto, e uma delas pode ser marcada como líder (aparece no topo da tela Equipe).",
+    async aplicar(tx) {
+      await tx.executarDdl(ddlFotoDaEquipe(tx.dialeto));
+    },
+  },
+  {
+    id: "0006_biografia_da_equipe",
+    descricao: "A pessoa da equipe ganha uma biografia curta, mostrada no cartão dela.",
+    async aplicar(tx) {
+      await tx.executarDdl(ddlBiografiaDaEquipe(tx.dialeto));
     },
   },
 ];

@@ -9,6 +9,8 @@
 //   comImagem     aceita a imagem de capa ao criar (demanda e agenda); as outras
 //                 imagens sao anexadas depois, fora do formulario
 //   pastaImagem   onde a imagem vai, dentro de media/ (padrao "demandas")
+//   imagemPropria { campo, pasta }: UMA imagem guardada na propria linha (a foto da
+//                 pessoa). Entra ao criar, e ao editar pode ser trocada ou removida
 //   arquivos(id)  imagens do registro no disco, para apagar junto na exclusao
 //   extras        valores fixos gravados junto (ex.: a metrica lancada aqui e sempre "manual")
 //   automaticos(req)  valores que dependem de quem salva (o responsavel da demanda e da agenda)
@@ -39,13 +41,14 @@ function titulo(ficha, prefixo) {
   return prefixo === "novo" ? `${artigo} ${ficha.singular}` : `Editar ${ficha.singular}`;
 }
 
-/** Confere a imagem de capa (se veio). Devolve o que gravar depois, ou null. */
+/** Confere a imagem (a capa, ou a imagem propria do cadastro), se veio. Devolve o que gravar depois, ou null. */
 function planoDaImagem(ficha, form, req) {
-  if (!ficha.comImagem) return null;
-  if (req.arquivoRecusado) form.erros.imagem = [req.arquivoRecusado];
+  if (!ficha.comImagem && !ficha.imagemPropria) return null;
+  const campo = ficha.imagemPropria?.campo ?? "imagem";
+  if (req.arquivoRecusado) form.erros[campo] = [req.arquivoRecusado];
   else if (req.arquivo) {
     const c = conferirImagem(req.arquivo.buffer);
-    if (c.erro) form.erros.imagem = [c.erro];
+    if (c.erro) form.erros[campo] = [c.erro];
     else return { ext: c.ext, buffer: req.arquivo.buffer, nome: nomeParaMostrar(req.arquivo.nome) };
   }
   return null;
@@ -68,9 +71,14 @@ export function fluxoDeCriacao(ctx, ficha) {
       const plano = planoDaImagem(ficha, form, req);
       if (!form.temErros) {
         let caminho = "";
-        if (plano) caminho = await guardarImagem(config.pastaMidia, plano.buffer, plano.ext, new Date(), ficha.pastaImagem);
+        const pasta = ficha.imagemPropria?.pasta ?? ficha.pastaImagem;
+        if (plano) caminho = await guardarImagem(config.pastaMidia, plano.buffer, plano.ext, new Date(), pasta);
         const valores = {
-          ...form.valores, ...(ficha.comImagem ? { imagem: "" } : {}), ...ficha.extras, ...(await ficha.automaticos?.(req)),
+          ...form.valores,
+          ...(ficha.comImagem ? { imagem: "" } : {}),
+          ...(ficha.imagemPropria ? { [ficha.imagemPropria.campo]: caminho } : {}),
+          ...ficha.extras,
+          ...(await ficha.automaticos?.(req)),
         };
 
         const r = await servicos.criar(ficha.chave, valores);
@@ -110,12 +118,27 @@ export function fluxoDeEdicao(ctx, ficha) {
     await form.carregar();
 
     let conflitou = false;
-    if (enviado && (await form.validar())) {
+    const plano = enviado && (await form.validar()) ? planoDaImagem(ficha, form, req) : null;
+    if (enviado && !form.temErros) {
       const valores = { ...form.valores, ...ficha.extras, ...(await ficha.automaticos?.(req)) };
+
+      // A imagem propria (a foto da pessoa): chegou uma nova, ou pediram para tirar.
+      // Sem uma coisa nem outra, o campo nem entra na gravacao e a atual fica.
+      const campoDaImagem = ficha.imagemPropria?.campo;
+      const anterior = campoDaImagem ? instancia[campoDaImagem] : "";
+      let nova = "";
+      if (plano) {
+        nova = await guardarImagem(config.pastaMidia, plano.buffer, plano.ext, new Date(), ficha.imagemPropria.pasta);
+        valores[campoDaImagem] = nova;
+      } else if (campoDaImagem && req.body[`${campoDaImagem}-limpar`]) {
+        valores[campoDaImagem] = "";
+      }
 
       // A versao vem escondida no formulario. Sem ela (tela antiga, robo) nao ha trava.
       const versao = req.body.versao || null;
       const r = await servicos.atualizar(ficha.chave, id, valores, { versao });
+      // Nada fica sobrando no disco: a que saiu, se gravou; a que chegou, se nao gravou.
+      if (campoDaImagem && campoDaImagem in valores) await apagarImagem(config.pastaMidia, r.ok ? anterior : nova);
 
       if (r.ok) {
         await ficha.aoEditar?.({ id, antes, req });
