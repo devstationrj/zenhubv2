@@ -92,6 +92,18 @@ describe("resumo do funil", () => {
     ]);
   });
 
+  test("atendentes: o .env tira quem nao e do ranking e mantem quem ainda nao atendeu no mes", async () => {
+    simularCrm();
+    const env = { ...ENV, RD_CRM_ATENDENTES_FORA: "beto , ANA VENDAS", RD_CRM_ATENDENTES_SEMPRE: "Tiago Martins, carla" };
+    const r = await resumoDoFunil(env, { inicio: "2026-09-01", fim: "2026-09-29" });
+    assert.deepEqual(r.atendentes.map((a) => [a.nome, a.atendidas, a.avancaram, a.vendas, a.valor]), [
+      ["Carla", 0, 0, 1, 700], // ja estava: nao duplica, e fica com o nome que veio do CRM
+      ["Tiago Martins", 0, 0, 0, 0],
+    ]);
+    assert.equal(r.total, 5, "os totais do funil continuam contando as negociacoes de quem saiu da tabela");
+    assert.deepEqual(r.vendas, { n: 2, valor: 2200 });
+  });
+
   test("LGPD: nenhum nome, e-mail ou telefone de cliente sai do resumo", async () => {
     simularCrm();
     const texto = JSON.stringify(await resumoDoFunil(ENV, { inicio: "2026-09-01", fim: "2026-09-29" }));

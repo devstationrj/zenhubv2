@@ -64,6 +64,14 @@ function diasEntre(inicio, fim) {
   return dias;
 }
 
+// Quem aparece na tabela de atendentes. Duas listas opcionais no .env, com o nome
+// como esta no CRM (maiuscula e acento nao importam), separados por virgula:
+//   RD_CRM_ATENDENTES_FORA    nao entra na tabela nem vira "quem mais vendeu"; as
+//                             negociacoes da pessoa continuam nos totais do funil;
+//   RD_CRM_ATENDENTES_SEMPRE  aparece mesmo sem negociacao no mes, com zeros.
+const chaveDoNome = (nome) => nome.normalize("NFD").replace(/\p{M}/gu, "").trim().replace(/\s+/g, " ").toLowerCase();
+const nomesDe = (texto) => (texto ?? "").split(",").map((n) => n.trim()).filter(Boolean);
+
 // Quantas origens ganham um grafico proprio na aba Metricas (o resto fica so na lista).
 const ORIGENS_COM_GRAFICO = 3;
 
@@ -141,6 +149,12 @@ export async function resumoDoFunil(env, { inicio, fim }) {
     },
   );
 
+  const fora = new Set(nomesDe(env.RD_CRM_ATENDENTES_FORA).map(chaveDoNome));
+  const presentes = new Set([...atendentes.keys()].map(chaveDoNome));
+  for (const nome of nomesDe(env.RD_CRM_ATENDENTES_SEMPRE)) {
+    if (!presentes.has(chaveDoNome(nome))) atendente({ user: { name: nome } });
+  }
+
   const origens = ranking(porOrigem, "Sem origem");
   let acumulado = 0;
   return {
@@ -167,6 +181,7 @@ export async function resumoDoFunil(env, { inicio, fim }) {
     vendas,
     // Quem mais vendeu primeiro (vendas, depois valor); empate vai para quem atendeu mais.
     atendentes: [...atendentes.values()]
+      .filter((a) => !fora.has(chaveDoNome(a.nome)))
       .map((a) => ({ ...a, valor: Math.round(a.valor * 100) / 100 }))
       .sort((a, b) => b.vendas - a.vendas || b.valor - a.valor || b.atendidas - a.atendidas || a.nome.localeCompare(b.nome, "pt-BR")),
     incompleto: incompletoCriadas || incompletoVendas,
