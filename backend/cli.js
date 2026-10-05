@@ -7,6 +7,7 @@
 //   node backend/cli.js trocar-senha <usuario>
 //   node backend/cli.js coletar [--apenas meta_ads,youtube] [--forcar]
 //   node backend/cli.js trello
+//   node backend/cli.js google-ads-token
 //
 // A senha nunca vai na linha de comando (ficaria no historico do terminal):
 // e sempre perguntada, sem aparecer na tela.
@@ -20,6 +21,7 @@ import { popularInicial } from "./banco/semente.js";
 import { carregarEnv, montarConfig } from "./config.js";
 import * as contas from "./dominio/contas.js";
 import { validarSenha } from "./dominio/senhas.js";
+import { autorizarGoogleAds } from "./integracoes/autorizar_google.js";
 import { criarServicoDeColeta } from "./integracoes/servico.js";
 import { listarCards } from "./integracoes/trello.js";
 
@@ -141,6 +143,15 @@ const COMANDOS = {
   async trello() {
     console.log(JSON.stringify({ cards: await listarCards() }, null, 2));
   },
+
+  // Roda uma vez, na maquina de quem tem acesso ao Google Ads. O token que sai
+  // nao expira, entao nao ha o que automatizar aqui.
+  ["google-ads-token"]: Object.assign(async function () {
+    const token = await autorizarGoogleAds(process.env);
+    console.log("\nPronto. Copie a linha abaixo para o seu .env:\n");
+    console.log(`GOOGLE_ADS_REFRESH_TOKEN=${token}\n`);
+    console.log("Guarde como senha: quem tem este token entra na conta de anuncios.");
+  }, { semBanco: true }),
 };
 
 async function principal() {
@@ -158,6 +169,15 @@ async function principal() {
   }
 
   const config = montarConfig({ ...process.env, DEBUG: process.env.DEBUG ?? "True" }); // comandos nao exigem SECRET_KEY de producao
+
+  // Quase todo comando mexe no banco, mas nem todos: pegar o refresh token do
+  // Google so fala com o navegador. Abrir o banco a toa faria o comando morrer
+  // em maquina onde o arquivo ainda nao existe ou nao e gravavel.
+  if (comando.semBanco) {
+    await comando({ config, opcoes, argumentos });
+    return;
+  }
+
   const banco = abrirBanco(config.bancoUrl, config.raiz);
   try {
     await comando({ banco, config, opcoes, argumentos });

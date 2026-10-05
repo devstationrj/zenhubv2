@@ -1,22 +1,32 @@
 // Google Ads — investimento, impressoes (alcance) e leads (conversoes).
 //
 // Precisa de GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET,
-// GOOGLE_ADS_REFRESH_TOKEN, GOOGLE_ADS_DEVELOPER_TOKEN e
-// GOOGLE_ADS_CUSTOMER_ID no .env. GOOGLE_ADS_LOGIN_CUSTOMER_ID e opcional: so
-// entra quando a conta e acessada por uma conta gerenciadora (MCC).
+// GOOGLE_ADS_REFRESH_TOKEN e GOOGLE_ADS_CUSTOMER_ID no .env.
+// GOOGLE_ADS_LOGIN_CUSTOMER_ID e opcional: so entra quando a conta e acessada
+// por uma conta gerenciadora (MCC).
 //
-// O developer token passa por aprovacao do Google (a parte mais lenta de
-// liberar). O client_id e o client_secret vem de um app OAuth no Google Cloud
-// Console; o refresh token sai de rodar o fluxo OAuth uma vez, fora deste
-// projeto, com esse app e a permissao da conta do Google Ads.
+// GOOGLE_ADS_DEVELOPER_TOKEN tambem e opcional desde 9 de setembro de 2026,
+// quando o Google aposentou os developer tokens: o nivel de acesso passou a
+// ficar colado no projeto do Google Cloud que gerou as credenciais OAuth, nao
+// num token. Quem se cadastra hoje nem recebe um. O cabecalho continua sendo
+// enviado quando a variavel existe, para nao quebrar quem ainda tem o seu.
+//
+// O que demora e a aprovacao do nivel de acesso, pedida no proprio Cloud
+// Console: "Teste" so enxerga contas de teste, entao o painel precisa de
+// "Exploracao" (o "Basic" da documentacao em ingles) para ler a conta real.
+//
+// O client_id e o client_secret vem de um app OAuth no Google Cloud Console; o
+// refresh token sai de rodar o fluxo OAuth uma vez, fora deste projeto, com
+// esse app e a permissao da conta do Google Ads.
 
 import { pedirJson } from "../http.js";
 import { inteiro, numero } from "../valores.js";
 
 const URL_DO_TOKEN = "https://oauth2.googleapis.com/token";
-// O Google aposenta versoes da API com o tempo. Se a coleta passar a falhar
-// com HTTP 404, e aqui que se troca.
-const VERSAO = "v18";
+// O Google aposenta versoes da API com o tempo — cada uma vive cerca de um
+// ano. Se a coleta passar a falhar com HTTP 404, e aqui que se troca.
+// v25 saiu em julho de 2026 e tem sunset previsto para agosto de 2027.
+const VERSAO = "v25";
 const API = `https://googleads.googleapis.com/${VERSAO}`;
 
 async function tokenDeAcesso(env) {
@@ -35,19 +45,21 @@ async function tokenDeAcesso(env) {
 
 export const googleAds = {
   chave: "google_ads",
+  // O developer token nao entra aqui: exigi-lo deixaria a integracao apagada
+  // para sempre, porque o Google nao emite mais nenhum.
   variaveis: [
     "GOOGLE_ADS_CLIENT_ID",
     "GOOGLE_ADS_CLIENT_SECRET",
     "GOOGLE_ADS_REFRESH_TOKEN",
-    "GOOGLE_ADS_DEVELOPER_TOKEN",
     "GOOGLE_ADS_CUSTOMER_ID",
   ],
 
   async buscar({ inicio, fim }, env) {
-    const cabecalhos = {
-      Authorization: `Bearer ${await tokenDeAcesso(env)}`,
-      "developer-token": env.GOOGLE_ADS_DEVELOPER_TOKEN,
-    };
+    const cabecalhos = { Authorization: `Bearer ${await tokenDeAcesso(env)}` };
+    // Mandar o cabecalho vazio e pior que nao mandar: o Google recusa.
+    if (env.GOOGLE_ADS_DEVELOPER_TOKEN) {
+      cabecalhos["developer-token"] = env.GOOGLE_ADS_DEVELOPER_TOKEN;
+    }
     if (env.GOOGLE_ADS_LOGIN_CUSTOMER_ID) {
       cabecalhos["login-customer-id"] = env.GOOGLE_ADS_LOGIN_CUSTOMER_ID.replaceAll("-", "");
     }

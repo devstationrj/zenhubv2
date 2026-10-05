@@ -108,12 +108,26 @@ describe("Google Ads", () => {
     assert.equal(token.pedido.body.get("grant_type"), "refresh_token");
     assert.equal(token.pedido.body.get("refresh_token"), "refresh");
 
-    assert.equal(consulta.url, "https://googleads.googleapis.com/v18/customers/1234567890/googleAds:search");
+    assert.equal(consulta.url, "https://googleads.googleapis.com/v25/customers/1234567890/googleAds:search");
     assert.equal(consulta.pedido.headers.Authorization, "Bearer acesso");
     assert.equal(consulta.pedido.headers["developer-token"], "dev-token");
     assert.ok(!("login-customer-id" in consulta.pedido.headers));
     const { query } = JSON.parse(consulta.pedido.body);
     assert.match(query, /BETWEEN '2026-09-01' AND '2026-09-25'/);
+  });
+
+  // O Google aposentou os developer tokens em 09/09/2026 e nao emite mais
+  // nenhum. Quem entrar agora nao tem o que por nessa variavel, entao mandar o
+  // cabecalho vazio — que o Google recusa — deixaria a integracao morta para
+  // todo mundo que comecar hoje.
+  test("sem developer token, o cabecalho simplesmente nao vai", async () => {
+    const chamadas = simularRede([{ corpo: { access_token: "acesso" } }, resposta]);
+    const { GOOGLE_ADS_DEVELOPER_TOKEN, ...semToken } = env;
+
+    const dados = await googleAds.buscar(periodo, semToken);
+
+    assert.deepEqual(dados, { investimento: 2.5, alcance: 8000, leads: 3 });
+    assert.ok(!("developer-token" in chamadas[1].pedido.headers));
   });
 
   test("conta gerenciadora (MCC) entra no cabecalho, sem hifens", async () => {
