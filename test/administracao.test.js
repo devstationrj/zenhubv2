@@ -51,7 +51,7 @@ describe("criar pessoa (com ou sem acesso)", () => {
 
     const dela = app.navegador();
     assert.equal((await dela.entrar("thais", "Uma-Senha-Boa-99")).status, 302);
-    assert.equal((await dela.get("/demandas/nova/")).status, 200, "e editora");
+    assert.equal((await dela.get("/agenda/nova/")).status, 200, "e editora");
     assert.equal((await dela.get("/administracao/")).status, 403);
   });
 

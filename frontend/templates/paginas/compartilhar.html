@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% from "parciais/_campo.html" import campo %}
+
+{#
+  Compartilhar um quadro: quem já está nele (e o que pode fazer) e chamar mais
+  alguém. Só o dono chega aqui. Cada pessoa pode "editar" (mexe nas listas e
+  nos cartões) ou "só ver"; renomear, compartilhar e apagar o quadro continuam
+  sendo só do dono.
+#}
+
+{% block classe_da_pagina %}pagina-formulario{% endblock %}
+
+{% block conteudo %}
+
+<section class="panel">
+  <header><h2>Quem está no quadro</h2></header>
+  <div class="body membros">
+    {% for p in pessoas %}
+      <div class="membro">
+        <span class="avatar papel-{{ p.papel }}" aria-hidden="true">{{ p.iniciais }}</span>
+        <span class="membro-nome">{{ p.nome }}{% if p.papel == "dono" %} <small>(você, dono)</small>{% endif %}</span>
+        {% if p.papel != "dono" %}
+          <form method="post" class="membro-papel">
+            <input type="hidden" name="_csrf" value="{{ csrf }}">
+            <input type="hidden" name="conta" value="{{ p.id }}">
+            <select name="papel" aria-label="O que {{ p.nome }} pode fazer" data-auto-enviar>
+              <option value="leitor" {% if p.papel == "leitor" %}selected{% endif %}>Só vê</option>
+              <option value="editor" {% if p.papel == "editor" %}selected{% endif %}>Pode editar</option>
+            </select>
+            <noscript><button class="btn tiny" type="submit">Salvar</button></noscript>
+          </form>
+          <form method="post" action="{{ url('remover_membro', quadro.id, p.id) }}"
+                data-confirmar="Tirar {{ p.nome }} do quadro? O quadro some da lista dessa pessoa.">
+            <input type="hidden" name="_csrf" value="{{ csrf }}">
+            <button class="btn tiny ghost" type="submit">Tirar</button>
+          </form>
+        {% endif %}
+      </div>
+    {% endfor %}
+    {% if pessoas | length == 1 %}<p class="form-ajuda">Por enquanto o quadro é só seu.</p>{% endif %}
+  </div>
+</section>
+
+{% if tem_quem_chamar %}
+  <form method="post" class="form-pagina" novalidate>
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    {% if form.errosGerais | length %}
+      <div class="form-erro-geral">{% for erro in form.errosGerais %}<p>{{ erro }}</p>{% endfor %}</div>
+    {% endif %}
+    <section class="panel">
+      <header><h2>Chamar alguém</h2></header>
+      <div class="body form-campos">
+        {% for c in campos %}{{ campo(c) }}{% endfor %}
+      </div>
+    </section>
+    <div class="form-acoes">
+      <button class="btn primary" type="submit">Compartilhar</button>
+      <a class="btn" href="{{ url('quadro', quadro.id) }}">Voltar ao quadro</a>
+    </div>
+  </form>
+{% else %}
+  <div class="form-acoes">
+    <a class="btn" href="{{ url('quadro', quadro.id) }}">Voltar ao quadro</a>
+  </div>
+  <p class="form-ajuda">Todas as contas ativas do painel já estão neste quadro.</p>
+{% endif %}
+
+{% endblock %}

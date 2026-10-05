@@ -28,9 +28,8 @@
         {# Sem isso, quem só lê acha que o painel quebrou. #}
         <span class="pill" title="Sua conta acompanha, mas não altera">Somente leitura</span>
       {% endif %}
-      {% if pode_editar %}
-        <a class="btn primary" href="{{ url('criar_demanda') }}?next={{ caminho_completo | urlencode }}">Nova demanda</a>
-      {% endif %}
+      {# Todo mundo tem os próprios quadros (até quem só lê o resto do painel). #}
+      <a class="btn primary" href="{{ url('criar_cartao') }}?next={{ caminho_completo | urlencode }}">Nova demanda</a>
     </header>
     <div class="content">
 {% else %}

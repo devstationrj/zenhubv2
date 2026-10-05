@@ -50,7 +50,7 @@ export const INTEGRACOES = [
     nome: "Trello",
     categoria: "Demandas",
     traz: "Os cartões do quadro, com título, lista e prazo.",
-    onde: "Demandas — cada cartão vira uma demanda, casada pelo trello_card_id",
+    onde: "Demandas — os cartões ainda não viram cartão de um quadro da central",
     variaveis: VARIAVEIS_TRELLO,
     como:
       "trello.com/power-ups/admin para a chave, e o próprio Trello gera o token " +

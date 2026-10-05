@@ -19,7 +19,7 @@
     {% elif p.estado == "offline" %}<p class="pessoa-estado"><i aria-hidden="true"></i>Offline</p>
     {% elif p.estado == "sem-acesso" %}<p class="pessoa-estado" title="Esta pessoa não tem conta ativa no painel, então não aparece online."><i aria-hidden="true"></i>Sem acesso ao painel</p>{% endif %}
     {% if p.bio %}<p class="pessoa-bio">{{ p.bio }}</p>{% endif %}
-    <dl class="cartao-ficha"><div><dt>Demandas</dt><dd>{{ p.n_demandas }}</dd></div><div><dt>Itens na agenda</dt><dd>{{ p.n_agenda }}</dd></div></dl>
+    <dl class="cartao-ficha"><div><dt>Projetos</dt><dd>{{ p.n_projetos }}</dd></div><div><dt>Itens na agenda</dt><dd>{{ p.n_agenda }}</dd></div></dl>
     {% if pode_editar %}<a class="editar-cartao pessoa-editar" href="{{ url('editar_cadastro', 'responsavel', p.id) }}?next={{ caminho_completo | urlencode }}" aria-label="Editar {{ p.nome }}">Editar</a>{% endif %}
   </div>
 </article>

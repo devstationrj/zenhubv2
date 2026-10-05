@@ -7,33 +7,12 @@
 // ordem alfabetica poe "media" antes de "alta"; por isso os CASE abaixo.
 // Datas vazias vao para o fim ((coluna IS NULL) primeiro).
 
-import { clausulaEscape, escaparLike } from "../banco/sql.js";
 import {
-  CANAIS, ETAPAS, PRIORIDADES, STATUS_INFLUENCIADOR, STATUS_PROJETO, TIPOS_AGENDA,
-  TIPOS_ARQUIVO, rotuloDe,
+  CANAIS, STATUS_INFLUENCIADOR, STATUS_PROJETO, TIPOS_AGENDA, TIPOS_ARQUIVO, rotuloDe,
 } from "./modelos.js";
-import {
-  bancoParaDate, diferencaDias, hojeNoFuso, inicioDaSemana, instanteParaBanco, minutosDesde, somarDias,
-} from "./tempo.js";
-
-const PRIORIDADE_ORDEM = "CASE d.prioridade WHEN 'alta' THEN 0 WHEN 'media' THEN 1 ELSE 2 END";
-const ID = /^\d{1,15}$/;
+import { inicioDaSemana, minutosDesde, somarDias } from "./tempo.js";
 
 // ------------------------------------------------------------------ decoracao
-
-function decorarDemanda(linha, hoje) {
-  const dias = linha.prazo ? diferencaDias(hoje, linha.prazo) : null;
-  return {
-    ...linha,
-    canal_rotulo: rotuloDe(CANAIS, linha.canal),
-    anexos: Number(linha.anexos ?? 0),
-    etapa_rotulo: rotuloDe(ETAPAS, linha.etapa),
-    prioridade_rotulo: rotuloDe(PRIORIDADES, linha.prioridade),
-    dias_ate_prazo: dias,
-    atrasada: dias !== null && dias < 0 && linha.etapa !== "publicado",
-    responsavel_iniciais: iniciais(linha.responsavel),
-  };
-}
 
 function decorarItem(linha) {
   return {
@@ -53,13 +32,6 @@ function iniciais(nome) {
   return (partes[0][0] + partes[partes.length - 1][0]).toUpperCase();
 }
 
-const DEMANDA_COM_NOMES = `
-  SELECT d.*, r.nome AS responsavel, p.nome AS projeto, an.anexos
-    FROM core_demanda d
-    LEFT JOIN (SELECT demanda_id, COUNT(*) AS anexos FROM core_anexo GROUP BY demanda_id) an ON an.demanda_id = d.id
-    LEFT JOIN core_responsavel r ON r.id = d.responsavel_id
-    LEFT JOIN core_projeto p ON p.id = d.projeto_id`;
-
 const ITEM_COM_NOMES = `
   SELECT i.*, r.nome AS responsavel, an.anexos
     FROM core_itemagenda i
@@ -68,47 +40,13 @@ const ITEM_COM_NOMES = `
 
 // ---------------------------------------------------------------------- visao
 
-/** Os cinco numeros do topo da visao geral. */
-export async function numerosDaVisao(banco, hoje) {
+/**
+ * O que a Visao geral mostra da agenda e dos projetos. As demandas (os quadros
+ * de cada conta) vem de dominio/quadros.js, so dos quadros de quem esta olhando.
+ */
+export async function visaoGeral(banco, hoje) {
   const contar = async (sql, parametros = []) => (await banco.um(sql, parametros)).n;
   const inicio = inicioDaSemana(hoje);
-  return {
-    total_abertas: await contar("SELECT COUNT(*) AS n FROM core_demanda WHERE etapa <> 'publicado'"),
-    em_aprovacao: await contar("SELECT COUNT(*) AS n FROM core_demanda WHERE etapa = 'aprovacao'"),
-    atrasadas: await contar(
-      "SELECT COUNT(*) AS n FROM core_demanda WHERE etapa <> 'publicado' AND prazo < ?",
-      [hoje],
-    ),
-    projetos_ativos: await contar("SELECT COUNT(*) AS n FROM core_projeto WHERE status = 'andamento'"),
-    // Da semana, e so dela: o antigo "a partir de domingo" contava tambem todas
-    // as publicacoes das semanas seguintes.
-    publicacoes_semana: await contar(
-      "SELECT COUNT(*) AS n FROM core_itemagenda WHERE tipo = 'publicacao' AND data >= ? AND data <= ?",
-      [inicio, somarDias(inicio, 6)],
-    ),
-  };
-}
-
-export async function visaoGeral(banco, hoje) {
-  const atencao = (
-    await banco.consultar(
-      `${DEMANDA_COM_NOMES}
-        WHERE d.etapa <> 'publicado' AND d.prazo IS NOT NULL AND d.prazo <= ?
-        ORDER BY d.prazo, ${PRIORIDADE_ORDEM}, d.id
-        LIMIT 7`,
-      [somarDias(hoje, 3)],
-    )
-  ).map((l) => decorarDemanda(l, hoje));
-
-  const contagem = Object.fromEntries(
-    (await banco.consultar("SELECT etapa, COUNT(*) AS n FROM core_demanda GROUP BY etapa")).map((l) => [l.etapa, l.n]),
-  );
-  const maximo = Math.max(0, ...Object.values(contagem)) || 1;
-  const funil = ETAPAS.map(([valor, rotulo]) => ({
-    etapa: rotulo,
-    n: contagem[valor] ?? 0,
-    largura: Math.round(((contagem[valor] ?? 0) / maximo) * 100),
-  }));
 
   const hoje_agenda = (
     await banco.consultar(
@@ -125,32 +63,17 @@ export async function visaoGeral(banco, hoje) {
       WHERE p.status = 'andamento' ORDER BY (p.prazo IS NULL), p.prazo, p.nome LIMIT 5`,
   );
 
-  // As ultimas que alguem mexeu: e o "o que esta acontecendo" do quadro.
-  const recentes = (
-    await banco.consultar(`${DEMANDA_COM_NOMES} ORDER BY d.atualizado_em DESC, d.id DESC LIMIT 6`)
-  ).map((l) => decorarDemanda(l, hoje));
-
-  return { ...(await numerosDaVisao(banco, hoje)), atencao, funil, hoje_agenda, projetos, recentes };
-}
-
-/**
- * Quantas demandas foram criadas em cada uma das ultimas `semanas` semanas
- * (domingo a sabado, no fuso da empresa; a atual incluida). Semana sem demanda
- * entra com zero.
- */
-export async function demandasPorSemana(banco, hoje, fuso, semanas = 8) {
-  const primeira = somarDias(inicioDaSemana(hoje), -7 * (semanas - 1));
-  const lista = Array.from({ length: semanas }, (_, i) => ({ inicio: somarDias(primeira, i * 7), n: 0 }));
-  // Um dia de folga no corte: criado_em e UTC, a semana e contada no fuso da empresa.
-  const corte = instanteParaBanco(new Date(`${somarDias(primeira, -1)}T00:00:00Z`));
-  const linhas = await banco.consultar("SELECT criado_em FROM core_demanda WHERE criado_em >= ?", [corte]);
-  for (const l of linhas) {
-    const quando = l.criado_em instanceof Date ? l.criado_em : bancoParaDate(l.criado_em);
-    if (!quando) continue;
-    const semana = lista.find((s) => s.inicio === inicioDaSemana(hojeNoFuso(fuso, quando)));
-    if (semana) semana.n += 1;
-  }
-  return lista;
+  return {
+    projetos_ativos: await contar("SELECT COUNT(*) AS n FROM core_projeto WHERE status = 'andamento'"),
+    // Da semana, e so dela: o antigo "a partir de domingo" contava tambem todas
+    // as publicacoes das semanas seguintes.
+    publicacoes_semana: await contar(
+      "SELECT COUNT(*) AS n FROM core_itemagenda WHERE tipo = 'publicacao' AND data >= ? AND data <= ?",
+      [inicio, somarDias(inicio, 6)],
+    ),
+    hoje_agenda,
+    projetos,
+  };
 }
 
 // --------------------------------------------------------------------- agenda
@@ -199,68 +122,6 @@ export async function anexosDoItem(banco, item) {
   return anexosDe(banco, "core_anexoagenda", "item_id", item);
 }
 
-// ------------------------------------------------------------------- demandas
-
-/**
- * O quadro. `filtros` = { canal, q, quem } como chegaram na URL; `eu` = a pessoa
- * da equipe ligada a quem esta logado (ou null).
- */
-export async function quadroDeDemandas(banco, filtros, eu, hoje) {
-  const onde = [];
-  const parametros = [];
-  const canal = String(filtros.canal ?? "");
-  const busca = String(filtros.q ?? "").slice(0, 200);
-  const quem = String(filtros.quem ?? "");
-
-  if (canal) {
-    onde.push("d.canal = ?");
-    parametros.push(canal);
-  }
-  if (busca) {
-    const padrao = `%${escaparLike(busca.toLowerCase())}%`;
-    const escape = clausulaEscape(banco.dialeto);
-    onde.push(`(LOWER(d.titulo) LIKE ?${escape} OR LOWER(d.observacoes) LIKE ?${escape})`);
-    parametros.push(padrao, padrao);
-  }
-  // "minhas" e um atalho para o filtro por pessoa: um caminho so, a tela decide como oferecer.
-  if (quem === "minhas" && eu) {
-    onde.push("d.responsavel_id = ?");
-    parametros.push(eu.id);
-  } else if (quem === "ninguem") {
-    onde.push("d.responsavel_id IS NULL");
-  } else if (ID.test(quem)) {
-    onde.push("d.responsavel_id = ?");
-    parametros.push(Number(quem));
-  }
-
-  const linhas = (
-    await banco.consultar(
-      `${DEMANDA_COM_NOMES}
-        ${onde.length ? `WHERE ${onde.join(" AND ")}` : ""}
-        ORDER BY (d.prazo IS NULL), d.prazo, ${PRIORIDADE_ORDEM}, d.id`,
-      parametros,
-    )
-  ).map((l) => decorarDemanda(l, hoje));
-
-  const colunas = ETAPAS.map(([chave, nome]) => ({
-    chave, nome, itens: linhas.filter((d) => d.etapa === chave),
-  }));
-
-  const pessoas = await banco.consultar("SELECT id, nome FROM core_responsavel WHERE ativo = 1 ORDER BY nome");
-  return { colunas, pessoas, canal, busca, quem, algum_filtro: Boolean(canal || busca || quem) };
-}
-
-export async function detalheDaDemanda(banco, id, hoje) {
-  const linha = await banco.um(`${DEMANDA_COM_NOMES} WHERE d.id = ?`, [id]);
-  if (!linha) return null;
-  return decorarDemanda(linha, hoje);
-}
-
-/** As imagens da demanda, na ordem em que chegaram; a capa vem marcada. */
-export async function anexosDaDemanda(banco, demanda) {
-  return anexosDe(banco, "core_anexo", "demanda_id", demanda);
-}
-
 // `tabela` e `coluna` vem sempre deste arquivo, nunca de fora.
 async function anexosDe(banco, tabela, coluna, dono) {
   const linhas = await banco.consultar(
@@ -271,30 +132,6 @@ async function anexosDe(banco, tabela, coluna, dono) {
     [dono.id],
   );
   return linhas.map((a) => ({ ...a, quem: a.pessoa || a.username || "", capa: a.arquivo === dono.imagem }));
-}
-
-/** A linha do tempo: conversa e mudancas juntas, da mais nova para a mais antiga. */
-export async function historicoDaDemanda(banco, demandaId) {
-  const linhas = await banco.consultar(
-    `SELECT m.*, u.username, u.first_name, u.last_name, r.nome AS pessoa FROM core_movimento m
-       LEFT JOIN auth_user u ON u.id = m.usuario_id
-       LEFT JOIN core_responsavel r ON r.usuario_id = m.usuario_id
-      WHERE m.demanda_id = ? ORDER BY m.criado_em DESC, m.id DESC LIMIT 50`,
-    [demandaId],
-  );
-  return linhas.map((m) => ({
-    ...m,
-    // "Thais" e mais legivel que "thais": o nome da pessoa da equipe, quando a
-    // conta esta ligada a alguem; senao o nome da conta; senao o login.
-    quem: m.usuario_id
-      ? m.pessoa || [m.first_name, m.last_name].filter(Boolean).join(" ") || m.username
-      : "o sistema",
-  }));
-}
-
-/** A pessoa da equipe ligada a esta conta, ou null. Sem ela o atalho "minhas" nao aparece. */
-export function minhaPessoa(usuario) {
-  return usuario?.responsavel ?? null;
 }
 
 // ------------------------------------------------------------------- projetos
@@ -414,16 +251,16 @@ export async function perfis(banco) {
 
 // --------------------------------------------------------------------- equipe
 
-/** Quem pode ser responsavel por uma demanda. Quem sai e desativado, nao apagado. */
+/** Quem pode ser responsavel por um item da agenda ou projeto. Quem sai e desativado, nao apagado. */
 export async function equipe(banco) {
   // Contagens em tabelas derivadas (uma passada em cada tabela), nao em subselects
   // correlacionados (uma consulta por pessoa).
   const pessoas = (
     await banco.consultar(
-      `SELECT r.*, COALESCE(d.n, 0) AS n_demandas, COALESCE(i.n, 0) AS n_agenda, u.is_active AS conta_ativa
+      `SELECT r.*, COALESCE(i.n, 0) AS n_agenda, COALESCE(p.n, 0) AS n_projetos, u.is_active AS conta_ativa
          FROM core_responsavel r
          LEFT JOIN auth_user u ON u.id = r.usuario_id
-         LEFT JOIN (SELECT responsavel_id, COUNT(*) AS n FROM core_demanda GROUP BY responsavel_id) d ON d.responsavel_id = r.id
+         LEFT JOIN (SELECT responsavel_id, COUNT(*) AS n FROM core_projeto GROUP BY responsavel_id) p ON p.responsavel_id = r.id
          LEFT JOIN (SELECT responsavel_id, COUNT(*) AS n FROM core_itemagenda GROUP BY responsavel_id) i ON i.responsavel_id = r.id
         ORDER BY r.nome`,
     )

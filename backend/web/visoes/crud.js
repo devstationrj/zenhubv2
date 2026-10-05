@@ -8,7 +8,7 @@
 //   aba, singular, artigo, volta, texto, descreve   como aparece na tela
 //   comImagem     aceita a imagem de capa ao criar (demanda e agenda); as outras
 //                 imagens sao anexadas depois, fora do formulario
-//   pastaImagem   onde a imagem vai, dentro de media/ (padrao "demandas")
+//   pastaImagem   onde a imagem vai, dentro de media/ (padrao "quadros")
 //   imagemPropria { campo, pasta }: UMA imagem guardada na propria linha (a foto da
 //                 pessoa). Entra ao criar, e ao editar pode ser trocada ou removida
 //   arquivos(id)  imagens do registro no disco, para apagar junto na exclusao

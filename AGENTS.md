@@ -10,7 +10,8 @@ uma parte do painel:
 
 | Frente | Onde está |
 |---|---|
-| Trello (quadro de demandas) | `backend/integracoes/trello.js` busca os cards; ainda não viram `demanda` |
+| Demandas e anotações | quadros de cada conta (`quadro`, `lista`, `cartao`), em `backend/dominio/quadros.js` |
+| Trello | `backend/integracoes/trello.js` busca os cards; ainda não viram cartão |
 | mLabs (agendamento de posts) | catálogo em `backend/integracoes/registro.js`; ainda sem código |
 | RD Station CRM (funil de vendas) | seção do RD Station CRM em Métricas (e o resumo na Visão geral), `backend/integracoes/rd_crm.js`; **só contagens**, nenhum dado de cliente |
 | Tráfego pago (Meta e Google Ads) | canal + `metrica`, busca em `backend/integracoes/fontes/` |
@@ -62,9 +63,10 @@ futuro, ainda não implementado.
 
 - `Administracao` — faz o trabalho **e** gerencia quem entra: cria conta, troca senha,
   bloqueia acesso.
-- `Marketing` — lê e edita o trabalho do dia (demandas, agenda, projetos, métricas).
+- `Marketing` — lê e edita o trabalho do dia (agenda, projetos, métricas).
   Não mexe em conta de ninguém.
-- `Diretoria` — só lê. Acompanha números e agenda sem risco de apagar algo.
+- `Diretoria` — só lê. Acompanha números e agenda sem risco de apagar algo. (Os quadros
+  das Demandas são a exceção: são de cada conta, e a regra deles é outra — ver abaixo.)
 
 Superusuário passa por tudo e é a conta de socorro. **Só superusuário mexe na conta de
 outro superusuário**: sem isso, um administrador comum trocaria a senha da conta de
@@ -76,7 +78,7 @@ sem também barrar a rota**: o template é conveniência, a rota é a segurança
 (`exigirEdicao` / `exigirAdministracao` em `backend/web/seguranca.js`).
 
 **Usuários são criados por quem administra**, na tela Administração; a primeira conta
-sai de `node backend/cli.js criar-superusuario`. O **responsável** de uma demanda ou de um item da agenda não é
+sai de `node backend/cli.js criar-superusuario`. O **responsável** de um item da agenda não é
 campo de formulário: é quem salva (`pessoaDoUsuario` em `backend/dominio/pessoas.js`). Conta
 sem pessoa na equipe ganha uma na primeira vez que salva. 21 Live e novelinhas saíram da
 central em 29/09/2026 (migração `0004`). Cada pessoa troca a própria senha (pede a

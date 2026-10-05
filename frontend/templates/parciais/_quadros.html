@@ -1,0 +1,38 @@
+{#
+  Os quadros, em cartões: o nome, quem mais está nele e quanto há para fazer.
+  `meus` e `compartilhados` vêm de dominio/quadros.js (quadrosDaConta).
+  Azul é quadro meu; vermelho, quadro que alguém compartilhou comigo.
+#}
+{% macro bloco(q) %}
+  <a class="quadro-bloco {% if q.papel != 'dono' %}compartilhado{% endif %}" href="{{ url('quadro', q.id) }}">
+    <b>{{ q.nome }}</b>
+    <span class="quadro-bloco-quem">
+      {% if q.papel == "dono" %}
+        {% if q.n_membros %}compartilhado com {{ q.n_membros }} pessoa{% if q.n_membros > 1 %}s{% endif %}{% else %}só seu{% endif %}
+      {% else %}
+        de {{ q.dono }} · {% if q.papel == "editor" %}você edita{% else %}você só vê{% endif %}
+      {% endif %}
+    </span>
+    <span class="quadro-bloco-numeros">
+      <span>{{ q.abertas }} demanda{% if q.abertas != 1 %}s{% endif %} aberta{% if q.abertas != 1 %}s{% endif %}</span>
+      {% if q.atrasadas %}<span class="pill crit">{{ q.atrasadas }} atrasada{% if q.atrasadas > 1 %}s{% endif %}</span>{% endif %}
+      {% if q.anotacoes %}<span>{{ q.anotacoes }} anotaç{% if q.anotacoes > 1 %}ões{% else %}ão{% endif %}</span>{% endif %}
+    </span>
+  </a>
+{% endmacro %}
+
+<section class="quadros-secao">
+  <h2 class="quadros-titulo">Meus quadros</h2>
+  {% if meus | length %}
+    <div class="quadros-grade">{% for q in meus %}{{ bloco(q) }}{% endfor %}</div>
+  {% else %}
+    <div class="empty">Você ainda não tem quadro. Crie o primeiro: ele já vem com as listas A fazer, Fazendo e Feito.</div>
+  {% endif %}
+</section>
+
+{% if compartilhados | length %}
+  <section class="quadros-secao">
+    <h2 class="quadros-titulo">Compartilhados comigo</h2>
+    <div class="quadros-grade">{% for q in compartilhados %}{{ bloco(q) }}{% endfor %}</div>
+  </section>
+{% endif %}

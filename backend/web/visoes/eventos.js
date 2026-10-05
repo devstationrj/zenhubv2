@@ -5,6 +5,7 @@
 // aberto (?editando=demanda:12). Quem trata a conexao e o Hub.
 
 import { podeEditar } from "../../dominio/permissoes.js";
+import { ehAssuntoDeQuadro, podeAcompanhar } from "../../dominio/quadros.js";
 import { ROTAS } from "../rotas.js";
 import { exigirLogin } from "../seguranca.js";
 
@@ -12,12 +13,18 @@ const ASSUNTO = /^[a-z0-9_:-]{1,40}$/;
 const REGISTRO = /^[a-z0-9_]{1,30}:\d{1,10}$/;
 
 export function registrarEventos(app, ctx) {
-  app.get(ROTAS.eventos, exigirLogin, (req, res) => {
-    const assuntos = String(req.query.assuntos ?? "")
+  app.get(ROTAS.eventos, exigirLogin, async (req, res) => {
+    const pedidos = String(req.query.assuntos ?? "")
       .split(",")
       .map((a) => a.trim())
       .filter((a) => ASSUNTO.test(a))
       .slice(0, 20);
+    // Os assuntos dos quadros (quadro:<id>, cartao:<id>, meus-quadros:<conta>) so
+    // para quem esta no quadro: o aviso leva o titulo do cartao na frase.
+    const assuntos = [];
+    for (const a of pedidos) {
+      if (!ehAssuntoDeQuadro(a) || (await podeAcompanhar(ctx.banco, req.usuario, a))) assuntos.push(a);
+    }
 
     // So quem edita "consta" como editando: quem so le nunca aparece no aviso
     // de ninguem, e nao da para inventar presenca de mentira.

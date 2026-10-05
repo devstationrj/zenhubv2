@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block conteudo %}
+{#
+  Um quadro, no jeito do Trello: listas lado a lado, cartões de demanda e de
+  anotação, e uma lista nova no fim. Quem edita arrasta os cartões de uma lista
+  para outra e muda a ordem dentro da lista (static/js/quadro.js); quem só vê
+  abre os cartões e lê. Tudo se atualiza sozinho pelo assunto "quadro:<id>".
+#}
+<div class="quadro-topo">
+  <a class="btn tiny ghost" href="{{ url('demandas') }}">&larr; Quadros</a>
+  <div class="quadro-pessoas" data-vivo data-vivo-url="{{ url_do_bloco('pessoas') }}" data-vivo-assunto="quadro:{{ quadro.id }}">
+    {% include "parciais/_quadro_pessoas.html" %}
+  </div>
+  <div class="spacer"></div>
+  {% if pode_gerir %}
+    <a class="btn tiny" href="{{ url('compartilhar_quadro', quadro.id) }}">Compartilhar</a>
+    <a class="btn tiny ghost" href="{{ url('editar_quadro', quadro.id) }}">Renomear</a>
+    <a class="btn tiny ghost quadro-excluir" href="{{ url('excluir_quadro', quadro.id) }}">Excluir quadro</a>
+  {% else %}
+    <form method="post" action="{{ url('sair_do_quadro', quadro.id) }}" class="acao-inline"
+          data-confirmar="Sair do quadro {{ quadro.nome }}? Ele some da sua lista; quem compartilhou pode chamar você de novo.">
+      <input type="hidden" name="_csrf" value="{{ csrf }}">
+      <button class="btn tiny ghost" type="submit">Sair do quadro</button>
+    </form>
+  {% endif %}
+</div>
+
+{% if not pode_mexer %}
+  <p class="aviso-leitura">Este quadro foi compartilhado com você só para ver.</p>
+{% endif %}
+
+<div class="board quadro-pessoal" data-quadro="lista" data-ordem
+     data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="quadro:{{ quadro.id }}">
+  {% include "parciais/_quadro.html" %}
+</div>
+{% endblock %}

@@ -142,11 +142,18 @@ let leitor;
 const abrir = (navegador, consulta) => abrirEventos(navegador.base, navegador.cookies, consulta);
 const mudou = (assunto) => (eventos) => eventos.some((e) => e.evento === "mudou" && e.dados.assunto === assunto);
 
+let quadro;
+let lista;
+
 before(async () => {
   app = await subir();
-  await app.criarConta("ana", "Marketing", { pessoa: "Ana Editora" });
-  await app.criarConta("beto", "Administracao");
+  const contaDaAna = await app.criarConta("ana", "Marketing", { pessoa: "Ana Editora" });
+  const contaDoBeto = await app.criarConta("beto", "Administracao");
   await app.criarConta("lia", "Diretoria");
+  // O quadro da Ana, compartilhado com o Beto (a Lia nao esta nele).
+  quadro = await repo.inserir(app.banco, "quadro", { nome: "Quadro da Ana", dono: contaDaAna });
+  lista = await repo.inserir(app.banco, "lista", { nome: "A fazer", quadro, posicao: 0 });
+  await app.banco.inserir("core_quadromembro", { quadro_id: quadro, usuario_id: contaDoBeto, pode_editar: 1 });
   editor = app.navegador();
   outro = app.navegador();
   leitor = app.navegador();
@@ -180,40 +187,51 @@ describe("o canal", () => {
 });
 
 describe("mudou para um, muda para todos", () => {
-  test("criar demanda avisa quem acompanha 'demandas' e 'visao' — e so eles", async () => {
-    const quadro = await abrir(outro, "assuntos=demandas,visao");
+  test("criar cartao avisa quem acompanha o quadro e a lista de quadros de cada um — e so eles", async () => {
+    const contaDoBeto = (await app.banco.um("SELECT id FROM auth_user WHERE username = 'beto'")).id;
+    const tela = await abrir(outro, `assuntos=quadro:${quadro},meus-quadros:${contaDoBeto}`);
     const agenda = await abrir(outro, "assuntos=agenda");
 
-    await editor.get("/demandas/nova/");
-    await editor.post("/demandas/nova/", { titulo: "Empurrada", etapa: "backlog", prioridade: "media" });
+    await editor.get(`/demandas/cartoes/novo/?lista=${lista}`);
+    await editor.post("/demandas/cartoes/novo/", { titulo: "Empurrada", lista: String(lista), prioridade: "media" });
 
-    assert.ok(await quadro.esperar(mudou("demandas")), "o quadro foi avisado");
-    assert.ok(await quadro.esperar(mudou("visao")), "a visao geral tambem");
+    assert.ok(await tela.esperar(mudou(`quadro:${quadro}`)), "o quadro foi avisado");
+    assert.ok(await tela.esperar(mudou(`meus-quadros:${contaDoBeto}`)), "a lista de quadros (e a Visao geral) tambem");
     await new Promise((ok) => setTimeout(ok, 80));
-    assert.ok(!mudou("demandas")(agenda.eventos), "quem so olha a agenda nao recebe");
-    await quadro.fechar();
+    assert.ok(!agenda.eventos.some((e) => e.evento === "mudou"), "quem so olha a agenda nao recebe");
+    await tela.fechar();
     await agenda.fechar();
   });
 
-  test("a tela de uma demanda acompanha SO essa demanda: comentar, mover e editar", async () => {
-    const id = await repo.inserir(app.banco, "demanda", { titulo: "Acompanhada", etapa: "backlog", observacoes: "" });
-    const outraId = await repo.inserir(app.banco, "demanda", { titulo: "Outra", etapa: "backlog", observacoes: "" });
-    const tela = await abrir(outro, `assuntos=demanda:${id}`);
+  // Sem isso, qualquer conta assinaria "quadro:7" e leria nas frases do aviso o
+  // titulo dos cartoes de um quadro que nao e dela.
+  test("quem nao esta no quadro nao consegue acompanhar o quadro, o cartao nem a lista de quadros dos outros", async () => {
+    const id = await repo.inserir(app.banco, "cartao", { titulo: "Do quadro da Ana", tipo: "demanda", lista, posicao: 9 });
+    const contaDaAna = (await app.banco.um("SELECT id FROM auth_user WHERE username = 'ana'")).id;
+    const intrusa = await abrir(leitor, `assuntos=quadro:${quadro},cartao:${id},meus-quadros:${contaDaAna},agenda`);
+    await editor.get(`/demandas/${quadro}/`);
+    await editor.post(`/demandas/cartoes/${id}/concluir/`);
+    await editor.get("/agenda/nova/");
+    await editor.post("/agenda/nova/", { titulo: "Item publico", data: "2026-10-01", tipo: "reuniao" });
+    assert.ok(await intrusa.esperar(mudou("agenda")), "o resto continua chegando");
+    assert.ok(!intrusa.eventos.some((e) => /^(quadro|cartao|meus-quadros):/.test(e.dados?.assunto ?? "")), "nada do quadro alheio");
+    await intrusa.fechar();
+  });
 
-    await editor.get(`/demandas/${id}/`);
-    await editor.post(`/demandas/${id}/comentar/`, { texto: "oi" });
-    assert.ok(await tela.esperar(mudou(`demanda:${id}`)));
+  test("a tela de um cartao acompanha SO esse cartao", async () => {
+    const id = await repo.inserir(app.banco, "cartao", { titulo: "Acompanhado", tipo: "demanda", lista, posicao: 10 });
+    const outroId = await repo.inserir(app.banco, "cartao", { titulo: "Outro", tipo: "demanda", lista, posicao: 11 });
+    const tela = await abrir(outro, `assuntos=cartao:${id}`);
 
+    await editor.get(`/demandas/cartoes/${id}/`);
+    await editor.post(`/demandas/cartoes/${id}/concluir/`);
+    assert.ok(await tela.esperar(mudou(`cartao:${id}`)));
+
+    await new Promise((ok) => setTimeout(ok, 100));
     tela.eventos.length = 0;
-    await editor.post(`/demandas/${id}/mover/`, { direcao: "frente" });
-    assert.ok(await tela.esperar(mudou(`demanda:${id}`)), "mover");
-
-    // Mover publica dois avisos (a etapa e a linha do historico): deixa o segundo chegar antes de zerar.
-    await new Promise((ok) => setTimeout(ok, 150));
-    tela.eventos.length = 0;
-    await editor.post(`/demandas/${outraId}/mover/`, { direcao: "frente" });
+    await editor.post(`/demandas/cartoes/${outroId}/concluir/`);
     await new Promise((ok) => setTimeout(ok, 80));
-    assert.equal(tela.eventos.length, 0, "outra demanda nao mexe nesta tela");
+    assert.equal(tela.eventos.length, 0, "outro cartao nao mexe nesta tela");
     await tela.fechar();
   });
 
@@ -235,17 +253,17 @@ describe("mudou para um, muda para todos", () => {
   });
 
   test("excluir tambem avisa; gravacao recusada (conflito) NAO avisa", async () => {
-    const id = await repo.inserir(app.banco, "demanda", { titulo: "Some ja", etapa: "backlog", observacoes: "" });
-    const f = await abrir(outro, "assuntos=demandas");
-    await editor.get(`/demandas/${id}/excluir/`);
-    await editor.post(`/demandas/${id}/excluir/`);
-    assert.ok(await f.esperar(mudou("demandas")));
+    const id = await repo.inserir(app.banco, "cartao", { titulo: "Some ja", tipo: "demanda", lista, posicao: 12 });
+    const f = await abrir(outro, `assuntos=quadro:${quadro}`);
+    await editor.get(`/demandas/cartoes/${id}/excluir/`);
+    await editor.post(`/demandas/cartoes/${id}/excluir/`);
+    assert.ok(await f.esperar(mudou(`quadro:${quadro}`)));
 
+    const viva = await repo.inserir(app.banco, "cartao", { titulo: "Viva", tipo: "demanda", lista, posicao: 13 });
+    await new Promise((ok) => setTimeout(ok, 80));
     f.eventos.length = 0;
-    const viva = await repo.inserir(app.banco, "demanda", { titulo: "Viva", etapa: "backlog", observacoes: "" });
-    f.eventos.length = 0;
-    await editor.get(`/demandas/${viva}/editar/`);
-    const r = await editor.post(`/demandas/${viva}/editar/`, { titulo: "Viva", etapa: "backlog", prioridade: "media", versao: "1999-01-01 00:00:00.000000" });
+    await editor.get(`/demandas/cartoes/${viva}/editar/`);
+    const r = await editor.post(`/demandas/cartoes/${viva}/editar/`, { titulo: "Viva", lista: String(lista), prioridade: "media", versao: "1999-01-01 00:00:00.000000" });
     assert.match(r.texto, /Não salvei/);
     await new Promise((ok) => setTimeout(ok, 100));
     assert.equal(f.eventos.length, 0, "nada mudou, ninguem e avisado");
@@ -257,8 +275,8 @@ describe("presenca: quem mais esta com a tela de edicao aberta", () => {
   const ultimoOutros = (f) => f.eventos.filter((e) => e.evento === "presenca").at(-1)?.dados.outros;
 
   test("aparece quando o outro abre e SOME NA HORA quando ele fecha a aba", async () => {
-    const id = await repo.inserir(app.banco, "demanda", { titulo: "Editada em dupla", etapa: "backlog", observacoes: "" });
-    const chave = encodeURIComponent(`demanda:${id}`);
+    const id = await repo.inserir(app.banco, "itemagenda", { titulo: "Editado em dupla", data: "2026-10-01" });
+    const chave = encodeURIComponent(`agenda:${id}`);
 
     const ana = await abrir(editor, `editando=${chave}`);
     assert.ok(await ana.esperar(() => ultimoOutros(ana) !== undefined));
@@ -278,9 +296,9 @@ describe("presenca: quem mais esta com a tela de edicao aberta", () => {
   });
 
   test("so quem pode editar consta: leitura nao aparece no aviso de ninguem", async () => {
-    const chave = encodeURIComponent("demanda:1");
+    const chave = encodeURIComponent("agenda:1");
     const ana = await abrir(editor, `editando=${chave}`);
-    const lia = await abrir(leitor, `editando=${chave}&assuntos=demandas`);
+    const lia = await abrir(leitor, `editando=${chave}&assuntos=agenda`);
     await new Promise((ok) => setTimeout(ok, 120));
     assert.deepEqual(ultimoOutros(ana), [], "a Diretoria nao inventa presenca");
     assert.equal(ultimoOutros(lia), undefined, "e nem recebe o aviso de presenca");
@@ -289,9 +307,9 @@ describe("presenca: quem mais esta com a tela de edicao aberta", () => {
   });
 
   test("a tela de edicao carrega o aviso escondido e a chave do registro", async () => {
-    const id = await repo.inserir(app.banco, "demanda", { titulo: "Com aviso", etapa: "backlog", observacoes: "" });
-    const t = (await editor.get(`/demandas/${id}/editar/`)).texto;
-    assert.match(t, new RegExp(`class="aviso-presenca" hidden\\s+data-presenca data-presenca-chave="demanda:${id}"`));
+    const id = await repo.inserir(app.banco, "itemagenda", { titulo: "Com aviso", data: "2026-10-01" });
+    const t = (await editor.get(`/agenda/${id}/editar/`)).texto;
+    assert.match(t, new RegExp(`class="aviso-presenca" hidden\\s+data-presenca data-presenca-chave="agenda:${id}"`));
     const p = await repo.inserir(app.banco, "projeto", { nome: "Proj presenca", status: "andamento" });
     assert.match((await editor.get(`/cadastro/projeto/${p}/editar/`)).texto, new RegExp(`data-presenca-chave="projeto:${p}"`));
   });

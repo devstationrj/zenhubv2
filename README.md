@@ -1,6 +1,6 @@
 # Central de Marketing — Zen Seguros
 
-Painel operacional do marketing: agenda semanal, quadro de demandas, projetos e
+Painel operacional do marketing: agenda semanal, quadros de demandas e anotações (de cada conta, compartilháveis), projetos e
 arquivos, métricas por canal, influenciadores e perfis dos diretores.
 Tudo **em tempo real**: quando alguém muda algo, a tela dos outros muda na hora.
 
@@ -82,8 +82,8 @@ central-zen/
 
 ## Tempo real
 
-- Duas pessoas no quadro: quem move ou cria uma demanda aparece na tela do outro em
-  instantes, sem recarregar.
+- Duas pessoas no mesmo quadro (compartilhado): quem move ou cria um cartão aparece na
+  tela do outro em instantes, sem recarregar.
 - Na tela de edição: se outra pessoa abrir o mesmo registro, aparece "fulano também está
   com esta tela aberta". Quando ela fecha a aba, o aviso some na hora.
 - Se duas pessoas editam o mesmo registro e uma salva primeiro, a segunda **não**
@@ -146,7 +146,7 @@ Os scripts da pasta `deploy/` fazem o trabalho. Na primeira vez:
    Em produção o painel **só abre por HTTPS**.
 4. Crie a primeira conta: `sudo -u central node /srv/central/backend/cli.js criar-superusuario`.
 5. Backup: `deploy/backup.sh` roda todo dia às 02:30 e guarda 14 dias do banco e da
-   pasta `media/` (as artes das demandas — não dá para recriar a partir do código) em
+   pasta `media/` (as imagens dos cartões e da agenda — não dá para recriar a partir do código) em
    `/var/backups/central`. **Leve essas cópias para fora do servidor.**
 6. Antes de liberar para a equipe, rode a suíte contra o PostgreSQL de verdade (num banco
    de teste separado): `bash /srv/central/deploy/testar-postgres.sh`.

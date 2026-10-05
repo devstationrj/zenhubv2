@@ -1,4 +1,4 @@
-/* Central de Marketing — imagens da demanda, no jeito do Trello.
+/* Central de Marketing — imagens dos cartões e da agenda, no jeito do Trello.
 
    Duas coisas moram aqui:
      - previa:  clicar num link com data-previa abre a imagem em tela cheia,

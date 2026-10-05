@@ -1,6 +1,6 @@
 // Leitura do corpo do pedido (formulario comum ou com arquivo) e guarda das artes.
 //
-// As imagens (da demanda, do item da agenda e a foto da pessoa da equipe) sao o
+// As imagens (do cartao dos quadros, do item da agenda e a foto da pessoa da equipe) sao o
 // unico upload do painel. Regras:
 //   - so imagem, conferida pelos primeiros bytes do arquivo (o nome e o tipo
 //     que o navegador manda nao provam nada);
@@ -20,7 +20,7 @@ import express from "express";
 
 export const TAMANHO_MAXIMO_DA_ARTE = 8 * 1024 * 1024;
 export const IMAGENS_POR_ENVIO = 10;
-// "imagem" e a arte da demanda e do item da agenda; "foto", a da pessoa da equipe.
+// "imagem" e a arte do cartao e do item da agenda; "foto", a da pessoa da equipe.
 const CAMPOS_DE_ARQUIVO = ["imagem", "foto"];
 
 const ASSINATURAS = [
@@ -41,7 +41,7 @@ export function conferirImagem(buffer) {
 }
 
 /** Grava a arte em media/<pasta>/AAAA/MM/<id>.<ext> e devolve o caminho relativo. */
-export async function guardarImagem(pastaMidia, buffer, ext, agora = new Date(), pasta = "demandas") {
+export async function guardarImagem(pastaMidia, buffer, ext, agora = new Date(), pasta = "quadros") {
   const ano = agora.getUTCFullYear();
   const mes = String(agora.getUTCMonth() + 1).padStart(2, "0");
   const relativo = `${pasta}/${ano}/${mes}/${randomUUID()}.${ext}`;

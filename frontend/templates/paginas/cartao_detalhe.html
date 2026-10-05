@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{#
+  O cartão aberto — demanda ou anotação. A capa, as imagens e o texto de um
+  lado; a ficha do outro. Os dois pedaços se atualizam sozinhos quando alguém
+  mexe no cartão (assunto "cartao:<id>"). Quem só vê o quadro lê tudo, mas não
+  ganha os botões — e as rotas também barram (visoes/demandas.js).
+#}
+
+{% block conteudo %}
+
+<div class="detalhe-acoes">
+  <a class="btn tiny ghost" href="{{ url('quadro', quadro.id) }}">&larr; Voltar ao quadro</a>
+  <div class="spacer"></div>
+  {% if pode_mexer %}
+    <a class="btn tiny" href="{{ url('editar_cartao', cartao.id) }}?next={{ caminho | urlencode }}">Editar</a>
+  {% endif %}
+</div>
+
+<div class="detalhe">
+  <div class="detalhe-principal">
+    {# Fora do bloco vivo: senão a próxima atualização levaria o aviso embora. #}
+    {% if aviso_imagens %}
+      <div class="form-erro-geral" role="alert"><p>{{ aviso_imagens }}</p></div>
+    {% endif %}
+
+    <div class="vivo-solto" data-vivo data-vivo-url="{{ url_do_bloco('corpo') }}" data-vivo-assunto="cartao:{{ cartao.id }}">
+      {% include "parciais/_cartao_corpo.html" %}
+    </div>
+  </div>
+
+  <aside class="detalhe-ficha" data-vivo data-vivo-url="{{ url_do_bloco('ficha') }}" data-vivo-assunto="cartao:{{ cartao.id }}">
+    {% include "parciais/_cartao_ficha.html" %}
+  </aside>
+</div>
+
+{% endblock %}

@@ -5,7 +5,9 @@
 // nova no fim da lista; nunca edite uma que ja foi aplicada em algum lugar.
 
 import { agoraParaBanco } from "../dominio/tempo.js";
-import { ddlAnexos, ddlAnexosDaAgenda, ddlBase, ddlBiografiaDaEquipe, ddlFotoDaEquipe } from "./esquema.js";
+import {
+  ddlAnexos, ddlAnexosDaAgenda, ddlBase, ddlBiografiaDaEquipe, ddlFotoDaEquipe, ddlQuadros,
+} from "./esquema.js";
 
 // Os tres niveis de acesso. Sao dados do sistema, nao cadastro do dia a dia:
 // nascem com o banco, nunca a mao.
@@ -70,6 +72,16 @@ export const MIGRACOES = [
     descricao: "A pessoa da equipe ganha uma biografia curta, mostrada no cartão dela.",
     async aplicar(tx) {
       await tx.executarDdl(ddlBiografiaDaEquipe(tx.dialeto));
+    },
+  },
+  {
+    id: "0007_quadros_pessoais",
+    descricao:
+      "As Demandas recomeçam do zero como quadros pessoais (listas, cartões de demanda e de anotação, " +
+      "compartilháveis). O quadro antigo do time, o histórico e as imagens das demandas saem. " +
+      "Os arquivos antigos ficam em media/demandas/ e podem ser apagados à mão.",
+    async aplicar(tx) {
+      await tx.executarDdl(ddlQuadros(tx.dialeto));
     },
   },
 ];

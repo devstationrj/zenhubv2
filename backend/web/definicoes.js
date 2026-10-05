@@ -13,26 +13,63 @@ import * as repositorio from "../dominio/repositorio.js";
 const SEM_RESPONSAVEL = { responsavel: "sem responsável" };
 
 export const DEFINICOES = {
-  // O responsavel da demanda e do item da agenda nao e campo: e quem salva
-  // (visoes/demandas.js e visoes/agenda.js, pessoaDoUsuario).
-  demanda: {
-    modelo: "demanda",
+  // ----------------------------------------------- os quadros (Demandas)
+  //
+  // O campo "lista" do cartao chega com as opcoes montadas na hora, pela rota:
+  // sao as listas dos quadros em que a pessoa pode escrever (visoes/demandas.js).
+
+  cartao_demanda: {
+    modelo: "cartao",
     campos: [
       { nome: "titulo", placeholder: "Ex.: Carrossel sobre seguro residencial" },
-      { nome: "canal" },
-      { nome: "etapa" },
-      { nome: "prioridade" },
+      { nome: "lista", tipo: "escolha", opcoes: [], rotulo: "lista" },
       { nome: "prazo" },
-      { nome: "projeto" },
-      // So ao criar. Depois, as imagens (e a capa) se cuidam no detalhe da
-      // demanda, como no Trello — ver visoes/demandas.js.
+      { nome: "prioridade" },
+      { nome: "concluida", ajuda: "Marque quando estiver pronta. Dá para marcar direto no quadro também." },
       {
         nome: "imagem", rotulo: "imagem de capa", somenteNovo: true,
-        ajuda: "Opcional. Outras imagens se anexam depois, na própria demanda.",
+        ajuda: "Opcional. Outras imagens se anexam depois, no próprio cartão.",
       },
-      { nome: "observacoes", linhas: 6, placeholder: "O briefing da peça: o que precisa sair, para quem, com que tom." },
+      { nome: "texto", linhas: 6, placeholder: "O que precisa sair, para quem, com que tom." },
     ],
-    vazio: { projeto: "nenhum projeto" },
+    vazio: { lista: "escolha a lista" },
+  },
+
+  cartao_anotacao: {
+    modelo: "cartao",
+    campos: [
+      { nome: "titulo", placeholder: "Ex.: Ideias para a campanha de dezembro" },
+      { nome: "lista", tipo: "escolha", opcoes: [], rotulo: "lista" },
+      { nome: "cor", ajuda: "A cor do post-it no quadro." },
+      {
+        nome: "imagem", rotulo: "imagem de capa", somenteNovo: true,
+        ajuda: "Opcional. Outras imagens se anexam depois, no próprio cartão.",
+      },
+      { nome: "texto", rotulo: "anotação", linhas: 10, placeholder: "Escreva à vontade." },
+    ],
+    vazio: { lista: "escolha a lista" },
+  },
+
+  quadro: {
+    modelo: "quadro",
+    campos: [{ nome: "nome", placeholder: "Ex.: Meu quadro, Campanha de dezembro" }],
+  },
+
+  lista: {
+    modelo: "lista",
+    campos: [{ nome: "nome", placeholder: "Ex.: Ideias, Para revisar, Feito" }],
+  },
+
+  // Chamar alguem para o quadro. As contas chegam com as opcoes montadas pela rota.
+  membro: {
+    campos: [
+      { nome: "conta", tipo: "escolha", rotulo: "quem", opcoes: [] },
+      {
+        nome: "papel", tipo: "escolha", rotulo: "o que pode fazer", padrao: "leitor",
+        opcoes: [["leitor", "Só vê"], ["editor", "Pode editar"]],
+      },
+    ],
+    vazio: { conta: "escolha a pessoa" },
   },
 
   itemagenda: {
@@ -123,23 +160,10 @@ export const DEFINICOES = {
       { nome: "lider", ajuda: "Quem lidera aparece sozinho no topo da tela Equipe, acima dos demais." },
       {
         nome: "ativo",
-        ajuda: "Desmarque quando a pessoa sair: ela some das listas de escolha, mas continua nas demandas antigas.",
+        ajuda: "Desmarque quando a pessoa sair: ela some das listas de escolha, mas o histórico dela fica.",
       },
     ],
     vazio: { usuario: "sem conta de acesso" },
-  },
-
-  comentario: {
-    campos: [
-      {
-        nome: "texto",
-        tipo: "longo",
-        rotulo: "",
-        branco: false,
-        linhas: 3,
-        placeholder: "Escreva um recado para quem esta nesta demanda...",
-      },
-    ],
   },
 };
 
@@ -176,7 +200,7 @@ export function definicaoDePessoa(pessoa) {
         ajuda: "Quem lidera aparece sozinho no topo da tela Equipe, acima dos demais." },
       { nome: "nivel", tipo: "escolha", rotulo: "nível de acesso", opcoes: opcoesDeNivel, branco: true },
       { nome: "ativo", tipo: "booleano", rotulo: "ativo", padrao: true,
-        ajuda: "Desmarque quando a pessoa sair: ela some das listas, mas continua nas demandas antigas." },
+        ajuda: "Desmarque quando a pessoa sair: ela some das listas, mas o histórico dela fica." },
     ],
 
     async validar(form) {

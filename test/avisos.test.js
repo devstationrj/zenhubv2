@@ -1,10 +1,10 @@
-// "Ana moveu a demanda X para Aprovacao": a frase viaja junto com o aviso de
-// tempo real, para a tela dos OUTROS mostrar. E o menu do celular esta na pagina.
+// "Ana moveu “X” para Feito": a frase viaja junto com o aviso de tempo real,
+// para a tela dos OUTROS mostrar. E o menu do celular esta na pagina.
 
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 
-import { criarServicos } from "../backend/dominio/servicos.js";
+import { criarGravacoesDosQuadros } from "../backend/dominio/quadros.js";
 import * as repo from "../backend/dominio/repositorio.js";
 import { abrirEventos, subir } from "./apoio-web.js";
 
@@ -12,11 +12,20 @@ let app;
 let ana;
 let leitor;
 let idDaAna;
+let idDoLeitor;
+let quadro;
+let aFazer;
+let feito;
 
 before(async () => {
   app = await subir();
   idDaAna = await app.criarConta("ana", "Marketing", { pessoa: "Ana Souza" });
-  await app.criarConta("leitor", "Diretoria");
+  idDoLeitor = await app.criarConta("leitor", "Diretoria");
+  // O quadro da Ana, compartilhado com o leitor so para ver: ele acompanha, nao mexe.
+  quadro = await repo.inserir(app.banco, "quadro", { nome: "Quadro da Ana", dono: idDaAna });
+  aFazer = await repo.inserir(app.banco, "lista", { nome: "A fazer", quadro, posicao: 0 });
+  feito = await repo.inserir(app.banco, "lista", { nome: "Feito", quadro, posicao: 1 });
+  await app.banco.inserir("core_quadromembro", { quadro_id: quadro, usuario_id: idDoLeitor, pode_editar: 0 });
   ana = app.navegador();
   leitor = app.navegador();
   await ana.entrar("ana");
@@ -29,9 +38,9 @@ const chegou = (fluxo) => fluxo.esperar((ev) => ev.some((e) => e.evento === "mud
 
 describe("a frase de quem mexeu", () => {
   test("criar uma demanda avisa os outros com o nome de quem criou e o titulo", async () => {
-    const fluxo = await abrirEventos(leitor.base, leitor.cookies, "assuntos=demandas,visao");
-    await ana.get("/demandas/nova/");
-    await ana.post("/demandas/nova/", { titulo: "Carrossel de outubro", etapa: "backlog", prioridade: "media" });
+    const fluxo = await abrirEventos(leitor.base, leitor.cookies, `assuntos=quadro:${quadro},meus-quadros:${idDoLeitor}`);
+    await ana.get(`/demandas/cartoes/novo/?lista=${aFazer}`);
+    await ana.post("/demandas/cartoes/novo/", { titulo: "Carrossel de outubro", lista: String(aFazer), prioridade: "media" });
 
     assert.ok(await chegou(fluxo));
     await new Promise((ok) => setTimeout(ok, 80));
@@ -44,16 +53,16 @@ describe("a frase de quem mexeu", () => {
     await fluxo.fechar();
   });
 
-  test("mover de etapa diz para onde foi", async () => {
-    const id = await repo.inserir(app.banco, "demanda", { titulo: "Vídeo do <b>podcast</b>", etapa: "producao", observacoes: "" });
-    const fluxo = await abrirEventos(leitor.base, leitor.cookies, "assuntos=demandas");
-    await ana.get("/demandas/");
-    const r = await ana.post(`/demandas/${id}/mover/`, { para: "aprovacao", de: "producao" });
+  test("mover de lista diz para onde foi", async () => {
+    const id = await repo.inserir(app.banco, "cartao", { titulo: "Vídeo do <b>podcast</b>", tipo: "demanda", lista: aFazer, posicao: 5 });
+    const fluxo = await abrirEventos(leitor.base, leitor.cookies, `assuntos=quadro:${quadro}`);
+    await ana.get(`/demandas/${quadro}/`);
+    const r = await ana.post(`/demandas/cartoes/${id}/mover/`, { lista: String(feito), de: String(aFazer) });
     assert.ok(r.status < 400, `mover respondeu ${r.status}`);
 
     assert.ok(await chegou(fluxo));
     // o titulo vai como texto puro: quem o mostra usa textContent, nunca HTML
-    assert.equal(novidades(fluxo)[0].texto, "Ana Souza moveu a demanda “Vídeo do <b>podcast</b>” para Aprovação");
+    assert.equal(novidades(fluxo)[0].texto, "Ana Souza moveu “Vídeo do <b>podcast</b>” para Feito");
     await fluxo.fechar();
   });
 
@@ -68,8 +77,8 @@ describe("a frase de quem mexeu", () => {
   });
 
   test("gravacao fora de um pedido (comando, coleta) avisa sem frase", async () => {
-    const fluxo = await abrirEventos(leitor.base, leitor.cookies, "assuntos=demandas");
-    await criarServicos({ banco: app.banco, hub: app.hub }).criar("demanda", { titulo: "Do sistema", etapa: "backlog", observacoes: "" });
+    const fluxo = await abrirEventos(leitor.base, leitor.cookies, `assuntos=quadro:${quadro}`);
+    await criarGravacoesDosQuadros({ banco: app.banco, hub: app.hub }).criarCartao({ titulo: "Do sistema", tipo: "demanda", lista: aFazer }, { id: idDaAna });
     assert.ok(await fluxo.esperar((ev) => ev.some((e) => e.evento === "mudou"), 3000));
     assert.deepEqual(novidades(fluxo), []);
     await fluxo.fechar();

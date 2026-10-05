@@ -1,9 +1,12 @@
 /* Central de Marketing — arrastar cartões, no jeito do Trello.
 
-   Vale para os dois quadros: a agenda (arrastar muda o dia) e as demandas
-   (arrastar muda a etapa). O HTML diz tudo:
+   Vale para a agenda (arrastar muda o dia) e para os quadros das Demandas
+   (arrastar muda a lista e a ordem). O HTML diz tudo:
      - [data-quadro="<campo>"]  o quadro; <campo> é o nome que o servidor
-                                espera ("data" na agenda, "para" nas demandas);
+                                espera ("data" na agenda, "lista" nos quadros);
+     - [data-ordem]             no quadro: a ordem dentro da coluna também vale
+                                (soltar mais acima na mesma lista grava), e o
+                                servidor recebe "antes" = o cartão logo abaixo;
      - [data-soltar-em="<valor>"] cada coluna, e o valor que ela representa;
      - [data-arrastar]          o cartão; data-mover é para onde avisar e
                                 data-de é onde ele estava quando a tela o viu.
@@ -299,10 +302,12 @@
     var pilha = a.cartao.closest("[data-soltar-em]");
     var destino = pilha ? pilha.getAttribute("data-soltar-em") : null;
     var de = a.cartao.getAttribute("data-de");
-    var mudou = !desistiu && destino && destino !== de;
+    var ordena = a.quadro.hasAttribute("data-ordem");
+    var mexeu = a.cartao.parentNode !== a.origem || a.cartao.nextSibling !== a.depoisDaOrigem;
+    var mudou = !desistiu && destino && (destino !== de || (ordena && mexeu));
 
-    // Desistiu ou soltou na mesma coluna: o cartão volta para onde estava (a
-    // ordem dentro da coluna é a do horário/prazo, não a do arrasto).
+    // Desistiu ou soltou na mesma coluna: o cartão volta para onde estava (na
+    // agenda, a ordem dentro do dia é a do horário, não a do arrasto).
     if (!mudou && (a.cartao.parentNode !== a.origem || a.cartao.nextSibling !== a.depoisDaOrigem)) {
       var antes = retratos(a.quadro);
       a.origem.insertBefore(a.cartao, a.depoisDaOrigem && a.depoisDaOrigem.parentNode === a.origem ? a.depoisDaOrigem : null);
@@ -345,6 +350,12 @@
     var corpo = new URLSearchParams();
     corpo.set(campo, destino);
     corpo.set("de", de);
+    if (a.quadro.hasAttribute("data-ordem")) {
+      // O cartão de baixo diz o lugar; sem ninguém embaixo, vai para o fim da lista.
+      var abaixo = a.cartao.nextElementSibling;
+      while (abaixo && !abaixo.hasAttribute("data-cartao")) abaixo = abaixo.nextElementSibling;
+      corpo.set("antes", abaixo ? abaixo.getAttribute("data-cartao") : "");
+    }
     a.cartao.setAttribute("data-de", destino);
 
     fetch(a.cartao.getAttribute("data-mover"), {

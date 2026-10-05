@@ -1,7 +1,8 @@
-// A visao geral: tudo num lugar so — demandas, vendas (CRM), anuncios, agenda
-// e projetos — com os melhores graficos de cada um.
+// A visao geral: tudo num lugar so — as demandas dos seus quadros, vendas (CRM),
+// anuncios, agenda e projetos — com os melhores graficos de cada um.
 
-import { demandasPorSemana, visaoGeral } from "../../dominio/consultas.js";
+import { visaoGeral } from "../../dominio/consultas.js";
+import { demandasNaVisao } from "../../dominio/quadros.js";
 import { montanha } from "../graficos.js";
 import { ROTAS } from "../rotas.js";
 import { exigirLogin } from "../seguranca.js";
@@ -13,7 +14,7 @@ import { formatarInteiro, montarNumeros } from "./numeros.js";
 // escolha (?ver=) so decide quais secoes aparecem.
 const SECOES = [
   { chave: "tudo", nome: "Tudo", resumo: "a central inteira" },
-  { chave: "demandas", nome: "Demandas", resumo: "prazos, etapas e ritmo" },
+  { chave: "demandas", nome: "Demandas", resumo: "os prazos dos seus quadros" },
   { chave: "vendas", nome: "Vendas", resumo: "funil do RD Station CRM" },
   { chave: "anuncios", nome: "Anúncios", resumo: "leads, investimento e custo" },
   { chave: "agenda", nome: "Agenda e projetos", resumo: "hoje e o que está em andamento" },
@@ -25,12 +26,11 @@ export function registrarInicio(app, ctx) {
   app.get(ROTAS.visao_geral, exigirLogin, async (req, res) => {
     const hoje = hojeDaEmpresa(config);
     const numeros = await montarNumeros({ banco, config, env, funil });
-    // "funil", na tela, e o do CRM; o das demandas (por etapa) vai como "etapas".
-    const { funil: etapas, ...visao } = await visaoGeral(banco, hoje);
-
-    const semanas = await demandasPorSemana(banco, hoje, config.fuso);
+    const visao = await visaoGeral(banco, hoje);
+    // As demandas sao as dos quadros de quem esta olhando — cada um ve as suas.
+    const demandas = await demandasNaVisao(banco, req.usuario, hoje, config.fuso);
     const criadas = montanha(
-      semanas.map((s) => ({
+      demandas.por_semana.map((s) => ({
         rotulo: `semana de ${formatarData(s.inicio, "d/m", config.fuso)}`,
         curto: formatarData(s.inicio, "d/m", config.fuso),
         valor: s.n,
@@ -47,10 +47,10 @@ export function registrarInicio(app, ctx) {
         titulo: "Visão geral",
         subtitulo: "demandas, vendas, anúncios, agenda e projetos num lugar só",
         ...visao,
-        etapas,
         ...numeros,
+        demandas,
         criadas,
-        criadas_total: semanas.reduce((soma, s) => soma + s.n, 0),
+        criadas_total: demandas.por_semana.reduce((soma, s) => soma + s.n, 0),
         secoes: SECOES.map((s) => ({ ...s, ligada: ligada[s.chave] ?? true })),
         secao_ativa: SECOES.some((s) => s.chave === req.query.ver) ? req.query.ver : "tudo",
       },

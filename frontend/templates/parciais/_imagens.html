@@ -1,8 +1,10 @@
 {#
-  As imagens de um registro (demanda ou item da agenda), como no Trello:
-  miniaturas, capa marcada, e os três jeitos de anexar. `imagens` traz as
-  rotas e o id do dono (visoes/imagens.js, rotasDasImagens).
+  As imagens de um registro (cartão dos quadros ou item da agenda), como no
+  Trello: miniaturas, capa marcada, e os três jeitos de anexar. `imagens` traz
+  as rotas e o id do dono (visoes/imagens.js, rotasDasImagens). No cartão,
+  quem mexe é quem edita o quadro (imagens.pode_editar), não o grupo da conta.
 #}
+{% set pode_imagens = imagens.pode_editar if (imagens.pode_editar is defined) else pode_editar %}
 <section class="panel" id="imagens">
   <header>
     <h2>Imagens</h2>
@@ -22,7 +24,7 @@
             <figcaption>
               <span class="anexo-nome" title="{{ a.nome }}">{{ a.nome }}</span>
               <small>{% if a.quem %}{{ a.quem }} · {% endif %}{{ a.criado_em | data("d/m H:i") }}</small>
-              {% if pode_editar %}
+              {% if pode_imagens %}
                 <span class="anexo-acoes">
                   <form method="post" action="{{ url(imagens.capa, imagens.dono, a.id) }}">
                     <input type="hidden" name="_csrf" value="{{ csrf }}">
@@ -43,11 +45,11 @@
           </figure>
         {% endfor %}
       </div>
-    {% elif not pode_editar %}
+    {% elif not pode_imagens %}
       <div class="empty">Nenhuma imagem anexada.</div>
     {% endif %}
 
-    {% if pode_editar %}
+    {% if pode_imagens %}
       {#
         Três jeitos de anexar, como no Trello: escolher no computador, arrastar
         para a página ou colar (Ctrl+V) um print. Os dois últimos são do

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{#
+  Excluir um quadro: some tudo — listas, cartões, imagens — e também para quem
+  o tinha compartilhado. Por isso não basta um clique: a pessoa digita o nome
+  do quadro, e o botão só libera quando confere (static/js/paginas.js). Quem
+  confere de verdade é a rota (visoes/demandas.js): sem JavaScript, ou com o
+  nome errado, nada é apagado.
+#}
+
+{% block classe_da_pagina %}pagina-formulario{% endblock %}
+
+{% block conteudo %}
+
+<div class="confirma-exclusao">
+
+  <div class="alvo">
+    <b>{{ quadro.nome }}</b>
+    <span>
+      {{ n_listas }} lista{% if n_listas != 1 %}s{% endif %} ·
+      {{ n_cartoes }} cart{% if n_cartoes != 1 %}ões{% else %}ão{% endif %}
+      {% if n_membros %} · compartilhado com {{ n_membros }} pessoa{% if n_membros != 1 %}s{% endif %}{% endif %}
+    </span>
+  </div>
+
+  <p class="detalhe-texto">
+    Isso apaga o quadro de vez, com todas as listas, cartões e imagens —
+    {% if n_membros %}também para quem o tinha compartilhado, {% endif %}e não dá para desfazer.
+  </p>
+
+  <form method="post" class="form-pagina excluir-quadro" novalidate data-confirmar-nome="{{ quadro.nome }}">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <label class="field {% if errou %}com-erro{% endif %}" for="id_confirmacao">
+      <span>Para confirmar, digite o nome do quadro: <b class="nome-a-digitar">{{ quadro.nome }}</b></span>
+      <input type="text" name="confirmacao" id="id_confirmacao" value="{{ digitado }}" autocomplete="off" spellcheck="false" required>
+      {% if errou %}<small class="form-erro">O nome não confere. Nada foi apagado.</small>{% endif %}
+    </label>
+    <div class="form-acoes">
+      <button class="btn primary form-excluir" type="submit" data-botao-excluir>Excluir o quadro para sempre</button>
+      <a class="btn" href="{{ url('quadro', quadro.id) }}">Cancelar</a>
+    </div>
+  </form>
+
+</div>
+
+{% endblock %}

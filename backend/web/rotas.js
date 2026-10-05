@@ -1,7 +1,7 @@
 // Os enderecos do painel, num lugar so.
 //
 // Os templates nunca escrevem um endereco a mao: pedem pelo nome, com
-// url("editar_demanda", 12). Se um endereco mudar, muda aqui e a tela inteira
+// url("editar_cartao", 12). Se um endereco mudar, muda aqui e a tela inteira
 // acompanha — e o servidor registra as rotas a partir da mesma tabela, entao
 // nao ha como o link apontar para uma rota que nao existe.
 
@@ -18,16 +18,30 @@ export const ROTAS = {
   capa_imagem_agenda: "/agenda/:pk/imagens/:anexo/capa/",
   excluir_imagem_agenda: "/agenda/:pk/imagens/:anexo/excluir/",
 
+  // Demandas: os quadros de cada conta (dominio/quadros.js). As rotas fixas
+  // ("novo", "listas", "cartoes") vem antes de "/demandas/:pk/" no app — senao
+  // "novo" seria lido como o numero de um quadro.
   demandas: "/demandas/",
-  criar_demanda: "/demandas/nova/",
-  demanda_detalhe: "/demandas/:pk/",
-  editar_demanda: "/demandas/:pk/editar/",
-  excluir_demanda: "/demandas/:pk/excluir/",
-  mover_demanda: "/demandas/:pk/mover/",
-  comentar_demanda: "/demandas/:pk/comentar/",
-  anexar_imagens: "/demandas/:pk/imagens/",
-  capa_imagem: "/demandas/:pk/imagens/:anexo/capa/",
-  excluir_imagem: "/demandas/:pk/imagens/:anexo/excluir/",
+  criar_quadro: "/demandas/novo/",
+  quadro: "/demandas/:pk/",
+  editar_quadro: "/demandas/:pk/editar/",
+  excluir_quadro: "/demandas/:pk/excluir/",
+  compartilhar_quadro: "/demandas/:pk/compartilhar/",
+  remover_membro: "/demandas/:pk/compartilhar/:conta/remover/",
+  sair_do_quadro: "/demandas/:pk/sair/",
+  criar_lista: "/demandas/:pk/listas/nova/",
+  editar_lista: "/demandas/listas/:pk/editar/",
+  excluir_lista: "/demandas/listas/:pk/excluir/",
+  mover_lista: "/demandas/listas/:pk/mover/",
+  criar_cartao: "/demandas/cartoes/novo/",
+  cartao_detalhe: "/demandas/cartoes/:pk/",
+  editar_cartao: "/demandas/cartoes/:pk/editar/",
+  excluir_cartao: "/demandas/cartoes/:pk/excluir/",
+  mover_cartao: "/demandas/cartoes/:pk/mover/",
+  concluir_cartao: "/demandas/cartoes/:pk/concluir/",
+  anexar_imagens_cartao: "/demandas/cartoes/:pk/imagens/",
+  capa_imagem_cartao: "/demandas/cartoes/:pk/imagens/:anexo/capa/",
+  excluir_imagem_cartao: "/demandas/cartoes/:pk/imagens/:anexo/excluir/",
 
   // Tres rotas servem os sete cadastros simples. :tipo e a chave de cadastros.js.
   criar_cadastro: "/cadastro/:tipo/novo/",

@@ -1,0 +1,34 @@
+{#
+  A capa grande, as imagens e o texto do cartão. Na anotação, o texto vem
+  num post-it da cor escolhida. Clicar numa imagem abre a pré-visualização
+  em tela cheia (static/js/previa.js).
+#}
+{% if cartao.imagem %}
+  <a class="detalhe-imagem" href="/media/{{ cartao.imagem }}" target="_blank" rel="noopener"
+     data-previa data-previa-atalho title="Ver em tela cheia">
+    <img src="/media/{{ cartao.imagem }}" alt="Capa: {{ cartao.titulo }}">
+  </a>
+{% endif %}
+
+{% if cartao.demanda %}
+  <section class="panel">
+    <header><h2>Descrição</h2></header>
+    <div class="body">
+      {% if cartao.texto %}
+        <div class="detalhe-texto">{{ cartao.texto | linebreaks }}</div>
+      {% else %}
+        <div class="empty">Sem descrição. É aqui que entra o que precisa sair, para quem e com que tom.</div>
+      {% endif %}
+    </div>
+  </section>
+{% else %}
+  <section class="anotacao-folha cor-{{ cartao.cor }}">
+    {% if cartao.texto %}
+      <div class="detalhe-texto">{{ cartao.texto | linebreaks }}</div>
+    {% else %}
+      <p class="anotacao-vazia">Anotação em branco.</p>
+    {% endif %}
+  </section>
+{% endif %}
+
+{% include "parciais/_imagens.html" %}

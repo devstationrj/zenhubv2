@@ -14,8 +14,8 @@ import { RAIZ } from "../backend/config.js";
 
 const TABELAS = [
   "auth_group", "auth_user", "auth_user_groups", "sessoes", "core_responsavel", "core_projeto",
-  "core_demanda", "core_itemagenda", "core_metrica", "core_influenciador",
-  "core_perfildiretor", "core_arquivo", "core_movimento", "core_anexo",
+  "core_itemagenda", "core_metrica", "core_influenciador", "core_perfildiretor", "core_arquivo",
+  "core_quadro", "core_quadromembro", "core_lista", "core_cartao", "core_anexocartao",
 ];
 
 async function nomesDasTabelasSqlite(banco) {
@@ -25,7 +25,7 @@ async function nomesDasTabelasSqlite(banco) {
 describe("SQLite: banco novo", () => {
   test("a migracao cria o esquema e os tres grupos, e rodar de novo nao faz nada", async () => {
     const banco = new BancoSqlite(":memory:");
-    assert.deepEqual(await migrar(banco), ["0001_base", "0002_anexos", "0003_imagens_da_agenda", "0004_sem_21live_e_novelinhas", "0005_foto_e_lider_da_equipe", "0006_biografia_da_equipe"]);
+    assert.deepEqual(await migrar(banco), ["0001_base", "0002_anexos", "0003_imagens_da_agenda", "0004_sem_21live_e_novelinhas", "0005_foto_e_lider_da_equipe", "0006_biografia_da_equipe", "0007_quadros_pessoais"]);
     assert.deepEqual(await migrar(banco), []);
 
     const tabelas = await nomesDasTabelasSqlite(banco);
@@ -58,8 +58,8 @@ describe("SQLite: banco novo", () => {
   });
 });
 
-describe("SQLite: a arte de antes vira anexo", () => {
-  test("a demanda que ja tinha arte ganha o anexo, e a arte continua de capa", async () => {
+describe("SQLite: o quadro antigo de demandas", () => {
+  test("a arte de antes vira anexo (0002), e o quadro antigo sai inteiro na 0007", async () => {
     const banco = new BancoSqlite(":memory:");
     // Um banco parado na 0001, com uma demanda com arte e outra sem.
     await banco.transacao((tx) => MIGRACOES[0].aplicar(tx));
@@ -69,10 +69,17 @@ describe("SQLite: a arte de antes vira anexo", () => {
     const comArte = await banco.inserir("core_demanda", { ...linha, titulo: "Com arte", imagem: "demandas/2026/09/a.png" });
     await banco.inserir("core_demanda", { ...linha, titulo: "Sem arte", imagem: "" });
 
-    assert.deepEqual(await migrar(banco), ["0002_anexos", "0003_imagens_da_agenda", "0004_sem_21live_e_novelinhas", "0005_foto_e_lider_da_equipe", "0006_biografia_da_equipe"]);
+    await banco.transacao((tx) => MIGRACOES[1].aplicar(tx));
+    await banco.executar("INSERT INTO migracoes_node VALUES ('0002_anexos', '2026-01-01 00:00:00')");
     const anexos = await banco.consultar("SELECT demanda_id, arquivo FROM core_anexo");
     assert.deepEqual(anexos, [{ demanda_id: comArte, arquivo: "demandas/2026/09/a.png" }]);
     assert.equal((await banco.um("SELECT imagem FROM core_demanda WHERE id = ?", [comArte])).imagem, "demandas/2026/09/a.png");
+
+    // 05/10/2026: as Demandas recomecam do zero, como quadros de cada conta.
+    assert.deepEqual(await migrar(banco), ["0003_imagens_da_agenda", "0004_sem_21live_e_novelinhas", "0005_foto_e_lider_da_equipe", "0006_biografia_da_equipe", "0007_quadros_pessoais"]);
+    const tabelas = await nomesDasTabelasSqlite(banco);
+    for (const velha of ["core_demanda", "core_anexo", "core_movimento"]) assert.ok(!tabelas.includes(velha), `${velha} devia ter saido`);
+    assert.ok(tabelas.includes("core_cartao"));
     await banco.fechar();
   });
 });
@@ -189,7 +196,7 @@ describe("PostgreSQL (simulado por pg-mem)", () => {
     const banco = novoBanco();
     // Uma vez so: o pg-mem recusa CREATE TABLE IF NOT EXISTS quando a tabela ja
     // existe (o PostgreSQL de verdade aceita). A idempotencia fica coberta no SQLite.
-    assert.deepEqual(await migrar(banco), ["0001_base", "0002_anexos", "0003_imagens_da_agenda", "0004_sem_21live_e_novelinhas", "0005_foto_e_lider_da_equipe", "0006_biografia_da_equipe"]);
+    assert.deepEqual(await migrar(banco), ["0001_base", "0002_anexos", "0003_imagens_da_agenda", "0004_sem_21live_e_novelinhas", "0005_foto_e_lider_da_equipe", "0006_biografia_da_equipe", "0007_quadros_pessoais"]);
     const grupos = (await banco.consultar("SELECT name FROM auth_group ORDER BY name")).map((g) => g.name);
     assert.deepEqual(grupos, [...GRUPOS].sort());
   });

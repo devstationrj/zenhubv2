@@ -20,6 +20,17 @@ document.addEventListener("submit", (evento) => {
   }
 });
 
+// <form data-confirmar-nome="X">: o botao de excluir so liga quando o campo
+// tem exatamente X (excluir um quadro). A rota confere de novo: isto e so ajuda.
+document.querySelectorAll("form[data-confirmar-nome]").forEach((form) => {
+  const campo = form.querySelector('input[name="confirmacao"]');
+  const botao = form.querySelector("[data-botao-excluir]");
+  if (!campo || !botao) return;
+  const conferir = () => { botao.disabled = campo.value.trim() !== form.dataset.confirmarNome.trim(); };
+  campo.addEventListener("input", conferir);
+  conferir();
+});
+
 // [data-chegada]: a animacao de entrada vale so ao abrir a pagina. Tirar a classe
 // depois evita que ela se repita quando o tempo-real.js troca o bloco.
 document.querySelectorAll("[data-chegada]").forEach((el) => {

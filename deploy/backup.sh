@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copia do banco e da pasta media/ (as artes das demandas, que nao da para
+# Copia do banco e da pasta media/ (as artes dos cartoes e da agenda, que nao da para
 # recriar a partir do codigo). Guarda 14 dias em /var/backups/central.
 #
 # Roda sozinho todo dia (cron instalado por instalar.sh) e antes de cada

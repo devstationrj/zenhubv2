@@ -132,12 +132,12 @@ describe("CSRF e origem", () => {
   test("POST sem token, ou com token errado, e recusado", async () => {
     const n = app.navegador();
     await n.entrar("editor");
-    await n.get("/demandas/nova/");
-    const semToken = await n.post("/demandas/nova/", { titulo: "x" }, { comCsrf: false });
+    await n.get("/demandas/novo/");
+    const semToken = await n.post("/demandas/novo/", { nome: "x" }, { comCsrf: false });
     assert.equal(semToken.status, 403);
-    const errado = await n.post("/demandas/nova/", { titulo: "x", _csrf: "token-errado" }, { comCsrf: false });
+    const errado = await n.post("/demandas/novo/", { nome: "x", _csrf: "token-errado" }, { comCsrf: false });
     assert.equal(errado.status, 403);
-    assert.equal((await app.banco.consultar("SELECT id FROM core_demanda")).length, 0);
+    assert.equal((await app.banco.consultar("SELECT id FROM core_quadro")).length, 0);
   });
 
   test("o token vale so na sessao dele", async () => {
@@ -145,20 +145,20 @@ describe("CSRF e origem", () => {
     const b = app.navegador();
     await a.entrar("editor");
     await b.entrar("editor");
-    await a.get("/demandas/nova/");
-    await b.get("/demandas/nova/");
+    await a.get("/demandas/novo/");
+    await b.get("/demandas/novo/");
     assert.notEqual(a.csrf, b.csrf);
-    const r = await b.post("/demandas/nova/", { titulo: "x", _csrf: a.csrf }, { comCsrf: false });
+    const r = await b.post("/demandas/novo/", { nome: "x", _csrf: a.csrf }, { comCsrf: false });
     assert.equal(r.status, 403);
   });
 
   test("pedido que diz vir de outro site e recusado mesmo com token certo", async () => {
     const n = app.navegador();
     await n.entrar("editor");
-    await n.get("/demandas/nova/");
-    const deOutroSite = await n.post("/demandas/nova/", { titulo: "x" }, { cabecalhos: { origin: "https://site-do-mal.com" } });
+    await n.get("/demandas/novo/");
+    const deOutroSite = await n.post("/demandas/novo/", { nome: "x" }, { cabecalhos: { origin: "https://site-do-mal.com" } });
     assert.equal(deOutroSite.status, 403);
-    const fetchCruzado = await n.post("/demandas/nova/", { titulo: "x" }, { cabecalhos: { "sec-fetch-site": "cross-site" } });
+    const fetchCruzado = await n.post("/demandas/novo/", { nome: "x" }, { cabecalhos: { "sec-fetch-site": "cross-site" } });
     assert.equal(fetchCruzado.status, 403);
   });
 
@@ -190,7 +190,7 @@ describe("cabecalhos e host", () => {
   test("a pagina nao usa script nem manipulador inline (a politica os bloquearia)", async () => {
     const n = app.navegador();
     await n.entrar("editor");
-    for (const caminho of ["/", "/demandas/", "/agenda/", "/metricas/", "/projetos/", "/equipe/", "/demandas/nova/"]) {
+    for (const caminho of ["/", "/demandas/", "/agenda/", "/metricas/", "/projetos/", "/equipe/", "/demandas/novo/"]) {
       const { texto } = await n.get(caminho);
       assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/.test(texto), `script inline em ${caminho}`);
       assert.ok(!/\son[a-z]+\s*=/.test(texto), `manipulador inline em ${caminho}`);
@@ -231,7 +231,7 @@ describe("cabecalhos e host", () => {
 
 describe("permissoes", () => {
   const rotasDeEdicao = [
-    ["GET", "/demandas/nova/"], ["GET", "/agenda/nova/"], ["GET", "/cadastro/projeto/novo/"],
+    ["GET", "/agenda/nova/"], ["GET", "/cadastro/projeto/novo/"],
     ["GET", "/cadastro/influenciador/novo/"], ["POST", "/canais/atualizar/"],
   ];
   const rotasDeAdministracao = [
@@ -251,6 +251,8 @@ describe("permissoes", () => {
     const tela = (await n.get("/demandas/")).texto;
     assert.ok(!tela.includes("Editar demanda"), "o botao de editar nem aparece");
     assert.match((await n.get("/")).texto, /Somente leitura/);
+    // Os quadros das Demandas sao de cada conta: a Diretoria tem os dela e mexe neles.
+    assert.equal((await n.get("/demandas/novo/")).status, 200, "a leitura cria o proprio quadro");
   });
 
   test("editor: edita o trabalho, mas nao entra na administracao", async () => {

@@ -1,0 +1,51 @@
+<section class="panel">
+  <header><h2>Ficha</h2></header>
+  <div class="body">
+    <dl class="ficha">
+      <dt>Tipo</dt>
+      <dd>{{ cartao.tipo_rotulo }}</dd>
+
+      <dt>Quadro</dt>
+      <dd><a href="{{ url('quadro', quadro.id) }}">{{ quadro.nome }}</a></dd>
+
+      <dt>Lista</dt>
+      <dd><span class="pill accent">{{ cartao.lista_nome }}</span></dd>
+
+      {% if cartao.demanda %}
+        <dt>Situação</dt>
+        <dd>{% if cartao.concluida %}<span class="pill ok">Concluída</span>{% else %}Aberta{% endif %}</dd>
+
+        <dt>Prazo</dt>
+        <dd>
+          {% if cartao.prazo %}
+            <span class="pill {% if cartao.atrasada %}crit{% endif %}">{{ cartao.prazo | data("d/m/Y") }}</span>
+            {% if cartao.atrasada %}<small class="ficha-alerta">atrasada</small>{% endif %}
+          {% else %}—{% endif %}
+        </dd>
+
+        <dt>Prioridade</dt>
+        <dd>{{ cartao.prioridade_rotulo }}</dd>
+      {% else %}
+        <dt>Cor</dt>
+        <dd><span class="cor-amostra cor-{{ cartao.cor }}" aria-hidden="true"></span> {{ cartao.cor_rotulo }}</dd>
+      {% endif %}
+
+      <dt>Criado por</dt>
+      <dd>{{ cartao.criado_por_nome or "—" }}</dd>
+    </dl>
+  </div>
+</section>
+
+{% if pode_mexer and cartao.demanda %}
+  <form method="post" action="{{ url('concluir_cartao', cartao.id) }}">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <button class="btn {% if not cartao.concluida %}primary{% endif %}" type="submit" style="width:100%;justify-content:center">
+      {% if cartao.concluida %}Reabrir a demanda{% else %}Marcar como concluída{% endif %}
+    </button>
+  </form>
+{% endif %}
+
+<p class="detalhe-rodape">
+  Criado em {{ cartao.criado_em | data("d/m/Y") }} ·
+  última alteração {{ cartao.atualizado_em | data("d/m/Y H:i") }}
+</p>

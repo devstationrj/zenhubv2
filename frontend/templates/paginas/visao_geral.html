@@ -21,7 +21,7 @@
 
 {# A tela inteira acompanha o que muda: números, prazos, etapas, vendas, agenda de hoje e projetos. #}
 <div class="metricas-palco chegando" data-metricas-palco data-chegada data-fonte-ativa="{{ secao_ativa }}">
-  <div class="vivo-solto" data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="visao demandas agenda projetos">
+  <div class="vivo-solto" data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="visao agenda projetos meus-quadros:{{ usuario.id }}">
     {% include "parciais/_visao.html" %}
   </div>
 </div>

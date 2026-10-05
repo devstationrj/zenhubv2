@@ -1,13 +1,12 @@
-// Trello — os cards do quadro, para virarem demandas na central.
+// Trello — os cards do quadro, para um dia virarem cartoes nos quadros da central.
 //
 // Precisa de TRELLO_KEY, TRELLO_TOKEN e TRELLO_BOARD_ID no .env.
 // Chave e token: https://trello.com/power-ups/admin
 //
 // Nao e uma fonte de metrica: nao entra em fontes/index.js nem em Metrica.
 // Devolve os cards como a API entrega. Ainda nao ha quem transforme card em
-// Demanda — quando houver, quem grava e o servidor, pelos servicos de
-// backend/dominio/servicos.js (mesma regra da coleta de metricas), usando o
-// trello_card_id para casar card com demanda.
+// cartao — quando houver, quem grava e dominio/quadros.js (que tambem avisa o
+// quadro), e o cartao vai precisar de uma coluna para guardar o id do card.
 
 import { pedirJson } from "./http.js";
 

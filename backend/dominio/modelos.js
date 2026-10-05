@@ -31,13 +31,24 @@ export const PRIORIDADES = [
   ["baixa", "Baixa"],
 ];
 
-export const ETAPAS = [
-  ["backlog", "Backlog"],
-  ["producao", "Produção"],
-  ["aprovacao", "Aprovação"],
-  ["agendado", "Agendado"],
-  ["publicado", "Publicado"],
+// Os cartoes dos quadros (Demandas): demanda tem prazo, prioridade e "concluida";
+// anotacao e texto livre com cor de post-it.
+export const TIPOS_CARTAO = [
+  ["demanda", "Demanda"],
+  ["anotacao", "Anotação"],
 ];
+
+export const CORES_ANOTACAO = [
+  ["amarelo", "Amarelo"],
+  ["verde", "Verde"],
+  ["azul", "Azul"],
+  ["rosa", "Rosa"],
+  ["roxo", "Roxo"],
+  ["cinza", "Cinza"],
+];
+
+/** As listas que todo quadro novo ganha (depois cada um renomeia, apaga ou cria outras). */
+export const LISTAS_INICIAIS = ["A fazer", "Fazendo", "Feito"];
 
 export const STATUS_PROJETO = [
   ["planejamento", "Planejamento"],
@@ -114,9 +125,8 @@ export const MODELOS = {
       atualizado_em: auto("atualizado_em"),
     },
     // O que muda na tela quando este cadastro muda.
-    assuntos: ["equipe", "demandas", "agenda", "projetos", "visao"],
+    assuntos: ["equipe", "agenda", "projetos", "visao"],
     aoExcluir: [
-      ["core_demanda", "responsavel_id"],
       ["core_itemagenda", "responsavel_id"],
       ["core_projeto", "responsavel_id"],
     ],
@@ -138,35 +148,67 @@ export const MODELOS = {
     },
     assuntos: ["projetos", "visao"],
     aoExcluir: [
-      ["core_demanda", "projeto_id"],
       ["core_arquivo", "projeto_id"],
     ],
   },
 
-  demanda: {
-    tabela: "core_demanda",
-    singular: "demanda",
+  // ------------------------------------------- os quadros (aba Demandas)
+  //
+  // Quem pode ver e mexer num quadro nao sai do grupo da conta, e sim de ser o
+  // dono ou membro dele (dominio/quadros.js). Por isso estes tres modelos nao
+  // passam pelas rotas genericas de cadastro nem pelo servicos.criar: quem grava
+  // e avisa e dominio/quadros.js, no assunto do quadro ("quadro:<id>").
+
+  quadro: {
+    tabela: "core_quadro",
+    singular: "quadro",
     campos: {
-      titulo: texto("título", 200),
-      canal: escolha("canal", CANAIS, { branco: true }),
-      etapa: escolha("etapa", ETAPAS, { padrao: "backlog" }),
-      responsavel: relacao("responsavel", "responsável", "responsavel"),
-      projeto: relacao("projeto", "projeto", "projeto"),
-      prioridade: escolha("prioridade", PRIORIDADES, { padrao: "media" }),
-      prazo: data("prazo"),
-      observacoes: longo("observações"),
-      imagem: texto("arte", 100, { branco: true, imagem: true }),
-      trello_card_id: texto("id do card no Trello", 40, { branco: true, sistema: true }),
+      nome: texto("nome do quadro", 80),
+      dono: relacao("dono", "dono", "usuario", { nulo: false, sistema: true }),
       criado_em: auto("criado_em"),
       atualizado_em: auto("atualizado_em"),
     },
-    assuntos: ["demandas", "visao"],
-    // A tela de uma demanda tambem se atualiza sozinha: assunto "demanda:<id>".
-    assuntoDoRegistro: "demanda",
+    assuntos: [],
     aoExcluir: [],
-    // Filhos apagados junto (o historico e as imagens nao vivem sem a demanda).
-    // Os arquivos das imagens quem apaga do disco e a rota, depois.
-    cascata: [["core_movimento", "demanda_id"], ["core_anexo", "demanda_id"]],
+  },
+
+  lista: {
+    tabela: "core_lista",
+    singular: "lista",
+    campos: {
+      nome: texto("nome da lista", 60),
+      quadro: relacao("quadro", "quadro", "quadro", { nulo: false, sistema: true }),
+      posicao: inteiro("posição", INT, { sistema: true }),
+      atualizado_em: auto("atualizado_em"),
+    },
+    assuntos: [],
+    aoExcluir: [],
+  },
+
+  cartao: {
+    tabela: "core_cartao",
+    singular: "cartão",
+    campos: {
+      titulo: texto("título", 200),
+      tipo: escolha("tipo", TIPOS_CARTAO, { padrao: "demanda", sistema: true }),
+      lista: relacao("lista", "lista", "lista", { nulo: false }),
+      texto: longo("descrição"),
+      prazo: data("prazo"),
+      prioridade: escolha("prioridade", PRIORIDADES, { padrao: "media" }),
+      concluida: { tipo: "booleano", rotulo: "concluída", padrao: false },
+      cor: escolha("cor", CORES_ANOTACAO, { padrao: "amarelo" }),
+      posicao: inteiro("posição", INT, { sistema: true }),
+      imagem: texto("imagem", 100, { branco: true, imagem: true }),
+      criado_por: relacao("criado_por", "criado por", "usuario", { sistema: true }),
+      criado_em: auto("criado_em"),
+      atualizado_em: auto("atualizado_em"),
+    },
+    // A tela do cartao se atualiza sozinha (assunto "cartao:<id>"); o quadro, pelo
+    // assunto dele, que dominio/quadros.js avisa.
+    assuntos: [],
+    assuntoDoRegistro: "cartao",
+    aoExcluir: [],
+    cascata: [["core_anexocartao", "cartao_id"]],
   },
 
   itemagenda: {

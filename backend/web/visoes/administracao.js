@@ -63,7 +63,7 @@ export function registrarAdministracao(app, ctx) {
 
     if (enviado && (await form.validar())) {
       await salvarPessoaComConta(banco, form.valores, null);
-      hub.publicarVarios(["equipe", "demandas", "agenda"]);
+      hub.publicarVarios(["equipe", "agenda"]);
       return res.redirect(url("administracao"));
     }
     return res.renderizar("paginas/formulario.html", {
@@ -112,7 +112,7 @@ export function registrarAdministracao(app, ctx) {
     if (enviado && (await form.validar())) {
       const r = await salvarPessoaComConta(banco, form.valores, pessoa);
       if (r.contaDesligada) await derrubarAcesso(r.contaDesligada);
-      hub.publicarVarios(["equipe", "demandas", "agenda"]);
+      hub.publicarVarios(["equipe", "agenda"]);
       return res.redirect(url("administracao"));
     }
     return res.renderizar("paginas/formulario.html", {
@@ -162,8 +162,8 @@ export function registrarAdministracao(app, ctx) {
 
   /**
    * Liga ou desliga a entrada de alguem, sem apagar nada. E o certo para quem
-   * sai da empresa: a conta para de entrar, mas a pessoa continua nas demandas
-   * antigas dizendo quem fez o que.
+   * sai da empresa: a conta para de entrar, mas a pessoa continua nos itens da agenda
+   * e nos projetos antigos, dizendo quem fez o que.
    */
   app.post(ROTAS.alternar_acesso, exigirAdministracao, async (req, res) => {
     const pessoa = await pessoaDaRota(req);

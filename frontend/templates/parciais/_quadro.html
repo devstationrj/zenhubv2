@@ -1,64 +1,123 @@
 {#
-  O quadro de demandas, no jeito do Trello: cada cartão é capa, etiquetas,
-  título e uma linha de selos (prazo, briefing, imagens, quem é o
-  responsável). O resto — briefing inteiro, projeto, editar, mover pelos
-  botões — fica no detalhe, que abre ao clicar. Abrir é leitura: a Diretoria
-  também vê. Para quem edita, o cartão se arrasta de uma etapa para outra
-  (static/js/quadro.js).
+  As listas do quadro e os cartões de cada uma, na ordem que o time deixou.
+
+  Dois tipos de cartão, como combinado em 05/10/2026:
+    demanda   capa, etiquetas, o "feito" (o círculo antes do título), prazo e
+              selos — como o cartão do Trello;
+    anotação  um post-it na cor escolhida, com o começo do texto à mostra.
+
+  Abrir é leitura (quem só vê também abre). Quem edita arrasta: o cartão leva
+  data-de (a lista em que estava) e o servidor só move se ele ainda estiver lá.
+  Sem JavaScript, o cartão muda de lista pelo formulário de editar.
 #}
-{% for coluna in colunas %}
-  <div class="col">
-    <header><h3>{{ coluna.nome }}</h3><span class="count">{{ coluna.itens | length }}</span></header>
-    <div class="stack" {% if pode_editar %}data-soltar-em="{{ coluna.chave }}"{% endif %}>
-      {% for d in coluna.itens %}
-        <div class="card cartao-trello p-{{ d.prioridade }} cartao-clicavel" data-cartao="{{ d.id }}"
-          {% if pode_editar %}data-arrastar data-mover="{{ url('mover_demanda', d.id) }}" data-de="{{ d.etapa }}"{% endif %}>
-          {#
-            A capa ocupa o topo do cartão. O link repete o do título, então sai
-            da ordem do teclado e do leitor de tela (o título já diz tudo).
-          #}
-          {% if d.imagem %}
-            <a class="card-capa" href="{{ url('demanda_detalhe', d.id) }}" tabindex="-1" aria-hidden="true">
-              <img src="/media/{{ d.imagem }}" alt="" loading="lazy" decoding="async" draggable="false">
+{% for l in listas %}
+  <div class="col lista">
+    <header>
+      <h3>{{ l.nome }}</h3>
+      <span class="count">{{ l.cartoes | length }}</span>
+      {% if pode_mexer %}
+        <details class="lista-menu">
+          <summary aria-label="Opções da lista {{ l.nome }}" title="Opções da lista">⋯</summary>
+          <div class="lista-menu-itens">
+            <a href="{{ url('editar_lista', l.id) }}">Renomear</a>
+            {% if not l.primeira %}
+              <form method="post" action="{{ url('mover_lista', l.id) }}">
+                <input type="hidden" name="_csrf" value="{{ csrf }}">
+                <button type="submit" name="direcao" value="esquerda">&larr; Para a esquerda</button>
+              </form>
+            {% endif %}
+            {% if not l.ultima %}
+              <form method="post" action="{{ url('mover_lista', l.id) }}">
+                <input type="hidden" name="_csrf" value="{{ csrf }}">
+                <button type="submit" name="direcao" value="direita">Para a direita &rarr;</button>
+              </form>
+            {% endif %}
+            <a class="lista-menu-perigo" href="{{ url('excluir_lista', l.id) }}">Excluir lista</a>
+          </div>
+        </details>
+      {% endif %}
+    </header>
+
+    <div class="stack" {% if pode_mexer %}data-soltar-em="{{ l.id }}"{% endif %}>
+      {% for c in l.cartoes %}
+        <div class="card cartao-trello cartao-clicavel {% if c.demanda %}p-{{ c.prioridade }}{% if c.concluida %} concluida{% endif %}{% else %}cartao-anotacao cor-{{ c.cor }}{% endif %}"
+             data-cartao="{{ c.id }}"
+             {% if pode_mexer %}data-arrastar data-mover="{{ url('mover_cartao', c.id) }}" data-de="{{ l.id }}"{% endif %}>
+          {% if c.imagem %}
+            <a class="card-capa" href="{{ url('cartao_detalhe', c.id) }}" tabindex="-1" aria-hidden="true">
+              <img src="/media/{{ c.imagem }}" alt="" loading="lazy" decoding="async" draggable="false">
             </a>
           {% endif %}
-          <div class="cartao-etiquetas">
-            <span class="etiqueta etapa-{{ d.etapa }}">{{ d.etapa_rotulo }}</span>
-            {% if d.canal %}<span class="etiqueta etiqueta-canal">{{ d.canal_rotulo }}</span>{% endif %}
-            {% if d.prioridade == "alta" %}<span class="etiqueta etiqueta-alta">Prioridade alta</span>{% endif %}
-          </div>
-          <a class="t abrir-cartao" href="{{ url('demanda_detalhe', d.id) }}">{{ d.titulo }}</a>
+
+          {% if c.demanda %}
+            {% if c.prioridade == "alta" or c.concluida %}
+              <div class="cartao-etiquetas">
+                {% if c.concluida %}<span class="etiqueta etiqueta-feita">Concluída</span>{% endif %}
+                {% if c.prioridade == "alta" %}<span class="etiqueta etiqueta-alta">Prioridade alta</span>{% endif %}
+              </div>
+            {% endif %}
+            <div class="cartao-linha">
+              {% if pode_mexer %}
+                <form method="post" action="{{ url('concluir_cartao', c.id) }}" class="cartao-feito">
+                  <input type="hidden" name="_csrf" value="{{ csrf }}">
+                  <button type="submit" aria-pressed="{% if c.concluida %}true{% else %}false{% endif %}"
+                          title="{% if c.concluida %}Reabrir{% else %}Marcar como concluída{% endif %}"
+                          aria-label="{% if c.concluida %}Reabrir{% else %}Concluir{% endif %} {{ c.titulo }}">
+                    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </button>
+                </form>
+              {% endif %}
+              <a class="t abrir-cartao" href="{{ url('cartao_detalhe', c.id) }}">{{ c.titulo }}</a>
+            </div>
+          {% else %}
+            <a class="t abrir-cartao" href="{{ url('cartao_detalhe', c.id) }}">{{ c.titulo }}</a>
+            {% if c.texto %}<p class="anotacao-texto">{{ c.texto | truncate(240) }}</p>{% endif %}
+          {% endif %}
+
           <div class="cartao-selos">
-            {% if d.prazo %}
-              <span class="selo-data {% if d.etapa == 'publicado' %}feito{% elif d.atrasada %}atrasado{% endif %}"
-                    title="Prazo: {{ d.prazo | data('d/m/Y') }}{% if d.atrasada %} (atrasada){% endif %}">
-                {% if d.etapa == "publicado" %}
-                  <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor" opacity=".25"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                {% else %}
-                  <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-                {% endif %}
-                {{ d.prazo | data("d.m") }}
+            {% if c.demanda and c.prazo %}
+              <span class="selo-data {% if c.concluida %}feito{% elif c.atrasada %}atrasado{% endif %}"
+                    title="Prazo: {{ c.prazo | data('d/m/Y') }}{% if c.atrasada %} (atrasada){% endif %}">
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                {{ c.prazo | data("d.m") }}
               </span>
             {% endif %}
-            {% if d.observacoes %}
-              <span class="selo" title="Tem briefing">
+            {% if c.demanda and c.texto %}
+              <span class="selo" title="Tem descrição">
                 <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
               </span>
             {% endif %}
-            {% if d.anexos %}
-              <span class="selo card-anexos" title="{{ d.anexos }} {% if d.anexos > 1 %}imagens anexadas{% else %}imagem anexada{% endif %}">
+            {% if c.anexos %}
+              <span class="selo card-anexos" title="{{ c.anexos }} {% if c.anexos > 1 %}imagens anexadas{% else %}imagem anexada{% endif %}">
                 <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                {{ d.anexos }}
+                {{ c.anexos }}
               </span>
             {% endif %}
-            {% if d.responsavel %}
-              <span class="avatar" title="Responsável: {{ d.responsavel }}">{{ d.responsavel_iniciais }}</span>
+            {% if c.criado_por_iniciais and pessoas | length > 1 %}
+              <span class="avatar" title="Criado por {{ c.criado_por_nome }}">{{ c.criado_por_iniciais }}</span>
             {% endif %}
           </div>
         </div>
       {% else %}
-        <div class="empty">vazio</div>
+        <div class="empty">vazia</div>
       {% endfor %}
     </div>
+
+    {% if pode_mexer %}
+      <div class="lista-adicionar">
+        <a class="add" href="{{ url('criar_cartao') }}?lista={{ l.id }}&amp;next={{ caminho_completo | urlencode }}">+ Demanda</a>
+        <a class="add" href="{{ url('criar_cartao') }}?lista={{ l.id }}&amp;tipo=anotacao&amp;next={{ caminho_completo | urlencode }}">+ Anotação</a>
+      </div>
+    {% endif %}
   </div>
 {% endfor %}
+
+{% if pode_mexer %}
+  <div class="col lista-nova">
+    <form method="post" action="{{ url('criar_lista', quadro.id) }}">
+      <input type="hidden" name="_csrf" value="{{ csrf }}">
+      <input type="text" name="nome" maxlength="60" required placeholder="Nome da nova lista" aria-label="Nome da nova lista">
+      <button class="btn tiny" type="submit">+ Lista</button>
+    </form>
+  </div>
+{% endif %}

@@ -10,7 +10,8 @@ uma parte do painel:
 
 | Frente | Onde está |
 |---|---|
-| Trello (quadro de demandas) | `backend/integracoes/trello.js` busca os cards; ainda não viram `demanda` |
+| Demandas e anotações | quadros de cada conta (`quadro`, `lista`, `cartao`), em `backend/dominio/quadros.js` |
+| Trello | `backend/integracoes/trello.js` busca os cards; ainda não viram cartão |
 | mLabs (agendamento de posts) | catálogo em `backend/integracoes/registro.js`; ainda sem código |
 | RD Station CRM (funil de vendas) | seção do RD Station CRM em Métricas (e o resumo na Visão geral), `backend/integracoes/rd_crm.js`; **só contagens**, nenhum dado de cliente |
 | Tráfego pago (Meta e Google Ads) | canal + `metrica`, busca em `backend/integracoes/fontes/` |
@@ -62,9 +63,10 @@ futuro, ainda não implementado.
 
 - `Administracao` — faz o trabalho **e** gerencia quem entra: cria conta, troca senha,
   bloqueia acesso.
-- `Marketing` — lê e edita o trabalho do dia (demandas, agenda, projetos, métricas).
+- `Marketing` — lê e edita o trabalho do dia (agenda, projetos, métricas).
   Não mexe em conta de ninguém.
-- `Diretoria` — só lê. Acompanha números e agenda sem risco de apagar algo.
+- `Diretoria` — só lê. Acompanha números e agenda sem risco de apagar algo. (Os quadros
+  das Demandas são a exceção: são de cada conta, e a regra deles é outra — ver abaixo.)
 
 Superusuário passa por tudo e é a conta de socorro. **Só superusuário mexe na conta de
 outro superusuário**: sem isso, um administrador comum trocaria a senha da conta de
@@ -76,12 +78,31 @@ sem também barrar a rota**: o template é conveniência, a rota é a segurança
 (`exigirEdicao` / `exigirAdministracao` em `backend/web/seguranca.js`).
 
 **Usuários são criados por quem administra**, na tela Administração; a primeira conta
-sai de `node backend/cli.js criar-superusuario`. O **responsável** de uma demanda ou de um item da agenda não é
+sai de `node backend/cli.js criar-superusuario`. O **responsável** de um item da agenda não é
 campo de formulário: é quem salva (`pessoaDoUsuario` em `backend/dominio/pessoas.js`). Conta
 sem pessoa na equipe ganha uma na primeira vez que salva. 21 Live e novelinhas saíram da
 central em 29/09/2026 (migração `0004`). Cada pessoa troca a própria senha (pede a
 atual) e o próprio nome de usuário (pede só a senha) clicando no próprio nome, no topo. Sem autocadastro, sem convite por e-mail, sem
 OAuth. É um time pequeno e fechado; quando isso mudar, a decisão se revisita.
+
+**As Demandas são quadros de cada conta, no jeito do Trello** (05/10/2026, migração `0007`).
+Recomeçou do zero, por escolha do Guilherme: o quadro de etapas do time (Backlog → Publicado),
+o histórico, a conversa e as imagens das demandas saíram do banco; os arquivos antigos ficaram
+em `media/demandas/` e podem ser apagados à mão. Agora cada conta — **inclusive a Diretoria** —
+cria os próprios quadros (`core_quadro`), que nascem com as listas A fazer, Fazendo e Feito
+(`core_lista`, renomeia, cria, apaga e muda de lugar). O cartão (`core_cartao`) é de um de dois
+tipos: **demanda** (prazo, prioridade, "concluída" — o círculo antes do título) ou **anotação**
+(texto livre, cor de post-it). Não tem canal nem responsável: tem quem criou (`criado_por`).
+O dono **compartilha** escolhendo, para cada conta, "pode editar" ou "só vê"
+(`core_quadromembro`); só o dono renomeia, compartilha e apaga o quadro, e quem foi chamado
+pode sair. A regra mora em `papelNoQuadro` (`permissoes.js`) e **não é a do grupo**: por isso
+as rotas de `visoes/demandas.js` só exigem login e conferem o quadro uma a uma — quem não está
+no quadro recebe **404** (nem a existência vaza), quem só vê recebe **403** ao tentar mexer.
+**Nem o superusuário entra no quadro dos outros**: é o caderno de cada um. Ler, gravar e avisar
+ficam em `backend/dominio/quadros.js` (não passam por `servicos.criar`): o aviso vai para
+`quadro:<id>`, `cartao:<id>` e `meus-quadros:<conta>` de cada pessoa do quadro, e
+`visoes/eventos.js` só deixa acompanhar esses assuntos quem está no quadro (a frase do aviso
+leva o título do cartão). A Visão geral mostra só as demandas dos quadros de quem olha.
 
 **O cadastro do dia a dia acontece no próprio painel.** Formulário em página própria,
 não em modal, e cada um aceita `?next=` e volta para a tela de origem depois de salvar
@@ -100,20 +121,22 @@ viu; gravar é um `UPDATE ... WHERE atualizado_em = <versão>` — uma instruç�
 outra pessoa gravou no meio, nada muda e a tela mostra o que foi digitado junto com o
 aviso.
 
-**A demanda e o item da agenda têm imagens, como no Trello** (`core_anexo` e
-`core_anexoagenda`; rotas em `backend/web/visoes/imagens.js`, bloco em `_imagens.html`). Várias por demanda; uma é a
-capa (`core_demanda.imagem` aponta para ela) e aparece no topo do cartão do quadro. A
-primeira que chega vira capa. Clicar no cartão abre `demanda_detalhe`: capa grande,
-galeria, briefing, conversa e ficha. Clicar numa imagem abre a pré-visualização em tela
+**O cartão dos quadros e o item da agenda têm imagens, como no Trello** (`core_anexocartao` e
+`core_anexoagenda`; rotas em `backend/web/visoes/imagens.js`, bloco em `_imagens.html`). Várias por cartão; uma é a
+capa (`core_cartao.imagem` aponta para ela) e aparece no topo do cartão do quadro. A
+primeira que chega vira capa. Clicar no cartão abre `cartao_detalhe`: capa grande,
+texto, galeria e ficha. No cartão, quem mexe nas imagens é quem edita o quadro (o `exigir`
+da configuração das imagens usa a regra do quadro, não a do grupo). Clicar numa imagem abre a pré-visualização em tela
 cheia (`frontend/static/js/previa.js`: setas, ← →, Esc). Anexa-se ali mesmo, escolhendo,
 arrastando para a página ou colando um print (Ctrl+V). O formulário só pede imagem ao
 criar. Trocar a capa não mexe em `atualizado_em`, porque a capa não está no formulário
-e a trava não tem o que proteger. Abrir é leitura — a Diretoria também vê. O upload aceita
+e a trava não tem o que proteger. Abrir é leitura — quem só vê também abre. O upload aceita
 PNG/JPEG/GIF/WebP, conferido pelos primeiros bytes (SVG fica de fora de propósito), até
 8 MB cada e até 10 por envio; um arquivo ruim recusa o envio inteiro. Vai para `media/`,
 que **não** vai para o git e precisa de backup próprio: não dá para recriar a partir do
 código. Quem serve é o próprio servidor, só para quem está logado — não há link público
-para as artes. O cartão carrega a imagem original (não há miniatura gerada).
+para as artes (o endereço tem um UUID, impossível de adivinhar, mas qualquer conta logada que
+o tenha abre a imagem). O cartão carrega a imagem original (não há miniatura gerada).
 
 **A tela Equipe tem foto e líder** (02/10/2026, migração `0005`). Cada pessoa tem uma foto só,
 guardada na própria linha (`core_responsavel.foto`, arquivo em `media/equipe/`): entra, troca e
@@ -135,13 +158,14 @@ conexão; sem a folga o cartão piscaria); "Sair" e bloqueio valem na hora. A te
 assunto `online`. Não há histórico nem "visto por último": é memória do processo, e é
 indicador de painel aberto, não de ponto.
 
-**Arrastar cartões** (`static/js/quadro.js`), na agenda (muda o dia) e nas demandas
-(muda a etapa). O cartão fica "pendurado" onde foi agarrado, inclina e balança; os
+**Arrastar cartões** (`static/js/quadro.js`), na agenda (muda o dia) e nos quadros das
+Demandas (muda a lista e a ordem dentro dela: o quadro tem `data-ordem`, e o servidor recebe
+`antes=`, o cartão logo abaixo). O cartão fica "pendurado" onde foi agarrado, inclina e balança; os
 outros deslizam, e o que muda por outra pessoa também desliza (o tempo-real avisa com
 `vivo:antes`/`vivo:depois`). A rota de mover recebe o valor de antes (`de=`) e só grava
 se ele ainda for o atual: senão responde 409 e a tela volta o cartão. No celular, é
 preciso segurar o cartão um instante antes de arrastar. Sem JavaScript, o cartão abre o
-detalhe e continua mudando de dia ou etapa pelo formulário.
+detalhe e continua mudando de dia ou de lista pelo formulário.
 
 ## Estrutura
 
@@ -229,7 +253,7 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
 - **Quem aparece na tabela de atendentes do CRM** sai de duas listas opcionais no `.env`
   (`RD_CRM_ATENDENTES_FORA` e `RD_CRM_ATENDENTES_SEMPRE`, nomes como estão no CRM). Quem
   fica de fora some só da tabela e do "quem mais vendeu": os totais do funil não mudam.
-- **A Visão geral junta tudo** (demandas, vendas do CRM, anúncios, agenda e projetos) com
+- **A Visão geral junta tudo** (as demandas dos quadros de quem olha, vendas do CRM, anúncios, agenda e projetos) com
   o mesmo seletor (`?ver=`) e as mesmas peças das Métricas; os números integrados das duas
   telas saem de `backend/web/visoes/numeros.js`. Abri-la pede o funil do CRM (só contagens),
   mas **não** dispara a coleta das plataformas de anúncio: isso continua sendo só da tela de
@@ -242,7 +266,8 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   bloco "MENU DO CELULAR" no `area-trabalho.css`). É o mesmo HTML das abas, só reposicionado;
   sem JavaScript continua a linha de abas que rola de lado.
 - **Avisos de quem mexeu.** Toda gravação feita por alguém logado leva uma frase no aviso de
-  tempo real ("Ana moveu a demanda “X” para Aprovação"), montada em `dominio/servicos.js`; a
+  tempo real ("Ana moveu “X” para Feito"), montada em `dominio/servicos.js` (nos quadros, em
+  `dominio/quadros.js`); a
   tela dos **outros** a mostra num cantinho por alguns segundos (`tempo-real.js`). Quem fez não
   é avisado. O autor vem de `dominio/autor.js` (o pedido em andamento) — rota nenhuma precisa
   passá-lo. Sem Bootstrap: foi comparado e descartado em 01/10/2026 (pesava dez vezes mais).

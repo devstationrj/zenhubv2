@@ -2,7 +2,7 @@
 
    Como funciona:
      1. A pagina abre UMA conexao com o servidor (/eventos/) dizendo quais
-        assuntos acompanha (agenda, demandas, canais...).
+        assuntos acompanha (agenda, quadro:12, canais...).
      2. Quando alguem muda algo, o servidor empurra um recado curto pela
         conexao — na hora, sem ninguem perguntar.
      3. A pagina pede de novo a propria URL com ?parcial=<bloco> e troca so

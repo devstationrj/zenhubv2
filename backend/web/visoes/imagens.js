@@ -1,15 +1,18 @@
-// As imagens de um registro, como no Trello: a demanda e o item da agenda
-// juntam quantas imagens precisarem, e uma delas e a capa que aparece no
+// As imagens de um registro, como no Trello: o cartao dos quadros e o item da
+// agenda juntam quantas imagens precisarem, e uma delas e a capa que aparece no
 // cartao. A primeira que chega vira capa.
 //
 // As tres rotas (anexar, por/tirar capa, remover) sao as mesmas para os dois;
 // o que muda chega em `cfg`:
 //
-//   chave          o modelo ("demanda" | "itemagenda")
+//   chave          o modelo ("cartao" | "itemagenda")
 //   pasta          onde as imagens vao, dentro de media/
 //   rotas          { anexar, capa, excluir } — nomes em rotas.js
 //   detalhe(id)    a tela do registro, para onde se volta
-//   aoAnexar / aoRemover   ganchos (a demanda anota na linha do tempo)
+//   exigir         o porteiro da rota (padrao: exigirEdicao, o grupo da conta)
+//   podeMexer(req, id)  se esta conta mexe neste registro (padrao: o registro
+//                  existir). O cartao usa o papel da conta no quadro.
+//   depois(id)     depois de qualquer mudanca (o cartao avisa o quadro dele)
 
 import * as repositorio from "../../dominio/repositorio.js";
 import { ROTAS } from "../rotas.js";
@@ -36,11 +39,13 @@ export function rotasDasImagens(cfg, id) {
 
 export function registrarImagens(app, ctx, cfg) {
   const { banco, config, servicos } = ctx;
+  const exigir = cfg.exigir ?? exigirEdicao;
+  const podeMexer = cfg.podeMexer ?? ((req, id) => repositorio.existe(banco, cfg.chave, id));
 
   /** Anexa uma ou mais imagens (campo "imagem", varios arquivos). Tudo ou nada. */
-  app.post(ROTAS[cfg.rotas.anexar], exigirEdicao, async (req, res) => {
+  app.post(ROTAS[cfg.rotas.anexar], exigir, async (req, res) => {
     const id = idDe(req.params.pk);
-    if (!id || !(await repositorio.existe(banco, cfg.chave, id))) return naoEncontrado(res);
+    if (!id || !(await podeMexer(req, id))) return naoEncontrado(res);
     const voltar = (codigo) => res.redirect(`${cfg.detalhe(id)}${codigo ? `?imagens=${codigo}` : ""}#imagens`);
 
     if (req.motivoDaRecusa) return voltar(req.motivoDaRecusa);
@@ -63,28 +68,29 @@ export function registrarImagens(app, ctx, cfg) {
       throw erro;
     }
 
-    await cfg.aoAnexar?.({ id, req, guardadas });
+    await cfg.depois?.(id);
     return voltar(null);
   });
 
   /** Poe esta imagem de capa (acao=tirar tira a capa do cartao, sem apagar a imagem). */
-  app.post(ROTAS[cfg.rotas.capa], exigirEdicao, async (req, res) => {
+  app.post(ROTAS[cfg.rotas.capa], exigir, async (req, res) => {
     const id = idDe(req.params.pk);
     const anexo = idDe(req.params.anexo);
-    if (!id || !anexo) return naoEncontrado(res);
+    if (!id || !anexo || !(await podeMexer(req, id))) return naoEncontrado(res);
     const ok = await servicos.definirCapa(cfg.chave, id, req.body.acao === "tirar" ? null : anexo);
     if (!ok) return naoEncontrado(res);
+    await cfg.depois?.(id);
     return res.redirect(`${cfg.detalhe(id)}#imagens`);
   });
 
   /** Tira a imagem do registro e apaga o arquivo do disco. */
-  app.post(ROTAS[cfg.rotas.excluir], exigirEdicao, async (req, res) => {
+  app.post(ROTAS[cfg.rotas.excluir], exigir, async (req, res) => {
     const id = idDe(req.params.pk);
     const anexoId = idDe(req.params.anexo);
-    const anexo = id && anexoId ? await servicos.removerAnexo(cfg.chave, id, anexoId) : null;
+    const anexo = id && anexoId && (await podeMexer(req, id)) ? await servicos.removerAnexo(cfg.chave, id, anexoId) : null;
     if (!anexo) return naoEncontrado(res);
     await apagarImagem(config.pastaMidia, anexo.arquivo);
-    await cfg.aoRemover?.({ id, req, anexo });
+    await cfg.depois?.(id);
     return res.redirect(`${cfg.detalhe(id)}#imagens`);
   });
 }

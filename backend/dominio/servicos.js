@@ -7,14 +7,14 @@
 import { randomUUID } from "node:crypto";
 
 import { autorAtual } from "./autor.js";
-import { ETAPAS, MODELOS } from "./modelos.js";
+import { MODELOS } from "./modelos.js";
 import * as repositorio from "./repositorio.js";
 import { agoraParaBanco } from "./tempo.js";
 
 // Como cada modelo aparece na frase do aviso ("Ana criou a demanda ..."):
 // [com o nome do registro, sem o nome]. Modelo fora daqui nao gera frase.
+// (Os cartoes dos quadros montam a frase deles em dominio/quadros.js.)
 const NA_FRASE = {
-  demanda: ["a demanda", "uma demanda"],
   itemagenda: ["o item da agenda", "um item da agenda"],
   projeto: ["o projeto", "um projeto"],
   arquivo: ["o arquivo", "um arquivo"],
@@ -24,10 +24,10 @@ const NA_FRASE = {
 };
 const cortar = (texto, n = 60) => (texto.length > n ? `${texto.slice(0, n - 1)}…` : texto);
 
-// Onde moram as imagens de cada modelo que tem imagens. So estes dois:
+// Onde moram as imagens de cada modelo que tem imagens. So estes:
 // o nome da tabela entra no SQL, entao nunca vem de fora.
 const IMAGENS = {
-  demanda: { tabela: "core_anexo", coluna: "demanda_id", dono: "core_demanda" },
+  cartao: { tabela: "core_anexocartao", coluna: "cartao_id", dono: "core_cartao" },
   itemagenda: { tabela: "core_anexoagenda", coluna: "item_id", dono: "core_itemagenda" },
 };
 
@@ -85,17 +85,9 @@ export function criarServicos({ banco, hub }) {
       return apagou;
     },
 
-    /** Uma linha na linha do tempo da demanda: comentario, mudanca de etapa ou alteracao. */
-    async registrarMovimento(demandaId, usuarioId, tipo, texto) {
-      await banco.inserir("core_movimento", {
-        tipo, texto, criado_em: agoraParaBanco(), demanda_id: demandaId, usuario_id: usuarioId ?? null,
-      });
-      hub.publicar(`demanda:${demandaId}`);
-    },
-
-    // ------------------------------------------------ imagens (demanda e agenda)
+    // ------------------------------------------------ imagens (cartao e agenda)
     //
-    // A capa (core_demanda.imagem / core_itemagenda.imagem) muda sem mexer em
+    // A capa (core_cartao.imagem / core_itemagenda.imagem) muda sem mexer em
     // atualizado_em: ela nao esta no formulario de editar, entao nao ha o que a
     // trava proteger — e quem estivesse editando o texto levaria um "nao salvei" a toa.
 
@@ -148,7 +140,8 @@ export function criarServicos({ banco, hub }) {
 
     /**
      * Leva o item da agenda para outro dia (arrastar o cartao) — so se ele ainda
-     * estiver no dia que a pessoa viu, pelo mesmo motivo do moverEtapa.
+     * estiver no dia que a pessoa viu: dois cliques rapidos (ou duas pessoas)
+     * nao andam dois dias.
      */
     async moverItemAgenda(id, de, para) {
       const r = await banco.executar(
@@ -159,23 +152,6 @@ export function criarServicos({ banco, hub }) {
         const item = await banco.um("SELECT titulo FROM core_itemagenda WHERE id = ?", [id]);
         const [ano, mes, dia] = String(para).split("-");
         avisar("itemagenda", id, { verbo: "passou", nome: item?.titulo, complemento: `para ${dia}/${mes}/${ano}` });
-      }
-      return r.alterados === 1;
-    },
-
-    /**
-     * Anda a demanda para outra etapa — so se ela ainda estiver na etapa que a
-     * pessoa viu. Dois cliques rapidos (ou duas pessoas) nao andam duas casas.
-     */
-    async moverEtapa(id, de, para) {
-      const r = await banco.executar(
-        "UPDATE core_demanda SET etapa = ?, atualizado_em = ? WHERE id = ? AND etapa = ?",
-        [para, agoraParaBanco(), id, de],
-      );
-      if (r.alterados === 1) {
-        const demanda = await banco.um("SELECT titulo FROM core_demanda WHERE id = ?", [id]);
-        const etapa = ETAPAS.find(([valor]) => valor === para)?.[1] ?? para;
-        avisar("demanda", id, { verbo: "moveu", nome: demanda?.titulo, complemento: `para ${etapa}` });
       }
       return r.alterados === 1;
     },

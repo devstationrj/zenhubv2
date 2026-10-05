@@ -60,3 +60,35 @@ export function nivelDe(usuario) {
   }
   return "sem nível";
 }
+
+// ------------------------------------------------------------- os quadros
+//
+// Os quadros das Demandas sao de cada conta, e a regra deles nao e a do grupo:
+// e ser o dono ou ter sido chamado para o quadro. Por isso a Diretoria, que so
+// le o resto do painel, tem os proprios quadros e mexe neles.
+//
+//   dono    faz tudo: renomeia, compartilha, apaga o quadro.
+//   editor  mexe nas listas e nos cartoes.
+//   leitor  so ve.
+//
+// Nem o superusuario entra num quadro que nao e dele: e o lugar das anotacoes
+// de cada um, e "passar por tudo" e para socorrer o painel, nao para ler o
+// caderno dos outros. Quem nao esta no quadro recebe "nao encontrado", e nao
+// "sem permissao": nem a existencia do quadro vaza.
+
+export const PAPEIS_NO_QUADRO = [
+  ["dono", "Dono"],
+  ["editor", "Pode editar"],
+  ["leitor", "Só vê"],
+];
+
+/** O papel desta conta no quadro: "dono" | "editor" | "leitor" | null. `membro` e a linha de core_quadromembro (ou null). */
+export function papelNoQuadro(usuario, quadro, membro = null) {
+  if (!usuario || !quadro) return null;
+  if (quadro.dono_id === usuario.id) return "dono";
+  if (!membro) return null;
+  return membro.pode_editar ? "editor" : "leitor";
+}
+
+export const podeEditarNoQuadro = (papel) => papel === "dono" || papel === "editor";
+export const podeGerirQuadro = (papel) => papel === "dono";

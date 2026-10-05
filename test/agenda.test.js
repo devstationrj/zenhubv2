@@ -1,5 +1,5 @@
-// O item da agenda com imagens (como a demanda) e o arrastar de um dia para
-// outro — e o arrastar de etapa no quadro de demandas, que usa o mesmo caminho.
+// O item da agenda com imagens (como o cartao dos quadros) e o arrastar de um
+// dia para outro. (O arrastar dos quadros das Demandas esta em quadros.test.js.)
 
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
@@ -169,23 +169,5 @@ describe("arrastar o cartao", () => {
     const r = await editor.post(`/agenda/${id}/mover/`, { data: somarDias(hoje, 2), de: hoje });
     assert.equal(r.status, 302);
     assert.equal(r.local, "/agenda/");
-  });
-
-  test("demanda arrastada de etapa: 204; etapa que ja mudou: 409 e nada anda", async () => {
-    const id = await repo.inserir(app.banco, "demanda", { titulo: "Card arrastado", etapa: "backlog", prioridade: "media", observacoes: "" });
-    const etapa = async () => (await app.banco.um("SELECT etapa FROM core_demanda WHERE id = ?", [id])).etapa;
-
-    await editor.get("/demandas/");
-    const ok = await editor.post(`/demandas/${id}/mover/`, { para: "producao", de: "backlog" }, { cabecalhos: { "X-Requested-With": "fetch" } });
-    assert.equal(ok.status, 204);
-    assert.equal(await etapa(), "producao");
-
-    const velho = await editor.post(`/demandas/${id}/mover/`, { para: "aprovacao", de: "backlog" }, { cabecalhos: { "X-Requested-With": "fetch" } });
-    assert.equal(velho.status, 409);
-    assert.equal(await etapa(), "producao");
-
-    const quadro = html((await editor.get("/demandas/")).texto);
-    assert.match(quadro, new RegExp(`data-cartao="${id}" data-arrastar data-mover="/demandas/${id}/mover/" data-de="producao"`));
-    assert.match(quadro, /data-soltar-em="aprovacao"/);
   });
 });

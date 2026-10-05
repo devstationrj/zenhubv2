@@ -19,31 +19,36 @@ let dono;
 const html = (t) => t.replace(/\s+/g, " ");
 const ids = async (tabela) => (await app.banco.consultar(`SELECT id FROM ${tabela} ORDER BY id`)).map((l) => l.id);
 
-async function semear() {
+async function semear(contaDoEditor) {
   const thais = await repo.inserir(app.banco, "responsavel", { nome: "Thais Souza", area: "Design", ativo: true });
   const erick = await repo.inserir(app.banco, "responsavel", { nome: "Erick Lima", area: "Video", ativo: true });
   const projeto = await repo.inserir(app.banco, "projeto", { nome: "Campanha de Natal", status: "andamento", progresso: 40, responsavel: thais });
-  const demanda = await repo.inserir(app.banco, "demanda", {
-    titulo: "Carrossel <script>alert(1)</script> de seguro", canal: "instagram", etapa: "producao", prioridade: "alta",
-    prazo: hoje, responsavel: thais, projeto, observacoes: "Linha um\nLinha <b>dois</b>\n\nOutro paragrafo",
+  // As demandas moram nos quadros de cada conta: este e o quadro do editor.
+  const quadro = await repo.inserir(app.banco, "quadro", { nome: "Quadro do Editor", dono: contaDoEditor });
+  const lista = await repo.inserir(app.banco, "lista", { nome: "Fazendo", quadro, posicao: 0 });
+  const cartao = await repo.inserir(app.banco, "cartao", {
+    titulo: "Carrossel <script>alert(1)</script> de seguro", tipo: "demanda", lista, prioridade: "alta", prazo: hoje,
+    posicao: 0, criado_por: contaDoEditor, texto: "Linha um\nLinha <b>dois</b>\n\nOutro paragrafo",
   });
   await repo.inserir(app.banco, "itemagenda", { titulo: "Live de terca", data: hoje, hora: "21:00:00", tipo: "live", canal: "youtube", responsavel: erick });
   await repo.inserir(app.banco, "metrica", { canal: "instagram", periodo: `${hoje.slice(0, 7)}-01`, investimento: 1234.5, alcance: 5000, leads: 50, conversas: 3 });
   await repo.inserir(app.banco, "influenciador", { nome: "Lia Influencer", rede: "instagram", handle: "@lia", status: "ativo", seguidores: 12000 });
   await repo.inserir(app.banco, "perfil", { nome: "Diretor Silva", cargo: "CEO", meta_semanal: 4, posts_semana: 2 });
   await repo.inserir(app.banco, "arquivo", { nome: "Roteiros", tipo: "pasta", projeto, url: "https://drive.google.com/x" });
-  return { thais, erick, projeto, demanda };
+  return { thais, erick, projeto, quadro, lista, cartao };
 }
 
 let base;
 before(async () => {
   app = await subir();
   hoje = hojeNoFuso(app.config.fuso);
-  await app.criarConta("editor", "Marketing", { pessoa: "Conta do Editor" });
+  const contaDoEditor = await app.criarConta("editor", "Marketing", { pessoa: "Conta do Editor" });
   await app.criarConta("leitor", "Diretoria");
-  await app.criarConta("admin", "Administracao");
+  const contaDoAdmin = await app.criarConta("admin", "Administracao");
   await app.criarConta("dono", null, { superusuario: true, pessoa: "Dono do Painel" });
-  base = await semear();
+  base = await semear(contaDoEditor);
+  // O admin edita o quadro do editor (a trava de edicao precisa de duas pessoas no mesmo cartao).
+  await app.banco.inserir("core_quadromembro", { quadro_id: base.quadro, usuario_id: contaDoAdmin, pode_editar: 1 });
   editor = app.navegador();
   await editor.entrar("editor");
   leitor = app.navegador();
@@ -59,7 +64,7 @@ after(() => app.encerrar());
 
 describe("as telas mostram os dados", () => {
   test("todas abrem, escapam o que vem do usuario e nao vazam 'undefined'", async () => {
-    const paginas = ["/", "/agenda/", "/demandas/", `/demandas/${base.demanda}/`, "/projetos/", "/metricas/",
+    const paginas = ["/", "/agenda/", "/demandas/", `/demandas/${base.quadro}/`, `/demandas/cartoes/${base.cartao}/`, "/projetos/", "/metricas/",
       "/influenciadores/", "/perfis/", "/equipe/", "/conexoes/"];
     for (const caminho of paginas) {
       const { status, texto } = await editor.get(caminho);
@@ -67,12 +72,12 @@ describe("as telas mostram os dados", () => {
       assert.ok(!texto.includes("<script>alert(1)</script>"), `HTML do usuario sem escape em ${caminho}`);
       assert.ok(!/undefined|\[object Object\]|NaN/.test(texto), `valor quebrado em ${caminho}`);
     }
-    assert.match((await editor.get("/demandas/")).texto, /Carrossel &lt;script&gt;alert\(1\)&lt;\/script&gt; de seguro/);
+    assert.match((await editor.get(`/demandas/${base.quadro}/`)).texto, /Carrossel &lt;script&gt;alert\(1\)&lt;\/script&gt; de seguro/);
   });
 
   test("todo link de editar de todas as telas abre", async () => {
     let total = 0;
-    for (const caminho of ["/", "/agenda/", "/demandas/", "/projetos/", "/metricas/", "/influenciadores/", "/perfis/", "/equipe/"]) {
+    for (const caminho of ["/", "/agenda/", `/demandas/${base.quadro}/`, "/projetos/", "/metricas/", "/influenciadores/", "/perfis/", "/equipe/"]) {
       const { texto } = await editor.get(caminho);
       for (const [, href] of texto.matchAll(/href="([^"]*\/editar\/[^"]*)"/g)) {
         total++;
@@ -94,14 +99,14 @@ describe("as telas mostram os dados", () => {
 
   test("datas saem no formato brasileiro e no fuso da empresa", async () => {
     const [ano, mes, dia] = hoje.split("-");
-    assert.match((await editor.get(`/demandas/${base.demanda}/`)).texto, new RegExp(`${dia}/${mes}/${ano}`));
+    assert.match((await editor.get(`/demandas/cartoes/${base.cartao}/`)).texto, new RegExp(`${dia}/${mes}/${ano}`));
     // criado_em e UTC no banco; a tela mostra o horario de Sao Paulo (UTC-3)
-    await app.banco.executar("UPDATE core_demanda SET criado_em = '2026-03-10 02:30:00.000000' WHERE id = ?", [base.demanda]);
-    assert.match((await editor.get(`/demandas/${base.demanda}/`)).texto, /Criada em 09\/03\/2026/);
+    await app.banco.executar("UPDATE core_cartao SET criado_em = '2026-03-10 02:30:00.000000' WHERE id = ?", [base.cartao]);
+    assert.match((await editor.get(`/demandas/cartoes/${base.cartao}/`)).texto, /Criado em 09\/03\/2026/);
   });
 
   test("texto longo do briefing vira paragrafos, com o HTML dentro escapado", async () => {
-    const { texto } = await editor.get(`/demandas/${base.demanda}/`);
+    const { texto } = await editor.get(`/demandas/cartoes/${base.cartao}/`);
     assert.match(texto, /<p>Linha um<br>Linha &lt;b&gt;dois&lt;\/b&gt;<\/p>/);
     assert.match(texto, /<p>Outro paragrafo<\/p>/);
   });
@@ -117,46 +122,14 @@ describe("as telas mostram os dados", () => {
 
 // ============================================================ filtros e blocos
 
-describe("filtros do quadro e blocos", () => {
-  test("filtra por canal, busca (sem tratar % e _ como curinga) e por pessoa", async () => {
-    await repo.inserir(app.banco, "demanda", { titulo: "Promo 100% off", canal: "youtube", etapa: "backlog", observacoes: "" });
-    await repo.inserir(app.banco, "demanda", { titulo: "Promo 100 por cento", canal: "youtube", etapa: "backlog", observacoes: "" });
-
-    const cards = async (q) => (await editor.get(`/demandas/${q}`)).texto.match(/class="t( [^"]*)?"/g)?.length ?? 0;
-    assert.equal(await cards("?canal=youtube"), 2);
-    assert.equal(await cards("?canal=instagram"), 1);
-    assert.equal(await cards("?q=promo"), 2);
-    // O pg-mem nao implementa o escape padrao do LIKE do PostgreSQL (barra invertida),
-    // entao so o SQLite confere isto; no PostgreSQL de verdade o escape e o mesmo.
-    if (process.env.TESTE_BANCO !== "pg") {
-      assert.equal(await cards("?q=100%25"), 1, "% e literal na busca, nao curinga");
-      assert.equal(await cards("?q=100_"), 0, "_ tambem");
-    }
-    assert.equal(await cards("?q=CARROSSEL"), 1, "sem diferenciar maiuscula");
-    assert.equal(await cards("?quem=ninguem"), 2);
-    assert.equal(await cards(`?quem=${base.thais}`), 1);
-
-    await app.banco.executar("DELETE FROM core_demanda WHERE titulo LIKE 'Promo%'");
-  });
-
-  test("'minhas' so aparece para quem tem conta ligada a uma pessoa, e filtra por ela", async () => {
-    assert.ok(!(await leitor.get("/demandas/")).texto.includes('value="minhas"'));
-    assert.match((await editor.get("/demandas/")).texto, /value="minhas"[^>]*>Minhas \(Conta do Editor\)/);
-    const pessoa = (await app.banco.um("SELECT id FROM core_responsavel WHERE nome = 'Conta do Editor'")).id;
-    const d = await repo.inserir(app.banco, "demanda", { titulo: "Minha demanda", etapa: "backlog", responsavel: pessoa });
-    const t = (await editor.get("/demandas/?quem=minhas")).texto;
-    assert.match(t, /Minha demanda/);
-    assert.ok(!t.includes("Carrossel"));
-    await app.banco.executar("DELETE FROM core_demanda WHERE id = ?", [d]);
-  });
-
-  test("bloco parcial devolve so o pedaco, com os filtros da URL", async () => {
-    const r = await editor.get("/demandas/?canal=instagram&parcial=principal", { cabecalhos: { "x-requested-with": "fetch" } });
+describe("blocos", () => {
+  test("bloco parcial devolve so o pedaco", async () => {
+    const r = await editor.get(`/demandas/${base.quadro}/?parcial=principal`, { cabecalhos: { "x-requested-with": "fetch" } });
     assert.equal(r.status, 200);
-    assert.ok(!r.texto.includes("<html") && !r.texto.includes("<form class=\"filters\""), "so o bloco");
+    assert.ok(!r.texto.includes("<html") && !r.texto.includes('class="quadro-topo"'), "so o bloco");
     assert.match(r.texto, /Carrossel/);
     assert.ok(!r.texto.includes("Live de terca"));
-    assert.equal((await editor.get("/demandas/?parcial=inexistente")).status, 404);
+    assert.equal((await editor.get(`/demandas/${base.quadro}/?parcial=inexistente`)).status, 404);
   });
 
   // REGRESSAO: no painel antigo o link "Editar" do cartao, depois da primeira
@@ -214,17 +187,9 @@ describe("agenda", () => {
     for (const id of criados) await app.banco.executar("DELETE FROM core_itemagenda WHERE id = ?", [id]);
   });
 
-  // REGRESSAO: a ordem era alfabetica ("media, baixa, alta").
-  test("REGRESSAO: prioridade ordena por importancia, projeto por andamento", async () => {
-    const ordem = [];
-    for (const p of ["baixa", "media", "alta"]) {
-      ordem.push(await repo.inserir(app.banco, "demanda", { titulo: `Prio ${p}`, prioridade: p, etapa: "aprovacao", prazo: hoje, observacoes: "" }));
-    }
-    const t = (await editor.get("/demandas/?q=prio")).texto;
-    const vistos = [...t.matchAll(/Prio (alta|media|baixa)/g)].map((m) => m[1]);
-    assert.deepEqual(vistos, ["alta", "media", "baixa"]);
-    for (const id of ordem) await app.banco.executar("DELETE FROM core_demanda WHERE id = ?", [id]);
-
+  // REGRESSAO: a ordem era alfabetica. (Nos quadros, a ordem e a que o time
+  // deixou arrastando — ver quadros.test.js.)
+  test("REGRESSAO: projeto ordena por andamento, nao pelo texto", async () => {
     const ps = [];
     for (const s of ["concluido", "pausado", "planejamento"]) ps.push(await repo.inserir(app.banco, "projeto", { nome: `Proj ${s}`, status: s }));
     const lista = [...(await editor.get("/projetos/")).texto.matchAll(/<h3>(Campanha de Natal|Proj \w+)<\/h3>/g)].map((m) => m[1]);
@@ -233,158 +198,13 @@ describe("agenda", () => {
   });
 });
 
-// ============================================================ demandas
+// ============================================================ ids estranhos
 
-describe("demandas: criar, mover, comentar, editar, excluir", () => {
-  let id;
-
-  test("criar grava, anota 'Demanda criada.' e volta para o quadro", async () => {
-    await editor.get("/demandas/nova/");
-    const r = await editor.post("/demandas/nova/", {
-      titulo: "  Post do dia das maes  ", canal: "instagram", etapa: "backlog", prioridade: "alta", prazo: hoje,
-      responsavel: String(base.thais), projeto: "", observacoes: "Briefing",
-    });
-    assert.equal(r.status, 302);
-    assert.equal(r.local, "/demandas/");
-    const linha = await app.banco.um("SELECT * FROM core_demanda WHERE titulo = 'Post do dia das maes'");
-    assert.ok(linha, "titulo sem os espacos das pontas");
-    id = linha.id;
-    const eu = await app.banco.um("SELECT id FROM core_responsavel WHERE nome = 'Conta do Editor'");
-    assert.equal(linha.responsavel_id, eu.id, "o responsavel e quem criou — o que o formulario mandou nao vale");
-    assert.equal(linha.projeto_id, null);
-    assert.equal(linha.trello_card_id, "", "campo de integracao nao e tocado pelo formulario");
-    const historico = await app.banco.consultar("SELECT tipo, texto FROM core_movimento WHERE demanda_id = ?", [id]);
-    assert.deepEqual(historico, [{ tipo: "criacao", texto: "Demanda criada." }]);
-  });
-
-  test("erros de validacao ficam ao lado do campo e o que foi digitado permanece", async () => {
-    await editor.get("/demandas/nova/");
-    const r = await editor.post("/demandas/nova/", { titulo: "", canal: "xyz", prazo: "31/12/2026", etapa: "backlog", prioridade: "media" });
-    assert.equal(r.status, 200);
-    const t = html(r.texto);
-    assert.match(t, /Este campo é obrigatório\./);
-    assert.match(t, /Faça uma escolha válida\. xyz não é uma das escolhas disponíveis\./);
-    assert.match(t, /Informe uma data válida\./);
-    assert.match(t, /value="31\/12\/2026"/, "o valor errado continua no campo");
-  });
-
-  test("o formulario nem tem o campo responsavel: e sempre quem salva", async () => {
-    const tela = (await editor.get("/demandas/nova/")).texto;
-    assert.ok(!tela.includes('name="responsavel"'));
-    const r = await editor.post("/demandas/nova/", { titulo: "Forjada", etapa: "backlog", prioridade: "media", responsavel: "999999" });
-    assert.equal(r.status, 302);
-    const d = await app.banco.um("SELECT r.nome FROM core_demanda d JOIN core_responsavel r ON r.id = d.responsavel_id WHERE d.titulo = 'Forjada'");
-    assert.equal(d.nome, "Conta do Editor");
-    await app.banco.executar("DELETE FROM core_movimento WHERE demanda_id IN (SELECT id FROM core_demanda WHERE titulo = 'Forjada')");
-    await app.banco.executar("DELETE FROM core_demanda WHERE titulo = 'Forjada'");
-  });
-
-  test("conta sem pessoa na equipe ganha uma ao salvar, uma vez so", async () => {
-    for (const titulo of ["Do admin 1", "Do admin 2"]) {
-      await admin.get("/demandas/nova/");
-      assert.equal((await admin.post("/demandas/nova/", { titulo, etapa: "backlog", prioridade: "media" })).status, 302);
-    }
-    const pessoas = await app.banco.consultar(
-      "SELECT r.id, r.nome FROM core_responsavel r JOIN auth_user u ON u.id = r.usuario_id WHERE u.username = 'admin'",
-    );
-    assert.equal(pessoas.length, 1);
-    assert.equal(pessoas[0].nome, "admin");
-    const donos = await app.banco.consultar("SELECT DISTINCT responsavel_id FROM core_demanda WHERE titulo LIKE 'Do admin%'");
-    assert.deepEqual(donos.map((d) => d.responsavel_id), [pessoas[0].id]);
-    await app.banco.executar("DELETE FROM core_movimento WHERE demanda_id IN (SELECT id FROM core_demanda WHERE titulo LIKE 'Do admin%')");
-    await app.banco.executar("DELETE FROM core_demanda WHERE titulo LIKE 'Do admin%'");
-  });
-
-  test("mover avanca, volta e vai direto; nao passa das pontas; anota no historico", async () => {
-    const etapa = async () => (await app.banco.um("SELECT etapa FROM core_demanda WHERE id = ?", [id])).etapa;
-    await editor.get(`/demandas/${id}/`);
-    await editor.post(`/demandas/${id}/mover/`, { direcao: "frente" });
-    assert.equal(await etapa(), "producao");
-    await editor.post(`/demandas/${id}/mover/`, { direcao: "tras" });
-    await editor.post(`/demandas/${id}/mover/`, { direcao: "tras" });
-    assert.equal(await etapa(), "backlog", "nao passa da primeira");
-    await editor.post(`/demandas/${id}/mover/`, { para: "publicado" });
-    assert.equal(await etapa(), "publicado");
-    await editor.post(`/demandas/${id}/mover/`, { direcao: "frente" });
-    assert.equal(await etapa(), "publicado", "nao passa da ultima");
-    await editor.post(`/demandas/${id}/mover/`, { para: "inventada" });
-    assert.equal(await etapa(), "publicado");
-
-    const historico = (await app.banco.consultar("SELECT texto FROM core_movimento WHERE tipo = 'etapa' AND demanda_id = ? ORDER BY id", [id])).map((m) => m.texto);
-    assert.deepEqual(historico, ["Backlog para Produção", "Produção para Backlog", "Backlog para Publicado"]);
-  });
-
-  test("dois cliques rapidos em 'avancar' andam uma casa so", async () => {
-    await app.banco.executar("UPDATE core_demanda SET etapa = 'backlog' WHERE id = ?", [id]);
-    await editor.get(`/demandas/${id}/`);
-    // cada clique vem de uma tela que mostrava "backlog": o segundo chega com a etapa ja andada
-    const [a, b] = await Promise.all([
-      editor.post(`/demandas/${id}/mover/`, { para: "producao" }),
-      editor.post(`/demandas/${id}/mover/`, { para: "producao" }),
-    ]);
-    assert.deepEqual([a.status, b.status], [302, 302]);
-    const anotacoes = await app.banco.consultar("SELECT id FROM core_movimento WHERE tipo = 'etapa' AND texto = 'Backlog para Produção'");
-    assert.equal(anotacoes.length, 2, "as duas linhas do teste anterior + esta");
-    assert.equal((await app.banco.um("SELECT etapa FROM core_demanda WHERE id = ?", [id])).etapa, "producao");
-  });
-
-  test("comentar guarda o recado (escapado) e ignora comentario vazio", async () => {
-    await editor.get(`/demandas/${id}/`);
-    await editor.post(`/demandas/${id}/comentar/`, { texto: "  Ficou otimo <i>mesmo</i>  " });
-    await editor.post(`/demandas/${id}/comentar/`, { texto: "   " });
-    const c = await app.banco.consultar("SELECT texto FROM core_movimento WHERE tipo = 'comentario' AND demanda_id = ?", [id]);
-    assert.deepEqual(c, [{ texto: "Ficou otimo <i>mesmo</i>" }]);
-    const t = (await editor.get(`/demandas/${id}/`)).texto;
-    assert.match(t, /Ficou otimo &lt;i&gt;mesmo&lt;\/i&gt;/);
-    assert.match(t, /Conta do Editor/, "quem fez");
-  });
-
-  test("REGRESSAO: o atalho do cartao da demanda abre o detalhe, nao a edicao — e vale para a leitura", async () => {
-    for (const quem of [editor, leitor]) {
-      const quadro = html((await quem.get("/demandas/")).texto);
-      const cartao = /<div class="card [^"]*cartao-clicavel[^"]*"[^>]*>(.*?)class="cartao-selos"/.exec(quadro);
-      assert.ok(cartao, "o cartao e clicavel");
-      assert.match(cartao[1], /class="t abrir-cartao" href="\/demandas\/\d+\/"/);
-    }
-  });
-
-  test("leitura le o detalhe mas nao comenta, nem move", async () => {
-    assert.equal((await leitor.get(`/demandas/${id}/`)).status, 200);
-    // ("m-comentario" e a classe de um comentario que ja existe; o que nao pode ter e o formulario)
-    assert.ok(!(await leitor.get(`/demandas/${id}/`)).texto.includes(`action="/demandas/${id}/comentar/"`));
-    assert.equal((await leitor.post(`/demandas/${id}/comentar/`, { texto: "oi" })).status, 403);
-    assert.equal((await leitor.post(`/demandas/${id}/mover/`, { direcao: "frente" })).status, 403);
-  });
-
-  test("editar anota so o que mudou, com nomes legiveis — e quem editou vira o responsavel", async () => {
-    await app.banco.executar("UPDATE core_demanda SET responsavel_id = ? WHERE id = ?", [base.thais, id]);
-    await editor.get(`/demandas/${id}/editar/`);
-    await editor.post(`/demandas/${id}/editar/`, {
-      titulo: "Post do dia das maes", canal: "instagram", etapa: "producao", prioridade: "media", prazo: somarDias(hoje, 3),
-      responsavel: String(base.erick), projeto: String(base.projeto), observacoes: "Briefing editado",
-    });
-    const a = await app.banco.um("SELECT texto FROM core_movimento WHERE tipo = 'alteracao' AND demanda_id = ?", [id]);
-    assert.match(a.texto, /prioridade: Alta para Média/);
-    assert.match(a.texto, /prazo: \d\d\/\d\d\/\d{4} para \d\d\/\d\d\/\d{4}/);
-    assert.match(a.texto, /responsável: Thais Souza para Conta do Editor/);
-    assert.match(a.texto, /projeto: — para Campanha de Natal/);
-    assert.ok(!a.texto.includes("titulo:"), "titulo nao mudou");
-    assert.ok(!a.texto.includes("observacoes"), "briefing nao e vigiado (mudaria demais)");
-  });
-
-  test("excluir pede confirmacao, so apaga por POST e leva o historico junto", async () => {
-    assert.match((await editor.get(`/demandas/${id}/excluir/`)).texto, /Excluir mesmo assim/);
-    assert.ok(await repo.existe(app.banco, "demanda", id), "GET nao apaga");
-    await editor.post(`/demandas/${id}/excluir/`);
-    assert.equal(await repo.existe(app.banco, "demanda", id), false);
-    assert.equal((await app.banco.consultar("SELECT id FROM core_movimento WHERE demanda_id = ?", [id])).length, 0);
-    assert.equal((await editor.get(`/demandas/${id}/`)).status, 404);
-  });
-
+describe("enderecos", () => {
   test("ids que nao existem ou nao sao numero dao 404 (nunca 500)", async () => {
     for (const caminho of ["/demandas/999999/", "/demandas/abc/", "/demandas/0/", "/demandas/-1/", "/demandas/99999999999999/",
-      "/demandas/999999/editar/", "/agenda/999999/editar/", "/cadastro/projeto/999999/editar/", "/cadastro/inventado/novo/",
-      "/cadastro/projeto/abc/excluir/"]) {
+      "/demandas/999999/editar/", "/demandas/cartoes/999999/", "/demandas/cartoes/abc/editar/", "/demandas/listas/999999/editar/",
+      "/agenda/999999/editar/", "/cadastro/projeto/999999/editar/", "/cadastro/inventado/novo/", "/cadastro/projeto/abc/excluir/"]) {
       assert.equal((await editor.get(caminho)).status, 404, caminho);
     }
   });
@@ -395,11 +215,11 @@ describe("demandas: criar, mover, comentar, editar, excluir", () => {
 describe("trava de edicao: ninguem grava por cima de ninguem", () => {
   let id;
   before(async () => {
-    id = await repo.inserir(app.banco, "demanda", { titulo: "Peca compartilhada", etapa: "backlog", observacoes: "original" });
+    id = await repo.inserir(app.banco, "cartao", { titulo: "Peca compartilhada", tipo: "demanda", lista: base.lista, posicao: 1, texto: "original" });
   });
 
   const versaoDoFormulario = (t) => /name="versao" value="([^"]+)"/.exec(t)?.[1];
-  const campos = (extra) => ({ titulo: "Peca compartilhada", canal: "", etapa: "backlog", prioridade: "media", prazo: "", responsavel: "", projeto: "", observacoes: "original", ...extra });
+  const campos = (extra) => ({ titulo: "Peca compartilhada", lista: String(base.lista), prioridade: "media", prazo: "", texto: "original", ...extra });
 
   test("se outra pessoa gravou no meio, nada e sobrescrito e a tela mostra o que foi digitado", async () => {
     const a = app.navegador();
@@ -407,23 +227,23 @@ describe("trava de edicao: ninguem grava por cima de ninguem", () => {
     await a.entrar("editor");
     await b.entrar("admin");
 
-    const abertoPorA = (await a.get(`/demandas/${id}/editar/`)).texto;
+    const abertoPorA = (await a.get(`/demandas/cartoes/${id}/editar/`)).texto;
     const versaoDeA = versaoDoFormulario(abertoPorA);
-    const abertoPorB = (await b.get(`/demandas/${id}/editar/`)).texto;
+    const abertoPorB = (await b.get(`/demandas/cartoes/${id}/editar/`)).texto;
 
-    assert.equal((await b.post(`/demandas/${id}/editar/`, campos({ versao: versaoDoFormulario(abertoPorB), observacoes: "mudanca do B" }))).status, 302);
+    assert.equal((await b.post(`/demandas/cartoes/${id}/editar/`, campos({ versao: versaoDoFormulario(abertoPorB), texto: "mudanca do B" }))).status, 302);
 
-    const recusado = await a.post(`/demandas/${id}/editar/`, campos({ versao: versaoDeA, observacoes: "mudanca do A" }));
+    const recusado = await a.post(`/demandas/cartoes/${id}/editar/`, campos({ versao: versaoDeA, texto: "mudanca do A" }));
     assert.equal(recusado.status, 200);
     assert.match(recusado.texto, /Não salvei\./);
     assert.match(recusado.texto, />mudanca do A</, "o que A digitou continua na tela");
-    assert.equal((await app.banco.um("SELECT observacoes FROM core_demanda WHERE id = ?", [id])).observacoes, "mudanca do B");
+    assert.equal((await app.banco.um("SELECT texto FROM core_cartao WHERE id = ?", [id])).texto, "mudanca do B");
 
     // com a versao nova (a que a tela devolveu), salvar de novo vale
     const novaVersao = versaoDoFormulario(recusado.texto);
     assert.notEqual(novaVersao, versaoDeA);
-    assert.equal((await a.post(`/demandas/${id}/editar/`, campos({ versao: novaVersao, observacoes: "mudanca do A" }))).status, 302);
-    assert.equal((await app.banco.um("SELECT observacoes FROM core_demanda WHERE id = ?", [id])).observacoes, "mudanca do A");
+    assert.equal((await a.post(`/demandas/cartoes/${id}/editar/`, campos({ versao: novaVersao, texto: "mudanca do A" }))).status, 302);
+    assert.equal((await app.banco.um("SELECT texto FROM core_cartao WHERE id = ?", [id])).texto, "mudanca do A");
   });
 
   // REGRESSAO: conferir e depois gravar (dois passos) deixava passar duas
@@ -433,12 +253,12 @@ describe("trava de edicao: ninguem grava por cima de ninguem", () => {
     const b = app.navegador();
     await a.entrar("editor");
     await b.entrar("admin");
-    const versao = versaoDoFormulario((await a.get(`/demandas/${id}/editar/`)).texto);
-    await b.get(`/demandas/${id}/editar/`);
+    const versao = versaoDoFormulario((await a.get(`/demandas/cartoes/${id}/editar/`)).texto);
+    await b.get(`/demandas/cartoes/${id}/editar/`);
 
     const [ra, rb] = await Promise.all([
-      a.post(`/demandas/${id}/editar/`, campos({ versao, observacoes: "corrida A" })),
-      b.post(`/demandas/${id}/editar/`, campos({ versao, observacoes: "corrida B" })),
+      a.post(`/demandas/cartoes/${id}/editar/`, campos({ versao, texto: "corrida A" })),
+      b.post(`/demandas/cartoes/${id}/editar/`, campos({ versao, texto: "corrida B" })),
     ]);
     assert.deepEqual([ra.status, rb.status].sort(), [200, 302], "uma grava (302), a outra e recusada (200)");
   });
@@ -446,17 +266,17 @@ describe("trava de edicao: ninguem grava por cima de ninguem", () => {
   test("formulario sem versao (tela antiga, robo) passa direto", async () => {
     const n = app.navegador();
     await n.entrar("editor");
-    await n.get(`/demandas/${id}/editar/`);
-    assert.equal((await n.post(`/demandas/${id}/editar/`, campos({ observacoes: "sem versao" }))).status, 302);
+    await n.get(`/demandas/cartoes/${id}/editar/`);
+    assert.equal((await n.post(`/demandas/cartoes/${id}/editar/`, campos({ texto: "sem versao" }))).status, 302);
   });
 
   test("o cadastro apagado enquanto se edita da 404, nao erro", async () => {
-    const outro = await repo.inserir(app.banco, "demanda", { titulo: "Vai sumir", etapa: "backlog", observacoes: "" });
+    const outro = await repo.inserir(app.banco, "cartao", { titulo: "Vai sumir", tipo: "demanda", lista: base.lista, posicao: 2 });
     const n = app.navegador();
     await n.entrar("editor");
-    const versao = versaoDoFormulario((await n.get(`/demandas/${outro}/editar/`)).texto);
-    await app.banco.executar("DELETE FROM core_demanda WHERE id = ?", [outro]);
-    const r = await n.post(`/demandas/${outro}/editar/`, campos({ versao, titulo: "Vai sumir" }));
+    const versao = versaoDoFormulario((await n.get(`/demandas/cartoes/${outro}/editar/`)).texto);
+    await app.banco.executar("DELETE FROM core_cartao WHERE id = ?", [outro]);
+    const r = await n.post(`/demandas/cartoes/${outro}/editar/`, campos({ versao, titulo: "Vai sumir" }));
     assert.equal(r.status, 404);
   });
 });
@@ -501,18 +321,15 @@ describe("cadastros genericos", () => {
   test("apagar uma pessoa limpa as referencias a ela; apagar projeto tambem", async () => {
     const p = await repo.inserir(app.banco, "responsavel", { nome: "Temporaria", ativo: true });
     const proj = await repo.inserir(app.banco, "projeto", { nome: "Temporario", status: "andamento", responsavel: p });
-    const d = await repo.inserir(app.banco, "demanda", { titulo: "Ligada", etapa: "backlog", responsavel: p, projeto: proj, observacoes: "" });
+    const item = await repo.inserir(app.banco, "itemagenda", { titulo: "Ligado", data: hoje, responsavel: p });
     const a = await repo.inserir(app.banco, "arquivo", { nome: "Ligado", projeto: proj });
 
     await editor.get(`/cadastro/responsavel/${p}/excluir/`);
     assert.equal((await editor.post(`/cadastro/responsavel/${p}/excluir/`)).status, 302);
-    let linha = await app.banco.um("SELECT responsavel_id, projeto_id FROM core_demanda WHERE id = ?", [d]);
-    assert.equal(linha.responsavel_id, null);
+    assert.equal((await app.banco.um("SELECT responsavel_id FROM core_itemagenda WHERE id = ?", [item])).responsavel_id, null);
     assert.equal((await app.banco.um("SELECT responsavel_id FROM core_projeto WHERE id = ?", [proj])).responsavel_id, null);
 
     await editor.post(`/cadastro/projeto/${proj}/excluir/`);
-    linha = await app.banco.um("SELECT projeto_id FROM core_demanda WHERE id = ?", [d]);
-    assert.equal(linha.projeto_id, null);
     assert.equal((await app.banco.um("SELECT projeto_id FROM core_arquivo WHERE id = ?", [a])).projeto_id, null);
   });
 
@@ -530,7 +347,7 @@ describe("cadastros genericos", () => {
 
   test("REGRESSAO: ?next= de outro site ou javascript: nao vira link nem redirecionamento", async () => {
     for (const next of ["javascript:alert(document.cookie)", "//site-do-mal.com/x", "https://site-do-mal.com", "/\\evil.com"]) {
-      const t = (await editor.get(`/demandas/nova/?next=${encodeURIComponent(next)}`)).texto;
+      const t = (await editor.get(`/demandas/cartoes/novo/?next=${encodeURIComponent(next)}`)).texto;
       const cancelar = /<a class="btn" href="([^"]*)">Cancelar/.exec(t)?.[1];
       assert.equal(cancelar, "/demandas/", next);
       assert.ok(!t.includes("javascript:alert"), next);
@@ -539,18 +356,21 @@ describe("cadastros genericos", () => {
   });
 
   test("depois de salvar volta para onde a pessoa estava, se for deste site", async () => {
-    await editor.get("/demandas/nova/?next=%2Fagenda%2F");
-    const r = await editor.post("/demandas/nova/", { titulo: "Volta pra agenda", etapa: "backlog", prioridade: "media", next: "/agenda/" });
+    await editor.get("/demandas/cartoes/novo/?next=%2Fagenda%2F");
+    const lista = String(base.lista);
+    const r = await editor.post("/demandas/cartoes/novo/", { titulo: "Volta pra agenda", lista, prioridade: "media", next: "/agenda/" });
     assert.equal(r.local, "/agenda/");
-    const de_fora = await editor.post("/demandas/nova/", { titulo: "Nao volta", etapa: "backlog", prioridade: "media", next: "https://site-do-mal.com" });
-    assert.equal(de_fora.local, "/demandas/");
-    await app.banco.executar("DELETE FROM core_demanda WHERE titulo IN ('Volta pra agenda', 'Nao volta')");
+    const de_fora = await editor.post("/demandas/cartoes/novo/", { titulo: "Nao volta", lista, prioridade: "media", next: "https://site-do-mal.com" });
+    assert.equal(de_fora.local, `/demandas/${base.quadro}/`, "sem destino valido, volta ao quadro");
+    await app.banco.executar("DELETE FROM core_cartao WHERE titulo IN ('Volta pra agenda', 'Nao volta')");
   });
 
-  // REGRESSAO: ?quem=² (e parecidos) derrubava o quadro com um erro 500.
+  // REGRESSAO: ?quem=² (e parecidos) derrubava o quadro com um erro 500. (O
+  // quadro novo nao tem filtro, mas parametro estranho continua nao derrubando.)
   test("REGRESSAO: parametros estranhos nunca dao erro 500", async () => {
     for (const q of ["?quem=%C2%B2", "?quem=99999999999999999999", "?quem=-1", "?quem=%00", "?canal=%00", "?q=%25%25%25", "?q=" + "a".repeat(5000)]) {
       assert.equal((await editor.get(`/demandas/${q}`)).status, 200, q);
+      assert.equal((await editor.get(`/demandas/${base.quadro}/${q}`)).status, 200, q);
     }
     for (const c of ["/metricas/?fonte=%00", "/agenda/?semana=%00", "/?x=%00"]) {
       assert.equal((await editor.get(c)).status, 200, c);

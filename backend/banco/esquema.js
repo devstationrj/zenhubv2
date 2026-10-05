@@ -251,3 +251,73 @@ export function ddlBiografiaDaEquipe(dialeto) {
   const t = tipos(dialeto);
   return [`ALTER TABLE core_responsavel ADD COLUMN bio ${t.longo} NOT NULL DEFAULT ''`];
 }
+
+/**
+ * Os quadros das Demandas (migracao 0007), no jeito do Trello: cada conta tem os
+ * seus quadros, com listas e cartoes, e pode compartilhar um quadro com outras
+ * contas (quem edita e quem so ve). O cartao e uma demanda (prazo, prioridade,
+ * concluida) ou uma anotacao (texto livre com cor de post-it).
+ *
+ * Substitui core_demanda, core_movimento e core_anexo, que saem nesta migracao
+ * (decisao de 05/10/2026: comecar do zero).
+ */
+export function ddlQuadros(dialeto) {
+  const t = tipos(dialeto);
+  const nn = "NOT NULL";
+  return [
+    "DROP TABLE IF EXISTS core_movimento",
+    "DROP TABLE IF EXISTS core_anexo",
+    "DROP TABLE IF EXISTS core_demanda",
+
+    `CREATE TABLE IF NOT EXISTS core_quadro (
+       id ${t.pk},
+       nome ${t.texto(80)} ${nn},
+       dono_id ${t.inteiro} ${nn} REFERENCES auth_user (id) ON DELETE CASCADE,
+       criado_em ${t.dataHora} ${nn},
+       atualizado_em ${t.dataHora} ${nn})`,
+    `CREATE INDEX IF NOT EXISTS idx_quadro_dono ON core_quadro (dono_id)`,
+
+    `CREATE TABLE IF NOT EXISTS core_quadromembro (
+       id ${t.pk},
+       quadro_id ${t.inteiro} ${nn} REFERENCES core_quadro (id) ON DELETE CASCADE,
+       usuario_id ${t.inteiro} ${nn} REFERENCES auth_user (id) ON DELETE CASCADE,
+       pode_editar ${t.booleano} ${nn},
+       CONSTRAINT membro_unico_por_quadro UNIQUE (quadro_id, usuario_id))`,
+    `CREATE INDEX IF NOT EXISTS idx_quadromembro_usuario ON core_quadromembro (usuario_id)`,
+
+    `CREATE TABLE IF NOT EXISTS core_lista (
+       id ${t.pk},
+       quadro_id ${t.inteiro} ${nn} REFERENCES core_quadro (id) ON DELETE CASCADE,
+       nome ${t.texto(60)} ${nn},
+       posicao ${t.inteiro} ${nn},
+       atualizado_em ${t.dataHora} ${nn})`,
+    `CREATE INDEX IF NOT EXISTS idx_lista_quadro ON core_lista (quadro_id, posicao)`,
+
+    `CREATE TABLE IF NOT EXISTS core_cartao (
+       id ${t.pk},
+       lista_id ${t.inteiro} ${nn} REFERENCES core_lista (id) ON DELETE CASCADE,
+       tipo ${t.texto(10)} ${nn},
+       titulo ${t.texto(200)} ${nn},
+       texto ${t.longo} ${nn},
+       prazo ${t.data} NULL,
+       prioridade ${t.texto(10)} ${nn},
+       concluida ${t.booleano} ${nn},
+       cor ${t.texto(10)} ${nn},
+       posicao ${t.inteiro} ${nn},
+       imagem ${t.texto(100)} ${nn},
+       criado_por_id ${t.inteiro} NULL REFERENCES auth_user (id) ON DELETE SET NULL,
+       criado_em ${t.dataHora} ${nn},
+       atualizado_em ${t.dataHora} ${nn})`,
+    `CREATE INDEX IF NOT EXISTS idx_cartao_lista ON core_cartao (lista_id, posicao)`,
+    `CREATE INDEX IF NOT EXISTS idx_cartao_prazo ON core_cartao (prazo)`,
+
+    `CREATE TABLE IF NOT EXISTS core_anexocartao (
+       id ${t.pk},
+       cartao_id ${t.inteiro} ${nn} REFERENCES core_cartao (id) ON DELETE CASCADE,
+       arquivo ${t.texto(100)} ${nn},
+       nome ${t.texto(160)} ${nn},
+       criado_em ${t.dataHora} ${nn},
+       usuario_id ${t.inteiro} NULL REFERENCES auth_user (id) ON DELETE SET NULL)`,
+    `CREATE INDEX IF NOT EXISTS idx_anexocartao_cartao ON core_anexocartao (cartao_id, id)`,
+  ];
+}

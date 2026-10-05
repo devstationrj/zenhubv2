@@ -240,7 +240,7 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important;user-s
 }
 
 /* =====================================================================
-   QUADROS NO JEITO DO TRELLO (agenda e demandas)
+   QUADROS NO JEITO DO TRELLO (agenda e os quadros das Demandas)
    Coluna quase preta e lisa, título em caixa alta com a contagem ao lado.
    Cartão grafite, capa de borda a borda, etiquetas coloridas, título e uma
    linha de selos — nada de ficha dentro do cartão: o resto está no detalhe.
@@ -296,12 +296,6 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important;user-s
  font-size:11.5px;font-weight:700;line-height:20px;text-transform:uppercase;letter-spacing:.02em;
  background:#2c333a;color:#b6c2cf;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 }
-/* etapas da demanda: da fila ao ar */
-.etiqueta.etapa-backlog{background:#2c333a;color:#b6c2cf}
-.etiqueta.etapa-producao{background:#09326c;color:#cce0ff}
-.etiqueta.etapa-aprovacao{background:#533f04;color:#f8e6a0}
-.etiqueta.etapa-agendado{background:#164555;color:#c6edfb}
-.etiqueta.etapa-publicado{background:#164b35;color:#baf3db}
 /* tipos da agenda */
 .etiqueta.tipo-gravacao{background:#702e00;color:#fedec8}
 .etiqueta.tipo-live{background:#5d1f1a;color:#ffd5d2}
@@ -329,6 +323,120 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important;user-s
 .area-trabalho .cartao-trello.cartao-fantasma{outline-color:transparent;box-shadow:0 18px 38px rgba(0,0,0,.6),0 4px 10px rgba(0,0,0,.4)}
 .area-trabalho .cartao-trello.cartao-vaga{background:rgba(255,255,255,.07)!important;border:0!important;outline:0}
 .area-trabalho .day.recebendo,.area-trabalho .col.recebendo{background:#161a0a;border-color:rgba(133,184,255,.6);box-shadow:0 0 0 1px rgba(133,184,255,.35)}
+
+/* =====================================================================
+   OS QUADROS DAS DEMANDAS (05/10/2026) — cada conta com os seus quadros.
+   As listas ficam lado a lado e o quadro rola de lado, como no Trello (o
+   número de listas é de cada um, então não é grade de cinco colunas).
+   A anotação é um post-it: fundo claro na cor escolhida, texto escuro.
+   ===================================================================== */
+.area-trabalho .board.quadro-pessoal{display:flex;align-items:flex-start;gap:12px;overflow-x:auto;padding:4px 2px 14px}
+.area-trabalho .quadro-pessoal>.col{flex:0 0 272px;max-width:272px}
+.quadro-pessoal .col>header{position:relative}
+.quadro-pessoal .col>header h3{overflow-wrap:anywhere}
+
+/* o menu da lista (⋯): renomear, mudar de lugar, excluir */
+.lista-menu{position:relative}
+.lista-menu>summary{list-style:none;cursor:pointer;width:28px;height:24px;display:grid;place-items:center;border-radius:6px;color:#9fadbc;font-size:16px;line-height:1}
+.lista-menu>summary::-webkit-details-marker{display:none}
+.lista-menu>summary:hover,.lista-menu[open]>summary{background:rgba(166,197,226,.16);color:#dee4ea}
+.lista-menu-itens{
+ position:absolute;right:0;top:30px;z-index:5;min-width:190px;display:flex;flex-direction:column;padding:6px;
+ background:#282e33;border:1px solid rgba(255,255,255,.08);border-radius:10px;box-shadow:0 12px 28px rgba(0,0,0,.5);
+}
+.lista-menu-itens a,.lista-menu-itens button{
+ display:block;width:100%;text-align:left;padding:8px 10px;border-radius:6px;border:0;background:none;
+ color:#dee4ea;font:inherit;font-size:13.5px;text-decoration:none;cursor:pointer;
+}
+.lista-menu-itens a:hover,.lista-menu-itens button:hover{background:rgba(166,197,226,.14)}
+.lista-menu-itens .lista-menu-perigo{color:#ffb4ab}
+
+/* "+ Demanda" e "+ Anotação" no pé da lista */
+.lista-adicionar{display:flex;gap:4px;padding:0 8px 8px}
+.area-trabalho .lista-adicionar .add{
+ flex:1;border:0;background:transparent;color:#9fadbc;text-align:left;padding:8px 10px;border-radius:8px;
+ font-size:13.5px;font-weight:500;text-decoration:none;
+}
+.area-trabalho .lista-adicionar .add:hover{background:rgba(166,197,226,.16);color:#dee4ea}
+
+/* a lista nova, no fim do quadro */
+.area-trabalho .quadro-pessoal>.lista-nova{background:rgba(255,255,255,.06);border:1px dashed rgba(255,255,255,.16);padding:10px}
+.lista-nova form{display:flex;flex-direction:column;gap:8px}
+.lista-nova input[type=text]{width:100%;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:#22272b;color:#dee4ea;font:inherit;font-size:13.5px}
+.lista-nova input[type=text]:focus{outline:2px solid #85b8ff;outline-offset:0;border-color:transparent}
+
+/* a demanda: o círculo do "feito" antes do título */
+.cartao-linha{display:flex;align-items:flex-start;gap:6px}
+.cartao-feito{margin:1px 0 0}
+.cartao-feito button{
+ width:20px;height:20px;padding:0;border:0;border-radius:50%;background:none;color:#738496;cursor:pointer;
+ display:grid;place-items:center;
+}
+.cartao-feito button svg path{opacity:0;transition:opacity .12s ease}
+.cartao-feito button:hover{color:#dee4ea}
+.cartao-feito button:hover svg path{opacity:.6}
+.cartao-feito button[aria-pressed="true"]{color:#4bce97}
+.cartao-feito button[aria-pressed="true"] svg path{opacity:1}
+.area-trabalho .cartao-trello.concluida .t{color:#9fadbc;text-decoration:line-through;text-decoration-color:rgba(159,173,188,.6)}
+.etiqueta.etiqueta-feita{background:#164b35;color:#baf3db}
+
+/* a anotação: post-it na cor escolhida */
+.area-trabalho .cartao-trello.cartao-anotacao{--postit:#f5e08a;background:var(--postit);color:#1d2125}
+.area-trabalho .cartao-trello.cartao-anotacao:hover{background:var(--postit);filter:brightness(1.04)}
+.area-trabalho .cartao-anotacao .t{color:#1d2125;font-weight:600}
+.area-trabalho .cartao-anotacao .t:hover{color:#000}
+.cartao-anotacao .anotacao-texto{margin:0;font-size:13px;line-height:1.5;color:#2c333a;white-space:pre-line;overflow-wrap:anywhere}
+.area-trabalho .cartao-anotacao .cartao-selos,.area-trabalho .cartao-anotacao .cartao-selos .selo{color:#44546f}
+.cor-amarelo{--postit:#f5e08a}.cor-verde{--postit:#b9e6b0}.cor-azul{--postit:#b6d4f5}
+.cor-rosa{--postit:#f6c1d6}.cor-roxo{--postit:#d8c6f5}.cor-cinza{--postit:#d5dbe2}
+.anotacao-folha{background:var(--postit,#f5e08a);color:#1d2125;border-radius:14px;padding:22px 24px;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.anotacao-folha .detalhe-texto{color:#1d2125}
+.anotacao-vazia{margin:0;color:#44546f}
+.cor-amostra{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--postit);vertical-align:-1px}
+
+/* o topo do quadro: voltar, quem está nele, compartilhar */
+.quadro-topo{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.quadro-pessoas{display:flex;align-items:center;gap:4px}
+.quadro-pessoas .avatar,.membro .avatar{
+ width:28px;height:28px;border-radius:50%;display:inline-grid;place-items:center;
+ background:#0c66e4;color:#fff;font-size:11px;font-weight:700;letter-spacing:.02em;
+}
+.avatar.papel-dono{background:#2f6fe0;box-shadow:0 0 0 2px rgba(143,195,255,.5)}
+.avatar.papel-leitor{background:#44546f}
+.quadro-so-seu{font-size:12.5px;color:#a0acc0;margin-left:4px}
+.area-trabalho .quadro-excluir{color:#ffb4ab}
+.area-trabalho .quadro-excluir:hover{color:#fff;background:rgba(214,52,60,.35)}
+.excluir-quadro .nome-a-digitar{font-weight:700;color:var(--ink);overflow-wrap:anywhere}
+.excluir-quadro input[name="confirmacao"]{width:100%}
+.excluir-quadro .form-excluir:disabled{opacity:.45;cursor:not-allowed}
+.aviso-leitura{margin:0;padding:10px 14px;border-radius:10px;background:rgba(143,195,255,.08);border:1px solid rgba(143,195,255,.22);color:#dee4ea;font-size:13.5px}
+
+/* a lista de quadros */
+.quadros-secao{display:flex;flex-direction:column;gap:12px}
+.quadros-titulo{font-size:16px;font-weight:700;color:#fff;margin:6px 0 0}
+.quadros-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:14px}
+.quadro-bloco{
+ display:flex;flex-direction:column;gap:6px;min-height:118px;padding:16px 18px;border-radius:14px;text-decoration:none;
+ background:linear-gradient(140deg,#1b4bb8,#2f6fe0 70%);color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.3);
+ transition:transform .15s ease,box-shadow .15s ease;
+}
+.quadro-bloco:hover{transform:translateY(-2px);box-shadow:0 10px 26px rgba(0,0,0,.4)}
+/* azul = meu; vermelho = compartilhado comigo (pedido do Guilherme, 05/10/2026) */
+.quadro-bloco.compartilhado{background:linear-gradient(140deg,#8f1d24,#d6343c 70%)}
+.quadro-bloco .pill.crit{background:#fff;color:#ae2e24;border-color:transparent}
+.quadro-bloco:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.quadro-bloco b{font-size:17px;font-weight:700;overflow-wrap:anywhere}
+.quadro-bloco-quem{font-size:12.5px;color:rgba(255,255,255,.8)}
+.quadro-bloco-numeros{margin-top:auto;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:12.5px;color:rgba(255,255,255,.92)}
+
+/* compartilhar: quem está no quadro */
+.membros{display:flex;flex-direction:column;gap:10px}
+.membro{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.membro-nome{flex:1;min-width:140px;font-size:14px}
+.membro-nome small{color:var(--muted);font-size:12px}
+.membro-papel{margin:0}
+
+@media(max-width:600px){.area-trabalho .quadro-pessoal>.col{flex-basis:84vw;max-width:84vw}}
 
 /* =====================================================================
    FORMULÁRIO — centralizado e enxuto, como criar um cartão no Trello.

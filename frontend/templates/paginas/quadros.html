@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block conteudo %}
+{#
+  A aba Demandas: os quadros da pessoa e os que compartilharam com ela. A lista
+  acompanha o assunto "meus-quadros:<conta>" — quando alguém compartilha um
+  quadro, mexe num cartão ou apaga um quadro, ela se atualiza sozinha.
+#}
+<div class="sectionhead centro">
+  <p>Cada quadro é seu: crie listas, deixe demandas e anotações, e compartilhe com quem quiser — escolhendo quem edita e quem só vê.</p>
+  <a class="btn primary" href="{{ url('criar_quadro') }}">+ Novo quadro</a>
+</div>
+
+<div class="vivo-solto" data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="meus-quadros:{{ usuario.id }}">
+  {% include "parciais/_quadros.html" %}
+</div>
+{% endblock %}
