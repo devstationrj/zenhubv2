@@ -1,0 +1,102 @@
+{% from "parciais/_montanha.html" import montanha %}
+{#
+  A aba YouTube das Métricas, nas cores do YouTube (preto e vermelho) — a
+  única seção do painel com cor de marca, a pedido do Guilherme.
+
+  `yt` vem de montarYoutube (backend/web/visoes/numeros.js): o retrato do
+  canal que integracoes/youtube_canal.js busca enquanto alguém olha esta tela.
+  `p` é a plataforma da coleta (a série guardada em core_metrica, mês a mês).
+#}
+<section class="metricas-secao youtube" data-fonte="youtube">
+  <header class="metricas-titulo">
+    <h2>
+      <svg class="yt-logo" viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="5"/><path d="M11 5.5v9l8-4.5z"/></svg>
+      YouTube <small>{% if yt.painel %}{{ yt.painel.nome }} · {% endif %}visualizações e interações do canal</small>
+    </h2>
+    {% if yt.painel %}
+      <span class="frescor {% if yt.minutos > 120 %}velho{% endif %}">atualizado {% if yt.minutos < 2 %}agora mesmo{% else %}há {{ yt.minutos }} min{% endif %}</span>
+    {% endif %}
+  </header>
+
+  {% if yt.erro %}
+    <p class="aviso-coleta ruim">O YouTube não respondeu ({{ yt.erro }}).{% if yt.painel %} Estes são os últimos números que chegaram.{% endif %}</p>
+  {% endif %}
+
+  {% if yt.painel %}
+    {% set c = yt.painel %}
+    <div class="metricas-numeros">
+      <div class="metricas-numero heroi">
+        <span>Visualizações</span>
+        <b>{{ c.visualizacoes_texto }}</b>
+        <small>total do canal, desde o primeiro vídeo</small>
+      </div>
+      <div class="metricas-numero heroi">
+        <span>Interações</span>
+        <b>{{ c.interacoes_texto }}</b>
+        <small>{{ c.curtidas_texto }} curtidas · {{ c.comentarios_texto }} comentários</small>
+      </div>
+      <div class="metricas-numero">
+        <span>Inscritos</span>
+        <b>{{ c.inscritos_texto }}</b>
+        <small>{{ c.total_videos }} vídeo{% if c.total_videos != 1 %}s{% endif %} publicados</small>
+      </div>
+      <div class="metricas-numero">
+        <span>Engajamento</span>
+        <b>{{ c.engajamento }}</b>
+        <small>interações ÷ visualizações</small>
+      </div>
+    </div>
+
+    <h3 class="metricas-subtitulo">Mês a mês <small>o que os vídeos publicados em cada mês somam até hoje</small></h3>
+    <div class="metricas-grade dois">
+      {{ montanha(c.grafico_visualizacoes, "yt-visualizacoes", "Visualizações", "dos vídeos publicados no mês", c.no_periodo.visualizacoes) }}
+      {{ montanha(c.grafico_interacoes, "yt-interacoes", "Interações", "curtidas + comentários dos vídeos do mês", c.no_periodo.interacoes) }}
+    </div>
+
+    {% if c.destaques | length %}
+      <h3 class="metricas-subtitulo">Vídeos que mais renderam <small>os mais vistos do canal</small></h3>
+      <div class="metricas-cartao">
+        <table class="atendentes yt-videos">
+          <thead>
+            <tr>
+              <th scope="col">Vídeo</th>
+              <th scope="col" class="num">Visualizações</th>
+              <th scope="col" class="barra-col"><span class="sr">Proporção</span></th>
+              <th scope="col" class="num">Curtidas</th>
+              <th scope="col" class="num">Comentários</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for v in c.destaques %}
+              <tr>
+                <th scope="row">
+                  <a href="https://www.youtube.com/watch?v={{ v.id | urlencode }}" target="_blank" rel="noopener noreferrer">{{ v.titulo }}</a>
+                  <small>{{ v.publicado | data("d/m/Y") }}</small>
+                </th>
+                <td class="num">{{ v.visualizacoes_texto }}</td>
+                <td class="barra-col"><span class="barra"><i style="width:{{ v.pct }}%"></i></span></td>
+                <td class="num">{{ v.curtidas_texto }}</td>
+                <td class="num">{{ v.comentarios_texto }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% if c.incompleto %}
+          <p class="metricas-nota">O canal tem mais de {{ c.lidos }} vídeos: o mês a mês e as interações contam os {{ c.lidos }} mais novos.</p>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    {% if p.tem %}
+      <div class="metricas-grade dois">
+        {{ montanha(p.alcance, "youtube-alcance", "Visualizações do canal", "o total guardado no fim de cada mês") }}
+      </div>
+    {% endif %}
+  {% elif yt.ligado and not yt.erro %}
+    <div class="metricas-cartao vazio">Buscando os números do canal… a tela se atualiza sozinha.</div>
+  {% elif not yt.ligado and p.situacao == "parcial" %}
+    <div class="metricas-cartao vazio">O YouTube está com a ligação incompleta: falta a chave de API ou o ID do canal. Veja o que falta em <a href="{{ url('conexoes') }}">Conexões</a>.</div>
+  {% elif not yt.ligado %}
+    <div class="metricas-cartao vazio">YouTube ainda não está ligado. Quando as chaves forem preenchidas em <a href="{{ url('conexoes') }}">Conexões</a>, os gráficos aparecem aqui sozinhos.</div>
+  {% endif %}
+</section>

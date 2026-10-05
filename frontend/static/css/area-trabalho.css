@@ -140,7 +140,7 @@ body.area-trabalho{
  box-shadow:0 0 6px rgba(255,255,255,.95),0 0 16px rgba(255,255,255,.6),0 0 28px rgba(143,195,255,.45)}
 .area-trabalho .aba-divisa{background:rgba(255,255,255,.14)}
 /* Grupos do menu: cada um é uma caixinha discreta, com o nome em cima em
-   azul de estrela pequeno. É o separador: dá para ver de relance onde
+   branco aceso. É o separador: dá para ver de relance onde
    Operação termina e Audiência começa. */
 .area-trabalho .navtopo-abas{gap:10px;align-items:center;padding:6px 0}
 .aba-grupo{
@@ -148,8 +148,8 @@ body.area-trabalho{
  border:1px solid rgba(143,195,255,.16);border-radius:10px;background:rgba(255,255,255,.035);
 }
 .aba-grupo-nome{
- padding:0 10px;font-size:9.5px;font-weight:700;line-height:14px;text-transform:uppercase;letter-spacing:.14em;
- color:rgba(143,195,255,.75);white-space:nowrap;
+ padding:1px 10px 2px;font-size:11.5px;font-weight:700;line-height:16px;text-transform:uppercase;letter-spacing:.14em;
+ color:#fff;text-shadow:0 0 6px rgba(255,255,255,.55),0 0 16px rgba(143,195,255,.45);white-space:nowrap;
 }
 .aba-grupo-itens{display:flex;gap:2px}
 .area-trabalho .aba-grupo .aba{min-height:28px;padding:0 10px;border-radius:7px;font-size:13.5px}
@@ -472,6 +472,49 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important;user-s
 .metricas-nota b{color:#0b0b0b;font-weight:600}
 @media(max-width:700px){.atendentes .barra-col{display:none}.metricas-numero.heroi b{font-size:40px}}
 
+/* ---------------------------------------------------------------------
+   A aba YouTube: preto e vermelho, as cores do YouTube (pedido do
+   Guilherme). É a única seção com cor de marca; o resto das Métricas segue
+   o azul de série. Só troca cor — as peças são as mesmas.
+   --------------------------------------------------------------------- */
+.metricas-secao.youtube{--yt-vermelho:#ff0033;--yt-fundo:#0f0f0f;--yt-borda:#272727;--yt-texto:#f1f1f1;--yt-apagado:#aaaaaa}
+.yt-logo{width:28px;height:20px;vertical-align:-3px;margin-right:6px}
+.yt-logo rect{fill:var(--yt-vermelho)}
+.yt-logo path{fill:#fff}
+.youtube .metricas-cartao,.youtube .montanha,.youtube .metricas-numero{
+ background:var(--yt-fundo);color:var(--yt-texto);border-color:var(--yt-borda);box-shadow:0 1px 2px rgba(0,0,0,.4);
+}
+.youtube .metricas-cartao.vazio{color:var(--yt-apagado)}
+.youtube .metricas-cartao.vazio a{color:#fff;text-decoration-color:var(--yt-vermelho)}
+.youtube .metricas-numero span,.youtube .metricas-numero small{color:var(--yt-apagado)}
+.youtube .metricas-numero b{color:#fff}
+.youtube .metricas-numero.heroi{border-top:3px solid var(--yt-vermelho)}
+.youtube .montanha-cabeca b,.youtube .montanha-destaque{color:#fff}
+.youtube .montanha-cabeca small{color:var(--yt-apagado)}
+.youtube .montanha svg:focus-visible{outline-color:var(--yt-vermelho)}
+.youtube .montanha-grade{stroke:var(--yt-borda)}
+.youtube .montanha-grade.base{stroke:#3f3f3f}
+.youtube .montanha-eixo{fill:var(--yt-apagado)}
+.youtube .montanha-cor-topo{stop-color:var(--yt-vermelho);stop-opacity:.45}
+.youtube .montanha-cor-base{stop-color:var(--yt-vermelho);stop-opacity:.02}
+.youtube .montanha-linha{stroke:var(--yt-vermelho)}
+.youtube .montanha-linha.zero{stroke:#3f3f3f}
+.youtube .montanha-fim,.youtube .montanha-mira-ponto{fill:var(--yt-vermelho);stroke:var(--yt-fundo)}
+.youtube .montanha-mira{stroke:#717171}
+.youtube .montanha-dica{background:#fff;color:var(--yt-fundo)}
+.youtube .montanha-dica span{color:#606060}
+.youtube .montanha-tabela,.youtube .montanha-tabela summary{color:var(--yt-apagado)}
+.youtube .montanha-tabela summary:hover{color:#fff}
+.youtube .montanha-tabela th,.youtube .montanha-tabela td{color:var(--yt-texto);border-bottom-color:var(--yt-borda)}
+.youtube .atendentes th,.youtube .atendentes td{color:var(--yt-texto);border-bottom-color:var(--yt-borda)}
+.youtube .atendentes thead th{color:var(--yt-apagado)}
+.youtube .atendentes .barra{background:#272727}
+.youtube .atendentes .barra i{background:var(--yt-vermelho)}
+.youtube .metricas-nota{color:var(--yt-apagado)}
+.yt-videos tbody th a{color:#fff;text-decoration:none;font-weight:600}
+.yt-videos tbody th a:hover{text-decoration:underline;text-decoration-color:var(--yt-vermelho)}
+.yt-videos tbody th small{display:block;margin-top:2px;font-size:11.5px;font-weight:400;color:var(--yt-apagado)}
+
 /* =====================================================================
    BOTÕES DE ADICIONAR NO MEIO — o cabeçalho da seção empilha e centraliza
    (frase em cima, botão embaixo). O aviso de "nada cadastrado" ocupa a
@@ -713,7 +756,7 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important;user-s
  }
  /* (o :has repete a regra da tela grande, que destaca o grupo da aba atual) */
  .com-menu .navtopo-menu .aba-grupo,.com-menu .navtopo-menu .aba-grupo:has(.aba[aria-current="page"]){border:0;background:none;padding:0;gap:2px}
- .com-menu .aba-grupo-nome{padding:0 12px 4px;font-size:10.5px;letter-spacing:.09em}
+ .com-menu .aba-grupo-nome{padding:0 12px 4px;font-size:12.5px;letter-spacing:.09em}
  .com-menu .aba-grupo-itens{flex-direction:column;gap:2px}
  .com-menu .area-trabalho .navtopo-menu .aba{
   min-height:0;padding:11px 12px;border-radius:11px;font-size:15px;width:100%;justify-content:flex-start;text-shadow:none;

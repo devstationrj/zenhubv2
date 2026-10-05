@@ -17,7 +17,7 @@ uma parte do painel:
 | YouTube, Kwai, Podcast | canais + `metrica` |
 | Agenda semanal | `itemagenda` |
 | Influenciadores | `influenciador` |
-| Perfis dos diretores | `perfil` |
+| Corporativo (perfis dos diretores) | `perfil` |
 
 O CRM de vendas da empresa é separado, também em Node.js. A central **não** mexe
 nele. Do RD Station CRM (`RD_CRM_TOKEN`) ela só **lê contagens** do mês — quantas
@@ -219,6 +219,13 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   seções e o atributo `data-fonte-ativa` decide qual aparece; `static/js/metricas.js` só
   anima a troca. Plataforma nova na coleta = uma regra a mais no bloco do seletor em
   `area-trabalho.css`.
+- **A aba YouTube das Métricas** (`?fonte=youtube`, bloco `parciais/_youtube.html`) é a única
+  seção com cor de marca: preto e vermelho do YouTube, a pedido do Guilherme (05/10/2026),
+  só dentro de `.metricas-secao.youtube`. Os números saem de `backend/integracoes/youtube_canal.js`,
+  na memória e com as mesmas regras do funil do CRM (só com as Métricas abertas, 5 minutos,
+  piso de 30 s). Com chave de API só se lê o que é público, então o "mês a mês" é dos vídeos
+  **publicados** em cada mês; visualização por dia pede o YouTube Analytics (OAuth do dono).
+  `YOUTUBE_CHANNEL_ID` aceita o ID, o @ ou o endereço do canal.
 - **Quem aparece na tabela de atendentes do CRM** sai de duas listas opcionais no `.env`
   (`RD_CRM_ATENDENTES_FORA` e `RD_CRM_ATENDENTES_SEMPRE`, nomes como estão no CRM). Quem
   fica de fora some só da tabela e do "quem mais vendeu": os totais do funil não mudam.

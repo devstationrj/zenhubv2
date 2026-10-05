@@ -75,3 +75,45 @@ export async function montarNumeros({ banco, config, env, funil }) {
 
   return { funil: f, crm, canais, plataformas };
 }
+
+const porcento = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 });
+
+/**
+ * A aba YouTube das Metricas, pronta para desenhar. `estado` vem de
+ * youtube.atual() (integracoes/youtube_canal.js) — so a tela de Metricas o
+ * pede, porque pedir e o que faz o servidor ir ao YouTube.
+ */
+export function montarYoutube(estado, config) {
+  const r = estado?.resumo;
+  if (!r) return { ...estado, painel: null };
+  const serie = (campo) => r.meses.map((m) => ({
+    rotulo: formatarData(m.periodo, "F/Y", config.fuso), curto: formatarData(m.periodo, "M/y", config.fuso), valor: m[campo],
+  }));
+  const maisVisto = Math.max(1, ...r.destaques.map((v) => v.visualizacoes));
+  return {
+    ...estado,
+    painel: {
+      ...r,
+      inscritos_texto: r.inscritos === null ? "oculto" : formatarInteiro(r.inscritos),
+      visualizacoes_texto: formatarInteiro(r.visualizacoes),
+      interacoes_texto: formatarInteiro(r.interacoes),
+      curtidas_texto: formatarInteiro(r.curtidas),
+      comentarios_texto: formatarInteiro(r.comentarios),
+      engajamento: r.visualizacoes_lidas ? porcento.format(r.interacoes / r.visualizacoes_lidas) : "—",
+      grafico_visualizacoes: montanha(serie("visualizacoes"), { formatar: formatarInteiro }),
+      grafico_interacoes: montanha(serie("interacoes"), { formatar: formatarInteiro }),
+      no_periodo: {
+        visualizacoes: formatarInteiro(r.meses.reduce((t, m) => t + m.visualizacoes, 0)),
+        interacoes: formatarInteiro(r.meses.reduce((t, m) => t + m.interacoes, 0)),
+        videos: r.meses.reduce((t, m) => t + m.videos, 0),
+      },
+      destaques: r.destaques.map((v) => ({
+        ...v,
+        visualizacoes_texto: formatarInteiro(v.visualizacoes),
+        curtidas_texto: formatarInteiro(v.curtidas),
+        comentarios_texto: formatarInteiro(v.comentarios),
+        pct: Math.round((v.visualizacoes / maisVisto) * 100),
+      })),
+    },
+  };
+}

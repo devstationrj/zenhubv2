@@ -12,10 +12,10 @@ import { exigirEdicao, exigirLogin } from "../seguranca.js";
 import { formatarData } from "../templates.js";
 import { fluxoDeCriacao, fluxoDeEdicao, fluxoDeExclusao } from "./crud.js";
 import { hojeDaEmpresa, naoEncontrado, paginaOuBloco } from "./comum.js";
-import { montarNumeros } from "./numeros.js";
+import { montarNumeros, montarYoutube } from "./numeros.js";
 
 export function registrarPaginas(app, ctx) {
-  const { banco, config, env, coleta, funil } = ctx;
+  const { banco, config, env, coleta, funil, youtube } = ctx;
 
   // -------------------------------------------------------------- projetos
 
@@ -69,6 +69,8 @@ export function registrarPaginas(app, ctx) {
     const { funil: f, crm, canais, plataformas: semCartao } = await montarNumeros({ banco, config, env, funil });
     // O retrato do mes de cada canal (inclusive os lancados a mao, como o Kwai).
     const cartoes = await consultas.cartoesDeCanal(banco);
+    // So aqui (e nao na Visao geral): pedir o retrato e o que faz o servidor ir ao YouTube.
+    const yt = montarYoutube(youtube?.atual() ?? { ligado: false }, config);
     const plataformas = semCartao.map((p) => ({ ...p, cartao: cartoes.find((c) => c.chave === p.canal) ?? null }));
 
     // O seletor: "todas", o CRM e cada plataforma. A escolha vai na URL (?fonte=),
@@ -78,7 +80,7 @@ export function registrarPaginas(app, ctx) {
       { chave: "rd_crm", nome: "RD Station CRM", resumo: "funil de vendas e atendentes", ligada: Boolean(f.ligado) },
       ...plataformas.map((p) => ({
         chave: p.chave, nome: p.nome, ligada: p.situacao === "configurada",
-        resumo: p.chave === "youtube" ? "visualizações do canal" : "leads, investimento e custo",
+        resumo: p.chave === "youtube" ? "visualizações e interações" : "leads, investimento e custo",
       })),
     ];
     const fonteAtiva = fontes.some((x) => x.chave === req.query.fonte) ? req.query.fonte : "todas";
@@ -95,6 +97,7 @@ export function registrarPaginas(app, ctx) {
         canais,
         cartoes,
         plataformas,
+        yt,
         // Quem abre depois de uma falha tambem precisa saber dela.
         avisos: coleta.ultimo().avisos,
         fontes,
@@ -116,7 +119,7 @@ export function registrarPaginas(app, ctx) {
 
   lista(ROTAS.influenciadores, "influenciadores", "Influenciadores",
     "contrato, entregas combinadas e status de cada parceiro", "influenciador", "Influenciador", consultas.influenciadores);
-  lista(ROTAS.perfis, "perfis", "Perfis dos diretores",
+  lista(ROTAS.perfis, "perfis", "Corporativo",
     "meta de publicações por semana e o que já saiu", "perfil", "Perfil", consultas.perfis);
 
   // ---------------------------------------------------------------- equipe

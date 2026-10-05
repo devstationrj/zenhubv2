@@ -19,7 +19,7 @@ const NA_FRASE = {
   projeto: ["o projeto", "um projeto"],
   arquivo: ["o arquivo", "um arquivo"],
   influenciador: ["o influenciador", "um influenciador"],
-  perfil: ["o perfil", "um perfil de diretor"],
+  perfil: ["o perfil", "um perfil corporativo"],
   responsavel: ["a pessoa", "uma pessoa da equipe"],
 };
 const cortar = (texto, n = 60) => (texto.length > n ? `${texto.slice(0, n - 1)}…` : texto);

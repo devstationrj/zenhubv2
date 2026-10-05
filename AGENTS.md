@@ -17,7 +17,7 @@ uma parte do painel:
 | YouTube, Kwai, Podcast | canais + `metrica` |
 | Agenda semanal | `itemagenda` |
 | Influenciadores | `influenciador` |
-| Perfis dos diretores | `perfil` |
+| Corporativo (perfis dos diretores) | `perfil` |
 
 O CRM de vendas da empresa é separado, também em Node.js. A central **não** mexe
 nele. Do RD Station CRM (`RD_CRM_TOKEN`) ela só **lê contagens** do mês — quantas

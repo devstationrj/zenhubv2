@@ -140,6 +140,9 @@
 
 {# ------------------------------------- uma seção por plataforma (seletor) #}
 {% for p in plataformas %}
+{% if p.chave == "youtube" %}
+{% include "parciais/_youtube.html" %}
+{% else %}
 <section class="metricas-secao" data-fonte="{{ p.chave }}">
   <header class="metricas-titulo">
     <h2>{{ p.nome }} <small>o mês e os últimos 12 meses</small></h2>
@@ -148,20 +151,14 @@
     <div class="channels">{{ cartao_canal(p.cartao) }}</div>
   {% endif %}
   {% if p.tem %}
-    {% if p.chave == "youtube" %}
-      <div class="metricas-grade dois">
-        {{ montanha(p.alcance, p.chave ~ "-alcance", "Visualizações", "total do canal, mês a mês") }}
-      </div>
-    {% else %}
-      <div class="metricas-grade tres">
-        {{ montanha(p.leads, p.chave ~ "-leads", "Leads", "por mês") }}
-        {{ montanha(p.investimento, p.chave ~ "-investimento", "Investimento", "por mês") }}
-        {{ montanha(p.custo, p.chave ~ "-custo", "Custo por lead", "investimento ÷ leads") }}
-      </div>
-      <div class="metricas-grade dois">
-        {{ montanha(p.alcance, p.chave ~ "-alcance", "Alcance", "pessoas alcançadas por mês") }}
-      </div>
-    {% endif %}
+    <div class="metricas-grade tres">
+      {{ montanha(p.leads, p.chave ~ "-leads", "Leads", "por mês") }}
+      {{ montanha(p.investimento, p.chave ~ "-investimento", "Investimento", "por mês") }}
+      {{ montanha(p.custo, p.chave ~ "-custo", "Custo por lead", "investimento ÷ leads") }}
+    </div>
+    <div class="metricas-grade dois">
+      {{ montanha(p.alcance, p.chave ~ "-alcance", "Alcance", "pessoas alcançadas por mês") }}
+    </div>
   {% elif p.situacao == "configurada" %}
     <div class="metricas-cartao vazio">{{ p.nome }} está ligado, mas ainda não mandou números. Eles chegam sozinhos enquanto alguém acompanha esta tela.</div>
   {% elif p.situacao == "parcial" %}
@@ -170,4 +167,5 @@
     <div class="metricas-cartao vazio">{{ p.nome }} ainda não está ligado. Quando as chaves forem preenchidas em <a href="{{ url('conexoes') }}">Conexões</a>, os gráficos aparecem aqui sozinhos.</div>
   {% endif %}
 </section>
+{% endif %}
 {% endfor %}

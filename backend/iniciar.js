@@ -8,6 +8,7 @@ import { hojeNoFuso } from "./dominio/tempo.js";
 import { iniciarAgendador } from "./integracoes/agendador.js";
 import { criarFunilDoCrm } from "./integracoes/rd_crm.js";
 import { criarServicoDeColeta } from "./integracoes/servico.js";
+import { criarPainelDoYoutube } from "./integracoes/youtube_canal.js";
 import { Hub } from "./tempo-real/hub.js";
 import { criarApp } from "./web/app.js";
 
@@ -40,9 +41,13 @@ export async function iniciar({
   const funil = criarFunilDoCrm({
     env, hoje: () => hojeNoFuso(config.fuso), registrar, publicar: (assunto) => avisar(assunto),
   });
+  // O retrato do canal do YouTube (aba YouTube das Metricas): mesmas regras do funil.
+  const youtube = criarPainelDoYoutube({
+    env, hoje: () => hojeNoFuso(config.fuso), registrar, publicar: (assunto) => avisar(assunto),
+  });
   const agendador = agendar ? iniciarAgendador({ servico: coleta, hub, fuso: config.fuso, registrar }) : null;
 
-  const app = criarApp({ config, banco, hub, coleta, funil, env, registrar, limiteDeLogin });
+  const app = criarApp({ config, banco, hub, coleta, funil, youtube, env, registrar, limiteDeLogin });
   const servidor = await new Promise((ok, falhou) => {
     const s = app.listen(config.porta, config.host, () => ok(s));
     s.once("error", falhou);
@@ -67,5 +72,5 @@ export async function iniciar({
     await banco.fechar();
   }
 
-  return { app, servidor, banco, hub, coleta, funil, encerrar, porta: servidor.address().port };
+  return { app, servidor, banco, hub, coleta, funil, youtube, encerrar, porta: servidor.address().port };
 }

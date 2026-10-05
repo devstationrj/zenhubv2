@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 
+import { restaurarRede, simularRede } from "./apoio-rede.js";
 import { subir } from "./apoio-web.js";
 
 let app;
@@ -55,5 +56,39 @@ describe("seletor de integracoes das Metricas", () => {
     assert.match(secao("google_ads"), /último valor 4 em/);
     assert.match(secao("todas"), /último valor 15 em/, "em Todas, a soma das plataformas");
     assert.match(secao("youtube"), /YouTube ainda não está ligado/);
+  });
+});
+
+describe("aba YouTube das Metricas", () => {
+  test("com o canal ligado, mostra visualizacoes, interacoes e os videos, em preto e vermelho", async () => {
+    const yt = await subir({ env: { YOUTUBE_API_KEY: "chave", YOUTUBE_CHANNEL_ID: "@zenseguros" } });
+    try {
+      await yt.criarConta("dir", "Diretoria");
+      const quem = yt.navegador();
+      await quem.entrar("dir");
+      const hoje = new Date().toISOString().slice(0, 10);
+      simularRede([
+        { corpo: { items: [{ snippet: { title: "Zen Seguros" }, statistics: { viewCount: "9000", subscriberCount: "1200", videoCount: "1" }, contentDetails: { relatedPlaylists: { uploads: "UU1" } } }] } },
+        { corpo: { items: [{ contentDetails: { videoId: "v1" } }] } },
+        { corpo: { items: [{ id: "v1", snippet: { title: "Seguro <auto>", publishedAt: `${hoje}T10:00:00Z` }, statistics: { viewCount: "500", likeCount: "40", commentCount: "10" } }] } },
+      ]);
+
+      const antes = (await quem.get("/metricas/?fonte=youtube")).texto;
+      assert.match(antes, /Buscando os números do canal/);
+      await yt.central.youtube.esperar();
+
+      const t = (await quem.get("/metricas/?fonte=youtube&parcial=principal")).texto;
+      const secao = t.split('data-fonte="youtube"')[1].split("</section>")[0];
+      assert.match(secao, /class="yt-logo"/);
+      assert.match(secao, /Zen Seguros/);
+      assert.match(secao, /<b>9\.000<\/b>/);
+      assert.match(secao, /<b>50<\/b>/, "interacoes = curtidas + comentarios");
+      assert.match(secao, /Seguro &lt;auto&gt;/, "titulo do video sempre escapado");
+      assert.match(secao, /youtube\.com\/watch\?v=v1/);
+      assert.match(t, /<section class="metricas-secao youtube" data-fonte="youtube">/);
+    } finally {
+      restaurarRede();
+      await yt.encerrar();
+    }
   });
 });

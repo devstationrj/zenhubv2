@@ -35,13 +35,13 @@ export const INTEGRACOES = [
     chave: "youtube",
     nome: "YouTube",
     categoria: "Conteúdo",
-    traz: "Inscritos, visualizações e número de vídeos do canal.",
+    traz: "Visualizações, interações (curtidas e comentários), inscritos e os vídeos mais vistos do canal.",
     onde: "Métricas, na integração YouTube",
     variaveis: variaveisDe("youtube"),
     como:
       "Google Cloud Console > APIs e serviços > Credenciais > Criar chave de API, " +
-      "com a YouTube Data API v3 ativada. O ID do canal esta em " +
-      "studio.youtube.com > Configurações > Configurações avançadas.",
+      "com a YouTube Data API v3 ativada. No ID do canal vale o @ do canal (ex.: @zenseguros) " +
+      "ou o ID que está em studio.youtube.com > Configurações > Configurações avançadas.",
     quem: "Quem tiver o Google da Zen com acesso ao canal.",
     pronta: true,
   },

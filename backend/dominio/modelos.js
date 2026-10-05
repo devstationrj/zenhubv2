@@ -231,7 +231,7 @@ export const MODELOS = {
 
   perfil: {
     tabela: "core_perfildiretor",
-    singular: "perfil de diretor",
+    singular: "perfil corporativo",
     campos: {
       nome: texto("nome", 120),
       cargo: texto("cargo", 80, { branco: true }),

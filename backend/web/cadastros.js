@@ -72,7 +72,7 @@ export const CADASTROS = {
   perfil: {
     definicao: "perfil",
     modelo: "perfil",
-    singular: "perfil de diretor",
+    singular: "perfil corporativo",
     artigo: "o",
     volta: "perfis",
     aba: "perfis",
