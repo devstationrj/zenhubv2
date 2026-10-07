@@ -439,6 +439,51 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important;user-s
 @media(max-width:600px){.area-trabalho .quadro-pessoal>.col{flex-basis:84vw;max-width:84vw}}
 
 /* =====================================================================
+   BOTÕES DE AÇÃO (React, frontend/react/acoes.jsx) — adicionar, editar,
+   excluir e sair. Cada tipo tem o seu ícone; excluir é sempre vermelho, para
+   ninguém apagar achando que estava editando. A caixa do React (.acao-raiz)
+   não existe para o layout: o botão fica onde o do servidor estava.
+   ===================================================================== */
+.acao-raiz{display:contents}
+.acao{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.acao-icone{flex:none}
+.acao.acao-indo{opacity:.72;cursor:progress}
+.area-trabalho .btn.acao-excluir:not(.primary){color:#d9353c}
+.area-trabalho .btn.acao-excluir:not(.primary):hover{background:#fdecec;border-color:#f3b8b5;color:#b42318}
+.area-trabalho .btn.ghost.acao-excluir:not(:hover){background:transparent}
+.area-trabalho .quadro-topo .btn.ghost.acao-excluir:not(:hover),
+.area-trabalho .detalhe-acoes .btn.ghost.acao-excluir:not(:hover){color:#ffb4ab}
+.lista-menu-itens .acao{display:flex;justify-content:flex-start;gap:8px}
+.area-trabalho .lista-adicionar .acao{justify-content:flex-start}
+.pessoa-editar.acao{gap:5px}
+
+.acao-dialogo{
+ border:0;padding:0;border-radius:18px;width:min(440px,calc(100vw - 32px));max-width:none;
+ background:#fff;color:#0b0b0b;box-shadow:0 24px 64px rgba(0,0,0,.55);
+}
+.acao-dialogo[open]{animation:acao-entra .22s cubic-bezier(.2,.8,.2,1)}
+.acao-dialogo::backdrop{background:rgba(4,8,22,.66);backdrop-filter:blur(2px)}
+.acao-dialogo-corpo{display:flex;flex-direction:column;gap:12px;padding:24px 24px 20px}
+.acao-dialogo-simbolo{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:#fdecec;color:#d9353c}
+.acao-dialogo-sair .acao-dialogo-simbolo{background:#eef2f8;color:#2f6fe0}
+.acao-dialogo h2{margin:0;font-size:18px;font-weight:700;line-height:1.35;overflow-wrap:anywhere}
+.acao-dialogo p{margin:0;font-size:14px;line-height:1.55;color:#44546f}
+.acao-dialogo-digitar{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.acao-dialogo-digitar span{font-size:13px;color:#44546f}
+.acao-dialogo-digitar b{color:#0b0b0b;overflow-wrap:anywhere}
+.acao-dialogo-digitar input{width:100%;padding:10px 12px;border-radius:10px;border:1px solid #c3c2b7;font:inherit;font-size:14px;color:#0b0b0b;background:#fff}
+.acao-dialogo-digitar input:focus{outline:2px solid #2f6fe0;outline-offset:0;border-color:transparent}
+.acao-dialogo-digitar input[aria-invalid="true"]{border-color:#d9353c}
+.acao-dialogo-botoes{display:flex;justify-content:flex-end;gap:8px;margin-top:8px;flex-wrap:wrap}
+.acao-dialogo .btn{font-size:13px;padding:10px 16px}
+.acao-dialogo .acao-dialogo-confirmar{display:inline-flex;align-items:center;gap:6px;background:#d9353c;border-color:#d9353c;color:#fff}
+.acao-dialogo .acao-dialogo-confirmar:hover:not(:disabled){background:#b42318;border-color:#b42318}
+.acao-dialogo-sair .acao-dialogo-confirmar{background:var(--accent);border-color:var(--accent)}
+.acao-dialogo .acao-dialogo-confirmar:disabled{opacity:.45;cursor:not-allowed}
+@keyframes acao-entra{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.acao-dialogo[open]{animation:none}}
+
+/* =====================================================================
    FORMULÁRIO — centralizado e enxuto, como criar um cartão no Trello.
    O título vem grande, sem caixa; o resto em pares, com rótulo pequeno.
    ===================================================================== */
@@ -765,12 +810,23 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important;user-s
 
 /* só a seção da integração escolhida aparece */
 .metricas-palco[data-fonte-ativa="todas"] .metricas-secao:not([data-fonte~="todas"]),
+.metricas-palco[data-fonte-ativa="rd_marketing"] .metricas-secao:not([data-fonte~="rd_marketing"]),
+.metricas-palco[data-fonte-ativa="rd_conversas"] .metricas-secao:not([data-fonte~="rd_conversas"]),
 .metricas-palco[data-fonte-ativa="rd_crm"] .metricas-secao:not([data-fonte~="rd_crm"]),
 .metricas-palco[data-fonte-ativa="meta_ads"] .metricas-secao:not([data-fonte~="meta_ads"]),
 .metricas-palco[data-fonte-ativa="google_ads"] .metricas-secao:not([data-fonte~="google_ads"]),
 .metricas-palco[data-fonte-ativa="youtube"] .metricas-secao:not([data-fonte~="youtube"]){display:none}
+/* a segunda escolha do RD Station (Marketing, Conversas, Comercial): menor, logo
+   abaixo do seletor principal, como um galho dele */
+.metricas-secao.seletor-rd{display:flex;justify-content:center;margin-top:-6px}
+.seletor-fontes.sub{padding:6px;gap:4px;border-radius:20px;box-shadow:0 10px 30px rgba(20,60,160,.22),inset 0 1px 0 rgba(255,255,255,.06)}
+.seletor-fontes.sub .seletor-fonte{padding:8px 16px 8px 13px;border-radius:14px}
+.seletor-fontes.sub .seletor-luz{border-radius:14px}
+.seletor-fontes.sub .seletor-texto b{font-size:13.5px}
+.atendentes th small.atendentes-extra{display:block;font-size:11.5px;font-weight:400;color:#898781}
+
 /* a entrada animada só na troca feita pela pessoa — não quando o tempo real atualiza os números */
-.metricas-palco.trocando .metricas-secao>*{animation:metricas-entra .5s cubic-bezier(.2,.8,.2,1) both}
+.metricas-palco.trocando .metricas-secao:not(.seletor-rd)>*{animation:metricas-entra .5s cubic-bezier(.2,.8,.2,1) both}
 .metricas-palco.trocando .metricas-secao>:nth-child(2){animation-delay:.06s}
 .metricas-palco.trocando .metricas-secao>:nth-child(3){animation-delay:.12s}
 .metricas-palco.trocando .metricas-secao>:nth-child(4){animation-delay:.18s}
@@ -798,14 +854,7 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important;user-s
 .metricas-palco[data-fonte-ativa="agenda"] .metricas-secao:not([data-fonte~="agenda"]){display:none}
 /* o palco empilha as seções com respiro entre elas (vale para as Métricas também) */
 .metricas-palco{display:flex;flex-direction:column;gap:34px;min-width:0}
-.visao-grade{grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr))}
-.metricas-titulo .ver-mais{
- margin-left:auto;font-size:12.5px;font-weight:500;color:var(--estrela);text-decoration:none;
- padding:5px 12px;border-radius:999px;border:1px solid rgba(143,195,255,.28);
- transition:background-color .2s ease,color .2s ease,transform .2s ease,box-shadow .2s ease;
-}
-.metricas-titulo .ver-mais:hover{background:rgba(143,195,255,.14);color:#fff;transform:translateX(2px);box-shadow:0 0 18px rgba(143,195,255,.25)}
-.metricas-titulo .frescor+.ver-mais{margin-left:0}
+/* a grade de duas colunas e o link "ver mais" da Visão geral estão em Tailwind (frontend/tailwind/visao.css) */
 /* ao abrir a tela, as seções chegam uma depois da outra (paginas.js tira a
    classe em seguida, para o tempo real não repetir a entrada a cada número novo) */
 .metricas-palco.chegando .metricas-secao{animation:metricas-entra .6s cubic-bezier(.2,.8,.2,1) both}

@@ -117,3 +117,109 @@ export function montarYoutube(estado, config) {
     },
   };
 }
+
+const decimal = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** Minutos -> "menos de 1 min", "12 min" ou "1h05". Sem numero, "—". */
+export function formatarDuracao(minutos) {
+  if (minutos === null || minutos === undefined) return "—";
+  const total = Math.round(minutos);
+  if (total < 1) return "menos de 1 min";
+  if (total < 60) return `${total} min`;
+  return `${Math.floor(total / 60)}h${String(total % 60).padStart(2, "0")}`;
+}
+
+/**
+ * A secao RD Station > Conversas das Metricas, pronta para desenhar. `estado`
+ * vem de conversas.atual() (integracoes/rd_conversas.js) — so a tela de
+ * Metricas o pede, porque pedir e o que faz o servidor ir ao RD Conversas.
+ */
+export function montarConversas(estado, config) {
+  const r = estado?.resumo;
+  if (!r) return { ...estado, painel: null };
+  const porDia = (campo) => (r.contatos?.dias ?? []).map((d) => ({
+    rotulo: formatarData(d.dia, "D, d/m", config.fuso), curto: formatarData(d.dia, "d/m", config.fuso), valor: d[campo],
+  }));
+  const comTempos = (linha) => ({
+    ...linha,
+    atendimentos_texto: formatarInteiro(linha.atendimentos),
+    tma_texto: formatarDuracao(linha.tma),
+    tme_texto: formatarDuracao(linha.tme),
+    avaliacao_texto: linha.avaliacao ? decimal.format(linha.avaliacao) : "—",
+  });
+  return {
+    ...estado,
+    painel: {
+      ...comTempos(r),
+      chatbot: r.chatbot && {
+        atendimentos_texto: formatarInteiro(r.chatbot.atendimentos),
+        retencao_texto: porcento.format(r.chatbot.retencao / 100),
+      },
+      contatos: r.contatos && {
+        ...r.contatos,
+        total_texto: formatarInteiro(r.contatos.total),
+        entradas: montanha(porDia("n"), { formatar: formatarInteiro }),
+        acumulado: montanha(porDia("acumulado"), { formatar: formatarInteiro }),
+      },
+      setores: r.setores.map(comTempos),
+      atendentes: r.atendentes.map(comTempos),
+    },
+  };
+}
+
+/**
+ * A secao RD Station > Marketing das Metricas, pronta para desenhar. `estado`
+ * vem de marketing.atual() (integracoes/rd_marketing.js) — so a tela de
+ * Metricas o pede, porque pedir e o que faz o servidor ir ao RD Marketing.
+ */
+export function montarMarketing(estado, config) {
+  const r = estado?.resumo;
+  if (!r) return { ...estado, painel: null };
+  const pct = (n) => (n === null || n === undefined ? "—" : porcento.format(n / 100));
+  const maisConversoes = Math.max(1, ...r.ativos.map((a) => a.conversoes));
+  const comEmail = (e) => ({
+    ...e,
+    entregues_texto: formatarInteiro(e.entregues),
+    abertura_texto: pct(e.abertura),
+    cliques_texto: pct(e.cliques),
+  });
+  // O funil por dia (so no plano Pro/Advanced do RD), como a "Analise de Canais".
+  const porDia = (campo) => r.funil.dias.map((d) => ({
+    rotulo: formatarData(d.dia, "D, d/m", config.fuso), curto: formatarData(d.dia, "d/m", config.fuso), valor: d[campo],
+  }));
+  return {
+    ...estado,
+    painel: {
+      ...r,
+      funil: r.funil && {
+        ...r.funil,
+        visitantes_texto: formatarInteiro(r.funil.visitantes),
+        conversoes_texto: formatarInteiro(r.funil.conversoes),
+        qualificados_texto: formatarInteiro(r.funil.qualificados),
+        oportunidades_texto: formatarInteiro(r.funil.oportunidades),
+        vendas_texto: formatarInteiro(r.funil.vendas),
+        taxa_texto: pct(r.funil.taxa),
+        grafico_visitas: montanha(porDia("visitantes"), { formatar: formatarInteiro }),
+        grafico_conversoes: montanha(porDia("conversoes"), { formatar: formatarInteiro }),
+        grafico_oportunidades: montanha(porDia("oportunidades"), { formatar: formatarInteiro }),
+        grafico_vendas: montanha(porDia("vendas"), { formatar: formatarInteiro }),
+      },
+      conversoes_texto: formatarInteiro(r.conversoes_no_mes),
+      visitas_texto: formatarInteiro(r.visitas_no_mes),
+      taxa_texto: pct(r.taxa_no_mes),
+      ativos: r.ativos.map((a) => ({
+        ...a,
+        visitas_texto: formatarInteiro(a.visitas),
+        conversoes_texto: formatarInteiro(a.conversoes),
+        taxa_texto: pct(a.taxa),
+        pct: Math.round((a.conversoes / maisConversoes) * 100),
+      })),
+      campanhas: r.campanhas.map((c) => ({
+        ...comEmail(c),
+        enviado_texto: c.enviado_em ? formatarData(c.enviado_em, "d/m", config.fuso) : "—",
+      })),
+      fluxos: r.fluxos.map(comEmail),
+      email: comEmail(r.email),
+    },
+  };
+}

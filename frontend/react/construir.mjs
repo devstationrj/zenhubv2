@@ -13,6 +13,7 @@ const SAIDA = path.join(AQUI, "..", "static", "js");
 
 export const PACOTES = [
   { fonte: path.join(AQUI, "login.jsx"), saida: path.join(SAIDA, "login-react.js") },
+  { fonte: path.join(AQUI, "acoes.jsx"), saida: path.join(SAIDA, "acoes-react.js") },
 ];
 
 /** As mesmas opções para gravar o arquivo e para o teste conferir se ele está em dia. */
@@ -38,4 +39,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     await construir(pacote);
     console.log(`feito: ${path.relative(process.cwd(), pacote.saida)}`);
   }
+  // O Tailwind da Visão geral sai no mesmo comando: um `npm run build` só.
+  const { construirTailwind, SAIDA } = await import("../tailwind/construir.mjs");
+  await construirTailwind();
+  console.log(`feito: ${path.relative(process.cwd(), SAIDA)}`);
 }

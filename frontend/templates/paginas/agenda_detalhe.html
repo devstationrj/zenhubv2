@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "parciais/_acoes.html" import acao with context %}
 
 {#
   Tela do item da agenda — abre ao clicar no cartão da semana, como a demanda.
@@ -13,7 +14,10 @@
   <a class="btn tiny ghost" href="{{ url('agenda') }}?semana={{ semana_do_item }}">&larr; Voltar à semana</a>
   <div class="spacer"></div>
   {% if pode_editar %}
-    <a class="btn tiny" href="{{ url('editar_item_agenda', item.id) }}?next={{ caminho | urlencode }}">Editar</a>
+    {{ acao("editar", "Editar", url("editar_item_agenda", item.id) ~ "?next=" ~ (caminho | urlencode), { classe: "tiny" }) }}
+    {{ acao("excluir", "Excluir", url("excluir_item_agenda", item.id), {
+         classe: "tiny ghost", confirmar: "Excluir “" ~ item.titulo ~ "” da agenda?",
+         texto: "O item e as imagens dele somem da agenda. Não dá para desfazer." }) }}
   {% endif %}
 </div>
 

@@ -12,10 +12,10 @@ import { exigirEdicao, exigirLogin } from "../seguranca.js";
 import { formatarData } from "../templates.js";
 import { fluxoDeCriacao, fluxoDeEdicao, fluxoDeExclusao } from "./crud.js";
 import { hojeDaEmpresa, naoEncontrado, paginaOuBloco } from "./comum.js";
-import { montarNumeros, montarYoutube } from "./numeros.js";
+import { montarConversas, montarMarketing, montarNumeros, montarYoutube } from "./numeros.js";
 
 export function registrarPaginas(app, ctx) {
-  const { banco, config, env, coleta, funil, youtube } = ctx;
+  const { banco, config, env, coleta, funil, youtube, conversas, marketing } = ctx;
 
   // -------------------------------------------------------------- projetos
 
@@ -61,8 +61,9 @@ export function registrarPaginas(app, ctx) {
 
   // --------------------------------------------------------------- metricas
   //
-  // Tudo aqui vem integrado: o funil do RD Station CRM (por dia, no mes) e os
-  // numeros que a coleta trouxe das plataformas (por mes). Nada e digitado.
+  // Tudo aqui vem integrado: o RD Station (o funil do CRM e o atendimento do
+  // Conversas, por dia no mes) e os numeros que a coleta trouxe das plataformas
+  // (por mes). Nada e digitado.
   // Graficos de montanha, uma serie cada (web/graficos.js).
 
   app.get(ROTAS.metricas, exigirLogin, async (req, res) => {
@@ -71,19 +72,45 @@ export function registrarPaginas(app, ctx) {
     const cartoes = await consultas.cartoesDeCanal(banco);
     // So aqui (e nao na Visao geral): pedir o retrato e o que faz o servidor ir ao YouTube.
     const yt = montarYoutube(youtube?.atual() ?? { ligado: false }, config);
+    const rdc = montarConversas(conversas?.atual() ?? { ligado: false }, config);
+    const rdm = montarMarketing(marketing?.atual() ?? { ligado: false }, config);
     const plataformas = semCartao.map((p) => ({ ...p, cartao: cartoes.find((c) => c.chave === p.canal) ?? null }));
 
-    // O seletor: "todas", o CRM e cada plataforma. A escolha vai na URL (?fonte=),
-    // mas a tela sempre traz todas as secoes — trocar de uma para outra e so visual.
+    // O RD Station tem tres produtos, cada um com a sua secao: o "RD Station" do
+    // seletor abre uma segunda escolha, entre eles (Comercial e o CRM de vendas).
+    const rdMarketing = INTEGRACOES.find((i) => i.chave === "rd_station");
+    const produtosRd = [
+      { chave: "rd_marketing", nome: "Marketing", resumo: "leads e conversões", ligada: Boolean(rdm.ligado), situacao: estado(rdMarketing, env)[0] },
+      { chave: "rd_conversas", nome: "Conversas", resumo: "atendimento por setor", ligada: Boolean(rdc.ligado) },
+      { chave: "rd_crm", nome: "Comercial", resumo: "funil de vendas e atendentes", ligada: Boolean(f.ligado) },
+    ];
+
+    // O seletor: "todas", o RD Station e cada plataforma. A escolha vai na URL
+    // (?fonte=), mas a tela sempre traz todas as secoes — trocar e so visual.
     const fontes = [
-      { chave: "todas", nome: "Todas", resumo: "o funil e a soma das plataformas", ligada: true },
-      { chave: "rd_crm", nome: "RD Station CRM", resumo: "funil de vendas e atendentes", ligada: Boolean(f.ligado) },
+      { chave: "todas", nome: "Todas", resumo: "o RD Station e a soma das plataformas", ligada: true },
+      ...produtosRd,
       ...plataformas.map((p) => ({
         chave: p.chave, nome: p.nome, ligada: p.situacao === "configurada",
         resumo: p.chave === "youtube" ? "visualizações e interações" : "leads, investimento e custo",
       })),
     ];
     const fonteAtiva = fontes.some((x) => x.chave === req.query.fonte) ? req.query.fonte : "todas";
+    // Clicar em "RD Station" vindo de fora dele abre o primeiro produto ligado.
+    const rd = {
+      produtos: produtosRd,
+      ativo: produtosRd.some((p) => p.chave === fonteAtiva),
+      abre: produtosRd.some((p) => p.chave === fonteAtiva)
+        ? fonteAtiva
+        : (produtosRd.find((p) => p.ligada) ?? produtosRd.at(-1)).chave,
+      ligado: produtosRd.some((p) => p.ligada),
+      chaves: produtosRd.map((p) => p.chave).join(" "),
+    };
+    const fontesDoTopo = [
+      fontes[0],
+      { chave: rd.abre, nome: "RD Station", resumo: "marketing, conversas e comercial", ligada: rd.ligado, grupo: rd.chaves },
+      ...fontes.slice(1 + produtosRd.length),
+    ];
 
     return paginaOuBloco(req, res, {
       pagina: "paginas/metricas.html",
@@ -98,9 +125,12 @@ export function registrarPaginas(app, ctx) {
         cartoes,
         plataformas,
         yt,
+        rdc,
+        rdm,
+        rd,
         // Quem abre depois de uma falha tambem precisa saber dela.
         avisos: coleta.ultimo().avisos,
-        fontes,
+        fontes: fontesDoTopo,
         fonte_ativa: fonteAtiva,
         tem_automatica: temColetaAutomatica(env),
       },

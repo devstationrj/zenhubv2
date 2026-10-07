@@ -341,7 +341,8 @@ describe("apagar o quadro e o comeco", () => {
     const tela = (await ana.get(`/demandas/${q}/excluir/`)).texto.replace(/\s+/g, " ");
     assert.match(tela, /3 listas · 1 cartão · compartilhado com 1 pessoa/);
     assert.match(tela, /data-confirmar-nome="Para apagar"/);
-    assert.match((await ana.get(`/demandas/${q}/`)).texto, new RegExp(`href="/demandas/${q}/excluir/">Excluir quadro`));
+    const botao = new RegExp(`<a class="btn tiny ghost quadro-excluir acao acao-excluir" href="/demandas/${q}/excluir/"[^>]*data-acao="excluir"[^>]*data-confirmar-digitar="Para apagar"[^>]*>Excluir quadro</a>`);
+    assert.match((await ana.get(`/demandas/${q}/`)).texto.replace(/\s+/g, " "), botao, "o React pede o nome antes de excluir");
 
     // Sem o nome, ou com outro nome, nada e apagado.
     for (const confirmacao of [undefined, "", "para apagar", "Outro"]) {

@@ -1,3 +1,4 @@
+{% from "parciais/_acoes.html" import acao with context %}
 {#
   A semana, um dia por coluna, com cartões no jeito do Trello: capa, etiquetas
   (tipo e canal), título e selos (horário, observações, imagens, responsável).
@@ -47,7 +48,7 @@
     {% else %}
       <div class="dia-vazio">Nenhum compromisso.</div>
     {% endfor %}
-    {% if pode_editar %}<a class="add" href="{{ url('criar_item_agenda') }}?data={{ dia.data }}&amp;next={{ (url('agenda') + '?semana=' + deslocamento) | urlencode }}">+ Adicionar um cartão</a>{% endif %}
+    {% if pode_editar %}{{ acao("adicionar", "Adicionar um cartão", url("criar_item_agenda") ~ "?data=" ~ dia.data ~ "&next=" ~ ((url("agenda") + "?semana=" + deslocamento) | urlencode), { base: "add" }) }}{% endif %}
   </div>
 </section>
 {% endfor %}

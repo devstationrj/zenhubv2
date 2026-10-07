@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{# A Visão geral é a única tela em Tailwind (frontend/tailwind/visao.css; `npm run build` gera este arquivo). #}
+{% block estilos %}<link rel="stylesheet" href="{{ estatico('css/visao-tailwind.css') }}">{% endblock %}
 {% block conteudo %}
 {#
   O seletor é o mesmo das Métricas (static/js/metricas.js): cada item é um link

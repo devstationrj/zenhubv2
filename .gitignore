@@ -1,5 +1,8 @@
 .env
 .env.teste
+# Qualquer copia do .env (backup, teste...) leva as chaves junto: nunca vai para o git.
+.env.*
+!.env.example
 db.sqlite3
 db.sqlite3-shm
 db.sqlite3-wal

@@ -1,3 +1,4 @@
+{% from "parciais/_acoes.html" import acao with context %}
 {# O cartão de uma pessoa da equipe: o retrato inteiro no topo, em 3:4 — a
    mesma proporção em que as fotos foram tiradas, então nada é cortado. Sem
    foto, as iniciais ocupam o mesmo retângulo, para o cartão não mudar de
@@ -20,6 +21,6 @@
     {% elif p.estado == "sem-acesso" %}<p class="pessoa-estado" title="Esta pessoa não tem conta ativa no painel, então não aparece online."><i aria-hidden="true"></i>Sem acesso ao painel</p>{% endif %}
     {% if p.bio %}<p class="pessoa-bio">{{ p.bio }}</p>{% endif %}
     <dl class="cartao-ficha"><div><dt>Projetos</dt><dd>{{ p.n_projetos }}</dd></div><div><dt>Itens na agenda</dt><dd>{{ p.n_agenda }}</dd></div></dl>
-    {% if pode_editar %}<a class="editar-cartao pessoa-editar" href="{{ url('editar_cadastro', 'responsavel', p.id) }}?next={{ caminho_completo | urlencode }}" aria-label="Editar {{ p.nome }}">Editar</a>{% endif %}
+    {% if pode_editar %}{{ acao("editar", "Editar", url("editar_cadastro", "responsavel", p.id) ~ "?next=" ~ (caminho_completo | urlencode), { base: "editar-cartao pessoa-editar", rotulo_aria: "Editar " ~ p.nome }) }}{% endif %}
   </div>
 </article>

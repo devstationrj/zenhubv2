@@ -1,4 +1,5 @@
-<div class="sectionhead centro"><p>Objetivos, responsáveis e próximos prazos em um só lugar.</p><div class="spacer"></div>{% if pode_editar %}<a class="btn primary" href="{{ url('criar_cadastro', 'projeto') }}">+ Projeto</a>{% endif %}</div>
+{% from "parciais/_acoes.html" import acao with context %}
+<div class="sectionhead centro"><p>Objetivos, responsáveis e próximos prazos em um só lugar.</p><div class="spacer"></div>{% if pode_editar %}{{ acao("adicionar", "Projeto", url("criar_cadastro", "projeto"), { classe: "primary", dica: "Novo projeto" }) }}{% endif %}</div>
 <div class="projects">
 {% for p in projetos %}
 <article class="proj {% if pode_editar %}cartao-clicavel{% endif %}">
@@ -6,18 +7,18 @@
   <p>{{ p.descricao or "Descrição ainda não informada." }}</p>
   <dl class="cartao-ficha"><div><dt>Responsável</dt><dd>{{ p.responsavel or "A definir" }}</dd></div><div><dt>Prazo</dt><dd>{{ p.prazo | data("d/m/Y") or "A definir" }}</dd></div><div><dt>Progresso</dt><dd>{{ p.progresso }}%</dd></div></dl>
   <div class="bar"><i style="width:{{ p.progresso }}%"></i></div>
-  <footer class="cartao-rodape">{% if pode_editar %}<a class="btn tiny editar-cartao" href="{{ url('editar_cadastro', 'projeto', p.id) }}?next={{ caminho_completo | urlencode }}">Editar projeto ↗</a>{% endif %}{% if p.pasta %}<a class="btn tiny ghost" href="{{ p.pasta }}" target="_blank" rel="noopener">Abrir pasta</a>{% endif %}</footer>
+  <footer class="cartao-rodape">{% if pode_editar %}{{ acao("editar", "Editar projeto", url("editar_cadastro", "projeto", p.id) ~ "?next=" ~ (caminho_completo | urlencode), { classe: "tiny editar-cartao" }) }}{% endif %}{% if p.pasta %}<a class="btn tiny ghost" href="{{ p.pasta }}" target="_blank" rel="noopener">Abrir pasta</a>{% endif %}</footer>
 </article>
 {% else %}<div class="empty">Nenhum projeto cadastrado ainda.</div>{% endfor %}
 </div>
-<div class="sectionhead centro"><h2>Arquivos e pastas</h2><div class="spacer"></div>{% if pode_editar %}<a class="btn" href="{{ url('criar_cadastro', 'arquivo') }}">+ Arquivo</a>{% endif %}</div>
+<div class="sectionhead centro"><h2>Arquivos e pastas</h2><div class="spacer"></div>{% if pode_editar %}{{ acao("adicionar", "Arquivo", url("criar_cadastro", "arquivo"), { dica: "Novo arquivo" }) }}{% endif %}</div>
 <div class="registros">
 {% for a in arquivos %}
 <article class="registro-card {% if pode_editar %}cartao-clicavel{% endif %}">
   <div class="registro-cabecalho"><h3>{{ a.nome }}</h3><span class="pill">{{ a.tipo_rotulo }}</span></div>
   <dl class="cartao-ficha"><div><dt>Projeto</dt><dd>{{ a.projeto or "Sem projeto vinculado" }}</dd></div></dl>
   {% if a.observacoes %}<p class="cartao-descricao">{{ a.observacoes | truncatechars(220) }}</p>{% endif %}
-  <footer class="cartao-rodape">{% if pode_editar %}<a class="btn tiny editar-cartao" href="{{ url('editar_cadastro', 'arquivo', a.id) }}?next={{ caminho_completo | urlencode }}">Editar arquivo ↗</a>{% endif %}{% if a.url %}<a class="btn tiny ghost" href="{{ a.url }}" target="_blank" rel="noopener">Abrir arquivo</a>{% endif %}</footer>
+  <footer class="cartao-rodape">{% if pode_editar %}{{ acao("editar", "Editar arquivo", url("editar_cadastro", "arquivo", a.id) ~ "?next=" ~ (caminho_completo | urlencode), { classe: "tiny editar-cartao" }) }}{% endif %}{% if a.url %}<a class="btn tiny ghost" href="{{ a.url }}" target="_blank" rel="noopener">Abrir arquivo</a>{% endif %}</footer>
 </article>
 {% else %}<div class="empty">Nenhum arquivo cadastrado ainda.</div>{% endfor %}
 </div>

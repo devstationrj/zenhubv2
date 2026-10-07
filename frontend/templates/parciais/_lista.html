@@ -1,4 +1,5 @@
-<div class="sectionhead centro"><div class="spacer"></div>{% if pode_editar %}<a class="btn primary" href="{{ url('criar_cadastro', modelo) }}">+ {{ rotulo_novo or "Novo" }}</a>{% endif %}</div>
+{% from "parciais/_acoes.html" import acao with context %}
+<div class="sectionhead centro"><div class="spacer"></div>{% if pode_editar %}{{ acao("adicionar", rotulo_novo or "Novo", url("criar_cadastro", modelo), { classe: "primary" }) }}{% endif %}</div>
 <div class="registros">
 {% for o in objetos %}
 <article class="registro-card {% if pode_editar %}cartao-clicavel{% endif %}">
@@ -19,7 +20,7 @@
     <dl class="cartao-ficha"><div><dt>Rede</dt><dd>{{ o.rede_rotulo or "A definir" }}</dd></div><div><dt>Meta semanal</dt><dd>{{ o.meta_semanal }} posts</dd></div><div><dt>Publicados na semana</dt><dd>{{ o.posts_semana }}</dd></div><div><dt>Último post</dt><dd>{{ o.ultimo_post | data("d/m/Y") or "Não informado" }}</dd></div></dl>
     {% if o.observacoes %}<p class="cartao-descricao">{{ o.observacoes | truncatechars(220) }}</p>{% endif %}
   {% endif %}
-  {% if pode_editar %}<footer class="cartao-rodape"><a class="btn tiny editar-cartao" href="{{ url('editar_cadastro', modelo, o.id) }}?next={{ caminho_completo | urlencode }}" aria-label="Editar {{ o.nome or o.titulo }}">Editar informações ↗</a></footer>{% endif %}
+  {% if pode_editar %}<footer class="cartao-rodape">{{ acao("editar", "Editar informações", url("editar_cadastro", modelo, o.id) ~ "?next=" ~ (caminho_completo | urlencode), { classe: "tiny editar-cartao", rotulo_aria: "Editar " ~ (o.nome or o.titulo) }) }}</footer>{% endif %}
 </article>
 {% else %}<div class="empty">Nenhum registro cadastrado ainda.</div>{% endfor %}
 </div>

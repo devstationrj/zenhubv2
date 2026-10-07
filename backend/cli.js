@@ -8,6 +8,7 @@
 //   node backend/cli.js coletar [--apenas meta_ads,youtube] [--forcar]
 //   node backend/cli.js trello
 //   node backend/cli.js google-ads-token
+//   node backend/cli.js rd-marketing-token
 //
 // A senha nunca vai na linha de comando (ficaria no historico do terminal):
 // e sempre perguntada, sem aparecer na tela.
@@ -22,6 +23,7 @@ import { carregarEnv, montarConfig } from "./config.js";
 import * as contas from "./dominio/contas.js";
 import { validarSenha } from "./dominio/senhas.js";
 import { autorizarGoogleAds } from "./integracoes/autorizar_google.js";
+import { autorizarRdMarketing } from "./integracoes/autorizar_rd.js";
 import { criarServicoDeColeta } from "./integracoes/servico.js";
 import { listarCards } from "./integracoes/trello.js";
 
@@ -151,6 +153,14 @@ const COMANDOS = {
     console.log("\nPronto. Copie a linha abaixo para o seu .env:\n");
     console.log(`GOOGLE_ADS_REFRESH_TOKEN=${token}\n`);
     console.log("Guarde como senha: quem tem este token entra na conta de anuncios.");
+  }, { semBanco: true }),
+
+  // A mesma coisa para o RD Station Marketing: uma vez, e o token nao expira.
+  ["rd-marketing-token"]: Object.assign(async function () {
+    const token = await autorizarRdMarketing(process.env);
+    console.log("\nPronto. Copie a linha abaixo para o seu .env:\n");
+    console.log(`RD_REFRESH_TOKEN=${token}\n`);
+    console.log("Guarde como senha: quem tem este token le a conta do RD Station Marketing.");
   }, { semBanco: true }),
 };
 

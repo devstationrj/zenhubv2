@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "parciais/_acoes.html" import acao with context %}
 
 {#
   Administração — pessoas, contas e níveis num lugar só.
@@ -11,7 +12,7 @@
 <div class="sectionhead">
   <p>quem faz parte da equipe, quem entra no painel e com que permissão</p>
   <div class="spacer"></div>
-  <a class="btn tiny primary" href="{{ url('criar_pessoa') }}">+ Pessoa</a>
+  {{ acao("adicionar", "Pessoa", url("criar_pessoa"), { classe: "tiny primary", dica: "Cadastrar uma pessoa" }) }}
 </div>
 
 <section class="panel">
@@ -59,9 +60,9 @@
             <td class="acoes-tabela">
               <div class="acts">
               {% if l.pode_mexer %}
-                <a class="btn tiny ghost" href="{{ url('editar_pessoa', l.pessoa.id) }}">editar</a>
+                {{ acao("editar", "Editar", url("editar_pessoa", l.pessoa.id), { classe: "tiny ghost", rotulo_aria: "Editar " ~ l.pessoa.nome }) }}
                 {% if l.conta %}
-                  <a class="btn tiny ghost" href="{{ url('trocar_senha', l.pessoa.id) }}">senha</a>
+                  {{ acao("editar", "Senha", url("trocar_senha", l.pessoa.id), { classe: "tiny ghost", dica: "Trocar a senha de " ~ l.pessoa.nome }) }}
                   {% if not l.sou_eu %}
                     <form method="post" action="{{ url('alternar_acesso', l.pessoa.id) }}" class="acao-inline">
                       <input type="hidden" name="_csrf" value="{{ csrf }}">

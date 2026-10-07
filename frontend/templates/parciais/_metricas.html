@@ -1,11 +1,14 @@
 {% from "parciais/_montanha.html" import montanha %}
 {% from "parciais/_cartao_canal.html" import cartao_canal %}
 {#
-  A aba Métricas: o funil de vendas do mês (RD Station CRM), o time de
-  atendimento e os números que as plataformas de anúncio mandam por mês.
-  Só dados integrados. Os nomes que aparecem são do time da Zen (o
-  responsável pela negociação no CRM), nunca de cliente.
+  A aba Métricas: o RD Station (Marketing, o atendimento do Conversas e o
+  funil de vendas do CRM, que é o Comercial) e os números que as plataformas
+  de anúncio mandam por mês. Só dados integrados. Os nomes que aparecem são
+  do time da Zen (responsável no CRM, atendente no Conversas), nunca de cliente.
 #}
+
+{# ------------------------------------------------- RD Station Marketing #}
+{% include "parciais/_marketing_rd.html" %}
 
 {# ------------------------------------------------ funil de vendas (CRM) #}
 {% if funil.ligado %}
@@ -113,6 +116,9 @@
   </div>
 </section>
 {% endif %}
+
+{# ------------------------------------------- atendimento (RD Conversas) #}
+{% include "parciais/_conversas.html" %}
 
 {# ------------------------------------------------ canais (plataformas) #}
 <section class="metricas-secao" data-fonte="todas">

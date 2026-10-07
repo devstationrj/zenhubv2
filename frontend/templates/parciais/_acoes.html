@@ -1,0 +1,50 @@
+{#
+  Os botões de adicionar, editar e excluir do painel — um jeito só para todos.
+
+  O servidor manda o botão pronto, que funciona sem JavaScript (um link, ou um
+  formulário de POST). O React (frontend/react/acoes.jsx → static/js/acoes-react.js)
+  assume cada um que tiver data-acao: põe o ícone, o "Abrindo…" que não deixa
+  clicar duas vezes e, para excluir, uma janela de confirmação que diz o que
+  vai sumir. Sem JavaScript, excluir leva à página de confirmação de sempre.
+
+  Uso: {% from "parciais/_acoes.html" import acao with context %}
+       {{ acao("adicionar", "Nova demanda", url("criar_cartao")) }}
+       {{ acao("editar", "Editar", url("editar_cartao", c.id), { classe: "tiny" }) }}
+       {{ acao("excluir", "Excluir quadro", url("excluir_quadro", q.id),
+               { confirmar: "Excluir o quadro “X”?", texto: "Some tudo…", digitar: q.nome }) }}
+
+  tipo     adicionar | editar | excluir | sair
+  extra    classe        classes a mais do botão ("tiny", "ghost", "primary"...)
+           base          a classe de base (padrão "btn"; "add" no pé das listas, "" no menu)
+           metodo        "post" faz um formulário (padrão: link)
+           campos        { nome: valor } escondidos do formulário de POST
+           confirmar     título da janela de confirmação (excluir e sair sempre pedem)
+           texto         o que acontece, em uma frase, na janela
+           digitar       a pessoa digita isto para liberar o botão (excluir quadro)
+           botao         o texto do botão da janela (padrão: o rótulo)
+           dica          o title do botão (padrão: o rótulo)
+           rotulo_aria   aria-label, quando o rótulo sozinho não diz de quem é
+#}
+{% macro acao(tipo, rotulo, destino, extra={}) %}
+{%- set classe = (("btn" if extra.base is not defined else extra.base) ~ " " ~ (extra.classe or "") ~ " acao acao-" ~ tipo) | replace("  ", " ") | trim -%}
+{%- set dados -%}
+  data-acao="{{ tipo }}" data-rotulo="{{ rotulo }}"
+  {%- if extra.confirmar %} data-confirmar-titulo="{{ extra.confirmar }}"{% endif %}
+  {%- if extra.texto %} data-confirmar-texto="{{ extra.texto }}"{% endif %}
+  {%- if extra.digitar %} data-confirmar-digitar="{{ extra.digitar }}"{% endif %}
+  {%- if extra.botao %} data-confirmar-botao="{{ extra.botao }}"{% endif %}
+  {%- if extra.rotulo_aria %} data-rotulo-aria="{{ extra.rotulo_aria }}"{% endif %}
+  title="{{ extra.dica or rotulo }}"
+{%- endset -%}
+{%- if extra.metodo == "post" -%}
+  <form method="post" action="{{ destino }}" class="acao-inline" {{ dados | safe }}>
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    {%- for nome, valor in (extra.campos or {}) %}
+    <input type="hidden" name="{{ nome }}" value="{{ valor }}">
+    {%- endfor %}
+    <button class="{{ classe }}" type="submit"{% if extra.rotulo_aria %} aria-label="{{ extra.rotulo_aria }}"{% endif %}>{{ rotulo }}</button>
+  </form>
+{%- else -%}
+  <a class="{{ classe }}" href="{{ destino }}" {{ dados | safe }}{% if extra.rotulo_aria %} aria-label="{{ extra.rotulo_aria }}"{% endif %}>{{ rotulo }}</a>
+{%- endif -%}
+{% endmacro %}

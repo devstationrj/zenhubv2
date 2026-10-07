@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "parciais/_acoes.html" import acao with context %}
 {% block conteudo %}
 {#
   Um quadro, no jeito do Trello: listas lado a lado, cartões de demanda e de
@@ -14,14 +15,15 @@
   <div class="spacer"></div>
   {% if pode_gerir %}
     <a class="btn tiny" href="{{ url('compartilhar_quadro', quadro.id) }}">Compartilhar</a>
-    <a class="btn tiny ghost" href="{{ url('editar_quadro', quadro.id) }}">Renomear</a>
-    <a class="btn tiny ghost quadro-excluir" href="{{ url('excluir_quadro', quadro.id) }}">Excluir quadro</a>
+    {{ acao("editar", "Renomear", url("editar_quadro", quadro.id), { classe: "tiny ghost" }) }}
+    {{ acao("excluir", "Excluir quadro", url("excluir_quadro", quadro.id), {
+         classe: "tiny ghost quadro-excluir", confirmar: "Excluir o quadro “" ~ quadro.nome ~ "”?",
+         texto: "Todas as listas, cartões e imagens somem — também para quem tem o quadro compartilhado. Não dá para desfazer.",
+         digitar: quadro.nome, botao: "Excluir para sempre" }) }}
   {% else %}
-    <form method="post" action="{{ url('sair_do_quadro', quadro.id) }}" class="acao-inline"
-          data-confirmar="Sair do quadro {{ quadro.nome }}? Ele some da sua lista; quem compartilhou pode chamar você de novo.">
-      <input type="hidden" name="_csrf" value="{{ csrf }}">
-      <button class="btn tiny ghost" type="submit">Sair do quadro</button>
-    </form>
+    {{ acao("sair", "Sair do quadro", url("sair_do_quadro", quadro.id), {
+         classe: "tiny ghost", metodo: "post", confirmar: "Sair do quadro “" ~ quadro.nome ~ "”?",
+         texto: "Ele some da sua lista. Quem compartilhou pode chamar você de novo.", botao: "Sair" }) }}
   {% endif %}
 </div>
 

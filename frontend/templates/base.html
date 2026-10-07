@@ -1,3 +1,4 @@
+{% from "parciais/_acoes.html" import acao with context %}
 <!doctype html>
 <html lang="pt-br">
 <head>
@@ -11,6 +12,8 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="{{ estatico('css/painel.css') }}">
   <link rel="stylesheet" href="{{ estatico('css/area-trabalho.css') }}">
+  {# CSS próprio de uma tela só (hoje, o Tailwind da Visão geral): vem depois, para valer sobre o do painel. #}
+  {% block estilos %}{% endblock %}
 </head>
 <body class="area-trabalho {% block classe_da_pagina %}{% endblock %}">
 
@@ -29,7 +32,7 @@
         <span class="pill" title="Sua conta acompanha, mas não altera">Somente leitura</span>
       {% endif %}
       {# Todo mundo tem os próprios quadros (até quem só lê o resto do painel). #}
-      <a class="btn primary" href="{{ url('criar_cartao') }}?next={{ caminho_completo | urlencode }}">Nova demanda</a>
+      {{ acao("adicionar", "Nova demanda", url("criar_cartao") ~ "?next=" ~ (caminho_completo | urlencode), { classe: "primary" }) }}
     </header>
     <div class="content">
 {% else %}
@@ -48,7 +51,9 @@
 
 <script src="{{ estatico('js/cartoes.js') }}" defer></script>
 <script src="{{ estatico('js/paginas.js') }}" defer></script>
-{% if usuario %}<script src="{{ estatico('js/tempo-real.js') }}" defer></script>{% endif %}
+{% if usuario %}<script src="{{ estatico('js/tempo-real.js') }}" defer></script>
+{# Os botões de adicionar, editar e excluir (frontend/react/acoes.jsx). #}
+<script src="{{ estatico('js/acoes-react.js') }}" defer></script>{% endif %}
 {% if aba == "metricas" or aba == "visao" %}
 <script src="{{ estatico('js/graficos.js') }}" defer></script>
 <script src="{{ estatico('js/metricas.js') }}" defer></script>

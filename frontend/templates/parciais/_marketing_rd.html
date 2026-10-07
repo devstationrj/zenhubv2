@@ -1,0 +1,171 @@
+{% from "parciais/_montanha.html" import montanha %}
+{#
+  RD Station > Marketing: o mês do marketing (integracoes/rd_marketing.js) — as
+  conversões de cada ativo (landing page, formulário, pop-up), as campanhas de
+  e-mail, os e-mails dos fluxos de automação e, se o plano deixar, o funil. Só
+  contagens e nomes de ativos — nenhum contato. `rdm` vem de montarMarketing
+  (web/visoes/numeros.js).
+#}
+{% if rdm.ligado %}
+<section class="metricas-secao" data-fonte="rd_marketing">
+  <header class="metricas-titulo">
+    <h2>Leads e conversões <small>RD Station Marketing · {% if rdm.painel %}{{ rdm.painel.inicio | data("F") }}{% else %}este mês{% endif %}</small></h2>
+    {% if rdm.resumo %}
+      <span class="frescor {% if rdm.minutos > 120 %}velho{% endif %}">atualizado {% if rdm.minutos < 2 %}agora mesmo{% else %}há {{ rdm.minutos }} min{% endif %}</span>
+    {% endif %}
+  </header>
+
+  {% if rdm.erro %}
+    <p class="aviso-coleta ruim">O RD Station Marketing não respondeu ({{ rdm.erro }}).{% if rdm.painel %} Estes são os últimos números que chegaram.{% endif %}</p>
+  {% endif %}
+
+  {% set p = rdm.painel %}
+  {% if p %}
+    {#
+      O funil do mês é o mesmo número da "Análise de Canais" do RD (visitas,
+      conversões, oportunidades, vendas). A API de Análise só existe nos planos
+      Pro e Advanced: sem ela, um aviso diz o que falta — e, se a Zen subir de
+      plano, os gráficos aparecem aqui sozinhos.
+    #}
+    {% if p.funil %}
+      <div class="metricas-numeros">
+        <div class="metricas-numero heroi">
+          <span>Visitas no mês</span>
+          <b>{{ p.funil.visitantes_texto }}</b>
+          <small>no site, desde o dia 1º</small>
+        </div>
+        <div class="metricas-numero">
+          <span>Conversões</span>
+          <b>{{ p.funil.conversoes_texto }}</b>
+          <small>{{ p.funil.taxa_texto }} das visitas</small>
+        </div>
+        <div class="metricas-numero">
+          <span>Oportunidades</span>
+          <b>{{ p.funil.oportunidades_texto }}</b>
+          <small>marcadas no RD Marketing</small>
+        </div>
+        <div class="metricas-numero">
+          <span>Vendas</span>
+          <b>{{ p.funil.vendas_texto }}</b>
+          <small>marcadas no RD Marketing</small>
+        </div>
+      </div>
+      <div class="metricas-grade dois">
+        {{ montanha(p.funil.grafico_visitas, "rdm-visitas", "Visitas por dia", "pessoas que entraram no site") }}
+        {{ montanha(p.funil.grafico_conversoes, "rdm-conversoes", "Conversões por dia", "contatos que preencheram algo", p.funil.conversoes) }}
+        {{ montanha(p.funil.grafico_oportunidades, "rdm-oportunidades", "Oportunidades por dia", "marcadas como oportunidade", p.funil.oportunidades) }}
+        {{ montanha(p.funil.grafico_vendas, "rdm-vendas", "Vendas por dia", "marcadas como venda", p.funil.vendas) }}
+      </div>
+    {% else %}
+      <div class="metricas-cartao vazio">
+        <b>Os gráficos de visitas e conversões por dia precisam do plano Pro do RD Station Marketing.</b>
+        São os mesmos números da Análise de Canais do RD, mas o RD só os entrega por integração nos planos
+        Pro e Advanced — no plano da Zen ele recusa o pedido (e limita qualquer consulta a 45 dias).
+        Se a Zen subir de plano, eles aparecem aqui sozinhos, sem mexer em nada.
+      </div>
+    {% endif %}
+
+    {# ------------------------------------------------- conversões por ativo #}
+    <h3 class="metricas-subtitulo">Páginas do RD <small>landing pages, formulários e pop-ups feitos no próprio RD · as conversões do site da Zen ficam no funil acima</small></h3>
+    <div class="metricas-cartao">
+      <table class="atendentes">
+        <thead>
+          <tr>
+            <th scope="col">Ativo</th>
+            <th scope="col">Tipo</th>
+            <th scope="col" class="num">Conversões</th>
+            <th scope="col" class="barra-col"><span class="sr">Proporção</span></th>
+            <th scope="col" class="num">Visitas</th>
+            <th scope="col" class="num">Taxa</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in p.ativos %}
+            <tr>
+              <th scope="row">{{ a.nome }}</th>
+              <td>{{ a.tipo }}</td>
+              <td class="num">{{ a.conversoes_texto }}</td>
+              <td class="barra-col"><span class="barra"><i style="width:{{ a.pct }}%"></i></span></td>
+              <td class="num">{{ a.visitas_texto }}</td>
+              <td class="num">{{ a.taxa_texto }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="6" class="vazio">Nenhuma conversão em página do RD neste mês.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if p.total_ativos > p.ativos | length %}<p class="metricas-nota">Os {{ p.ativos | length }} que mais converteram, de {{ p.total_ativos }}.</p>{% endif %}
+    </div>
+
+    {# ------------------------------------------------- campanhas de e-mail #}
+    <h3 class="metricas-subtitulo">Campanhas de e-mail <small>enviadas neste mês · a mais recente primeiro</small></h3>
+    <div class="metricas-cartao">
+      <table class="atendentes">
+        <thead>
+          <tr>
+            <th scope="col">Campanha</th>
+            <th scope="col" class="num">Enviada</th>
+            <th scope="col" class="num">Entregues</th>
+            <th scope="col" class="num">Abertura</th>
+            <th scope="col" class="num">Cliques</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in p.campanhas %}
+            <tr>
+              <th scope="row">{{ c.nome }}</th>
+              <td class="num">{{ c.enviado_texto }}</td>
+              <td class="num">{{ c.entregues_texto }}</td>
+              <td class="num">{{ c.abertura_texto }}</td>
+              <td class="num">{{ c.cliques_texto }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="5" class="vazio">Nenhuma campanha de e-mail enviada neste mês.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {# ------------------------------------------- e-mails dos fluxos de automação #}
+    <h3 class="metricas-subtitulo">E-mails de automação <small>os fluxos que mandaram e-mail neste mês · o que mais entregou primeiro</small></h3>
+    <div class="metricas-cartao">
+      <table class="atendentes">
+        <thead>
+          <tr>
+            <th scope="col">Fluxo</th>
+            <th scope="col">E-mail</th>
+            <th scope="col" class="num">Entregues</th>
+            <th scope="col" class="num">Abertura</th>
+            <th scope="col" class="num">Cliques</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for e in p.fluxos %}
+            <tr>
+              <th scope="row">{{ e.fluxo }}</th>
+              <td>{{ e.nome }}</td>
+              <td class="num">{{ e.entregues_texto }}</td>
+              <td class="num">{{ e.abertura_texto }}</td>
+              <td class="num">{{ e.cliques_texto }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="5" class="vazio">Nenhum fluxo de automação mandou e-mail neste mês.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p class="metricas-nota">Abertura e cliques sobre os e-mails entregues; cada contato conta uma vez.</p>
+    </div>
+  {% elif not rdm.erro %}
+    <div class="metricas-cartao vazio">Buscando os números do RD Marketing… a tela se atualiza sozinha.</div>
+  {% endif %}
+</section>
+{% else %}
+<section class="metricas-secao" data-fonte="rd_marketing">
+  <header class="metricas-titulo"><h2>Leads e conversões <small>RD Station Marketing</small></h2></header>
+  <div class="metricas-cartao vazio">
+    O RD Station Marketing ainda não está ligado{% if rd.produtos[0].situacao == "parcial" %}: falta alguma chave{% endif %}.
+    Ele precisa de um aplicativo do RD (a chave de API não abre os relatórios) — o passo a passo está em
+    <a href="{{ url('conexoes') }}">Conexões</a>. Depois disso, os números aparecem aqui sozinhos.
+  </div>
+</section>
+{% endif %}

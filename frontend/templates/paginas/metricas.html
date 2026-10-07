@@ -3,7 +3,8 @@
 <div class="sectionhead centro">
   <p>
     Tudo aqui vem das plataformas integradas — nada é digitado. Os números são buscados
-    sozinhos enquanto alguém acompanha esta tela. Escolha uma integração para ver só os números dela.
+    sozinhos enquanto alguém acompanha esta tela. Escolha uma integração para ver só os números dela;
+    no RD Station, escolha também entre Marketing, Conversas e Comercial.
   </p>
   {% if tem_automatica and pode_editar %}
     {#
@@ -24,11 +25,14 @@
   funciona sem JavaScript; com ele (static/js/metricas.js) a troca é na hora,
   animada, sem recarregar. A tela sempre traz todas as seções: o atributo
   data-fonte-ativa do palco decide qual aparece (regras no area-trabalho.css).
+  O "RD Station" leva data-grupo com os três produtos: fica aceso em qualquer
+  um deles, e a segunda escolha (logo abaixo, dentro do palco) só aparece aí.
 #}
 <nav class="seletor-fontes" data-seletor-fontes aria-label="Escolher a integração">
   <span class="seletor-luz" aria-hidden="true"></span>
   {% for x in fontes %}
     <a class="seletor-fonte {% if not x.ligada %}desligada{% endif %}" href="?fonte={{ x.chave }}" data-fonte="{{ x.chave }}"
+       {% if x.grupo %}data-grupo="{{ x.grupo }}"{% endif %}
        {% if x.chave == fonte_ativa %}aria-current="true"{% endif %}>
       <span class="seletor-sinal" aria-hidden="true"></span>
       <span class="seletor-texto">
@@ -45,6 +49,22 @@
   coleta e do funil do CRM); o bloco então se troca sozinho.
 #}
 <div class="metricas-palco" data-metricas-palco data-fonte-ativa="{{ fonte_ativa }}">
+  {# A segunda escolha do RD Station: é uma seção do palco, então só aparece com um produto dele escolhido. #}
+  <section class="metricas-secao seletor-rd" data-fonte="{{ rd.chaves }}">
+    <nav class="seletor-fontes sub" data-seletor-fontes aria-label="Escolher o produto do RD Station">
+      <span class="seletor-luz" aria-hidden="true"></span>
+      {% for x in rd.produtos %}
+        <a class="seletor-fonte {% if not x.ligada %}desligada{% endif %}" href="?fonte={{ x.chave }}" data-fonte="{{ x.chave }}"
+           {% if x.chave == fonte_ativa %}aria-current="true"{% endif %}>
+          <span class="seletor-sinal" aria-hidden="true"></span>
+          <span class="seletor-texto">
+            <b>{{ x.nome }}</b>
+            <small>{% if x.ligada %}{{ x.resumo }}{% else %}ainda não ligada{% endif %}</small>
+          </span>
+        </a>
+      {% endfor %}
+    </nav>
+  </section>
   <div class="vivo-solto" data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="canais">
     {% include "parciais/_metricas.html" %}
   </div>

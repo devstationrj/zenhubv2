@@ -54,3 +54,38 @@ describe("React na tela de entrar", () => {
     }
   });
 });
+
+describe("React nos botoes de adicionar, editar e excluir", () => {
+  let n;
+  before(async () => {
+    await app.criarConta("editora", "Marketing");
+    n = app.navegador();
+    await n.entrar("editora");
+  });
+
+  test("toda tela logada carrega o pacote, e o botao vem pronto para quem nao tem JavaScript", async () => {
+    const texto = (await n.get("/projetos/")).texto.replace(/\s+/g, " ");
+    assert.match(texto, /<script src="\/static\/js\/acoes-react\.js[^"]*" defer><\/script>/);
+    // sem JavaScript continua um link comum para a pagina do formulario
+    assert.match(texto, /<a class="btn primary acao acao-adicionar" href="\/cadastro\/projeto\/novo\/" data-acao="adicionar" data-rotulo="Projeto"/);
+    assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/.test(texto), "nenhum script inline (a CSP barraria)");
+  });
+
+  test("excluir leva a pergunta e o que acontece; sem JavaScript, cai na pagina de confirmacao", async () => {
+    await n.get("/agenda/nova/");
+    await n.post("/agenda/nova/", { titulo: 'Live "especial" <b>', data: "2026-10-07", tipo: "live" });
+    const id = (await app.banco.um("SELECT id FROM core_itemagenda ORDER BY id DESC")).id;
+    const t = (await n.get(`/agenda/${id}/`)).texto.replace(/\s+/g, " ");
+    const botao = /<a class="btn tiny ghost acao acao-excluir" href="([^"]+)" data-acao="excluir" data-rotulo="Excluir" data-confirmar-titulo="([^"]+)" data-confirmar-texto="[^"]+"/.exec(t);
+    assert.ok(botao, "o botao de excluir com a pergunta");
+    assert.equal(botao[1], `/agenda/${id}/excluir/`);
+    assert.equal(botao[2], "Excluir “Live &quot;especial&quot; &lt;b&gt;” da agenda?", "o titulo do item vem escapado no atributo");
+    assert.match((await n.get(botao[1])).texto, /Excluir mesmo assim/);
+  });
+
+  test("o pacote dos botoes e servido e nao usa eval", async () => {
+    const r = await n.get("/static/js/acoes-react.js");
+    assert.equal(r.status, 200);
+    assert.ok(!/\beval\(|new Function\(/.test(r.texto));
+  });
+});

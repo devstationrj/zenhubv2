@@ -22,8 +22,13 @@ const AUTORIZAR = "https://accounts.google.com/o/oauth2/v2/auth";
 const TROCAR = "https://oauth2.googleapis.com/token";
 const ESCOPO = "https://www.googleapis.com/auth/adwords";
 
-/** Sobe o servidor de uma visita so e devolve { porta, esperarCodigo, fechar }. */
-function servidorDeUmaVolta() {
+/**
+ * Sobe o servidor de uma visita so e devolve { porta, esperarCodigo, fechar }.
+ * `porta` 0 = o sistema escolhe uma livre (o Google aceita qualquer porta do
+ * localhost); o RD Station compara o endereco inteiro, entao la ela e fixa.
+ * Com `estado`, so aceita a volta que trouxer o mesmo valor (contra CSRF).
+ */
+export function servidorDeUmaVolta({ porta: pedida = 0, plataforma = "o Google", estado = null } = {}) {
   let entregar;
   let recusar;
   const esperarCodigo = new Promise((ok, erro) => {
@@ -33,26 +38,35 @@ function servidorDeUmaVolta() {
 
   const servidor = http.createServer((req, res) => {
     const url = new URL(req.url, "http://127.0.0.1");
-    const codigo = url.searchParams.get("code");
-    const erro = url.searchParams.get("error");
+    // O navegador tambem pede /favicon.ico: isso nao e a volta da autorizacao.
+    if (url.pathname === "/favicon.ico") {
+      res.writeHead(404).end();
+      return;
+    }
+    const trocado = estado !== null && url.searchParams.get("state") !== estado;
+    const codigo = trocado ? null : url.searchParams.get("code");
+    const erro = trocado ? "a resposta nao e deste pedido" : url.searchParams.get("error");
 
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
     res.end(
       `<meta charset="utf-8"><body style="font:16px system-ui;padding:40px">` +
         (codigo
           ? "Autorizado. Pode fechar esta aba e voltar ao terminal."
-          : `Nao deu certo: ${erro ?? "o Google nao mandou o codigo"}. Volte ao terminal.`) +
+          : `Nao deu certo: ${erro ?? `${plataforma} nao mandou o codigo`}. Volte ao terminal.`) +
         "</body>",
     );
 
     if (codigo) entregar(codigo);
-    else recusar(new Error(erro ?? "o Google nao devolveu o codigo"));
+    else recusar(new Error(erro ?? `${plataforma} nao devolveu o codigo`));
   });
 
-  return new Promise((pronto) => {
-    // Porta 0 = o sistema escolhe uma livre. Fixar uma porta daria conflito com
-    // o que ja estiver rodando na maquina.
-    servidor.listen(0, "127.0.0.1", () => {
+  return new Promise((pronto, falhou) => {
+    // Porta 0 = o sistema escolhe uma livre. Fixar uma porta pode dar conflito
+    // com o que ja estiver rodando na maquina — por isso so quando e obrigatorio.
+    servidor.once("error", (e) => falhou(e.code === "EADDRINUSE"
+      ? new Error(`a porta ${pedida} ja esta em uso: feche o que estiver nela e rode de novo`)
+      : e));
+    servidor.listen(pedida, "127.0.0.1", () => {
       pronto({
         porta: servidor.address().port,
         esperarCodigo,
@@ -74,7 +88,11 @@ export async function autorizarGoogleAds(env) {
   }
 
   const { porta, esperarCodigo, fechar } = await servidorDeUmaVolta();
-  const redirecionar = `http://127.0.0.1:${porta}`;
+  // O servidor escuta em 127.0.0.1, mas o endereco de retorno vai como
+  // "localhost": e o que o JSON do cliente de computador lista em
+  // redirect_uris, e o Google compara essa string ao pe da letra. Os dois
+  // chegam no mesmo lugar — o navegador resolve localhost para 127.0.0.1.
+  const redirecionar = `http://localhost:${porta}`;
 
   const endereco =
     `${AUTORIZAR}?` +

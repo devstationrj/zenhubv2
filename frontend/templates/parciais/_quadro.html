@@ -1,3 +1,4 @@
+{% from "parciais/_acoes.html" import acao with context %}
 {#
   As listas do quadro e os cartões de cada uma, na ordem que o time deixou.
 
@@ -19,7 +20,7 @@
         <details class="lista-menu">
           <summary aria-label="Opções da lista {{ l.nome }}" title="Opções da lista">⋯</summary>
           <div class="lista-menu-itens">
-            <a href="{{ url('editar_lista', l.id) }}">Renomear</a>
+            {{ acao("editar", "Renomear", url("editar_lista", l.id), { base: "", rotulo_aria: "Renomear a lista " ~ l.nome }) }}
             {% if not l.primeira %}
               <form method="post" action="{{ url('mover_lista', l.id) }}">
                 <input type="hidden" name="_csrf" value="{{ csrf }}">
@@ -32,7 +33,9 @@
                 <button type="submit" name="direcao" value="direita">Para a direita &rarr;</button>
               </form>
             {% endif %}
-            <a class="lista-menu-perigo" href="{{ url('excluir_lista', l.id) }}">Excluir lista</a>
+            {{ acao("excluir", "Excluir lista", url("excluir_lista", l.id), {
+                 base: "lista-menu-perigo", confirmar: "Excluir a lista “" ~ l.nome ~ "”?",
+                 texto: ((l.cartoes | length) ~ (" cartão vai" if (l.cartoes | length) == 1 else " cartões vão") ~ " junto, com as imagens. Não dá para desfazer.") if (l.cartoes | length) else "A lista está vazia." }) }}
           </div>
         </details>
       {% endif %}
@@ -105,8 +108,8 @@
 
     {% if pode_mexer %}
       <div class="lista-adicionar">
-        <a class="add" href="{{ url('criar_cartao') }}?lista={{ l.id }}&amp;next={{ caminho_completo | urlencode }}">+ Demanda</a>
-        <a class="add" href="{{ url('criar_cartao') }}?lista={{ l.id }}&amp;tipo=anotacao&amp;next={{ caminho_completo | urlencode }}">+ Anotação</a>
+        {{ acao("adicionar", "Demanda", url("criar_cartao") ~ "?lista=" ~ l.id ~ "&next=" ~ (caminho_completo | urlencode), { base: "add", dica: "Nova demanda em " ~ l.nome }) }}
+        {{ acao("adicionar", "Anotação", url("criar_cartao") ~ "?lista=" ~ l.id ~ "&tipo=anotacao&next=" ~ (caminho_completo | urlencode), { base: "add", dica: "Nova anotação em " ~ l.nome }) }}
       </div>
     {% endif %}
   </div>

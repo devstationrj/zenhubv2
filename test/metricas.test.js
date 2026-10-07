@@ -21,12 +21,27 @@ after(() => app.encerrar());
 const ativa = (texto) => /data-fonte-ativa="([^"]*)"/.exec(texto)?.[1];
 
 describe("seletor de integracoes das Metricas", () => {
-  test("lista Todas, o CRM e cada plataforma; sem escolha, abre em Todas", async () => {
+  test("lista Todas, o RD Station e cada plataforma; sem escolha, abre em Todas", async () => {
     const t = (await leitor.get("/metricas/")).texto;
-    const itens = [...t.matchAll(/class="seletor-fonte[^"]*" href="\?fonte=([a-z_]+)"/g)].map((m) => m[1]);
-    assert.deepEqual(itens, ["todas", "rd_crm", "meta_ads", "youtube", "google_ads"]);
+    const [topo, rd] = t.split('class="seletor-fontes sub"');
+    const itens = (texto) => [...texto.matchAll(/class="seletor-fonte[^"]*" href="\?fonte=([a-z_]+)"/g)].map((m) => m[1]);
+    // Nada do RD ligado: o "RD Station" de cima abre no Comercial.
+    assert.deepEqual(itens(topo), ["todas", "rd_crm", "meta_ads", "youtube", "google_ads"]);
+    assert.match(topo, /data-grupo="rd_marketing rd_conversas rd_crm"/);
+    assert.deepEqual(itens(rd), ["rd_marketing", "rd_conversas", "rd_crm"]);
+    assert.match(rd.replace(/\s+/g, " "), /<b>Marketing<\/b>.*<b>Conversas<\/b>.*<b>Comercial<\/b>/);
     assert.equal(ativa(t), "todas");
     assert.match(t, /data-fonte="todas"\s+aria-current="true"/);
+  });
+
+  test("um produto do RD escolhido acende o RD Station de cima e o produto na segunda escolha", async () => {
+    const t = (await leitor.get("/metricas/?fonte=rd_conversas")).texto;
+    assert.equal(ativa(t), "rd_conversas");
+    const [topo, rd] = t.split('class="seletor-fontes sub"');
+    assert.match(topo, /href="\?fonte=rd_conversas" data-fonte="rd_conversas"\s+data-grupo="[^"]+"\s+aria-current="true"/);
+    assert.match(rd, /data-fonte="rd_conversas"\s+aria-current="true"/);
+    assert.match(t, /<section class="metricas-secao seletor-rd" data-fonte="rd_marketing rd_conversas rd_crm">/);
+    assert.equal(ativa((await leitor.get("/metricas/?fonte=rd_crm")).texto), "rd_crm", "o endereco antigo do CRM continua valendo");
   });
 
   test("?fonte= escolhe a integracao; valor desconhecido cai em Todas", async () => {
@@ -42,6 +57,8 @@ describe("seletor de integracoes das Metricas", () => {
     assert.match(t, /class="seletor-fonte desligada" href="\?fonte=meta_ads"/);
     assert.match(t, /<section class="metricas-secao" data-fonte="meta_ads">.*?Meta Ads ainda não está ligado/);
     assert.match(t, /<section class="metricas-secao" data-fonte="rd_crm">.*?RD Station CRM ainda não está ligado/);
+    assert.match(t, /<section class="metricas-secao" data-fonte="rd_conversas">.*?RD Station Conversas ainda não está ligado/);
+    assert.match(t, /<section class="metricas-secao" data-fonte="rd_marketing">.*?RD Station Marketing ainda não está ligado/);
   });
 
   test("a secao de cada plataforma mostra so os numeros do canal dela", async () => {

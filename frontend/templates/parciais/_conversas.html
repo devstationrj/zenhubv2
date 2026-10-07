@@ -1,0 +1,156 @@
+{% from "parciais/_montanha.html" import montanha %}
+{#
+  RD Station > Conversas: o atendimento do mês, no geral e por setor
+  (integracoes/rd_conversas.js). Só contagens e tempos médios — os nomes que
+  aparecem são dos atendentes (gente da Zen), nunca de cliente. `rdc` vem de
+  montarConversas (web/visoes/numeros.js).
+#}
+{% if rdc.ligado %}
+<section class="metricas-secao" data-fonte="todas rd_conversas">
+  <header class="metricas-titulo">
+    <h2>Atendimento <small>RD Station Conversas · {% if rdc.painel %}{{ rdc.painel.inicio | data("F") }}{% else %}este mês{% endif %}</small></h2>
+    {% if rdc.resumo %}
+      <span class="frescor {% if rdc.minutos > 120 %}velho{% endif %}">atualizado {% if rdc.minutos < 2 %}agora mesmo{% else %}há {{ rdc.minutos }} min{% endif %}</span>
+    {% endif %}
+  </header>
+
+  {% if rdc.erro %}
+    <p class="aviso-coleta ruim">O RD Station Conversas não respondeu ({{ rdc.erro }}).{% if rdc.painel %} Estes são os últimos números que chegaram.{% endif %}</p>
+  {% endif %}
+
+  {% set p = rdc.painel %}
+  {% if p %}
+    <div class="metricas-numeros">
+      <div class="metricas-numero heroi">
+        <span>Atendimentos no mês</span>
+        <b>{{ p.atendimentos_texto }}</b>
+        <small>somando todos os setores, desde o dia 1º</small>
+      </div>
+      <div class="metricas-numero">
+        <span>Espera média</span>
+        <b>{{ p.tme_texto }}</b>
+        <small>até um atendente responder (TME)</small>
+      </div>
+      <div class="metricas-numero">
+        <span>Duração média</span>
+        <b>{{ p.tma_texto }}</b>
+        <small>de cada atendimento (TMA)</small>
+      </div>
+      <div class="metricas-numero">
+        <span>Nota média</span>
+        <b>{{ p.avaliacao_texto }}</b>
+        <small>{% if p.avaliacao %}na avaliação dos clientes{% else %}nenhuma avaliação neste mês{% endif %}</small>
+      </div>
+      {% if p.chatbot %}
+        <div class="metricas-numero">
+          <span>Chatbot</span>
+          <b>{{ p.chatbot.atendimentos_texto }}</b>
+          <small>atendimentos · {{ p.chatbot.retencao_texto }} resolvidos sem passar para alguém</small>
+        </div>
+      {% endif %}
+    </div>
+
+    {# ------------------------------------------------------- os setores #}
+    <h3 class="metricas-subtitulo">Por setor <small>cada departamento do RD Conversas · o mais movimentado primeiro</small></h3>
+    <div class="metricas-cartao">
+      <table class="atendentes">
+        <thead>
+          <tr>
+            <th scope="col">Setor</th>
+            <th scope="col" class="num">Atendimentos</th>
+            <th scope="col" class="barra-col"><span class="sr">Proporção</span></th>
+            <th scope="col" class="num">Espera média</th>
+            <th scope="col" class="num">Duração média</th>
+            <th scope="col" class="num">Nota</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in p.setores %}
+            <tr>
+              <th scope="row">{{ s.nome }} <small class="atendentes-extra">{{ s.pessoas }} pessoa{% if s.pessoas != 1 %}s{% endif %}</small></th>
+              <td class="num">{{ s.atendimentos_texto }}</td>
+              <td class="barra-col"><span class="barra"><i style="width:{{ s.pct }}%"></i></span></td>
+              <td class="num">{{ s.tme_texto }}</td>
+              <td class="num">{{ s.tma_texto }}</td>
+              <td class="num">{{ s.avaliacao_texto }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="6" class="vazio">Nenhum atendente com setor no RD Conversas.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p class="metricas-nota">
+        Os setores saem da ficha de cada atendente no RD Conversas: setor sem ninguém não aparece.
+        Quem está em dois setores conta nos dois, então a soma das linhas pode passar do total do mês.
+      </p>
+    </div>
+
+    {# ---------------------------------------------------- os atendentes #}
+    <h3 class="metricas-subtitulo">Atendentes <small>quem atendeu no mês · quem mais atendeu primeiro</small></h3>
+    <div class="metricas-cartao">
+      <table class="atendentes">
+        <thead>
+          <tr>
+            <th scope="col">Atendente</th>
+            <th scope="col">Setor</th>
+            <th scope="col" class="num">Atendimentos</th>
+            <th scope="col" class="barra-col"><span class="sr">Proporção</span></th>
+            <th scope="col" class="num">Duração média</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in p.atendentes %}
+            <tr>
+              <th scope="row">{{ a.nome }}</th>
+              <td>{{ a.setores or "—" }}</td>
+              <td class="num">{{ a.atendimentos_texto }}</td>
+              <td class="barra-col"><span class="barra"><i style="width:{{ a.pct }}%"></i></span></td>
+              <td class="num">{{ a.tma_texto }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="5" class="vazio">Ninguém atendeu neste mês ainda.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {# ---------------------------------------------------- contatos novos #}
+    {% if p.contatos %}
+      <h3 class="metricas-subtitulo">Contatos novos <small>{{ p.contatos.total_texto }} no mês</small></h3>
+      <div class="metricas-grade dois">
+        {{ montanha(p.contatos.entradas, "conversas-entradas", "Contatos novos por dia", "quem falou com a Zen pela primeira vez") }}
+        {{ montanha(p.contatos.acumulado, "conversas-acumulado", "Acumulado no mês", "contatos novos até cada dia", p.contatos.total) }}
+      </div>
+      {% if p.contatos.origens | length %}
+        <section class="panel funil">
+          <div class="body">
+            <div class="funil-colunas">
+              <div class="funil-lista">
+                <h3>De onde vieram</h3>
+                {% for o in p.contatos.origens %}
+                  <div class="funil-linha">
+                    <span class="funil-nome" title="{{ o.nome }}">{{ o.nome }}</span>
+                    <span class="funil-barra" aria-hidden="true"><i style="width:{{ o.pct }}%"></i></span>
+                    <b>{{ o.n }}</b>
+                  </div>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+        </section>
+      {% endif %}
+    {% endif %}
+    {% if p.incompleto %}<p class="tip">Mais de 80 atendentes no RD Conversas: a tabela parou aí.</p>{% endif %}
+  {% elif not rdc.erro %}
+    <div class="metricas-cartao vazio">Buscando os números do RD Conversas… a tela se atualiza sozinha.</div>
+  {% endif %}
+</section>
+{% else %}
+<section class="metricas-secao" data-fonte="rd_conversas">
+  <header class="metricas-titulo"><h2>Atendimento <small>RD Station Conversas</small></h2></header>
+  <div class="metricas-cartao vazio">
+    O RD Station Conversas ainda não está ligado. Quando o token for preenchido em
+    <a href="{{ url('conexoes') }}">Conexões</a>, o atendimento de cada setor aparece aqui sozinho.
+  </div>
+</section>
+{% endif %}

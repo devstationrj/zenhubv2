@@ -242,9 +242,10 @@
       var r = cartoes[i].getBoundingClientRect();
       if (a.y < r.top + r.height / 2) { antesDe = cartoes[i]; break; }
     }
-    // No fim da coluna, mas antes do "+ adicionar".
+    // No fim da coluna, mas antes do "+ adicionar" (que o React embrulha em .acao-raiz).
     if (!antesDe) antesDe = cartoes.length ? cartoes[cartoes.length - 1].nextSibling : pilha.firstChild;
-    while (antesDe && antesDe !== a.cartao && antesDe.nodeType === 1 && !antesDe.hasAttribute("data-cartao") && !antesDe.classList.contains("add")) {
+    while (antesDe && antesDe !== a.cartao && antesDe.nodeType === 1 && !antesDe.hasAttribute("data-cartao") &&
+      !antesDe.classList.contains("add") && !antesDe.classList.contains("acao-raiz")) {
       antesDe = antesDe.nextSibling;
     }
     if (a.cartao.parentNode === pilha && (a.cartao.nextSibling === antesDe || antesDe === a.cartao)) return;

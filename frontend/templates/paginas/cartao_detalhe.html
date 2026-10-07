@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "parciais/_acoes.html" import acao with context %}
 
 {#
   O cartão aberto — demanda ou anotação. A capa, as imagens e o texto de um
@@ -13,7 +14,10 @@
   <a class="btn tiny ghost" href="{{ url('quadro', quadro.id) }}">&larr; Voltar ao quadro</a>
   <div class="spacer"></div>
   {% if pode_mexer %}
-    <a class="btn tiny" href="{{ url('editar_cartao', cartao.id) }}?next={{ caminho | urlencode }}">Editar</a>
+    {{ acao("editar", "Editar", url("editar_cartao", cartao.id) ~ "?next=" ~ (caminho | urlencode), { classe: "tiny" }) }}
+    {{ acao("excluir", "Excluir", url("excluir_cartao", cartao.id), {
+         classe: "tiny ghost", confirmar: "Excluir “" ~ cartao.titulo ~ "”?",
+         texto: "O cartão e as imagens dele somem do quadro" ~ (" — para todo mundo que está nele" if quadro_compartilhado else "") ~ ". Não dá para desfazer." }) }}
   {% endif %}
 </div>
 

@@ -1,3 +1,4 @@
+{% from "parciais/_acoes.html" import acao with context %}
 {#
   As imagens de um registro (cartão dos quadros ou item da agenda), como no
   Trello: miniaturas, capa marcada, e os três jeitos de anexar. `imagens` traz
@@ -26,19 +27,11 @@
               <small>{% if a.quem %}{{ a.quem }} · {% endif %}{{ a.criado_em | data("d/m H:i") }}</small>
               {% if pode_imagens %}
                 <span class="anexo-acoes">
-                  <form method="post" action="{{ url(imagens.capa, imagens.dono, a.id) }}">
-                    <input type="hidden" name="_csrf" value="{{ csrf }}">
-                    {% if a.capa %}
-                      <button class="btn tiny ghost" name="acao" value="tirar" type="submit">Tirar capa</button>
-                    {% else %}
-                      <button class="btn tiny ghost" name="acao" value="por" type="submit">Pôr de capa</button>
-                    {% endif %}
-                  </form>
-                  <form method="post" action="{{ url(imagens.excluir, imagens.dono, a.id) }}"
-                        data-confirmar="Remover a imagem {{ a.nome }}? Não dá para desfazer.">
-                    <input type="hidden" name="_csrf" value="{{ csrf }}">
-                    <button class="btn tiny ghost anexo-remover" type="submit">Remover</button>
-                  </form>
+                  {{ acao("editar", "Tirar capa" if a.capa else "Pôr de capa", url(imagens.capa, imagens.dono, a.id), {
+                       classe: "tiny ghost", metodo: "post", campos: { acao: "tirar" if a.capa else "por" } }) }}
+                  {{ acao("excluir", "Remover", url(imagens.excluir, imagens.dono, a.id), {
+                       classe: "tiny ghost anexo-remover", metodo: "post", rotulo_aria: "Remover a imagem " ~ a.nome,
+                       confirmar: "Remover a imagem “" ~ a.nome ~ "”?", texto: "O arquivo é apagado. Não dá para desfazer." }) }}
                 </span>
               {% endif %}
             </figcaption>

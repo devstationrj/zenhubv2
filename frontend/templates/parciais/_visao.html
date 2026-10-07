@@ -1,16 +1,33 @@
+{% from "parciais/_acoes.html" import acao with context %}
 {% from "parciais/_montanha.html" import montanha %}
 {#
   A visão geral: um resumo de cada frente, com os melhores gráficos de cada uma.
   Cada seção diz em quais escolhas do seletor aparece (data-fonte); "tudo" mostra
   todas as que têm o que mostrar.
+
+  Esta é a única tela em Tailwind (frontend/tailwind/visao.css): o arranjo
+  (grades, linhas, espaços) e o que só existe aqui usam classes tw:. As peças que
+  outras telas também usam (panel, kpi, pill, metricas-numero, o gráfico de
+  montanha) continuam com as classes do painel, para ficarem iguais em todo lugar.
+  Mexeu numa classe tw:? Rode `npm run build`.
 #}
+
+{# O link "abrir ... →" no canto do título de cada seção: uma pílula de contorno azul. #}
+{% macro ver_mais(endereco, texto) %}
+<a class="tw:ml-auto tw:[.frescor+&]:ml-0 tw:rounded-full tw:border tw:border-estrela/30 tw:px-3 tw:py-[5px] tw:text-[12.5px] tw:font-medium tw:text-estrela tw:no-underline tw:transition-[background-color,color,transform,box-shadow] tw:duration-200 tw:hover:translate-x-0.5 tw:hover:bg-estrela/15 tw:hover:text-white tw:hover:shadow-[0_0_18px_rgba(143,195,255,.25)] tw:motion-reduce:transition-none tw:motion-reduce:hover:translate-x-0" href="{{ endereco }}">{{ texto }} →</a>
+{% endmacro %}
+
+{# Duas colunas lado a lado; cada uma com pelo menos 340px, senão uma embaixo da outra. #}
+{% set grade_dupla = "tw:grid tw:gap-4 tw:grid-cols-[repeat(auto-fit,minmax(min(340px,100%),1fr))]" %}
+{# Uma linha de cartão: o texto ocupa o que sobrar e o selo vai para a direita. #}
+{% set linha = "tw:flex tw:flex-wrap tw:items-center tw:gap-2.5" %}
 
 {# ---------------------------------------------------------------- demandas #}
 {# Só os quadros de quem está olhando (os dele e os compartilhados com ele). #}
 <section class="metricas-secao" data-fonte="tudo demandas">
   <header class="metricas-titulo">
     <h2>Demandas <small>dos seus quadros, agora</small></h2>
-    <a class="ver-mais" href="{{ url('demandas') }}">abrir os quadros →</a>
+    {{ ver_mais(url('demandas'), "abrir os quadros") }}
   </header>
 
   <div class="kpis">
@@ -21,13 +38,13 @@
     <div class="kpi"><div class="k">Projetos ativos</div><div class="v">{{ projetos_ativos }}</div><div class="n">em andamento</div></div>
   </div>
 
-  <div class="grid visao-grade">
+  <div class="{{ grade_dupla }}">
     <section class="panel">
       <header><h2>Precisa de atenção</h2><span class="hint">prazo em até 3 dias ou vencido</span></header>
       <div class="body">
         {% for d in demandas.atencao %}
-          <div class="resumo-card cartao-clicavel" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-            <div style="flex:1;min-width:0">
+          <div class="resumo-card cartao-clicavel {{ linha }}">
+            <div class="tw:min-w-0 tw:flex-1">
               <a class="rowmain abrir-cartao" href="{{ url('cartao_detalhe', d.id) }}">{{ d.titulo }}</a>
               <div class="rowsub">{{ d.quadro_nome }} · {{ d.lista_nome }}</div>
             </div>
@@ -45,8 +62,8 @@
       <header><h2>Últimas mexidas</h2><span class="hint">os cartões em que alguém mexeu por último</span></header>
       <div class="body">
         {% for d in demandas.recentes %}
-          <div class="resumo-card cartao-clicavel" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-            <div style="flex:1;min-width:0">
+          <div class="resumo-card cartao-clicavel {{ linha }}">
+            <div class="tw:min-w-0 tw:flex-1">
               <a class="rowmain abrir-cartao" href="{{ url('cartao_detalhe', d.id) }}">{{ d.titulo }}</a>
               <div class="rowsub">{{ d.quadro_nome }} · {{ d.lista_nome }}</div>
             </div>
@@ -70,7 +87,7 @@
     {% if funil.resumo %}
       <span class="frescor {% if funil.minutos > 120 %}velho{% endif %}">atualizado {% if funil.minutos < 2 %}agora mesmo{% else %}há {{ funil.minutos }} min{% endif %}</span>
     {% endif %}
-    <a class="ver-mais" href="{{ url('metricas') }}?fonte=rd_crm">origens e atendentes →</a>
+    {{ ver_mais(url('metricas') ~ "?fonte=rd_crm", "origens e atendentes") }}
   </header>
   {% if funil.erro %}
     <p class="aviso-coleta ruim">O RD Station CRM não respondeu ({{ funil.erro }}).{% if crm %} Estes são os últimos números que chegaram.{% endif %}</p>
@@ -121,7 +138,7 @@
 <section class="metricas-secao" data-fonte="tudo anuncios">
   <header class="metricas-titulo">
     <h2>Anúncios <small>últimos 12 meses, somando as plataformas</small></h2>
-    <a class="ver-mais" href="{{ url('metricas') }}">cada plataforma →</a>
+    {{ ver_mais(url('metricas'), "cada plataforma") }}
   </header>
   <div class="metricas-grade tres">
     {{ montanha(canais.leads, "leads", "Leads", "por mês") }}
@@ -143,17 +160,17 @@
 <section class="metricas-secao" data-fonte="tudo agenda">
   <header class="metricas-titulo">
     <h2>Agenda e projetos <small>o que vai ao ar hoje e o que está em andamento</small></h2>
-    <a class="ver-mais" href="{{ url('agenda') }}">abrir a agenda →</a>
+    {{ ver_mais(url('agenda'), "abrir a agenda") }}
   </header>
-  <div class="grid visao-grade">
+  <div class="{{ grade_dupla }}">
     <section class="panel">
       <header><h2>Agenda de hoje</h2></header>
       <div class="body">
         {% for item in hoje_agenda %}
-          <div class="resumo-card {% if pode_editar %}cartao-clicavel{% endif %}" style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap">
-            <span style="color:var(--muted);font-size:12px">{{ item.hora | hora("H:i") or "--:--" }}</span>
+          <div class="resumo-card {% if pode_editar %}cartao-clicavel{% endif %} tw:flex tw:flex-wrap tw:items-baseline tw:gap-2.5">
+            <span class="tw:text-[12px] tw:tabular-nums tw:text-apagado">{{ item.hora | hora("H:i") or "--:--" }}</span>
             <div>
-              <div class="rowmain">{{ item.titulo }}</div>{% if pode_editar %}<a class="btn tiny ghost editar-cartao" href="{{ url('editar_item_agenda', item.id) }}?next=/">Editar ↗</a>{% endif %}
+              <div class="rowmain">{{ item.titulo }}</div>{% if pode_editar %}{{ acao("editar", "Editar", url("editar_item_agenda", item.id) ~ "?next=/", { classe: "tiny ghost editar-cartao" }) }}{% endif %}
               <div class="rowsub">{{ item.tipo_rotulo }} · {{ item.canal_rotulo or "—" }}</div>
             </div>
           </div>
@@ -168,8 +185,8 @@
       <div class="body">
         {% for p in projetos %}
           <div class="resumo-card {% if pode_editar %}cartao-clicavel{% endif %}">
-            <div style="display:flex;justify-content:space-between;gap:10px;margin-bottom:5px">
-              <span class="rowmain">{{ p.nome }}</span>{% if pode_editar %}<a class="btn tiny ghost editar-cartao" href="{{ url('editar_cadastro', 'projeto', p.id) }}?next=/">Editar ↗</a>{% endif %}<span style="color:var(--muted);font-size:12px">{{ p.progresso }}%</span>
+            <div class="tw:mb-[5px] tw:flex tw:justify-between tw:gap-2.5">
+              <span class="rowmain">{{ p.nome }}</span>{% if pode_editar %}{{ acao("editar", "Editar", url("editar_cadastro", "projeto", p.id) ~ "?next=/", { classe: "tiny ghost editar-cartao" }) }}{% endif %}<span class="tw:text-[12px] tw:tabular-nums tw:text-apagado">{{ p.progresso }}%</span>
             </div>
             <div class="bar"><i style="width:{{ p.progresso }}%"></i></div>
             <div class="rowsub">{{ p.responsavel or "—" }} · prazo {{ p.prazo | data("d/m") or "—" }}</div>

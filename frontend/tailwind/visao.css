@@ -1,0 +1,26 @@
+/* Central de Marketing — o Tailwind da Visão geral (pedido do Guilherme, 07/10/2026).
+
+   Só a Visão geral usa Tailwind; o resto do painel continua no CSS próprio
+   (painel.css e area-trabalho.css). Por isso:
+
+   - sem o "preflight" (o reset do Tailwind): ele desmancharia o resto do painel;
+   - prefixo tw: em toda classe (tw:flex, tw:gap-4), para nunca confundir com as
+     classes do painel (.grid, .panel, .kpi...);
+   - só os dois templates da Visão geral são lidos: classe tw: em outro template
+     não sai no CSS — de propósito;
+   - as cores vêm das variáveis do painel.css (não são copiadas): mudou lá, muda aqui.
+
+   Mexeu num template da Visão geral? Rode `npm run build`: ele gera
+   static/css/visao-tailwind.css, que vai para o git (o servidor não precisa do
+   Tailwind). Um teste (test/tailwind.test.js) acusa o arquivo velho. */
+
+@import "tailwindcss/theme.css" prefix(tw);
+@import "tailwindcss/utilities.css" source(none);
+
+@source "../templates/parciais/_visao.html";
+@source "../templates/paginas/visao_geral.html";
+
+@theme inline {
+  --color-estrela: var(--estrela);
+  --color-apagado: var(--muted);
+}

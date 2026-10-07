@@ -174,6 +174,7 @@ export function registrarDemandas(app, ctx) {
         subtitulo: `${cartao.tipo_rotulo.toLowerCase()} · ${acesso.quadro.nome} · ${cartao.lista_nome}`,
         cartao,
         quadro: acesso.quadro,
+        quadro_compartilhado: Boolean(await banco.um("SELECT 1 AS sim FROM core_quadromembro WHERE quadro_id = ?", [acesso.quadro.id])),
         pode_mexer: acesso.pode_editar,
         anexos: await quadros.anexosDoCartao(banco, cartao),
         aviso_imagens: AVISOS_DE_IMAGEM[req.query.imagens] ?? null,

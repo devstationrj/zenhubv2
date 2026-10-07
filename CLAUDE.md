@@ -13,7 +13,9 @@ uma parte do painel:
 | Demandas e anotações | quadros de cada conta (`quadro`, `lista`, `cartao`), em `backend/dominio/quadros.js` |
 | Trello | `backend/integracoes/trello.js` busca os cards; ainda não viram cartão |
 | mLabs (agendamento de posts) | catálogo em `backend/integracoes/registro.js`; ainda sem código |
-| RD Station CRM (funil de vendas) | seção do RD Station CRM em Métricas (e o resumo na Visão geral), `backend/integracoes/rd_crm.js`; **só contagens**, nenhum dado de cliente |
+| RD Station CRM (funil de vendas) | Métricas > RD Station > Comercial (e o resumo na Visão geral), `backend/integracoes/rd_crm.js`; **só contagens**, nenhum dado de cliente |
+| RD Station Conversas (atendimento) | Métricas > RD Station > Conversas, `backend/integracoes/rd_conversas.js`; geral, por setor e por atendente, **só contagens e tempos** |
+| RD Station Marketing | Métricas > RD Station > Marketing, `backend/integracoes/rd_marketing.js`; o mês: conversões por ativo, e-mails de campanha e de automação, **só contagens** |
 | Tráfego pago (Meta e Google Ads) | canal + `metrica`, busca em `backend/integracoes/fontes/` |
 | YouTube, Kwai, Podcast | canais + `metrica` |
 | Agenda semanal | `itemagenda` |
@@ -21,7 +23,8 @@ uma parte do painel:
 | Corporativo (perfis dos diretores) | `perfil` |
 
 O CRM de vendas da empresa é separado, também em Node.js. A central **não** mexe
-nele. Do RD Station CRM (`RD_CRM_TOKEN`) ela só **lê contagens** do mês — quantas
+nele. Do RD Station Conversas (`RD_CONVERSAS_TOKEN`) ela só lê contagens e tempos médios
+do atendimento. Do RD Station CRM (`RD_CRM_TOKEN`) ela só **lê contagens** do mês — quantas
 negociações entraram, de onde e em que etapa estão — e não guarda nada disso no banco. Leads entram num funil de SDR lá; a ligação entre os dois é um passo
 futuro, ainda não implementado.
 
@@ -238,11 +241,54 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   pronto: sem JavaScript ele funciona igual, e o envio segue sendo um POST comum. Mexeu no
   `.jsx`? Rode `npm run build`; um teste (`test/react.test.js`) acusa pacote velho. Levar
   React a outra tela é reescrevê-la (tempo real, trava de edição): não é troca de biblioteca.
-- **Métricas tem um seletor de integrações** (Todas, RD Station CRM e cada plataforma de
+- **A Visão geral é a única tela em Tailwind** (pedido do Guilherme, 07/10/2026), com o mesmo
+  visual do resto. Fonte em `frontend/tailwind/visao.css`: sem o reset (preflight), com prefixo
+  `tw:` em toda classe e lendo só `_visao.html` e `visao_geral.html` — classe `tw:` em outro
+  template não sai no CSS. As cores apontam para as variáveis do `painel.css` (`tw:text-estrela`,
+  `tw:text-apagado`). O arranjo (grades, linhas, espaços) e o que só existe ali são `tw:`; as peças
+  compartilhadas (panel, kpi, pill, metricas-numero, montanha) continuam com as classes do painel.
+  `npm run build` gera `static/css/visao-tailwind.css`, que **vai para o git** (Tailwind é
+  `devDependency`), e `test/tailwind.test.js` acusa arquivo velho. Só a Visão geral o carrega
+  (`{% block estilos %}` do `base.html`). Levar a outra tela = acrescentar o `@source` dela.
+- **Os botões de adicionar, editar e excluir também são React** (pedido do Guilherme,
+  05/10/2026), do mesmo jeito da caixa de entrar: "ilhas", não telas. O servidor monta todos
+  pelo macro `acao` (`templates/parciais/_acoes.html`) — botão novo dessas três coisas é
+  sempre por ele, nunca `<a class="btn">` à mão — e o que ele gera funciona sem JavaScript
+  (link, ou formulário de POST; excluir cai na página de confirmação). O
+  `frontend/react/acoes.jsx` (→ `static/js/acoes-react.js`, carregado em toda tela logada)
+  assume cada `data-acao`: ícone por tipo, excluir sempre em vermelho, "Abrindo…" que não deixa
+  clicar duas vezes, e a **janela de confirmação** (`<dialog>`) para excluir e sair — com o que
+  some, Cancelar em foco e, no quadro, o nome digitado para liberar. É a única janela por cima
+  da tela: formulário continua em página própria. Confirmar é o mesmo POST da página de
+  confirmação. Um `MutationObserver` monta os botões que o tempo real traz; com a janela
+  aberta, o bloco de onde ela saiu fica `data-segurar`. O pacote tem ~70 KB comprimido.
+- **Métricas tem um seletor de integrações** (Todas, RD Station e cada plataforma de
   `CANAL_DA_INTEGRACAO`). A escolha vai na URL (`?fonte=`), a tela traz sempre todas as
   seções e o atributo `data-fonte-ativa` decide qual aparece; `static/js/metricas.js` só
   anima a troca. Plataforma nova na coleta = uma regra a mais no bloco do seletor em
-  `area-trabalho.css`.
+  `area-trabalho.css`. O **RD Station** abre uma segunda escolha (07/10/2026): Marketing
+  (`?fonte=rd_marketing`), Conversas (`rd_conversas`) e Comercial (`rd_crm`, o CRM — o
+  endereço antigo continua valendo). Ela é uma seção do próprio palco (`.seletor-rd`), então só
+  aparece com um deles escolhido; o item de cima leva `data-grupo` e fica aceso nos três.
+- **O RD Conversas** (`RD_CONVERSAS_TOKEN`, Bearer, `api.tallos.com.br`) não tem lista de setores:
+  eles saem da ficha de cada atendente (`/v1/employees/{id}`), e a busca pede o resumo de
+  atendimentos de cada setor e de cada atendente. Mesmas regras do funil do CRM (só com as
+  Métricas abertas, 5 minutos, piso de 30 s, só na memória); a equipe é relida de hora em hora.
+  Avaliação, chatbot e origem dos contatos podem faltar no plano: sem eles, o resto chega.
+  Não entra na Visão geral (seria mais uma ida à API cada vez que alguém a abre).
+- **O RD Marketing** lê com um **aplicativo privado** da RD App Store (`RD_CLIENT_ID`,
+  `RD_CLIENT_SECRET`, `RD_REFRESH_TOKEN`); o refresh token sai de `node backend/cli.js
+  rd-marketing-token`, com a URL de callback do app exatamente `http://localhost:8765/rd` (o RD
+  compara o endereço inteiro, por isso a porta é fixa). A **chave de API** do RD Marketing não
+  serve: ela só envia conversões, e os relatórios respondem 401 a ela (conferido em 07/10/2026).
+  O access token (24 h) fica só na memória. Mesmas regras de busca do CRM; não lê contato nenhum.
+  **Limites do plano da Zen** (07/10/2026): o funil (`/platform/analytics/funnel`) responde 401
+  FORBIDDEN mesmo com acesso válido, e nenhum relatório aceita período que comece mais de 45 dias
+  atrás. A documentação diz que a API de Análise inteira é só dos planos **Pro e Advanced**. Por
+  isso a seção é só do mês atual e o funil é opcional (`seOPlanoDeixar`): com o Pro, aparecem
+  sozinhos os números e os gráficos por dia da "Análise de Canais" (visitas, conversões,
+  oportunidades, vendas); sem ele, a tela diz que falta o plano. O "Conversões" do funil é o
+  `contacts_count`; o relatório de ativos só conta páginas feitas no próprio RD.
 - **A aba YouTube das Métricas** (`?fonte=youtube`, bloco `parciais/_youtube.html`) é a única
   seção com cor de marca: preto e vermelho do YouTube, a pedido do Guilherme (05/10/2026),
   só dentro de `.metricas-secao.youtube`. Os números saem de `backend/integracoes/youtube_canal.js`,

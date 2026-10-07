@@ -6,6 +6,8 @@ import { migrar } from "./banco/migracoes.js";
 import { limparSessoesExpiradas } from "./dominio/contas.js";
 import { hojeNoFuso } from "./dominio/tempo.js";
 import { iniciarAgendador } from "./integracoes/agendador.js";
+import { criarPainelDasConversas } from "./integracoes/rd_conversas.js";
+import { criarPainelDoMarketing } from "./integracoes/rd_marketing.js";
 import { criarFunilDoCrm } from "./integracoes/rd_crm.js";
 import { criarServicoDeColeta } from "./integracoes/servico.js";
 import { criarPainelDoYoutube } from "./integracoes/youtube_canal.js";
@@ -45,9 +47,17 @@ export async function iniciar({
   const youtube = criarPainelDoYoutube({
     env, hoje: () => hojeNoFuso(config.fuso), registrar, publicar: (assunto) => avisar(assunto),
   });
+  // O atendimento do RD Station Conversas, no geral e por setor: mesmas regras.
+  const conversas = criarPainelDasConversas({
+    env, hoje: () => hojeNoFuso(config.fuso), fuso: config.fuso, registrar, publicar: (assunto) => avisar(assunto),
+  });
+  // O funil do RD Station Marketing (visitantes, leads, conversoes, e-mails): mesmas regras.
+  const marketing = criarPainelDoMarketing({
+    env, hoje: () => hojeNoFuso(config.fuso), registrar, publicar: (assunto) => avisar(assunto),
+  });
   const agendador = agendar ? iniciarAgendador({ servico: coleta, hub, fuso: config.fuso, registrar }) : null;
 
-  const app = criarApp({ config, banco, hub, coleta, funil, youtube, env, registrar, limiteDeLogin });
+  const app = criarApp({ config, banco, hub, coleta, funil, youtube, conversas, marketing, env, registrar, limiteDeLogin });
   const servidor = await new Promise((ok, falhou) => {
     const s = app.listen(config.porta, config.host, () => ok(s));
     s.once("error", falhou);
@@ -72,5 +82,5 @@ export async function iniciar({
     await banco.fechar();
   }
 
-  return { app, servidor, banco, hub, coleta, funil, youtube, encerrar, porta: servidor.address().port };
+  return { app, servidor, banco, hub, coleta, funil, youtube, conversas, marketing, encerrar, porta: servidor.address().port };
 }

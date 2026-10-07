@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "parciais/_acoes.html" import acao with context %}
 {% from "parciais/_campo.html" import campo %}
 
 {#
@@ -29,11 +30,11 @@
             </select>
             <noscript><button class="btn tiny" type="submit">Salvar</button></noscript>
           </form>
-          <form method="post" action="{{ url('remover_membro', quadro.id, p.id) }}"
-                data-confirmar="Tirar {{ p.nome }} do quadro? O quadro some da lista dessa pessoa.">
-            <input type="hidden" name="_csrf" value="{{ csrf }}">
-            <button class="btn tiny ghost" type="submit">Tirar</button>
-          </form>
+          {{ acao("excluir", "Tirar", url("remover_membro", quadro.id, p.id), {
+               classe: "tiny ghost", metodo: "post", rotulo_aria: "Tirar " ~ p.nome ~ " do quadro",
+               confirmar: "Tirar " ~ p.nome ~ " do quadro?",
+               texto: "O quadro some da lista dessa pessoa. Dá para chamar de novo depois.",
+               botao: "Tirar do quadro" }) }}
         {% endif %}
       </div>
     {% endfor %}

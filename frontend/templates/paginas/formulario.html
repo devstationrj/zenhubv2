@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "parciais/_acoes.html" import acao with context %}
 {% from "parciais/_campo.html" import campo %}
 
 {#
@@ -82,7 +83,9 @@
     <div class="spacer"></div>
 
     {% if objeto and url_excluir %}
-      <a class="btn ghost tiny form-excluir" href="{{ url_excluir }}">Excluir</a>
+      {{ acao("excluir", "Excluir", url_excluir, {
+           classe: "ghost tiny form-excluir", confirmar: "Excluir “" ~ subtitulo ~ "”?",
+           texto: "Isso apaga o registro de vez. Não dá para desfazer." }) }}
     {% endif %}
   </div>
 
