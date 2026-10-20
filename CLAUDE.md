@@ -156,6 +156,12 @@ arredondado do resto do painel, a pedido do Guilherme. Quem tem `lider` marcado 
 no topo, no meio, num cartão maior e com os números; sem ninguém marcado, o lugar fica guardado
 com um contorno tracejado. Cada pessoa tem também uma **biografia** curta (migração `0006`,
 até 400 caracteres), editada no formulário e mostrada no cartão.
+**A equipe viaja com o código** (20/10/2026): `node backend/cli.js exportar-equipe` escreve
+`backend/banco/equipe/` (`equipe.json` + `fotos/`), que **vai para o git** — a única exceção a
+"media/ fica fora do git", porque são cinco retratos pequenos de quem usa o painel. No servidor,
+`node backend/cli.js importar-equipe` (`backend/banco/equipe.js`) acha cada pessoa pelo nome,
+atualiza área/líder/biografia, só põe foto em quem não tem, liga a conta pelo nome de usuário se
+ela existir lá e deixa um líder só. Mudou a equipe em desenvolvimento? Exporte de novo e suba.
 
 **Quem está online** aparece no cartão da Equipe: ponto verde e "Online" para a conta que tem
 alguma tela do painel aberta; "Offline" (tem conta, não está) e "Sem acesso ao painel" (sem

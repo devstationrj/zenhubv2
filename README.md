@@ -176,7 +176,11 @@ no Brasil**: só use sabendo que os dados ficam fora do país (ver LGPD em "Avis
 3. Espere o primeiro deploy (ele já aplica as migrações ao subir) e crie a primeira conta
    pelo **Shell** do serviço:
    `node backend/cli.js criar-superusuario`
-4. Domínio próprio: adicione em **Settings → Custom Domains** e acrescente-o em
+4. A Equipe (pessoas, fotos, líder, biografia) cadastrada em desenvolvimento vai junto com o
+   código, em `backend/banco/equipe/` (gerada por `node backend/cli.js exportar-equipe`). No
+   **Shell** do serviço, `node backend/cli.js importar-equipe` grava tudo no banco e no disco.
+   Pode rodar de novo: acha cada pessoa pelo nome e só põe foto em quem ainda não tem.
+5. Domínio próprio: adicione em **Settings → Custom Domains** e acrescente-o em
    `ALLOWED_HOSTS` (separado por vírgula do endereço `.onrender.com`).
 
 Cada `git push` na branch escolhida faz um deploy novo. Backup: o Render guarda cópias

@@ -6,6 +6,8 @@
 //   node backend/cli.js criar-superusuario [--usuario guilherme]
 //   node backend/cli.js trocar-senha <usuario>
 //   node backend/cli.js coletar [--apenas meta_ads,youtube] [--forcar]
+//   node backend/cli.js exportar-equipe      (escreve backend/banco/equipe/: pessoas, fotos, lider)
+//   node backend/cli.js importar-equipe      (le essa pasta no servidor e grava no banco e em media/)
 //   node backend/cli.js trello
 //   node backend/cli.js google-ads-token
 //   node backend/cli.js rd-marketing-token
@@ -13,9 +15,11 @@
 // A senha nunca vai na linha de comando (ficaria no historico do terminal):
 // e sempre perguntada, sem aparecer na tela.
 
+import path from "node:path";
 import readline from "node:readline";
 import { parseArgs } from "node:util";
 
+import { exportarEquipe, importarEquipe, PASTA_PADRAO as PASTA_DA_EQUIPE } from "./banco/equipe.js";
 import { abrirBanco } from "./banco/index.js";
 import { migrar } from "./banco/migracoes.js";
 import { popularInicial } from "./banco/semente.js";
@@ -140,6 +144,21 @@ const COMANDOS = {
       (r.situacao === "falhou" ? console.error : console.log)(frases[r.situacao] ?? `${r.nome}: ${r.situacao}`);
     }
     if (resultados.some((r) => r.situacao === "falhou")) process.exitCode = 1;
+  },
+
+  // A equipe (pessoas, fotos, lider, biografia) de uma maquina para outra: o banco e
+  // as artes nao vao para o git, mas esta pasta vai. Ver backend/banco/equipe.js.
+  async "exportar-equipe"({ banco, config }) {
+    await migrar(banco);
+    console.log(`Exportando a equipe para ${path.relative(config.raiz, PASTA_DA_EQUIPE)}/`);
+    const pessoas = await exportarEquipe(banco, config, PASTA_DA_EQUIPE, (t) => console.log(t));
+    console.log(`${pessoas.length} pessoa(s). Suba no git e, no servidor, rode: node backend/cli.js importar-equipe`);
+  },
+
+  async "importar-equipe"({ banco, config }) {
+    await migrar(banco);
+    const { criadas, atualizadas } = await importarEquipe(banco, config, PASTA_DA_EQUIPE, (t) => console.log(t));
+    console.log(`Equipe importada: ${criadas} criada(s), ${atualizadas} atualizada(s).`);
   },
 
   async trello() {

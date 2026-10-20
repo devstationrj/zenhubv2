@@ -1,0 +1,47 @@
+[
+  {
+    "nome": "Guilherme",
+    "area": "Desenvolvedor",
+    "ativo": true,
+    "lider": false,
+    "bio": "Desenvolvedor, Tecnologia, Sistemas Gerais e Artes",
+    "usuario": "Guilherme",
+    "foto": "guilherme.jpg"
+  },
+  {
+    "nome": "Erichris",
+    "area": "Áudio Visual",
+    "ativo": true,
+    "lider": false,
+    "bio": "Áudio Visual, Edição de Vídeo, Filmaker e Artes",
+    "usuario": "erichris",
+    "foto": "erichris.jpg"
+  },
+  {
+    "nome": "Matsui",
+    "area": "Editor",
+    "ativo": true,
+    "lider": false,
+    "bio": "Edição de Vídeo, Artes e Real Time",
+    "usuario": "matsui",
+    "foto": "matsui.jpg"
+  },
+  {
+    "nome": "Thais",
+    "area": "Editor",
+    "ativo": true,
+    "lider": false,
+    "bio": "Edição de Video, Artes e Video Maker",
+    "usuario": "thais",
+    "foto": "thais.jpg"
+  },
+  {
+    "nome": "Matheus Passos",
+    "area": "Gestor de Marketing",
+    "ativo": true,
+    "lider": true,
+    "bio": "Controle Geral, Gestor de Marketing e Áudio Visual",
+    "usuario": "matheus",
+    "foto": "matheus-passos.jpg"
+  }
+]
