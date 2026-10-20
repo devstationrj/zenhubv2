@@ -1,676 +1,371 @@
 /* Central de Marketing — Zen Seguros
-   Linguagem visual: preto, tipografia neo-grotesca, pilulas.
-   Portado do prototipo. Edite aqui, nao no HTML. */
+   O visual do painel (20/10/2026): área de trabalho clara, no padrão das
+   ferramentas que o time já usa (Trello, Asana, Notion), com a barra lateral
+   azul-marinho da marca. O login continua escuro, com o céu de estrelas: os
+   tokens dele estão no fim deste arquivo.
+
+   Este arquivo é a base: tokens, tipografia, controles e as peças que todas
+   as telas usam. O que é de uma tela só mora em area-trabalho.css. */
 
 :root{
-  /* base — mundo escuro, plano, monocromático */
-  --ground:#000000;
-  --surface:#0B0E14;
-  --surface-2:#11151D;
-  --surface-3:#1A2029;
-  --line:rgba(255,255,255,.10);
-  --line-soft:rgba(255,255,255,.06);
-  --line-strong:rgba(255,255,255,.20);
-  --ink:#FFFFFF;
-  --ink-2:rgba(255,255,255,.76);
-  --muted:rgba(255,255,255,.52);
-  --faint:rgba(255,255,255,.34);
-  /* ação primária: pílula branca sobre preto */
-  --accent:#FFFFFF;
-  --accent-2:#FFFFFF;
-  --on-accent:#000000;
-  --accent-soft:rgba(255,255,255,.10);
-  /* azul de estrela — brilho, foco e destaque, nunca texto corrido */
-  --estrela:#8FC3FF;
-  --estrela-forte:#4E90E8;
-  --estrela-fraca:rgba(143,195,255,.14);
-  /* estado — dessaturado, para não quebrar o silêncio da paleta */
-  --ok:#7FC9A3; --ok-soft:rgba(127,201,163,.12);
-  --warn:#DDB265; --warn-soft:rgba(221,178,101,.12);
-  --crit:#E8877A; --crit-soft:rgba(232,135,122,.12);
-  --live:#FF6A55; --live-soft:rgba(255,106,85,.14);
-  --r:14px; --r-sm:10px; --r-pill:999px;
+  /* superfícies */
+  --ground:#f5f6f9;          /* o fundo da área de trabalho */
+  --surface:#ffffff;         /* cartões e painéis */
+  --surface-2:#f7f8fb;       /* campos e cabeçalhos de tabela */
+  --surface-3:#eef0f5;       /* colunas dos quadros, fundos de apoio */
+  --line:#e3e7ee;
+  --line-soft:#edf0f5;
+  --line-strong:#c9d1dd;
+  /* tinta */
+  --ink:#141b2d;
+  --ink-2:#3b4458;
+  --muted:#6b7488;
+  --faint:#98a1b3;
+  /* a ação: o azul da Zen */
+  --accent:#2f5fe0;
+  --accent-2:#2450c4;
+  --on-accent:#ffffff;
+  --accent-soft:#eaf0ff;
+  --estrela:#2f5fe0;
+  --estrela-forte:#2450c4;
+  --estrela-fraca:#eaf0ff;
+  /* a barra lateral: azul-marinho da marca */
+  --nav-bg:#0d1733;
+  --nav-bg-2:#13204a;
+  --nav-ink:#dfe6f7;
+  --nav-muted:#8d9bc0;
+  --nav-line:rgba(255,255,255,.08);
+  --nav-ativo:#2f5fe0;
+  /* estado */
+  --ok:#1f7a4d; --ok-soft:#e6f6ec;
+  --warn:#9a5b00; --warn-soft:#fff4e0;
+  --crit:#c0313f; --crit-soft:#fdeceb;
+  --live:#b84628; --live-soft:#fff0e8;
+  /* forma */
+  --r:12px; --r-sm:8px; --r-pill:999px;
+  --sombra:0 1px 2px rgba(20,27,45,.06), 0 1px 1px rgba(20,27,45,.03);
+  --sombra-2:0 8px 24px rgba(20,27,45,.10);
+  --foco:0 0 0 3px rgba(47,95,224,.22);
   --sans:"Rubik", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
   --display:var(--sans);
   --mono:"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  color-scheme: dark;
+  --nav-largura:244px;
+  color-scheme:light;
 }
 
 *{box-sizing:border-box}
+html{height:100%}
 body{
   margin:0; background:var(--ground); color:var(--ink);
-  font-family:var(--sans); font-size:14.5px; line-height:1.55;
-  letter-spacing:-.003em;
-  font-feature-settings:"tnum" 0;
-  -webkit-font-smoothing:antialiased;
+  font-family:var(--sans); font-size:14px; line-height:1.55;
+  -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
 }
-h1,h2,h3,h4{font-family:var(--display); margin:0; font-weight:500; letter-spacing:-.015em; text-wrap:balance}
+h1,h2,h3,h4{font-family:var(--display); margin:0; font-weight:600; letter-spacing:-.012em; text-wrap:balance}
 button{font:inherit; color:inherit; letter-spacing:inherit}
-a{color:var(--ink); text-decoration:underline; text-decoration-color:rgba(255,255,255,.3); text-underline-offset:3px}
-a:hover{text-decoration-color:var(--ink)}
+a{color:var(--accent); text-decoration:underline; text-decoration-color:rgba(47,95,224,.35); text-underline-offset:3px}
+a:hover{text-decoration-color:var(--accent)}
 /* Sublinhado é para link dentro de texto corrido. Botão, item de menu e
    imagem são superfícies clicáveis — sublinhar só suja. */
-.btn,.aba,.slot,.add,.ceu-toggle,.card .t,.detalhe-imagem,.login-logo{text-decoration:none}
-:focus-visible{outline:1.5px solid rgba(255,255,255,.7); outline-offset:2px; border-radius:6px}
+.btn,.aba,.slot,.add,.card .t,.detalhe-imagem,.login-logo,.rowmain,.navtopo-marca{text-decoration:none}
+:focus-visible{outline:2px solid var(--accent); outline-offset:2px; border-radius:6px}
+[hidden]{display:none !important}
 @media (prefers-reduced-motion: reduce){*{animation:none !important; transition:none !important}}
 
-/* ---------- shell ---------- */
-.app{display:flex; flex-direction:column; min-height:100vh; background:var(--ground)}
-/* Abas no topo: marca pequena, texto das abas, sublinhado na atual. */
+/* =====================================================================
+   O ARCABOUÇO — barra lateral fixa à esquerda, conteúdo à direita.
+   ===================================================================== */
+.app{display:flex; min-height:100vh; background:var(--ground)}
 .navtopo{
-  position:sticky; top:0; z-index:30; display:flex; align-items:center; gap:22px;
-  min-height:68px; padding:0 28px; background:rgba(0,0,0,.72);
-  backdrop-filter:blur(14px); border-bottom:1px solid var(--line-soft);
+  position:sticky; top:0; z-index:30; flex:0 0 var(--nav-largura); height:100vh;
+  display:flex; flex-direction:column; gap:0;
+  background:var(--nav-bg); color:var(--nav-ink); border-right:1px solid var(--nav-line);
 }
-.navtopo-marca{flex:0 0 auto; display:flex; align-items:center; text-decoration:none}
-.navtopo-marca img{display:block; height:28px; width:auto}
-/* As abas ficam no meio da barra. "safe": em tela estreita, quando nao cabem,
-   voltam a comecar da esquerda em vez de cortar as primeiras. */
-.navtopo-abas{flex:1 1 auto; min-width:0; display:flex; align-items:stretch; justify-content:center; justify-content:safe center; gap:2px; overflow-x:auto; scrollbar-width:none; align-self:stretch}
-.navtopo-abas::-webkit-scrollbar{display:none}
-.navtopo-conta{flex:0 0 auto; display:flex; align-items:stretch; align-self:stretch}
-.navtopo-conta form{display:flex}
+.navtopo-marca{display:flex; align-items:center; min-height:66px; padding:0 22px; border-bottom:1px solid var(--nav-line)}
+.navtopo-marca img{display:block; height:26px; width:auto}
+.navtopo-menu{display:contents}
+.navtopo-abas{flex:1 1 auto; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:18px; padding:18px 12px 12px; scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.18) transparent}
+.aba-grupo{display:flex; flex-direction:column; gap:2px}
+.aba-grupo-nome{padding:0 12px 6px; font-size:10.5px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--nav-muted)}
+.aba-grupo-itens{display:flex; flex-direction:column; gap:2px}
 .aba{
-  position:relative; display:flex; align-items:center; white-space:nowrap;
-  padding:0 12px; background:none; border:0; cursor:pointer; text-decoration:none;
-  color:var(--muted); font-size:13px; font-weight:500; transition:color .12s ease;
+  position:relative; display:flex; align-items:center; gap:10px; min-height:38px; padding:0 12px;
+  border-radius:9px; border:0; background:none; cursor:pointer; white-space:nowrap; width:100%; text-align:left;
+  color:var(--nav-ink); font-size:14px; font-weight:500; transition:background-color .12s ease, color .12s ease;
 }
-.aba:hover{color:var(--ink)}
-.aba[aria-current="page"]{color:var(--ink)}
-.aba[aria-current="page"]::after{
-  content:""; position:absolute; left:12px; right:12px; bottom:0; height:2px;
-  border-radius:2px 2px 0 0; background:var(--estrela);
+.aba svg{flex:0 0 18px; width:18px; height:18px; color:var(--nav-muted); transition:color .12s ease}
+.aba:hover{background:rgba(255,255,255,.07); color:#fff}
+.aba:hover svg{color:#fff}
+.aba[aria-current="page"]{background:var(--nav-ativo); color:#fff; font-weight:600; box-shadow:0 6px 18px rgba(47,95,224,.35)}
+.aba[aria-current="page"] svg{color:#fff}
+.aba:focus-visible{outline-color:#fff; outline-offset:-2px}
+.navtopo-conta{display:flex; flex-direction:column; gap:2px; padding:12px; border-top:1px solid var(--nav-line)}
+.navtopo-conta form{display:flex}
+.navtopo-conta .aba{min-height:34px; font-size:13px; font-weight:500}
+.conta-quem{display:flex; align-items:center; gap:10px; padding:6px 12px 10px; min-width:0}
+.conta-quem .avatar-conta{
+  flex:0 0 32px; width:32px; height:32px; border-radius:50%; display:grid; place-items:center;
+  background:linear-gradient(135deg,#4a7bf7,#2f5fe0); color:#fff; font-size:12px; font-weight:700; letter-spacing:.03em;
 }
-.aba:focus-visible{outline-offset:-4px}
+.conta-quem b{display:block; font-size:13.5px; font-weight:600; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.conta-quem small{display:block; font-size:11.5px; color:var(--nav-muted)}
+.conta-quem > span{min-width:0}
 
-main{min-width:0; display:flex; flex-direction:column; background:var(--ground)}
+main{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; background:var(--ground)}
 .topbar{
-  border-bottom:1px solid var(--line-soft);
-  padding:16px 28px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; min-height:68px;
+  position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+  min-height:66px; padding:12px 32px; background:rgba(255,255,255,.9); backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line);
 }
-.topbar h1{font-size:19px; font-weight:500; letter-spacing:-.018em}
+.topbar h1{font-size:19px; font-weight:700; letter-spacing:-.02em; color:var(--ink)}
 .topbar > div:first-child{min-width:0; max-width:100%; overflow-wrap:anywhere}
-.topbar .sub{font-size:13px; color:var(--muted); margin-top:1px}
+.topbar .sub{font-size:12.5px; color:var(--muted); margin-top:1px}
 .spacer{flex:1}
-.content{padding:26px 28px 80px; display:flex; flex-direction:column; gap:22px}
+.content{padding:26px 32px 72px; display:flex; flex-direction:column; gap:22px; width:100%; max-width:1560px}
 .view{display:none; flex-direction:column; gap:22px}
+/* As páginas sem barra lateral (erro para quem não entrou): uma coluna estreita no meio. */
+.pagina-solta{max-width:640px; margin:12vh auto 0}
 .view.active{display:flex}
 
-/* ---------- controles ---------- */
+/* =====================================================================
+   CONTROLES
+   ===================================================================== */
 .btn{
-  display:inline-flex; align-items:center; gap:6px;
-  border:1px solid var(--line); background:transparent; color:var(--ink);
-  border-radius:var(--r-pill); padding:7px 16px; cursor:pointer;
-  font-size:13.5px; font-weight:400; white-space:nowrap; letter-spacing:-.01em;
-  transition:background .12s ease, border-color .12s ease;
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  border:1px solid var(--line-strong); background:var(--surface); color:var(--ink);
+  border-radius:var(--r-sm); padding:8px 14px; cursor:pointer;
+  font-size:13px; font-weight:600; white-space:nowrap; line-height:1.3;
+  box-shadow:var(--sombra); transition:background .12s ease, border-color .12s ease, box-shadow .12s ease;
 }
-.btn:hover{background:rgba(255,255,255,.07); border-color:var(--line-strong)}
-.btn.primary{background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:500}
-.btn.primary:hover{background:rgba(255,255,255,.86); border-color:rgba(255,255,255,.86); color:var(--on-accent)}
-.btn.ghost{border-color:transparent; background:transparent; color:var(--muted)}
-.btn.ghost:hover{background:rgba(255,255,255,.06); color:var(--ink); border-color:transparent}
-.btn.tiny{padding:4px 11px; font-size:12.5px}
+.btn:hover{background:var(--surface-2); border-color:#b8c2d1}
+.btn:active{transform:translateY(.5px)}
+.btn.primary{background:var(--accent); border-color:var(--accent); color:var(--on-accent); box-shadow:0 1px 2px rgba(47,95,224,.3)}
+.btn.primary:hover{background:var(--accent-2); border-color:var(--accent-2)}
+.btn.ghost{border-color:transparent; background:transparent; color:var(--ink-2); box-shadow:none}
+.btn.ghost:hover{background:rgba(20,27,45,.06); color:var(--ink); border-color:transparent}
+.btn.tiny{padding:5px 10px; font-size:12.5px}
+.btn:disabled{opacity:.55; cursor:not-allowed}
+
 input,select,textarea{
-  font:inherit; letter-spacing:inherit; color:var(--ink); background:var(--surface-2);
-  border:1px solid var(--line); border-radius:var(--r-sm); padding:8px 11px; width:100%; min-width:0; max-width:100%;
+  font:inherit; letter-spacing:inherit; color:var(--ink); background:var(--surface);
+  border:1px solid var(--line-strong); border-radius:var(--r-sm); padding:9px 12px; width:100%; min-width:0; max-width:100%;
+  min-height:40px; transition:border-color .12s ease, box-shadow .12s ease;
 }
 input::placeholder,textarea::placeholder{color:var(--faint)}
-input:hover,select:hover,textarea:hover{border-color:var(--line-strong)}
-select{appearance:none; background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%); background-position:calc(100% - 15px) 52%,calc(100% - 10px) 52%; background-size:5px 5px,5px 5px; background-repeat:no-repeat; padding-right:30px}
-option{background:var(--surface-2); color:var(--ink)}
-textarea{min-height:80px; resize:vertical}
+input:hover,select:hover,textarea:hover{border-color:#b8c2d1}
+input:focus,select:focus,textarea:focus{outline:0; border-color:var(--accent); box-shadow:var(--foco)}
+select{appearance:none; background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%); background-position:calc(100% - 16px) 50%,calc(100% - 11px) 50%; background-size:5px 5px,5px 5px; background-repeat:no-repeat; padding-right:32px}
+option{background:var(--surface); color:var(--ink)}
+textarea{min-height:90px; resize:vertical; line-height:1.55}
+input[type="checkbox"]{width:17px; height:17px; min-height:0; accent-color:var(--accent); margin:0}
 .field{display:flex; flex-direction:column; gap:6px; min-width:0; overflow-wrap:anywhere; font-size:13px; color:var(--muted)}
-.field > label,.field > span{font-weight:400; color:var(--ink-2)}
+.field > label,.field > span{font-weight:600; color:var(--ink-2); font-size:12.5px}
 
-/* ---------- superfícies ---------- */
-.panel{background:var(--surface); border:1px solid var(--line-soft); border-radius:var(--r)}
-.panel > header{
-  display:flex; align-items:center; gap:10px; padding:16px 20px; border-bottom:1px solid var(--line-soft);
-}
-.panel > header h2{font-size:15px; font-weight:500}
-.panel > header .hint{font-size:13px; color:var(--faint)}
+/* =====================================================================
+   SUPERFÍCIES
+   ===================================================================== */
+.panel{background:var(--surface); border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--sombra); min-width:0}
+.panel > header{display:flex; align-items:center; gap:10px; padding:14px 20px; border-bottom:1px solid var(--line-soft); flex-wrap:wrap}
+.panel > header h2{font-size:14.5px; font-weight:600}
+.panel > header .hint{font-size:12.5px; color:var(--muted)}
 .panel .body{padding:20px}
 .grid{display:grid; gap:16px}
+/* O cabeçalho de uma seção: a frase de apoio à esquerda, as ações à direita. */
 .sectionhead{display:flex; align-items:center; gap:12px; flex-wrap:wrap}
-.sectionhead p{margin:0; font-size:13.5px; color:var(--muted); max-width:70ch}
-.sectionhead p b{font-weight:500; color:var(--ink-2)}
+.sectionhead p{margin:0; font-size:13.5px; color:var(--muted); max-width:72ch}
+.sectionhead p b{font-weight:600; color:var(--ink-2)}
+.sectionhead h2{font-size:16px; font-weight:700}
+.sectionhead .btn.primary{padding:9px 16px}
 
 /* ---------- números de destaque ---------- */
-.kpis{display:grid; grid-template-columns:repeat(auto-fit,minmax(178px,1fr)); gap:1px; background:var(--line-soft); border:1px solid var(--line-soft); border-radius:var(--r); overflow:hidden}
-.kpi{background:var(--surface); padding:18px 20px 20px; display:flex; flex-direction:column; gap:6px}
-.kpi .k{font-size:13px; color:var(--muted); letter-spacing:-.01em}
-.kpi .v{font-size:34px; font-weight:400; line-height:1; letter-spacing:-.03em; font-variant-numeric:tabular-nums}
-.kpi .n{font-size:12.5px; color:var(--faint); line-height:1.45}
+.kpis{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr)); gap:14px}
+.kpi{background:var(--surface); border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--sombra); padding:18px 20px; display:flex; flex-direction:column; gap:6px; min-width:0}
+.kpi .k{font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--muted)}
+.kpi .v{font-size:32px; font-weight:700; line-height:1.05; letter-spacing:-.03em; font-variant-numeric:tabular-nums; color:var(--ink)}
+.kpi .n{font-size:12.5px; color:var(--muted); line-height:1.45}
 .kpi.alert .v{color:var(--crit)}
 
 /* ---------- pílulas ---------- */
 .pill{
-  display:inline-flex; align-items:center; gap:5px; border-radius:var(--r-pill); padding:3px 10px;
-  font-size:12px; font-weight:400; white-space:nowrap; letter-spacing:-.005em;
-  background:rgba(255,255,255,.07); color:var(--ink-2);
+  display:inline-flex; align-items:center; gap:5px; border-radius:var(--r-pill); padding:2px 9px;
+  font-size:11.5px; font-weight:600; white-space:nowrap; line-height:1.6;
+  background:var(--surface-3); color:var(--ink-2);
 }
 .pill.ok{background:var(--ok-soft); color:var(--ok)}
 .pill.warn{background:var(--warn-soft); color:var(--warn)}
 .pill.crit{background:var(--crit-soft); color:var(--crit)}
-.pill.accent{background:rgba(255,255,255,.07); color:var(--ink-2)}
+.pill.accent{background:var(--accent-soft); color:var(--accent)}
 .pill.live{background:var(--live-soft); color:var(--live)}
-.pill .dot{width:5px; height:5px; border-radius:50%; background:currentColor}
+.pill .dot{width:6px; height:6px; border-radius:50%; background:currentColor}
 
 /* ---------- tabelas ---------- */
 .tablewrap{overflow-x:auto}
 table{border-collapse:collapse; width:100%; min-width:580px}
-th,td{text-align:left; padding:12px 20px; border-bottom:1px solid var(--line-soft); vertical-align:middle}
-th{font-size:12.5px; font-weight:400; color:var(--faint); white-space:nowrap; letter-spacing:-.005em}
+th,td{text-align:left; padding:12px 18px; border-bottom:1px solid var(--line-soft); vertical-align:middle}
+th{font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); white-space:nowrap; background:var(--surface-2)}
 tbody tr{transition:background .1s ease}
-tbody tr:hover{background:rgba(255,255,255,.03)}
+tbody tr:hover{background:var(--surface-2)}
 tbody tr:last-child > *{border-bottom:0}
 td.num,th.num{text-align:right; font-variant-numeric:tabular-nums}
 td.acoes-tabela .acts{justify-content:flex-end}
-.rowmain{font-weight:450; color:var(--ink)}
-.rowsub{font-size:12.5px; color:var(--faint); margin-top:1px}
-
-/* ---------- quadro ---------- */
-.board{display:grid; grid-template-columns:repeat(5,minmax(200px,1fr)); gap:10px; overflow-x:auto; padding-bottom:8px}
-.col{background:var(--surface); border:1px solid var(--line-soft); border-radius:var(--r); display:flex; flex-direction:column; min-height:200px}
-.col > header{display:flex; align-items:center; gap:8px; padding:13px 14px 11px}
-.col > header h3{font-size:13px; font-weight:400; color:var(--muted); letter-spacing:-.01em}
-.col > header .count{margin-left:auto; font-size:12px; color:var(--faint); font-variant-numeric:tabular-nums}
-.col .stack{display:flex; flex-direction:column; gap:8px; padding:0 10px 10px; flex:1}
-.col.dragover{border-color:var(--line-strong); background:rgba(255,255,255,.04)}
-.card{
-  background:var(--surface-2); border:1px solid var(--line-soft);
-  border-radius:var(--r-sm); padding:12px 13px; cursor:grab; display:flex; flex-direction:column; gap:9px;
-  transition:border-color .12s ease, background .12s ease;
-}
-.card:hover{border-color:var(--line-strong); background:var(--surface-3)}
-.card::before{content:""; height:2px; width:18px; border-radius:2px; background:var(--line-strong)}
-.card.p-alta::before{background:var(--crit)}
-.card.p-media::before{background:var(--warn)}
-.card.p-baixa::before{background:rgba(255,255,255,.22)}
-.card .t{font-weight:450; font-size:13.5px; line-height:1.4; letter-spacing:-.012em}
-.card .t:hover{color:var(--estrela)}
-/* A capa, como no Trello: a imagem ocupa o topo do cartão, de borda a borda.
-   order:-1 a põe antes do traço de prioridade (o ::before). Altura com teto
-   para uma arte de story (9:16) não virar um cartão do tamanho da coluna. */
-.card-capa{
-  order:-1; display:block; margin:-12px -13px 0; line-height:0;
-  border-radius:var(--r-sm) var(--r-sm) 0 0; overflow:hidden; background:var(--surface-3);
-}
-.card-capa img{display:block; width:100%; height:auto; max-height:220px; object-fit:cover}
-/* Quantas imagens a demanda tem — evita abrir só para conferir. */
-.card-anexos{display:inline-flex; align-items:center; gap:3px; font-size:12px; color:var(--faint); font-variant-numeric:tabular-nums}
-.card .meta{display:flex; gap:6px; flex-wrap:wrap; align-items:center; font-size:12px; color:var(--faint)}
-.empty{padding:18px; text-align:center; font-size:13px; color:var(--faint); border:1px dashed var(--line); border-radius:var(--r-sm)}
-
-/* ---------- agenda ---------- */
-.week{display:grid; grid-template-columns:repeat(7,minmax(150px,1fr)); gap:1px; background:var(--line-soft); border:1px solid var(--line-soft); border-radius:var(--r); overflow:hidden}
-.day{background:var(--surface); display:flex; flex-direction:column; min-height:172px}
-.day.today{background:var(--surface-2)}
-.day > header{padding:12px 13px 8px; display:flex; align-items:baseline; gap:7px}
-.day > header .d{font-size:15px; font-weight:500; letter-spacing:-.02em}
-.day.today > header .d::after{content:""; display:inline-block; width:4px; height:4px; border-radius:50%; background:var(--ink); margin-left:5px; vertical-align:middle}
-.day > header .m{font-size:12px; color:var(--faint)}
-.day .stack{display:flex; flex-direction:column; gap:6px; padding:0 9px 9px; flex:1}
-.slot{border-radius:var(--r-sm); background:var(--surface-3); border:1px solid transparent; padding:9px 10px; display:flex; flex-direction:column; gap:3px; cursor:pointer; text-align:left; transition:border-color .12s ease}
-.slot:hover{border-color:var(--line-strong)}
-/* item de agenda para quem só lê: mesma aparência, sem convite ao clique */
-.slot .h{font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums}
-.slot .t{font-size:13px; font-weight:450; line-height:1.35; letter-spacing:-.012em}
-.slot .c{font-size:12px; color:var(--faint)}
-.day .add{border:0; background:none; color:var(--faint); font-size:12.5px; cursor:pointer; padding:6px; border-radius:var(--r-sm); text-align:left}
-.day .add:hover{background:rgba(255,255,255,.05); color:var(--ink-2)}
+.rowmain{font-weight:600; color:var(--ink)}
+.rowsub{font-size:12.5px; color:var(--muted); margin-top:1px}
+.empty{padding:22px 18px; text-align:center; font-size:13px; color:var(--muted); border:1px dashed var(--line-strong); border-radius:var(--r-sm); background:rgba(255,255,255,.6); line-height:1.6}
 
 /* ---------- canais ---------- */
-.channels{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(248px,100%),1fr)); gap:14px}
-.chcard{background:var(--surface); border:1px solid var(--line-soft); border-radius:var(--r); padding:18px 20px 20px; display:flex; flex-direction:column; gap:12px}
+.channels{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr)); gap:14px}
+.chcard{background:var(--surface); border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--sombra); padding:18px 20px; display:flex; flex-direction:column; gap:12px; min-width:0}
 .chcard .top{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
-.chcard .top h3{font-size:15px; font-weight:500}
-.chcard dl{margin:0; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:7px 10px; font-size:13px}
+.chcard .top h3{font-size:15px; font-weight:600}
+.chcard dl{margin:0; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px 10px; font-size:13px}
 .chcard dt{color:var(--muted)}
-.chcard dd{margin:0; font-variant-numeric:tabular-nums; text-align:right; color:var(--ink)}
-
-/* Os rótulos ficam fora da faixa de barras: 50% sempre mede metade de 100%. */
+.chcard dd{margin:0; font-variant-numeric:tabular-nums; text-align:right; color:var(--ink); font-weight:600}
 
 /* ---------- projetos ---------- */
-.projects{display:grid; grid-template-columns:repeat(auto-fill,minmax(min(296px,100%),1fr)); gap:14px}
-.proj{background:var(--surface); border:1px solid var(--line-soft); border-radius:var(--r); padding:18px 20px 20px; display:flex; flex-direction:column; gap:12px}
-.proj h3{font-size:15px; font-weight:500}
-.proj p{margin:0; font-size:13px; color:var(--muted); line-height:1.5}
-.bar{height:2px; border-radius:2px; background:rgba(255,255,255,.12); overflow:hidden}
-.bar > i{display:block; height:100%; background:var(--ink); border-radius:2px}
-.proj .foot{display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:12.5px; color:var(--faint)}
+.projects{display:grid; grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr)); gap:16px}
+.proj{background:var(--surface); border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--sombra); padding:20px 22px; display:flex; flex-direction:column; gap:14px; min-width:0}
+.proj h3{font-size:15.5px; font-weight:600}
+.proj p{margin:0; font-size:13px; color:var(--muted); line-height:1.6}
+.bar{height:6px; border-radius:6px; background:var(--surface-3); overflow:hidden}
+.bar > i{display:block; height:100%; background:var(--accent); border-radius:6px}
 
 /* ---------- integrações ---------- */
-.integ{background:var(--surface); border:1px solid var(--line-soft); border-radius:var(--r); padding:18px 20px 20px; display:flex; flex-direction:column; gap:10px}
-.integ h3{font-size:15px; font-weight:500; display:flex; align-items:center; gap:9px; flex-wrap:wrap}
+.integ{background:var(--surface); border:1px solid var(--line); border-radius:var(--r); padding:18px 20px; display:flex; flex-direction:column; gap:10px}
+.integ h3{font-size:15px; font-weight:600}
 .integ p{margin:0; font-size:13px; color:var(--muted); line-height:1.55}
-.integ code{font-family:var(--mono); font-size:11.5px; color:var(--ink-2); background:var(--surface-3); border-radius:var(--r-sm); padding:7px 10px; word-break:break-word; line-height:1.5}
-
-/* ---------- avisos ---------- */
-.toast{position:fixed; left:50%; bottom:26px; transform:translateX(-50%); z-index:80; background:#FFFFFF; color:#000000; padding:10px 18px; border-radius:var(--r-pill); font-size:13.5px; font-weight:450}
-.tip{font-size:13px; color:var(--faint); line-height:1.55}
-
-@media (max-width: 900px){
-  /* No celular as abas descem para uma linha própria e rolam de lado. */
-  .navtopo{flex-wrap:wrap; gap:0 12px; padding:0 16px}
-  .navtopo-marca, .navtopo-conta{min-height:56px}
-  .navtopo-marca{margin-right:auto}
-  .navtopo-marca img{height:22px}
-  .navtopo-abas{order:3; flex-basis:100%; min-height:48px; margin:0 -16px; padding:0 6px; border-top:1px solid var(--line-soft)}
-  .content{padding:20px 16px 64px}
-  .topbar{padding:14px 16px}
-  .kpis{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
-}
+.tip{font-size:12.5px; color:var(--muted); line-height:1.55; margin:0}
+.toast{position:fixed; left:50%; bottom:26px; transform:translateX(-50%); z-index:80; background:var(--ink); color:#fff; padding:10px 18px; border-radius:var(--r-pill); font-size:13.5px}
 
 /* =====================================================================
-   CÉU — o fundo animado
-   O canvas fica atrás de tudo, em position:fixed. As superfícies do
-   painel continuam opacas: as estrelas aparecem nas margens e nos vãos,
-   nunca por baixo de texto pequeno. No login, o céu é o protagonista.
-   ===================================================================== */
-#ceu{
-  position:fixed; top:0; left:0; z-index:0; display:block;
-  width:100%; height:100%;   /* canvas é elemento substituído: inset:0 não basta */
-  pointer-events:none; background:transparent;
-}
-.app, .login-tela{position:relative; z-index:1}
-body.sem-ceu #ceu{display:none}
-
-/* botão que desliga o céu, no topo */
-.ceu-toggle{
-  border:1px solid var(--line); background:transparent; color:var(--muted);
-  border-radius:var(--r-pill); padding:5px 12px; cursor:pointer; font-size:12.5px;
-}
-.ceu-toggle:hover{color:var(--ink); border-color:var(--line-strong)}
-
-/* =====================================================================
-   LOGIN
-   A frase é o assunto da tela, não a caixa. Ela vem grande, solta sobre o
-   céu, e o formulário fica abaixo — pequeno, quieto, porque entrar é a
-   parte chata. Sem planeta e sem horizonte: horizonte é fim, e a ideia
-   aqui é justamente a de não ter.
-   ===================================================================== */
-.login-tela{
-  min-height:100vh; display:flex; flex-direction:column;
-  align-items:center; justify-content:center; gap:44px;
-  padding:56px 20px; position:relative;
-}
-/* O fundo já é o da área de trabalho: o mesmo azul-noite, mais claro nos
-   cantos (ver "FUNDO DA ÁREA DE TRABALHO" no area-trabalho.css). As estrelas
-   ficam por cima dele; entrar não troca de cor, só apaga o céu. */
-body[data-ceu="forte"]{
-  background-color:#060819;
-  background-image:
-    radial-gradient(ellipse 75% 65% at 6% 4%, rgba(37,68,224,.65), transparent 62%),
-    radial-gradient(ellipse 70% 60% at 96% 96%, rgba(20,38,170,.6), transparent 62%);
-  background-attachment:fixed;
-}
-/* brilho difuso ao fundo — profundidade sem desenhar nada */
-.login-tela::before{
-  content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
-  background:
-    radial-gradient(ellipse 70% 45% at 50% 42%, rgba(78,144,232,.20), transparent 72%),
-    radial-gradient(ellipse 45% 30% at 50% 46%, rgba(143,195,255,.12), transparent 78%);
-}
-
-/* --- a frase ----------------------------------------------------------
-   Big Shoulders Display, toda branca. Condensada e alta: o impacto vem do
-   empuxo vertical, não do peso horizontal.
-
-   A profundidade vem de camadas, não de sombra — atrás do texto nítido há
-   uma cópia borrada que funciona como atmosfera ao redor das letras. Como
-   agora é tudo branco, esse halo virou luz, não cor.
-   -------------------------------------------------------------------- */
-.login-frase{
-  margin:0; text-align:center; max-width:17ch;
-  position:relative; isolation:isolate;
-  letter-spacing:-.02em; line-height:1.02;
-  font-size:clamp(2.4rem, 7.6vw, 5.2rem);
-  color:#fff;
-}
-.login-frase .fraco{
-  display:block; font-family:var(--sans); font-weight:400;
-  color:rgba(255,255,255,.58);
-  font-size:.30em; letter-spacing:-.005em; line-height:1.35;
-  margin-bottom:.20em;
-}
-.login-frase .brilho{
-  display:block; position:relative;
-  font-family:"Big Shoulders Display", var(--sans), sans-serif;
-  font-weight:800; font-size:1.34em; line-height:.9;
-  letter-spacing:-.005em;
-  color:#ffffff;
-}
-/* a atmosfera: mesma palavra, borrada, atrás — é o que dá corpo */
-.login-frase .brilho::before{
-  content:attr(data-eco);
-  position:absolute; inset:0; z-index:-1;
-  color:#dbeaff;
-  filter:blur(28px);
-  opacity:.55;
-}
-
-/* --- a caixa --------------------------------------------------------- */
-.login-caixa{
-  width:min(372px,100%); display:flex; flex-direction:column; gap:20px;
-  background:rgba(8,11,17,.52); backdrop-filter:blur(20px);
-  border:1px solid rgba(255,255,255,.12); border-radius:18px;
-  padding:26px 26px 24px;
-}
-.login-marca{display:flex; flex-direction:column; gap:2px; text-align:center}
-.login-marca b{font-size:15px; font-weight:600; letter-spacing:-.015em}
-.login-marca span{font-size:12.5px; color:var(--muted)}
-.login-campos{display:flex; flex-direction:column; gap:13px}
-.login-campos label.field > span{font-size:12.5px}
-.login-campos input{
-  background:rgba(255,255,255,.05); border-color:rgba(255,255,255,.16);
-  padding:11px 13px; border-radius:11px;
-}
-.login-campos input:focus{
-  border-color:var(--estrela-forte); outline:none;
-  box-shadow:0 0 0 3px var(--estrela-fraca);
-}
-.login-caixa .btn.primary{
-  width:100%; justify-content:center; padding:11px 16px; border-radius:11px; font-size:14.5px;
-  /* o mesmo azul dos botões da área de trabalho */
-  background:#365fe5; border-color:#365fe5; color:#fff;
-}
-.login-caixa .btn.primary:hover{background:#284bc4; border-color:#284bc4}
-.login-caixa .btn.primary:disabled{opacity:.7; cursor:progress}
-/* o que o React acrescenta: mostrar/ocultar a senha e o aviso de Caps Lock */
-.login-senha{position:relative; display:block}
-.login-senha input{width:100%; padding-right:84px}
-.login-olho{
-  position:absolute; top:50%; right:6px; transform:translateY(-50%);
-  border:0; background:transparent; color:var(--estrela); cursor:pointer;
-  font:inherit; font-size:12.5px; font-weight:500; padding:6px 9px; border-radius:8px;
-}
-.login-olho:hover{background:var(--estrela-fraca); color:#fff}
-.login-olho:focus-visible{outline:2px solid var(--estrela); outline-offset:1px}
-.login-caps{margin:-4px 0 0; font-size:12.5px; color:var(--warn)}
-.login-erro{
-  border:1px solid var(--crit); background:var(--crit-soft); color:var(--crit);
-  border-radius:11px; padding:10px 13px; font-size:12.5px; line-height:1.45;
-}
-.login-ajuda{font-size:12px; color:var(--faint); text-align:center; line-height:1.5; margin:0}
-
-@media (max-width:560px){
-  .login-tela{gap:32px; padding:40px 18px}
-  .login-frase{max-width:14ch}
-  .login-caixa{padding:22px 20px 20px; border-radius:16px}
-}
-
-/* --- a marca, no canto ------------------------------------------------
-   Discreta de propósito: quem chega nesta tela já sabe onde trabalha, e a
-   frase é o assunto. Ela acende ao passar o mouse, o suficiente para se
-   ler sem competir com o resto. */
-.login-logo{
-  position:fixed; left:26px; bottom:22px; z-index:2;
-  width:108px; height:auto;
-  opacity:.16; filter:grayscale(1);
-  transition:opacity .45s ease;
-  pointer-events:auto;
-}
-.login-logo:hover{opacity:.5}
-
-@media (max-width:560px){
-  .login-logo{left:16px; bottom:14px; width:82px; opacity:.13}
-}
-@media (prefers-reduced-motion: reduce){
-  .login-logo{transition:none}
-}
-
-/* =====================================================================
-   FORMULÁRIOS DO PAINEL
-   Um layout só, usado por todos. Os campos vão em duas colunas; texto
-   longo ocupa a linha inteira. A view não decide nada de aparência —
-   manda o ModelForm e o formulario.html cuida do resto.
+   FORMULÁRIOS — um layout só, usado por todos.
    ===================================================================== */
 .form-pagina{display:flex; flex-direction:column; gap:16px; max-width:820px}
-
-.form-campos{
-  display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:16px;
-}
+.form-campos{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:18px 16px}
 .form-campos .wide{grid-column:1/-1}
-
-/* o asterisco de obrigatório: presente, sem gritar */
-.form-campos .obrigatorio{
-  font-style:normal; color:var(--muted); font-weight:400; margin-left:1px;
-}
-
-/* Django rende o widget direto; o estilo vem dos seletores de elemento
-   que já existem mais acima neste arquivo. Aqui só o que é do formulário. */
-.form-campos input[type="checkbox"]{width:auto; margin-top:4px}
-.form-campos input[type="file"]{
-  padding:8px 10px; font-size:13px; color:var(--muted);
-  background:var(--surface-2); cursor:pointer;
-}
+.form-campos .obrigatorio{font-style:normal; color:var(--crit); font-weight:600; margin-left:2px}
+.form-campos input[type="checkbox"]{width:17px; margin-top:4px}
+.form-campos input[type="file"]{padding:10px 12px; font-size:13px; color:var(--muted); background:var(--surface-2); cursor:pointer; min-height:0}
 .form-campos input[type="file"]::file-selector-button{
-  border:1px solid var(--line-strong); background:transparent; color:var(--ink);
-  border-radius:var(--r-pill); padding:5px 13px; margin-right:11px;
-  font:inherit; font-size:12.5px; cursor:pointer;
-}
-.form-campos input[type="file"]::file-selector-button:hover{
-  background:rgba(255,255,255,.07);
+  border:1px solid var(--line-strong); background:var(--surface); color:var(--ink);
+  border-radius:var(--r-sm); padding:6px 12px; margin-right:11px; font:inherit; font-size:12.5px; font-weight:600; cursor:pointer;
 }
 .form-campos select[multiple]{min-height:120px}
-
-.form-ajuda{font-size:12px; color:var(--faint); line-height:1.45}
-
-/* erro: borda, cor e texto — nunca só a cor, para quem não distingue */
-.form-erro{font-size:12.5px; color:var(--crit); line-height:1.45}
-.form-campos .com-erro input,
-.form-campos .com-erro select,
-.form-campos .com-erro textarea{border-color:var(--crit)}
-.form-erro-geral{
-  border:1px solid var(--crit); background:var(--crit-soft); color:var(--crit);
-  border-radius:var(--r); padding:13px 16px; font-size:13px; line-height:1.5;
-}
+.form-ajuda{font-size:12px; color:var(--muted); line-height:1.5}
+.form-erro{font-size:12.5px; color:var(--crit); line-height:1.45; font-weight:500}
+.form-campos .com-erro input,.form-campos .com-erro select,.form-campos .com-erro textarea{border-color:var(--crit)}
+.form-erro-geral{border:1px solid #f1b9bd; background:var(--crit-soft); color:#8f1f2b; border-radius:var(--r); padding:13px 16px; font-size:13px; line-height:1.55}
 .form-erro-geral p{margin:0}
 .form-erro-geral p + p{margin-top:6px}
-
 .form-acoes{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
 .form-excluir{color:var(--crit)}
 .form-excluir:hover{background:var(--crit-soft); color:var(--crit)}
-
-/* tela de confirmação de exclusão */
 .confirma-exclusao{max-width:560px; display:flex; flex-direction:column; gap:16px}
-.confirma-exclusao .alvo{
-  border:1px solid var(--line); border-radius:var(--r);
-  background:var(--surface-2); padding:14px 16px;
-}
+.confirma-exclusao .alvo{border:1px solid var(--line); border-radius:var(--r); background:var(--surface); padding:16px 18px; box-shadow:var(--sombra)}
 .confirma-exclusao .alvo b{display:block; font-size:15px; font-weight:600}
 .confirma-exclusao .alvo span{font-size:13px; color:var(--muted)}
-
-@media (max-width:700px){
-  .form-campos{grid-template-columns:1fr}
-}
+@media (max-width:700px){.form-campos{grid-template-columns:1fr}}
 
 /* =====================================================================
-   DETALHE DA DEMANDA
-   Duas colunas: a arte e o briefing à esquerda, a ficha à direita. A
-   imagem manda na tela — é o que a equipe abre o card para ver — mas
-   nunca estoura a altura da janela, senão vira rolagem sem fim.
+   DETALHE (cartão dos quadros e item da agenda) — duas colunas.
    ===================================================================== */
 .detalhe-acoes{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
-
-.detalhe{
-  display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:18px; align-items:start;
-}
-.detalhe-principal{display:flex; flex-direction:column; gap:18px; min-width:0}
-
-/* --- a arte ---------------------------------------------------------- */
-.detalhe-imagem{
-  display:block; border-radius:var(--r); overflow:hidden;
-  border:1px solid var(--line-soft); background:var(--surface);
-  line-height:0; text-decoration:none;
-}
-.detalhe-imagem img{
-  display:block; width:100%; height:auto;
-  max-height:62vh; object-fit:contain; background:#000;
-}
+.detalhe{display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:20px; align-items:start}
+.detalhe-principal{display:flex; flex-direction:column; gap:20px; min-width:0}
+.detalhe-imagem{display:block; border-radius:var(--r); overflow:hidden; border:1px solid var(--line); background:var(--surface); line-height:0; cursor:zoom-in; box-shadow:var(--sombra)}
+.detalhe-imagem img{display:block; width:100%; height:auto; max-height:62vh; object-fit:contain; background:#0b0e14}
 .detalhe-imagem:hover{border-color:var(--line-strong)}
-
-/* --- o briefing ------------------------------------------------------ */
-.detalhe-texto{font-size:14.5px; line-height:1.65; color:var(--ink-2); max-width:70ch}
+.detalhe-texto{font-size:14.5px; line-height:1.7; color:var(--ink-2); max-width:72ch}
 .detalhe-texto p{margin:0 0 .8em}
 .detalhe-texto p:last-child{margin-bottom:0}
-
-/* --- a ficha --------------------------------------------------------- */
 .detalhe-ficha{display:flex; flex-direction:column; gap:14px; min-width:0}
-dl.ficha{margin:0; display:grid; grid-template-columns:auto 1fr; gap:11px 14px; align-items:baseline}
+dl.ficha{margin:0; display:grid; grid-template-columns:auto 1fr; gap:12px 16px; align-items:baseline}
 dl.ficha dt{font-size:12.5px; color:var(--muted); white-space:nowrap}
-dl.ficha dd{margin:0; font-size:13.5px; text-align:right; min-width:0; overflow-wrap:anywhere}
-.ficha-alerta{display:block; font-size:11.5px; color:var(--crit); margin-top:3px}
+dl.ficha dd{margin:0; font-size:13.5px; text-align:left; min-width:0; overflow-wrap:anywhere; color:var(--ink); font-weight:500; line-height:1.55}
+/* Na ficha lateral do cartão, o valor alinha à direita, como num recibo. */
+.detalhe-ficha dl.ficha dd{text-align:right}
+.ficha-alerta{display:block; font-size:11.5px; color:var(--crit); margin-top:3px; font-weight:500}
+.detalhe-rodape{margin:0; font-size:12px; color:var(--muted); line-height:1.5; padding-inline:4px}
+@media (max-width:920px){.detalhe{grid-template-columns:1fr}.detalhe-imagem img{max-height:48vh}}
 
-.detalhe-rodape{
-  margin:0; font-size:12px; color:var(--faint); line-height:1.5; padding-inline:4px;
-}
-
-@media (max-width:920px){
-  .detalhe{grid-template-columns:1fr}
-  .detalhe-imagem img{max-height:48vh}
-}
-
-/* ---------- conexoes ---------- */
-.conexoes{
-  display:grid; grid-template-columns:repeat(auto-fill, minmax(340px,1fr));
-  gap:14px; margin-bottom:18px;
-}
-.conexao{
-  background:var(--surface-2); border:1px solid var(--line); border-radius:12px;
-  padding:16px 18px; display:flex; flex-direction:column; gap:12px; min-width:0;
-}
-/* A borda esquerda é o estado lido de relance, antes de ler a pílula. */
-.conexao.configurada{border-left:2px solid var(--ok)}
-.conexao.parcial{border-left:2px solid var(--warn)}
-.conexao.desligada{border-left:2px solid var(--line-strong)}
+/* ---------- conexões ---------- */
+.conexoes{display:grid; grid-template-columns:repeat(auto-fill, minmax(min(340px,100%),1fr)); gap:16px}
+.conexao{background:var(--surface); border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--sombra); padding:18px 20px; display:flex; flex-direction:column; gap:12px; min-width:0; position:relative; overflow:hidden}
+.conexao::before{content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--line-strong)}
+.conexao.configurada::before{background:var(--ok)}
+.conexao.parcial::before{background:#e0a200}
 .conexao header{display:flex; align-items:flex-start; gap:10px}
-.conexao h3{font-size:15px; letter-spacing:-.015em}
+.conexao h3{font-size:15px; font-weight:600}
 .conexao-traz{margin:0; font-size:13.5px; line-height:1.55; color:var(--ink-2)}
-.conexao-como{font-size:12.5px; line-height:1.55; color:var(--faint)}
-.conexao .ficha{margin:0}
-/* Nome de variável de ambiente: monoespaçado porque erro de digitação aqui
-   custa caro, e fonte monoespaçada é onde o olho pega a diferença. */
-.envvar{
-  display:inline-block; font-family:var(--mono);
-  font-size:11.5px; background:var(--surface-3); border:1px solid var(--line);
-  border-radius:5px; padding:1px 6px; margin:0 4px 4px 0; color:var(--ink-2);
-}
-code{font-family:var(--mono); font-size:.92em}
+.conexao-como{font-size:12.5px; line-height:1.55; color:var(--muted)}
+.conexao .ficha{margin:0; gap:10px 14px}
+.conexao .ficha dt{padding-top:2px}
+.conexao .ficha dd{font-weight:400; font-size:13px}
+.conexao .ficha dd .pill{margin-bottom:2px}
+.envvar{display:inline-block; font-family:var(--mono); font-size:11.5px; background:var(--surface-3); border:1px solid var(--line); border-radius:5px; padding:1px 6px; margin:0 4px 4px 0; color:var(--ink-2)}
+code{font-family:var(--mono); font-size:.92em; background:var(--surface-3); padding:1px 5px; border-radius:4px}
 
 /* ---------- trabalho ao mesmo tempo ---------- */
-/* Sem isto, qualquer display: em .aviso-presenca vence o atributo hidden. */
-[hidden]{display:none !important}
-.aviso-presenca{
-  display:flex; align-items:center; gap:8px;
-  background:var(--warn-soft); border:1px solid var(--warn);
-  border-radius:var(--r-sm); padding:10px 14px;
-  font-size:13.5px; color:var(--ink-2); margin-bottom:16px;
-}
-.aviso-presenca b{color:var(--ink); font-weight:600}
-/* O ponto pulsante diz "isto é agora", não "isto aconteceu". */
-.aviso-presenca::before{
-  content:""; width:7px; height:7px; border-radius:50%;
-  background:var(--warn); flex:none; animation:respira 2s ease-in-out infinite;
-}
+.aviso-presenca{display:flex; align-items:center; gap:8px; background:var(--warn-soft); border:1px solid #f0cf86; border-radius:var(--r-sm); padding:10px 14px; font-size:13.5px; color:#6b4300; margin-bottom:16px}
+.aviso-presenca b{color:#4a2e00; font-weight:600}
+.aviso-presenca::before{content:""; width:7px; height:7px; border-radius:50%; background:#e0a200; flex:none; animation:respira 2s ease-in-out infinite}
 @keyframes respira{0%,100%{opacity:1}50%{opacity:.3}}
 .aviso-conflito{margin-bottom:16px}
 .aviso-conflito p:first-child{font-size:14.5px}
-.aviso-conflito p + p{color:var(--ink-2); font-size:13.5px; line-height:1.55}
-
+.aviso-conflito p + p{font-size:13.5px; line-height:1.55}
 
 /* ---------- administração ---------- */
-/* Quem saiu da equipe continua na lista, mas recuado: está ali como
-   histórico, não como opção. */
-.linha-apagada{opacity:.5}
+.linha-apagada{opacity:.55}
 .acts{display:flex; gap:6px; align-items:center; flex-wrap:wrap}
 .acao-inline{display:inline}
 .contas-soltas{list-style:none; margin:14px 0 0; padding:0; display:flex; flex-direction:column; gap:8px}
 .contas-soltas li{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
 
 /* ---------- frescor do número ---------- */
-/* Um número de métrica sem data é uma afirmação sem prova. */
-.frescor{color:var(--faint)}
+.frescor{color:var(--muted)}
 .frescor.velho{color:var(--warn)}
-.aviso-coleta{
-  background:var(--surface-2); border:1px solid var(--line);
-  border-radius:var(--r-sm); padding:10px 14px;
-  font-size:13.5px; color:var(--ink-2);
-}
-.aviso-coleta.ruim{background:var(--warn-soft); border-color:var(--warn)}
-
-/* ---------- tempo real ---------- */
-/* Um bloco que se atualiza sozinho, mas cujos filhos precisam continuar sendo
-   filhos diretos do layout (a grade da pagina, o espacamento do .content). */
-.vivo-solto{display:contents}
+.aviso-coleta{background:var(--surface); border:1px solid var(--line); border-radius:var(--r-sm); padding:10px 14px; font-size:13.5px; color:var(--ink-2)}
+.aviso-coleta.ruim{background:var(--warn-soft); border-color:#f0cf86; color:#6b4300}
 .aviso-coleta p{margin:0}
 .aviso-coleta p + p{margin-top:6px}
+.vivo-solto{display:contents}
 
 /* =====================================================================
-   IMAGENS DA DEMANDA (anexos)
-   Grade de miniaturas, a área de soltar e a pré-visualização em tela
-   cheia (static/js/previa.js). A miniatura é quadrada e recortada; a
-   imagem inteira aparece na pré-visualização.
+   IMAGENS (anexos) e a pré-visualização em tela cheia.
    ===================================================================== */
-.detalhe-imagem{cursor:zoom-in}
 .anexos-corpo{display:flex; flex-direction:column; gap:14px}
 .anexos{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:14px}
 .anexo{margin:0; display:flex; flex-direction:column; gap:7px; min-width:0}
-.anexo-miniatura{
-  position:relative; display:block; aspect-ratio:4/3; border-radius:var(--r-sm); overflow:hidden;
-  border:1px solid var(--line); background:var(--surface-3); line-height:0; cursor:zoom-in;
-}
+.anexo-miniatura{position:relative; display:block; aspect-ratio:4/3; border-radius:var(--r-sm); overflow:hidden; border:1px solid var(--line); background:var(--surface-3); line-height:0; cursor:zoom-in}
 .anexo-miniatura img{width:100%; height:100%; object-fit:cover}
-.anexo-miniatura:hover{border-color:var(--line-strong)}
-.anexo-miniatura:focus-visible{outline:2px solid var(--estrela); outline-offset:2px}
-.anexo.e-capa .anexo-miniatura{border:2px solid var(--estrela)}
-.anexo-selo{
-  position:absolute; left:7px; top:7px; line-height:1.4;
-  font-size:10.5px; letter-spacing:.06em; text-transform:uppercase;
-  background:var(--estrela); color:#fff; border-radius:var(--r-pill); padding:1px 8px;
-}
+.anexo-miniatura:hover{border-color:var(--accent)}
+.anexo.e-capa .anexo-miniatura{border:2px solid var(--accent)}
+.anexo-selo{position:absolute; left:7px; top:7px; line-height:1.5; font-size:10.5px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; background:var(--accent); color:#fff; border-radius:var(--r-pill); padding:1px 8px}
 .anexo figcaption{display:flex; flex-direction:column; gap:2px; min-width:0}
-.anexo-nome{font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-.anexo figcaption small{font-size:11.5px; color:var(--faint)}
+.anexo-nome{font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:500}
+.anexo figcaption small{font-size:11.5px; color:var(--muted)}
 .anexo-acoes{display:flex; flex-wrap:wrap; gap:2px; margin-left:-8px}
 .anexo-acoes .btn{padding-inline:8px}
-.anexo-acoes .anexo-remover:hover{color:var(--crit)}
-
-/* A área de soltar. Com arquivo em cima da página, ela acende. */
-.soltar-imagens{
-  position:relative; display:flex; align-items:center; gap:12px; flex-wrap:wrap;
-  border:1.5px dashed var(--line-strong); border-radius:var(--r-sm); padding:14px 16px;
-  transition:border-color .12s ease, background .12s ease;
-}
+.soltar-imagens{position:relative; display:flex; align-items:center; gap:12px; flex-wrap:wrap; border:1.5px dashed var(--line-strong); border-radius:var(--r-sm); padding:16px 18px; background:var(--surface-2); transition:border-color .12s ease, background .12s ease}
 .soltar-imagens label{flex:1; min-width:220px; font-size:13.5px; color:var(--ink-2); cursor:pointer; line-height:1.5}
-.soltar-imagens label u{color:var(--estrela); text-underline-offset:2px}
-.soltar-imagens label small{display:block; font-size:11.5px; color:var(--faint)}
+.soltar-imagens label u{color:var(--accent); text-underline-offset:2px}
+.soltar-imagens label small{display:block; font-size:11.5px; color:var(--muted)}
 .soltar-imagens input[type=file]{position:absolute; width:1px; height:1px; opacity:0}
-.soltar-imagens:focus-within{border-color:var(--estrela)}
-.soltar-imagens.arrastando{border-color:var(--estrela); background:var(--estrela-fraca)}
+.soltar-imagens:focus-within{border-color:var(--accent)}
+.soltar-imagens.arrastando{border-color:var(--accent); background:var(--accent-soft)}
 .soltar-imagens.enviando{opacity:.6; pointer-events:none}
 
-/* A pré-visualização: a imagem inteira sobre o escuro, sem recorte. */
-dialog.previa{
-  position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none;
-  margin:0; padding:0; border:0; background:rgba(3,5,12,.94); color:#fff;
-  display:none; flex-direction:column;
-}
+dialog.previa{position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none; margin:0; padding:0; border:0; background:rgba(8,10,18,.95); color:#fff; display:none; flex-direction:column}
 dialog.previa[open]{display:flex}
 dialog.previa::backdrop{background:transparent}
 .previa-topo{display:flex; align-items:center; gap:10px; padding:12px 16px; min-width:0}
 .previa-nome{font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0}
 .previa-conta{font-size:12.5px; color:rgba(255,255,255,.6); white-space:nowrap; font-variant-numeric:tabular-nums}
 .previa-fechar{font-size:18px; line-height:1}
+dialog.previa .btn{background:rgba(255,255,255,.1); border-color:rgba(255,255,255,.25); color:#fff; box-shadow:none}
+dialog.previa .btn:hover{background:rgba(255,255,255,.2)}
 .previa-palco{flex:1; min-height:0; display:flex; align-items:center; justify-content:center; gap:10px; padding:0 12px 16px}
 .previa-imagem{max-width:calc(100% - 120px); max-height:100%; object-fit:contain; border-radius:6px; background:#000}
-.previa-seta{
-  flex:none; width:46px; height:46px; border-radius:50%; border:1px solid rgba(255,255,255,.25);
-  background:rgba(255,255,255,.08); color:#fff; font-size:28px; line-height:1; cursor:pointer;
-}
+.previa-seta{flex:none; width:46px; height:46px; border-radius:50%; border:1px solid rgba(255,255,255,.25); background:rgba(255,255,255,.08); color:#fff; font-size:28px; line-height:1; cursor:pointer}
 .previa-seta:hover{background:rgba(255,255,255,.18)}
-.previa-seta:focus-visible,.previa-topo .btn:focus-visible{outline:2px solid var(--estrela); outline-offset:2px}
 dialog.previa.uma-so .previa-seta{visibility:hidden}
 @media (max-width:600px){
   .previa-topo .previa-original{display:none}
@@ -678,4 +373,75 @@ dialog.previa.uma-so .previa-seta{visibility:hidden}
   .previa-imagem{max-width:100%}
   .previa-seta{position:absolute; bottom:22px; background:rgba(0,0,0,.55)}
   .previa-anterior{left:14px} .previa-proxima{right:14px}
+}
+
+/* =====================================================================
+   RESPONSIVO — no celular a barra lateral vira a gaveta (area-trabalho.css).
+   ===================================================================== */
+@media (max-width: 900px){
+  .content{padding:18px 16px 64px}
+  .topbar{padding:10px 16px; min-height:58px}
+  .topbar h1{font-size:17px}
+  .kpis{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+}
+
+/* =====================================================================
+   CÉU — o fundo animado do login (static/js/estrelas.js).
+   ===================================================================== */
+#ceu{position:fixed; top:0; left:0; z-index:0; display:block; width:100%; height:100%; pointer-events:none; background:transparent}
+.app, .login-tela{position:relative; z-index:1}
+body.sem-ceu #ceu{display:none}
+
+/* =====================================================================
+   LOGIN — continua escuro: a frase grande solta sobre o céu, a caixa
+   pequena abaixo. Os tokens escuros valem só aqui.
+   ===================================================================== */
+body[data-ceu="forte"]{
+  --ink:#fff; --ink-2:rgba(255,255,255,.76); --muted:rgba(255,255,255,.52); --faint:rgba(255,255,255,.34);
+  --line:rgba(255,255,255,.10); --line-strong:rgba(255,255,255,.2); --surface-2:rgba(255,255,255,.05);
+  --estrela:#8fc3ff; --estrela-forte:#4e90e8; --estrela-fraca:rgba(143,195,255,.14);
+  --warn:#ddb265; --crit:#e8877a; --crit-soft:rgba(232,135,122,.12);
+  color-scheme:dark; color:#fff;
+  background-color:#060819;
+  background-image:
+    radial-gradient(ellipse 75% 65% at 6% 4%, rgba(37,68,224,.65), transparent 62%),
+    radial-gradient(ellipse 70% 60% at 96% 96%, rgba(20,38,170,.6), transparent 62%);
+  background-attachment:fixed;
+}
+body[data-ceu="forte"] a{color:var(--ink)}
+.login-tela{min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:44px; padding:56px 20px; position:relative}
+.login-tela::before{
+  content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+  background:radial-gradient(ellipse 70% 45% at 50% 42%, rgba(78,144,232,.20), transparent 72%),
+             radial-gradient(ellipse 45% 30% at 50% 46%, rgba(143,195,255,.12), transparent 78%);
+}
+.login-frase{margin:0; text-align:center; max-width:17ch; position:relative; isolation:isolate; letter-spacing:-.02em; line-height:1.02; font-size:clamp(2.4rem, 7.6vw, 5.2rem); color:#fff}
+.login-frase .fraco{display:block; font-family:var(--sans); font-weight:400; color:rgba(255,255,255,.58); font-size:.30em; letter-spacing:-.005em; line-height:1.35; margin-bottom:.20em}
+.login-frase .brilho{display:block; position:relative; font-family:"Big Shoulders Display", var(--sans), sans-serif; font-weight:800; font-size:1.34em; line-height:.9; letter-spacing:-.005em; color:#fff}
+.login-frase .brilho::before{content:attr(data-eco); position:absolute; inset:0; z-index:-1; color:#dbeaff; filter:blur(28px); opacity:.55}
+.login-caixa{width:min(372px,100%); display:flex; flex-direction:column; gap:20px; background:rgba(8,11,17,.52); backdrop-filter:blur(20px); border:1px solid rgba(255,255,255,.12); border-radius:18px; padding:26px 26px 24px}
+.login-marca{display:flex; flex-direction:column; gap:2px; text-align:center}
+.login-marca b{font-size:15px; font-weight:600; letter-spacing:-.015em}
+.login-marca span{font-size:12.5px; color:var(--muted)}
+.login-campos{display:flex; flex-direction:column; gap:13px}
+.login-campos label.field > span{font-size:12.5px; color:var(--ink-2); font-weight:500}
+.login-campos input{background:rgba(255,255,255,.05); border-color:rgba(255,255,255,.16); color:#fff; padding:11px 13px; border-radius:11px}
+.login-campos input:focus{border-color:var(--estrela-forte); outline:none; box-shadow:0 0 0 3px var(--estrela-fraca)}
+.login-caixa .btn.primary{width:100%; justify-content:center; padding:11px 16px; border-radius:11px; font-size:14.5px; background:#365fe5; border-color:#365fe5; color:#fff}
+.login-caixa .btn.primary:hover{background:#284bc4; border-color:#284bc4}
+.login-caixa .btn.primary:disabled{opacity:.7; cursor:progress}
+.login-senha{position:relative; display:block}
+.login-senha input{width:100%; padding-right:84px}
+.login-olho{position:absolute; top:50%; right:6px; transform:translateY(-50%); border:0; background:transparent; color:var(--estrela); cursor:pointer; font:inherit; font-size:12.5px; font-weight:500; padding:6px 9px; border-radius:8px}
+.login-olho:hover{background:var(--estrela-fraca); color:#fff}
+.login-caps{margin:-4px 0 0; font-size:12.5px; color:var(--warn)}
+.login-erro{border:1px solid var(--crit); background:var(--crit-soft); color:var(--crit); border-radius:11px; padding:10px 13px; font-size:12.5px; line-height:1.45}
+.login-ajuda{font-size:12px; color:var(--faint); text-align:center; line-height:1.5; margin:0}
+.login-logo{position:fixed; left:26px; bottom:22px; z-index:2; width:108px; height:auto; opacity:.16; filter:grayscale(1); transition:opacity .45s ease; pointer-events:auto}
+.login-logo:hover{opacity:.5}
+@media (max-width:560px){
+  .login-tela{gap:32px; padding:40px 18px}
+  .login-frase{max-width:14ch}
+  .login-caixa{padding:22px 20px 20px; border-radius:16px}
+  .login-logo{left:16px; bottom:14px; width:82px; opacity:.13}
 }

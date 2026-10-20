@@ -226,13 +226,18 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   `data-*` (ex.: `data-auto-enviar`), não em `onclick=`.
 - **Ordenar pelo significado, nunca pelo texto**: prioridade alta → média → baixa, e
   não "media, baixa, alta". Datas vazias vão para o fim.
-- **Visual: preto espacial, Rubik, botões em pílula.** `frontend/static/css/painel.css` e
-  `frontend/static/css/area-trabalho.css` são o visual. Cor só para estado (ok / atenção /
-  crítico), para o "ao vivo" e para o azul de estrela (`--estrela`), que é brilho e foco,
-  nunca texto corrido. A área de trabalho (telas logadas) usa cartões brancos sobre
-  azul-noite, com contorno azul nos painéis escuros.
+- **Visual: área de trabalho clara, barra lateral azul-marinho, Rubik** (reformulado em
+  20/10/2026 a pedido do Guilherme, com Trello, Asana e Linear de referência; antes era
+  "preto espacial"). `frontend/static/css/painel.css` (tokens, controles, peças comuns) e
+  `frontend/static/css/area-trabalho.css` (o que é de uma tela só) são o visual. Fundo
+  `#f5f6f9`, cartões brancos com borda fina e sombra leve, cantos de 8 a 12px, botões
+  retangulares. Cor só para estado (ok / atenção / crítico) e para a ação (o azul da Zen,
+  `--accent`). A **barra lateral** (`parciais/_navegacao.html`) tem a marca em cima, as
+  seções em grupos com ícone SVG inline e a conta embaixo; no celular vira a gaveta do ☰.
+  O cabeçalho da página (`.topbar`) é compacto, fixo no topo, com o título e as ações.
 - **O céu de estrelas** (`frontend/static/js/estrelas.js`, canvas) só aparece no login, em
-  intensidade forte. Respeita `prefers-reduced-motion` e pausa com a aba em segundo plano.
+  intensidade forte. O login é a única tela escura: os tokens escuros dele moram no fim do
+  `painel.css`, sob `body[data-ceu="forte"]`. Respeita `prefers-reduced-motion` e pausa com a aba em segundo plano.
 - **O login é a frase, não o formulário.** "Da ideia ao resultado, / tudo em um só
   lugar" vem grande e solta sobre o céu; a caixa de entrar fica abaixo, pequena. Sem
   planeta e sem linha de horizonte. A frase usa Big Shoulders Display 800, toda branca;
@@ -322,7 +327,8 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   tela dos **outros** a mostra num cantinho por alguns segundos (`tempo-real.js`). Quem fez não
   é avisado. O autor vem de `dominio/autor.js` (o pedido em andamento) — rota nenhuma precisa
   passá-lo. Sem Bootstrap: foi comparado e descartado em 01/10/2026 (pesava dez vezes mais).
-- **Botão de adicionar fica no meio** da tela (`.sectionhead.centro`), não no canto.
+- **Botão de adicionar fica à direita** da frase de apoio, na linha do cabeçalho da seção
+  (`.sectionhead`; a classe `centro` ficou nos templates, mas hoje é o mesmo arranjo de barra).
 
 ## Cuidados
 

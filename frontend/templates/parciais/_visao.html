@@ -14,7 +14,7 @@
 
 {# O link "abrir ... →" no canto do título de cada seção: uma pílula de contorno azul. #}
 {% macro ver_mais(endereco, texto) %}
-<a class="tw:ml-auto tw:[.frescor+&]:ml-0 tw:rounded-full tw:border tw:border-estrela/30 tw:px-3 tw:py-[5px] tw:text-[12.5px] tw:font-medium tw:text-estrela tw:no-underline tw:transition-[background-color,color,transform,box-shadow] tw:duration-200 tw:hover:translate-x-0.5 tw:hover:bg-estrela/15 tw:hover:text-white tw:hover:shadow-[0_0_18px_rgba(143,195,255,.25)] tw:motion-reduce:transition-none tw:motion-reduce:hover:translate-x-0" href="{{ endereco }}">{{ texto }} →</a>
+<a class="tw:ml-auto tw:[.frescor+&]:ml-0 tw:rounded-lg tw:border tw:border-estrela/25 tw:bg-white tw:px-3 tw:py-[5px] tw:text-[12.5px] tw:font-semibold tw:text-estrela tw:no-underline tw:transition-[background-color,color,transform] tw:duration-200 tw:hover:translate-x-0.5 tw:hover:bg-estrela tw:hover:text-white tw:motion-reduce:transition-none tw:motion-reduce:hover:translate-x-0" href="{{ endereco }}">{{ texto }} →</a>
 {% endmacro %}
 
 {# Duas colunas lado a lado; cada uma com pelo menos 340px, senão uma embaixo da outra. #}

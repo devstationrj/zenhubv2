@@ -31,12 +31,15 @@
         {# Sem isso, quem só lê acha que o painel quebrou. #}
         <span class="pill" title="Sua conta acompanha, mas não altera">Somente leitura</span>
       {% endif %}
-      {# Todo mundo tem os próprios quadros (até quem só lê o resto do painel). #}
-      {{ acao("adicionar", "Nova demanda", url("criar_cartao") ~ "?next=" ~ (caminho_completo | urlencode), { classe: "primary" }) }}
+      {# Todo mundo tem os próprios quadros (até quem só lê o resto do painel): o
+         atalho fica nas telas de operação, onde faz sentido, não em todas. #}
+      {% if aba == "visao" or aba == "demandas" or aba == "agenda" %}
+        {{ acao("adicionar", "Nova demanda", url("criar_cartao") ~ "?next=" ~ (caminho_completo | urlencode), { classe: "primary" }) }}
+      {% endif %}
     </header>
     <div class="content">
 {% else %}
-<main class="content" style="max-width:640px;margin:12vh auto 0">
+<main class="content pagina-solta">
 {% endif %}
 
       {% block conteudo %}{% endblock %}

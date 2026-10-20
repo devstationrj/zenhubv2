@@ -1,16 +1,31 @@
-{# Barra de abas no topo. As abas vêm em grupos (operação, conteúdo,
-   audiência, sistema): cada grupo é uma caixinha discreta com o nome dele
-   em cima, pequeno — dá para ver onde um termina e o outro começa sem ler
-   tudo. #}
-<header class="navtopo">
+{# A barra lateral (20/10/2026): a marca em cima, as seções em grupos com
+   ícone, e a conta embaixo. No celular (static/js/paginas.js) ela vira a gaveta
+   aberta pelo ☰; sem JavaScript, fica no topo como uma linha que rola. #}
+{% macro icone(nome) %}
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  {%- if nome == "visao" -%}<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="11" width="8" height="10" rx="2"/><rect x="3" y="14" width="8" height="7" rx="2"/>
+  {%- elif nome == "agenda" -%}<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>
+  {%- elif nome == "demandas" -%}<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/>
+  {%- elif nome == "projetos" -%}<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+  {%- elif nome == "metricas" -%}<path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/>
+  {%- elif nome == "influenciadores" -%}<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>
+  {%- elif nome == "perfis" -%}<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2.2"/><path d="M5 18a4 4 0 0 1 8 0M14 9h4M14 13h4"/>
+  {%- elif nome == "equipe" -%}<circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9" r="2.6"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M14 20a5 5 0 0 1 7.5-4.3"/>
+  {%- elif nome == "administracao" -%}<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>
+  {%- elif nome == "conexoes" -%}<path d="M10 13a5 5 0 0 0 7 .5l3-3a5 5 0 0 0-7-7l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7-.5l-3 3a5 5 0 0 0 7 7L12.5 19"/>
+  {%- elif nome == "usuario" -%}<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>
+  {%- elif nome == "senha" -%}<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+  {%- elif nome == "sair" -%}<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5M5 12h11"/>
+  {%- endif -%}
+</svg>
+{% endmacro %}
+{% macro item(chave, rota, rotulo) %}
+<a class="aba" href="{{ url(rota) }}" {% if aba == chave %}aria-current="page"{% endif %}>{{ icone(chave) }}<span>{{ rotulo }}</span></a>
+{% endmacro %}
+<aside class="navtopo">
   <a class="navtopo-marca" href="{{ url('visao_geral') }}" title="Central de Marketing — Zen Seguros">
     <img src="{{ estatico('img/zen-seguros.png') }}" alt="Zen Seguros" width="440" height="151">
   </a>
-  {#
-    No celular (com JavaScript), as abas e a conta viram um menu lateral, aberto
-    por este botão (static/js/paginas.js). Sem JavaScript o botão não aparece e
-    as abas continuam numa linha que rola de lado, como sempre.
-  #}
   <button class="menu-botao" type="button" data-menu-abrir aria-controls="menu-principal" aria-expanded="false" aria-label="Abrir o menu">☰</button>
   <div class="menu-fundo" data-menu-fundo></div>
   <div class="navtopo-menu" id="menu-principal">
@@ -19,43 +34,45 @@
     <div class="aba-grupo" role="group" aria-label="Operação">
       <span class="aba-grupo-nome" aria-hidden="true">Operação</span>
       <div class="aba-grupo-itens">
-        <a class="aba" href="{{ url('visao_geral') }}" {% if aba == 'visao' %}aria-current="page"{% endif %}>Visão geral</a>
-        <a class="aba" href="{{ url('agenda') }}" {% if aba == 'agenda' %}aria-current="page"{% endif %}>Agenda</a>
-        <a class="aba" href="{{ url('demandas') }}" {% if aba == 'demandas' %}aria-current="page"{% endif %}>Demandas</a>
+        {{ item("visao", "visao_geral", "Visão geral") }}
+        {{ item("agenda", "agenda", "Agenda") }}
+        {{ item("demandas", "demandas", "Demandas") }}
       </div>
     </div>
     <div class="aba-grupo" role="group" aria-label="Conteúdo">
       <span class="aba-grupo-nome" aria-hidden="true">Conteúdo</span>
       <div class="aba-grupo-itens">
-        <a class="aba" href="{{ url('projetos') }}" {% if aba == 'projetos' %}aria-current="page"{% endif %}>Projetos</a>
+        {{ item("projetos", "projetos", "Projetos") }}
       </div>
     </div>
     <div class="aba-grupo" role="group" aria-label="Audiência">
       <span class="aba-grupo-nome" aria-hidden="true">Audiência</span>
       <div class="aba-grupo-itens">
-        <a class="aba" href="{{ url('metricas') }}" {% if aba == 'metricas' %}aria-current="page"{% endif %}>Métricas</a>
-        <a class="aba" href="{{ url('influenciadores') }}" {% if aba == 'influenciadores' %}aria-current="page"{% endif %}>Influenciadores</a>
-        <a class="aba" href="{{ url('perfis') }}" {% if aba == 'perfis' %}aria-current="page"{% endif %}>Corporativo</a>
+        {{ item("metricas", "metricas", "Métricas") }}
+        {{ item("influenciadores", "influenciadores", "Influenciadores") }}
+        {{ item("perfis", "perfis", "Corporativo") }}
       </div>
     </div>
     <div class="aba-grupo" role="group" aria-label="Sistema">
       <span class="aba-grupo-nome" aria-hidden="true">Sistema</span>
       <div class="aba-grupo-itens">
-        <a class="aba" href="{{ url('equipe') }}" {% if aba == 'equipe' %}aria-current="page"{% endif %}>Equipe</a>
-        {% if pode_administrar %}
-          <a class="aba" href="{{ url('administracao') }}" {% if aba == 'administracao' %}aria-current="page"{% endif %}>Administração</a>
-        {% endif %}
-        <a class="aba" href="{{ url('conexoes') }}" {% if aba == 'conexoes' %}aria-current="page"{% endif %}>Conexões</a>
+        {{ item("equipe", "equipe", "Equipe") }}
+        {% if pode_administrar %}{{ item("administracao", "administracao", "Administração") }}{% endif %}
+        {{ item("conexoes", "conexoes", "Conexões") }}
       </div>
     </div>
   </nav>
   <div class="navtopo-conta">
-    <a class="aba" href="{{ url('usuario_proprio') }}" title="Trocar o nome de usuário">{{ usuario.username }}</a>
-    <a class="aba" href="{{ url('senha_propria') }}" title="Trocar a senha de {{ usuario.username }}">Senha</a>
+    <div class="conta-quem">
+      <span class="avatar-conta" aria-hidden="true">{{ usuario.nome | truncate(2, true, "") | upper }}</span>
+      <span><b>{{ usuario.nome }}</b><small>{{ nivel }}</small></span>
+    </div>
+    <a class="aba" href="{{ url('usuario_proprio') }}" title="Trocar o nome de usuário">{{ icone("usuario") }}<span>{{ usuario.username }}</span></a>
+    <a class="aba" href="{{ url('senha_propria') }}" title="Trocar a senha de {{ usuario.username }}">{{ icone("senha") }}<span>Senha</span></a>
     <form method="post" action="{{ url('sair') }}" class="acao-inline">
       <input type="hidden" name="_csrf" value="{{ csrf }}">
-      <button class="aba" type="submit" title="Sair de {{ usuario.username }}">Sair</button>
+      <button class="aba" type="submit" title="Sair de {{ usuario.username }}">{{ icone("sair") }}<span>Sair</span></button>
     </form>
   </div>
   </div>
-</header>
+</aside>
