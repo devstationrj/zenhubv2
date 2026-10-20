@@ -27,16 +27,3 @@ export function montarAtribuicoes(dados) {
   const colunas = Object.keys(dados).map(identificador);
   return [colunas.map((c) => `${c} = ?`).join(", "), Object.values(dados)];
 }
-
-/** Escapa \, % e _ para uso num LIKE (o escape e a barra invertida). */
-export function escaparLike(texto) {
-  return String(texto).replace(/[\\%_]/g, (c) => `\\${c}`);
-}
-
-/**
- * A clausula que faz a barra invertida escapar no LIKE. No SQLite ela precisa
- * ser dita; no PostgreSQL a barra invertida ja e o escape padrao.
- */
-export function clausulaEscape(dialeto) {
-  return dialeto === "sqlite" ? " ESCAPE '\\'" : "";
-}

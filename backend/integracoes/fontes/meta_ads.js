@@ -7,8 +7,18 @@
 import { pedirJson } from "../http.js";
 import { inteiro, numero } from "../valores.js";
 
-const API = "https://graph.facebook.com/v21.0";
-const ACOES_DE_LEAD = new Set(["lead", "onsite_conversion.lead_grouped"]);
+// A Meta aposenta cada versao da Marketing API cerca de um ano depois de lancar
+// a seguinte (a v21.0 venceu em 09/09/2025). Se a coleta passar a falhar com
+// HTTP 400 falando de versao, e aqui que se troca.
+const API = "https://graph.facebook.com/v25.0";
+
+// Os tipos de acao de lead, do mais completo ao mais estreito. "lead" e a coluna
+// Leads do Gerenciador de Anuncios (todos os leads); os outros sao pedacos dele
+// e so contam quando ele nao vem. Somar os tres contaria o mesmo lead duas vezes.
+const ACOES_DE_LEAD = ["lead", "onsite_conversion.lead_grouped", "offsite_conversion.fb_pixel_lead"];
+
+/** "act_123", "123" ou "123 " -> "123". */
+const contaDe = (id) => String(id).trim().replace(/^act_/, "");
 
 export const metaAds = {
   chave: "meta_ads",
@@ -20,20 +30,18 @@ export const metaAds = {
       fields: "spend,reach,actions",
       time_range: JSON.stringify({ since: inicio, until: fim }),
     });
-    const corpo = await pedirJson(`${API}/act_${env.META_ADS_ACCOUNT_ID}/insights?${parametros}`);
+    const corpo = await pedirJson(`${API}/act_${contaDe(env.META_ADS_ACCOUNT_ID)}/insights?${parametros}`);
 
     const linha = (corpo.data ?? [])[0];
     if (!linha) return null;
 
-    let leads = 0;
-    for (const acao of linha.actions ?? []) {
-      if (ACOES_DE_LEAD.has(acao.action_type)) leads += inteiro(acao.value, "actions");
-    }
+    const porTipo = new Map((linha.actions ?? []).map((a) => [a.action_type, a.value]));
+    const tipo = ACOES_DE_LEAD.find((t) => porTipo.has(t));
 
     return {
       investimento: numero(linha.spend, "spend"),
       alcance: inteiro(linha.reach, "reach"),
-      leads,
+      leads: tipo ? inteiro(porTipo.get(tipo), "actions") : 0,
     };
   },
 };

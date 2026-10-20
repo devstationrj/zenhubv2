@@ -54,8 +54,9 @@
     </div>
 
     {% if crm.origens_graficos | length %}
-      <h3 class="metricas-subtitulo">Por origem <small>mesma escala nos três, para comparar a altura</small></h3>
-      <div class="metricas-grade tres">
+      {% set n_origens = crm.origens_graficos | length %}
+      <h3 class="metricas-subtitulo">Por origem <small>{% if n_origens > 1 %}mesma escala {% if n_origens == 2 %}nos dois{% else %}nos três{% endif %}, para comparar a altura{% else %}a única origem informada no CRM{% endif %}</small></h3>
+      <div class="metricas-grade tres fixa">
         {% for o in crm.origens_graficos %}
           {{ montanha(o.grafico, "origem-" ~ loop.index, o.nome, "negociações por dia", o.total) }}
         {% endfor %}

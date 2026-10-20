@@ -185,20 +185,6 @@ export async function cartoesDeCanal(banco, agora = new Date()) {
   });
 }
 
-/** Todos os lancamentos e a serie do grafico de leads (filtrada por canal). */
-export async function metricasEGrafico(banco, canal) {
-  const metricas = (
-    await banco.consultar("SELECT * FROM core_metrica ORDER BY periodo DESC, canal")
-  ).map((m) => ({ ...m, canal_rotulo: rotuloDe(CANAIS, m.canal) }));
-
-  const serie = metricas
-    .filter((m) => !canal || m.canal === canal)
-    .sort((a, b) => (a.periodo < b.periodo ? -1 : a.periodo > b.periodo ? 1 : a.canal < b.canal ? -1 : 1));
-  const maximo = Math.max(1, ...serie.map((m) => m.leads));
-
-  return { metricas, serie: serie.map((m) => ({ m, altura: Math.round((m.leads / maximo) * 100) })) };
-}
-
 /**
  * Os ultimos `meses` meses (o atual incluido), somando todos os canais: leads,
  * investimento e custo por lead de cada mes. Mes sem numero entra com zero —
@@ -325,8 +311,4 @@ export async function coletadoNoMes(banco, periodo) {
     [periodo],
   );
   return Object.fromEntries(linhas.map((l) => [l.origem, l.n]));
-}
-
-export async function totalDeManuais(banco) {
-  return (await banco.um("SELECT COUNT(*) AS n FROM core_metrica WHERE origem = 'manual'")).n;
 }

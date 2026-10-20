@@ -9,10 +9,10 @@
 
 {% block conteudo %}
 
-<div class="sectionhead">
-  <p>quem faz parte da equipe, quem entra no painel e com que permissão</p>
+<div class="sectionhead centro">
+  <p>Quem faz parte da equipe, quem entra no painel e com que permissão.</p>
   <div class="spacer"></div>
-  {{ acao("adicionar", "Pessoa", url("criar_pessoa"), { classe: "tiny primary", dica: "Cadastrar uma pessoa" }) }}
+  {{ acao("adicionar", "Pessoa", url("criar_pessoa"), { classe: "primary", dica: "Cadastrar uma pessoa" }) }}
 </div>
 
 <section class="panel">
@@ -67,7 +67,7 @@
                     <form method="post" action="{{ url('alternar_acesso', l.pessoa.id) }}" class="acao-inline">
                       <input type="hidden" name="_csrf" value="{{ csrf }}">
                       <button class="btn tiny ghost" type="submit">
-                        {% if l.bloqueada %}liberar{% else %}bloquear{% endif %}
+                        {% if l.bloqueada %}Liberar{% else %}Bloquear{% endif %}
                       </button>
                     </form>
                   {% endif %}

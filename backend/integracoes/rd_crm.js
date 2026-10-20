@@ -10,15 +10,17 @@
 // memoria, nem para a tela. Dado de lead e pessoal (LGPD), e o painel de
 // marketing so precisa do tamanho do funil, nao de quem esta nele.
 //
-// Mesmas regras da coleta dos Canais (integracoes/servico.js):
-//   - so busca quando alguem esta olhando (a tela pede; ninguem olhando, nada sai);
-//   - o numero vale 5 minutos;
-//   - nunca duas buscas com menos de 30 segundos entre elas, nem depois de falha;
-//   - a tela nunca espera a RD: mostra o ultimo resumo e, quando o novo chega,
-//     o servidor avisa pelo tempo real e o bloco se atualiza sozinho.
+// Fica so na memoria, com as regras de busca de retrato.js (so com alguem
+// olhando, 5 minutos, piso de 30 segundos).
+//
+// A origem: a lista de negociacoes da API v1 nao traz a origem (nem o
+// deal_source, nem o deal_source_id; conferido em 09/10/2026). Ela so e lida se
+// vier; sem ela, tudo conta como "Sem origem" e a tela nao desenha os graficos
+// por origem, que seriam a mesma montanha das entradas por dia.
 
-import { primeiroDoMes, somarDias } from "../dominio/tempo.js";
+import { primeiroDoMes } from "../dominio/tempo.js";
 import { pedirJson } from "./http.js";
+import { comBarra, criarRetrato, diasEntre, temTodas } from "./retrato.js";
 
 export const VARIAVEIS = ["RD_CRM_TOKEN"];
 const API = "https://crm.rdstation.com/api/v1";
@@ -26,21 +28,14 @@ const POR_PAGINA = 200;
 // Teto de paginas por busca (6.000 negociacoes num mes). Passou disso, o resumo
 // avisa que esta incompleto em vez de ficar martelando a API.
 const MAX_PAGINAS = 30;
-export const VALIDADE_MINUTOS = 5;
-export const PISO_SEGUNDOS = 30;
+const SEM_ORIGEM = "Sem origem";
 
-export const estaLigado = (env) => Boolean(env.RD_CRM_TOKEN);
+export const estaLigado = temTodas(VARIAVEIS);
 
 const url = (env, caminho, params = {}) =>
   `${API}/${caminho}?${new URLSearchParams({ token: env.RD_CRM_TOKEN, ...params })}`;
 
-/** Poe em cada linha a largura da barra (% do maior), para a tela nao fazer conta. */
-function comBarra(linhas) {
-  const maior = Math.max(1, ...linhas.map((l) => l.n));
-  return linhas.map((l) => ({ ...l, pct: Math.round((l.n / maior) * 100) }));
-}
-
-/** Ordena do maior para o menor, e "Sem origem" sempre por ultimo. */
+/** Ordena do maior para o menor, e `ultimo` (o "Sem origem") sempre no fim. */
 function ranking(mapa, ultimo = null) {
   return comBarra([...mapa.entries()]
     .map(([nome, n]) => ({ nome, n }))
@@ -55,13 +50,6 @@ async function paginar(env, filtros, cada) {
     if (!r.has_more || !(r.deals ?? []).length) return false;
   }
   return true;
-}
-
-/** Os dias de `inicio` a `fim`, inclusive. */
-function diasEntre(inicio, fim) {
-  const dias = [];
-  for (let d = inicio; d <= fim; d = somarDias(d, 1)) dias.push(d);
-  return dias;
 }
 
 // Quem aparece na tabela de atendentes. Duas listas opcionais no .env, com o nome
@@ -114,7 +102,7 @@ export async function resumoDoFunil(env, { inicio, fim }) {
     if (d.win === true) ganhas += 1;
     else if (d.win === false) perdidas += 1;
 
-    const origem = d.deal_source?.name?.trim() || "Sem origem";
+    const origem = d.deal_source?.name?.trim() || SEM_ORIGEM;
     porOrigem.set(origem, (porOrigem.get(origem) ?? 0) + 1);
 
     const dia = String(d.created_at ?? "").slice(0, 10);
@@ -155,7 +143,7 @@ export async function resumoDoFunil(env, { inicio, fim }) {
     if (!presentes.has(chaveDoNome(nome))) atendente({ user: { name: nome } });
   }
 
-  const origens = ranking(porOrigem, "Sem origem");
+  const origens = ranking(porOrigem, SEM_ORIGEM);
   let acumulado = 0;
   return {
     inicio,
@@ -173,7 +161,8 @@ export async function resumoDoFunil(env, { inicio, fim }) {
       acumulado += porDia.get(dia);
       return { dia, n: porDia.get(dia), acumulado };
     }),
-    origensPorDia: origens.slice(0, ORIGENS_COM_GRAFICO).map((o) => ({
+    // So as origens de verdade: "Sem origem" sozinho repetiria as entradas por dia.
+    origensPorDia: origens.filter((o) => o.nome !== SEM_ORIGEM).slice(0, ORIGENS_COM_GRAFICO).map((o) => ({
       nome: o.nome,
       total: o.n,
       dias: dias.map((dia) => ({ dia, n: origemPorDia.get(o.nome)?.get(dia) ?? 0 })),
@@ -188,55 +177,11 @@ export async function resumoDoFunil(env, { inicio, fim }) {
   };
 }
 
-/**
- * O servico que a tela usa. `atual()` devolve na hora o que tem (ou null) e, se
- * o resumo estiver velho, dispara a busca por tras; quando ela termina,
- * `publicar("canais")` faz a tela se atualizar.
- */
-export function criarFunilDoCrm({ env = process.env, hoje, publicar = () => {}, registrar = console, agora = () => Date.now() }) {
-  let resumo = null;      // o ultimo que deu certo
-  let buscadoEm = null;   // quando o `resumo` chegou (ms)
-  let tentouEm = null;    // quando foi a ultima tentativa, certa ou errada (ms)
-  let erro = null;        // a falha da ultima tentativa, se falhou
-  let emAndamento = null;
-
-  async function buscar() {
-    tentouEm = agora();
-    const dia = hoje();
-    try {
-      resumo = await resumoDoFunil(env, { inicio: primeiroDoMes(dia), fim: dia });
-      buscadoEm = agora();
-      erro = null;
-    } catch (e) {
-      erro = e.message;
-      registrar.error(`[rd_crm] busca falhou: ${e.message}`);
-    } finally {
-      emAndamento = null;
-    }
-    publicar("canais");
-  }
-
-  function precisaBuscar() {
-    if (!estaLigado(env) || emAndamento) return false;
-    if (tentouEm !== null && agora() - tentouEm < PISO_SEGUNDOS * 1000) return false;
-    // Virou o mes: o resumo guardado e do mes passado.
-    if (resumo && resumo.inicio !== primeiroDoMes(hoje())) return true;
-    return buscadoEm === null || agora() - buscadoEm >= VALIDADE_MINUTOS * 60_000;
-  }
-
-  return {
-    /** { ligado, resumo, minutos, erro, buscando } — nunca espera a API. */
-    atual() {
-      if (precisaBuscar()) emAndamento = buscar();
-      return {
-        ligado: estaLigado(env),
-        resumo,
-        minutos: buscadoEm === null ? null : Math.floor((agora() - buscadoEm) / 60_000),
-        erro,
-        buscando: Boolean(emAndamento),
-      };
-    },
-    /** Para os testes (e para quem quiser esperar a busca em andamento). */
-    esperar: () => emAndamento ?? Promise.resolve(),
-  };
+/** O funil do mes, so na memoria (regras em retrato.js). */
+export function criarFunilDoCrm({ env = process.env, hoje, publicar, registrar, agora }) {
+  return criarRetrato({
+    nome: "rd_crm", env, hoje, publicar, registrar, agora,
+    ligado: estaLigado,
+    buscar: (dia) => resumoDoFunil(env, { inicio: primeiroDoMes(dia), fim: dia }),
+  });
 }

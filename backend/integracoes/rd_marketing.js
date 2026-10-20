@@ -19,22 +19,19 @@
 // de campanha e de fluxo, so do periodo que comeca ate 45 dias atras. O funil
 // (visitantes, leads, oportunidades) responde 401 FORBIDDEN; a secao segue sem ele.
 //
-// Mesmas regras do funil do CRM (rd_crm.js): so busca enquanto alguem olha as
-// Metricas, o numero vale 5 minutos, nunca duas buscas a menos de 30 segundos, e
-// a tela nunca espera a API — quando o novo resumo chega, o servidor avisa pelo
-// assunto "canais" e o bloco se troca sozinho.
+// Fica so na memoria, com as regras de busca de retrato.js (so com alguem
+// olhando, 5 minutos, piso de 30 segundos).
 
-import { primeiroDoMes, somarDias } from "../dominio/tempo.js";
+import { primeiroDoMes } from "../dominio/tempo.js";
 import { pedirJson } from "./http.js";
+import { contagem, criarRetrato, diasEntre, temTodas } from "./retrato.js";
 
 export const VARIAVEIS = ["RD_CLIENT_ID", "RD_CLIENT_SECRET", "RD_REFRESH_TOKEN"];
 const API = "https://api.rd.services";
-export const VALIDADE_MINUTOS = 5;
-export const PISO_SEGUNDOS = 30;
 // Quantos ativos e campanhas a tela mostra (os de mais conversao/envio primeiro).
 const NA_LISTA = 8;
 
-export const estaLigado = (env) => VARIAVEIS.every((v) => Boolean(env[v]?.trim()));
+export const estaLigado = temTodas(VARIAVEIS);
 
 /** Troca o refresh token por um access token: { token, expiraEm } (ms). */
 export async function pedirAcesso(env, agora = Date.now()) {
@@ -57,7 +54,6 @@ const pedir = (token, caminho, params) =>
     cabecalhos: { Authorization: `Bearer ${token}`, Accept: "application/json" },
   });
 
-const contagem = (n) => Math.max(0, Math.round(Number(n) || 0));
 const taxa = (parte, todo) => (todo > 0 ? Math.round((parte / todo) * 1000) / 10 : null);
 const texto = (valor, padrao) => String(valor ?? "").trim().slice(0, 120) || padrao;
 
@@ -111,8 +107,7 @@ async function lerFunil(token, inicio, hoje) {
   for (const p of mes.funnel ?? []) for (const [c, n] of Object.entries(lerPonto(p))) total[c] += n;
 
   const lidos = new Map((porDia?.funnel ?? []).map((p) => [String(p.reference_day ?? "").slice(0, 10), lerPonto(p)]));
-  const dias = [];
-  for (let d = inicio; d <= hoje; d = somarDias(d, 1)) dias.push({ dia: d, ...(lidos.get(d) ?? zerado()) });
+  const dias = diasEntre(inicio, hoje).map((d) => ({ dia: d, ...(lidos.get(d) ?? zerado()) }));
 
   const chaves = Object.keys(CAMPOS_DO_FUNIL);
   const ultimo = dias.at(-1);
@@ -198,56 +193,20 @@ export async function resumoDoMarketing(token, { hoje }) {
   };
 }
 
-/**
- * O servico que a tela usa. `atual()` devolve na hora o que tem (ou null) e, se
- * o resumo estiver velho, dispara a busca por tras; quando ela termina,
- * `publicar("canais")` faz a tela se atualizar.
- */
-export function criarPainelDoMarketing({ env = process.env, hoje, publicar = () => {}, registrar = console, agora = () => Date.now() }) {
-  let resumo = null;
-  let buscadoEm = null;
-  let tentouEm = null;
-  let erro = null;
-  let emAndamento = null;
+/** O mes do marketing, so na memoria (regras em retrato.js). */
+export function criarPainelDoMarketing({ env = process.env, hoje, publicar, registrar, agora = () => Date.now() }) {
   let acesso = null;   // { token, expiraEm } — so na memoria
 
-  async function buscar() {
-    tentouEm = agora();
-    try {
+  return criarRetrato({
+    nome: "rd_marketing", env, hoje, publicar, registrar, agora,
+    ligado: estaLigado,
+    async buscar(dia) {
       if (!acesso || agora() >= acesso.expiraEm) acesso = await pedirAcesso(env, agora());
-      resumo = await resumoDoMarketing(acesso.token, { hoje: hoje() });
-      buscadoEm = agora();
-      erro = null;
-    } catch (e) {
-      erro = e.message;
-      // Acesso recusado (revogado, expirado antes da hora): a proxima busca pede outro.
-      if (/HTTP 401/.test(e.message)) acesso = null;
-      registrar.error(`[rd_marketing] busca falhou: ${e.message}`);
-    } finally {
-      emAndamento = null;
-    }
-    publicar("canais");
-  }
-
-  function precisaBuscar() {
-    if (!estaLigado(env) || emAndamento) return false;
-    if (tentouEm !== null && agora() - tentouEm < PISO_SEGUNDOS * 1000) return false;
-    if (resumo && resumo.inicio !== primeiroDoMes(hoje())) return true;
-    return buscadoEm === null || agora() - buscadoEm >= VALIDADE_MINUTOS * 60_000;
-  }
-
-  return {
-    /** { ligado, resumo, minutos, erro, buscando } — nunca espera a API. */
-    atual() {
-      if (precisaBuscar()) emAndamento = buscar();
-      return {
-        ligado: estaLigado(env),
-        resumo,
-        minutos: buscadoEm === null ? null : Math.floor((agora() - buscadoEm) / 60_000),
-        erro,
-        buscando: Boolean(emAndamento),
-      };
+      return resumoDoMarketing(acesso.token, { hoje: dia });
     },
-    esperar: () => emAndamento ?? Promise.resolve(),
-  };
+    // Acesso recusado (revogado, expirado antes da hora): a proxima busca pede outro.
+    falhou: (e) => {
+      if (/HTTP 401/.test(e.message)) acesso = null;
+    },
+  });
 }

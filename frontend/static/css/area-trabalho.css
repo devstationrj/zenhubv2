@@ -40,7 +40,8 @@ body.area-trabalho{
 .area-trabalho .pill.accent{background:var(--accent-soft);color:var(--accent)}
 .area-trabalho .pill.live{background:var(--live-soft);color:var(--live)}
 .area-trabalho .week{gap:12px;background:none;border:0;border-radius:0;overflow-x:auto;grid-template-columns:repeat(7,minmax(174px,1fr));padding:22px 20px 26px}
-.area-trabalho .day{background:#eaf0f6;border:1px solid #e4eaf3;border-radius:16px;min-height:350px}
+/* min-width:0: sem ele a coluna nunca encolhe abaixo do conteúdo e a semana transborda uns pixels. */
+.area-trabalho .day{background:#eaf0f6;border:1px solid #e4eaf3;border-radius:16px;min-height:350px;min-width:0}
 .area-trabalho .day.today{background:#e8efff;border-color:#bbcafa}
 .area-trabalho .day>header{padding:16px 13px 14px;align-items:center;flex-wrap:wrap}
 .area-trabalho .day>header .d{font-size:22px;font-weight:700}.area-trabalho .day.today>header .d{color:var(--accent)}
@@ -52,16 +53,13 @@ body.area-trabalho{
 .area-trabalho .slot .t{font-size:13px;font-weight:600;line-height:1.6}
 .area-trabalho .slot .c{font-size:11px}.area-trabalho .day .add{background:#ffffffb3;border:1px dashed #c2cede;text-align:center;padding:10px;color:var(--muted);margin-top:4px}
 .area-trabalho .day .add:hover{background:#fff;color:var(--accent)}
-.slot-responsavel{font-size:11px;color:var(--ink-2);padding-top:9px;border-top:1px solid var(--line-soft)}
-.slot-nota{font-size:11px;color:var(--muted);line-height:1.7}
-.editar-indicacao{font-size:10px;color:var(--accent);font-weight:600}
 .dia-vazio{font-size:11px;padding:18px 5px;color:var(--faint);text-align:center}
 .area-trabalho .board{gap:16px;grid-template-columns:repeat(5,minmax(245px,1fr));padding:22px 20px 26px}
 .area-trabalho .col{background:#eaf0f6;border-color:var(--line);border-radius:16px}
 .area-trabalho .col>header{padding:18px 16px}.area-trabalho .col>header h3{font-weight:600;color:var(--ink-2)}
 .area-trabalho .col .stack{gap:12px;padding:0 12px 12px}
 .area-trabalho .card{padding:18px;gap:14px;cursor:default}.area-trabalho .card:hover{background:#fff;border-color:#b7c8f5}
-.area-trabalho :is(.card,.slot,.proj,.chcard,.registro-card,.resumo-card,.detalhe-texto,.mov-texto){overflow-wrap:anywhere}
+.area-trabalho :is(.card,.slot,.proj,.chcard,.registro-card,.resumo-card,.detalhe-texto){overflow-wrap:anywhere}
 .area-trabalho .card .t{font-size:14px;font-weight:600;line-height:1.6}.area-trabalho .card:before{width:26px;height:3px}
 .area-trabalho .card.p-baixa:before{background:#8fa5c3}
 .cartao-descricao{font-size:12px;color:var(--muted);line-height:1.75;margin:0}
@@ -75,21 +73,16 @@ body.area-trabalho{
 .registro-cabecalho{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .cartao-clicavel{cursor:pointer!important;transition:box-shadow .18s,border-color .18s}
 .cartao-clicavel:hover{border-color:#b7c8f5;box-shadow:0 8px 24px #365fe50b}
-.area-trabalho .projects,.area-trabalho .channels,.area-trabalho .integrs{gap:18px}
+.area-trabalho .projects,.area-trabalho .channels{gap:18px}
 .area-trabalho .proj,.area-trabalho .chcard,.area-trabalho .integ{padding:24px;gap:18px}
 .area-trabalho .proj h3,.area-trabalho .chcard h3{font-size:17px;font-weight:600}
 .area-trabalho .bar{height:5px;background:#e8edf6}.area-trabalho .bar>i{background:var(--accent)}
-.area-trabalho .chart .cbar,.area-trabalho .spark .area{fill:var(--accent)}
-.area-trabalho .spark .line{stroke:var(--accent)}
-.area-trabalho .chart text{fill:var(--muted)}.area-trabalho .chart .grid-l{stroke:var(--line)}
 .area-trabalho th{background:var(--surface-2);color:var(--muted)}.area-trabalho tbody tr:hover{background:var(--surface-2)}
 .area-trabalho .form-pagina{max-width:1000px}.area-trabalho .form-campos{gap:24px}
 .area-trabalho .form-acoes{padding:18px 0}.area-trabalho .form-acoes .primary{padding:12px 22px}
 .resumo-card{padding:17px;margin-bottom:12px}.resumo-card:last-child{margin-bottom:0}
 .area-trabalho .empty{background:#ffffffa6;line-height:1.7}
 .area-trabalho .conexoes{grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr))}
-.area-trabalho .detalhe-sem-imagem{background:#fff}
-.area-trabalho .movimento{background:#fff}
 
 /* Cards de informação (kpi, canais, projetos, integrações, conexões,
    registro-card, resumo-card): texto em negrito para leitura mais rápida
@@ -138,7 +131,6 @@ body.area-trabalho{
  text-shadow:0 0 8px rgba(255,255,255,.85),0 0 20px rgba(255,255,255,.45),0 0 34px rgba(143,195,255,.35)}
 .area-trabalho .aba[aria-current="page"]::after{background:#fff;
  box-shadow:0 0 6px rgba(255,255,255,.95),0 0 16px rgba(255,255,255,.6),0 0 28px rgba(143,195,255,.45)}
-.area-trabalho .aba-divisa{background:rgba(255,255,255,.14)}
 /* Grupos do menu: cada um é uma caixinha discreta, com o nome em cima em
    branco aceso. É o separador: dá para ver de relance onde
    Operação termina e Audiência começa. */
@@ -175,7 +167,7 @@ body.area-trabalho{
 .area-trabalho .empty{background:transparent}
 .area-trabalho input,.area-trabalho select,.area-trabalho textarea{background-color:var(--surface-2);color:var(--ink)}
 /* (Os cartões dos quadros — .card e .slot — ficam de fora: são grafite, como no Trello.) */
-.area-trabalho :is(.kpi,.proj,.chcard,.integ,.conexao,.registro-card,.resumo-card,.form-pagina .panel,.detalhe .panel,.detalhe-sem-imagem){
+.area-trabalho :is(.kpi,.proj,.chcard,.integ,.conexao,.registro-card,.resumo-card,.form-pagina .panel,.detalhe .panel){
  --surface:#fff;--surface-2:#f7f9fc;--surface-3:#eef2f8;
  --line:#dfe5ee;--line-soft:#e8edf4;--line-strong:#bbc9df;
  --ink:#1d2940;--ink-2:#40516b;--muted:#60718a;--faint:#6f7e93;
@@ -185,7 +177,6 @@ body.area-trabalho{
  --live:#b84628;--live-soft:#fff0e8;
  color-scheme:light;background:#fff;color:var(--ink);border-color:var(--line);
 }
-.area-trabalho .detalhe-sem-imagem{color:#40516b}
 .area-trabalho .form-acoes .btn.ghost{color:#a8c3ff}
 .area-trabalho .bar{background:var(--line)}
 
@@ -575,6 +566,8 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important;user-s
 .metricas-grade{display:grid;gap:14px}
 .metricas-grade.dois{grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr))}
 .metricas-grade.tres{grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))}
+/* "fixa": um ou dois graficos ficam do tamanho de um terço, e não esticados na largura toda. */
+@media(min-width:1000px){.metricas-grade.tres.fixa{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 .montanha{margin:0;padding:14px 16px 10px;display:flex;flex-direction:column;gap:6px;min-width:0}
 .montanha-cabeca{display:flex;align-items:flex-start;gap:10px}

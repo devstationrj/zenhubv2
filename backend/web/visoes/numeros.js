@@ -15,7 +15,21 @@ import { hojeDaEmpresa } from "./comum.js";
 
 const reais = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 const inteiro = new Intl.NumberFormat("pt-BR");
+const porcento = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 });
+const decimal = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 export const formatarInteiro = (n) => inteiro.format(n);
+const formatarReais = (n) => reais.format(n);
+
+// Os pontos de uma montanha (web/graficos.js). Toda serie por dia tem `dia` e
+// toda serie por mes tem `periodo`, ambos AAAA-MM-DD.
+const pontosPorDia = (lista, campo, fuso) => lista.map((d) => ({
+  rotulo: formatarData(d.dia, "D, d/m", fuso), curto: formatarData(d.dia, "d/m", fuso), valor: d[campo],
+}));
+const pontosPorMes = (lista, campo, fuso) => lista.map((m) => ({
+  rotulo: formatarData(m.periodo, "F/Y", fuso), curto: formatarData(m.periodo, "M/y", fuso), valor: m[campo],
+}));
+/** Montanha de contagem (leads, negociacoes, visitas...), por dia. */
+const contagemPorDia = (lista, campo, fuso) => montanha(pontosPorDia(lista, campo, fuso), { formatar: formatarInteiro });
 
 /**
  * @returns {Promise<{funil: object, crm: object|null, canais: object, plataformas: object[]}>}
@@ -23,40 +37,35 @@ export const formatarInteiro = (n) => inteiro.format(n);
 export async function montarNumeros({ banco, config, env, funil }) {
   const f = funil?.atual() ?? { ligado: false };
   const r = f.resumo;
-  const porDia = (lista, campo) => lista.map((d) => ({
-    rotulo: formatarData(d.dia, "D, d/m", config.fuso), curto: formatarData(d.dia, "d/m", config.fuso), valor: d[campo],
-  }));
 
   let crm = null;
   if (r) {
-    const origens = r.origensPorDia.map((o) => ({ nome: o.nome, total: o.total, pontos: porDia(o.dias, "n") }));
+    const origens = r.origensPorDia.map((o) => ({ nome: o.nome, total: o.total, pontos: pontosPorDia(o.dias, "n", config.fuso) }));
     const escala = maiorDe(...origens.map((o) => o.pontos));
     const maiorAtendimento = Math.max(1, ...r.atendentes.map((a) => a.atendidas));
     crm = {
       ...r,
-      entradas: montanha(porDia(r.dias, "n"), { formatar: formatarInteiro }),
-      acumulado: montanha(porDia(r.dias, "acumulado"), { formatar: formatarInteiro }),
+      entradas: contagemPorDia(r.dias, "n", config.fuso),
+      acumulado: contagemPorDia(r.dias, "acumulado", config.fuso),
       // Mesma escala nas origens: a montanha maior e mesmo a origem que trouxe mais.
       origens_graficos: origens.map((o) => ({ ...o, grafico: montanha(o.pontos, { maximo: escala, formatar: formatarInteiro }) })),
       atendentes: r.atendentes.map((a) => ({
-        ...a, valor_texto: reais.format(a.valor), pct: Math.round((a.atendidas / maiorAtendimento) * 100),
+        ...a, valor_texto: formatarReais(a.valor), pct: Math.round((a.atendidas / maiorAtendimento) * 100),
       })),
-      lider: r.atendentes.find((a) => a.vendas > 0) ?? null,
-      vendas_valor: reais.format(r.vendas.valor),
+      vendas_valor: formatarReais(r.vendas.valor),
     };
-    if (crm.lider) crm.lider = { ...crm.lider, valor_texto: reais.format(crm.lider.valor) };
+    // Quem mais vendeu: a lista ja vem ordenada por vendas.
+    crm.lider = crm.atendentes.find((a) => a.vendas > 0) ?? null;
   }
 
   const hoje = hojeDaEmpresa(config);
-  const serie = (meses, campo) => meses.map((m) => ({
-    rotulo: formatarData(m.periodo, "F/Y", config.fuso), curto: formatarData(m.periodo, "M/y", config.fuso), valor: m[campo],
-  }));
+  const porMes = (meses, campo, formatar) => montanha(pontosPorMes(meses, campo, config.fuso), { formatar });
   const graficosDe = (meses) => ({
     tem: meses.some((m) => m.leads || m.investimento || m.alcance),
-    leads: montanha(serie(meses, "leads"), { formatar: formatarInteiro }),
-    investimento: montanha(serie(meses, "investimento"), { formatar: (n) => reais.format(n) }),
-    custo: montanha(serie(meses, "custo_por_lead"), { formatar: (n) => reais.format(n) }),
-    alcance: montanha(serie(meses, "alcance"), { formatar: formatarInteiro }),
+    leads: porMes(meses, "leads", formatarInteiro),
+    investimento: porMes(meses, "investimento", formatarReais),
+    custo: porMes(meses, "custo_por_lead", formatarReais),
+    alcance: porMes(meses, "alcance", formatarInteiro),
   });
   const canais = graficosDe(await consultas.metricasPorMes(banco, hoje));
 
@@ -76,8 +85,6 @@ export async function montarNumeros({ banco, config, env, funil }) {
   return { funil: f, crm, canais, plataformas };
 }
 
-const porcento = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 });
-
 /**
  * A aba YouTube das Metricas, pronta para desenhar. `estado` vem de
  * youtube.atual() (integracoes/youtube_canal.js) — so a tela de Metricas o
@@ -86,9 +93,6 @@ const porcento = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFract
 export function montarYoutube(estado, config) {
   const r = estado?.resumo;
   if (!r) return { ...estado, painel: null };
-  const serie = (campo) => r.meses.map((m) => ({
-    rotulo: formatarData(m.periodo, "F/Y", config.fuso), curto: formatarData(m.periodo, "M/y", config.fuso), valor: m[campo],
-  }));
   const maisVisto = Math.max(1, ...r.destaques.map((v) => v.visualizacoes));
   return {
     ...estado,
@@ -100,8 +104,8 @@ export function montarYoutube(estado, config) {
       curtidas_texto: formatarInteiro(r.curtidas),
       comentarios_texto: formatarInteiro(r.comentarios),
       engajamento: r.visualizacoes_lidas ? porcento.format(r.interacoes / r.visualizacoes_lidas) : "—",
-      grafico_visualizacoes: montanha(serie("visualizacoes"), { formatar: formatarInteiro }),
-      grafico_interacoes: montanha(serie("interacoes"), { formatar: formatarInteiro }),
+      grafico_visualizacoes: montanha(pontosPorMes(r.meses, "visualizacoes", config.fuso), { formatar: formatarInteiro }),
+      grafico_interacoes: montanha(pontosPorMes(r.meses, "interacoes", config.fuso), { formatar: formatarInteiro }),
       no_periodo: {
         visualizacoes: formatarInteiro(r.meses.reduce((t, m) => t + m.visualizacoes, 0)),
         interacoes: formatarInteiro(r.meses.reduce((t, m) => t + m.interacoes, 0)),
@@ -117,8 +121,6 @@ export function montarYoutube(estado, config) {
     },
   };
 }
-
-const decimal = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 /** Minutos -> "menos de 1 min", "12 min" ou "1h05". Sem numero, "—". */
 export function formatarDuracao(minutos) {
@@ -137,9 +139,6 @@ export function formatarDuracao(minutos) {
 export function montarConversas(estado, config) {
   const r = estado?.resumo;
   if (!r) return { ...estado, painel: null };
-  const porDia = (campo) => (r.contatos?.dias ?? []).map((d) => ({
-    rotulo: formatarData(d.dia, "D, d/m", config.fuso), curto: formatarData(d.dia, "d/m", config.fuso), valor: d[campo],
-  }));
   const comTempos = (linha) => ({
     ...linha,
     atendimentos_texto: formatarInteiro(linha.atendimentos),
@@ -158,8 +157,8 @@ export function montarConversas(estado, config) {
       contatos: r.contatos && {
         ...r.contatos,
         total_texto: formatarInteiro(r.contatos.total),
-        entradas: montanha(porDia("n"), { formatar: formatarInteiro }),
-        acumulado: montanha(porDia("acumulado"), { formatar: formatarInteiro }),
+        entradas: contagemPorDia(r.contatos.dias, "n", config.fuso),
+        acumulado: contagemPorDia(r.contatos.dias, "acumulado", config.fuso),
       },
       setores: r.setores.map(comTempos),
       atendentes: r.atendentes.map(comTempos),
@@ -184,9 +183,7 @@ export function montarMarketing(estado, config) {
     cliques_texto: pct(e.cliques),
   });
   // O funil por dia (so no plano Pro/Advanced do RD), como a "Analise de Canais".
-  const porDia = (campo) => r.funil.dias.map((d) => ({
-    rotulo: formatarData(d.dia, "D, d/m", config.fuso), curto: formatarData(d.dia, "d/m", config.fuso), valor: d[campo],
-  }));
+  const porDia = (campo) => contagemPorDia(r.funil.dias, campo, config.fuso);
   return {
     ...estado,
     painel: {
@@ -199,10 +196,10 @@ export function montarMarketing(estado, config) {
         oportunidades_texto: formatarInteiro(r.funil.oportunidades),
         vendas_texto: formatarInteiro(r.funil.vendas),
         taxa_texto: pct(r.funil.taxa),
-        grafico_visitas: montanha(porDia("visitantes"), { formatar: formatarInteiro }),
-        grafico_conversoes: montanha(porDia("conversoes"), { formatar: formatarInteiro }),
-        grafico_oportunidades: montanha(porDia("oportunidades"), { formatar: formatarInteiro }),
-        grafico_vendas: montanha(porDia("vendas"), { formatar: formatarInteiro }),
+        grafico_visitas: porDia("visitantes"),
+        grafico_conversoes: porDia("conversoes"),
+        grafico_oportunidades: porDia("oportunidades"),
+        grafico_vendas: porDia("vendas"),
       },
       conversoes_texto: formatarInteiro(r.conversoes_no_mes),
       visitas_texto: formatarInteiro(r.visitas_no_mes),

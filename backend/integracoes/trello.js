@@ -14,20 +14,6 @@ const API = "https://api.trello.com/1";
 
 export const VARIAVEIS = ["TRELLO_KEY", "TRELLO_TOKEN", "TRELLO_BOARD_ID"];
 
-// Nome da lista no Trello -> etapa na central. Ajuste conforme o seu quadro.
-//
-// Atencao: cada card traz `idList` (o ID da lista), nao o nome. Para usar este
-// mapa e preciso buscar tambem as listas do quadro (/boards/{id}/lists) e
-// trocar o ID pelo nome antes.
-export const MAPA_LISTAS = {
-  backlog: "backlog",
-  fazendo: "producao",
-  producao: "producao",
-  aprovacao: "aprovacao",
-  agendado: "agendado",
-  publicado: "publicado",
-};
-
 /** Os cards do quadro; lista vazia se o Trello nao estiver configurado. */
 export async function listarCards(env = process.env) {
   if (!VARIAVEIS.every((nome) => Boolean(env[nome]))) return [];

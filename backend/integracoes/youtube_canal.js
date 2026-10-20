@@ -10,16 +10,15 @@
 // e nao das visualizacoes que o canal teve em cada mes — isso so o YouTube
 // Analytics da, e ele pede login (OAuth) de quem e dono do canal.
 //
-// Mesmas regras do funil do CRM (rd_crm.js): so busca enquanto alguem olha as
-// Metricas, o retrato vale 5 minutos, nunca duas buscas a menos de 30 segundos,
-// e a tela nunca espera a API — quando o novo retrato chega, o servidor avisa
-// pelo assunto "canais" e o bloco se troca sozinho. Fica so na memoria.
+// Fica so na memoria, com as regras de busca de retrato.js (so com alguem
+// olhando, 5 minutos, piso de 30 segundos).
 //
 // Custo de cota: 1 unidade por pagina de 50 videos (lista e estatisticas), ou
 // seja ~21 unidades num canal de 500 videos, contra 10.000 por dia.
 
 import { primeiroDoMes } from "../dominio/tempo.js";
 import { pedirJson } from "./http.js";
+import { criarRetrato, temTodas } from "./retrato.js";
 import { inteiro } from "./valores.js";
 
 const API = "https://www.googleapis.com/youtube/v3";
@@ -27,11 +26,9 @@ const API = "https://www.googleapis.com/youtube/v3";
 // com os totais do canal certos e o "mes a mes" so dos 500 mais novos.
 const MAX_PAGINAS = 10;
 export const VARIAVEIS = ["YOUTUBE_API_KEY", "YOUTUBE_CHANNEL_ID"];
-export const VALIDADE_MINUTOS = 5;
-export const PISO_SEGUNDOS = 30;
-export const MESES = 12;
+const MESES = 12;
 
-export const estaLigado = (env) => VARIAVEIS.every((v) => Boolean(env[v]?.trim()));
+export const estaLigado = temTodas(VARIAVEIS);
 
 /**
  * Como perguntar pelo canal: { id: "UC..." } ou { forHandle: "@nome" }.
@@ -140,51 +137,11 @@ export async function resumoDoCanal(env, { hoje, meses = MESES }) {
   };
 }
 
-/**
- * O servico que a tela usa. `atual()` devolve na hora o que tem e, se o
- * retrato estiver velho, dispara a busca por tras; quando ela termina,
- * `publicar("canais")` faz a tela se atualizar.
- */
-export function criarPainelDoYoutube({ env = process.env, hoje, publicar = () => {}, registrar = console, agora = () => Date.now() }) {
-  let resumo = null;
-  let buscadoEm = null;
-  let tentouEm = null;
-  let erro = null;
-  let emAndamento = null;
-
-  async function buscar() {
-    tentouEm = agora();
-    try {
-      resumo = await resumoDoCanal(env, { hoje: hoje() });
-      buscadoEm = agora();
-      erro = null;
-    } catch (e) {
-      erro = e.message;
-      registrar.error(`[youtube] busca falhou: ${e.message}`);
-    } finally {
-      emAndamento = null;
-    }
-    publicar("canais");
-  }
-
-  function precisaBuscar() {
-    if (!estaLigado(env) || emAndamento) return false;
-    if (tentouEm !== null && agora() - tentouEm < PISO_SEGUNDOS * 1000) return false;
-    return buscadoEm === null || agora() - buscadoEm >= VALIDADE_MINUTOS * 60_000;
-  }
-
-  return {
-    /** { ligado, resumo, minutos, erro, buscando } — nunca espera a API. */
-    atual() {
-      if (precisaBuscar()) emAndamento = buscar();
-      return {
-        ligado: estaLigado(env),
-        resumo,
-        minutos: buscadoEm === null ? null : Math.floor((agora() - buscadoEm) / 60_000),
-        erro,
-        buscando: Boolean(emAndamento),
-      };
-    },
-    esperar: () => emAndamento ?? Promise.resolve(),
-  };
+/** O retrato do canal, so na memoria (regras em retrato.js). */
+export function criarPainelDoYoutube({ env = process.env, hoje, publicar, registrar, agora }) {
+  return criarRetrato({
+    nome: "youtube", env, hoje, publicar, registrar, agora,
+    ligado: estaLigado,
+    buscar: (dia) => resumoDoCanal(env, { hoje: dia }),
+  });
 }

@@ -5,7 +5,7 @@ import * as consultas from "../../dominio/consultas.js";
 import * as repositorio from "../../dominio/repositorio.js";
 import { primeiroDoMes } from "../../dominio/tempo.js";
 import { estado, INTEGRACOES, temColetaAutomatica } from "../../integracoes/registro.js";
-import { avisosDaColeta } from "../../integracoes/servico.js";
+import { avisosDaColeta, CANAL_DA_INTEGRACAO } from "../../integracoes/servico.js";
 import { CADASTROS, cadastroDe } from "../cadastros.js";
 import { ROTAS, url } from "../rotas.js";
 import { exigirEdicao, exigirLogin } from "../seguranca.js";
@@ -68,7 +68,7 @@ export function registrarPaginas(app, ctx) {
 
   app.get(ROTAS.metricas, exigirLogin, async (req, res) => {
     const { funil: f, crm, canais, plataformas: semCartao } = await montarNumeros({ banco, config, env, funil });
-    // O retrato do mes de cada canal (inclusive os lancados a mao, como o Kwai).
+    // O retrato do mes de cada canal que a coleta gravou.
     const cartoes = await consultas.cartoesDeCanal(banco);
     // So aqui (e nao na Visao geral): pedir o retrato e o que faz o servidor ir ao YouTube.
     const yt = montarYoutube(youtube?.atual() ?? { ligado: false }, config);
@@ -170,7 +170,7 @@ export function registrarPaginas(app, ctx) {
       dados: {
         aba: "equipe",
         titulo: "Equipe",
-        subtitulo: "quem aparece na lista de responsável pelas demandas",
+        subtitulo: "quem faz parte do time, quem está online e quem lidera",
         lideres: comEstado(lideres),
         ativas: comEstado(ativas),
         inativas,
@@ -189,7 +189,10 @@ export function registrarPaginas(app, ctx) {
     const colhido = await consultas.coletadoNoMes(banco, primeiroDoMes(hojeDaEmpresa(config)));
     const integracoes = INTEGRACOES.map((i) => {
       const [situacao, faltando] = estado(i, env);
-      return { ...i, situacao, faltando, colhido: colhido[i.chave] ?? 0 };
+      // So as plataformas de anuncio (e o YouTube) gravam o mes no banco; o RD e lido
+      // na hora, enquanto alguem olha as Metricas, e nao tem "lancamento" para contar.
+      const guarda = Object.hasOwn(CANAL_DA_INTEGRACAO, i.chave);
+      return { ...i, situacao, faltando, guarda, colhido: colhido[i.chave] ?? 0 };
     });
     const ligadas = integracoes.filter((i) => i.situacao === "configurada").length;
     return res.renderizar("paginas/conexoes.html", {
@@ -224,7 +227,7 @@ export function registrarPaginas(app, ctx) {
 
   const deCadastro = (fluxo) => (req, res, next) => {
     const cadastro = cadastroDe(req.params.tipo);
-    if (!cadastro) return naoEncontrado(res, `Nao existe cadastro chamado '${req.params.tipo}'.`);
+    if (!cadastro) return naoEncontrado(res, `Não existe cadastro chamado '${req.params.tipo}'.`);
     return fluxo(ctx, fichaDoCadastro(cadastro, req.params.tipo))(req, res, next);
   };
 

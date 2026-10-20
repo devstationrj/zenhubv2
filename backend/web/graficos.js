@@ -14,14 +14,24 @@ export const LARGURA = 640;
 export const ALTURA = 220;
 const MARGEM = { topo: 14, direita: 14, baixo: 26, esquerda: 44 };
 
-/** Um valor "redondo" para o topo do eixo: 7 -> 8, 43 -> 50, 1840 -> 2000. */
-function topoRedondo(maximo) {
-  if (maximo <= 0) return 4;
-  const ordem = 10 ** Math.floor(Math.log10(maximo));
-  for (const passo of [1, 2, 2.5, 4, 5, 10]) {
-    if (passo * ordem >= maximo) return passo * ordem;
+// Passos "redondos" entre duas linhas de grade (vezes uma potencia de 10).
+const PASSOS = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+
+/**
+ * O topo do eixo: quatro faixas iguais, cada uma de um passo inteiro e redondo.
+ * 7 -> 8 (de 2 em 2), 43 -> 60 (de 15 em 15), 1840 -> 2000 (de 500 em 500).
+ * Passo inteiro de proposito: os graficos contam coisas (leads, negociacoes,
+ * visualizacoes) e reais sem centavos — "2,5 leads" na grade nao existe.
+ */
+export function topoRedondo(maximo) {
+  if (!(maximo > 0)) return 4;
+  const bruto = maximo / 4;
+  const ordem = 10 ** Math.floor(Math.log10(bruto));
+  for (const p of PASSOS) {
+    const passo = p * ordem;
+    if (passo >= 1 && Number.isInteger(passo) && passo >= bruto) return 4 * passo;
   }
-  return 10 * ordem;
+  return 4 * Math.max(1, 10 * ordem);
 }
 
 const arred = (n) => Math.round(n * 10) / 10;

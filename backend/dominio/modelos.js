@@ -304,10 +304,3 @@ export const MODELOS = {
     aoExcluir: [],
   },
 };
-
-/** Nome do modelo -> onde procurar as opcoes de uma relacao. */
-export const TABELA_DA_RELACAO = {
-  responsavel: "core_responsavel",
-  projeto: "core_projeto",
-  usuario: "auth_user",
-};

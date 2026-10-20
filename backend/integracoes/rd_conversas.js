@@ -15,25 +15,22 @@
 // novos. Nome e telefone de cliente nunca sao pedidos. Os nomes que aparecem sao
 // os dos atendentes (gente da Zen); o e-mail deles vem na resposta e e jogado fora.
 //
-// Mesmas regras do funil do CRM (rd_crm.js): so busca enquanto alguem olha as
-// Metricas, o numero vale 5 minutos, nunca duas buscas a menos de 30 segundos, e
-// a tela nunca espera a API — quando o novo resumo chega, o servidor avisa pelo
-// assunto "canais" e o bloco se troca sozinho. Fica so na memoria. A equipe (quem
-// esta em qual setor) muda pouco: e lida de novo so de hora em hora.
+// Fica so na memoria, com as regras de busca de retrato.js (so com alguem
+// olhando, 5 minutos, piso de 30 segundos). A equipe (quem esta em qual setor)
+// muda pouco: e lida de novo so de hora em hora.
 
 import { primeiroDoMes, somarDias } from "../dominio/tempo.js";
 import { pedirJson } from "./http.js";
+import { comBarra, contagem, criarRetrato, diasEntre, temTodas } from "./retrato.js";
 
 export const VARIAVEIS = ["RD_CONVERSAS_TOKEN"];
 const API = "https://api.tallos.com.br";
 // Teto de atendentes lidos (uma chamada por atendente). Passou disso, o resumo
 // avisa que esta incompleto em vez de ficar martelando a API.
 const MAX_ATENDENTES = 80;
-export const VALIDADE_MINUTOS = 5;
-export const PISO_SEGUNDOS = 30;
-export const EQUIPE_VALE_MINUTOS = 60;
+const EQUIPE_VALE_MINUTOS = 60;
 
-export const estaLigado = (env) => Boolean(env.RD_CONVERSAS_TOKEN?.trim());
+export const estaLigado = temTodas(VARIAVEIS);
 
 const pedir = (env, caminho, params = {}) => {
   const busca = new URLSearchParams(params).toString();
@@ -52,21 +49,7 @@ export function emMinutos(medida) {
   return medida.unit === "h" ? valor * 60 : valor;
 }
 
-const contagem = (n) => Math.max(0, Math.round(Number(n) || 0));
 const nota = (n) => (Number.isFinite(Number(n)) && Number(n) > 0 ? Math.round(Number(n) * 10) / 10 : null);
-
-/** Poe em cada linha a largura da barra (% do maior), para a tela nao fazer conta. */
-function comBarra(linhas, campo) {
-  const maior = Math.max(1, ...linhas.map((l) => l[campo]));
-  return linhas.map((l) => ({ ...l, pct: Math.round((l[campo] / maior) * 100) }));
-}
-
-/** Os dias de `inicio` a `fim`, inclusive. */
-function diasEntre(inicio, fim) {
-  const dias = [];
-  for (let d = inicio; d <= fim; d = somarDias(d, 1)) dias.push(d);
-  return dias;
-}
 
 /**
  * Quem atende e em que setor: [{ id, nome, setores: [{ chave, nome }] }].
@@ -184,63 +167,22 @@ export async function resumoDasConversas(env, { inicio, fim, fuso, equipe: lida 
   };
 }
 
-/**
- * O servico que a tela usa. `atual()` devolve na hora o que tem (ou null) e, se
- * o resumo estiver velho, dispara a busca por tras; quando ela termina,
- * `publicar("canais")` faz a tela se atualizar.
- */
+/** O atendimento do mes, so na memoria (regras em retrato.js). */
 export function criarPainelDasConversas({
-  env = process.env, hoje, fuso = "America/Sao_Paulo", publicar = () => {}, registrar = console, agora = () => Date.now(),
+  env = process.env, hoje, fuso = "America/Sao_Paulo", publicar, registrar, agora = () => Date.now(),
 }) {
-  let resumo = null;
-  let buscadoEm = null;
-  let tentouEm = null;
-  let erro = null;
-  let emAndamento = null;
   let equipe = null;      // o ultimo lerEquipe() que deu certo
   let equipeEm = null;
 
-  async function buscar() {
-    tentouEm = agora();
-    const dia = hoje();
-    try {
+  return criarRetrato({
+    nome: "rd_conversas", env, hoje, publicar, registrar, agora,
+    ligado: estaLigado,
+    async buscar(dia) {
       if (!equipe || agora() - equipeEm >= EQUIPE_VALE_MINUTOS * 60_000) {
         equipe = await lerEquipe(env);
         equipeEm = agora();
       }
-      resumo = await resumoDasConversas(env, { inicio: primeiroDoMes(dia), fim: dia, fuso, equipe });
-      buscadoEm = agora();
-      erro = null;
-    } catch (e) {
-      erro = e.message;
-      registrar.error(`[rd_conversas] busca falhou: ${e.message}`);
-    } finally {
-      emAndamento = null;
-    }
-    publicar("canais");
-  }
-
-  function precisaBuscar() {
-    if (!estaLigado(env) || emAndamento) return false;
-    if (tentouEm !== null && agora() - tentouEm < PISO_SEGUNDOS * 1000) return false;
-    // Virou o mes: o resumo guardado e do mes passado.
-    if (resumo && resumo.inicio !== primeiroDoMes(hoje())) return true;
-    return buscadoEm === null || agora() - buscadoEm >= VALIDADE_MINUTOS * 60_000;
-  }
-
-  return {
-    /** { ligado, resumo, minutos, erro, buscando } — nunca espera a API. */
-    atual() {
-      if (precisaBuscar()) emAndamento = buscar();
-      return {
-        ligado: estaLigado(env),
-        resumo,
-        minutos: buscadoEm === null ? null : Math.floor((agora() - buscadoEm) / 60_000),
-        erro,
-        buscando: Boolean(emAndamento),
-      };
+      return resumoDasConversas(env, { inicio: primeiroDoMes(dia), fim: dia, fuso, equipe });
     },
-    /** Para os testes (e para quem quiser esperar a busca em andamento). */
-    esperar: () => emAndamento ?? Promise.resolve(),
-  };
+  });
 }

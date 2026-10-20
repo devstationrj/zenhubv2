@@ -27,6 +27,9 @@
         {% else %}
           <div class="empty">Nenhuma negociação entrou neste mês ainda.</div>
         {% endfor %}
+        {% if crm.origens | length == 1 and crm.origens[0].nome == "Sem origem" %}
+          <p class="tip">Nenhuma negociação deste mês tem a origem preenchida no CRM.</p>
+        {% endif %}
       </div>
 
       {% for f in crm.funis %}

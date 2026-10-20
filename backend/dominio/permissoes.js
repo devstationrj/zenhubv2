@@ -76,12 +76,6 @@ export function nivelDe(usuario) {
 // caderno dos outros. Quem nao esta no quadro recebe "nao encontrado", e nao
 // "sem permissao": nem a existencia do quadro vaza.
 
-export const PAPEIS_NO_QUADRO = [
-  ["dono", "Dono"],
-  ["editor", "Pode editar"],
-  ["leitor", "Só vê"],
-];
-
 /** O papel desta conta no quadro: "dono" | "editor" | "leitor" | null. `membro` e a linha de core_quadromembro (ou null). */
 export function papelNoQuadro(usuario, quadro, membro = null) {
   if (!usuario || !quadro) return null;

@@ -77,8 +77,8 @@ describe("resumo do funil", () => {
       ["2026-09-01", 0, 0], ["2026-09-02", 4, 4], ["2026-09-03", 1, 5], ["2026-09-04", 0, 5], ["2026-09-05", 0, 5],
     ]);
     assert.deepEqual(r.origensPorDia.map((o) => [o.nome, o.dias.map((d) => d.n)]), [
-      ["Facebook Ads", [0, 2, 1, 0, 0]], ["Indicação por Clientes", [0, 1, 0, 0, 0]], ["Sem origem", [0, 1, 0, 0, 0]],
-    ]);
+      ["Facebook Ads", [0, 2, 1, 0, 0]], ["Indicação por Clientes", [0, 1, 0, 0, 0]],
+    ], "'Sem origem' nao ganha grafico: sozinho, repetiria as entradas por dia");
   });
 
   test("atendentes: quantos atendeu, quantos avancaram, e quem mais vendeu no mes (pela data da venda)", async () => {

@@ -13,7 +13,7 @@ afterEach(restaurarRede);
 describe("Meta Ads", () => {
   const env = { META_ADS_TOKEN: "segredo-da-meta", META_ADS_ACCOUNT_ID: "123456" };
 
-  test("soma so as acoes de lead e le os numeros que vem como texto", async () => {
+  test("conta os leads pela acao 'lead' (sem somar os pedacos dela) e le os numeros que vem como texto", async () => {
     const chamadas = simularRede([{
       corpo: {
         data: [{
@@ -30,10 +30,19 @@ describe("Meta Ads", () => {
 
     const dados = await metaAds.buscar(periodo, env);
 
-    assert.deepEqual(dados, { investimento: 150.5, alcance: 1000, leads: 12 });
+    assert.deepEqual(dados, { investimento: 150.5, alcance: 1000, leads: 7 });
     const url = new URL(chamadas[0].url);
-    assert.equal(url.pathname, "/v21.0/act_123456/insights");
+    assert.equal(url.pathname, "/v25.0/act_123456/insights");
     assert.equal(url.searchParams.get("time_range"), '{"since":"2026-09-01","until":"2026-09-25"}');
+  });
+
+  test("sem a acao 'lead', vale o lead dos formularios da Meta; conta com act_ na frente nao dobra o prefixo", async () => {
+    const chamadas = simularRede([{
+      corpo: { data: [{ spend: "10", reach: "5", actions: [{ action_type: "onsite_conversion.lead_grouped", value: "3" }] }] },
+    }]);
+    const dados = await metaAds.buscar(periodo, { ...env, META_ADS_ACCOUNT_ID: "act_123456" });
+    assert.equal(dados.leads, 3);
+    assert.equal(new URL(chamadas[0].url).pathname, "/v25.0/act_123456/insights");
   });
 
   test("sem linha no periodo devolve null", async () => {

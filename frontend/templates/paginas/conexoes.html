@@ -10,8 +10,8 @@
 
 {% block conteudo %}
 
-<div class="sectionhead">
-  <p>as chaves ficam no arquivo <code>.env</code>, fora do git — nenhuma delas aparece nesta tela</p>
+<div class="sectionhead centro">
+  <p>As chaves ficam no arquivo <code>.env</code>, fora do git — nenhuma delas aparece nesta tela.</p>
 </div>
 
 <div class="conexoes">
@@ -42,7 +42,10 @@
         {% if i.situacao == 'configurada' %}
           <dt>Neste mês</dt>
           <dd>
-            {% if i.colhido %}
+            {% if not i.guarda %}
+              <span class="pill ok">lido na hora</span>
+              <small class="ficha-alerta">buscado enquanto alguém está com as <b>Métricas</b> abertas; não fica guardado</small>
+            {% elif i.colhido %}
               <span class="pill ok">{{ i.colhido }} lançamento{{ i.colhido | pluralize }} coletado{{ i.colhido | pluralize }}</span>
             {% else %}
               <span class="pill warn">chave no lugar, mas nada coletado ainda</span>
