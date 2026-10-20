@@ -46,10 +46,17 @@ export function montarConfig(env = process.env, raiz = RAIZ) {
     segredo = SEGREDO_DE_DESENVOLVIMENTO;
   }
 
-  const hostsPermitidos = (env.ALLOWED_HOSTS ?? "127.0.0.1,localhost")
+  const hostsPermitidos = (env.ALLOWED_HOSTS || "127.0.0.1,localhost")
     .split(",")
     .map((h) => h.trim().toLowerCase())
     .filter(Boolean);
+
+  // O Render poe em todo servico web o endereco publico dele (central-xxxx.onrender.com)
+  // em RENDER_EXTERNAL_HOSTNAME. Aceita-lo sozinho evita repetir esse nome no painel —
+  // e evita o erro em que o render.yaml caiu: o `property: host` do Blueprint devolve o
+  // nome do servico na REDE PRIVADA, sem .onrender.com, e o painel recusava todo acesso.
+  const doRender = String(env.RENDER_EXTERNAL_HOSTNAME ?? "").trim().toLowerCase();
+  if (doRender && !hostsPermitidos.includes(doRender)) hostsPermitidos.push(doRender);
 
   return {
     debug,

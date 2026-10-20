@@ -31,12 +31,32 @@ describe("configuracao", () => {
     assert.ok(c.segredo.length > 0);
   });
 
+  // O Blueprint chegou a preencher ALLOWED_HOSTS com o nome da rede privada do Render,
+  // sem .onrender.com, e o painel recusou todo acesso. O endereco publico vem pronto em
+  // RENDER_EXTERNAL_HOSTNAME e entra sozinho, somado ao que estiver em ALLOWED_HOSTS.
+  test("aceita sozinho o endereco publico que o Render define", () => {
+    const so = montarConfig({ DEBUG: "True", RENDER_EXTERNAL_HOSTNAME: "Central-1xxk.onrender.com" });
+    assert.ok(so.hostsPermitidos.includes("central-1xxk.onrender.com"));
+
+    const comDominio = montarConfig({
+      DEBUG: "True", ALLOWED_HOSTS: "central.exemplo.com.br", RENDER_EXTERNAL_HOSTNAME: "central-1xxk.onrender.com",
+    });
+    assert.deepEqual(comDominio.hostsPermitidos, ["central.exemplo.com.br", "central-1xxk.onrender.com"]);
+
+    const repetido = montarConfig({
+      DEBUG: "True", ALLOWED_HOSTS: "central-1xxk.onrender.com", RENDER_EXTERNAL_HOSTNAME: "central-1xxk.onrender.com",
+    });
+    assert.deepEqual(repetido.hostsPermitidos, ["central-1xxk.onrender.com"]);
+  });
+
   test("le DEBUG, ALLOWED_HOSTS e PORT como o .env de antes escrevia", () => {
     assert.equal(montarConfig({ DEBUG: "true" }).debug, true);
     assert.equal(montarConfig({ DEBUG: "1" }).debug, true);
     assert.equal(montarConfig({ DEBUG: "False", SECRET_KEY: CHAVE_BOA }).debug, false);
     assert.deepEqual(montarConfig({ DEBUG: "True", ALLOWED_HOSTS: "a.com, B.com ,,c.com" }).hostsPermitidos, ["a.com", "b.com", "c.com"]);
     assert.deepEqual(montarConfig({ DEBUG: "True" }).hostsPermitidos, ["127.0.0.1", "localhost"]);
+    // ALLOWED_HOSTS vazio (campo do painel do Render sem valor) vale o padrao, nao "nenhum".
+    assert.deepEqual(montarConfig({ DEBUG: "True", ALLOWED_HOSTS: "" }).hostsPermitidos, ["127.0.0.1", "localhost"]);
     assert.equal(montarConfig({ DEBUG: "True" }).porta, 8000);
     assert.equal(montarConfig({ DEBUG: "True", PORT: "0" }).porta, 0);
     assert.equal(montarConfig({ DEBUG: "True", PORT: "9000" }).porta, 9000);
