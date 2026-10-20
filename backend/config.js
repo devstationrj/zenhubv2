@@ -65,6 +65,8 @@ export function montarConfig(env = process.env, raiz = RAIZ) {
     raiz,
     pastaEstatica: path.join(raiz, "frontend", "static"),
     pastaTemplates: path.join(raiz, "frontend", "templates"),
-    pastaMidia: path.join(raiz, "media"),
+    // As artes enviadas. Num servidor com disco separado (o Render monta o dele fora
+    // da pasta do codigo), MEDIA_ROOT aponta para ele; vazio = media/ do projeto.
+    pastaMidia: env.MEDIA_ROOT?.trim() ? path.resolve(env.MEDIA_ROOT.trim()) : path.join(raiz, "media"),
   };
 }

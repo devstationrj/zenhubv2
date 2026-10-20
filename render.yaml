@@ -1,0 +1,104 @@
+# Blueprint do Render (render.com): o painel como um servico web + um PostgreSQL.
+#
+# Como usar: no painel do Render, New > Blueprint, aponte para este repositorio.
+# Ele cria o banco, o servico e o disco das artes, gera a SECRET_KEY e liga tudo.
+# As chaves das integracoes (sync: false) ficam para voce colar no painel do Render,
+# em Environment — nunca aqui.
+#
+# ATENCAO (LGPD): o Render nao tem regiao no Brasil. "virginia" e a mais perto; os
+# dados ficam nos EUA. A decisao registrada no CLAUDE.md e manter os dados no pais
+# (VPS da HostGator, deploy/). Use isto sabendo disso, ou enquanto a central nao
+# encosta em dado de lead.
+#
+# O que o codigo ja faz sozinho: migra o banco ao subir (backend/iniciar.js), responde
+# o health check em /saude/ e le a PORT que o Render define.
+
+databases:
+  - name: central-banco
+    plan: basic-256mb
+    region: virginia
+    postgresMajorVersion: "16"
+
+services:
+  - type: web
+    name: central
+    runtime: node
+    region: virginia
+    # "free" nao serve: dorme (derruba o tempo real e a coleta das 3h) e nao aceita disco.
+    plan: starter
+    # As telas de React e o CSS do Tailwind ja vao prontos no git: so as dependencias de rodar.
+    buildCommand: npm ci --omit=dev --no-audit --no-fund
+    startCommand: npm start
+    healthCheckPath: /saude/
+    autoDeploy: true
+    # Um processo so (ver CLAUDE.md): a presenca e o tempo real vivem na memoria dele.
+    numInstances: 1
+    # As artes enviadas. Sem disco, cada deploy apagaria media/.
+    disk:
+      name: central-media
+      mountPath: /var/data/media
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DEBUG
+        value: "False"
+      - key: HOST
+        value: 0.0.0.0
+      - key: MEDIA_ROOT
+        value: /var/data/media
+      - key: SECRET_KEY
+        generateValue: true
+      # O endereco *.onrender.com do servico. Com dominio proprio, acrescente-o no
+      # painel do Render separado por virgula (ex.: central.zenseguros.com.br,central.onrender.com).
+      - key: ALLOWED_HOSTS
+        fromService:
+          type: web
+          name: central
+          property: host
+      - key: DATABASE_URL
+        fromDatabase:
+          name: central-banco
+          property: connectionString
+
+      # Integracoes: cole no painel do Render (Environment). Vazio = integracao pulada.
+      - key: META_ADS_TOKEN
+        sync: false
+      - key: META_ADS_ACCOUNT_ID
+        sync: false
+      - key: YOUTUBE_API_KEY
+        sync: false
+      - key: YOUTUBE_CHANNEL_ID
+        sync: false
+      - key: TRELLO_KEY
+        sync: false
+      - key: TRELLO_TOKEN
+        sync: false
+      - key: TRELLO_BOARD_ID
+        sync: false
+      - key: RD_CLIENT_ID
+        sync: false
+      - key: RD_CLIENT_SECRET
+        sync: false
+      - key: RD_REFRESH_TOKEN
+        sync: false
+      - key: RD_CRM_TOKEN
+        sync: false
+      - key: RD_CRM_ATENDENTES_FORA
+        sync: false
+      - key: RD_CRM_ATENDENTES_SEMPRE
+        sync: false
+      - key: RD_CONVERSAS_TOKEN
+        sync: false
+      - key: GOOGLE_ADS_CLIENT_ID
+        sync: false
+      - key: GOOGLE_ADS_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_ADS_REFRESH_TOKEN
+        sync: false
+      - key: GOOGLE_ADS_DEVELOPER_TOKEN
+        sync: false
+      - key: GOOGLE_ADS_CUSTOMER_ID
+        sync: false
+      - key: GOOGLE_ADS_LOGIN_CUSTOMER_ID
+        sync: false

@@ -126,7 +126,7 @@ a equipe. A HostGator **não** faz backup desse plano: o backup é nosso (passo 
 
 Os scripts da pasta `deploy/` fazem o trabalho. Na primeira vez:
 
-1. No computador: envie o código para o GitHub (`.salvar.ps1 "..."`).
+1. No computador: envie o código para o GitHub (`git push`).
 2. No servidor, como root, baixe e rode o instalador, com o domínio do painel:
 
    ```bash
@@ -163,11 +163,32 @@ adianta subir com `DEBUG=True`.
 
 ---
 
+## Subir no Render (alternativa, dados nos EUA)
+
+O `render.yaml` na raiz descreve tudo: um serviço web (plano Starter), um PostgreSQL
+(Basic) e um disco de 1 GB para as imagens, na região Virgínia. **O Render não tem região
+no Brasil**: só use sabendo que os dados ficam fora do país (ver LGPD em "Avisos").
+
+1. No Render: **New → Blueprint**, escolha este repositório e confirme. Ele cria o banco,
+   o serviço, o disco, gera a `SECRET_KEY` e liga a `DATABASE_URL`.
+2. Em **Environment** do serviço, cole as chaves das integrações que tiver (as mesmas do
+   `.env.example`). As que ficarem vazias são puladas.
+3. Espere o primeiro deploy (ele já aplica as migrações ao subir) e crie a primeira conta
+   pelo **Shell** do serviço:
+   `node backend/cli.js criar-superusuario`
+4. Domínio próprio: adicione em **Settings → Custom Domains** e acrescente-o em
+   `ALLOWED_HOSTS` (separado por vírgula do endereço `.onrender.com`).
+
+Cada `git push` na branch escolhida faz um deploy novo. Backup: o Render guarda cópias
+diárias do banco (plano pago) e permite snapshots do disco; confira os dois antes de confiar.
+O health check é `/saude/`.
+
+---
+
 ## Avisos que valem dinheiro
 
-- O `.env` **nunca** entra no git. O `.gitignore` já cuida disso, e o `salvar.ps1`
-  confere antes de mandar. O `db.sqlite3` é só para desenvolvimento; em produção,
-  PostgreSQL.
+- O `.env` **nunca** entra no git. O `.gitignore` já cuida disso. O `db.sqlite3` é só
+  para desenvolvimento; em produção, PostgreSQL.
 - **Troque a senha do superusuário de desenvolvimento** antes de qualquer deploy
   (`node backend/cli.js trocar-senha <usuario>`).
 - Antes de cada deploy, rode `npm run test:pg`: a suíte inteira contra um PostgreSQL de

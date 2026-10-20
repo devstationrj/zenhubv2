@@ -15,6 +15,10 @@ const ERRO_DE_LIMITE = "Muitas tentativas seguidas. Espere alguns minutos e tent
 export function registrarContas(app, ctx) {
   const { banco, config, hub } = ctx;
   const limite = ctx.limiteDeLogin ?? new LimiteDeTentativas();
+  // Trilha de quem entrou, errou e mexeu na propria conta: vai para o log do
+  // servidor (journal), nunca para a tela. Sem senha, nunca.
+  const anotar = (texto) => ctx.registrar.log(`[acesso] ${texto}`);
+  const quem = (req) => `${req.usuario.username} (${req.ip})`;
 
   // Conferir uma senha custa tempo de CPU. Quando a conta nao existe, conferimos
   // contra um hash de mentira: o tempo da resposta nao entrega quais usuarios existem.
@@ -40,27 +44,57 @@ export function registrarContas(app, ctx) {
     const senha = String(req.body.password ?? "").slice(0, 200);
     const ip = req.ip;
 
-    if (limite.bloqueado(ip, login)) return telaDeEntrada(req, res, { erro: ERRO_DE_LIMITE, status: 429 });
+    if (limite.bloqueado(ip, login)) {
+      anotar(`bloqueado por tentativas seguidas: "${login}" (${ip})`);
+      return telaDeEntrada(req, res, { erro: ERRO_DE_LIMITE, status: 429 });
+    }
 
     const conta = await contas.buscarPorUsername(banco, login);
     const confere = await conferirSenha(senha, conta?.password ?? (await mentira()));
     if (!conta || !confere || !conta.is_active) {
       limite.falhou(ip, login);
+      anotar(`senha ou usuario errados: "${login}" (${ip})`);
       return telaDeEntrada(req, res, { erro: ERRO_DE_LOGIN });
     }
 
     limite.acertou(ip, login);
     await contas.registrarLogin(banco, conta.id);
     await iniciarSessaoDe(req, res, { config, banco }, conta.id);
+    anotar(`entrou: ${conta.username} (${ip})`);
     return res.redirect(caminhoSeguro(req.body.next, url("visao_geral")));
   });
 
   // Sair e POST: um link de GET deslogaria quem so passasse o mouse por uma imagem de fora.
   app.post(ROTAS.sair, exigirLogin, async (req, res) => {
     hub.fecharDaSessao(req.sessao.idHash);
+    anotar(`saiu: ${quem(req)}`);
     await encerrarSessao(req, res, { config, banco });
     return res.redirect(url("entrar"));
   });
+
+  /**
+   * As duas telas abaixo pedem a senha atual. Sem limite, uma sessao roubada (um
+   * computador deixado aberto) viraria um lugar para adivinhar a senha a vontade.
+   * E o mesmo contador da tela de entrar, para a mesma conta. Devolve true se a
+   * senha confere; senao ja pos o erro no campo.
+   */
+  async function senhaAtualConfere(req, form, campo, mensagem) {
+    const ip = req.ip;
+    const login = req.usuario.username;
+    if (limite.bloqueado(ip, login)) {
+      form.erros[campo] = [ERRO_DE_LIMITE];
+      return false;
+    }
+    const guardada = (await banco.um("SELECT password FROM auth_user WHERE id = ?", [req.usuario.id]))?.password;
+    if (await conferirSenha(form.valores[campo], guardada)) {
+      limite.acertou(ip, login);
+      return true;
+    }
+    limite.falhou(ip, login);
+    anotar(`senha atual errada ao mexer na propria conta: ${quem(req)}`);
+    form.erros[campo] = [mensagem];
+    return false;
+  }
 
   // "Trocar a minha senha". Pede a atual: uma sessao esquecida aberta num
   // computador emprestado nao pode virar a posse da conta.
@@ -69,13 +103,11 @@ export function registrarContas(app, ctx) {
     const form = new Formulario(banco, DEFINICAO_SENHA_PROPRIA, { dados: enviado ? req.body : null, usuario: req.usuario });
 
     if (enviado && (await form.validar())) {
-      const guardada = (await contas.buscarPorUsername(banco, req.usuario.username)).password;
-      if (!(await conferirSenha(form.valores.atual, guardada))) {
-        form.erros.atual = ["A senha atual não confere."];
-      } else {
+      if (await senhaAtualConfere(req, form, "atual", "A senha atual não confere.")) {
         await contas.definirSenha(banco, req.usuario.id, form.valores.nova);
         await contas.destruirSessoesDoUsuario(banco, req.usuario.id, req.sessao.idHash);
         hub.fecharDaConta(req.usuario.id, { exceto: req.sessao.idHash });
+        anotar(`trocou a propria senha: ${quem(req)}`);
         return res.redirect(url("visao_geral"));
       }
     }
@@ -98,11 +130,9 @@ export function registrarContas(app, ctx) {
     const form = new Formulario(banco, DEFINICAO_USUARIO_PROPRIO, { dados: enviado ? req.body : null, usuario: req.usuario });
 
     if (enviado && (await form.validar())) {
-      const guardada = (await contas.buscarPorUsername(banco, req.usuario.username)).password;
-      if (!(await conferirSenha(form.valores.atual, guardada))) {
-        form.erros.atual = ["A senha não confere."];
-      } else {
+      if (await senhaAtualConfere(req, form, "atual", "A senha não confere.")) {
         await contas.definirUsername(banco, req.usuario.id, form.valores.novo);
+        anotar(`trocou o nome de usuario: ${quem(req)} -> ${form.valores.novo}`);
         return res.redirect(url("visao_geral"));
       }
     }

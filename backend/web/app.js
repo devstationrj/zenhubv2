@@ -42,6 +42,18 @@ export function criarApp(deps) {
   // Atras do nginx: o IP e o https reais vem do primeiro proxy.
   app.set("trust proxy", config.producao ? 1 : false);
 
+  // Health check da hospedagem (Render e afins): vem de dentro da rede deles, por
+  // HTTP e sem o Host do painel — por isso fica ANTES da checagem de host e do
+  // redirecionamento para HTTPS. Confere o banco e nada mais; nao diz nada de dentro.
+  app.get(ROTAS.saude, async (req, res) => {
+    try {
+      await banco.um("SELECT 1 AS ok");
+      res.set("Cache-Control", "no-store").type("text/plain").send("ok");
+    } catch {
+      res.status(503).set("Cache-Control", "no-store").type("text/plain").send("sem banco");
+    }
+  });
+
   app.use(verificarHost(config));
 
   // `res.renderizar` existe desde o comeco: ate a pagina de erro de host ou de
@@ -62,6 +74,13 @@ export function criarApp(deps) {
       index: false, dotfiles: "ignore", maxAge: config.producao ? "30d" : 0, immutable: config.producao,
     }),
   );
+
+  // Daqui em diante tudo e dinamico e de uma pessoa so: nem o navegador nem um
+  // proxy guardam (a rota das artes troca por "private" logo abaixo).
+  app.use((req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    next();
+  });
 
   app.use(carregarSessao({ config, banco }));
 

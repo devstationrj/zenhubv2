@@ -75,6 +75,8 @@ export const ROTAS = {
 
   midia: "/media/",
   estaticos: "/static/",
+  // Para a hospedagem saber que o painel esta de pe (responde antes de qualquer checagem).
+  saude: "/saude/",
 };
 
 /** Monta o endereco de uma rota: url("editar_cadastro", "projeto", 3) -> /cadastro/projeto/3/editar/ */

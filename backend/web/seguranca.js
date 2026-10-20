@@ -61,9 +61,13 @@ export function cabecalhosDeSeguranca(config) {
       "Referrer-Policy": "same-origin",
       "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
       "Cross-Origin-Opener-Policy": "same-origin",
+      // As artes e as paginas sao so de quem esta logado: nenhum outro site as embute.
+      "Cross-Origin-Resource-Policy": "same-origin",
     });
     if (config.producao) {
-      res.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
+      // Sem "preload": entrar na lista dos navegadores e um compromisso de anos com
+      // HTTPS em todo subdominio, e nao se desfaz com um deploy.
+      res.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
     }
     next();
   };
@@ -128,11 +132,15 @@ export function carregarSessao({ config, banco }) {
   };
 }
 
-/** Quem ainda nao entrou precisa de uma sessao para o formulario de login ter CSRF. */
+/**
+ * Quem ainda nao entrou precisa de uma sessao para o formulario de login ter CSRF.
+ * Ela dura pouco (contas.DURACAO_ANONIMA_MS): cada visita de robo a tela de entrar
+ * cria uma linha, e com 14 dias de vida elas se acumulariam no banco.
+ */
 export async function garantirSessao(req, res, { config, banco }) {
   if (req.sessao) return req.sessao;
   const nova = await contas.criarSessao(banco, config, null);
-  gravarCookie(res, config, nova.cookie, config.diasDeSessao * 86_400);
+  gravarCookie(res, config, nova.cookie, Math.floor(contas.DURACAO_ANONIMA_MS / 1000));
   req.sessao = { idHash: nova.idHash, usuarioId: null, csrf: nova.csrf };
   return req.sessao;
 }
@@ -247,11 +255,40 @@ export const exigirAdministracao = exigir(
  */
 export class LimiteDeTentativas {
   #falhas = new Map();
+  #ultimaFaxina = 0;
 
-  constructor({ janelaMs = 15 * 60_000, porConta = 8, porIp = 40 } = {}) {
+  constructor({ janelaMs = 15 * 60_000, porConta = 8, porIp = 40, maxChaves = 5_000 } = {}) {
     this.janelaMs = janelaMs;
     this.porConta = porConta;
     this.porIp = porIp;
+    this.maxChaves = maxChaves;
+  }
+
+  /** Quantas chaves (IP e IP+conta) estao guardadas agora. */
+  get tamanho() {
+    return this.#falhas.size;
+  }
+
+  /**
+   * As chaves so eram esquecidas quando consultadas de novo: quem varresse
+   * milhares de nomes de usuario de milhares de enderecos deixaria tudo isso na
+   * memoria para sempre. De tempos em tempos (e sempre que a lista cresce
+   * demais), o que ja saiu da janela vai embora — e, se mesmo assim passar do
+   * teto, as entradas mais antigas cedem lugar.
+   */
+  #faxina(agora) {
+    const cheia = this.#falhas.size > this.maxChaves;
+    if (!cheia && agora - this.#ultimaFaxina < this.janelaMs) return;
+    this.#ultimaFaxina = agora;
+    for (const chave of [...this.#falhas.keys()]) this.#recentes(chave, agora);
+    let sobra = this.#falhas.size - this.maxChaves;
+    if (sobra > 0) {
+      // O Map guarda a ordem de insercao: as primeiras sao as mais antigas.
+      for (const chave of this.#falhas.keys()) {
+        if (sobra-- <= 0) break;
+        this.#falhas.delete(chave);
+      }
+    }
   }
 
   #recentes(chave, agora) {
@@ -269,8 +306,12 @@ export class LimiteDeTentativas {
   }
 
   falhou(ip, usuario, agora = Date.now()) {
+    this.#faxina(agora);
     for (const chave of [`ip:${ip}`, `conta:${ip}|${String(usuario).toLowerCase()}`]) {
-      this.#falhas.set(chave, [...this.#recentes(chave, agora), agora]);
+      // Apaga e grava de novo: a chave vai para o fim da fila (a mais recente).
+      const lista = [...this.#recentes(chave, agora), agora];
+      this.#falhas.delete(chave);
+      this.#falhas.set(chave, lista);
     }
   }
 

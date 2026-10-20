@@ -22,6 +22,8 @@ const MENSAGEM_DE_SUPERUSUARIO = "Só um superusuário mexe na conta de outro su
 
 export function registrarAdministracao(app, ctx) {
   const { banco, hub } = ctx;
+  // Quem mexeu em conta de quem: fica no log do servidor, para se saber depois.
+  const anotar = (req, texto) => ctx.registrar.log(`[administracao] ${req.usuario.username} (${req.ip}) ${texto}`);
 
   async function pessoaDaRota(req) {
     const id = idDe(req.params.pk);
@@ -62,7 +64,8 @@ export function registrarAdministracao(app, ctx) {
     await form.carregar();
 
     if (enviado && (await form.validar())) {
-      await salvarPessoaComConta(banco, form.valores, null);
+      const r = await salvarPessoaComConta(banco, form.valores, null);
+      anotar(req, `criou a pessoa "${form.valores.nome}"${r.contaId ? ` com a conta "${form.valores.usuario}" (${form.valores.nivel})` : ""}`);
       hub.publicarVarios(["equipe", "agenda"]);
       return res.redirect(url("administracao"));
     }
@@ -112,6 +115,9 @@ export function registrarAdministracao(app, ctx) {
     if (enviado && (await form.validar())) {
       const r = await salvarPessoaComConta(banco, form.valores, pessoa);
       if (r.contaDesligada) await derrubarAcesso(r.contaDesligada);
+      anotar(req, r.contaDesligada
+        ? `tirou o acesso de "${pessoa.nome}"`
+        : `editou "${pessoa.nome}"${form.valores.usuario ? ` (conta "${form.valores.usuario}", ${form.valores.nivel})` : ""}`);
       hub.publicarVarios(["equipe", "agenda"]);
       return res.redirect(url("administracao"));
     }
@@ -145,6 +151,7 @@ export function registrarAdministracao(app, ctx) {
       await contas.definirSenha(banco, conta.id, form.valores.senha);
       // A senha antiga pode estar na mao de quem nao deveria: todas as sessoes caem.
       await derrubarAcesso(conta.id, { exceto: conta.id === req.usuario.id ? req.sessao.idHash : null });
+      anotar(req, `trocou a senha de "${conta.username}"`);
       return res.redirect(url("administracao"));
     }
     return res.renderizar("paginas/formulario.html", {
@@ -182,6 +189,7 @@ export function registrarAdministracao(app, ctx) {
     const passaAAtiva = !conta.is_active;
     await contas.definirAtivo(banco, conta.id, passaAAtiva);
     if (!passaAAtiva) await derrubarAcesso(conta.id);
+    anotar(req, `${passaAAtiva ? "liberou" : "bloqueou"} o acesso de "${conta.username}"`);
     hub.publicar("equipe");
     return res.redirect(url("administracao"));
   });

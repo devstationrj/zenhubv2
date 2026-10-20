@@ -51,8 +51,16 @@ export async function carregarUsuario(banco, id) {
   return montarUsuario(linha, grupos, responsavel && { id: responsavel.id, nome: responsavel.nome });
 }
 
+/**
+ * A conta pelo login. Primeiro como foi digitado; senao sem diferenciar maiuscula
+ * ("Thais" e "thais" sao a mesma pessoa, e o cadastro ja nao deixa criar as duas).
+ */
 export async function buscarPorUsername(banco, username) {
-  return banco.um("SELECT * FROM auth_user WHERE username = ?", [username]);
+  const exata = await banco.um("SELECT * FROM auth_user WHERE username = ?", [username]);
+  if (exata) return exata;
+  const parecidas = await banco.consultar("SELECT * FROM auth_user WHERE LOWER(username) = LOWER(?)", [username]);
+  // Duas contas antigas que so diferem na caixa: ambiguidade nao entra em nenhuma.
+  return parecidas.length === 1 ? parecidas[0] : undefined;
 }
 
 /** Ja existe alguem com este login (sem diferenciar maiuscula)? `exceto` = id a ignorar. */
@@ -129,10 +137,20 @@ function emDias(dias, agora = new Date()) {
   return instanteParaBanco(new Date(agora.getTime() + dias * 86_400_000));
 }
 
+/**
+ * Quanto dura a sessao de quem ainda nao entrou (so serve para o token de CSRF do
+ * formulario de login). Curta de proposito: cada visita de robo a tela de entrar
+ * cria uma linha, e com a duracao da sessao logada elas se acumulariam.
+ */
+export const DURACAO_ANONIMA_MS = 2 * 3_600_000;
+
 /** Abre uma sessao (com `usuarioId` null, a de quem ainda vai entrar). */
 export async function criarSessao(banco, config, usuarioId = null) {
   const id = randomBytes(32).toString("base64url");
   const csrf = randomBytes(32).toString("base64url");
+  const expiraEm = usuarioId === null
+    ? instanteParaBanco(new Date(Date.now() + DURACAO_ANONIMA_MS))
+    : emDias(config.diasDeSessao);
   await banco.inserir(
     "sessoes",
     {
@@ -140,7 +158,7 @@ export async function criarSessao(banco, config, usuarioId = null) {
       usuario_id: usuarioId,
       csrf,
       criada_em: agoraParaBanco(),
-      expira_em: emDias(config.diasDeSessao),
+      expira_em: expiraEm,
     },
     { retorno: null }, // a chave desta tabela e o hash, nao um id gerado
   );

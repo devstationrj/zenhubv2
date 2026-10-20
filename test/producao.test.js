@@ -3,6 +3,8 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 
+import path from "node:path";
+
 import { montarConfig } from "../backend/config.js";
 import { SENHA, subir } from "./apoio-web.js";
 
@@ -15,6 +17,12 @@ describe("configuracao", () => {
     }
     assert.throws(() => montarConfig({}), /SECRET_KEY/, "sem DEBUG conta como producao: o padrao e o seguro");
     assert.doesNotThrow(() => montarConfig({ DEBUG: "False", SECRET_KEY: CHAVE_BOA }));
+  });
+
+  test("MEDIA_ROOT troca a pasta das artes; vazio cai em media/ do projeto", () => {
+    assert.match(montarConfig({ DEBUG: "True" }).pastaMidia, /[\\/]media$/);
+    assert.match(montarConfig({ DEBUG: "True", MEDIA_ROOT: "" }).pastaMidia, /[\\/]media$/);
+    assert.equal(montarConfig({ DEBUG: "True", MEDIA_ROOT: "/var/data/media" }).pastaMidia, path.resolve("/var/data/media"));
   });
 
   test("em desenvolvimento a chave e opcional (ha uma so para desenvolvimento)", () => {
@@ -48,6 +56,13 @@ describe("servidor em producao (atras do nginx)", () => {
 
   const HTTPS = { "x-forwarded-proto": "https" };
 
+  test("o health check da hospedagem responde por HTTP, com qualquer Host, sem redirecionar", async () => {
+    const r = await app.navegador().get("/saude/", { cabecalhos: { host: "10.0.0.7:10000" } });
+    assert.equal(r.status, 200);
+    assert.equal(r.texto, "ok");
+    assert.equal(r.cabecalhos.get("cache-control"), "no-store");
+  });
+
   test("quem chega por HTTP e mandado para HTTPS", async () => {
     const r = await app.navegador().get("/contas/entrar/");
     assert.equal(r.status, 301);
@@ -58,6 +73,7 @@ describe("servidor em producao (atras do nginx)", () => {
     const r = await app.navegador().get("/contas/entrar/", { cabecalhos: HTTPS });
     assert.equal(r.status, 200);
     assert.match(r.cabecalhos.get("strict-transport-security"), /max-age=31536000; includeSubDomains/);
+    assert.ok(!/preload/.test(r.cabecalhos.get("strict-transport-security")), "preload e compromisso de anos: nao entra sozinho");
     assert.match(r.cabecalhos.get("content-security-policy"), /script-src 'self'/);
   });
 

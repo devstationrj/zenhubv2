@@ -48,6 +48,11 @@ futuro, ainda não implementado.
   **compartilhada** dela continua sem servir (não roda Node atual, nem conexão longa).
   Instalação e atualização pelos scripts de `deploy/` (ver README). A HostGator não
   faz backup desse plano: `deploy/backup.sh` faz, e a cópia precisa sair do servidor.
+  **Render como alternativa** (20/10/2026, a pedido do Guilherme): `render.yaml` na raiz sobe
+  o painel com um clique (web Starter + PostgreSQL + disco para as artes, região Virgínia).
+  Serve para subir rápido, mas **os dados ficam nos EUA**: a ressalva da LGPD vale aqui.
+  Para isso o código ganhou `MEDIA_ROOT` (a pasta das artes, para o disco montado fora do
+  projeto) e a rota `/saude/`, que responde antes da checagem de host e do HTTPS.
 - **Um processo só.** A lista de "quem está com qual tela aberta" e as conexões de
   tempo real vivem na memória do processo. Para dois ou mais processos, o passo seguinte
   é propagar `hub.publicar` entre eles (LISTEN/NOTIFY do PostgreSQL); a interface do
@@ -326,6 +331,17 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
 - Em produção (`DEBUG=False`) o servidor liga sozinho HTTPS obrigatório (atrás do nginx,
   com `X-Forwarded-Proto`), cookie `__Host-sessao` seguro, HSTS e anti-clickjacking, e
   **não sobe** com `SECRET_KEY` vazia, curta ou de exemplo. Não desative.
+- **Revisão de segurança de 20/10/2026** (`test/seguranca.test.js` guarda as regras): a sessão
+  de quem ainda não entrou dura 2 horas (`DURACAO_ANONIMA_MS`), não 14 dias; toda resposta
+  dinâmica sai com `Cache-Control: no-store` (estáticos e artes trocam o cabeçalho);
+  o HSTS vai **sem** `preload` (compromisso de anos, não entra sozinho); o limite de
+  tentativas (`LimiteDeTentativas`) esquece chaves velhas, tem teto e vale também para a senha
+  atual nas telas "trocar minha senha/usuário"; o scrypt usa N = 2^16 (os hashes antigos seguem
+  valendo); logins, erros de senha e ações da Administração vão para o log (`[acesso]`,
+  `[administracao]`), nunca com senha. No servidor, o `instalar.sh` cerca o serviço
+  (`ProtectSystem=strict`, só `media/` gravável), põe `limit_req` do nginx na tela de entrar e
+  liga `unattended-upgrades`. Mudou a cerca do systemd? Rode o `instalar.sh` de novo (ele
+  reescreve a unit); o arquivo do nginx só é criado na primeira vez.
 - **Senha de superusuário de desenvolvimento** é fraca e existe no `db.sqlite3` local:
   trocar antes de qualquer deploy (`node backend/cli.js trocar-senha <usuario>`).
 - **Testes de PostgreSQL** têm dois modos. `TESTE_BANCO=pg` usa o `pg-mem`, um

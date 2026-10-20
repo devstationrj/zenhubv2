@@ -11,7 +11,12 @@ import { promisify } from "node:util";
 const scryptAsync = promisify(scrypt);
 const pbkdf2Async = promisify(pbkdf2);
 
-const SCRYPT = { N: 16384, r: 8, p: 1, tamanho: 32 };
+// N = 2^16: cerca de 100 ms por senha num servidor comum. O hash guarda os
+// parametros, entao os antigos (N = 2^14) continuam conferindo e sao refeitos
+// quando a pessoa troca a senha.
+const SCRYPT = { N: 65536, r: 8, p: 1, tamanho: 32 };
+// O scrypt pede 128 * N * r bytes; o Node recusa acima de `maxmem` (32 MB por padrao).
+const memoriaPara = (N, r) => 128 * N * r * 2;
 
 function iguais(a, b) {
   const x = Buffer.from(a);
@@ -22,7 +27,9 @@ function iguais(a, b) {
 /** Devolve "scrypt$N$r$p$sal$hash". */
 export async function hashSenha(senha) {
   const sal = randomBytes(16).toString("base64url");
-  const derivada = await scryptAsync(senha, sal, SCRYPT.tamanho, { N: SCRYPT.N, r: SCRYPT.r, p: SCRYPT.p });
+  const derivada = await scryptAsync(senha, sal, SCRYPT.tamanho, {
+    N: SCRYPT.N, r: SCRYPT.r, p: SCRYPT.p, maxmem: memoriaPara(SCRYPT.N, SCRYPT.r),
+  });
   return `scrypt$${SCRYPT.N}$${SCRYPT.r}$${SCRYPT.p}$${sal}$${derivada.toString("base64url")}`;
 }
 
@@ -34,7 +41,7 @@ export async function conferirSenha(senha, guardado) {
   if (partes[0] === "scrypt" && partes.length === 6) {
     const [, N, r, p, sal, hash] = partes;
     const derivada = await scryptAsync(senha, sal, Buffer.from(hash, "base64url").length, {
-      N: Number(N), r: Number(r), p: Number(p), maxmem: 128 * Number(N) * Number(r) * 2,
+      N: Number(N), r: Number(r), p: Number(p), maxmem: memoriaPara(Number(N), Number(r)),
     });
     return iguais(derivada.toString("base64url"), hash);
   }

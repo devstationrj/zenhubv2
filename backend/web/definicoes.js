@@ -11,6 +11,8 @@ import * as contas from "../dominio/contas.js";
 import * as repositorio from "../dominio/repositorio.js";
 
 const SEM_RESPONSAVEL = { responsavel: "sem responsável" };
+/** O que pode ser um nome de usuario (o mesmo que o Django aceitava). */
+const USUARIO_VALIDO = /^[\w.@+-]{3,150}$/;
 
 export const DEFINICOES = {
   // ----------------------------------------------- os quadros (Demandas)
@@ -211,6 +213,10 @@ export function definicaoDePessoa(pessoa) {
         form.erros.nome = ["Já existe uma pessoa na equipe com este nome."];
       }
 
+      // A mesma regra de quando a propria pessoa troca o nome de usuario (abaixo).
+      if (v.usuario && !form.erros.usuario && !USUARIO_VALIDO.test(v.usuario)) {
+        form.erros.usuario = ["Use de 3 a 150 caracteres: letras, números e . _ - @ +, sem espaço."];
+      }
       if (v.usuario && !form.erros.usuario && (await contas.loginEmUso(banco, v.usuario, pessoa?.usuario_id ?? null))) {
         form.erros.usuario = ["Já existe uma conta com este usuário."];
       }
@@ -281,7 +287,7 @@ export const DEFINICAO_USUARIO_PROPRIO = {
     const v = form.valores;
     const eu = form.usuario ?? {};
     if (!v.novo || form.erros.novo) return;
-    if (!/^[\w.@+-]{3,150}$/.test(v.novo)) {
+    if (!USUARIO_VALIDO.test(v.novo)) {
       form.erros.novo = ["Use de 3 a 150 caracteres: letras, números e . _ - @ +, sem espaço."];
     } else if (v.novo === eu.username) {
       form.erros.novo = ["Esse já é o seu nome de usuário."];

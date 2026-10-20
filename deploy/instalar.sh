@@ -21,7 +21,9 @@ passo() { printf '\n== %s\n' "$*"; }
 
 passo "1/9 Pacotes do sistema"
 apt-get update
-apt-get install -y ca-certificates curl gnupg git openssl nginx postgresql postgresql-contrib ufw certbot python3-certbot-nginx
+apt-get install -y ca-certificates curl gnupg git openssl nginx postgresql postgresql-contrib ufw certbot python3-certbot-nginx unattended-upgrades
+# Correcoes de seguranca do Ubuntu entram sozinhas: ninguem vai lembrar de rodar apt no servidor.
+dpkg-reconfigure -f noninteractive unattended-upgrades
 
 passo "2/9 Node.js 22"
 node_ok() { command -v node >/dev/null && node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>22||(a===22&&b>=13)?0:1)'; }
@@ -114,6 +116,22 @@ ExecStart=$(command -v node) backend/servidor.js
 Restart=always
 RestartSec=3
 Environment=NODE_ENV=production
+# Cada conexao de tempo real e um arquivo aberto; o padrao (1024) ficaria curto.
+LimitNOFILE=65536
+
+# Cerca do processo: se o painel for invadido, o estrago fica dentro dela.
+# O disco inteiro e so leitura, menos a pasta das artes (a unica em que ele grava).
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=$PASTA/media
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+LockPersonality=true
 
 [Install]
 WantedBy=multi-user.target
@@ -123,6 +141,15 @@ systemctl enable central
 systemctl restart central
 
 passo "8/9 nginx e firewall"
+# Vale para todos os sites deste nginx (pode ser reescrito a cada rodada):
+# a versao do nginx sai dos cabecalhos, e a tela de entrar ganha um freio por
+# endereco ANTES de chegar ao Node (o painel tem o seu proprio, por conta).
+cat > /etc/nginx/conf.d/central-protecoes.conf <<EOF
+server_tokens off;
+limit_req_zone \$binary_remote_addr zone=central_entrar:10m rate=30r/m;
+limit_req_status 429;
+EOF
+
 # So cria na primeira vez: depois, o certbot acrescenta o HTTPS neste arquivo,
 # e reescreve-lo apagaria o certificado.
 if [ ! -f /etc/nginx/sites-available/central ]; then
@@ -141,11 +168,22 @@ server {
         proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
     }
 
+    # A tela de entrar: no maximo 30 pedidos por minuto de cada endereco (gente
+    # digitando nunca chega perto; quem testa senhas em massa chega).
+    location = /contas/entrar/ {
+        limit_req zone=central_entrar burst=20 nodelay;
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+    }
+
     # Tempo real: sem isto o nginx segura os avisos e a tela so atualiza de minuto em minuto.
     location /eventos/ {
         proxy_pass http://127.0.0.1:8000;
         proxy_set_header Host \$host;
         proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
         proxy_buffering off;
         proxy_read_timeout 1h;
     }
