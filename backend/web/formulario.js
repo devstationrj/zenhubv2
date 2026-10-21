@@ -28,6 +28,7 @@ function tipoDeWidget(d) {
     case "decimal": return "numero";
     case "senha": return "senha";
     case "booleano": return "checkbox";
+    case "multipla": return "caixas";
     case "data": return "data";
     case "hora": return "hora";
     case "texto": return d.url ? "url" : d.email ? "email" : "texto";
@@ -168,7 +169,7 @@ export class Formulario {
         erros: this.erros[d.nome] ?? [],
         ajuda: d.ajuda ?? "",
         obrigatorio: d.tipo === "booleano" ? false : !(d.branco || d.nulo),
-        largo: d.tipo === "longo",
+        largo: d.tipo === "longo" || d.tipo === "multipla",
         placeholder: d.placeholder ?? "",
         linhas: d.linhas ?? 4,
         maxlength: d.tipo === "texto" || d.tipo === "longo" ? (d.max ?? null) : null,
@@ -189,6 +190,13 @@ export class Formulario {
           ...(temVazio ? [{ valor: ID_VAZIO, rotulo: vazio }] : []),
           ...lista,
         ].map((o) => ({ ...o, selecionada: String(o.valor) === String(valor ?? "") }));
+      }
+
+      // Varias caixas: as opcoes vem da definicao ([valor, rotulo, extra?]); as marcadas
+      // sao o que a pessoa enviou, senao o que esta gravado (uma lista de ids).
+      if (widget === "caixas") {
+        const marcadas = new Set([].concat(valor ?? []).map((v) => String(v)));
+        campo.opcoes = (d.opcoes ?? []).map(([v, r, extra]) => ({ valor: v, rotulo: r, ...(extra ?? {}), selecionada: marcadas.has(String(v)) }));
       }
 
       if (widget === "arquivo") {

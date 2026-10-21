@@ -1,0 +1,132 @@
+// Equipes: setores e grupos de trabalho, com lider e membros (22/10/2026).
+//
+// A equipe e a unidade de tudo o que vem depois (compartilhar agenda, chat, quadros
+// por equipe): uma pessoa pode estar em varias, cada equipe tem um lider, e o
+// organograma da Administracao desenha isso. Membro e PESSOA (core_responsavel),
+// nao conta: quem nao entra no painel tambem faz parte de um setor.
+//
+// Quem e superusuario nao entra em equipe nenhuma: e a conta de administracao e
+// desenvolvimento, e aparece sozinha na raiz do organograma.
+
+import * as repositorio from "./repositorio.js";
+import { CORES_EQUIPE, rotuloDe } from "./modelos.js";
+
+/** "Matheus Passos" -> "MP". */
+export function iniciaisDe(nome) {
+  const partes = String(nome ?? "").trim().split(/\s+/).filter((p) => /^\p{L}/u.test(p));
+  if (!partes.length) return "";
+  if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase();
+  return (partes[0][0] + partes[partes.length - 1][0]).toUpperCase();
+}
+
+const decorarPessoa = (p) => ({
+  id: p.id, nome: p.nome, area: p.area, foto: p.foto, ativo: Boolean(p.ativo), iniciais: iniciaisDe(p.nome),
+  usuario_id: p.usuario_id ?? null,
+});
+
+/**
+ * Quem pode estar numa equipe: pessoas ativas cuja conta nao e de superusuario.
+ * `incluir` = ids que entram mesmo inativos (quem ja esta na equipe em edicao).
+ */
+export async function pessoasElegiveis(banco, { incluir = [] } = {}) {
+  const linhas = await banco.consultar(
+    `SELECT r.id, r.nome, r.area, r.foto, r.ativo, r.usuario_id
+       FROM core_responsavel r LEFT JOIN auth_user u ON u.id = r.usuario_id
+      WHERE COALESCE(u.is_superuser, 0) = 0 ORDER BY r.nome`,
+  );
+  const fixas = new Set(incluir);
+  return linhas.filter((p) => p.ativo || fixas.has(p.id)).map(decorarPessoa);
+}
+
+/** A raiz do organograma: as pessoas cuja conta e superusuario (administracao e desenvolvimento). */
+export async function raizDoOrganograma(banco) {
+  const linhas = await banco.consultar(
+    `SELECT r.id, r.nome, r.area, r.foto, r.ativo, r.usuario_id, u.username
+       FROM auth_user u LEFT JOIN core_responsavel r ON r.usuario_id = u.id
+      WHERE u.is_superuser = 1 AND u.is_active = 1 ORDER BY u.id`,
+  );
+  return linhas.map((l) => (l.id
+    ? decorarPessoa(l)
+    : { id: null, nome: l.username, area: "", foto: "", ativo: true, iniciais: iniciaisDe(l.username), usuario_id: l.usuario_id }));
+}
+
+/** Todas as equipes, cada uma com o lider e os membros (o lider conta como membro). */
+export async function listarEquipes(banco) {
+  const equipes = await banco.consultar("SELECT * FROM core_equipe ORDER BY nome");
+  if (!equipes.length) return [];
+  const membros = await banco.consultar(
+    `SELECT m.equipe_id, r.id, r.nome, r.area, r.foto, r.ativo, r.usuario_id
+       FROM core_equipemembro m JOIN core_responsavel r ON r.id = m.pessoa_id
+      ORDER BY r.nome`,
+  );
+  const porEquipe = new Map();
+  for (const m of membros) {
+    if (!porEquipe.has(m.equipe_id)) porEquipe.set(m.equipe_id, []);
+    porEquipe.get(m.equipe_id).push(decorarPessoa(m));
+  }
+  return equipes.map((e) => {
+    const todos = porEquipe.get(e.id) ?? [];
+    const lider = todos.find((p) => p.id === e.lider_id) ?? null;
+    return {
+      ...e,
+      cor_rotulo: rotuloDe(CORES_EQUIPE, e.cor),
+      lider,
+      membros: todos.filter((p) => p.id !== e.lider_id),
+      total: todos.length,
+    };
+  });
+}
+
+/** Uma equipe pelo id, com lider e membros, ou null. */
+export async function equipePorId(banco, id) {
+  return (await listarEquipes(banco)).find((e) => e.id === id) ?? null;
+}
+
+/** As equipes de uma pessoa (para o cartao dela e, depois, para compartilhar). */
+export async function equipesDaPessoa(banco, pessoaId) {
+  return banco.consultar(
+    `SELECT e.id, e.nome, e.cor, (e.lider_id = m.pessoa_id) AS lidera
+       FROM core_equipemembro m JOIN core_equipe e ON e.id = m.equipe_id
+      WHERE m.pessoa_id = ? ORDER BY e.nome`,
+    [pessoaId],
+  );
+}
+
+/**
+ * Grava a equipe e os membros numa transacao so. `valores` = { nome, cor, descricao,
+ * lider, membros: [ids] }. O lider entra nos membros sozinho; quem e superusuario
+ * fica de fora mesmo que venha na lista.
+ */
+export async function salvarEquipe(banco, valores, equipe = null) {
+  // Quem ja esta na equipe continua elegivel mesmo inativo (nao some ao editar);
+  // quem esta inativo e de fora, nao entra.
+  const jaNaEquipe = equipe ? [equipe.lider?.id, ...(equipe.membros ?? []).map((m) => m.id)].filter(Boolean) : [];
+  const elegiveis = new Set((await pessoasElegiveis(banco, { incluir: jaNaEquipe })).map((p) => p.id));
+  const membros = new Set((valores.membros ?? []).filter((id) => elegiveis.has(id)));
+  const lider = valores.lider && elegiveis.has(valores.lider) ? valores.lider : null;
+  if (lider) membros.add(lider);
+
+  return banco.transacao(async (tx) => {
+    const dados = { nome: valores.nome, cor: valores.cor, descricao: valores.descricao ?? "", lider };
+    let id = equipe?.id;
+    if (equipe) await repositorio.atualizar(tx, "equipe", equipe.id, dados);
+    else id = await repositorio.inserir(tx, "equipe", dados);
+
+    const atuais = new Set((await tx.consultar("SELECT pessoa_id FROM core_equipemembro WHERE equipe_id = ?", [id])).map((m) => m.pessoa_id));
+    for (const pessoaId of atuais) {
+      if (!membros.has(pessoaId)) await tx.executar("DELETE FROM core_equipemembro WHERE equipe_id = ? AND pessoa_id = ?", [id, pessoaId]);
+    }
+    for (const pessoaId of membros) {
+      if (!atuais.has(pessoaId)) await tx.inserir("core_equipemembro", { equipe_id: id, pessoa_id: pessoaId });
+    }
+    return { id, membros: [...membros], lider };
+  });
+}
+
+export async function excluirEquipe(banco, id) {
+  return banco.transacao(async (tx) => {
+    await tx.executar("DELETE FROM core_equipemembro WHERE equipe_id = ?", [id]);
+    const r = await tx.executar("DELETE FROM core_equipe WHERE id = ?", [id]);
+    return r.alterados > 0;
+  });
+}

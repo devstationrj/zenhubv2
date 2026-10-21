@@ -135,7 +135,11 @@ export class Navegador {
 
   /** POST de formulario, ja com o token de CSRF da ultima pagina vista. */
   post(caminho, dados = {}, { comCsrf = true, cabecalhos = {} } = {}) {
-    const corpo = new URLSearchParams({ ...(comCsrf ? { _csrf: this.csrf } : {}), ...dados });
+    // Um valor em lista (as caixas de "membros") vira o campo repetido, como o navegador manda.
+    const corpo = new URLSearchParams();
+    for (const [k, v] of Object.entries({ ...(comCsrf ? { _csrf: this.csrf } : {}), ...dados })) {
+      for (const item of [].concat(v)) corpo.append(k, item);
+    }
     return this.pedir(caminho, {
       metodo: "POST", corpo, cabecalhos: { "content-type": "application/x-www-form-urlencoded", ...cabecalhos },
     });

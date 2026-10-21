@@ -238,6 +238,16 @@ function exigir(teste, mensagem) {
 // botao, mas quem garante a regra e sempre a rota. Esconder botao e
 // conveniencia; barrar e seguranca.
 export const exigirEdicao = exigir(podeEditar, "Sua conta só tem acesso de leitura.");
+
+/**
+ * Aba em desenvolvimento (Conexoes, Corporativo): quem nao a ve recebe 404, como
+ * se a tela nao existisse — nem a existencia dela vaza. `req.veAba` vem do app.
+ */
+export const exigirAba = (aba) => (req, res, next) => {
+  if (!req.usuario) return exigirLogin(req, res, next);
+  if (req.veAba?.(aba)) return next();
+  return res.status(404).renderizar("erros/404.html", { titulo: "Não encontrado", mensagem: "Esta página não existe." });
+};
 export const exigirAdministracao = exigir(
   podeAdministrar,
   "Só quem administra o painel pode mexer em contas e acessos.",

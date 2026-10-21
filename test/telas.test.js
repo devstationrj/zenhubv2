@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 
+import { liberarAba } from "../backend/dominio/configuracao.js";
 import * as repo from "../backend/dominio/repositorio.js";
 import { hojeNoFuso, inicioDaSemana, somarDias } from "../backend/dominio/tempo.js";
 import { SENHA, subir } from "./apoio-web.js";
@@ -42,6 +43,9 @@ let base;
 before(async () => {
   app = await subir();
   hoje = hojeNoFuso(app.config.fuso);
+  // Conexoes e Corporativo nascem escondidas (test/equipes.test.js cobre isso); aqui ficam abertas.
+  await liberarAba(app.banco, "perfis", true);
+  await liberarAba(app.banco, "conexoes", true);
   const contaDoEditor = await app.criarConta("editor", "Marketing", { pessoa: "Conta do Editor" });
   await app.criarConta("leitor", "Diretoria");
   const contaDoAdmin = await app.criarConta("admin", "Administracao");

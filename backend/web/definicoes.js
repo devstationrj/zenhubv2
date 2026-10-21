@@ -241,6 +241,33 @@ export function definicaoDePessoa(pessoa) {
   };
 }
 
+// --------------------------------------------------------------------- equipe
+//
+// Nome, cor, lider e membros. As pessoas elegiveis (ativas, sem conta de
+// superusuario) chegam da rota, prontas: o lider e uma delas; os membros, varias.
+
+/** Definicao do formulario de equipe. `pessoas` = pessoasElegiveis(...). */
+export function definicaoDeEquipe(pessoas) {
+  const opcoes = pessoas.map((p) => [String(p.id), p.nome, { foto: p.foto, iniciais: p.iniciais, detalhe: p.area }]);
+  return {
+    modelo: "equipe",
+    campos: [
+      { nome: "nome", placeholder: "Ex.: Audiovisual, Design, Diretoria" },
+      { nome: "cor", ajuda: "A cor da equipe no organograma e nos cartões." },
+      { nome: "lider", tipo: "escolha", rotulo: "líder", opcoes: opcoes.map(([v, r]) => [v, r]), branco: true,
+        ajuda: "Quem responde pela equipe. Entra como membro sozinho." },
+      { nome: "membros", tipo: "multipla", rotulo: "membros", opcoes, numerico: true, branco: true,
+        ajuda: "Uma pessoa pode estar em mais de uma equipe. Quem tem conta de superusuário não entra em equipe." },
+      { nome: "descricao", linhas: 3, placeholder: "Ex.: Grava, edita e entrega os vídeos do podcast e das redes." },
+    ],
+    vazio: { lider: "sem líder por enquanto" },
+    async validar(form) {
+      if (form.valores.lider) form.valores.lider = Number(form.valores.lider);
+      else form.valores.lider = null;
+    },
+  };
+}
+
 export const DEFINICAO_TROCAR_SENHA = {
   campos: [
     { nome: "senha", tipo: "senha", rotulo: "senha nova",

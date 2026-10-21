@@ -6,7 +6,8 @@
 
 import { agoraParaBanco } from "../dominio/tempo.js";
 import {
-  ddlAnexos, ddlAnexosDaAgenda, ddlBase, ddlBiografiaDaEquipe, ddlFotoDaEquipe, ddlPedidosDeAcesso, ddlQuadros,
+  ddlAnexos, ddlAnexosDaAgenda, ddlBase, ddlBiografiaDaEquipe, ddlEquipes, ddlFotoDaEquipe, ddlPedidosDeAcesso,
+  ddlQuadros,
 } from "./esquema.js";
 
 // Os tres niveis de acesso. Sao dados do sistema, nao cadastro do dia a dia:
@@ -89,6 +90,13 @@ export const MIGRACOES = [
     descricao: "Quem não tem conta pede acesso pelo e-mail na tela de entrar; quem administra aceita ou recusa na Administração.",
     async aplicar(tx) {
       await tx.executarDdl(ddlPedidosDeAcesso(tx.dialeto));
+    },
+  },
+  {
+    id: "0009_equipes_e_configuracao",
+    descricao: "Equipes (setores com líder e membros, uma pessoa em várias) e a configuração do painel (abas em desenvolvimento).",
+    async aplicar(tx) {
+      await tx.executarDdl(ddlEquipes(tx.dialeto));
     },
   },
 ];

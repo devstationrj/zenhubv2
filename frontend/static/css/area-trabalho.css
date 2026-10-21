@@ -469,6 +469,7 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
    ===================================================================== */
 .menu-botao,.menu-fundo,.menu-topo{display:none}
 @media(max-width:900px){
+  /* No celular a barra volta para o topo (a gaveta é que abre pela direita). */
   .app{flex-direction:column}
   .navtopo{position:sticky; top:0; height:auto; flex:0 0 auto; flex-direction:row; align-items:center; flex-wrap:wrap; gap:0 12px; min-height:52px; padding:0 16px}
   .navtopo-marca{min-height:52px; padding:0; border:0; margin-right:auto}
@@ -488,11 +489,12 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
   .com-menu .menu-botao:hover{background:var(--surface-4)}
   .com-menu .menu-fundo{display:block; position:fixed; inset:0; z-index:40; background:var(--veu); opacity:0; pointer-events:none; transition:opacity .25s ease}
   .com-menu .menu-fundo.aberto{opacity:1; pointer-events:auto}
+  /* A gaveta abre pela direita, do mesmo lado em que a barra fica no desktop. */
   .com-menu .navtopo-menu{
-    display:flex; flex-direction:column; gap:12px; position:fixed; top:0; bottom:0; left:0; z-index:41;
+    display:flex; flex-direction:column; gap:12px; position:fixed; top:0; bottom:0; right:0; z-index:41;
     width:min(300px,86%); padding:14px 12px 18px; overflow-y:auto; background:var(--ground); color:var(--nav-ink);
-    border-right:1px solid var(--nav-line); box-shadow:var(--sombra-2);
-    transform:translateX(-104%); visibility:hidden; transition:transform .3s cubic-bezier(.2,.8,.2,1), visibility 0s linear .3s;
+    border-left:1px solid var(--nav-line); box-shadow:var(--sombra-2);
+    transform:translateX(104%); visibility:hidden; transition:transform .3s cubic-bezier(.2,.8,.2,1), visibility 0s linear .3s;
   }
   .com-menu .navtopo-menu.aberto{transform:none; visibility:visible; transition:transform .3s cubic-bezier(.2,.8,.2,1)}
   .com-menu .menu-topo{display:flex; align-items:center; justify-content:space-between; padding:0 6px}
@@ -511,7 +513,7 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
   .com-menu .navtopo-menu.aberto .aba-grupo:nth-child(3){animation-delay:.08s}
   .com-menu .navtopo-menu.aberto .aba-grupo:nth-child(n+4){animation-delay:.12s}
 }
-@keyframes menu-chega{from{opacity:0; transform:translateX(-14px)}to{opacity:1; transform:none}}
+@keyframes menu-chega{from{opacity:0; transform:translateX(14px)}to{opacity:1; transform:none}}
 
 /* =====================================================================
    AVISOS DE TEMPO REAL — "Ana moveu “X” para Feito", num cantinho.
@@ -554,3 +556,100 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
 .pedido-aceitar{display:flex; align-items:flex-end; gap:8px; flex-wrap:wrap}
 .pedido-aceitar .field{min-width:280px; gap:4px}
 .pedido-aceitar select{min-height:34px; padding:5px 30px 5px 10px}
+
+/* =====================================================================
+   ORGANOGRAMA (Administração) — quem administra e desenvolve na raiz; as
+   equipes no nível de baixo, cada uma com a cor própria, o líder em destaque
+   e os membros em fileira. As linhas são bordas: nada de SVG.
+   ===================================================================== */
+/* As cores das equipes: fundo pálido e tinta escura no Dia, o inverso na Noite. */
+:root{
+  --eq-azul:#2f5fe0; --eq-azul-soft:#e7edff;
+  --eq-verde:#1f8a4c; --eq-verde-soft:#def7e6;
+  --eq-laranja:#c2600e; --eq-laranja-soft:#fff0e0;
+  --eq-rosa:#c0266c; --eq-rosa-soft:#ffe6f0;
+  --eq-roxo:#6d3fc7; --eq-roxo-soft:#efe7ff;
+  --eq-ciano:#0e7c8c; --eq-ciano-soft:#dcf6f9;
+  --eq-cinza:#5b647a; --eq-cinza-soft:#eceef2;
+}
+:root[data-tema="noite"]{
+  --eq-azul:#7ea2ff; --eq-azul-soft:#16213f;
+  --eq-verde:#5fd38d; --eq-verde-soft:#142a1b;
+  --eq-laranja:#f0a35c; --eq-laranja-soft:#2e1f10;
+  --eq-rosa:#ff86b8; --eq-rosa-soft:#30141f;
+  --eq-roxo:#b89cff; --eq-roxo-soft:#231836;
+  --eq-ciano:#6ad8e6; --eq-ciano-soft:#0f2a2e;
+  --eq-cinza:#b4b4b4; --eq-cinza-soft:#222222;
+}
+.cor-azul{--eq:var(--eq-azul); --eq-soft:var(--eq-azul-soft)}
+.cor-verde{--eq:var(--eq-verde); --eq-soft:var(--eq-verde-soft)}
+.cor-laranja{--eq:var(--eq-laranja); --eq-soft:var(--eq-laranja-soft)}
+.cor-rosa{--eq:var(--eq-rosa); --eq-soft:var(--eq-rosa-soft)}
+.cor-roxo{--eq:var(--eq-roxo); --eq-soft:var(--eq-roxo-soft)}
+.cor-ciano{--eq:var(--eq-ciano); --eq-soft:var(--eq-ciano-soft)}
+.cor-cinza{--eq:var(--eq-cinza); --eq-soft:var(--eq-cinza-soft)}
+
+.organograma{display:flex; flex-direction:column; align-items:center; gap:0; padding:8px 0 4px}
+.org-raiz{display:flex; justify-content:center; gap:16px; flex-wrap:wrap}
+.org-no{display:flex; align-items:center; gap:14px; padding:14px 22px 14px 16px; background:var(--destaque-bg); color:var(--destaque-ink); border-radius:var(--r); min-width:260px}
+.org-no.org-vazio{background:transparent; color:var(--ink); border:1px dashed var(--line-strong)}
+.org-no-texto{display:flex; flex-direction:column; min-width:0}
+.org-no-texto b{font-size:15px; font-weight:600; line-height:1.25; overflow-wrap:anywhere}
+.org-no-texto small{font-size:12.5px; color:var(--destaque-muted); margin-top:2px}
+.org-equipe .org-no-texto small,.org-sem-equipe .org-no-texto small{color:var(--muted)}
+.org-foto{flex:none; border-radius:50%; object-fit:cover; object-position:center top; background:var(--surface-3); display:grid; place-items:center; font-weight:600; color:var(--ink-2); user-select:none}
+.org-foto.grande{width:56px; height:56px; font-size:18px}
+.org-foto.medio{width:44px; height:44px; font-size:15px}
+.org-foto.pequeno{width:26px; height:26px; font-size:10.5px}
+.org-admin .org-foto.sem-foto{background:var(--destaque-line); color:var(--destaque-ink)}
+.org-foto.vaga{background:transparent; border:1px dashed var(--line-strong); color:var(--faint)}
+/* A linha que desce da raiz e a que liga as equipes. */
+.org-tronco{width:1px; height:28px; background:var(--line-strong)}
+.org-equipes{position:relative; display:flex; justify-content:center; gap:16px; flex-wrap:wrap; width:100%; padding-top:18px}
+.org-equipes::before{content:""; position:absolute; top:0; left:12%; right:12%; height:1px; background:var(--line-strong)}
+.org-equipes:has(> :only-child)::before{display:none}
+.org-equipe{position:relative; flex:0 1 300px; display:flex; flex-direction:column; gap:12px; padding:16px 18px 12px; background:var(--surface); border:1px solid var(--line); border-top:3px solid var(--eq); border-radius:var(--r); min-width:0}
+.org-ramo{position:absolute; left:50%; top:-19px; width:1px; height:18px; background:var(--line-strong)}
+.org-equipes:has(> :only-child) .org-ramo{top:-18px}
+.org-equipe-topo{display:flex; align-items:center; gap:8px; min-width:0}
+.org-cor{flex:none; width:10px; height:10px; border-radius:50%; background:var(--eq)}
+.org-equipe-topo h3{font-size:16px; font-weight:600; flex:1 1 auto; min-width:0; overflow-wrap:anywhere}
+.org-total{font-size:12px; color:var(--muted); white-space:nowrap}
+.org-descricao{margin:-4px 0 0; font-size:12.5px; line-height:1.5; color:var(--muted)}
+.org-lider{display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:var(--r-sm); background:var(--eq-soft)}
+.org-lider .org-no-texto b{font-size:14px}
+.org-lider .org-no-texto small{color:var(--eq); font-weight:500}
+.org-membros{list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:6px}
+.org-membros li{display:inline-flex; align-items:center; gap:7px; padding:3px 10px 3px 3px; border:1px solid var(--line); border-radius:var(--r-pill); font-size:12.5px; color:var(--ink-2); background:var(--surface); max-width:100%}
+.org-membros li span{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.org-membros .org-sem-membros{border:0; padding:0; color:var(--faint); font-size:12.5px}
+.org-acoes{display:flex; gap:4px; margin-top:auto; padding-top:8px; border-top:1px solid var(--line-soft)}
+.org-vazia{flex:0 1 520px; text-align:center}
+.org-sem-equipe{display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:22px; padding:10px 14px; border:1px dashed var(--line-strong); border-radius:var(--r); max-width:100%}
+.org-sem-equipe-rotulo{font-size:12.5px; font-weight:500; color:var(--muted); white-space:nowrap}
+@media(max-width:700px){
+  .org-equipes::before{display:none}
+  .org-ramo{display:none}
+  .org-equipe{flex-basis:100%}
+  .org-no{min-width:0; width:100%}
+}
+
+/* As caixas de escolha múltipla (os membros de uma equipe, no formulário). */
+.caixas{display:grid; grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr)); gap:8px}
+.caixa{display:flex; align-items:center; gap:10px; padding:8px 10px; border:1px solid var(--line); border-radius:var(--r-sm); background:var(--surface); cursor:pointer; min-width:0}
+.caixa:hover{border-color:var(--line-hover)}
+.caixa:has(input:checked){border-color:var(--accent); background:var(--accent-soft)}
+.caixa input{margin:0; width:16px; height:16px; flex:none; accent-color:var(--accent)}
+.caixa .avatar{width:28px; height:28px; font-size:11px}
+.caixa .avatar-foto{object-fit:cover; object-position:center top}
+.caixa-texto{display:flex; flex-direction:column; min-width:0; line-height:1.3}
+.caixa-texto b{font-size:13.5px; font-weight:500; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.caixa-texto small{font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.pagina-formulario .form-campos .caixas{grid-column:1/-1}
+
+/* As abas em desenvolvimento (Administração): uma linha por aba, com o botão. */
+.abas-dev{list-style:none; margin:0; padding:0; display:flex; flex-direction:column}
+.abas-dev li{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:12px 0; border-top:1px solid var(--line-soft)}
+.abas-dev li:first-child{border-top:0; padding-top:4px}
+/* No menu, a aba que só o superusuário vê leva a marca "dev". */
+.aba-dev{margin-left:auto; font-size:10px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--accent-ink); background:var(--accent-soft); padding:1px 6px; border-radius:var(--r-xs)}

@@ -1,7 +1,10 @@
-{# A barra lateral (21/10/2026): a marca em cima, as seções em grupos com
-   ícone, e a conta embaixo, tudo no mesmo papel da página. No celular
+{# A barra lateral (22/10/2026, à direita): a marca em cima, as seções em grupos
+   com ícone, e a conta embaixo, tudo no mesmo papel da página. No celular
    (static/js/paginas.js) ela vira a gaveta aberta pelo botão de menu; sem
-   JavaScript, fica no topo como uma linha que rola. #}
+   JavaScript, fica no topo como uma linha que rola.
+   As abas em desenvolvimento (Conexões, Corporativo) só aparecem para quem pode
+   vê-las (ve_aba, de dominio/configuracao.js): o superusuário sempre, com a marca
+   "dev" enquanto não liberou; os outros só depois de liberadas. #}
 {% macro icone(nome) %}
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   {%- if nome == "visao" -%}<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="11" width="8" height="10" rx="2"/><rect x="3" y="14" width="8" height="7" rx="2"/>
@@ -20,12 +23,12 @@
   {%- endif -%}
 </svg>
 {% endmacro %}
-{% macro item(chave, rota, rotulo) %}
-<a class="aba" href="{{ url(rota) }}" {% if aba == chave %}aria-current="page"{% endif %}>{{ icone(chave) }}<span>{{ rotulo }}</span></a>
+{% macro item(chave, rota, rotulo, dev=false) %}
+<a class="aba" href="{{ url(rota) }}" {% if aba == chave %}aria-current="page"{% endif %}>{{ icone(chave) }}<span>{{ rotulo }}</span>{% if dev %}<i class="aba-dev" title="Em desenvolvimento: só você vê. Libere na Administração.">dev</i>{% endif %}</a>
 {% endmacro %}
 <aside class="navtopo">
-  <a class="navtopo-marca" href="{{ url('visao_geral') }}" title="Central de Marketing — Zen Seguros">
-    <img src="{{ estatico('img/zen-seguros.png') }}" alt="Zen Seguros" width="440" height="151">
+  <a class="navtopo-marca" href="{{ url('visao_geral') }}" title="Central Zen">
+    <img src="{{ estatico('img/zen.png') }}" alt="Zen" width="440" height="151">
   </a>
   <button class="menu-botao" type="button" data-menu-abrir aria-controls="menu-principal" aria-expanded="false" aria-label="Abrir o menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <div class="menu-fundo" data-menu-fundo></div>
@@ -51,7 +54,7 @@
       <div class="aba-grupo-itens">
         {{ item("metricas", "metricas", "Métricas") }}
         {{ item("influenciadores", "influenciadores", "Influenciadores") }}
-        {{ item("perfis", "perfis", "Corporativo") }}
+        {% if ve_aba("perfis") %}{{ item("perfis", "perfis", "Corporativo", not abas_liberadas.perfis) }}{% endif %}
       </div>
     </div>
     <div class="aba-grupo" role="group" aria-label="Sistema">
@@ -59,7 +62,7 @@
       <div class="aba-grupo-itens">
         {{ item("equipe", "equipe", "Equipe") }}
         {% if pode_administrar %}{{ item("administracao", "administracao", "Administração") }}{% endif %}
-        {{ item("conexoes", "conexoes", "Conexões") }}
+        {% if ve_aba("conexoes") %}{{ item("conexoes", "conexoes", "Conexões", not abas_liberadas.conexoes) }}{% endif %}
       </div>
     </div>
   </nav>

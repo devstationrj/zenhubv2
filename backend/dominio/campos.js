@@ -132,6 +132,15 @@ export function limparCampo(campo, bruto, ctx = {}) {
       return { valor: id };
     }
 
+    case "multipla": {
+      // Varias caixas marcadas: cada valor precisa ser uma das opcoes (ids, como texto).
+      const lista = [].concat(bruto ?? []).map((v) => String(v).trim()).filter(Boolean);
+      const validos = new Set((campo.opcoes ?? []).map(([v]) => String(v)));
+      if (lista.some((v) => !validos.has(v))) return { erro: "Faça uma escolha válida. Um dos itens marcados não existe." };
+      if (!lista.length && !campo.branco) return { erro: "Marque ao menos um item." };
+      return { valor: [...new Set(lista)].map((v) => (campo.numerico ? Number(v) : v)) };
+    }
+
     default:
       throw new Error(`tipo de campo desconhecido: ${campo.tipo}`);
   }

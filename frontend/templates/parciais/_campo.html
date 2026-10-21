@@ -7,7 +7,7 @@
 #}
 {% macro campo(c) %}
 <label class="field {% if c.largo %}wide{% endif %} {% if c.erros | length %}com-erro{% endif %}" for="{{ c.id }}">
-  <span>{{ c.rotulo }}{% if c.obrigatorio %} <i class="obrigatorio" title="obrigatório">*</i>{% endif %}</span>
+  <span id="{{ c.id }}_rotulo">{{ c.rotulo }}{% if c.obrigatorio %} <i class="obrigatorio" title="obrigatório">*</i>{% endif %}</span>
 
   {% if c.widget == "textarea" %}
     <textarea name="{{ c.nome }}" id="{{ c.id }}" rows="{{ c.linhas }}"
@@ -21,6 +21,20 @@
 
   {% elif c.widget == "checkbox" %}
     <input type="checkbox" name="{{ c.nome }}" id="{{ c.id }}" {% if c.marcado %}checked{% endif %}>
+
+  {% elif c.widget == "caixas" %}
+    {# Várias caixas (os membros de uma equipe): cada uma com o avatar e o nome. #}
+    <div class="caixas" role="group" aria-labelledby="{{ c.id }}_rotulo">
+      {% for o in c.opcoes %}
+        <label class="caixa">
+          <input type="checkbox" name="{{ c.nome }}" value="{{ o.valor }}" {% if o.selecionada %}checked{% endif %}>
+          {% if o.foto %}<img class="avatar avatar-foto" src="/media/{{ o.foto }}" alt="">{% else %}<span class="avatar" aria-hidden="true">{{ o.iniciais }}</span>{% endif %}
+          <span class="caixa-texto"><b>{{ o.rotulo }}</b>{% if o.detalhe %}<small>{{ o.detalhe }}</small>{% endif %}</span>
+        </label>
+      {% else %}
+        <div class="empty">Ninguém disponível ainda. Cadastre as pessoas primeiro.</div>
+      {% endfor %}
+    </div>
 
   {% elif c.widget == "arquivo" %}
     {% if c.arquivoAtual %}

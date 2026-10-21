@@ -3,12 +3,14 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 
+import { liberarAba } from "../backend/dominio/configuracao.js";
 import { LimiteDeTentativas, verificarHost } from "../backend/web/seguranca.js";
 import { SENHA, subir } from "./apoio-web.js";
 
 let app;
 before(async () => {
   app = await subir({ limiteDeLogin: new LimiteDeTentativas({ porConta: 3, porIp: 50 }) });
+  await liberarAba(app.banco, "conexoes", true);
   await app.criarConta("admin", "Administracao");
   await app.criarConta("editor", "Marketing", { pessoa: "Thais Editora" });
   await app.criarConta("leitor", "Diretoria");

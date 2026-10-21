@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Central de Marketing da Zen Seguros: painel operacional com tempo real (Node.js).",
+  "description": "Central Zen: painel operacional do marketing, com tempo real (Node.js).",
   "engines": {
     "node": ">=22.13"
   },

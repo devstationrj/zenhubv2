@@ -64,6 +64,11 @@ export const ROTAS = {
   // Pedidos de acesso (quem pediu pela tela de entrar): aceitar vira pessoa + conta.
   aceitar_pedido: "/administracao/pedidos/:pk/aceitar/",
   recusar_pedido: "/administracao/pedidos/:pk/recusar/",
+  // Equipes (setores com lider e membros) e as abas em desenvolvimento.
+  criar_equipe: "/administracao/equipes/nova/",
+  editar_equipe: "/administracao/equipes/:pk/editar/",
+  excluir_equipe: "/administracao/equipes/:pk/excluir/",
+  liberar_aba: "/administracao/abas/:aba/",
 
   entrar: "/contas/entrar/",
   pedir_acesso: "/contas/pedir-acesso/",

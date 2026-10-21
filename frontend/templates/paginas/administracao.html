@@ -2,18 +2,20 @@
 {% from "parciais/_acoes.html" import acao with context %}
 
 {#
-  Administração — pessoas, contas e níveis num lugar só.
+  Administração — as equipes (organograma), as pessoas e contas, e as abas em
+  desenvolvimento, num lugar só.
 
-  Espera: linhas (pessoa, conta, nivel, bloqueada, pode_mexer, sou_eu), soltas, pedidos, niveis.
+  Espera: equipes (com lider e membros), raiz (quem administra e desenvolve),
+  sem_equipe, linhas (pessoa, conta, nivel, bloqueada, pode_mexer, sou_eu), soltas,
+  pedidos, niveis, abas (só para o superusuário).
 #}
 
-{% block conteudo %}
+{% macro retrato(p, tamanho) %}
+  {% if p.foto %}<img class="org-foto {{ tamanho }}" src="/media/{{ p.foto }}" alt="" loading="lazy">
+  {% else %}<span class="org-foto {{ tamanho }} sem-foto" aria-hidden="true">{{ p.iniciais }}</span>{% endif %}
+{% endmacro %}
 
-<div class="sectionhead centro">
-  <p>Quem faz parte da equipe, quem entra no painel e com que permissão.</p>
-  <div class="spacer"></div>
-  {{ acao("adicionar", "Pessoa", url("criar_pessoa"), { classe: "primary", dica: "Cadastrar uma pessoa" }) }}
-</div>
+{% block conteudo %}
 
 {# Quem pediu acesso pela tela de entrar: aceitar vira pessoa + conta, recusar apaga. #}
 {% if pedidos | length %}
@@ -51,6 +53,95 @@
   </div>
 </section>
 {% endif %}
+
+{# ------------------------------------------------------------ as equipes #}
+<div class="sectionhead centro">
+  <h2>Equipes</h2>
+  <p>Setores e grupos de trabalho. Uma pessoa pode estar em mais de uma equipe; cada equipe tem um líder.</p>
+  <div class="spacer"></div>
+  {{ acao("adicionar", "Equipe", url("criar_equipe"), { classe: "primary", dica: "Criar uma equipe" }) }}
+</div>
+
+{# O organograma: quem administra e desenvolve na raiz; as equipes no nível de
+   baixo, cada uma com o líder em destaque e os membros em fileira. #}
+<section class="organograma" aria-label="Organograma">
+  <div class="org-raiz">
+    {% for p in raiz %}
+      <article class="org-no org-admin">
+        {{ retrato(p, "grande") }}
+        <div class="org-no-texto">
+          <b>{{ p.nome }}</b>
+          <small>Administração e desenvolvimento</small>
+        </div>
+      </article>
+    {% else %}
+      <article class="org-no org-admin org-vazio"><div class="org-no-texto"><b>Sem superusuário ativo</b><small>crie um com <code>criar-superusuario</code></small></div></article>
+    {% endfor %}
+  </div>
+
+  {% if equipes | length %}
+  <div class="org-tronco" aria-hidden="true"></div>
+  <div class="org-equipes">
+    {% for e in equipes %}
+      <article class="org-equipe cor-{{ e.cor }}">
+        <div class="org-ramo" aria-hidden="true"></div>
+        <header class="org-equipe-topo">
+          <span class="org-cor" aria-hidden="true"></span>
+          <h3>{{ e.nome }}</h3>
+          <span class="org-total">{{ e.total }} pessoa{{ e.total | pluralize }}</span>
+        </header>
+        {% if e.descricao %}<p class="org-descricao">{{ e.descricao }}</p>{% endif %}
+
+        <div class="org-lider">
+          {% if e.lider %}
+            {{ retrato(e.lider, "medio") }}
+            <div class="org-no-texto"><b>{{ e.lider.nome }}</b><small>Líder{% if e.lider.area %} · {{ e.lider.area }}{% endif %}</small></div>
+          {% else %}
+            <span class="org-foto medio sem-foto vaga" aria-hidden="true">?</span>
+            <div class="org-no-texto"><b>Sem líder</b><small>escolha ao editar a equipe</small></div>
+          {% endif %}
+        </div>
+
+        <ul class="org-membros">
+          {% for m in e.membros %}
+            <li title="{{ m.nome }}{% if m.area %} · {{ m.area }}{% endif %}">
+              {{ retrato(m, "pequeno") }}
+              <span>{{ m.nome }}</span>
+            </li>
+          {% else %}
+            <li class="org-sem-membros">Só o líder por enquanto.</li>
+          {% endfor %}
+        </ul>
+
+        <footer class="org-acoes">
+          {{ acao("editar", "Editar", url("editar_equipe", e.id), { classe: "tiny ghost", rotulo_aria: "Editar a equipe " ~ e.nome }) }}
+          {{ acao("excluir", "Excluir", url("excluir_equipe", e.id), { classe: "tiny ghost", confirmar: "Excluir a equipe “" ~ e.nome ~ "”?", texto: "Ninguém é apagado: só a equipe deixa de existir." }) }}
+        </footer>
+      </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="org-tronco" aria-hidden="true"></div>
+  <div class="org-equipes"><div class="empty org-vazia">Nenhuma equipe ainda. Crie a primeira: Audiovisual, Design, Diretoria…</div></div>
+  {% endif %}
+
+  {% if sem_equipe | length %}
+    <div class="org-sem-equipe">
+      <span class="org-sem-equipe-rotulo">Sem equipe</span>
+      <ul class="org-membros">
+        {% for m in sem_equipe %}<li title="{{ m.nome }}">{{ retrato(m, "pequeno") }}<span>{{ m.nome }}</span></li>{% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+</section>
+
+{# ------------------------------------------------------- pessoas e contas #}
+<div class="sectionhead centro">
+  <h2>Pessoas e acessos</h2>
+  <p>Quem faz parte do time, quem entra no painel e com que permissão.</p>
+  <div class="spacer"></div>
+  {{ acao("adicionar", "Pessoa", url("criar_pessoa"), { classe: "primary", dica: "Cadastrar uma pessoa" }) }}
+</div>
 
 <section class="panel">
   <div class="tablewrap">
@@ -150,6 +241,32 @@
       </ul>
     </div>
   </section>
+{% endif %}
+
+{# ------------------------------------------------ abas em desenvolvimento #}
+{% if abas | length %}
+<section class="panel">
+  <header><h2>Abas em desenvolvimento</h2>
+    <span class="hint">só você as vê até liberar; liberada, aparece para todo mundo</span>
+  </header>
+  <div class="body">
+    <ul class="abas-dev">
+      {% for a in abas %}
+        <li>
+          <div>
+            <div class="rowmain">{{ a.rotulo }}</div>
+            <div class="rowsub">{% if a.liberada %}visível para toda a equipe{% else %}escondida: só o superusuário abre{% endif %}</div>
+          </div>
+          <form method="post" action="{{ url('liberar_aba', a.aba) }}" class="acao-inline">
+            <input type="hidden" name="_csrf" value="{{ csrf }}">
+            <input type="hidden" name="visivel" value="{% if a.liberada %}0{% else %}1{% endif %}">
+            <button class="btn tiny {% if not a.liberada %}primary{% endif %}" type="submit">{% if a.liberada %}Esconder{% else %}Liberar para todos{% endif %}</button>
+          </form>
+        </li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
 {% endif %}
 
 <section class="panel">

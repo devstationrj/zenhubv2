@@ -50,6 +50,18 @@ export const CORES_ANOTACAO = [
 /** As listas que todo quadro novo ganha (depois cada um renomeia, apaga ou cria outras). */
 export const LISTAS_INICIAIS = ["A fazer", "Fazendo", "Feito"];
 
+// A cor da equipe: a faixa do cartao no organograma e, depois, o selo nos cartoes
+// e no calendario. Nomes, nao hexadecimais: cada tema (Dia/Noite) pinta do seu jeito.
+export const CORES_EQUIPE = [
+  ["azul", "Azul"],
+  ["verde", "Verde"],
+  ["laranja", "Laranja"],
+  ["rosa", "Rosa"],
+  ["roxo", "Roxo"],
+  ["ciano", "Ciano"],
+  ["cinza", "Cinza"],
+];
+
 export const STATUS_PROJETO = [
   ["planejamento", "Planejamento"],
   ["andamento", "Em andamento"],
@@ -130,6 +142,23 @@ export const MODELOS = {
       ["core_itemagenda", "responsavel_id"],
       ["core_projeto", "responsavel_id"],
     ],
+  },
+
+  // A equipe (um setor, um grupo de trabalho). Os membros ficam em core_equipemembro,
+  // fora do descritor: dominio/equipes.js grava os dois juntos.
+  equipe: {
+    tabela: "core_equipe",
+    singular: "equipe",
+    campos: {
+      nome: texto("nome", 80, { unico: true, mensagemUnico: "Já existe uma equipe com este nome." }),
+      cor: escolha("cor", CORES_EQUIPE, { padrao: "azul" }),
+      descricao: longo("o que a equipe faz", { max: 300 }),
+      lider: relacao("lider", "líder", "responsavel"),
+      atualizado_em: auto("atualizado_em"),
+    },
+    assuntos: ["equipe", "administracao"],
+    aoExcluir: [],
+    cascata: [["core_equipemembro", "equipe_id"]],
   },
 
   projeto: {

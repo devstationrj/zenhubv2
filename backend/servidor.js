@@ -15,7 +15,7 @@ try {
 }
 
 const central = await iniciar({ config });
-console.log(`Central de Marketing no ar em http://${config.host}:${central.porta}/  (${config.producao ? "producao" : "desenvolvimento"})`);
+console.log(`Central Zen no ar em http://${config.host}:${central.porta}/  (${config.producao ? "producao" : "desenvolvimento"})`);
 
 let encerrando = false;
 async function desligar(sinal) {

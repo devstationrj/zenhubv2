@@ -1,4 +1,4 @@
-# Central de Marketing — Zen Seguros
+# Central Zen — painel de marketing
 
 Painel operacional do marketing: agenda semanal, quadros de demandas e anotações (de cada conta, compartilháveis), projetos e
 arquivos, métricas por canal, influenciadores e perfis dos diretores.

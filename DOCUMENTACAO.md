@@ -1,4 +1,4 @@
-# Central de Marketing — Zen Seguros
+# Central Zen — painel de marketing
 
 Painel operacional do setor de marketing de uma corretora de seguros brasileira.
 Substitui uma lista manuscrita de demandas e planilhas soltas.
@@ -169,6 +169,34 @@ até 400 caracteres), editada no formulário e mostrada no cartão.
 `node backend/cli.js importar-equipe` (`backend/banco/equipe.js`) acha cada pessoa pelo nome,
 atualiza área/líder/biografia, só põe foto em quem não tem, liga a conta pelo nome de usuário se
 ela existir lá e deixa um líder só. Mudou a equipe em desenvolvimento? Exporte de novo e suba.
+
+**Equipes** (22/10/2026, migração `0009`, tomando o Runrun.it de referência — ver
+`docs/referencia-runrun.md`): um setor ou grupo de trabalho (`core_equipe`: nome, cor, descrição,
+líder) com membros em `core_equipemembro`. Membro é **pessoa** (`core_responsavel`), não conta:
+quem não entra no painel também faz parte de um setor. Uma pessoa pode estar em várias equipes;
+cada equipe tem um líder, que entra como membro sozinho. **Quem é superusuário não entra em
+equipe nenhuma**: é a conta de administração e desenvolvimento, e aparece sozinha na raiz do
+**organograma** da Administração (`.organograma`, só CSS, sem SVG), com as equipes no nível de
+baixo, cada uma na própria cor (`CORES_EQUIPE`, tokens `--eq-*` por tema). Ler e gravar ficam em
+`backend/dominio/equipes.js` (`salvarEquipe` grava equipe e membros numa transação e ignora
+inativos de fora e superusuários); as rotas em `visoes/administracao.js`; o formulário usa o
+campo **`multipla`** (caixas com avatar, widget `caixas` em `_campo.html`), que o motor ganhou
+para isto — um campo repetido vira lista também no multipart (`uploads.js`). A equipe é a unidade
+do que vem depois (agenda compartilhada, chat, quadros por equipe).
+
+**Abas em desenvolvimento** (22/10/2026): Conexões e Corporativo nascem **escondidas** de todo
+mundo, menos do superusuário, que as vê com a marca `dev` no menu. Liberar para todos (ou
+esconder de novo) é a seção "Abas em desenvolvimento" da Administração, só para ele; a escolha
+fica em `core_configuracao` (`dominio/configuracao.js`, `ABAS_OCULTAVEIS`). A regra é da rota
+(`exigirAba` em `seguranca.js`): quem não vê recebe **404**, como se a tela não existisse — o
+menu só acompanha (`ve_aba` e `abas_liberadas` em `res.locals`). O cadastro da aba escondida
+(`/cadastro/perfil/...`) some junto. Aba nova em desenvolvimento = uma linha em `ABAS_OCULTAVEIS`.
+
+**Marca e lado** (22/10/2026): o painel se chama **Central Zen** e o logotipo é só "Zen"
+(`static/img/zen.png`, recortado do original — a palavra "Seguros" saiu de todos os nomes e
+logotipos). A **barra lateral fica à direita** (`.app{flex-direction:row-reverse}`; a folha
+afasta-se 8px da esquerda; no celular a gaveta abre pela direita). A ordem do HTML não mudou:
+barra, palco.
 
 **Quem está online** aparece no cartão da Equipe: ponto verde e "Online" para a conta que tem
 alguma tela do painel aberta; "Offline" (tem conta, não está) e "Sem acesso ao painel" (sem

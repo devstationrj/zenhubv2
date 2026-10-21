@@ -7,6 +7,7 @@ import path from "node:path";
 
 import express from "express";
 
+import { abasLiberadas, veAba } from "../dominio/configuracao.js";
 import { criarServicos } from "../dominio/servicos.js";
 import { podeAdministrar, podeEditar, nivelDe } from "../dominio/permissoes.js";
 import { ROTAS, caminhoSeguro } from "./rotas.js";
@@ -85,11 +86,21 @@ export function criarApp(deps) {
   app.use(carregarSessao({ config, banco }));
 
   // O que toda tela precisa saber de quem esta olhando.
-  app.use((req, res, next) => {
+  app.use(async (req, res, next) => {
     res.locals.usuario = req.usuario;
     res.locals.pode_editar = podeEditar(req.usuario);
     res.locals.pode_administrar = podeAdministrar(req.usuario);
     res.locals.nivel = req.usuario ? nivelDe(req.usuario) : "";
+    // As abas em desenvolvimento (Conexoes, Corporativo): o superusuario sempre as ve;
+    // os outros, so depois de liberadas na Administracao. A rota confere de novo.
+    try {
+      const liberadas = req.usuario ? await abasLiberadas(banco) : {};
+      res.locals.abas_liberadas = liberadas;
+      res.locals.ve_aba = (aba) => veAba(req.usuario, aba, liberadas);
+      req.veAba = res.locals.ve_aba;
+    } catch (erro) {
+      return next(erro);
+    }
     res.locals.csrf = req.sessao?.csrf ?? "";
     res.locals.caminho = req.path;
     res.locals.debug = config.debug;

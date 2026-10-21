@@ -340,3 +340,36 @@ export function ddlPedidosDeAcesso(dialeto) {
        ip ${t.texto(64)} ${nn})`,
   ];
 }
+
+/**
+ * Equipes e configuracao do painel (migracao 0009).
+ *
+ * Equipe e um setor ou um grupo de trabalho (Audiovisual, Design, Diretoria...), com
+ * um lider e membros — pessoas da equipe (core_responsavel), nao contas: quem ainda
+ * nao entra no painel tambem pode estar numa equipe. Uma pessoa pode estar em varias.
+ * core_configuracao guarda escolhas do painel inteiro (chave -> valor), como quais
+ * abas em desenvolvimento ja aparecem para todo mundo.
+ */
+export function ddlEquipes(dialeto) {
+  const t = tipos(dialeto);
+  const nn = "NOT NULL";
+  return [
+    `CREATE TABLE IF NOT EXISTS core_equipe (
+       id ${t.pk},
+       nome ${t.texto(80)} ${nn} UNIQUE,
+       cor ${t.texto(20)} ${nn},
+       descricao ${t.longo} ${nn},
+       lider_id ${t.inteiro} NULL REFERENCES core_responsavel (id) ON DELETE SET NULL,
+       atualizado_em ${t.dataHora} ${nn})`,
+    `CREATE TABLE IF NOT EXISTS core_equipemembro (
+       id ${t.pk},
+       equipe_id ${t.inteiro} ${nn} REFERENCES core_equipe (id) ON DELETE CASCADE,
+       pessoa_id ${t.inteiro} ${nn} REFERENCES core_responsavel (id) ON DELETE CASCADE)`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_equipemembro_unico ON core_equipemembro (equipe_id, pessoa_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_equipemembro_pessoa ON core_equipemembro (pessoa_id)`,
+    `CREATE TABLE IF NOT EXISTS core_configuracao (
+       chave ${t.texto(60)} PRIMARY KEY,
+       valor ${t.texto(200)} ${nn},
+       atualizado_em ${t.dataHora} ${nn})`,
+  ];
+}

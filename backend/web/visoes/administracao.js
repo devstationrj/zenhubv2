@@ -8,11 +8,13 @@
 // conta de SUPERUSUARIO so e mexida por superusuario. Sem ela, um administrador
 // comum trocaria a senha da conta de socorro e passaria a ser o dono de tudo.
 
+import { ABAS_OCULTAVEIS, abasLiberadas, liberarAba } from "../../dominio/configuracao.js";
 import * as contas from "../../dominio/contas.js";
+import * as equipes from "../../dominio/equipes.js";
 import { NIVEIS, nivelDe, podeMexerNaConta } from "../../dominio/permissoes.js";
 import { pessoasEContas } from "../../dominio/consultas.js";
 import { aceitarPedidoDeAcesso, salvarPessoaComConta } from "../../dominio/pessoas.js";
-import { DEFINICAO_TROCAR_SENHA, definicaoDePessoa } from "../definicoes.js";
+import { DEFINICAO_TROCAR_SENHA, definicaoDeEquipe, definicaoDePessoa } from "../definicoes.js";
 import { Formulario } from "../formulario.js";
 import { ROTAS, url } from "../rotas.js";
 import { exigirAdministracao } from "../seguranca.js";
@@ -38,6 +40,12 @@ export function registrarAdministracao(app, ctx) {
   app.get(ROTAS.administracao, exigirAdministracao, async (req, res) => {
     const { pessoas, soltas } = await pessoasEContas(banco);
     const pedidos = await contas.listarPedidos(banco);
+    const lista = await equipes.listarEquipes(banco);
+    const raiz = await equipes.raizDoOrganograma(banco);
+    // Quem esta em alguma equipe; quem nao esta aparece como "sem equipe" no organograma.
+    const alocadas = new Set(lista.flatMap((e) => [e.lider?.id, ...e.membros.map((m) => m.id)]).filter(Boolean));
+    const semEquipe = (await equipes.pessoasElegiveis(banco)).filter((p) => !alocadas.has(p.id));
+    const liberadas = await abasLiberadas(banco);
     const linhas = pessoas.map((p) => ({
       pessoa: p,
       conta: p.conta,
@@ -55,7 +63,99 @@ export function registrarAdministracao(app, ctx) {
       soltas,
       pedidos,
       niveis: NIVEIS,
+      equipes: lista,
+      raiz,
+      sem_equipe: semEquipe,
+      // So o superusuario libera abas: e a conta de desenvolvimento.
+      abas: req.usuario.is_superuser ? ABAS_OCULTAVEIS.map(([aba, rotulo]) => ({ aba, rotulo, liberada: liberadas[aba] })) : [],
     });
+  });
+
+  // --------------------------------------------------------------- equipes
+  //
+  // Equipe = setor ou grupo de trabalho, com lider e membros (dominio/equipes.js).
+  // Quem administra cria, edita e apaga; o organograma da tela mostra o resultado.
+
+  async function equipeDaRota(req) {
+    const id = idDe(req.params.pk);
+    return id ? equipes.equipePorId(banco, id) : null;
+  }
+
+  const formularioDeEquipe = async (req, res, equipe) => {
+    const enviado = req.method === "POST";
+    const atuais = equipe ? [equipe.lider?.id, ...equipe.membros.map((m) => m.id)].filter(Boolean) : [];
+    const pessoas = await equipes.pessoasElegiveis(banco, { incluir: atuais });
+    const form = new Formulario(banco, definicaoDeEquipe(pessoas), {
+      dados: enviado ? req.body : null,
+      usuario: req.usuario,
+      instancia: equipe ? { id: equipe.id, nome: equipe.nome, cor: equipe.cor, descricao: equipe.descricao, lider: String(equipe.lider?.id ?? ""), membros: atuais } : null,
+    });
+
+    if (enviado && (await form.validar())) {
+      const r = await equipes.salvarEquipe(banco, form.valores, equipe);
+      anotar(req, `${equipe ? "editou" : "criou"} a equipe "${form.valores.nome}" (${r.membros.length} pessoa(s))`);
+      hub.publicarVarios(["equipe", "administracao"]);
+      return res.redirect(url("administracao"));
+    }
+    return res.renderizar("paginas/formulario.html", {
+      aba: "administracao",
+      titulo: equipe ? "Editar equipe" : "Nova equipe",
+      subtitulo: equipe ? equipe.nome : "um setor ou grupo de trabalho, com líder e membros",
+      form,
+      campos: form.campos(),
+      objeto: equipe,
+      url_excluir: equipe ? url("excluir_equipe", equipe.id) : null,
+      voltar_para: url("administracao"),
+    });
+  };
+
+  app.route(ROTAS.criar_equipe)
+    .get(exigirAdministracao, (req, res) => formularioDeEquipe(req, res, null))
+    .post(exigirAdministracao, (req, res) => formularioDeEquipe(req, res, null));
+
+  const editarEquipe = async (req, res) => {
+    const equipe = await equipeDaRota(req);
+    if (!equipe) return naoEncontrado(res, "Esta equipe não existe.");
+    return formularioDeEquipe(req, res, equipe);
+  };
+  app.route(ROTAS.editar_equipe).get(exigirAdministracao, editarEquipe).post(exigirAdministracao, editarEquipe);
+
+  const excluirEquipe = async (req, res) => {
+    const equipe = await equipeDaRota(req);
+    if (!equipe) return naoEncontrado(res, "Esta equipe não existe.");
+    if (req.method === "POST") {
+      await equipes.excluirEquipe(banco, equipe.id);
+      anotar(req, `apagou a equipe "${equipe.nome}"`);
+      hub.publicarVarios(["equipe", "administracao"]);
+      return res.redirect(url("administracao"));
+    }
+    return res.renderizar("paginas/confirmar_exclusao.html", {
+      aba: "administracao",
+      titulo: "Excluir equipe",
+      subtitulo: "confirme antes — não dá para desfazer",
+      objeto_texto: equipe.nome,
+      descricao: `${equipe.total} pessoa(s). Ninguém é apagado: só a equipe deixa de existir.`,
+      voltar_para: url("editar_equipe", equipe.id),
+    });
+  };
+  app.route(ROTAS.excluir_equipe).get(exigirAdministracao, excluirEquipe).post(exigirAdministracao, excluirEquipe);
+
+  // ------------------------------------------------- abas em desenvolvimento
+  //
+  // Conexoes e Corporativo nascem escondidas de todo mundo, menos do superusuario.
+  // Liberar e esconder e decisao dele, e de mais ninguem.
+
+  app.post(ROTAS.liberar_aba, exigirAdministracao, async (req, res) => {
+    if (!req.usuario.is_superuser) {
+      return res.status(403).renderizar("erros/403.html", { titulo: "Sem permissão", mensagem: "Só o superusuário libera abas em desenvolvimento." });
+    }
+    const aba = String(req.params.aba ?? "");
+    if (!ABAS_OCULTAVEIS.some(([a]) => a === aba)) return naoEncontrado(res, "Esta aba não existe.");
+    const visivel = req.body.visivel === "1";
+    await liberarAba(banco, aba, visivel);
+    anotar(req, `${visivel ? "liberou" : "escondeu"} a aba "${aba}"`);
+    hub.publicar("administracao");
+    return res.redirect(url("administracao"));
   });
 
   // ---------------------------------------------------------------- criar

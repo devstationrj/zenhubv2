@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf }}">
   {% if usuario %}<meta name="usuario-id" content="{{ usuario.id }}">{% endif %}
-  <title>{{ titulo }} — Central de Marketing</title>
+  <title>{{ titulo }} — Central Zen</title>
   {# O tema (Dia, Noite ou Auto) entra antes do CSS, sem defer, para a página não piscar. #}
   <script src="{{ estatico('js/tema.js') }}"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -34,7 +34,7 @@
   <div class="palco">
     <header class="barra-topo">
       <nav class="trilha" aria-label="Onde você está">
-        <span>Central de Marketing</span><span class="trilha-sep" aria-hidden="true">/</span><span class="trilha-atual">{{ titulo }}</span>
+        <span>Central Zen</span><span class="trilha-sep" aria-hidden="true">/</span><span class="trilha-atual">{{ titulo }}</span>
       </nav>
       <div class="spacer"></div>
       {% if not pode_editar %}

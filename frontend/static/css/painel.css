@@ -162,7 +162,9 @@ a:hover{text-decoration-color:var(--accent)}
    fundo, sem linha entre elas; a tela vive numa folha branca com borda de
    1px e cantos de 16px, 8px afastada da direita e de baixo. Nada tem sombra.
    ===================================================================== */
-.app{display:flex; min-height:100vh; background:var(--app-bg)}
+/* A barra lateral fica à DIREITA (22/10/2026): a ordem dos filhos no HTML segue
+   barra, palco — row-reverse inverte só o lugar, não o conteúdo. */
+.app{display:flex; flex-direction:row-reverse; min-height:100vh; background:var(--app-bg)}
 .navtopo{
   position:sticky; top:0; z-index:30; flex:0 0 var(--nav-largura); height:100vh;
   display:flex; flex-direction:column; gap:0;
@@ -206,9 +208,9 @@ a:hover{text-decoration-color:var(--accent)}
    está à esquerda; a ação principal e o tema à direita. */
 .barra-topo{
   position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:10px;
-  min-height:var(--barra-topo); padding:0 16px 0 0; background:var(--app-bg);
+  min-height:var(--barra-topo); padding:0 8px 0 16px; background:var(--app-bg);
 }
-.trilha{display:flex; align-items:center; gap:8px; min-width:0; padding-left:8px; font-size:13.5px; color:var(--muted); white-space:nowrap; overflow:hidden}
+.trilha{display:flex; align-items:center; gap:8px; min-width:0; padding-left:0; font-size:13.5px; color:var(--muted); white-space:nowrap; overflow:hidden}
 .trilha-sep{color:var(--line-strong)}
 .trilha-atual{color:var(--ink); font-weight:500; overflow:hidden; text-overflow:ellipsis}
 .barra-topo .pill{flex:none}
@@ -216,7 +218,7 @@ a:hover{text-decoration-color:var(--accent)}
 /* A folha: branca, com borda fina e cantos de 16px; a tela inteira mora nela. */
 main.folha{
   flex:1 1 auto; min-width:0; display:flex; flex-direction:column;
-  margin:0 8px 8px 0; background:var(--surface); border:1px solid var(--line); border-radius:16px;
+  margin:0 0 8px 8px; background:var(--surface); border:1px solid var(--line); border-radius:16px;
   min-height:calc(100vh - var(--barra-topo) - 8px);
 }
 /* O cabeçalho da página, já dentro da folha: o título a 24px e a frase do dia embaixo. */

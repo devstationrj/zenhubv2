@@ -88,8 +88,11 @@ function lerMultipart(req, res, next) {
     return res.status(400).type("text/plain").send("Formulário ilegível.");
   }
 
+  // Campo repetido (as caixas de "membros" de uma equipe) vira lista, como no
+  // formulario urlencoded.
   leitor.on("field", (nome, valor) => {
-    corpo[nome] = valor;
+    if (!(nome in corpo)) corpo[nome] = valor;
+    else corpo[nome] = [].concat(corpo[nome], valor);
   });
 
   leitor.on("file", (nome, fluxo, info) => {

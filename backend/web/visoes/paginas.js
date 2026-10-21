@@ -8,7 +8,7 @@ import { estado, INTEGRACOES, temColetaAutomatica } from "../../integracoes/regi
 import { avisosDaColeta, CANAL_DA_INTEGRACAO } from "../../integracoes/servico.js";
 import { CADASTROS, cadastroDe } from "../cadastros.js";
 import { ROTAS, url } from "../rotas.js";
-import { exigirEdicao, exigirLogin } from "../seguranca.js";
+import { exigirAba, exigirEdicao, exigirLogin } from "../seguranca.js";
 import { formatarData } from "../templates.js";
 import { fluxoDeCriacao, fluxoDeEdicao, fluxoDeExclusao } from "./crud.js";
 import { hojeDaEmpresa, naoEncontrado, paginaOuBloco } from "./comum.js";
@@ -140,7 +140,7 @@ export function registrarPaginas(app, ctx) {
   // ---------------------------------------------------------- listas simples
 
   const lista = (rota, aba, titulo, subtitulo, modelo, rotuloNovo, buscar) =>
-    app.get(rota, exigirLogin, async (req, res) =>
+    app.get(rota, exigirAba(aba), async (req, res) =>
       paginaOuBloco(req, res, {
         pagina: "paginas/lista_simples.html",
         blocos: { principal: "parciais/_lista.html" },
@@ -185,7 +185,7 @@ export function registrarPaginas(app, ctx) {
    * no .env. Nao chama API nenhuma — so compara o catalogo com o ambiente. E de
    * proposito: a tela abre rapido e nunca quebra porque um servico de fora caiu.
    */
-  app.get(ROTAS.conexoes, exigirLogin, async (req, res) => {
+  app.get(ROTAS.conexoes, exigirAba("conexoes"), async (req, res) => {
     const colhido = await consultas.coletadoNoMes(banco, primeiroDoMes(hojeDaEmpresa(config)));
     const integracoes = INTEGRACOES.map((i) => {
       const [situacao, faltando] = estado(i, env);
@@ -228,6 +228,8 @@ export function registrarPaginas(app, ctx) {
   const deCadastro = (fluxo) => (req, res, next) => {
     const cadastro = cadastroDe(req.params.tipo);
     if (!cadastro) return naoEncontrado(res, `Não existe cadastro chamado '${req.params.tipo}'.`);
+    // O cadastro de uma aba escondida (os perfis do Corporativo) some junto com ela.
+    if (!req.veAba(cadastro.aba)) return naoEncontrado(res, "Esta página não existe.");
     return fluxo(ctx, fichaDoCadastro(cadastro, req.params.tipo))(req, res, next);
   };
 
