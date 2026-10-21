@@ -12,9 +12,9 @@
   Mexeu numa classe tw:? Rode `npm run build`.
 #}
 
-{# O link "abrir ... →" no canto do título de cada seção: uma pílula de contorno azul. #}
+{# O link "abrir ... →" no canto do título de cada seção: texto em azul, sem caixa. #}
 {% macro ver_mais(endereco, texto) %}
-<a class="tw:ml-auto tw:[.frescor+&]:ml-0 tw:rounded-lg tw:border tw:border-estrela/25 tw:bg-white tw:px-3 tw:py-[5px] tw:text-[12.5px] tw:font-semibold tw:text-estrela tw:no-underline tw:transition-[background-color,color,transform] tw:duration-200 tw:hover:translate-x-0.5 tw:hover:bg-estrela tw:hover:text-white tw:motion-reduce:transition-none tw:motion-reduce:hover:translate-x-0" href="{{ endereco }}">{{ texto }} →</a>
+<a class="tw:ml-auto tw:[.frescor+&]:ml-0 tw:text-[14px] tw:font-medium tw:text-estrela tw:no-underline tw:underline-offset-4 tw:hover:underline" href="{{ endereco }}">{{ texto }} →</a>
 {% endmacro %}
 
 {# Duas colunas lado a lado; cada uma com pelo menos 340px, senão uma embaixo da outra. #}
@@ -168,7 +168,7 @@
       <div class="body">
         {% for item in hoje_agenda %}
           <div class="resumo-card {% if pode_editar %}cartao-clicavel{% endif %} tw:flex tw:flex-wrap tw:items-baseline tw:gap-2.5">
-            <span class="tw:text-[12px] tw:tabular-nums tw:text-apagado">{{ item.hora | hora("H:i") or "--:--" }}</span>
+            <span class="tw:w-11 tw:text-[14px] tw:tabular-nums tw:text-apagado">{{ item.hora | hora("H:i") or "—" }}</span>
             <div>
               <div class="rowmain">{{ item.titulo }}</div>{% if pode_editar %}{{ acao("editar", "Editar", url("editar_item_agenda", item.id) ~ "?next=/", { classe: "tiny ghost editar-cartao" }) }}{% endif %}
               <div class="rowsub">{{ item.tipo_rotulo }} · {{ item.canal_rotulo or "—" }}</div>
@@ -186,7 +186,7 @@
         {% for p in projetos %}
           <div class="resumo-card {% if pode_editar %}cartao-clicavel{% endif %}">
             <div class="tw:mb-[5px] tw:flex tw:justify-between tw:gap-2.5">
-              <span class="rowmain">{{ p.nome }}</span>{% if pode_editar %}{{ acao("editar", "Editar", url("editar_cadastro", "projeto", p.id) ~ "?next=/", { classe: "tiny ghost editar-cartao" }) }}{% endif %}<span class="tw:text-[12px] tw:tabular-nums tw:text-apagado">{{ p.progresso }}%</span>
+              <span class="rowmain">{{ p.nome }}</span>{% if pode_editar %}{{ acao("editar", "Editar", url("editar_cadastro", "projeto", p.id) ~ "?next=/", { classe: "tiny ghost editar-cartao" }) }}{% endif %}<span class="tw:text-[14px] tw:tabular-nums tw:text-apagado">{{ p.progresso }}%</span>
             </div>
             <div class="bar"><i style="width:{{ p.progresso }}%"></i></div>
             <div class="rowsub">{{ p.responsavel or "—" }} · prazo {{ p.prazo | data("d/m") or "—" }}</div>

@@ -232,18 +232,39 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   `data-*` (ex.: `data-auto-enviar`), não em `onclick=`.
 - **Ordenar pelo significado, nunca pelo texto**: prioridade alta → média → baixa, e
   não "media, baixa, alta". Datas vazias vão para o fim.
-- **Visual: área de trabalho clara, barra lateral azul-marinho, Rubik** (reformulado em
-  20/10/2026 a pedido do Guilherme, com Trello, Asana e Linear de referência; antes era
-  "preto espacial"). `frontend/static/css/painel.css` (tokens, controles, peças comuns) e
-  `frontend/static/css/area-trabalho.css` (o que é de uma tela só) são o visual. Fundo
-  `#f5f6f9`, cartões brancos com borda fina e sombra leve, cantos de 8 a 12px, botões
-  retangulares. Cor só para estado (ok / atenção / crítico) e para a ação (o azul da Zen,
-  `--accent`). A **barra lateral** (`parciais/_navegacao.html`) tem a marca em cima, as
-  seções em grupos com ícone SVG inline e a conta embaixo; no celular vira a gaveta do ☰.
-  O cabeçalho da página (`.topbar`) é compacto, fixo no topo, com o título e as ações.
-- **O céu de estrelas** (`frontend/static/js/estrelas.js`, canvas) só aparece no login, em
-  intensidade forte. O login é a única tela escura: os tokens escuros dele moram no fim do
-  `painel.css`, sob `body[data-ceu="forte"]`. Respeita `prefers-reduced-motion` e pausa com a aba em segundo plano.
+- **Visual: "livro-razão", dois temas sobre a mesma estrutura** (21/10/2026, a pedido do
+  Guilherme, com o Legency Media e o Trafft de referência para o claro e o Vexel para o
+  escuro; feito com o taste-skill, estilo `achromatic-ledger`, seed 1797845310, folha em
+  `.taste-skill/direction.json`; o briefing está em `claude/briefing-visual-referencias.md`).
+  `frontend/static/css/painel.css` (tokens, controles, peças comuns) e
+  `frontend/static/css/area-trabalho.css` (o que é de uma tela só) são o visual, e **toda cor
+  sai de um token**: cor fixa no CSS quebra um dos temas.
+  - **Dia (padrão):** fundo `#f2f2f2`, cartões brancos com borda de 1px e sem sombra, o azul
+    elétrico (`--accent`, `#0004f6`) só no botão principal (que leva o quadrado com a seta, do
+    Legency), no foco e na linha do gráfico; a régua de números (`.kpis`) é o cartão preto
+    (`--destaque-*`); uma grotesca só (DM Sans), título a 28px, rótulos em caixa baixa.
+    Regras de tela de app do taste-skill: sem vidro, brilho, gradiente, mono, caixa alta
+    espaçada ou numeração de seção; o login é página, não app, e mantém o céu e o degradê
+    (linhas marcadas `taste-skill-ignore`).
+  - **Noite:** o mesmo desenho sobre o preto neutro, superfícies opacas um passo acima, e o céu
+    de estrelas do login atrás da área de trabalho. É o bloco `:root[data-tema="noite"]`.
+  - **Auto** escolhe pela hora (Dia das 6h às 18h). O seletor fica no fim da barra lateral;
+    `frontend/static/js/tema.js` carrega no `<head>`, sem defer e antes do CSS, para a página
+    não piscar, e guarda a escolha no navegador (`central-zen:tema`).
+  O **esqueleto** é "moldura e folha" (esqueleto *tinted frame, white sheet* do taste-skill, o mais
+  comum do estudo dele): a **barra lateral** (`parciais/_navegacao.html`, 228px, marca em cima, as
+  seções em grupos com ícone SVG inline, a conta embaixo) e a **barra do topo** (`.barra-topo`, 48px,
+  no `base.html`: a trilha "Central de Marketing / tela", a ação principal com o quadrado da seta e o
+  seletor de tema) formam um L na cor do fundo, sem linha entre elas; a tela vive numa **folha**
+  branca (`main.folha`, borda de 1px, cantos de 16px, 8px afastada da direita e de baixo) que começa
+  com o título a 24px e a frase do dia. As abas ficam na barra lateral porque são dez destinos: o
+  skill reserva a navegação no topo para cinco ou menos. No celular a moldura some, a folha é a tela
+  e a barra lateral vira a gaveta do botão de menu.
+- **O céu de estrelas** (`frontend/static/js/estrelas.js`, canvas) aparece no login em
+  intensidade forte (`data-ceu="forte"`) e, no tema Noite, atrás de toda a área de trabalho em
+  intensidade discreta (`data-ceu="discreto"`, o `base.html`); no tema Dia ele some e para de
+  desenhar. Os tokens escuros do login moram no fim do `painel.css`, sob `body[data-ceu="forte"]`.
+  Respeita `prefers-reduced-motion` e pausa com a aba em segundo plano.
 - **O login é a frase, não o formulário.** "Da ideia ao resultado, / tudo em um só
   lugar" vem grande e solta sobre o céu; a caixa de entrar fica abaixo, pequena. Sem
   planeta e sem linha de horizonte. A frase usa Big Shoulders Display 800, toda branca;

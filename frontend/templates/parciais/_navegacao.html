@@ -1,6 +1,7 @@
-{# A barra lateral (20/10/2026): a marca em cima, as seções em grupos com
-   ícone, e a conta embaixo. No celular (static/js/paginas.js) ela vira a gaveta
-   aberta pelo ☰; sem JavaScript, fica no topo como uma linha que rola. #}
+{# A barra lateral (21/10/2026): a marca em cima, as seções em grupos com
+   ícone, e a conta embaixo, tudo no mesmo papel da página. No celular
+   (static/js/paginas.js) ela vira a gaveta aberta pelo botão de menu; sem
+   JavaScript, fica no topo como uma linha que rola. #}
 {% macro icone(nome) %}
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   {%- if nome == "visao" -%}<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="11" width="8" height="10" rx="2"/><rect x="3" y="14" width="8" height="7" rx="2"/>
@@ -26,7 +27,7 @@
   <a class="navtopo-marca" href="{{ url('visao_geral') }}" title="Central de Marketing — Zen Seguros">
     <img src="{{ estatico('img/zen-seguros.png') }}" alt="Zen Seguros" width="440" height="151">
   </a>
-  <button class="menu-botao" type="button" data-menu-abrir aria-controls="menu-principal" aria-expanded="false" aria-label="Abrir o menu">☰</button>
+  <button class="menu-botao" type="button" data-menu-abrir aria-controls="menu-principal" aria-expanded="false" aria-label="Abrir o menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <div class="menu-fundo" data-menu-fundo></div>
   <div class="navtopo-menu" id="menu-principal">
   <div class="menu-topo"><b>Menu</b><button class="menu-fechar" type="button" data-menu-fechar aria-label="Fechar o menu">×</button></div>

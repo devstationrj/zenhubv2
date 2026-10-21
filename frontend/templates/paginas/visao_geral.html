@@ -1,6 +1,26 @@
 {% extends "base.html" %}
 {# A Visão geral é a única tela em Tailwind (frontend/tailwind/visao.css; `npm run build` gera este arquivo). #}
 {% block estilos %}<link rel="stylesheet" href="{{ estatico('css/visao-tailwind.css') }}">{% endblock %}
+{# A coluna de 1100px no meio (area-trabalho.css, "VISÃO GERAL"). #}
+{% block classe_da_pagina %}pagina-visao{% endblock %}
+{#
+  A frase do dia, embaixo do título: o que mais pede atenção agora, com os
+  mesmos números da seção Demandas (quem recarrega a página vê os de agora).
+#}
+{% block subtitulo -%}
+  {%- set vencidos = demandas.atrasadas -%}
+  {%- set logo = demandas.vencem_logo -%}
+  {%- set agenda_n = hoje_agenda | length -%}
+  {%- if vencidos -%}
+    <b>{{ vencidos }} prazo{% if vencidos != 1 %}s{% endif %} vencido{% if vencidos != 1 %}s{% endif %}</b> nos seus quadros
+  {%- elif logo -%}
+    <b>{{ logo }} demanda{% if logo != 1 %}s{% endif %}</b> {% if logo == 1 %}vence{% else %}vencem{% endif %} até daqui a 3 dias
+  {%- else -%}
+    Nenhum prazo apertado nos seus quadros
+  {%- endif -%}
+  {%- if vencidos and logo %}, {{ logo }} {% if logo == 1 %}vence{% else %}vencem{% endif %} até daqui a 3 dias{% endif -%}
+  {%- if agenda_n %} e {{ agenda_n }} {% if agenda_n == 1 %}item{% else %}itens{% endif %} na agenda de hoje{% endif %}.
+{%- endblock %}
 {% block conteudo %}
 {#
   O seletor é o mesmo das Métricas (static/js/metricas.js): cada item é um link

@@ -7,25 +7,35 @@
   <meta name="csrf-token" content="{{ csrf }}">
   {% if usuario %}<meta name="usuario-id" content="{{ usuario.id }}">{% endif %}
   <title>{{ titulo }} — Central de Marketing</title>
+  {# O tema (Dia, Noite ou Auto) entra antes do CSS, sem defer, para a página não piscar. #}
+  <script src="{{ estatico('js/tema.js') }}"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&display=swap">
+  {# Uma família só: DM Sans, para tudo. #}
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="{{ estatico('css/painel.css') }}">
   <link rel="stylesheet" href="{{ estatico('css/area-trabalho.css') }}">
   {# CSS próprio de uma tela só (hoje, o Tailwind da Visão geral): vem depois, para valer sobre o do painel. #}
   {% block estilos %}{% endblock %}
 </head>
-<body class="area-trabalho {% block classe_da_pagina %}{% endblock %}">
+{# data-ceu="discreto": na área de trabalho o céu é o fundo, não o assunto, e só existe no tema Noite. #}
+<body class="area-trabalho {% block classe_da_pagina %}{% endblock %}" data-ceu="discreto">
 
 {% if usuario %}
+<canvas id="ceu" aria-hidden="true"></canvas>
+{#
+  O esqueleto (21/10/2026, "moldura e folha", do taste-skill): a barra lateral e a
+  barra do topo formam um L na cor do fundo, sem linha entre elas; a tela vive numa
+  folha branca com borda fina e cantos de 16px, 8px afastada da direita e de baixo.
+  A barra do topo diz onde a pessoa está e guarda a ação principal e o tema.
+#}
 <div class="app">
   {% include "parciais/_navegacao.html" %}
-  <main>
-    <header class="topbar">
-      <div>
-        <h1>{{ titulo }}</h1>
-        <div class="sub">{{ subtitulo }}</div>
-      </div>
+  <div class="palco">
+    <header class="barra-topo">
+      <nav class="trilha" aria-label="Onde você está">
+        <span>Central de Marketing</span><span class="trilha-sep" aria-hidden="true">/</span><span class="trilha-atual">{{ titulo }}</span>
+      </nav>
       <div class="spacer"></div>
       {% if not pode_editar %}
         {# Sem isso, quem só lê acha que o painel quebrou. #}
@@ -36,6 +46,20 @@
       {% if aba == "visao" or aba == "demandas" or aba == "agenda" %}
         {{ acao("adicionar", "Nova demanda", url("criar_cartao") ~ "?next=" ~ (caminho_completo | urlencode), { classe: "primary" }) }}
       {% endif %}
+      {# Dia, Noite ou Auto (pela hora): static/js/tema.js guarda a escolha no navegador e marca o botão. #}
+      <div class="tema-seletor" role="group" aria-label="Tema da tela">
+        <button type="button" data-tema-botao="auto" aria-pressed="false" title="Dia das 6h às 18h, Noite fora disso">Auto</button>
+        <button type="button" data-tema-botao="dia" aria-pressed="false" title="Claro">Dia</button>
+        <button type="button" data-tema-botao="noite" aria-pressed="false" title="Escuro, com o céu de estrelas">Noite</button>
+      </div>
+    </header>
+  <main class="folha">
+    <header class="topbar">
+      <div>
+        <h1>{{ titulo }}</h1>
+        {# A frase embaixo do título: a tela pode trocá-la pelo fato do dia (a Visão geral faz isso). #}
+        <div class="sub">{% block subtitulo %}{{ subtitulo }}{% endblock %}</div>
+      </div>
     </header>
     <div class="content">
 {% else %}
@@ -47,6 +71,7 @@
 {% if usuario %}
     </div>
   </main>
+  </div>
 </div>
 {% else %}
 </main>
@@ -54,7 +79,8 @@
 
 <script src="{{ estatico('js/cartoes.js') }}" defer></script>
 <script src="{{ estatico('js/paginas.js') }}" defer></script>
-{% if usuario %}<script src="{{ estatico('js/tempo-real.js') }}" defer></script>
+{% if usuario %}<script src="{{ estatico('js/estrelas.js') }}" defer></script>
+<script src="{{ estatico('js/tempo-real.js') }}" defer></script>
 {# Os botões de adicionar, editar e excluir (frontend/react/acoes.jsx). #}
 <script src="{{ estatico('js/acoes-react.js') }}" defer></script>{% endif %}
 {% if aba == "metricas" or aba == "visao" %}

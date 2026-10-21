@@ -60,9 +60,18 @@
   var modo = corpo.getAttribute("data-ceu") || "discreto";
   var forte = modo === "forte";
 
+  // No discreto (a área de trabalho, tema Noite) as estrelas são poucas,
+  // pequenas e lentas: fundo, não assunto. A cadente é rara (uma por
+  // minuto, mais ou menos) — é o que lembra que o céu está vivo.
   var CONF = forte
     ? { densidade: 0.00038, opacidade: 1.0, brilho: 1.0, deriva: 0.42, paralaxe: 22, halo: 140, cadente: 0.0016 }
-    : { densidade: 0.00007, opacidade: 0.42, brilho: 0.35, deriva: 0.10, paralaxe: 0, halo: 0, cadente: 0 };
+    : { densidade: 0.00013, opacidade: 0.62, brilho: 0.55, deriva: 0.07, paralaxe: 0, halo: 0, cadente: 0.0003 };
+
+  // Na área de trabalho o céu só existe no tema Noite (static/js/tema.js);
+  // no login (forte) ele existe sempre.
+  function temaDia() {
+    return !forte && document.documentElement.getAttribute("data-tema") !== "noite";
+  }
 
   var ctx = canvas.getContext("2d", { alpha: true });
   var estrelas = [];
@@ -227,7 +236,7 @@
 
   function laco() {
     quadro = null;
-    if (corpo.classList.contains("sem-ceu") || document.hidden) {
+    if (corpo.classList.contains("sem-ceu") || document.hidden || temaDia()) {
       return;
     }
     desenhar(performance.now());
@@ -259,6 +268,12 @@
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) pausar();
     else atualizar();
+  });
+
+  // Trocou de tema: no Dia o laço para sozinho; na Noite volta a desenhar.
+  document.addEventListener("tema:mudou", function () {
+    if (!temaDia()) dimensionar();
+    atualizar();
   });
 
   if (preferenciaMovimento) {

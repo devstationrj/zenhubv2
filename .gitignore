@@ -27,3 +27,6 @@ staticfiles/
 
 # Senhas iniciais das contas de desenvolvimento (ver claude/README-usuarios.md)
 claude/*.local.md
+
+# Arquivos de trabalho do tasteskill (prints e medições do inspetor) — da máquina, não do projeto
+.taste-skill/
