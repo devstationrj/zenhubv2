@@ -74,7 +74,8 @@ describe("quem recebe o que", () => {
     assert.match((await de(contas.bia)).at(-1).texto, /mencionou você na geral/, "pelo login tambem");
     const t = (await caio.get("/chat/1/")).texto;
     assert.match(t, /Ei <mark class="mencao">@Caio Reis<\/mark>, <mark class="mencao">@bia<\/mark> e @ninguem: olhem o roteiro/);
-    assert.match((await caio.get("/chat/contatos/")).texto, /"nome":"Ana Lima"/);
+    assert.match((await caio.get("/chat/contatos/?conversa=1")).texto, /"nome":"Ana Lima"/);
+    assert.equal((await caio.get("/chat/contatos/")).status, 404, "sem a conversa nao ha lista");
 
     // Na conversa do Design, mencionar o Caio (que nao e do Design) nao gera aviso para ele.
     const equipeConversa = await app.banco.um("SELECT id FROM core_conversa WHERE equipe_id = ?", [design.id]);
