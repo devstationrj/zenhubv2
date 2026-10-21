@@ -67,10 +67,9 @@
     ? { densidade: 0.00038, opacidade: 1.0, brilho: 1.0, deriva: 0.42, paralaxe: 22, halo: 140, cadente: 0.0016 }
     : { densidade: 0.00013, opacidade: 0.62, brilho: 0.55, deriva: 0.07, paralaxe: 0, halo: 0, cadente: 0.0003 };
 
-  // Na área de trabalho o céu só existe no tema Noite (static/js/tema.js);
-  // no login (forte) ele existe sempre.
+  // O céu só existe no tema Noite (static/js/tema.js), no painel e no login.
   function temaDia() {
-    return !forte && document.documentElement.getAttribute("data-tema") !== "noite";
+    return document.documentElement.getAttribute("data-tema") !== "noite";
   }
 
   var ctx = canvas.getContext("2d", { alpha: true });

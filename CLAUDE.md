@@ -260,16 +260,17 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   com o título a 24px e a frase do dia. As abas ficam na barra lateral porque são dez destinos: o
   skill reserva a navegação no topo para cinco ou menos. No celular a moldura some, a folha é a tela
   e a barra lateral vira a gaveta do botão de menu.
-- **O céu de estrelas** (`frontend/static/js/estrelas.js`, canvas) aparece no login em
-  intensidade forte (`data-ceu="forte"`) e, no tema Noite, atrás de toda a área de trabalho em
-  intensidade discreta (`data-ceu="discreto"`, o `base.html`); no tema Dia ele some e para de
-  desenhar. Os tokens escuros do login moram no fim do `painel.css`, sob `body[data-ceu="forte"]`.
-  Respeita `prefers-reduced-motion` e pausa com a aba em segundo plano.
-- **O login é a frase, não o formulário.** "Da ideia ao resultado, / tudo em um só
-  lugar" vem grande e solta sobre o céu; a caixa de entrar fica abaixo, pequena. Sem
-  planeta e sem linha de horizonte. A frase usa Big Shoulders Display 800, toda branca;
-  o login carrega duas famílias de fonte e esse é o teto. O fundo é o mesmo azul-noite
-  da área de trabalho, com as estrelas por cima, e o botão Entrar usa o azul dos botões do painel.
+- **O céu de estrelas** (`frontend/static/js/estrelas.js`, canvas) só existe no tema Noite:
+  denso no login (`data-ceu="forte"`) e discreto atrás da área de trabalho (`data-ceu="discreto"`,
+  no `base.html`). No tema Dia ele some e para de desenhar. Respeita `prefers-reduced-motion` e
+  pausa com a aba em segundo plano.
+- **O login é a mesma casa do painel** (refeito em 21/10/2026, `contas/entrar.html`): a folha
+  branca sobre o fundo, dividida em dois. À esquerda o cartão preto (`.login-capa`) com a marca e a
+  frase "Da ideia ao resultado, tudo em um só lugar." a 40px em DM Sans 600, duas linhas, mais uma
+  frase de apoio; à direita a caixa de entrar com os campos e o botão do painel (azul, com o
+  quadrado da seta). O login continua sendo a frase, não o formulário. Segue os dois temas
+  (carrega `tema.js`); não tem mais tokens próprios nem fonte própria. Sem degradê, sem vidro,
+  sem brilho: regras de página do taste-skill.
 - **Sem framework de frontend nas telas do painel.** Templates e CSS; JavaScript só onde
   paga o custo. **A exceção é a caixa de entrar, que é React** (pedido do Guilherme em
   01/10/2026): o fonte é `frontend/react/login.jsx` e `npm run build` gera

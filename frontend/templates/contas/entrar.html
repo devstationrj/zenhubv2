@@ -4,75 +4,80 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Entrar — Central de Marketing</title>
+  {# O tema (Dia, Noite ou Auto) entra antes do CSS, como no painel, para a página não piscar. #}
+  <script src="{{ estatico('js/tema.js') }}"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  {#
-    Rubik para a interface, Big Shoulders Display para a frase. Duas
-    famílias é o teto: cada uma a mais é peso baixado em toda visita.
-  #}
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&family=Big+Shoulders+Display:wght@800&display=swap">
+  {# A mesma família do painel, e só ela. #}
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="{{ estatico('css/painel.css') }}">
 </head>
-{# data-ceu="forte": no login o céu é o assunto #}
+{#
+  O login (21/10/2026) é a mesma casa do painel: a folha branca sobre o fundo,
+  dividida em dois. À esquerda, o cartão preto com a frase (o login continua
+  sendo a frase, não o formulário); à direita, a caixa de entrar. No tema
+  Noite o céu de estrelas fica atrás, denso (data-ceu="forte"); no Dia não existe.
+#}
 <body data-ceu="forte">
 <canvas id="ceu" aria-hidden="true"></canvas>
 
 <div class="login-tela">
+  <div class="login-folha">
 
-  {#
-    data-eco repete o texto: é ele que o ::before usa para montar a camada
-    borrada que dá profundidade. Se mudar a frase, mude os dois.
-  #}
-  <h1 class="login-frase">
-    <span class="fraco">Da ideia ao resultado,</span>
-    <span class="brilho" data-eco="tudo em um só lugar">tudo em um só lugar</span>
-  </h1>
+    <section class="login-capa" aria-label="Central de Marketing da Zen Seguros">
+      <div class="login-capa-marca">
+        <img src="{{ estatico('img/zen-seguros.png') }}" alt="Zen Seguros" width="440" height="151">
+      </div>
+      <div>
+        <h1 class="login-frase">Da ideia ao resultado, tudo em um só lugar.</h1>
+        <p class="login-frase-apoio">A central de marketing da Zen Seguros: demandas, agenda, métricas, projetos e equipe, com o que mudou chegando na hora.</p>
+      </div>
+      <p class="login-capa-pe">Zen Seguros · Marketing</p>
+    </section>
 
-  {#
-    A caixa é assumida pelo React (frontend/react/login.jsx -> static/js/login-react.js),
-    que redesenha este mesmo formulário e acrescenta mostrar/ocultar a senha, o aviso
-    de Caps Lock e o "Entrando…". O que vem abaixo é o que aparece até ele carregar —
-    e o que continua valendo sem JavaScript. Mudou um, mude o outro.
-  #}
-  <div class="login-caixa" data-login-react data-acao="{{ url('entrar') }}" data-csrf="{{ csrf }}"
-       data-proximo="{{ proximo }}" data-erro="{{ erro or '' }}">
+    {#
+      A caixa é assumida pelo React (frontend/react/login.jsx -> static/js/login-react.js),
+      que redesenha este mesmo formulário e acrescenta mostrar/ocultar a senha, o aviso
+      de Caps Lock e o "Entrando…". O que vem abaixo é o que aparece até ele carregar —
+      e o que continua valendo sem JavaScript. Mudou um, mude o outro.
+    #}
+    <div class="login-caixa" data-login-react data-acao="{{ url('entrar') }}" data-csrf="{{ csrf }}"
+         data-proximo="{{ proximo }}" data-erro="{{ erro or '' }}">
 
-    <div class="login-marca">
-      <b>Central de Marketing</b>
-      <span>Zen Seguros</span>
+      <div class="login-marca">
+        <b>Central de Marketing</b>
+        <span>Zen Seguros</span>
+      </div>
+
+      {% if erro %}
+        <div class="login-erro" role="alert">{{ erro }}</div>
+      {% endif %}
+
+      <form method="post" action="{{ url('entrar') }}" class="login-campos">
+        <input type="hidden" name="_csrf" value="{{ csrf }}">
+
+        <label class="field" for="id_username">
+          <span>Usuário</span>
+          <input type="text" name="username" id="id_username"
+                 autocomplete="username" autocapitalize="none" autofocus required>
+        </label>
+
+        <label class="field" for="id_password">
+          <span>Senha</span>
+          <input type="password" name="password" id="id_password"
+                 autocomplete="current-password" required>
+        </label>
+
+        <input type="hidden" name="next" value="{{ proximo }}">
+        <button class="btn primary" type="submit">Entrar</button>
+      </form>
+
+      <p class="login-ajuda">
+        Sem acesso? Fale com o administrador — as contas são criadas uma a uma.
+      </p>
+
     </div>
-
-    {% if erro %}
-      <div class="login-erro" role="alert">{{ erro }}</div>
-    {% endif %}
-
-    <form method="post" action="{{ url('entrar') }}" class="login-campos">
-      <input type="hidden" name="_csrf" value="{{ csrf }}">
-
-      <label class="field" for="id_username">
-        <span>Usuário</span>
-        <input type="text" name="username" id="id_username"
-               autocomplete="username" autocapitalize="none" autofocus required>
-      </label>
-
-      <label class="field" for="id_password">
-        <span>Senha</span>
-        <input type="password" name="password" id="id_password"
-               autocomplete="current-password" required>
-      </label>
-
-      <input type="hidden" name="next" value="{{ proximo }}">
-      <button class="btn primary" type="submit">Entrar</button>
-    </form>
-
-    <p class="login-ajuda">
-      Sem acesso? Fale com o administrador — as contas são criadas uma a uma.
-    </p>
-
   </div>
-
-  <img class="login-logo" src="{{ estatico('img/zen-seguros.png') }}"
-       alt="Zen Seguros" width="440" height="151">
 </div>
 
 <script src="{{ estatico('js/estrelas.js') }}" defer></script>

@@ -239,3 +239,14 @@ O que mudou (`base.html`, `_navegacao.html`, `painel.css`, `area-trabalho.css`):
 Inspetor (`inspect.mjs --app`, Visão geral): **0 FAIL, 0 WARN** nas três larguras. A folha de
 direção (`.taste-skill/direction.json`) registra o esqueleto novo; o anterior (plano aberto)
 ficou como alternativa.
+
+## Rodada 4 (21/10/2026): o login
+
+O login entrou na mesma casa: a folha branca sobre o fundo, dividida em dois. À esquerda
+o cartão preto com a marca, a frase "Da ideia ao resultado, tudo em um só lugar." (DM Sans
+600, 40px, duas linhas) e uma frase de apoio; à direita a caixa de entrar com os campos e
+o botão azul com o quadrado da seta. Segue os dois temas (carrega `tema.js`): no Noite o
+cartão inverte para branco e o céu de estrelas fica atrás, denso. Saíram o degradê, o
+vidro, o brilho da frase, a Big Shoulders Display e a Rubik (regras de página do
+taste-skill). Lint: 0 FAIL. Inspetor: só o aviso do título a 40px, defendido porque o
+login é página, não tela de app. Prints em `.taste-skill/login-after/`.

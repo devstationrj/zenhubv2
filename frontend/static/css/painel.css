@@ -61,6 +61,7 @@
   --nav-line:var(--line);
   --nav-ativo:var(--surface-3);
   --marca-filtro:brightness(0) opacity(.92);   /* a marca é branca: no dia vira tinta */
+  --marca-filtro-capa:none;                    /* a mesma marca sobre o cartão preto do login: fica branca */
   /* estado: tinta escura sobre tom pálido da mesma cor */
   --ok:#247b50; --ok-soft:#dcfae5; --ok-ink:#04250e;
   --warn:#92400e; --warn-soft:#fffbeb; --warn-ink:#92400e;
@@ -121,6 +122,7 @@
   --app-bg:transparent;      /* o céu aparece atrás */
   --nav-bg:transparent;
   --marca-filtro:none;
+  --marca-filtro-capa:brightness(0) opacity(.92);
   --ok:#3fc07a; --ok-soft:#172a1d; --ok-ink:#3fc07a;
   --warn:#e3b05a; --warn-soft:#2a2413; --warn-ink:#e3b05a;
   --crit:#e5566f; --crit-soft:#2c1a20; --crit-ink:#e5566f;
@@ -520,14 +522,14 @@ dialog.previa.uma-so .previa-seta{visibility:hidden}
 }
 
 /* =====================================================================
-   CÉU — o fundo animado do login (static/js/estrelas.js).
+   CÉU — o canvas das estrelas (static/js/estrelas.js). Só existe no tema
+   Noite, em toda tela: denso no login (data-ceu="forte"), discreto no
+   painel (data-ceu="discreto").
    ===================================================================== */
-#ceu{position:fixed; top:0; left:0; z-index:0; display:block; width:100%; height:100%; pointer-events:none; background:transparent}
+#ceu{position:fixed; top:0; left:0; z-index:0; display:none; width:100%; height:100%; pointer-events:none; background:transparent}
+:root[data-tema="noite"] #ceu{display:block}
+body.sem-ceu #ceu{display:none !important}
 .app, .login-tela{position:relative; z-index:1}
-body.sem-ceu #ceu{display:none}
-/* Na área de trabalho o céu só existe no tema Noite (static/js/estrelas.js também só desenha nele). */
-body[data-ceu="discreto"] #ceu{display:none}
-:root[data-tema="noite"] body[data-ceu="discreto"] #ceu{display:block}
 
 /* =====================================================================
    NOITE — o mesmo desenho sobre o preto. Superfícies opacas um passo acima
@@ -549,57 +551,48 @@ body[data-ceu="discreto"] #ceu{display:none}
 .tema-seletor button:focus-visible{outline-offset:-2px}
 
 /* =====================================================================
-   LOGIN — continua escuro: a frase grande solta sobre o céu, a caixa
-   pequena abaixo. Os tokens escuros valem só aqui. O login carrega as
-   fontes dele (Rubik e Big Shoulders Display): a interface dele fica em Rubik.
+   LOGIN — a mesma casa do painel: a folha branca sobre o fundo, dividida
+   em dois. À esquerda o cartão preto com a frase (o login continua sendo a
+   frase, não o formulário); à direita a caixa de entrar, com os campos e o
+   botão do painel. Vale nos dois temas; na noite o céu fica atrás.
    ===================================================================== */
-body[data-ceu="forte"]{
-  --sans:"Rubik", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-  --ink:#fff; --ink-2:rgba(255,255,255,.76); --muted:rgba(255,255,255,.52); --faint:rgba(255,255,255,.34);
-  --line:rgba(255,255,255,.10); --line-strong:rgba(255,255,255,.2); --surface-2:rgba(255,255,255,.05);
-  --estrela:#8fc3ff; --estrela-forte:#4e90e8; --estrela-fraca:rgba(143,195,255,.14);
-  --warn:#ddb265; --crit:#e8877a; --crit-soft:rgba(232,135,122,.12);
-  color-scheme:dark; color:#fff;
-  background-color:#060819;
-  background-image:
-    radial-gradient(ellipse 75% 65% at 6% 4%, rgba(37,68,224,.65), transparent 62%), /* taste-skill-ignore: o login é uma página, com o céu */
-    radial-gradient(ellipse 70% 60% at 96% 96%, rgba(20,38,170,.6), transparent 62%); /* taste-skill-ignore */
-  background-attachment:fixed;
+.login-tela{min-height:100vh; display:grid; place-items:center; padding:24px}
+.login-folha{
+  display:grid; grid-template-columns:minmax(0,1.08fr) minmax(0,1fr); width:min(1040px,100%); min-height:580px;
+  background:var(--surface); border:1px solid var(--line); border-radius:16px; overflow:hidden;
 }
-body[data-ceu="forte"] a{color:var(--ink)}
-.login-tela{min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:44px; padding:56px 20px; position:relative}
-.login-tela::before{
-  content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
-  background:radial-gradient(ellipse 70% 45% at 50% 42%, rgba(78,144,232,.20), transparent 72%), /* taste-skill-ignore */
-             radial-gradient(ellipse 45% 30% at 50% 46%, rgba(143,195,255,.12), transparent 78%); /* taste-skill-ignore */
+.login-capa{display:flex; flex-direction:column; justify-content:space-between; gap:40px; padding:40px 44px 36px; background:var(--destaque-bg); color:var(--destaque-ink)}
+.login-capa-marca img{display:block; height:24px; width:auto; filter:var(--marca-filtro-capa)}
+.login-frase{margin:0; font-size:clamp(28px, 3.1vw, 40px); font-weight:600; line-height:1.08; letter-spacing:-.025em; max-width:24ch; text-wrap:balance}
+.login-frase-apoio{margin:18px 0 0; font-size:16px; line-height:1.5; color:var(--destaque-muted); max-width:38ch}
+.login-capa-pe{margin:0; font-size:13px; color:var(--destaque-muted)}
+.login-caixa{display:flex; flex-direction:column; justify-content:center; gap:20px; padding:44px 44px 40px; min-width:0}
+.login-marca{display:flex; flex-direction:column; gap:2px}
+.login-marca b{font-size:20px; font-weight:600; letter-spacing:-.015em; color:var(--ink)}
+.login-marca span{font-size:13.5px; color:var(--muted)}
+.login-campos{display:flex; flex-direction:column; gap:14px}
+.login-campos label.field > span{font-size:13.5px; color:var(--ink-2); font-weight:500}
+.login-campos input{min-height:40px}
+/* O botão do painel, cheio na largura, com o quadrado da seta. */
+.login-caixa .btn.primary{width:100%; justify-content:space-between; min-height:40px; padding:0 5px 0 16px; font-size:14.5px; font-weight:600; margin-top:4px}
+.login-caixa .btn.primary::after{
+  content:""; display:inline-block; width:28px; height:28px; margin-left:12px;
+  border-radius:calc(var(--r-btn) - 2px); background:var(--on-accent) var(--seta-botao) center/12px 12px no-repeat;
 }
-.login-frase{margin:0; text-align:center; max-width:17ch; position:relative; isolation:isolate; letter-spacing:-.02em; line-height:1.02; font-size:clamp(2.4rem, 7.6vw, 5.2rem); color:#fff}
-.login-frase .fraco{display:block; font-family:var(--sans); font-weight:400; color:rgba(255,255,255,.58); font-size:.30em; letter-spacing:-.005em; line-height:1.35; margin-bottom:.20em}
-.login-frase .brilho{display:block; position:relative; font-family:"Big Shoulders Display", var(--sans), sans-serif; font-weight:800; font-size:1.34em; line-height:.9; letter-spacing:-.005em; color:#fff}
-.login-frase .brilho::before{content:attr(data-eco); position:absolute; inset:0; z-index:-1; color:#dbeaff; filter:blur(28px); opacity:.55}
-.login-caixa{width:min(372px,100%); display:flex; flex-direction:column; gap:20px; background:rgba(8,11,17,.52); backdrop-filter:blur(20px); border:1px solid rgba(255,255,255,.12); border-radius:18px; padding:26px 26px 24px}
-.login-marca{display:flex; flex-direction:column; gap:2px; text-align:center}
-.login-marca b{font-size:15px; font-weight:600; letter-spacing:-.015em}
-.login-marca span{font-size:12.5px; color:var(--muted)}
-.login-campos{display:flex; flex-direction:column; gap:13px}
-.login-campos label.field > span{font-size:12.5px; color:var(--ink-2); font-weight:500}
-.login-campos input{background:rgba(255,255,255,.05); border-color:rgba(255,255,255,.16); color:#fff; padding:11px 13px; border-radius:11px}
-.login-campos input:focus{border-color:var(--estrela-forte); outline:none; box-shadow:0 0 0 3px var(--estrela-fraca)}
-.login-caixa .btn.primary{width:100%; justify-content:center; padding:11px 16px; border-radius:11px; font-size:14.5px; font-weight:600; background:#365fe5; border-color:#365fe5; color:#fff}
-.login-caixa .btn.primary:hover{background:#284bc4; border-color:#284bc4}
 .login-caixa .btn.primary:disabled{opacity:.7; cursor:progress}
 .login-senha{position:relative; display:block}
-.login-senha input{width:100%; padding-right:84px}
-.login-olho{position:absolute; top:50%; right:6px; transform:translateY(-50%); border:0; background:transparent; color:var(--estrela); cursor:pointer; font:inherit; font-size:12.5px; font-weight:500; padding:6px 9px; border-radius:8px}
-.login-olho:hover{background:var(--estrela-fraca); color:#fff}
-.login-caps{margin:-4px 0 0; font-size:12.5px; color:var(--warn)}
-.login-erro{border:1px solid var(--crit); background:var(--crit-soft); color:var(--crit); border-radius:11px; padding:10px 13px; font-size:12.5px; line-height:1.45}
-.login-ajuda{font-size:12px; color:var(--faint); text-align:center; line-height:1.5; margin:0}
-.login-logo{position:fixed; left:26px; bottom:22px; z-index:2; width:108px; height:auto; opacity:.16; filter:grayscale(1); transition:opacity .45s ease; pointer-events:auto}
-.login-logo:hover{opacity:.5}
-@media (max-width:560px){
-  .login-tela{gap:32px; padding:40px 18px}
-  .login-frase{max-width:14ch}
-  .login-caixa{padding:22px 20px 20px; border-radius:16px}
-  .login-logo{left:16px; bottom:14px; width:82px; opacity:.13}
+.login-senha input{width:100%; padding-right:88px}
+.login-olho{position:absolute; top:50%; right:6px; transform:translateY(-50%); border:0; background:transparent; color:var(--accent-ink); cursor:pointer; font:inherit; font-size:13px; font-weight:500; padding:6px 9px; border-radius:var(--r-xs)}
+.login-olho:hover{background:var(--accent-soft)}
+.login-caps{margin:-4px 0 0; font-size:13px; color:var(--warn)}
+.login-erro{background:var(--crit-soft); color:var(--crit-ink); border-radius:var(--r-sm); padding:10px 13px; font-size:13.5px; line-height:1.45}
+.login-ajuda{font-size:13px; color:var(--muted); line-height:1.5; margin:0}
+@media (max-width:860px){
+  .login-tela{padding:12px; align-items:start}
+  .login-folha{grid-template-columns:1fr; min-height:0}
+  .login-capa{padding:28px 24px; gap:24px}
+  .login-frase{font-size:28px}
+  .login-frase-apoio{font-size:15px; margin-top:12px}
+  .login-capa-pe{display:none}
+  .login-caixa{padding:28px 24px}
 }
