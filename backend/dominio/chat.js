@@ -85,35 +85,48 @@ export async function conversasDaConta(banco, usuario) {
   // Em passos simples, sem subconsulta correlacionada (o pg-mem nao a entende):
   // as conversas, depois a ultima mensagem de cada uma, depois as nao lidas.
   const conversas = await banco.consultar(
-    `SELECT c.*, q.cor AS equipe_cor, m.lido_em
+    `SELECT c.*, q.cor AS equipe_cor, m.lido_em, m.apagado_em
        FROM core_conversa c
        LEFT JOIN core_equipe q ON q.id = c.equipe_id
        LEFT JOIN core_conversamembro m ON m.conversa_id = c.id AND m.usuario_id = ?
       WHERE c.tipo = 'geral' OR ${filtroEquipe} OR (c.tipo = 'direta' AND m.id IS NOT NULL)
-      ORDER BY CASE c.tipo WHEN 'geral' THEN 0 WHEN 'equipe' THEN 1 ELSE 2 END, c.atualizado_em DESC, c.id`,
+      ORDER BY c.atualizado_em DESC, c.id`,
     [usuario.id, ...(minhas ?? [])],
   );
   const ids = conversas.map((c) => c.id);
   const marcas = ids.length ? ids.map(() => "?").join(",") : "0";
-  const ultimasIds = (await banco.consultar(`SELECT conversa_id, MAX(id) AS id FROM core_mensagem WHERE conversa_id IN (${marcas}) GROUP BY conversa_id`, ids)).map((l) => l.id);
+  // So o que veio depois de "apagar a conversa" (apagado_em) conta para esta pessoa.
+  const aindaVale = "(m.apagado_em IS NULL OR x.criado_em > m.apagado_em)";
+  const ultimasIds = (await banco.consultar(
+    `SELECT x.conversa_id, MAX(x.id) AS id FROM core_mensagem x
+       LEFT JOIN core_conversamembro m ON m.conversa_id = x.conversa_id AND m.usuario_id = ?
+      WHERE x.conversa_id IN (${marcas}) AND ${aindaVale} GROUP BY x.conversa_id`,
+    [usuario.id, ...ids],
+  )).map((l) => l.id);
   const ultimas = ultimasIds.length
     ? await banco.consultar(`SELECT id, conversa_id, texto, criado_em, usuario_id, tipo, nome_arquivo FROM core_mensagem WHERE id IN (${ultimasIds.map(() => "?").join(",")})`, ultimasIds)
     : [];
   const naoLidas = await banco.consultar(
     `SELECT x.conversa_id, COUNT(*) AS n FROM core_mensagem x
        LEFT JOIN core_conversamembro m ON m.conversa_id = x.conversa_id AND m.usuario_id = ?
-      WHERE x.conversa_id IN (${marcas}) AND x.usuario_id <> ? AND (m.lido_em IS NULL OR x.criado_em > m.lido_em)
+      WHERE x.conversa_id IN (${marcas}) AND x.usuario_id <> ? AND (m.lido_em IS NULL OR x.criado_em > m.lido_em) AND ${aindaVale}
       GROUP BY x.conversa_id`,
     [usuario.id, ...ids, usuario.id],
   );
-  const linhas = conversas.map((c) => {
-    const ult = ultimas.find((u) => u.conversa_id === c.id);
-    return {
-      ...c,
-      ultima_texto: ult ? previaDe(ult) : null, ultima_em: ult?.criado_em ?? null, ultima_de: ult?.usuario_id ?? null,
-      nao_lidas: Number(naoLidas.find((n) => n.conversa_id === c.id)?.n ?? 0),
-    };
-  });
+  const linhas = conversas
+    .map((c) => {
+      const ult = ultimas.find((u) => u.conversa_id === c.id);
+      return {
+        ...c,
+        ultima_texto: ult ? previaDe(ult) : null, ultima_em: ult?.criado_em ?? null, ultima_de: ult?.usuario_id ?? null,
+        nao_lidas: Number(naoLidas.find((n) => n.conversa_id === c.id)?.n ?? 0),
+        apagada: Boolean(c.apagado_em),
+      };
+    })
+    // A conversa a dois apagada some da lista ate chegar mensagem nova (como no WhatsApp).
+    .filter((c) => !(c.tipo === "direta" && c.apagado_em && !c.ultima_em))
+    // A ordem e a da conversa mais recente, como no WhatsApp; sem mensagem, a mais nova criada.
+    .sort((a, b) => String(b.ultima_em ?? b.atualizado_em).localeCompare(String(a.ultima_em ?? a.atualizado_em)) || b.id - a.id);
   // Na direta, o nome da conversa e o nome da outra pessoa.
   const diretas = linhas.filter((c) => c.tipo === "direta").map((c) => c.id);
   const outros = diretas.length
@@ -261,13 +274,16 @@ async function contaParaAcesso(banco, id) {
 
 /** As mensagens de uma conversa (as ultimas `limite`), com quem mandou, os anexos, as referencias e as reacoes. */
 export async function mensagens(banco, conversaId, usuario, { limite = 200 } = {}) {
+  // Quem apagou a conversa ve so o que veio depois.
+  const membro = await banco.um("SELECT apagado_em FROM core_conversamembro WHERE conversa_id = ? AND usuario_id = ?", [conversaId, usuario.id]);
+  const corte = membro?.apagado_em ?? null;
   const linhas = await banco.consultar(
     `SELECT * FROM (
        SELECT m.*, u.username, u.first_name, u.last_name, r.nome AS pessoa, r.foto
          FROM core_mensagem m LEFT JOIN auth_user u ON u.id = m.usuario_id
          LEFT JOIN core_responsavel r ON r.usuario_id = m.usuario_id
-        WHERE m.conversa_id = ? ORDER BY m.id DESC LIMIT ${Number(limite)}) ultimas ORDER BY id`,
-    [conversaId],
+        WHERE m.conversa_id = ?${corte ? " AND m.criado_em > ?" : ""} ORDER BY m.id DESC LIMIT ${Number(limite)}) ultimas ORDER BY id`,
+    corte ? [conversaId, corte] : [conversaId],
   );
   if (!linhas.length) return [];
   const mencionaveis = await mencionaveisDaConversa(banco, conversaId);
@@ -386,6 +402,19 @@ export function criarGravacoesDoChat({ banco, hub }) {
         for (const u of [usuario.id, outraId]) await tx.inserir("core_conversamembro", { conversa_id: id, usuario_id: u, lido_em: null }, { retorno: null });
         return id;
       });
+    },
+
+    /**
+     * Apaga (ou limpa) a conversa SO PARA ESTA CONTA, como no WhatsApp: o que veio ate
+     * agora some para ela; a outra pessoa (e a equipe) continua com tudo. A conversa a
+     * dois sai da lista ate alguem mandar mensagem nova. Nada e apagado do banco.
+     */
+    async apagarParaMim(usuario, conversaId) {
+      const agora = agoraParaBanco();
+      const r = await banco.executar("UPDATE core_conversamembro SET apagado_em = ?, lido_em = ? WHERE conversa_id = ? AND usuario_id = ?", [agora, agora, conversaId, usuario.id]);
+      if (!r.alterados) await banco.inserir("core_conversamembro", { conversa_id: conversaId, usuario_id: usuario.id, lido_em: agora, apagado_em: agora }, { retorno: null });
+      hub.publicar(ASSUNTO_LISTA);
+      hub.publicar(assuntoDa(conversaId));
     },
 
     /** Esta conta leu a conversa ate agora. */

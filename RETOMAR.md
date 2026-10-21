@@ -74,6 +74,10 @@ pg-mem. Migrações até `0014`.
   `mencionaveisDaConversa`, `soEmojis` e as mensagens só de emoji em tamanho grande, já
   commitados e testados). **O usuário a parou**; a partir daqui só uma sessão mexe no código.
 
+- **Lista no jeito do WhatsApp** (migração 0015): mais recente primeiro, abas Tudo / Pessoas /
+  Grupos, apagar/limpar conversa só para mim (a outra parte mantém tudo), toque duplo = ❤️,
+  pílula "Novas mensagens". Render: rodar `migrar` de novo (sobe 0015).
+
 ## Próximos passos prováveis
 
 - Receber prints das referências (morrow.to, cody.chop-chop.org/chat) e ajustar o desenho do chat.

@@ -83,6 +83,7 @@ export const ROTAS = {
   conversa: "/chat/:pk/",
   enviar_mensagem: "/chat/:pk/enviar/",
   digitando_no_chat: "/chat/:pk/digitando/",
+  apagar_conversa: "/chat/:pk/apagar/",
   anexar_no_chat: "/chat/:pk/anexar/",
   compartilhar_no_chat: "/chat/:pk/compartilhar/",
   // O sino (visoes/notificacoes.js): a pagina, o bloco do topo e os atalhos.

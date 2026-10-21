@@ -6,7 +6,7 @@
 
 import { agoraParaBanco } from "../dominio/tempo.js";
 import {
-  ddlAgendaCompartilhada, ddlAnexos, ddlAnexosDaAgenda, ddlBase, ddlBiografiaDaEquipe, ddlCapasDeProjeto, ddlChatRicoENotificacoes, ddlEquipes,
+  ddlAgendaCompartilhada, ddlAnexos, ddlAnexosDaAgenda, ddlBase, ddlBiografiaDaEquipe, ddlCapasDeProjeto, ddlChatRicoENotificacoes, ddlConversasApagaveis, ddlEquipes,
   ddlEsteira, ddlFotoDaEquipe, ddlMuralEChat, ddlPedidosDeAcesso, ddlQuadros,
 } from "./esquema.js";
 
@@ -148,6 +148,13 @@ export const MIGRACOES = [
     descricao: "Chat com figurinhas, anexos (foto, vídeo, arquivo), demandas e trabalhos compartilhados e reações; o sino de notificações de cada conta.",
     async aplicar(tx) {
       await tx.executarDdl(ddlChatRicoENotificacoes(tx.dialeto));
+    },
+  },
+  {
+    id: "0015_conversas_apagaveis",
+    descricao: "Apagar ou limpar uma conversa só para mim (a outra pessoa mantém o histórico).",
+    async aplicar(tx) {
+      await tx.executarDdl(ddlConversasApagaveis(tx.dialeto));
     },
   },
 ];

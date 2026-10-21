@@ -476,6 +476,15 @@ export function ddlChatRicoENotificacoes(dialeto) {
 }
 
 /**
+ * Apagar conversa so para mim (migracao 0015), como no WhatsApp: a linha de membro
+ * guarda ate quando a pessoa apagou; o que veio antes some so para ela.
+ */
+export function ddlConversasApagaveis(dialeto) {
+  const t = tipos(dialeto);
+  return [`ALTER TABLE core_conversamembro ADD COLUMN apagado_em ${t.dataHora} NULL`];
+}
+
+/**
  * Capas e visual dos projetos e arquivos (migracao 0010): o cartao do projeto tem
  * uma imagem de capa e e personalizado (cor, borda, fonte do titulo); o arquivo
  * tambem ganha capa. Imagem fica em media/projetos/ e media/arquivos/.

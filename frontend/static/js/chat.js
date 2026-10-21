@@ -75,9 +75,26 @@
     });
   }
   registrarVistas(false);
+  // Lendo o passado (rolou para cima) e chegou coisa nova: em vez de puxar a
+  // tela, a pilula "Novas mensagens" aparece; clicar nela desce.
+  var pilula = raiz.querySelector("[data-chat-novas-abaixo]");
+  function pertoDoFim() {
+    return !caixa || caixa.scrollHeight - caixa.scrollTop - caixa.clientHeight < 80;
+  }
   if (caixa) caixa.addEventListener("vivo:depois", function () {
+    var estavaPerto = pertoDoFim();
+    var antes = Object.keys(vistas).length;
     registrarVistas(true);
-    rolarAoFim();
+    var chegou = Object.keys(vistas).length > antes;
+    if (estavaPerto || !chegou) rolarAoFim();
+    else if (pilula) pilula.hidden = false;
+  });
+  if (caixa) caixa.addEventListener("scroll", function () {
+    if (pilula && !pilula.hidden && pertoDoFim()) pilula.hidden = true;
+  });
+  if (pilula) pilula.addEventListener("click", function () {
+    pilula.hidden = true;
+    if (caixa) caixa.scrollTo({ top: caixa.scrollHeight, behavior: "smooth" });
   });
 
   /** O emoji "voa" do lugar onde foi tocado ate sumir (reagir, figurinha). */
@@ -92,6 +109,50 @@
     document.body.appendChild(el);
     window.setTimeout(function () { el.remove(); }, 900);
   }
+
+  /* --------------------------------- as abas da lista (Tudo / Pessoas / Grupos) */
+  // Trocar de aba nao recarrega a pagina: o bloco da lista passa a pedir o
+  // endereco com o filtro, e a lista entra deslizando.
+  var blocoLista = raiz.querySelector(".chat-lista-vivo");
+  raiz.addEventListener("click", function (evento) {
+    var alvo = evento.target instanceof Element ? evento.target : null;
+    var aba = alvo && alvo.closest("[data-chat-abas] a");
+    if (!aba || !blocoLista) return;
+    evento.preventDefault();
+    var filtro = aba.getAttribute("data-lista") || "";
+    var endereco = new URL(blocoLista.getAttribute("data-vivo-url"), window.location.href);
+    if (filtro) endereco.searchParams.set("lista", filtro); else endereco.searchParams.delete("lista");
+    blocoLista.setAttribute("data-vivo-url", endereco.pathname + endereco.search);
+    var pagina = new URL(window.location.href);
+    if (filtro) pagina.searchParams.set("lista", filtro); else pagina.searchParams.delete("lista");
+    window.history.replaceState(null, "", pagina.pathname + pagina.search);
+    Array.prototype.forEach.call(raiz.querySelectorAll("[data-chat-abas] a"), function (a) {
+      if (a === aba) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
+    });
+    blocoLista.classList.add("trocando");
+    blocoLista.dispatchEvent(new CustomEvent("vivo:conferir", { bubbles: true }));
+  });
+  if (blocoLista) blocoLista.addEventListener("vivo:depois", function () {
+    if (!blocoLista.classList.contains("trocando")) return;
+    blocoLista.classList.remove("trocando");
+    var itens = blocoLista.querySelectorAll("[data-conversa-item]");
+    Array.prototype.forEach.call(itens, function (el, i) {
+      el.style.setProperty("--i", String(Math.min(i, 8)));
+      el.classList.add("entrando");
+    });
+  });
+  // Um menu "⋯" aberto fecha os outros, e fecha ao clicar fora.
+  document.addEventListener("click", function (evento) {
+    var alvo = evento.target instanceof Element ? evento.target : null;
+    Array.prototype.forEach.call(raiz.querySelectorAll("[data-chat-menu][open]"), function (d) {
+      if (!alvo || !d.contains(alvo)) d.open = false;
+    });
+  });
+  raiz.addEventListener("toggle", function (evento) {
+    var d = evento.target;
+    if (!(d instanceof HTMLDetailsElement) || !d.hasAttribute("data-chat-menu") || !d.open) return;
+    Array.prototype.forEach.call(raiz.querySelectorAll("[data-chat-menu][open]"), function (o) { if (o !== d) o.open = false; });
+  }, true);
 
   /* ------------------------------------------------- lista no celular */
   raiz.addEventListener("click", function (evento) {
@@ -183,6 +244,23 @@
         return;
       }
       if (!alvo.closest(".reacoes-rapidas")) fecharBarraRapida();
+    });
+    // Toque duplo no balao = ❤️ (como no iMessage e no Instagram), com o coracao estourando.
+    caixa.addEventListener("dblclick", function (evento) {
+      var alvo = evento.target instanceof Element ? evento.target : null;
+      var balao = alvo && alvo.closest(".msg-balao");
+      var msg = balao && balao.closest(".msg[data-mensagem]");
+      if (!msg || (alvo && alvo.closest("a, button, video, input, form"))) return;
+      evento.preventDefault();
+      window.getSelection && window.getSelection().removeAllRanges();
+      var coracao = document.createElement("span");
+      coracao.className = "coracao-estoura";
+      coracao.textContent = "❤️";
+      coracao.style.left = evento.clientX + "px";
+      coracao.style.top = evento.clientY + "px";
+      document.body.appendChild(coracao);
+      window.setTimeout(function () { coracao.remove(); }, 900);
+      reagir(msg.getAttribute("data-mensagem"), "❤️");
     });
     caixa.addEventListener("submit", function (evento) {
       var f = evento.target;

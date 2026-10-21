@@ -17,6 +17,7 @@ export function registrarChat(app, ctx) {
 
   async function tela(req, res, conversa) {
     const lista = await chat.conversasDaConta(banco, req.usuario);
+    const filtro = ["pessoas", "grupos"].includes(req.query.lista) ? req.query.lista : "";
     const aberta = conversa ?? lista[0] ?? null;
     // So a pagina inteira marca como lida: um bloco pedido pelo tempo real nao e leitura.
     if (aberta && !req.query.parcial) await gravar.marcarLida(req.usuario, aberta.id);
@@ -32,9 +33,11 @@ export function registrarChat(app, ctx) {
         hoje: hojeDaEmpresa(config),
         erro_chat: req.query.erro ? String(req.query.erro).slice(0, 200) : null,
         subtitulo: atual ? (atual.tipo === "geral" ? "toda a empresa" : atual.tipo === "equipe" ? `a equipe ${atual.nome}` : `com ${atual.nome}`) : "conversas entre equipes e entre pessoas",
-        grupos: [["geral", "Empresa"], ["equipe", "Equipes"], ["direta", "Pessoas"]].map(([tipo, nome]) => ({
-          nome, conversas: lista.filter((c) => c.tipo === tipo).map((c) => ({ ...c, nao_lidas: atual && c.id === atual.id ? 0 : c.nao_lidas })),
-        })).filter((g) => g.conversas.length),
+        // As abas da lista, como no WhatsApp: Tudo, Pessoas (a dois) ou Grupos (a geral e as equipes).
+        filtro_lista: filtro,
+        conversas: lista
+          .filter((c) => (filtro === "pessoas" ? c.tipo === "direta" : filtro === "grupos" ? c.tipo !== "direta" : true))
+          .map((c) => ({ ...c, nao_lidas: atual && c.id === atual.id ? 0 : c.nao_lidas })),
         atual,
         mensagens: atual ? await chat.mensagens(banco, atual.id, req.usuario) : [],
         contatos: await chat.contasParaConversar(banco, req.usuario),
@@ -58,7 +61,8 @@ export function registrarChat(app, ctx) {
   // qual conversa esta aberta, e o tempo real pede os blocos desse endereco.
   app.get(ROTAS.chat, exigirAba("chat"), async (req, res) => {
     const lista = await chat.conversasDaConta(banco, req.usuario);
-    if (lista.length) return res.redirect(url("conversa", lista[0].id));
+    const primeira = lista.find((c) => c.ultima_em) ?? lista.find((c) => c.tipo === "geral") ?? lista[0];
+    if (primeira) return res.redirect(url("conversa", primeira.id));
     return tela(req, res, null);
   });
 
@@ -127,6 +131,29 @@ export function registrarChat(app, ctx) {
     const tipo = req.body.tipo === "figurinha" ? "figurinha" : "texto";
     const enviou = await gravar.enviar(req.usuario, conversa, req.body.texto, { tipo });
     return responder(req, res, Boolean(enviou), conversa.id);
+  });
+
+  /**
+   * Apagar (a dois) ou limpar (geral e equipe) a conversa SO PARA MIM, como no WhatsApp.
+   * GET mostra a confirmacao (o caminho sem JavaScript); POST faz.
+   */
+  app.route(ROTAS.apagar_conversa).all(exigirAba("chat"), async (req, res) => {
+    const conversa = await conversaDe(req, res);
+    if (!conversa) return;
+    const nome = conversa.tipo === "direta" ? (await chat.conversasDaConta(banco, req.usuario)).find((c) => c.id === conversa.id)?.nome ?? "a conversa" : conversa.nome;
+    if (req.method === "POST") {
+      await gravar.apagarParaMim(req.usuario, conversa.id);
+      if (ehChamadaDeFundo(req)) return res.status(204).end();
+      return res.redirect(url("chat"));
+    }
+    return res.renderizar("paginas/confirmar_exclusao.html", {
+      aba: "chat",
+      titulo: conversa.tipo === "direta" ? "Apagar conversa" : "Limpar conversa",
+      subtitulo: "só para você — a outra parte continua com tudo",
+      objeto_texto: nome,
+      descricao: conversa.tipo === "direta" ? "A conversa some da sua lista até alguém mandar mensagem nova." : "As mensagens até agora somem só para você.",
+      voltar_para: url("conversa", conversa.id),
+    });
   });
 
   /** "Estou digitando": um sinal passageiro para quem esta na conversa (nao grava nada). */

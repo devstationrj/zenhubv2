@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "parciais/_acoes.html" import acao with context %}
 {#
   O Chat (22/10/2026): a lista de conversas (geral, as suas equipes e as
   conversas a dois) e a conversa aberta. Os dois blocos se atualizam sozinhos
@@ -25,7 +26,18 @@
         {% if atual.foto %}<img class="avatar avatar-foto" src="/media/{{ atual.foto }}" alt="" width="32" height="32">{% else %}<span class="avatar {% if atual.equipe_cor %}cor-{{ atual.equipe_cor }} avatar-eq{% endif %}">{{ atual.iniciais }}</span>{% endif %}
         <div><b>{{ atual.nome }}</b><small>{% if atual.tipo == "geral" %}toda a empresa{% elif atual.tipo == "equipe" %}{{ atual.membros }} {% if atual.membros == 1 %}pessoa{% else %}pessoas{% endif %} na equipe{% elif atual.online %}<i class="chat-online on"></i> online agora{% else %}<i class="chat-online"></i> offline{% endif %}</small></div>
         <span class="spacer"></span>
+        <details class="chat-item-menu chat-topo-menu" data-chat-menu>
+          <summary aria-label="Opções da conversa" title="Opções">⋯</summary>
+          <div class="chat-item-menu-itens">
+            {{ acao("excluir", ("Apagar conversa" if atual.tipo == "direta" else "Limpar conversa"), url("apagar_conversa", atual.id), {
+                 base: "", metodo: "post",
+                 confirmar: ("Apagar a conversa com " ~ atual.nome ~ "?") if atual.tipo == "direta" else ("Limpar a conversa " ~ atual.nome ~ "?"),
+                 texto: ("Some só para você, até alguém mandar mensagem nova. " ~ atual.nome ~ " continua com tudo.") if atual.tipo == "direta" else "As mensagens até agora somem só para você. O resto do grupo continua com tudo.",
+                 botao: ("Apagar" if atual.tipo == "direta" else "Limpar") }) }}
+          </div>
+        </details>
       </header>
+      <button class="chat-novas-abaixo" type="button" data-chat-novas-abaixo hidden><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg><span>Novas mensagens</span></button>
       <div class="chat-mensagens" data-chat-mensagens data-vivo data-vivo-silencio data-vivo-url="{{ url_do_bloco('mensagens') }}" data-vivo-assunto="conversa:{{ atual.id }}">
         {% include "parciais/_chat_mensagens.html" %}
       </div>

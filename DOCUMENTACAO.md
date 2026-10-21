@@ -332,6 +332,20 @@ brotam do canto; o avião do botão de enviar decola (`.voando`); a bolinha de q
 contador sobe (`topo.js` compara com o valor anterior). Curvas: `--mola` (overshoot) para
 entradas, `--suave` para o resto; saídas secas.
 
+**A lista do chat no jeito do WhatsApp** (22/10/2026, migração `0015`). A ordem é a da conversa
+com a mensagem mais recente (`conversasDaConta` ordena por `ultima_em`, senão pela criação) e
+`/chat/` abre essa conversa (sem mensagem nenhuma, a geral). As abas **Tudo / Pessoas / Grupos**
+são o `?lista=pessoas|grupos` (a dois / geral + equipes); `chat.js` troca de aba sem recarregar,
+mudando o endereço do bloco vivo e animando a entrada em cascata. **Apagar ou limpar a conversa é
+só para quem apaga**: `core_conversamembro.apagado_em` guarda até quando; `mensagens` e a lista só
+consideram o que veio depois; a conversa a dois apagada **some da lista até chegar mensagem nova**
+(e volta só com o que veio depois); na geral e na equipe é "limpar" (fica na lista, sem histórico).
+**Nada sai do banco** e a outra parte continua com tudo. A rota `/chat/<id>/apagar/` (GET confirma,
+POST faz) só aceita quem entra na conversa (404 para os outros); o botão usa o macro `acao` com a
+janela de confirmação e aparece no menu "⋯" de cada item e no topo da conversa aberta. Mais
+interação: toque duplo no balão = ❤️ (coração estourando), a pílula "Novas mensagens" quando se
+está lendo o passado (não puxa a tela), e o ícone de grupo no avatar.
+
 Com isso, **todas as abas do operacional novo têm tela**; o que decide quem as vê continua sendo
 "Abas em desenvolvimento" na Administração (`ABAS_OCULTAVEIS`).
 
