@@ -1283,3 +1283,8 @@ mark.mencao{background:var(--accent-soft); color:var(--accent-ink); border-radiu
 /* O coração do toque duplo estoura onde a pessoa tocou. */
 .coracao-estoura{position:fixed; z-index:200; pointer-events:none; font-size:34px; line-height:1; transform:translate(-50%,-50%); animation:estourar .8s var(--mola) forwards}
 @keyframes estourar{0%{transform:translate(-50%,-50%) scale(.3); opacity:0} 25%{transform:translate(-50%,-50%) scale(1.4); opacity:1} 100%{transform:translate(-50%,calc(-50% - 50px)) scale(1); opacity:0}}
+/* No celular as ações da mensagem só aparecem ao tocar no balão (a animação de entrada não as revela). */
+@media(max-width:900px){
+  .msg-acoes{animation:none; opacity:0; transition:opacity .15s ease}
+  .msg:focus-within .msg-acoes,.msg:active .msg-acoes,.msg.com-acoes .msg-acoes{opacity:1}
+}
