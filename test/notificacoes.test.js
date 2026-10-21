@@ -75,6 +75,13 @@ describe("quem recebe o que", () => {
     const t = (await caio.get("/chat/1/")).texto;
     assert.match(t, /Ei <mark class="mencao">@Caio Reis<\/mark>, <mark class="mencao">@bia<\/mark> e @ninguem: olhem o roteiro/);
     assert.match((await caio.get("/chat/contatos/?conversa=1")).texto, /"nome":"Ana Lima"/);
+    // O endereco que o seletor do campo usa vem pronto do template, com a conversa uma vez so.
+    const pagina = (await caio.get("/chat/1/")).texto;
+    assert.match(pagina, /data-contatos="\/chat\/contatos\/\?conversa=1"/);
+    const r2 = await ana.post(`/chat/com/${contas.caio}/`);
+    const direta = Number(/\/chat\/(\d+)\//.exec(r2.local)[1]);
+    assert.match((await caio.get(`/chat/contatos/?conversa=${direta}`)).texto, /"nome":"Ana Lima"/, "na conversa a dois a outra pessoa aparece");
+    assert.match((await caio.get(`/chat/${direta}/`)).texto, new RegExp(`data-contatos="/chat/contatos/\\?conversa=${direta}"`));
     assert.equal((await caio.get("/chat/contatos/")).status, 404, "sem a conversa nao ha lista");
 
     // Na conversa do Design, mencionar o Caio (que nao e do Design) nao gera aviso para ele.

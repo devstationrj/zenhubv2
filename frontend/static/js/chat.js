@@ -320,7 +320,7 @@
 
   function carregarContatos() {
     if (contatosMencao) return Promise.resolve(contatosMencao);
-    return fetch(form.getAttribute("data-contatos") + "?conversa=" + encodeURIComponent(conversaAtual), { credentials: "same-origin", headers: { "X-Requested-With": "fetch" } })
+    return fetch(form.getAttribute("data-contatos"), { credentials: "same-origin", headers: { "X-Requested-With": "fetch" } })
       .then(function (r) { return r.json(); })
       .then(function (d) { contatosMencao = d.contatos || []; return contatosMencao; });
   }
