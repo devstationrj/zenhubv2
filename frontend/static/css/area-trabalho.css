@@ -1288,3 +1288,9 @@ mark.mencao{background:var(--accent-soft); color:var(--accent-ink); border-radiu
   .msg-acoes{animation:none; opacity:0; transition:opacity .15s ease}
   .msg:focus-within .msg-acoes,.msg:active .msg-acoes,.msg.com-acoes .msg-acoes{opacity:1}
 }
+
+/* A busca da aba Pessoas e a linha de quem ainda nao tem conversa. */
+.chat-busca{min-height:34px; padding:0 12px; font-size:13px; margin:0 0 6px; border-radius:17px}
+.chat-item-linha form,form.chat-item-linha{display:flex}
+form.chat-item-linha .chat-item{flex:1 1 auto}
+form.chat-item-linha .chat-item-texto small{color:var(--accent-ink)}

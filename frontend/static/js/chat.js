@@ -167,7 +167,7 @@
   var buscaAtual = "";
   function filtrar() {
     var termo = buscaAtual.trim().toLowerCase();
-    var formularios = raiz.querySelectorAll("[data-chat-contatos] form[data-nome]");
+    var formularios = raiz.querySelectorAll("[data-chat-conversas] [data-nome]");
     var algum = false;
     Array.prototype.forEach.call(formularios, function (f) {
       var bate = !termo || f.getAttribute("data-nome").indexOf(termo) >= 0;
@@ -186,17 +186,10 @@
   if (lista) {
     lista.addEventListener("vivo:depois", function () {
       var campo = raiz.querySelector("[data-chat-busca]");
-      var detalhes = raiz.querySelector("[data-chat-contatos]");
-      if (campo && buscaAtual) { campo.value = buscaAtual; if (detalhes) detalhes.open = true; }
+      if (campo && buscaAtual) campo.value = buscaAtual;
       filtrar();
     });
-    lista.addEventListener("toggle", function (evento) {
-      var d = evento.target;
-      if (d instanceof HTMLDetailsElement && d.open) {
-        var campo = d.querySelector("[data-chat-busca]");
-        if (campo) campo.focus();
-      }
-    }, true);
+
   }
 
   /* ------------------------------------------- reagir e apagar (delegacao) */

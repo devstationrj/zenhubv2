@@ -104,7 +104,7 @@ describe("chat", () => {
     assert.equal((await admin.get(`/chat/${id}/`)).status, 404, "nem quem administra le a conversa dos outros");
     assert.equal((await admin.post(`/chat/${id}/enviar/`, { texto: "oi" }, fundo)).status, 404);
     await ana.post(`/chat/${id}/enviar/`, { texto: "Oi Caio" }, fundo);
-    assert.match(html((await caio.get("/chat/1/?parcial=lista")).texto), /<b>Ana Lima<\/b> <small>Oi Caio</);
+    assert.match(html((await caio.get("/chat/1/?lista=pessoas&parcial=lista")).texto), /<b>Ana Lima<\/b> <small>Oi Caio</);
   });
 
   test("'fulano esta digitando': um evento proprio, so para quem esta na conversa, e nunca para quem digita", async () => {

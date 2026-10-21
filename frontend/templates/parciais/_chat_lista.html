@@ -1,64 +1,71 @@
 {% from "parciais/_acoes.html" import acao with context %}
 {#
-  A lista de conversas, como no WhatsApp: as abas Tudo / Pessoas / Grupos, a
-  conversa mais recente primeiro, e o menu "⋯" de cada uma (apagar ou limpar só
-  para mim). "Conversar com alguém" fica no topo, com busca (chat.js).
+  A lista de conversas, como no WhatsApp: as abas Tudo / Pessoas / Grupos.
+  Tudo: as conversas, a mais recente primeiro. Pessoas: TODOS os usuários do
+  painel (quem já tem conversa mostra a prévia; quem não tem, um toque abre), com
+  busca por nome. Grupos: as equipes e a geral (o grupo da empresa). Cada
+  conversa tem o menu "⋯" para apagar ou limpar só para mim.
 #}
-{% if contatos | length %}
-<details class="chat-novo" data-chat-contatos>
-  <summary class="btn tiny chat-novo-botao"><span aria-hidden="true">+</span> Conversar com alguém</summary>
-  <div class="chat-novo-caixa">
-    <input type="search" placeholder="Buscar pessoa…" aria-label="Buscar pessoa" data-chat-busca autocomplete="off">
-    <div class="chat-contatos">
-      {% for p in contatos %}
-        <form method="post" action="{{ url('conversar_com', p.id) }}" data-nome="{{ p.nome | lower }}">
-          <input type="hidden" name="_csrf" value="{{ csrf }}">
-          <button class="chat-item" type="submit">
-            {% if p.foto %}<img class="avatar avatar-foto" src="/media/{{ p.foto }}" alt="" width="32" height="32">{% else %}<span class="avatar">{{ p.iniciais }}</span>{% endif %}
-            <span class="chat-item-texto"><b>{{ p.nome }}</b></span>
-          </button>
-        </form>
-      {% endfor %}
-      <div class="empty chat-sem-contato" hidden>Ninguém com esse nome.</div>
-    </div>
+{% macro linha_conversa(c) %}
+  <div class="chat-item-linha {% if atual and c.id == atual.id %}atual{% endif %}" data-conversa-item="{{ c.id }}" data-nome="{{ c.nome | lower }}">
+    <a class="chat-item {% if atual and c.id == atual.id %}atual{% endif %} {% if c.nao_lidas %}com-novas{% endif %}" href="{{ url('conversa', c.id) }}">
+      <span class="chat-item-foto">
+        {% if c.foto %}<img class="avatar avatar-foto" src="/media/{{ c.foto }}" alt="" width="32" height="32">{% else %}<span class="avatar {% if c.equipe_cor %}cor-{{ c.equipe_cor }} avatar-eq{% endif %}">{{ c.iniciais }}</span>{% endif %}
+        {% if c.online is not none %}<i class="chat-online {% if c.online %}on{% endif %}" title="{% if c.online %}Online{% else %}Offline{% endif %}"></i>{% endif %}
+        {% if c.tipo != "direta" %}<i class="chat-item-grupo" title="{% if c.tipo == 'geral' %}Toda a empresa{% else %}Equipe{% endif %}" aria-hidden="true"><svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 20a6 6 0 0 1 12 0M14 20a5 5 0 0 1 7-4"/></svg></i>{% endif %}
+      </span>
+      <span class="chat-item-texto">
+        <b>{{ c.nome }}</b>
+        <small>{% if c.ultima %}{% if c.ultima.minha %}você: {% endif %}{{ c.ultima.texto }}{% else %}sem mensagens ainda{% endif %}</small>
+      </span>
+      <span class="chat-item-lado">
+        {% if c.ultima %}<time>{{ c.ultima.em | data("d/m") }}</time>{% endif %}
+        {% if c.nao_lidas %}<span class="chat-novas" aria-label="{{ c.nao_lidas }} novas">{{ c.nao_lidas }}</span>{% endif %}
+      </span>
+    </a>
+    <details class="chat-item-menu" data-chat-menu>
+      <summary aria-label="Opções de {{ c.nome }}" title="Opções">⋯</summary>
+      <div class="chat-item-menu-itens">
+        {{ acao("excluir", ("Apagar conversa" if c.tipo == "direta" else "Limpar conversa"), url("apagar_conversa", c.id), {
+             base: "", metodo: "post",
+             confirmar: ("Apagar a conversa com " ~ c.nome ~ "?") if c.tipo == "direta" else ("Limpar a conversa " ~ c.nome ~ "?"),
+             texto: ("Some só para você, até alguém mandar mensagem nova. " ~ c.nome ~ " continua com tudo.") if c.tipo == "direta" else "As mensagens até agora somem só para você. O resto do grupo continua com tudo.",
+             botao: ("Apagar" if c.tipo == "direta" else "Limpar") }) }}
+      </div>
+    </details>
   </div>
-</details>
-{% endif %}
+{% endmacro %}
 <nav class="chat-abas segmento" aria-label="Que conversas ver" data-chat-abas>
-  <a href="?" {% if not filtro_lista %}aria-current="true"{% endif %} data-lista="">Tudo</a>
   <a href="?lista=pessoas" {% if filtro_lista == "pessoas" %}aria-current="true"{% endif %} data-lista="pessoas">Pessoas</a>
   <a href="?lista=grupos" {% if filtro_lista == "grupos" %}aria-current="true"{% endif %} data-lista="grupos">Grupos</a>
 </nav>
-<div class="chat-grupo chat-conversas" data-chat-conversas>
-  {% for c in conversas %}
-    <div class="chat-item-linha {% if atual and c.id == atual.id %}atual{% endif %}" data-conversa-item="{{ c.id }}">
-      <a class="chat-item {% if atual and c.id == atual.id %}atual{% endif %} {% if c.nao_lidas %}com-novas{% endif %}" href="{{ url('conversa', c.id) }}">
-        <span class="chat-item-foto">
-          {% if c.foto %}<img class="avatar avatar-foto" src="/media/{{ c.foto }}" alt="" width="32" height="32">{% else %}<span class="avatar {% if c.equipe_cor %}cor-{{ c.equipe_cor }} avatar-eq{% endif %}">{{ c.iniciais }}</span>{% endif %}
-          {% if c.online is not none %}<i class="chat-online {% if c.online %}on{% endif %}" title="{% if c.online %}Online{% else %}Offline{% endif %}"></i>{% endif %}
-          {% if c.tipo != "direta" %}<i class="chat-item-grupo" title="{% if c.tipo == 'geral' %}Toda a empresa{% else %}Equipe{% endif %}" aria-hidden="true"><svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 20a6 6 0 0 1 12 0M14 20a5 5 0 0 1 7-4"/></svg></i>{% endif %}
-        </span>
-        <span class="chat-item-texto">
-          <b>{{ c.nome }}</b>
-          <small>{% if c.ultima %}{% if c.ultima.minha %}você: {% endif %}{{ c.ultima.texto }}{% else %}sem mensagens ainda{% endif %}</small>
-        </span>
-        <span class="chat-item-lado">
-          {% if c.ultima %}<time>{{ c.ultima.em | data("d/m") }}</time>{% endif %}
-          {% if c.nao_lidas %}<span class="chat-novas" aria-label="{{ c.nao_lidas }} novas">{{ c.nao_lidas }}</span>{% endif %}
-        </span>
-      </a>
-      <details class="chat-item-menu" data-chat-menu>
-        <summary aria-label="Opções de {{ c.nome }}" title="Opções">⋯</summary>
-        <div class="chat-item-menu-itens">
-          {{ acao("excluir", ("Apagar conversa" if c.tipo == "direta" else "Limpar conversa"), url("apagar_conversa", c.id), {
-               base: "", metodo: "post",
-               confirmar: ("Apagar a conversa com " ~ c.nome ~ "?") if c.tipo == "direta" else ("Limpar a conversa " ~ c.nome ~ "?"),
-               texto: ("Some só para você, até alguém mandar mensagem nova. " ~ c.nome ~ " continua com tudo.") if c.tipo == "direta" else "As mensagens até agora somem só para você. O resto do grupo continua com tudo.",
-               botao: ("Apagar" if c.tipo == "direta" else "Limpar") }) }}
-        </div>
-      </details>
-    </div>
-  {% else %}
-    <div class="empty">{% if filtro_lista == "pessoas" %}Nenhuma conversa a dois ainda. Use "Conversar com alguém".{% elif filtro_lista == "grupos" %}Nenhum grupo.{% else %}Nenhuma conversa ainda.{% endif %}</div>
-  {% endfor %}
-</div>
+{% if filtro_lista == "pessoas" %}
+  <input class="chat-busca" type="search" placeholder="Buscar pessoa…" aria-label="Buscar pessoa" data-chat-busca autocomplete="off">
+  <div class="chat-grupo chat-conversas" data-chat-conversas>
+    {% for p in pessoas %}
+      {% if p.conversa %}
+        {{ linha_conversa(p.conversa) }}
+      {% else %}
+        <form method="post" action="{{ url('conversar_com', p.id) }}" class="chat-item-linha" data-pessoa-item="{{ p.id }}" data-nome="{{ p.nome | lower }}">
+          <input type="hidden" name="_csrf" value="{{ csrf }}">
+          <button class="chat-item" type="submit">
+            <span class="chat-item-foto">
+              {% if p.foto %}<img class="avatar avatar-foto" src="/media/{{ p.foto }}" alt="" width="32" height="32">{% else %}<span class="avatar">{{ p.iniciais }}</span>{% endif %}
+              <i class="chat-online {% if p.online %}on{% endif %}" title="{% if p.online %}Online{% else %}Offline{% endif %}"></i>
+            </span>
+            <span class="chat-item-texto"><b>{{ p.nome }}</b><small>toque para conversar</small></span>
+          </button>
+        </form>
+      {% endif %}
+    {% else %}
+      <div class="empty">Ninguém mais tem conta no painel ainda.</div>
+    {% endfor %}
+    <div class="empty chat-sem-contato" hidden>Ninguém com esse nome.</div>
+  </div>
+{% else %}
+  <div class="chat-grupo chat-conversas" data-chat-conversas>
+    {% for c in conversas %}{{ linha_conversa(c) }}{% else %}
+      <div class="empty">Você ainda não está em nenhuma equipe. Quem administra monta as equipes na Administração.</div>
+    {% endfor %}
+  </div>
+{% endif %}

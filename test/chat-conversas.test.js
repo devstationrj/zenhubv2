@@ -43,19 +43,20 @@ describe("a lista", () => {
   test("a conversa com a mensagem mais recente vem primeiro, e /chat/ abre nela", async () => {
     await ana.post("/chat/1/enviar/", { texto: "na geral" }, fundo);
     await ana.post(`/chat/${direta}/enviar/`, { texto: "a dois" }, fundo);
-    assert.deepEqual(nomes((await ana.get("/chat/1/?parcial=lista")).texto).slice(0, 2), ["Caio Reis", "Geral"]);
+    assert.deepEqual(nomes((await ana.get("/chat/1/?parcial=lista")).texto), ["Geral", "Design"], "na geral, a aba e Grupos (o Design ainda sem mensagem fica depois)");
     assert.equal((await ana.get("/chat/")).local, `/chat/${direta}/`);
     const doDesign = (await app.banco.um("SELECT id FROM core_conversa WHERE equipe_id = ?", [design.id])).id;
     await caio.get(`/chat/${doDesign}/`);
     await caio.post(`/chat/${doDesign}/enviar/`, { texto: "no design" }, fundo);
-    assert.deepEqual(nomes((await ana.get("/chat/1/?parcial=lista")).texto), ["Design", "Caio Reis", "Geral"]);
+    assert.deepEqual(nomes((await ana.get("/chat/1/?lista=grupos&parcial=lista")).texto), ["Design", "Geral"]);
+    assert.deepEqual(nomes((await ana.get(`/chat/${direta}/?parcial=lista`)).texto), ["Caio Reis"], "na conversa a dois, a aba e Pessoas");
   });
 
   test("as abas: Pessoas so as conversas a dois, Grupos a geral e as equipes", async () => {
     assert.deepEqual(nomes((await ana.get("/chat/1/?lista=pessoas&parcial=lista")).texto), ["Caio Reis"]);
     assert.deepEqual(nomes((await ana.get("/chat/1/?lista=grupos&parcial=lista")).texto), ["Design", "Geral"]);
     assert.match((await ana.get("/chat/1/?lista=grupos")).texto, /href="\?lista=grupos" aria-current="true"/);
-    assert.equal(nomes((await ana.get("/chat/1/?lista=lixo&parcial=lista")).texto).length, 3, "filtro desconhecido = tudo");
+    assert.deepEqual(nomes((await ana.get("/chat/1/?lista=lixo&parcial=lista")).texto), ["Design", "Geral"], "filtro desconhecido = a aba da conversa aberta");
   });
 });
 
@@ -63,14 +64,15 @@ describe("apagar so para mim", () => {
   test("apagar a conversa a dois: some da minha lista e do meu historico; a outra pessoa continua com tudo; volta com mensagem nova", async () => {
     assert.match((await ana.get(`/chat/${direta}/apagar/`)).texto, /Apagar conversa[\s\S]*só para você/);
     assert.equal((await ana.post(`/chat/${direta}/apagar/`, {}, fundo)).status, 204);
-    assert.ok(!nomes((await ana.get("/chat/1/?parcial=lista")).texto).includes("Caio Reis"), "sumiu da lista da Ana");
+    assert.ok(!nomes((await ana.get("/chat/1/?lista=pessoas&parcial=lista")).texto).includes("Caio Reis"), "sumiu da lista de conversas da Ana");
+    assert.match((await ana.get("/chat/1/?lista=pessoas&parcial=lista")).texto, /data-pessoa-item="\d+"[^>]*data-nome="caio reis"/, "mas o Caio continua em Pessoas, como contato");
     assert.ok(!(await ana.get(`/chat/${direta}/`)).texto.includes("a dois"), "o historico sumiu para a Ana");
     assert.match((await caio.get(`/chat/${direta}/`)).texto, /a dois/, "o Caio continua com tudo");
-    assert.ok(nomes((await caio.get("/chat/1/?parcial=lista")).texto).includes("Ana Lima"));
+    assert.ok(nomes((await caio.get("/chat/1/?lista=pessoas&parcial=lista")).texto).includes("Ana Lima"));
     assert.equal((await app.banco.um("SELECT COUNT(*) AS n FROM core_mensagem WHERE conversa_id = ?", [direta])).n, 1, "nada sai do banco");
 
     await caio.post(`/chat/${direta}/enviar/`, { texto: "oi de novo" }, fundo);
-    const lista = (await ana.get("/chat/1/?parcial=lista")).texto;
+    const lista = (await ana.get("/chat/1/?lista=pessoas&parcial=lista")).texto;
     assert.ok(nomes(lista).includes("Caio Reis"), "mensagem nova traz a conversa de volta");
     const tela = (await ana.get(`/chat/${direta}/`)).texto;
     assert.match(tela, /oi de novo/);

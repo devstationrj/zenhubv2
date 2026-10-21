@@ -17,12 +17,17 @@ export function registrarChat(app, ctx) {
 
   async function tela(req, res, conversa) {
     const lista = await chat.conversasDaConta(banco, req.usuario);
-    const filtro = ["pessoas", "grupos"].includes(req.query.lista) ? req.query.lista : "";
+    // Duas abas, como no WhatsApp: Pessoas (os usuarios) e Grupos (as equipes e a geral).
+    // Sem ?lista=, a aba e a da conversa aberta.
+    let filtro = ["pessoas", "grupos"].includes(req.query.lista) ? req.query.lista : "";
     const aberta = conversa ?? lista[0] ?? null;
     // So a pagina inteira marca como lida: um bloco pedido pelo tempo real nao e leitura.
     if (aberta && !req.query.parcial) await gravar.marcarLida(req.usuario, aberta.id);
     for (const c of lista) c.online = c.outro_id ? hub.estaOnline(c.outro_id) : null;
+    const contatos = await chat.contasParaConversar(banco, req.usuario);
+    for (const p of contatos) p.online = hub.estaOnline(p.id);
     const atual = aberta ? lista.find((c) => c.id === aberta.id) ?? aberta : null;
+    if (!filtro) filtro = atual && atual.tipo === "direta" ? "pessoas" : "grupos";
     if (atual?.tipo === "equipe") atual.membros = Number((await banco.um("SELECT COUNT(*) AS n FROM core_equipemembro WHERE equipe_id = ?", [atual.equipe_id])).n);
     return paginaOuBloco(req, res, {
       pagina: "paginas/chat.html",
@@ -36,11 +41,13 @@ export function registrarChat(app, ctx) {
         // As abas da lista, como no WhatsApp: Tudo, Pessoas (a dois) ou Grupos (a geral e as equipes).
         filtro_lista: filtro,
         conversas: lista
-          .filter((c) => (filtro === "pessoas" ? c.tipo === "direta" : filtro === "grupos" ? c.tipo !== "direta" : true))
+          .filter((c) => (filtro === "pessoas" ? c.tipo === "direta" : c.tipo !== "direta"))
           .map((c) => ({ ...c, nao_lidas: atual && c.id === atual.id ? 0 : c.nao_lidas })),
+        // Na aba Pessoas, TODOS os usuarios: quem ja tem conversa traz a previa; quem nao tem, um toque abre.
+        pessoas: filtro === "pessoas" ? contatos.map((p) => ({ ...p, conversa: lista.find((c) => c.tipo === "direta" && c.outro_id === p.id) ?? null })) : [],
         atual,
         mensagens: atual ? await chat.mensagens(banco, atual.id, req.usuario) : [],
-        contatos: await chat.contasParaConversar(banco, req.usuario),
+        contatos,
       },
     });
   }
