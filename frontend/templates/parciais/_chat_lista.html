@@ -24,12 +24,18 @@
     <span class="chat-grupo-nome">{{ g.nome }}</span>
     {% for c in g.conversas %}
       <a class="chat-item {% if atual and c.id == atual.id %}atual{% endif %} {% if c.nao_lidas %}com-novas{% endif %}" href="{{ url('conversa', c.id) }}">
-        {% if c.foto %}<img class="avatar avatar-foto" src="/media/{{ c.foto }}" alt="" width="32" height="32">{% else %}<span class="avatar {% if c.equipe_cor %}cor-{{ c.equipe_cor }} avatar-eq{% endif %}">{{ c.iniciais }}</span>{% endif %}
+        <span class="chat-item-foto">
+          {% if c.foto %}<img class="avatar avatar-foto" src="/media/{{ c.foto }}" alt="" width="32" height="32">{% else %}<span class="avatar {% if c.equipe_cor %}cor-{{ c.equipe_cor }} avatar-eq{% endif %}">{{ c.iniciais }}</span>{% endif %}
+          {% if c.online is not none %}<i class="chat-online {% if c.online %}on{% endif %}" title="{% if c.online %}Online{% else %}Offline{% endif %}"></i>{% endif %}
+        </span>
         <span class="chat-item-texto">
           <b>{{ c.nome }}</b>
           <small>{% if c.ultima %}{% if c.ultima.minha %}você: {% endif %}{{ c.ultima.texto }}{% else %}sem mensagens ainda{% endif %}</small>
         </span>
-        {% if c.nao_lidas %}<span class="chat-novas" aria-label="{{ c.nao_lidas }} novas">{{ c.nao_lidas }}</span>{% endif %}
+        <span class="chat-item-lado">
+          {% if c.ultima %}<time>{{ c.ultima.em | data("d/m") }}</time>{% endif %}
+          {% if c.nao_lidas %}<span class="chat-novas" aria-label="{{ c.nao_lidas }} novas">{{ c.nao_lidas }}</span>{% endif %}
+        </span>
       </a>
     {% endfor %}
   </div>

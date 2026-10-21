@@ -22,16 +22,16 @@
           <div class="msg-figurinha" aria-label="figurinha">{{ m.texto }}</div>
         {% elif m.tipo == "imagem" %}
           <a class="msg-imagem" href="/media/{{ m.arquivo }}" target="_blank" rel="noopener" data-previa data-previa-nome="{{ m.nome_arquivo }}" title="Ver em tela cheia"><img src="/media/{{ m.arquivo }}" alt="{{ m.nome_arquivo }}" loading="lazy" decoding="async"></a>
-          {% if m.texto %}<div class="msg-texto">{{ m.texto | linebreaks }}</div>{% endif %}
+          {% if m.texto %}<div class="msg-texto">{{ m.texto_html | safe }}</div>{% endif %}
         {% elif m.tipo == "video" %}
           <video class="msg-video" src="/media/{{ m.arquivo }}" controls preload="metadata" playsinline></video>
-          {% if m.texto %}<div class="msg-texto">{{ m.texto | linebreaks }}</div>{% endif %}
+          {% if m.texto %}<div class="msg-texto">{{ m.texto_html | safe }}</div>{% endif %}
         {% elif m.tipo == "arquivo" %}
           <a class="msg-arquivo" href="/media/{{ m.arquivo }}" download="{{ m.nome_arquivo }}">
             <span class="msg-arquivo-icone" aria-hidden="true">📎</span>
             <span class="msg-arquivo-texto"><b>{{ m.nome_arquivo }}</b><small>{{ m.tamanho }} · baixar</small></span>
           </a>
-          {% if m.texto %}<div class="msg-texto">{{ m.texto | linebreaks }}</div>{% endif %}
+          {% if m.texto %}<div class="msg-texto">{{ m.texto_html | safe }}</div>{% endif %}
         {% elif m.tipo == "cartao" %}
           {% if m.ref %}
             <a class="msg-cartao" href="{{ url('cartao_detalhe', m.ref.id) }}">
@@ -40,7 +40,7 @@
               <small>{% if m.ref.concluida %}concluída{% elif m.ref.prazo %}prazo {{ m.ref.prazo | data("d/m") }}{% else %}sem prazo{% endif %}</small>
             </a>
           {% else %}<div class="msg-cartao apagado"><b>Demanda apagada</b></div>{% endif %}
-          {% if m.texto %}<div class="msg-texto">{{ m.texto | linebreaks }}</div>{% endif %}
+          {% if m.texto %}<div class="msg-texto">{{ m.texto_html | safe }}</div>{% endif %}
         {% elif m.tipo == "trabalho" %}
           {% if m.ref %}
             <a class="msg-cartao cor-{{ m.ref.etapa_cor }}" href="{{ url('trabalho_detalhe', m.ref.id) }}">
@@ -49,9 +49,9 @@
               <small>{% if m.ref.prazo %}prazo {{ m.ref.prazo | data("d/m") }}{% else %}sem prazo{% endif %}{% if m.ref.aprovacao %} · {{ m.ref.aprovacao }}{% endif %}</small>
             </a>
           {% else %}<div class="msg-cartao apagado"><b>Trabalho apagado</b></div>{% endif %}
-          {% if m.texto %}<div class="msg-texto">{{ m.texto | linebreaks }}</div>{% endif %}
+          {% if m.texto %}<div class="msg-texto">{{ m.texto_html | safe }}</div>{% endif %}
         {% else %}
-          <div class="msg-texto">{{ m.texto | linebreaks }}</div>
+          <div class="msg-texto">{{ m.texto_html | safe }}</div>
         {% endif %}
         <time class="msg-hora" datetime="{{ m.criado_em }}">{{ m.criado_em | hora("H:i") }}</time>
       </div>

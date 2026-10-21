@@ -55,12 +55,19 @@ novos (`chat-rico`, `notificacoes`, `chat`, `banco`) passam no pg-mem. Migraçõ
    (`LIMITES_DO_CHAT` em `web/uploads.js`). Detalhes em DOCUMENTACAO.md, "Cuidados".
 4. Senha do superusuário de desenvolvimento é local e fraca: trocar antes de qualquer deploy.
 
-## Próximos passos prováveis (o usuário sinalizou)
+## Feito depois (mesma sessão)
 
-- **Visual do chat** com as referências morrow.to e cody.chop-chop.org/chat: as duas não abriram
-  daqui. Pedir prints ou tentar de novo; depois ajustar balões, lista e gavetas em cima.
-- Notificação sonora/desktop ao chegar mensagem (hoje: contador + toast de quem está na conversa).
-- Mencionar alguém com @ no chat (geraria notificação na geral).
+- **Menção com @** (seletor no campo, texto marcado, notificação até na geral).
+- **Som e aviso do navegador** (gaveta do sino: 🔔 Som / 🖥 Avisos do navegador).
+- Lista do chat com presença (ponto verde) e data da última mensagem; topo com membros/online.
+- **Visual do chat com as referências** (morrow.to, cody.chop-chop.org/chat): continuam sem abrir
+  daqui (rede e busca não acham). Pedir prints ao usuário; o visual atual segue o painel.
+
+## Próximos passos prováveis
+
+- Receber prints das referências e ajustar o desenho do chat em cima delas.
+- "Fulano está digitando…" (precisa de um evento próprio no hub, sem recarregar bloco).
+- Responder a uma mensagem (citação) e fixar mensagem na conversa.
 
 ## Ideias para depois (não pedidas, só anotadas)
 

@@ -231,7 +231,9 @@
         if (b.assuntos.indexOf(dados.assunto) >= 0) agendar(b);
       });
       if (dados.assunto === "canais" && dados.avisos) mostrarAvisos(dados.avisos);
-      if (dados.novidade) mostrarNovidade(dados.novidade);
+      if (dados.novidade) mostrarNovidade(dados.novidade, dados.assunto);
+      // Quem mais quiser saber (o sino toca um som, static/js/topo.js) escuta este evento.
+      document.dispatchEvent(new CustomEvent("vivo:mudou", { detail: { assunto: dados.assunto, novidade: dados.novidade || null, minha: Boolean(dados.novidade && String(dados.novidade.por) === meuId) } }));
     });
 
     fonte.addEventListener("presenca", function (evento) {
@@ -270,8 +272,15 @@
   var meuId = (document.querySelector('meta[name="usuario-id"]') || {}).content || "";
   var novidadesVistas = [];
 
-  function mostrarNovidade(novidade) {
+  // Um bloco com data-vivo-silencio nao quer o aviso dos assuntos dele (a conversa
+  // aberta do chat ja mostra a mensagem chegando).
+  var silenciados = Array.prototype.map.call(document.querySelectorAll("[data-vivo-silencio]"), function (el) {
+    return (el.getAttribute("data-vivo-assunto") || "").split(/s+/);
+  }).reduce(function (a, b) { return a.concat(b); }, []);
+
+  function mostrarNovidade(novidade, assunto) {
     if (!novidade.texto || String(novidade.por) === meuId) return;
+    if (assunto && silenciados.indexOf(assunto) >= 0) return;
     if (novidadesVistas.indexOf(novidade.id) >= 0) return;
     novidadesVistas.push(novidade.id);
     if (novidadesVistas.length > 50) novidadesVistas.shift();

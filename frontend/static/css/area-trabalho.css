@@ -1131,3 +1131,24 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
   .chat-escrever textarea{order:0; flex:1 1 0}
   .chat-enviar{order:1; flex:none}
 }
+
+/* Chat: menções, presença na lista e preferências do sino (22/10/2026). */
+.chat-mencoes{position:absolute; left:12px; bottom:calc(100% + 6px); z-index:21; width:min(300px, calc(100% - 24px)); display:flex; flex-direction:column; padding:4px; background:var(--flutuante); border:1px solid var(--line); border-radius:12px; box-shadow:var(--sombra-2)}
+.chat-mencao{display:flex; align-items:center; gap:8px; padding:8px 10px; border:0; border-radius:8px; background:transparent; color:var(--ink); font:inherit; font-size:13.5px; text-align:left; cursor:pointer}
+.chat-mencao:hover,.chat-mencao.ativa{background:var(--accent-soft); color:var(--accent-ink)}
+.chat-online{display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--line-strong); vertical-align:middle}
+.chat-online.on{background:var(--ok)}
+.chat-item-foto{position:relative; flex:none; display:inline-flex}
+.chat-item-foto .chat-online{position:absolute; right:-1px; bottom:-1px; width:10px; height:10px; box-shadow:0 0 0 2px var(--surface-3)}
+.chat-item.atual .chat-item-foto .chat-online{box-shadow:0 0 0 2px var(--card)}
+.chat-item-lado{display:flex; flex-direction:column; align-items:flex-end; gap:3px; flex:none}
+.chat-item-lado time{font-size:11px; color:var(--faint); font-variant-numeric:tabular-nums}
+.chat-item.com-novas .chat-item-lado time{color:var(--accent-ink); font-weight:600}
+.chat-dica-mencao{font-size:11.5px; color:var(--faint); white-space:nowrap}
+.chat-topo .spacer{flex:1}
+mark.mencao{background:var(--accent-soft); color:var(--accent-ink); border-radius:4px; padding:0 3px; font-weight:600}
+.msg.minha mark.mencao{background:rgba(255,255,255,.22); color:#fff}
+.topo-preferencias{display:flex; gap:4px; flex-wrap:wrap; padding:8px 10px; border-top:1px solid var(--line-soft)}
+.topo-preferencias .btn{font-size:12px}
+.topo-preferencias .btn[aria-pressed="true"]{color:var(--accent-ink); background:var(--accent-soft)}
+@media(max-width:900px){ .chat-dica-mencao{display:none} }

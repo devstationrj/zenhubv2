@@ -20,7 +20,9 @@ export function registrarChat(app, ctx) {
     const aberta = conversa ?? lista[0] ?? null;
     // So a pagina inteira marca como lida: um bloco pedido pelo tempo real nao e leitura.
     if (aberta && !req.query.parcial) await gravar.marcarLida(req.usuario, aberta.id);
+    for (const c of lista) c.online = c.outro_id ? hub.estaOnline(c.outro_id) : null;
     const atual = aberta ? lista.find((c) => c.id === aberta.id) ?? aberta : null;
+    if (atual?.tipo === "equipe") atual.membros = Number((await banco.um("SELECT COUNT(*) AS n FROM core_equipemembro WHERE equipe_id = ?", [atual.equipe_id])).n);
     return paginaOuBloco(req, res, {
       pagina: "paginas/chat.html",
       blocos: { lista: "parciais/_chat_lista.html", mensagens: "parciais/_chat_mensagens.html" },
@@ -77,6 +79,12 @@ export function registrarChat(app, ctx) {
     if (!id) return naoEncontrado(res);
     hub.publicar(chat.ASSUNTO_LISTA);
     return res.redirect(url("conversa", id));
+  });
+
+  /** Quem pode ser mencionado com @ (o seletor do campo): JSON. */
+  app.get(ROTAS.contatos_do_chat, exigirAba("chat"), async (req, res) => {
+    const contas = await chat.contasMencionaveis(banco);
+    return res.json({ contatos: contas.filter((c) => c.id !== req.usuario.id).map((c) => ({ id: c.id, nome: c.nome, online: hub.estaOnline(c.id) })) });
   });
 
   /** O que da para compartilhar (o seletor do botao "compartilhar"): JSON. */

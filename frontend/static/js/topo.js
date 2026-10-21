@@ -68,6 +68,96 @@
     gavetas.forEach(function (g) { g.bloco.dispatchEvent(new CustomEvent("vivo:conferir", { bubbles: true })); });
   }, 300);
 
+  /* ------------------------------------------- som e aviso do navegador */
+  // Toca um "plim" curto (Web Audio, sem arquivo) quando chega uma notificacao ou
+  // uma mensagem de outra pessoa; com a aba escondida, mostra o aviso do navegador
+  // (se a pessoa permitiu). As duas escolhas ficam no navegador de cada um.
+  var CHAVE_SOM = "central-zen:som";
+  var CHAVE_AVISOS = "central-zen:avisos";
+  function guardado(chave, padrao) {
+    try { var v = localStorage.getItem(chave); return v === null ? padrao : v === "1"; } catch (e) { return padrao; }
+  }
+  function guardar(chave, valor) {
+    try { localStorage.setItem(chave, valor ? "1" : "0"); } catch (e) { /* sem storage */ }
+  }
+  var somLigado = guardado(CHAVE_SOM, true);
+  var avisosLigados = guardado(CHAVE_AVISOS, false) && window.Notification && Notification.permission === "granted";
+  var contextoAudio = null;
+
+  function plim() {
+    if (!somLigado) return;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      contextoAudio = contextoAudio || new AC();
+      if (contextoAudio.state === "suspended") contextoAudio.resume();
+      var agora = contextoAudio.currentTime;
+      [[880, 0], [1174.66, 0.09]].forEach(function (nota) {
+        var osc = contextoAudio.createOscillator();
+        var ganho = contextoAudio.createGain();
+        osc.type = "sine";
+        osc.frequency.value = nota[0];
+        ganho.gain.setValueAtTime(0.0001, agora + nota[1]);
+        ganho.gain.exponentialRampToValueAtTime(0.12, agora + nota[1] + 0.01);
+        ganho.gain.exponentialRampToValueAtTime(0.0001, agora + nota[1] + 0.22);
+        osc.connect(ganho).connect(contextoAudio.destination);
+        osc.start(agora + nota[1]);
+        osc.stop(agora + nota[1] + 0.25);
+      });
+    } catch (e) { /* navegador sem audio */ }
+  }
+  function avisoDoNavegador(texto) {
+    if (!avisosLigados || document.visibilityState === "visible") return;
+    try {
+      var n = new Notification("Central Zen", { body: texto, tag: "central-zen", renotify: true });
+      n.onclick = function () { window.focus(); n.close(); };
+    } catch (e) { /* bloqueado */ }
+  }
+  var ultimoSom = 0;
+  document.addEventListener("vivo:mudou", function (evento) {
+    var d = evento.detail || {};
+    if (!d.novidade || d.minha) return;
+    var meuSino = /^notificacoes:/.test(d.assunto);
+    var conversa = /^conversa:/.test(d.assunto);
+    if (!meuSino && !conversa) return;
+    var agora = Date.now();
+    if (agora - ultimoSom > 1500) { plim(); ultimoSom = agora; }
+    if (meuSino) avisoDoNavegador(d.novidade.texto);
+  });
+
+  function marcarPreferencias(raiz) {
+    var som = raiz.querySelector("[data-som]");
+    var avisos = raiz.querySelector("[data-avisos]");
+    if (som) { som.setAttribute("aria-pressed", somLigado ? "true" : "false"); som.textContent = somLigado ? "🔔 Som ligado" : "🔕 Som desligado"; }
+    if (avisos) {
+      var da = window.Notification ? (avisosLigados ? "ligados" : Notification.permission === "denied" ? "bloqueados" : "desligados") : "indisponíveis";
+      avisos.setAttribute("aria-pressed", avisosLigados ? "true" : "false");
+      avisos.textContent = "🖥 Avisos do navegador " + da;
+      avisos.disabled = !window.Notification || Notification.permission === "denied";
+    }
+  }
+  gavetas.forEach(function (g) {
+    g.bloco.addEventListener("vivo:depois", function () { marcarPreferencias(g.bloco); });
+    g.bloco.addEventListener("click", function (evento) {
+      var alvo = evento.target instanceof Element ? evento.target : null;
+      if (!alvo) return;
+      if (alvo.closest("[data-som]")) {
+        somLigado = !somLigado;
+        guardar(CHAVE_SOM, somLigado);
+        if (somLigado) plim();
+        marcarPreferencias(g.bloco);
+      } else if (alvo.closest("[data-avisos]")) {
+        if (avisosLigados) { avisosLigados = false; guardar(CHAVE_AVISOS, false); marcarPreferencias(g.bloco); return; }
+        if (!window.Notification) return;
+        Notification.requestPermission().then(function (p) {
+          avisosLigados = p === "granted";
+          guardar(CHAVE_AVISOS, avisosLigados);
+          marcarPreferencias(g.bloco);
+        });
+      }
+    });
+  });
+
   document.addEventListener("click", function (evento) {
     var alvo = evento.target instanceof Element ? evento.target : null;
     gavetas.forEach(function (g) {

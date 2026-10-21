@@ -77,6 +77,7 @@ export const ROTAS = {
   chat: "/chat/",
   conversar_com: "/chat/com/:conta/",
   compartilhaveis: "/chat/compartilhaveis/",
+  contatos_do_chat: "/chat/contatos/",
   reagir_mensagem: "/chat/mensagens/:pk/reagir/",
   apagar_mensagem: "/chat/mensagens/:pk/apagar/",
   conversa: "/chat/:pk/",

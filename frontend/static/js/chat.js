@@ -231,6 +231,89 @@
     enviar(e, "figurinha");
   });
 
+  /* ------------------------------------------------------ mencoes (@) */
+  // Digitou "@" e um pedaco do nome: a lista de pessoas aparece em cima do campo;
+  // setas e Enter escolhem, Esc fecha. Entra "@Nome Sobrenome " no texto.
+  var caixaMencoes = form.querySelector("[data-mencoes]");
+  var contatosMencao = null;
+  var mencaoAtiva = null; // { inicio, termo }
+  var mencaoIndice = 0;
+
+  function carregarContatos() {
+    if (contatosMencao) return Promise.resolve(contatosMencao);
+    return fetch(form.getAttribute("data-contatos"), { credentials: "same-origin", headers: { "X-Requested-With": "fetch" } })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { contatosMencao = d.contatos || []; return contatosMencao; });
+  }
+  function fecharMencoes() {
+    mencaoAtiva = null;
+    if (caixaMencoes) { caixaMencoes.hidden = true; caixaMencoes.innerHTML = ""; }
+  }
+  function escolherMencao(contato) {
+    if (!mencaoAtiva) return;
+    var antes = campo.value.slice(0, mencaoAtiva.inicio);
+    var depois = campo.value.slice(campo.selectionStart);
+    campo.value = antes + "@" + contato.nome + " " + depois;
+    var pos = antes.length + contato.nome.length + 2;
+    campo.selectionStart = campo.selectionEnd = pos;
+    fecharMencoes();
+    campo.focus();
+    ajustar();
+  }
+  function desenharMencoes(lista) {
+    if (!caixaMencoes) return;
+    caixaMencoes.innerHTML = "";
+    if (!lista.length) { caixaMencoes.hidden = true; return; }
+    lista.slice(0, 6).forEach(function (c, i) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "chat-mencao" + (i === mencaoIndice ? " ativa" : "");
+      var bolinha = document.createElement("i");
+      bolinha.className = "chat-online" + (c.online ? " on" : "");
+      var nome = document.createElement("span");
+      nome.textContent = c.nome;
+      b.appendChild(bolinha);
+      b.appendChild(nome);
+      b.addEventListener("mousedown", function (evento) { evento.preventDefault(); escolherMencao(c); });
+      caixaMencoes.appendChild(b);
+    });
+    caixaMencoes.hidden = false;
+  }
+  function conferirMencao() {
+    var ate = campo.value.slice(0, campo.selectionStart);
+    var m = /(^|\s)@([^\s@]{0,40}(?: [^\s@]{0,40})?)$/.exec(ate);
+    if (!m) { fecharMencoes(); return; }
+    var termo = m[2].toLowerCase();
+    var inicio = ate.length - m[2].length - 1;
+    var mudou = !mencaoAtiva || mencaoAtiva.termo !== termo;
+    mencaoAtiva = { inicio: inicio, termo: termo };
+    if (mudou) mencaoIndice = 0;
+    carregarContatos().then(function (lista) {
+      if (!mencaoAtiva) return;
+      var achados = lista.filter(function (c) { return c.nome.toLowerCase().indexOf(termo) >= 0; });
+      mencaoAtiva.lista = achados;
+      desenharMencoes(achados);
+    });
+  }
+  campo.addEventListener("input", conferirMencao);
+  campo.addEventListener("click", conferirMencao);
+  campo.addEventListener("blur", function () { window.setTimeout(fecharMencoes, 150); });
+  campo.addEventListener("keydown", function (evento) {
+    if (!mencaoAtiva || !mencaoAtiva.lista || !mencaoAtiva.lista.length || caixaMencoes.hidden) return;
+    if (evento.key === "ArrowDown" || evento.key === "ArrowUp") {
+      evento.preventDefault();
+      var n = Math.min(mencaoAtiva.lista.length, 6);
+      mencaoIndice = (mencaoIndice + (evento.key === "ArrowDown" ? 1 : n - 1)) % n;
+      desenharMencoes(mencaoAtiva.lista);
+    } else if (evento.key === "Enter" || evento.key === "Tab") {
+      evento.preventDefault();
+      evento.stopImmediatePropagation();
+      escolherMencao(mencaoAtiva.lista[mencaoIndice]);
+    } else if (evento.key === "Escape") {
+      fecharMencoes();
+    }
+  }, true);
+
   /* ------------------------------------------------- compartilhar */
   var buscaTimer = null;
   var listaCompartilhar = seletores.compartilhar.querySelector("[data-lista-compartilhar]");

@@ -63,6 +63,31 @@ describe("quem recebe o que", () => {
     assert.equal((await de(contas.caio)).length, 1, "Caio nao e do Design");
   });
 
+  test("mencao com @: avisa quem foi citado, ate na geral; o texto sai marcado; quem nao entra na conversa nao e avisado", async () => {
+    await ana.get("/chat/1/");
+    const antesCaio = (await de(contas.caio)).length;
+    await ana.post("/chat/1/enviar/", { texto: "Ei @Caio Reis, @bia e @ninguem: olhem o roteiro" }, fundo);
+    const doCaio = await de(contas.caio);
+    assert.equal(doCaio.length, antesCaio + 1);
+    assert.equal(doCaio.at(-1).tipo, "mencao");
+    assert.match(doCaio.at(-1).texto, /^Ana Lima mencionou você na geral: Ei @Caio Reis, @bia/);
+    assert.match((await de(contas.bia)).at(-1).texto, /mencionou você na geral/, "pelo login tambem");
+    const t = (await caio.get("/chat/1/")).texto;
+    assert.match(t, /Ei <mark class="mencao">@Caio Reis<\/mark>, <mark class="mencao">@bia<\/mark> e @ninguem: olhem o roteiro/);
+    assert.match((await caio.get("/chat/contatos/")).texto, /"nome":"Ana Lima"/);
+
+    // Na conversa do Design, mencionar o Caio (que nao e do Design) nao gera aviso para ele.
+    const equipeConversa = await app.banco.um("SELECT id FROM core_conversa WHERE equipe_id = ?", [design.id]);
+    const antes = (await de(contas.caio)).length;
+    await ana.post(`/chat/${equipeConversa.id}/enviar/`, { texto: "@Caio Reis não vê isto" }, fundo);
+    assert.equal((await de(contas.caio)).length, antes);
+    // A Bia e do Design e foi mencionada: recebe a mencao, nao a de "mensagem na equipe" em dobro.
+    await ana.post(`/chat/${equipeConversa.id}/enviar/`, { texto: "@Bia Costa olha aqui" }, fundo);
+    const daBia = await de(contas.bia);
+    assert.equal(daBia.at(-1).tipo, "mencao");
+    assert.ok(!(daBia.at(-2).tipo === "mensagem" && /olha aqui/.test(daBia.at(-2).texto)), "sem duplicar");
+  });
+
   test("esteira: trabalho no meu nome, chegada na etapa da minha equipe e aprovacao", async () => {
     const pessoaDoCaio = (await app.banco.um("SELECT id FROM core_responsavel WHERE nome = 'Caio Reis'")).id;
     const etapas = await app.banco.consultar("SELECT id, nome FROM core_etapa ORDER BY posicao");

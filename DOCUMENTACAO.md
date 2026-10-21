@@ -299,6 +299,20 @@ ou equipe), item da agenda para a sua equipe. Abrir (`/notificacoes/<id>/abrir/`
 ao link; "ler todas" é POST; a página `/notificacoes/` lista as últimas 100. `visoes/eventos.js` só
 deixa acompanhar `notificacoes:<id>` a própria conta.
 
+**Menção com @, som e aviso do navegador** (22/10/2026). `@Nome Sobrenome` ou `@login` no texto
+(`contasMencionaveis`, `mencionadosEm`, `htmlDaMensagem` em `dominio/chat.js`; o texto da mensagem
+vai para o template já em HTML seguro, `texto_html`, com `<mark class="mencao">`). Quem é
+mencionado recebe notificação `mencao` em qualquer conversa em que entre — até na geral — e não
+recebe a de "mensagem" em dobro; quem não entra na conversa não é avisado. O seletor do campo
+(`chat.js`, lista de `/chat/contatos/` com quem está online) abre ao digitar `@`. **Som**: o
+`tempo-real.js` dispara `vivo:mudou` para cada aviso; o `topo.js` toca um "plim" (Web Audio, sem
+arquivo) quando chega notificação ou mensagem de outra pessoa, e, com a aba escondida, mostra o
+aviso do navegador se a pessoa permitiu. As duas escolhas ficam no navegador (`central-zen:som`,
+ligado por padrão; `central-zen:avisos`, pede permissão ao ligar) e se trocam na gaveta do sino.
+Um bloco com `data-vivo-silencio` (a conversa aberta) não gera o toast dos assuntos dele. A lista
+do chat mostra o ponto de presença (`hub.estaOnline`) nas conversas a dois e a data da última
+mensagem; o topo da conversa diz quantas pessoas há na equipe ou se a outra está online.
+
 Com isso, **todas as abas do operacional novo têm tela**; o que decide quem as vê continua sendo
 "Abas em desenvolvimento" na Administração (`ABAS_OCULTAVEIS`).
 

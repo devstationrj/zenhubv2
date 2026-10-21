@@ -174,6 +174,55 @@ export function tamanhoLegivel(bytes) {
   return `${(n / 1024 / 1024).toFixed(1).replace(".", ",")} MB`;
 }
 
+// ---------------------------------------------------------------- mencoes
+//
+// "@Nome Sobrenome" (o nome da pessoa) ou "@usuario" no texto. Quem e mencionado
+// recebe uma notificacao — tambem na conversa geral, que de resto nao avisa.
+
+/** As contas ativas com os nomes pelos quais podem ser mencionadas (o nome da pessoa e o login). */
+export async function contasMencionaveis(banco) {
+  const linhas = await banco.consultar(
+    `SELECT u.id, u.username, u.first_name, u.last_name, r.nome AS pessoa
+       FROM auth_user u LEFT JOIN core_responsavel r ON r.usuario_id = u.id WHERE u.is_active = 1`,
+  );
+  return linhas.map((l) => ({ id: l.id, nome: nomeDaConta(l), nomes: [...new Set([nomeDaConta(l), l.username].filter(Boolean))] }));
+}
+
+const escaparRegex = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const ANTES = "(^|[^\\p{L}\\p{N}_])";
+const DEPOIS = "(?![\\p{L}\\p{N}_])";
+
+/** Os ids das contas mencionadas no texto (cada uma uma vez). */
+export function mencionadosEm(texto, contas) {
+  const t = String(texto ?? "");
+  const ids = new Set();
+  for (const c of contas) {
+    if (c.nomes.some((n) => new RegExp(`${ANTES}@${escaparRegex(n)}${DEPOIS}`, "iu").test(t))) ids.add(c.id);
+  }
+  return [...ids];
+}
+
+const escaparHtml = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+/** O texto da mensagem em HTML seguro: paragrafos, quebras e as mencoes marcadas. */
+export function htmlDaMensagem(texto, contas) {
+  let html = escaparHtml(String(texto ?? "").replace(/\r\n?/g, "\n"));
+  const nomes = contas.flatMap((c) => c.nomes).map((n) => escaparHtml(n)).sort((a, b) => b.length - a.length);
+  if (nomes.length) {
+    const re = new RegExp(`${ANTES}@(${nomes.map(escaparRegex).join("|")})${DEPOIS}`, "giu");
+    html = html.replace(re, '$1<mark class="mencao">@$2</mark>');
+  }
+  return html.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean).map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("");
+}
+
+/** O bastante de uma conta para acessoAConversa decidir (grupos e pessoa). */
+async function contaParaAcesso(banco, id) {
+  const grupos = (await banco.consultar("SELECT g.name FROM auth_user_groups ug JOIN auth_group g ON g.id = ug.group_id WHERE ug.user_id = ?", [id])).map((g) => g.name);
+  const u = await banco.um("SELECT is_superuser FROM auth_user WHERE id = ?", [id]);
+  const pessoa = await banco.um("SELECT id FROM core_responsavel WHERE usuario_id = ?", [id]);
+  return { id, grupos, is_superuser: Boolean(u?.is_superuser), responsavel: pessoa ? { id: pessoa.id } : null };
+}
+
 /** As mensagens de uma conversa (as ultimas `limite`), com quem mandou, os anexos, as referencias e as reacoes. */
 export async function mensagens(banco, conversaId, usuario, { limite = 200 } = {}) {
   const linhas = await banco.consultar(
@@ -185,6 +234,7 @@ export async function mensagens(banco, conversaId, usuario, { limite = 200 } = {
     [conversaId],
   );
   if (!linhas.length) return [];
+  const mencionaveis = await contasMencionaveis(banco);
   const ids = linhas.map((m) => m.id);
   const marcas = ids.map(() => "?").join(",");
 
@@ -226,6 +276,7 @@ export async function mensagens(banco, conversaId, usuario, { limite = 200 } = {
       id: m.id,
       tipo,
       texto: m.texto,
+      texto_html: htmlDaMensagem(m.texto, mencionaveis),
       arquivo: m.arquivo ?? "",
       nome_arquivo: m.nome_arquivo ?? "",
       tamanho: tamanhoLegivel(m.tamanho),
@@ -339,13 +390,23 @@ export function criarGravacoesDoChat({ banco, hub }) {
       hub.publicar(assuntoDa(conversa.id), { novidade: { id: randomUUID(), por: usuario.id, texto: `${nome}: ${resumo}` } });
       hub.publicar(ASSUNTO_LISTA);
 
-      // O sino: na conversa a dois, a outra pessoa; na da equipe, os membros. A geral nao avisa.
+      // Quem foi mencionado com @ recebe o sino, em qualquer conversa em que entre (ate na geral).
+      let mencionados = [];
+      if (notificar && texto.includes("@")) {
+        for (const id of mencionadosEm(texto, await contasMencionaveis(banco))) {
+          if (id !== usuario.id && (await acessoAConversa(banco, await contaParaAcesso(banco, id), conversa.id))) mencionados.push(id);
+        }
+        const onde = conversa.tipo === "geral" ? " na geral" : conversa.tipo === "equipe" ? ` em ${conversa.nome}` : "";
+        if (mencionados.length) await notificar(banco, hub, mencionados, { tipo: "mencao", texto: `${nome} mencionou você${onde}: ${resumo}`, link: `/chat/${conversa.id}/` }, { exceto: usuario.id });
+      }
+      // O sino: na conversa a dois, a outra pessoa; na da equipe, os membros (quem ja foi
+      // mencionado nao recebe duas vezes). A geral nao avisa.
       if (notificar && conversa.tipo !== "geral") {
         const contas = conversa.tipo === "direta"
           ? (await banco.consultar("SELECT usuario_id FROM core_conversamembro WHERE conversa_id = ?", [conversa.id])).map((l) => l.usuario_id)
           : await contasDaEquipe(banco, conversa.equipe_id);
         const onde = conversa.tipo === "equipe" ? ` em ${conversa.nome || conversa.equipe || "equipe"}` : "";
-        await notificar(banco, hub, contas, { tipo: "mensagem", texto: `${nome}${onde}: ${resumo}`, link: `/chat/${conversa.id}/` }, { exceto: usuario.id });
+        await notificar(banco, hub, contas.filter((c) => !mencionados.includes(c)), { tipo: "mensagem", texto: `${nome}${onde}: ${resumo}`, link: `/chat/${conversa.id}/` }, { exceto: usuario.id });
       }
       return id;
     },
