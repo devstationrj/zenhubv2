@@ -39,8 +39,9 @@ equipe ou pessoais; Visão geral já filtrada por conta.
 
 ## Último commit desta rodada
 
-`2304b62` — Chat rico + balão e sino no topo. Suíte: 408 testes passando no SQLite; os arquivos
-novos (`chat-rico`, `notificacoes`, `chat`, `banco`) passam no pg-mem. Migrações até `0014`.
+`b2b38d7` — Chat animado (depois: chat rico, sino, menções, som, "digitando"). Suíte: 410 testes
+passando no SQLite; os arquivos novos (`chat-rico`, `notificacoes`, `chat`, `banco`) passam no
+pg-mem. Migrações até `0014`.
 
 ## O que o usuário ainda precisa fazer (fora do código)
 
@@ -69,9 +70,9 @@ novos (`chat-rico`, `notificacoes`, `chat`, `banco`) passam no pg-mem. Migraçõ
 - **Chat animado**: chegada de mensagem, reação que pula e emoji que voa, barra rápida em cascata,
   figurinha pulando, seletores brotando, avião no enviar, sino balançando e contador pulsando.
   Sem referências externas (continuam inacessíveis); padrão iMessage/Slack/WhatsApp.
-- **Atenção**: nesta sessão ficou claro que **outra sessão edita o mesmo diretório em paralelo**
-  (apareceram `mencionaveisDaConversa`, `soEmojis`, mensagens só de emoji). Antes de mexer no chat,
-  rodar `git status`/`git diff` e conferir o que já está lá.
+- Houve uma segunda sessão editando o mesmo diretório durante esta rodada (ela deixou
+  `mencionaveisDaConversa`, `soEmojis` e as mensagens só de emoji em tamanho grande, já
+  commitados e testados). **O usuário a parou**; a partir daqui só uma sessão mexe no código.
 
 ## Próximos passos prováveis
 
