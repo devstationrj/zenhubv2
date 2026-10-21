@@ -94,7 +94,7 @@ const lerPonto = (p) => Object.fromEntries(Object.entries(CAMPOS_DO_FUNIL).map((
  *
  * Duas chamadas: o mes agrupado (o total, sem conta nossa) e o mes por dia (a
  * serie). A documentacao chama os numeros de "cumulativos", sem dizer se cada
- * dia vem somado aos anteriores. Se a soma dos dias nao bate com o total e o 
+ * dia vem somado aos anteriores. Se a soma dos dias nao bate com o total e o
  * ultimo dia bate, a serie veio acumulada e cada dia vira a diferenca do anterior.
  */
 async function lerFunil(token, inicio, hoje) {
