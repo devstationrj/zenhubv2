@@ -82,7 +82,7 @@ pg-mem. Migrações até `0014`.
   da lista do chat era o `translateX` do hover (corrigido na causa).
 - **`ligar-conta`** no CLI (unifica a pessoa duplicada da conta, sem desligar a conta) e
   `criar-superusuario --pessoa`. Em produção: `node backend/cli.js ligar-conta guilherme "Guilherme"`.
-- **Ainda sem push** destes dois itens: o usuário pediu para ver as fotos antes.
+- Os dois itens foram conferidos pelo usuário e estão no git.
 
 ## Próximos passos prováveis
 
