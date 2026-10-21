@@ -75,19 +75,38 @@ export async function conversasDaConta(banco, usuario) {
   await garantirConversasDasEquipes(banco, usuario);
   const minhas = await equipesDe(banco, usuario);
   const filtroEquipe = minhas === null ? "c.tipo = 'equipe'" : `(c.tipo = 'equipe' AND c.equipe_id IN (${minhas.length ? minhas.map(() => "?").join(",") : "0"}))`;
-  const linhas = await banco.consultar(
-    `SELECT c.*, q.cor AS equipe_cor, m.lido_em,
-            ult.texto AS ultima_texto, ult.criado_em AS ultima_em, ult.usuario_id AS ultima_de,
-            (SELECT COUNT(*) FROM core_mensagem x WHERE x.conversa_id = c.id AND x.usuario_id <> ?
-               AND (m.lido_em IS NULL OR x.criado_em > m.lido_em)) AS nao_lidas
+  // Em passos simples, sem subconsulta correlacionada (o pg-mem nao a entende):
+  // as conversas, depois a ultima mensagem de cada uma, depois as nao lidas.
+  const conversas = await banco.consultar(
+    `SELECT c.*, q.cor AS equipe_cor, m.lido_em
        FROM core_conversa c
        LEFT JOIN core_equipe q ON q.id = c.equipe_id
        LEFT JOIN core_conversamembro m ON m.conversa_id = c.id AND m.usuario_id = ?
-       LEFT JOIN core_mensagem ult ON ult.id = (SELECT MAX(id) FROM core_mensagem y WHERE y.conversa_id = c.id)
       WHERE c.tipo = 'geral' OR ${filtroEquipe} OR (c.tipo = 'direta' AND m.id IS NOT NULL)
       ORDER BY CASE c.tipo WHEN 'geral' THEN 0 WHEN 'equipe' THEN 1 ELSE 2 END, c.atualizado_em DESC, c.id`,
-    [usuario.id, usuario.id, ...(minhas ?? [])],
+    [usuario.id, ...(minhas ?? [])],
   );
+  const ids = conversas.map((c) => c.id);
+  const marcas = ids.length ? ids.map(() => "?").join(",") : "0";
+  const ultimasIds = (await banco.consultar(`SELECT conversa_id, MAX(id) AS id FROM core_mensagem WHERE conversa_id IN (${marcas}) GROUP BY conversa_id`, ids)).map((l) => l.id);
+  const ultimas = ultimasIds.length
+    ? await banco.consultar(`SELECT id, conversa_id, texto, criado_em, usuario_id FROM core_mensagem WHERE id IN (${ultimasIds.map(() => "?").join(",")})`, ultimasIds)
+    : [];
+  const naoLidas = await banco.consultar(
+    `SELECT x.conversa_id, COUNT(*) AS n FROM core_mensagem x
+       LEFT JOIN core_conversamembro m ON m.conversa_id = x.conversa_id AND m.usuario_id = ?
+      WHERE x.conversa_id IN (${marcas}) AND x.usuario_id <> ? AND (m.lido_em IS NULL OR x.criado_em > m.lido_em)
+      GROUP BY x.conversa_id`,
+    [usuario.id, ...ids, usuario.id],
+  );
+  const linhas = conversas.map((c) => {
+    const ult = ultimas.find((u) => u.conversa_id === c.id);
+    return {
+      ...c,
+      ultima_texto: ult?.texto ?? null, ultima_em: ult?.criado_em ?? null, ultima_de: ult?.usuario_id ?? null,
+      nao_lidas: Number(naoLidas.find((n) => n.conversa_id === c.id)?.n ?? 0),
+    };
+  });
   // Na direta, o nome da conversa e o nome da outra pessoa.
   const diretas = linhas.filter((c) => c.tipo === "direta").map((c) => c.id);
   const outros = diretas.length

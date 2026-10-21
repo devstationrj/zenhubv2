@@ -444,6 +444,12 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
 - **Quem aparece na tabela de atendentes do CRM** sai de duas listas opcionais no `.env`
   (`RD_CRM_ATENDENTES_FORA` e `RD_CRM_ATENDENTES_SEMPRE`, nomes como estão no CRM). Quem
   fica de fora some só da tabela e do "quem mais vendeu": os totais do funil não mudam.
+- **A Visão geral é por perfil** (22/10/2026): as seções são as mesmas (Esteira, Demandas, Vendas,
+  Anúncios, Agenda e projetos, Mural), mas a **ordem** vem do perfil (`ORDEM` em `visoes/inicio.js`:
+  quem edita e quem administra veem a esteira primeiro; a Diretoria vê vendas e anúncios primeiro) por
+  `data-ordem` em cada seção (CSS `order`, nunca `style=` à mão); e cada bloco mostra só o que a conta
+  vê: sua agenda, seus quadros, seus trabalhos e os das suas equipes, os avisos do seu mural. Esteira
+  e Mural só entram para quem vê essas abas.
 - **A Visão geral junta tudo** (as demandas dos quadros de quem olha, vendas do CRM, anúncios, agenda e projetos) com
   o mesmo seletor (`?ver=`) e as mesmas peças das Métricas; os números integrados das duas
   telas saem de `backend/web/visoes/numeros.js`. Abri-la pede o funil do CRM (só contagens),

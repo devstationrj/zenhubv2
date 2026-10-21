@@ -46,8 +46,8 @@ describe("visao geral", () => {
 
   test("sem CRM e sem anuncios, essas secoes ficam fora do Tudo e explicam onde ligar", async () => {
     const t = (await leitor.get("/")).texto.replace(/\s+/g, " ");
-    assert.match(t, /<section class="metricas-secao" data-fonte="vendas">.*?RD Station CRM ainda não está ligado/);
-    assert.match(t, /<section class="metricas-secao" data-fonte="anuncios">.*?Nenhuma plataforma de anúncios/);
+    assert.match(t, /<section class="metricas-secao" data-fonte="vendas" data-ordem="\d">.*?RD Station CRM ainda não está ligado/);
+    assert.match(t, /<section class="metricas-secao" data-fonte="anuncios" data-ordem="\d">.*?Nenhuma plataforma de anúncios/);
     assert.match(t, /class="seletor-fonte desligada" href="\?ver=vendas"/);
   });
 

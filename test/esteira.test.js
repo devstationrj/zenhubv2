@@ -171,6 +171,17 @@ describe("trabalhos", () => {
     assert.equal(v.n_abertos, 2);
   });
 
+  test("a Visao geral por perfil: quem edita ve a esteira primeiro, a Diretoria ve os numeros primeiro", async () => {
+    const deAna = (await ana.get("/")).texto;
+    assert.match(deAna, /data-fonte="tudo esteira" data-ordem="0"/);
+    assert.match(deAna, /Seus trabalhos[\s\S]*Arte do Design/);
+    const doLeitor = (await leitor.get("/")).texto;
+    assert.match(doLeitor, /data-fonte="(tudo )?vendas" data-ordem="0"/);
+    assert.match(doLeitor, /data-fonte="tudo esteira" data-ordem="3"/);
+    assert.match((await admin.get("/")).texto, /data-fonte="tudo esteira" data-ordem="0"/);
+    assert.match(deAna, /href="\?ver=esteira"/, "a esteira entra no seletor");
+  });
+
   test("excluir some das tres visoes; id que nao existe da 404", async () => {
     const t = await porTitulo("Arte do Design");
     await ana.get(`/esteira/${t.id}/excluir/`);

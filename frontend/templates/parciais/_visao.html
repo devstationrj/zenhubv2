@@ -22,9 +22,63 @@
 {# Uma linha de cartão: o texto ocupa o que sobrar e o selo vai para a direita. #}
 {% set linha = "tw:flex tw:flex-wrap tw:items-center tw:gap-2.5" %}
 
+{# ------------------------------------------------------------------ esteira #}
+{# Só para quem vê a aba (em desenvolvimento até ser liberada). O que é da conta: os
+   trabalhos dela e das equipes dela; e o que pede atenção na esteira inteira. #}
+{% if trabalho %}
+<section class="metricas-secao" data-fonte="tudo esteira" data-ordem="{{ ordem.esteira }}">
+  <header class="metricas-titulo">
+    <h2>Esteira <small>o que está em produção, do pedido à publicação</small></h2>
+    {{ ver_mais(url('esteira'), "abrir a esteira") }}
+  </header>
+
+  <div class="kpis">
+    <div class="kpi"><div class="k">Em produção</div><div class="v">{{ trabalho.n_abertos }}</div><div class="n">trabalhos ainda não entregues</div></div>
+    <div class="kpi {% if trabalho.n_atrasados %}alert{% endif %}"><div class="k">Prazos vencidos</div><div class="v">{{ trabalho.n_atrasados }}</div><div class="n">{% if trabalho.n_atrasados %}na esteira inteira{% else %}nenhum prazo estourado{% endif %}</div></div>
+    <div class="kpi"><div class="k">Seus trabalhos</div><div class="v">{{ trabalho.n_meus }}</div><div class="n">seus e das suas equipes, em aberto</div></div>
+  </div>
+
+  <div class="{{ grade_dupla }}">
+    <section class="panel">
+      <header><h2>Seus trabalhos</h2><span class="hint">por prazo</span></header>
+      <div class="body">
+        {% for t in trabalho.meus %}
+          <div class="resumo-card cartao-clicavel {{ linha }}">
+            <div class="tw:min-w-0 tw:flex-1">
+              <a class="rowmain abrir-cartao" href="{{ url('trabalho_detalhe', t.id) }}">{{ t.titulo }}</a>
+              <div class="rowsub">{{ t.etapa }} · {{ t.tipo_rotulo }}{% if t.equipe %} · {{ t.equipe }}{% endif %}</div>
+            </div>
+            {% if t.prazo %}<span class="pill {% if t.atrasado %}crit{% elif t.em_risco %}warn{% endif %}">{% if t.atrasado %}atrasado{% elif t.dias_ate_prazo == 0 %}hoje{% else %}{{ t.prazo | data("d/m") }}{% endif %}</span>{% endif %}
+          </div>
+        {% else %}
+          <div class="empty">Nada seu em aberto na esteira.</div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="panel">
+      <header><h2>Precisa de atenção</h2><span class="hint">prazo vencido ou em até 2 dias</span></header>
+      <div class="body">
+        {% for t in trabalho.atencao %}
+          <div class="resumo-card cartao-clicavel {{ linha }}">
+            <div class="tw:min-w-0 tw:flex-1">
+              <a class="rowmain abrir-cartao" href="{{ url('trabalho_detalhe', t.id) }}">{{ t.titulo }}</a>
+              <div class="rowsub">{{ t.etapa }}{% if t.responsavel %} · {{ t.responsavel }}{% endif %}</div>
+            </div>
+            <span class="pill {% if t.atrasado %}crit{% else %}warn{% endif %}"><span class="dot"></span>{% if t.atrasado %}atrasado{% elif t.dias_ate_prazo == 0 %}hoje{% else %}em {{ t.dias_ate_prazo }}d{% endif %}</span>
+          </div>
+        {% else %}
+          <div class="empty">Nenhum prazo apertado na esteira.</div>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+</section>
+{% endif %}
+
 {# ---------------------------------------------------------------- demandas #}
 {# Só os quadros de quem está olhando (os dele e os compartilhados com ele). #}
-<section class="metricas-secao" data-fonte="tudo demandas">
+<section class="metricas-secao" data-fonte="tudo demandas" data-ordem="{{ ordem.demandas }}">
   <header class="metricas-titulo">
     <h2>Demandas <small>dos seus quadros, agora</small></h2>
     {{ ver_mais(url('demandas'), "abrir os quadros") }}
@@ -81,7 +135,7 @@
 
 {# ------------------------------------------------------ vendas (RD CRM) #}
 {% if funil.ligado %}
-<section class="metricas-secao" data-fonte="tudo vendas">
+<section class="metricas-secao" data-fonte="tudo vendas" data-ordem="{{ ordem.vendas }}">
   <header class="metricas-titulo">
     <h2>Vendas <small>RD Station CRM · {% if crm %}{{ crm.inicio | data("F") }}{% else %}este mês{% endif %}</small></h2>
     {% if funil.resumo %}
@@ -124,7 +178,7 @@
   {% endif %}
 </section>
 {% else %}
-<section class="metricas-secao" data-fonte="vendas">
+<section class="metricas-secao" data-fonte="vendas" data-ordem="{{ ordem.vendas }}">
   <header class="metricas-titulo"><h2>Vendas <small>RD Station CRM</small></h2></header>
   <div class="metricas-cartao vazio">
     O RD Station CRM ainda não está ligado. Quando o token for preenchido em
@@ -135,7 +189,7 @@
 
 {# ----------------------------------------------------------------- anúncios #}
 {% if canais.tem %}
-<section class="metricas-secao" data-fonte="tudo anuncios">
+<section class="metricas-secao" data-fonte="tudo anuncios" data-ordem="{{ ordem.anuncios }}">
   <header class="metricas-titulo">
     <h2>Anúncios <small>últimos 12 meses, somando as plataformas</small></h2>
     {{ ver_mais(url('metricas'), "cada plataforma") }}
@@ -147,7 +201,7 @@
   </div>
 </section>
 {% else %}
-<section class="metricas-secao" data-fonte="anuncios">
+<section class="metricas-secao" data-fonte="anuncios" data-ordem="{{ ordem.anuncios }}">
   <header class="metricas-titulo"><h2>Anúncios <small>Meta Ads e Google Ads</small></h2></header>
   <div class="metricas-cartao vazio">
     Nenhuma plataforma de anúncios mandou números ainda. Quando o Meta Ads ou o Google Ads
@@ -157,7 +211,7 @@
 {% endif %}
 
 {# ------------------------------------------------------- agenda e projetos #}
-<section class="metricas-secao" data-fonte="tudo agenda">
+<section class="metricas-secao" data-fonte="tudo agenda" data-ordem="{{ ordem.agenda }}">
   <header class="metricas-titulo">
     <h2>Agenda e projetos <small>a sua agenda de hoje, o que vem aí e o que está em andamento</small></h2>
     {% if minhas_equipes | length %}
@@ -220,3 +274,29 @@
     </section>
   </div>
 </section>
+
+
+{# ------------------------------------------------------------------- mural #}
+{% if ve_aba("mural") %}
+<section class="metricas-secao" data-fonte="tudo mural" data-ordem="{{ ordem.mural }}">
+  <header class="metricas-titulo">
+    <h2>Mural <small>os últimos avisos para você</small></h2>
+    {{ ver_mais(url('mural'), "abrir o mural") }}
+  </header>
+  <section class="panel">
+    <div class="body">
+      {% for a in avisos %}
+        <div class="resumo-card {{ linha }}">
+          <div class="tw:min-w-0 tw:flex-1">
+            <div class="rowmain">{{ a.titulo }}</div>
+            <div class="rowsub">{{ a.autor or "alguém" }} · {{ a.criado_em | data("d/m") }} · {% if a.equipe %}{{ a.equipe }}{% else %}toda a empresa{% endif %}</div>
+          </div>
+          {% if a.fixado %}<span class="pill accent">fixado</span>{% endif %}
+        </div>
+      {% else %}
+        <div class="empty">Nenhum aviso ainda.</div>
+      {% endfor %}
+    </div>
+  </section>
+</section>
+{% endif %}

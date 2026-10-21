@@ -534,7 +534,9 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
 .metricas-palco[data-fonte-ativa="demandas"] .metricas-secao:not([data-fonte~="demandas"]),
 .metricas-palco[data-fonte-ativa="vendas"] .metricas-secao:not([data-fonte~="vendas"]),
 .metricas-palco[data-fonte-ativa="anuncios"] .metricas-secao:not([data-fonte~="anuncios"]),
-.metricas-palco[data-fonte-ativa="agenda"] .metricas-secao:not([data-fonte~="agenda"]){display:none}
+.metricas-palco[data-fonte-ativa="agenda"] .metricas-secao:not([data-fonte~="agenda"]),
+.metricas-palco[data-fonte-ativa="esteira"] .metricas-secao:not([data-fonte~="esteira"]),
+.metricas-palco[data-fonte-ativa="mural"] .metricas-secao:not([data-fonte~="mural"]){display:none}
 .metricas-secao.seletor-rd{display:flex; margin-top:-32px}
 .seletor-fontes.sub{padding:3px; gap:2px}
 .seletor-fontes.sub .seletor-fonte{padding:6px 14px 6px 12px}
@@ -797,9 +799,6 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
 .arquivo-corpo h3{font-size:14.5px; font-weight:600; overflow-wrap:anywhere}
 .arquivo-corpo .cartao-rodape{padding-top:10px}
 
-/* A aba em construção. */
-.em-construcao .body{display:flex; flex-direction:column; align-items:flex-start; gap:12px; padding:28px 28px 30px}
-.em-construcao h2{font-size:22px; font-weight:600}
 
 /* =====================================================================
    ESTEIRA, PAUTA E ZEN FLUXO (22/10/2026, com o Runrun.it de referência).
@@ -985,3 +984,7 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
   .chat-mensagens{min-height:320px; max-height:60vh}
   .msg{max-width:92%}
 }
+
+/* A Visão geral por perfil (22/10/2026): a ordem das seções vem do servidor (data-ordem). */
+.metricas-secao[data-ordem="0"]{order:0}.metricas-secao[data-ordem="1"]{order:1}.metricas-secao[data-ordem="2"]{order:2}
+.metricas-secao[data-ordem="3"]{order:3}.metricas-secao[data-ordem="4"]{order:4}.metricas-secao[data-ordem="5"]{order:5}

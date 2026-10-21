@@ -16,6 +16,7 @@ let leitor;
 let design;
 
 const porTitulo = (titulo) => app.banco.um("SELECT * FROM core_aviso WHERE titulo = ?", [titulo]);
+const html = (t) => t.replace(/\s+/g, " ");
 
 async function escrever(quem, dados) {
   await quem.get("/mural/novo/");
@@ -97,6 +98,11 @@ describe("mural", () => {
     assert.ok(t.indexOf("Reunião geral") < t.indexOf("Mais novo"), "fixado vai para o topo");
     assert.match(t, /class="aviso fixado/);
     assert.equal((await admin.post("/mural/999999/fixar/")).status, 404);
+
+    // A Visao geral mostra os ultimos avisos que a conta ve.
+    const visao = html((await caio.get("/")).texto);
+    assert.match(visao, /data-fonte="tudo mural"[\s\S]*Reunião geral na sexta/);
+    assert.ok(!visao.includes("Só pro Design"));
   });
 
   test("excluir some para todo mundo", async () => {
