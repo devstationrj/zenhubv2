@@ -489,13 +489,17 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
   .com-menu .menu-botao:hover{background:var(--surface-4)}
   .com-menu .menu-fundo{display:block; position:fixed; inset:0; z-index:40; background:var(--veu); opacity:0; pointer-events:none; transition:opacity .25s ease}
   .com-menu .menu-fundo.aberto{opacity:1; pointer-events:auto}
-  /* A gaveta abre pela direita, do mesmo lado em que a barra fica no desktop. */
   .com-menu .navtopo-menu{
-    display:flex; flex-direction:column; gap:12px; position:fixed; top:0; bottom:0; right:0; z-index:41;
+    display:flex; flex-direction:column; gap:12px; position:fixed; top:0; bottom:0; left:0; z-index:41;
     width:min(300px,86%); padding:14px 12px 18px; overflow-y:auto; background:var(--ground); color:var(--nav-ink);
-    border-left:1px solid var(--nav-line); box-shadow:var(--sombra-2);
-    transform:translateX(104%); visibility:hidden; transition:transform .3s cubic-bezier(.2,.8,.2,1), visibility 0s linear .3s;
+    border-right:1px solid var(--nav-line); box-shadow:var(--sombra-2);
+    transform:translateX(-104%); visibility:hidden; transition:transform .3s cubic-bezier(.2,.8,.2,1), visibility 0s linear .3s;
   }
+  /* No celular a barra não recolhe: é a gaveta. */
+  .nav-alternar{display:none !important}
+  .nav-recolhida .navtopo{flex-basis:auto}
+  .nav-recolhida .aba > span,.nav-recolhida .conta-quem > span{display:inline}
+  .nav-recolhida .navtopo-marca img{height:20px; width:auto; object-fit:unset}
   .com-menu .navtopo-menu.aberto{transform:none; visibility:visible; transition:transform .3s cubic-bezier(.2,.8,.2,1)}
   .com-menu .menu-topo{display:flex; align-items:center; justify-content:space-between; padding:0 6px}
   .com-menu .menu-topo b{font-size:15px; font-weight:500; color:var(--ink)}
@@ -513,7 +517,7 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
   .com-menu .navtopo-menu.aberto .aba-grupo:nth-child(3){animation-delay:.08s}
   .com-menu .navtopo-menu.aberto .aba-grupo:nth-child(n+4){animation-delay:.12s}
 }
-@keyframes menu-chega{from{opacity:0; transform:translateX(14px)}to{opacity:1; transform:none}}
+@keyframes menu-chega{from{opacity:0; transform:translateX(-14px)}to{opacity:1; transform:none}}
 
 /* =====================================================================
    AVISOS DE TEMPO REAL — "Ana moveu “X” para Feito", num cantinho.

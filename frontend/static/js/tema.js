@@ -65,6 +65,14 @@
 
   aplicar();
 
+  // A barra lateral recolhida (só ícones) também é escolha do navegador, e
+  // precisa valer antes de pintar: senão a barra abriria e fecharia a cada tela.
+  try {
+    if (localStorage.getItem("central-zen:nav") === "recolhida") raiz.classList.add("nav-recolhida");
+  } catch (e) {
+    /* sem storage: a barra abre inteira */
+  }
+
   document.addEventListener("click", function (ev) {
     var alvo = ev.target;
     var botao = alvo && alvo.closest ? alvo.closest("[data-tema-botao]") : null;

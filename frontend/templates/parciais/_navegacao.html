@@ -30,12 +30,14 @@
 </svg>
 {% endmacro %}
 {% macro item(chave, rota, rotulo, dev=false) %}
-<a class="aba" href="{{ url(rota) }}" {% if aba == chave %}aria-current="page"{% endif %}>{{ icone(chave) }}<span>{{ rotulo }}</span>{% if dev %}<i class="aba-dev" title="Em desenvolvimento: só você vê. Libere na Administração.">dev</i>{% endif %}</a>
+<a class="aba" href="{{ url(rota) }}" title="{{ rotulo }}" {% if aba == chave %}aria-current="page"{% endif %}>{{ icone(chave) }}<span>{{ rotulo }}</span>{% if dev %}<i class="aba-dev" title="Em desenvolvimento: só você vê. Libere na Administração.">dev</i>{% endif %}</a>
 {% endmacro %}
 <aside class="navtopo">
   <a class="navtopo-marca" href="{{ url('visao_geral') }}" title="Central Zen">
     <img src="{{ estatico('img/zen.png') }}" alt="Zen" width="440" height="151">
   </a>
+  {# A seta branca redonda na borda: recolhe a barra até só os ícones, e abre de novo. #}
+  <button class="nav-alternar" type="button" data-nav-alternar aria-label="Recolher ou abrir o menu" title="Recolher o menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
   <button class="menu-botao" type="button" data-menu-abrir aria-controls="menu-principal" aria-expanded="false" aria-label="Abrir o menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <div class="menu-fundo" data-menu-fundo></div>
   <div class="navtopo-menu" id="menu-principal">

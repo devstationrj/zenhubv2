@@ -37,6 +37,26 @@ document.querySelectorAll("[data-chegada]").forEach((el) => {
   window.setTimeout(() => el.classList.remove("chegando"), 1400);
 });
 
+// A seta na borda da barra lateral: recolhe até só os ícones e abre de novo.
+// A escolha fica no navegador (tema.js a restaura antes de pintar).
+(() => {
+  const botao = document.querySelector("[data-nav-alternar]");
+  if (!botao) return;
+  const raiz = document.documentElement;
+  raiz.classList.add("com-nav-alternar");
+  const rotular = () => {
+    const recolhida = raiz.classList.contains("nav-recolhida");
+    botao.title = recolhida ? "Abrir o menu" : "Recolher o menu";
+    botao.setAttribute("aria-expanded", recolhida ? "false" : "true");
+  };
+  botao.addEventListener("click", () => {
+    raiz.classList.toggle("nav-recolhida");
+    try { localStorage.setItem("central-zen:nav", raiz.classList.contains("nav-recolhida") ? "recolhida" : "aberta"); } catch { /* sem storage */ }
+    rotular();
+  });
+  rotular();
+})();
+
 // Menu do celular: o ☰ abre as abas e a conta como uma gaveta lateral (o CSS so
 // vale ate 900px e com a classe .com-menu, que so existe se este arquivo rodou).
 (() => {
