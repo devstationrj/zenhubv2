@@ -86,7 +86,15 @@ sem também barrar a rota**: o template é conveniência, a rota é a segurança
 (`exigirEdicao` / `exigirAdministracao` em `backend/web/seguranca.js`).
 
 **Usuários são criados por quem administra**, na tela Administração; a primeira conta
-sai de `node backend/cli.js criar-superusuario`. O **responsável** de um item da agenda não é
+sai de `node backend/cli.js criar-superusuario` — que **já nasce ligada a uma pessoa da equipe**
+existente (`--pessoa "Nome"`, ou a pessoa de mesmo nome do usuário que esteja sem conta), para o
+painel não criar a duplicata "Nome (login)" na primeira gravação. Se a duplicata já existe (foi o
+caso do "Guilherme (Guilherme)" em produção, 22/10/2026), `node backend/cli.js ligar-conta
+<usuario> "<nome da pessoa>"` (`ligarContaAPessoa` em `dominio/pessoas.js`) liga a conta à pessoa
+de verdade, passa para ela tudo o que apontava para a duplicata (agenda, projetos, trabalhos,
+liderança e vínculos de equipe, sem repetir vínculo) e apaga a duplicata, numa transação, **sem
+nunca desligar a conta**; mensagens, conversas, quadros e avisos são da conta e não mudam. A saída
+diz linha a linha o que mudou; rodar de novo não faz mal. O **responsável** de um item da agenda não é
 campo de formulário: é quem salva (`pessoaDoUsuario` em `backend/dominio/pessoas.js`). Conta
 sem pessoa na equipe ganha uma na primeira vez que salva. 21 Live e novelinhas saíram da
 central em 29/09/2026 (migração `0004`). Cada pessoa troca a própria senha (pede a
@@ -452,6 +460,15 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   com o título a 24px e a frase do dia. As abas ficam na barra lateral porque são dez destinos:
   navegação no topo só cabe bem com cinco ou menos. No celular a moldura some, a folha é a tela
   e a barra lateral vira a gaveta do botão de menu.
+- **Barras de rolagem** (22/10/2026): finas (8px), arredondadas, sem setinhas, trilho
+  transparente, cor dos tokens `--rolagem` / `--rolagem-forte` (um por tema), mais fortes no
+  hover e **nunca escondidas** (quem usa touchpad precisa ver que rola). Brave/Chrome/Edge pelo
+  `::-webkit-scrollbar` (`painel.css`); Firefox por `scrollbar-width`/`scrollbar-color` **só dentro
+  de `@supports not selector(::-webkit-scrollbar)`** — no Chrome 121+ as propriedades padrão têm
+  prioridade e anulariam o desenho do WebKit, então nunca as use soltas num elemento. A barra
+  horizontal que aparecia na lista do chat era o `translateX` do hover empurrando o item para fora
+  do contêiner (causa corrigida: o deslocamento é só do texto, e a lista tem `overflow-x:hidden`
+  como cerca). O Chrome headless das fotos não desenha barras: confira no navegador.
 - **O céu de estrelas** (`frontend/static/js/estrelas.js`, canvas) só existe no tema Noite:
   denso no login (`data-ceu="forte"`) e discreto atrás da área de trabalho (`data-ceu="discreto"`,
   no `base.html`). No tema Dia ele some e para de desenhar. Respeita `prefers-reduced-motion` e

@@ -66,6 +66,7 @@
   --crit:#c4242a; --crit-soft:#ffedea; --crit-ink:#831c1e;
   --live:#c4242a; --live-soft:#ffedea;
   --hoje-bg:#e9eaff; --hoje-line:#9fa9ff;      /* o dia de hoje na agenda */
+  --rolagem:rgba(20,27,45,.22); --rolagem-forte:rgba(20,27,45,.42);   /* a barra de rolagem */
   /* a caixinha de valor, o aviso e o toast: invertidos */
   --dica-bg:#0b1230; --dica-ink:#ffffff; --dica-muted:#c5c9d6;
   --veu:rgba(11,18,48,.45);                    /* o fundo por trás de menu e janela */
@@ -126,6 +127,7 @@
   --crit:#e5566f; --crit-soft:#2c1a20; --crit-ink:#e5566f;
   --live:#e5566f; --live-soft:#2c1a20;
   --hoje-bg:rgba(59,123,255,.12); --hoje-line:rgba(59,123,255,.4);
+  --rolagem:rgba(255,255,255,.22); --rolagem-forte:rgba(255,255,255,.42);
   --dica-bg:#ffffff; --dica-ink:#000000; --dica-muted:#5f6368;
   --veu:rgba(0,0,0,.65);
   --seletor-luz:#2a2a2a;
@@ -138,6 +140,23 @@
 }
 
 *{box-sizing:border-box}
+
+/* ---------- barras de rolagem (22/10/2026) ----------
+   Finas (8px), arredondadas, sem setinhas e com o trilho transparente, nos dois
+   temas; um pouco mais fortes no hover. Nunca somem de vez: quem usa touchpad ou
+   mouse sem roda precisa ver que da para rolar.
+   Brave/Chrome/Edge: ::-webkit-scrollbar. Firefox: scrollbar-width/scrollbar-color —
+   mas SO onde ::-webkit-scrollbar nao existe: no Chrome 121+ as propriedades padrao
+   tem prioridade e anulariam o desenho do WebKit. */
+::-webkit-scrollbar{width:8px; height:8px}
+::-webkit-scrollbar-button{display:none; width:0; height:0}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--rolagem); border-radius:8px; border:2px solid transparent; background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover,::-webkit-scrollbar-thumb:active{background:var(--rolagem-forte); background-clip:padding-box}
+@supports not selector(::-webkit-scrollbar){
+  *{scrollbar-width:thin; scrollbar-color:var(--rolagem) transparent}
+  *:hover{scrollbar-color:var(--rolagem-forte) transparent}
+}
 html{height:100%}
 body{
   margin:0; background:var(--ground); color:var(--ink);
@@ -197,7 +216,7 @@ a:hover{text-decoration-color:var(--accent)}
 /* A marca é branca sobre transparente: na noite fica assim; no dia vira tinta (--marca-filtro). */
 .navtopo-marca img{display:block; height:22px; width:auto; filter:var(--marca-filtro)}
 .navtopo-menu{display:contents}
-.navtopo-abas{flex:1 1 auto; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:22px; padding:8px 12px 12px; scrollbar-width:thin; scrollbar-color:var(--line-strong) transparent}
+.navtopo-abas{flex:1 1 auto; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:22px; padding:8px 12px 12px}
 .aba-grupo{display:flex; flex-direction:column; gap:2px}
 .aba-grupo-nome{padding:0 10px 6px; font-size:12.5px; font-weight:400; color:var(--nav-muted)}
 .aba-grupo-itens{display:flex; flex-direction:column; gap:2px}

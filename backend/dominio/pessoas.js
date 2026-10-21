@@ -7,6 +7,63 @@
 import * as contas from "./contas.js";
 import * as repositorio from "./repositorio.js";
 
+// Onde uma pessoa da equipe e apontada (para unificar duas pessoas numa so).
+// So estas tabelas: o nome entra no SQL, entao nunca vem de fora.
+const ONDE_A_PESSOA_APARECE = [
+  ["core_itemagenda", "responsavel_id", "itens da agenda"],
+  ["core_projeto", "responsavel_id", "projetos"],
+  ["core_trabalho", "responsavel_id", "trabalhos da esteira"],
+  ["core_equipe", "lider_id", "equipes lideradas"],
+  ["core_equipemembro", "pessoa_id", "equipes de que faz parte"],
+];
+
+/**
+ * Liga uma conta a uma pessoa da equipe que ja existe (22/10/2026). Se a conta estava
+ * ligada a OUTRA pessoa (a duplicata que `pessoaDoUsuario` cria sozinha, "Nome (login)"),
+ * tudo o que apontava para a duplicata passa para a pessoa de verdade e a duplicata e
+ * apagada — numa transacao so, e sem nunca desligar a conta. O que e da CONTA
+ * (mensagens, conversas, quadros e cartoes, avisos) nao muda, porque a conta e a mesma.
+ *
+ * Devolve um relato, uma linha por coisa que mudou, para o terminal.
+ */
+export async function ligarContaAPessoa(banco, { username, nomeDaPessoa }) {
+  const conta = await contas.buscarPorUsername(banco, username);
+  if (!conta) throw new Error(`Não existe conta chamada "${username}".`);
+  const alvo = await banco.um("SELECT * FROM core_responsavel WHERE nome = ?", [nomeDaPessoa]);
+  if (!alvo) throw new Error(`Não existe pessoa da equipe chamada "${nomeDaPessoa}".`);
+  if (alvo.usuario_id && alvo.usuario_id !== conta.id) throw new Error(`A pessoa "${alvo.nome}" já está ligada a outra conta.`);
+  const duplicata = await banco.um("SELECT * FROM core_responsavel WHERE usuario_id = ? AND id <> ?", [conta.id, alvo.id]);
+
+  return banco.transacao(async (tx) => {
+    const relato = [];
+    if (duplicata) {
+      for (const [tabela, coluna, rotulo] of ONDE_A_PESSOA_APARECE) {
+        if (tabela === "core_equipemembro") {
+          // A pessoa de verdade ja pode estar na equipe: nesse caso a linha da duplicata so sai.
+          const repetidas = await tx.executar(
+            "DELETE FROM core_equipemembro WHERE pessoa_id = ? AND equipe_id IN (SELECT equipe_id FROM core_equipemembro WHERE pessoa_id = ?)",
+            [duplicata.id, alvo.id],
+          );
+          if (repetidas.alterados) relato.push(`${repetidas.alterados} vínculo(s) de equipe repetido(s) removido(s)`);
+        }
+        const r = await tx.executar(`UPDATE ${tabela} SET ${coluna} = ? WHERE ${coluna} = ?`, [alvo.id, duplicata.id]);
+        if (r.alterados) relato.push(`${r.alterados} ${rotulo}: passaram de "${duplicata.nome}" para "${alvo.nome}"`);
+      }
+      // Desligar a duplicata ANTES de ligar a pessoa: usuario_id e unico.
+      await tx.executar("UPDATE core_responsavel SET usuario_id = NULL WHERE id = ?", [duplicata.id]);
+      await tx.executar("DELETE FROM core_responsavel WHERE id = ?", [duplicata.id]);
+      relato.push(`pessoa duplicada "${duplicata.nome}" (id ${duplicata.id}) apagada`);
+    }
+    if (alvo.usuario_id !== conta.id) {
+      await tx.executar("UPDATE core_responsavel SET usuario_id = ? WHERE id = ?", [conta.id, alvo.id]);
+      relato.push(`conta "${conta.username}" ligada à pessoa "${alvo.nome}" (id ${alvo.id})`);
+    } else {
+      relato.push(`conta "${conta.username}" já estava ligada à pessoa "${alvo.nome}"`);
+    }
+    return { relato, contaId: conta.id, pessoaId: alvo.id, duplicataId: duplicata?.id ?? null };
+  });
+}
+
 /**
  * Grava a pessoa e, se ela entra no painel, a conta e o nivel.
  *

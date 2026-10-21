@@ -3,7 +3,8 @@
 //
 //   node backend/cli.js migrar
 //   node backend/cli.js popular-inicial [--semanas 8]
-//   node backend/cli.js criar-superusuario [--usuario guilherme]
+//   node backend/cli.js criar-superusuario [--usuario guilherme] [--pessoa "Guilherme"]
+//   node backend/cli.js ligar-conta <usuario> "<nome da pessoa>"   (unifica a pessoa duplicada)
 //   node backend/cli.js trocar-senha <usuario>
 //   node backend/cli.js coletar [--apenas meta_ads,youtube] [--forcar]
 //   node backend/cli.js exportar-equipe      (escreve backend/banco/equipe/: pessoas, fotos, lider)
@@ -25,6 +26,7 @@ import { migrar } from "./banco/migracoes.js";
 import { popularInicial } from "./banco/semente.js";
 import { carregarEnv, montarConfig } from "./config.js";
 import * as contas from "./dominio/contas.js";
+import { ligarContaAPessoa } from "./dominio/pessoas.js";
 import { validarSenha } from "./dominio/senhas.js";
 import { autorizarGoogleAds } from "./integracoes/autorizar_google.js";
 import { autorizarRdMarketing } from "./integracoes/autorizar_rd.js";
@@ -91,6 +93,18 @@ async function pedirSenha(pessoa) {
   }
 }
 
+/** A pessoa da equipe a que uma conta nova se liga: a de --pessoa, ou a de mesmo nome sem conta. */
+async function pessoaParaLigar(banco, nomePedido, usuario) {
+  if (nomePedido) {
+    const p = await banco.um("SELECT id, nome, usuario_id FROM core_responsavel WHERE nome = ?", [nomePedido]);
+    if (!p) throw new Error(`Não existe pessoa da equipe chamada "${nomePedido}".`);
+    if (p.usuario_id) throw new Error(`A pessoa "${p.nome}" já está ligada a outra conta.`);
+    return p;
+  }
+  const parecidas = await banco.consultar("SELECT id, nome, usuario_id FROM core_responsavel WHERE LOWER(nome) = LOWER(?) AND usuario_id IS NULL", [usuario]);
+  return parecidas.length === 1 ? parecidas[0] : null;
+}
+
 const COMANDOS = {
   async migrar({ banco }) {
     const feitas = await migrar(banco);
@@ -104,15 +118,38 @@ const COMANDOS = {
     await popularInicial(banco, { semanas, fuso: config.fuso, escrever: (t) => console.log(t) });
   },
 
+  // A conta nova ja nasce ligada a uma pessoa da equipe que exista (--pessoa "Nome", ou a
+  // pessoa com o mesmo nome do usuario, sem conta): assim o painel nao cria uma segunda
+  // "Nome (login)" na primeira gravacao (pessoaDoUsuario).
   async "criar-superusuario"({ banco, opcoes }) {
     await migrar(banco);
     const usuario = (opcoes.usuario ?? (await perguntar("Usuário: "))).trim();
     if (!usuario) throw new Error("O usuário não pode ficar vazio.");
     if (await contas.loginEmUso(banco, usuario)) throw new Error(`Ja existe uma conta chamada "${usuario}".`);
+    const pessoa = await pessoaParaLigar(banco, opcoes.pessoa, usuario);
     const email = (await perguntar("E-mail (pode deixar vazio): ")).trim();
     const senha = await pedirSenha({ usuario, email });
-    await contas.criarUsuario(banco, { username: usuario, email, senha, superusuario: true });
-    console.log(`Superusuario "${usuario}" criado.`);
+    const id = await contas.criarUsuario(banco, { username: usuario, email, senha, superusuario: true });
+    if (pessoa) {
+      await banco.executar("UPDATE core_responsavel SET usuario_id = ? WHERE id = ?", [id, pessoa.id]);
+      console.log(`Superusuario "${usuario}" criado e ligado à pessoa "${pessoa.nome}" da equipe.`);
+    } else {
+      console.log(`Superusuario "${usuario}" criado (sem pessoa da equipe ligada; ligue depois com ligar-conta).`);
+    }
+  },
+
+  // Liga a conta a uma pessoa da equipe que ja existe e unifica a duplicata que o painel
+  // criou sozinho ("Nome (login)"): tudo o que apontava para a duplicata passa para a
+  // pessoa de verdade, e ela e apagada. Numa transacao; a conta nunca e desligada.
+  //   node backend/cli.js ligar-conta guilherme "Guilherme"
+  async "ligar-conta"({ banco, argumentos }) {
+    await migrar(banco);
+    const username = (argumentos[0] ?? (await perguntar("Usuário: "))).trim();
+    const nomeDaPessoa = (argumentos[1] ?? (await perguntar("Nome da pessoa na equipe: "))).trim();
+    if (!username || !nomeDaPessoa) throw new Error("Use: node backend/cli.js ligar-conta <usuario> \"<nome da pessoa>\"");
+    const { relato } = await ligarContaAPessoa(banco, { username, nomeDaPessoa });
+    for (const linha of relato) console.log(`- ${linha}`);
+    console.log("Pronto. Mensagens, conversas, quadros e avisos são da conta, que é a mesma: nada mudou neles.");
   },
 
   async "trocar-senha"({ banco, argumentos }) {
@@ -187,7 +224,7 @@ async function principal() {
   const { values: opcoes, positionals } = parseArgs({
     allowPositionals: true,
     options: {
-      semanas: { type: "string" }, usuario: { type: "string" }, apenas: { type: "string" }, forcar: { type: "boolean" },
+      semanas: { type: "string" }, usuario: { type: "string" }, pessoa: { type: "string" }, apenas: { type: "string" }, forcar: { type: "boolean" },
     },
   });
   const [nome, ...argumentos] = positionals;
