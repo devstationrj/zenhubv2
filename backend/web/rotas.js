@@ -73,7 +73,11 @@ export const ROTAS = {
   editar_aviso: "/mural/:pk/editar/",
   excluir_aviso: "/mural/:pk/excluir/",
   fixar_aviso: "/mural/:pk/fixar/",
+  // O Chat (visoes/chat.js). "com" vem antes de "/chat/:pk/".
   chat: "/chat/",
+  conversar_com: "/chat/com/:conta/",
+  conversa: "/chat/:pk/",
+  enviar_mensagem: "/chat/:pk/enviar/",
   canais: "/canais/",
   metricas: "/metricas/",
   influenciadores: "/influenciadores/",

@@ -241,9 +241,30 @@ pelo `podeMexer` da ficha). A aprovação (aprovar / reprovar / pendente / tirar
 trabalho (`/esteira/:id/`), que mostra também a trilha das etapas. Assuntos de tempo real:
 `esteira`, `pauta`, `fluxo`, `visao` e `trabalho:<id>`.
 
-**Mural e Chat** ainda estão **em construção** (`paginas/em_construcao.html`) e escondidos pelo
-mecanismo das abas em desenvolvimento (`ABAS_OCULTAVEIS`), como Esteira, Pauta e Zen Fluxo até
-serem liberadas na Administração.
+**Mural** (22/10/2026, migração `0013`): avisos (`core_aviso`: título, texto, `equipe_id` nulo =
+toda a empresa, `fixado`, quem criou) em `dominio/mural.js` e `visoes/mural.js`. Todo mundo vê os de
+toda a empresa; os de uma equipe só os membros dela (quem administra vê os de toda equipe). Quem
+edita escreve (o campo `equipe` só oferece as equipes da pessoa); mexer num aviso é do autor ou de
+quem administra (404 para os outros); **fixar** no topo é só de quem administra (o campo nem
+aparece para os demais, `somenteQuem`). Filtro `?equipe=<id>|empresa`. Assuntos: `mural`, `visao`.
+
+**Chat** (22/10/2026, migração `0013`): três tipos de conversa em `core_conversa` — a **geral**
+(uma só, nasce na migração), a de **equipe** (uma por equipe, criada na primeira vez que alguém da
+equipe abre o chat) e a **direta** (a dois; os membros em `core_conversamembro`). Mensagens em
+`core_mensagem`; o que cada um já leu é `core_conversamembro.lido_em` (a linha nasce ao abrir).
+Quem entra: na geral, qualquer conta (a Diretoria também); na de equipe, os membros e quem
+administra; na direta, só os dois — **nem o superusuário lê a conversa alheia** (404). `/chat/`
+redireciona para a primeira conversa (`/chat/<id>/`), assim o endereço da página diz qual está
+aberta e o tempo real pede os blocos dela (`lista` e `mensagens`). Mandar é POST em
+`/chat/<id>/enviar/` (204 por fetch, redirect sem JavaScript); `static/js/chat.js` envia sem
+recarregar, Enter envia, Shift+Enter quebra a linha, e mantém a conversa rolada até o fim. O hub
+publica `conversa:<id>` (com a frase "Fulano: texto" para quem está na conversa) e `chat` (a
+lista de todo mundo); `visoes/eventos.js` só deixa acompanhar `conversa:<id>` quem entra nela
+(`chat.podeAcompanhar`). Um bloco pedido com `?parcial=` **não** marca como lido. Tudo em
+`dominio/chat.js` e `visoes/chat.js`.
+
+Com isso, **todas as abas do operacional novo têm tela**; o que decide quem as vê continua sendo
+"Abas em desenvolvimento" na Administração (`ABAS_OCULTAVEIS`).
 
 **Marca e lado** (22/10/2026): o painel se chama **Central Zen** e o logotipo é só "Zen"
 (`static/img/zen.png`, recortado do original — a palavra "Seguros" saiu de todos os nomes e

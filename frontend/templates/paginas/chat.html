@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{#
+  O Chat (22/10/2026): a lista de conversas (geral, as suas equipes e as
+  conversas a dois) e a conversa aberta. Os dois blocos se atualizam sozinhos
+  pelo tempo real (assuntos "chat" e "conversa:<id>"); static/js/chat.js manda
+  a mensagem sem recarregar e mantém a conversa rolada até o fim. Sem
+  JavaScript, o formulário envia e a página volta à mesma conversa.
+#}
+{% block classe_da_pagina %}pagina-chat{% endblock %}
+{% block conteudo %}
+<div class="chat" data-chat>
+  <aside class="chat-lista" data-vivo data-vivo-url="{{ url_do_bloco('lista') }}" data-vivo-assunto="chat">
+    {% include "parciais/_chat_lista.html" %}
+  </aside>
+  <section class="chat-conversa" aria-label="Conversa">
+    {% if atual %}
+      <header class="chat-topo">
+        {% if atual.foto %}<img class="avatar avatar-foto" src="/media/{{ atual.foto }}" alt="" width="32" height="32">{% else %}<span class="avatar {% if atual.equipe_cor %}cor-{{ atual.equipe_cor }} avatar-eq{% endif %}">{{ atual.iniciais }}</span>{% endif %}
+        <div><b>{{ atual.nome }}</b><small>{% if atual.tipo == "geral" %}toda a empresa{% elif atual.tipo == "equipe" %}a equipe inteira{% else %}conversa a dois{% endif %}</small></div>
+      </header>
+      <div class="chat-mensagens" data-chat-mensagens data-vivo data-vivo-url="{{ url_do_bloco('mensagens') }}" data-vivo-assunto="conversa:{{ atual.id }}">
+        {% include "parciais/_chat_mensagens.html" %}
+      </div>
+      <form class="chat-escrever" method="post" action="{{ url('enviar_mensagem', atual.id) }}" data-chat-form>
+        <input type="hidden" name="_csrf" value="{{ csrf }}">
+        <textarea name="texto" rows="1" maxlength="2000" placeholder="Escreva para {{ atual.nome }}… (Enter envia, Shift+Enter quebra a linha)" aria-label="Mensagem" required></textarea>
+        <button class="btn primary" type="submit">Enviar</button>
+      </form>
+    {% else %}
+      <div class="empty">Escolha uma conversa ao lado.</div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

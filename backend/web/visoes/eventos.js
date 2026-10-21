@@ -5,6 +5,7 @@
 // aberto (?editando=demanda:12). Quem trata a conexao e o Hub.
 
 import { podeEditar } from "../../dominio/permissoes.js";
+import * as chat from "../../dominio/chat.js";
 import { ehAssuntoDeQuadro, podeAcompanhar } from "../../dominio/quadros.js";
 import { ROTAS } from "../rotas.js";
 import { exigirLogin } from "../seguranca.js";
@@ -23,7 +24,8 @@ export function registrarEventos(app, ctx) {
     // para quem esta no quadro: o aviso leva o titulo do cartao na frase.
     const assuntos = [];
     for (const a of pedidos) {
-      if (!ehAssuntoDeQuadro(a) || (await podeAcompanhar(ctx.banco, req.usuario, a))) assuntos.push(a);
+      if (chat.ehAssuntoDeConversa(a)) { if (await chat.podeAcompanhar(ctx.banco, req.usuario, a)) assuntos.push(a); }
+      else if (!ehAssuntoDeQuadro(a) || (await podeAcompanhar(ctx.banco, req.usuario, a))) assuntos.push(a);
     }
 
     // So quem edita "consta" como editando: quem so le nunca aparece no aviso

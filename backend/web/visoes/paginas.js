@@ -49,14 +49,6 @@ export function registrarPaginas(app, ctx) {
   // Esteira, Pauta, Zen Fluxo, Mural e Chat ja existem como abas (escondidas ate
   // serem liberadas na Administracao); cada uma ganha a tela na sua etapa.
 
-  const emConstrucao = [
-    ["chat", "Chat", "conversa entre equipes e entre pessoas, em tempo real"],
-  ];
-  for (const [aba, titulo, resumo] of emConstrucao) {
-    app.get(ROTAS[aba], exigirAba(aba), (req, res) =>
-      res.renderizar("paginas/em_construcao.html", { aba, titulo, subtitulo: resumo, resumo }));
-  }
-
   // ---------------------------------------------------------------- canais
   //
   // A tela de Canais foi para dentro das Metricas (01/10/2026): o endereco antigo

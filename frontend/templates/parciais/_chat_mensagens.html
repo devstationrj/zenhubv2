@@ -1,0 +1,15 @@
+{% for m in mensagens %}
+  {% set anterior = mensagens[loop.index0 - 1] if loop.index0 > 0 else null %}
+  {% set mesma = anterior and anterior.autor == m.autor and anterior.minha == m.minha %}
+  <div class="msg {% if m.minha %}minha{% endif %} {% if mesma %}seguida{% endif %}">
+    {% if not mesma %}
+      {% if m.foto %}<img class="avatar avatar-foto" src="/media/{{ m.foto }}" alt="" width="28" height="28">{% else %}<span class="avatar">{{ m.iniciais }}</span>{% endif %}
+    {% endif %}
+    <div class="msg-balao">
+      {% if not mesma %}<span class="msg-quem">{{ m.autor }} <time datetime="{{ m.criado_em }}">{{ m.criado_em | data("d/m H:i") }}</time></span>{% endif %}
+      <div class="msg-texto">{{ m.texto | linebreaks }}</div>
+    </div>
+  </div>
+{% else %}
+  <div class="empty chat-vazio">Ninguém falou nada ainda. Comece a conversa.</div>
+{% endfor %}
