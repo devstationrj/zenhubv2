@@ -72,9 +72,10 @@ export async function loginEmUso(banco, username, exceto = null) {
   return Boolean(linha);
 }
 
-export async function criarUsuario(banco, { username, email = "", senha, superusuario = false, grupo = null }) {
+/** `senhaHash`: a senha ja em hash (um pedido de acesso aceito); senao `senha` em texto, ou nenhuma. */
+export async function criarUsuario(banco, { username, email = "", senha, senhaHash = null, superusuario = false, grupo = null }) {
   const id = await banco.inserir("auth_user", {
-    password: senha ? await hashSenha(senha) : SEM_SENHA,
+    password: senhaHash ?? (senha ? await hashSenha(senha) : SEM_SENHA),
     last_login: null,
     is_superuser: superusuario,
     username,
@@ -112,6 +113,45 @@ export async function registrarLogin(banco, usuarioId) {
 
 export async function definirAtivo(banco, usuarioId, ativo) {
   await banco.executar("UPDATE auth_user SET is_active = ? WHERE id = ?", [ativo, usuarioId]);
+}
+
+// ---------------------------------------------------------- pedidos de acesso
+//
+// Quem nao tem conta pede pelo e-mail na tela de entrar (21/10/2026). O pedido
+// fica em core_pedidoacesso ate alguem da Administracao aceitar (vira pessoa +
+// conta, com o e-mail como login) ou recusar. Ate la, nada entra.
+
+/** Ja existe conta com este e-mail, ou com ele como login? */
+export async function emailEmUso(banco, email) {
+  const linha = await banco.um(
+    "SELECT id FROM auth_user WHERE LOWER(email) = LOWER(?) OR LOWER(username) = LOWER(?)",
+    [email, email],
+  );
+  return Boolean(linha);
+}
+
+export async function pedidoPorEmail(banco, email) {
+  return banco.um("SELECT * FROM core_pedidoacesso WHERE LOWER(email) = LOWER(?)", [email]);
+}
+
+export async function pedidoPorId(banco, id) {
+  return banco.um("SELECT * FROM core_pedidoacesso WHERE id = ?", [id]);
+}
+
+export async function listarPedidos(banco) {
+  return banco.consultar("SELECT * FROM core_pedidoacesso ORDER BY criado_em, id");
+}
+
+/** Guarda o pedido com a senha ja em hash: ela vai inteira para a conta, se o pedido for aceito. */
+export async function criarPedidoDeAcesso(banco, { nome, email, senha, ip = "" }) {
+  return banco.inserir("core_pedidoacesso", {
+    nome, email: String(email).toLowerCase(), password: await hashSenha(senha),
+    criado_em: agoraParaBanco(), ip: String(ip ?? "").slice(0, 64),
+  });
+}
+
+export async function apagarPedido(banco, id) {
+  await banco.executar("DELETE FROM core_pedidoacesso WHERE id = ?", [id]);
 }
 
 // -------------------------------------------------------------------- sessoes

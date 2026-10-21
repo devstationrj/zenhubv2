@@ -41,6 +41,7 @@
       de Caps Lock e o "Entrando…". O que vem abaixo é o que aparece até ele carregar —
       e o que continua valendo sem JavaScript. Mudou um, mude o outro.
     #}
+    <div class="login-lado">
     <div class="login-caixa" data-login-react data-acao="{{ url('entrar') }}" data-csrf="{{ csrf }}"
          data-proximo="{{ proximo }}" data-erro="{{ erro or '' }}">
 
@@ -76,6 +77,9 @@
         Sem acesso? Fale com o administrador — as contas são criadas uma a uma.
       </p>
 
+    </div>
+    {# Fora da caixa do React, para o link continuar aqui depois que ele redesenha a caixa. #}
+    <p class="login-rodape">Ainda não tem conta? <a href="{{ url('pedir_acesso') }}">Pedir acesso</a>.</p>
     </div>
   </div>
 </div>

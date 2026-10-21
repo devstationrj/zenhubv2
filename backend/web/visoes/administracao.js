@@ -11,7 +11,7 @@
 import * as contas from "../../dominio/contas.js";
 import { NIVEIS, nivelDe, podeMexerNaConta } from "../../dominio/permissoes.js";
 import { pessoasEContas } from "../../dominio/consultas.js";
-import { salvarPessoaComConta } from "../../dominio/pessoas.js";
+import { aceitarPedidoDeAcesso, salvarPessoaComConta } from "../../dominio/pessoas.js";
 import { DEFINICAO_TROCAR_SENHA, definicaoDePessoa } from "../definicoes.js";
 import { Formulario } from "../formulario.js";
 import { ROTAS, url } from "../rotas.js";
@@ -37,6 +37,7 @@ export function registrarAdministracao(app, ctx) {
 
   app.get(ROTAS.administracao, exigirAdministracao, async (req, res) => {
     const { pessoas, soltas } = await pessoasEContas(banco);
+    const pedidos = await contas.listarPedidos(banco);
     const linhas = pessoas.map((p) => ({
       pessoa: p,
       conta: p.conta,
@@ -52,6 +53,7 @@ export function registrarAdministracao(app, ctx) {
       subtitulo: "pessoas da equipe, contas de acesso e níveis",
       linhas,
       soltas,
+      pedidos,
       niveis: NIVEIS,
     });
   });
@@ -191,6 +193,47 @@ export function registrarAdministracao(app, ctx) {
     if (!passaAAtiva) await derrubarAcesso(conta.id);
     anotar(req, `${passaAAtiva ? "liberou" : "bloqueou"} o acesso de "${conta.username}"`);
     hub.publicar("equipe");
+    return res.redirect(url("administracao"));
+  });
+
+  // ------------------------------------------------------ pedidos de acesso
+  //
+  // Quem pediu pela tela de entrar aparece aqui. Aceitar cria a pessoa na equipe
+  // e a conta (o e-mail e o login, a senha e a que a pessoa escolheu), no nivel
+  // que o administrador marca; recusar apaga o pedido e pronto.
+
+  async function pedidoDaRota(req) {
+    const id = idDe(req.params.pk);
+    return id ? contas.pedidoPorId(banco, id) : null;
+  }
+
+  app.post(ROTAS.aceitar_pedido, exigirAdministracao, async (req, res) => {
+    const pedido = await pedidoDaRota(req);
+    if (!pedido) return naoEncontrado(res, "Este pedido já foi atendido.");
+
+    const nivel = String(req.body.nivel ?? "");
+    if (!NIVEIS.some(([grupo]) => grupo === nivel)) {
+      return res.status(400).renderizar("erros/403.html", {
+        titulo: "Escolha o nível", mensagem: "Diga o que esta pessoa pode fazer no painel antes de aceitar.",
+      });
+    }
+    // Entre o pedido e o aceite alguem pode ter criado a conta a mao: o pedido perde o sentido.
+    if (await contas.emailEmUso(banco, pedido.email)) {
+      await contas.apagarPedido(banco, pedido.id);
+      return naoEncontrado(res, "Já existe uma conta com este e-mail; o pedido foi descartado.");
+    }
+
+    await aceitarPedidoDeAcesso(banco, pedido, nivel);
+    anotar(req, `aceitou o pedido de acesso de "${pedido.email}" (${nivel})`);
+    hub.publicarVarios(["equipe", "agenda"]);
+    return res.redirect(url("administracao"));
+  });
+
+  app.post(ROTAS.recusar_pedido, exigirAdministracao, async (req, res) => {
+    const pedido = await pedidoDaRota(req);
+    if (!pedido) return naoEncontrado(res, "Este pedido já foi atendido.");
+    await contas.apagarPedido(banco, pedido.id);
+    anotar(req, `recusou o pedido de acesso de "${pedido.email}"`);
     return res.redirect(url("administracao"));
   });
 }

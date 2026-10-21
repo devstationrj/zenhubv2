@@ -542,3 +542,15 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
   .week{grid-template-columns:repeat(3,1fr); overflow:visible}
   .slot,.registro-card{break-inside:avoid; box-shadow:none}
 }
+
+/* =====================================================================
+   PEDIDOS DE ACESSO (Administração) — uma linha por pedido: quem, o nível
+   a dar e os dois botões.
+   ===================================================================== */
+.pedidos{list-style:none; margin:0; padding:0; display:flex; flex-direction:column}
+.pedido{display:flex; align-items:center; gap:12px 16px; flex-wrap:wrap; padding:12px 0; border-top:1px solid var(--line-soft)}
+.pedido:first-child{border-top:0; padding-top:4px}
+.pedido-quem{flex:1 1 240px; min-width:0}
+.pedido-aceitar{display:flex; align-items:flex-end; gap:8px; flex-wrap:wrap}
+.pedido-aceitar .field{min-width:280px; gap:4px}
+.pedido-aceitar select{min-height:34px; padding:5px 30px 5px 10px}

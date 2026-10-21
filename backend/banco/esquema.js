@@ -321,3 +321,22 @@ export function ddlQuadros(dialeto) {
     `CREATE INDEX IF NOT EXISTS idx_anexocartao_cartao ON core_anexocartao (cartao_id, id)`,
   ];
 }
+
+/**
+ * Pedidos de acesso (migracao 0008): quem ainda nao tem conta pede pelo e-mail na
+ * tela de entrar; quem administra aceita (vira pessoa + conta) ou recusa. A senha
+ * ja chega em hash, no mesmo formato de auth_user, e vai inteira para a conta aceita.
+ */
+export function ddlPedidosDeAcesso(dialeto) {
+  const t = tipos(dialeto);
+  const nn = "NOT NULL";
+  return [
+    `CREATE TABLE IF NOT EXISTS core_pedidoacesso (
+       id ${t.pk},
+       nome ${t.texto(80)} ${nn},
+       email ${t.texto(254)} ${nn} UNIQUE,
+       password ${t.texto(128)} ${nn},
+       criado_em ${t.dataHora} ${nn},
+       ip ${t.texto(64)} ${nn})`,
+  ];
+}

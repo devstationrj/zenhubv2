@@ -6,7 +6,7 @@
 
 import { agoraParaBanco } from "../dominio/tempo.js";
 import {
-  ddlAnexos, ddlAnexosDaAgenda, ddlBase, ddlBiografiaDaEquipe, ddlFotoDaEquipe, ddlQuadros,
+  ddlAnexos, ddlAnexosDaAgenda, ddlBase, ddlBiografiaDaEquipe, ddlFotoDaEquipe, ddlPedidosDeAcesso, ddlQuadros,
 } from "./esquema.js";
 
 // Os tres niveis de acesso. Sao dados do sistema, nao cadastro do dia a dia:
@@ -82,6 +82,13 @@ export const MIGRACOES = [
       "Os arquivos antigos ficam em media/demandas/ e podem ser apagados à mão.",
     async aplicar(tx) {
       await tx.executarDdl(ddlQuadros(tx.dialeto));
+    },
+  },
+  {
+    id: "0008_pedidos_de_acesso",
+    descricao: "Quem não tem conta pede acesso pelo e-mail na tela de entrar; quem administra aceita ou recusa na Administração.",
+    async aplicar(tx) {
+      await tx.executarDdl(ddlPedidosDeAcesso(tx.dialeto));
     },
   },
 ];

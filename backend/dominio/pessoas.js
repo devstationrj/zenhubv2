@@ -11,7 +11,7 @@ import * as repositorio from "./repositorio.js";
  * Grava a pessoa e, se ela entra no painel, a conta e o nivel.
  *
  * @param {object} banco
- * @param {object} valores  { nome, area, ativo, usuario, email, senha?, nivel }
+ * @param {object} valores  { nome, area, ativo, usuario, email, senha?, senhaHash?, nivel }
  * @param {object|null} pessoa  a pessoa existente (com usuario_id), ou null para criar
  * @returns {{ pessoaId, contaId, contaDesligada }}
  */
@@ -29,7 +29,7 @@ export async function salvarPessoaComConta(banco, valores, pessoa = null) {
         ]);
       } else {
         contaId = await contas.criarUsuario(tx, {
-          username: valores.usuario, email: valores.email ?? "", senha: valores.senha,
+          username: valores.usuario, email: valores.email ?? "", senha: valores.senha, senhaHash: valores.senhaHash ?? null,
         });
       }
       await contas.definirGrupo(tx, contaId, valores.nivel || null);
@@ -74,4 +74,23 @@ export async function pessoaDoUsuario(banco, servicos, usuario) {
     if (ja) return ja.id;
   }
   return null;
+}
+
+/**
+ * Aceitar um pedido de acesso: a pessoa entra na equipe e ganha a conta, com o
+ * e-mail como login e a senha que ela mesma escolheu (ja em hash). Se ja existe
+ * na equipe alguem com o mesmo nome e sem conta, e essa pessoa que ganha a conta
+ * (o administrador cadastrou antes e a pessoa pediu depois); se o nome ja e de
+ * outra pessoa com conta, entra com o e-mail junto, para nao misturar as duas.
+ */
+export async function aceitarPedidoDeAcesso(banco, pedido, nivel) {
+  const existente = await banco.um("SELECT * FROM core_responsavel WHERE nome = ?", [pedido.nome]);
+  const pessoa = existente && !existente.usuario_id ? existente : null;
+  const nome = existente && existente.usuario_id ? `${pedido.nome} (${pedido.email})`.slice(0, 80) : pedido.nome;
+  const r = await salvarPessoaComConta(banco, {
+    nome, area: pessoa?.area ?? "", ativo: true, lider: Boolean(pessoa?.lider),
+    usuario: pedido.email, email: pedido.email, senhaHash: pedido.password, nivel,
+  }, pessoa);
+  await contas.apagarPedido(banco, pedido.id);
+  return r;
 }

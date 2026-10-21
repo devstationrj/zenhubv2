@@ -566,7 +566,16 @@ body.sem-ceu #ceu{display:none !important}
 .login-frase{margin:0; font-size:clamp(28px, 3.1vw, 40px); font-weight:600; line-height:1.08; letter-spacing:-.025em; max-width:24ch; text-wrap:balance}
 .login-frase-apoio{margin:18px 0 0; font-size:16px; line-height:1.5; color:var(--destaque-muted); max-width:38ch}
 .login-capa-pe{margin:0; font-size:13px; color:var(--destaque-muted)}
-.login-caixa{display:flex; flex-direction:column; justify-content:center; gap:20px; padding:44px 44px 40px; min-width:0}
+/* O lado direito: a caixa de entrar (ou o formulário de pedir acesso) e, embaixo, o atalho para o outro. */
+.login-lado{display:flex; flex-direction:column; justify-content:center; padding:44px 44px 40px; min-width:0}
+.login-caixa{display:flex; flex-direction:column; gap:20px; min-width:0}
+.login-rodape{margin:22px 0 0; font-size:13.5px; color:var(--muted); line-height:1.5}
+.login-rodape a{color:var(--accent-ink); font-weight:500}
+.login-campos .form-erro{font-size:12.5px}
+.login-campos .form-ajuda{font-size:12.5px}
+.login-feito{display:flex; flex-direction:column; gap:12px}
+.login-feito h2{font-size:20px; font-weight:600; letter-spacing:-.015em}
+.login-feito p{margin:0; font-size:14.5px; line-height:1.55; color:var(--ink-2)}
 .login-marca{display:flex; flex-direction:column; gap:2px}
 .login-marca b{font-size:20px; font-weight:600; letter-spacing:-.015em; color:var(--ink)}
 .login-marca span{font-size:13.5px; color:var(--muted)}
@@ -594,5 +603,5 @@ body.sem-ceu #ceu{display:none !important}
   .login-frase{font-size:28px}
   .login-frase-apoio{font-size:15px; margin-top:12px}
   .login-capa-pe{display:none}
-  .login-caixa{padding:28px 24px}
+  .login-lado{padding:28px 24px}
 }

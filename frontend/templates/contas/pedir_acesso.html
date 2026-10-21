@@ -1,0 +1,72 @@
+{% from "parciais/_campo.html" import campo %}
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pedir acesso — Central de Marketing</title>
+  <script src="{{ estatico('js/tema.js') }}"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="{{ estatico('css/painel.css') }}">
+</head>
+{#
+  Pedir acesso (21/10/2026): a mesma folha do login. Quem não tem conta deixa o
+  nome, o e-mail e uma senha; o pedido fica esperando até alguém da Administração
+  aceitar. Nada entra antes disso.
+#}
+<body data-ceu="forte">
+<canvas id="ceu" aria-hidden="true"></canvas>
+
+<div class="login-tela">
+  <div class="login-folha">
+
+    <section class="login-capa" aria-label="Central de Marketing da Zen Seguros">
+      <div class="login-capa-marca">
+        <img src="{{ estatico('img/zen-seguros.png') }}" alt="Zen Seguros" width="440" height="151">
+      </div>
+      <div>
+        <h1 class="login-frase">Peça o seu acesso à central.</h1>
+        <p class="login-frase-apoio">Deixe o seu nome, o seu e-mail e uma senha. Quem administra o painel libera a sua entrada; até lá nada muda.</p>
+      </div>
+      <p class="login-capa-pe">Zen Seguros · Marketing</p>
+    </section>
+
+    <div class="login-lado">
+      {% if enviado %}
+        <div class="login-caixa login-feito" role="status">
+          <h2>Pedido enviado{% if nome %}, {{ nome }}{% endif %}.</h2>
+          <p>Quem administra a central vai ver o seu pedido e liberar o acesso. Quando isso acontecer, é só entrar com o seu e-mail e a senha que você escolheu.</p>
+          <p>Se demorar, fale com o administrador: ele aceita os pedidos na tela Administração.</p>
+          <p><a class="btn primary" href="{{ url('entrar') }}">Ir para a entrada</a></p>
+        </div>
+      {% else %}
+        <div class="login-caixa">
+          <div class="login-marca">
+            <b>Pedir acesso</b>
+            <span>Central de Marketing · Zen Seguros</span>
+          </div>
+
+          {% if form.errosGerais | length %}
+            <div class="login-erro" role="alert">
+              {% for erro in form.errosGerais %}{{ erro }}{% endfor %}
+            </div>
+          {% endif %}
+
+          <form method="post" action="{{ url('pedir_acesso') }}" class="login-campos" novalidate>
+            <input type="hidden" name="_csrf" value="{{ csrf }}">
+            {% for c in campos %}{{ campo(c) }}{% endfor %}
+            <button class="btn primary" type="submit">Pedir acesso</button>
+          </form>
+        </div>
+        <p class="login-rodape">Já tem conta? <a href="{{ url('entrar') }}">Entrar</a>.</p>
+      {% endif %}
+    </div>
+
+  </div>
+</div>
+
+<script src="{{ estatico('js/estrelas.js') }}" defer></script>
+</body>
+</html>

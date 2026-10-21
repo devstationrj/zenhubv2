@@ -90,8 +90,15 @@ sai de `node backend/cli.js criar-superusuario`. O **responsável** de um item d
 campo de formulário: é quem salva (`pessoaDoUsuario` em `backend/dominio/pessoas.js`). Conta
 sem pessoa na equipe ganha uma na primeira vez que salva. 21 Live e novelinhas saíram da
 central em 29/09/2026 (migração `0004`). Cada pessoa troca a própria senha (pede a
-atual) e o próprio nome de usuário (pede só a senha) clicando no próprio nome, no topo. Sem autocadastro, sem convite por e-mail, sem
-OAuth. É um time pequeno e fechado; quando isso mudar, a decisão se revisita.
+atual) e o próprio nome de usuário (pede só a senha) clicando no próprio nome, no topo. Sem
+convite por e-mail e sem OAuth. **Pedido de acesso** (21/10/2026, a pedido do Guilherme; migração
+`0008`): quem não tem conta pede pela tela de entrar ("Pedir acesso": nome, e-mail e uma senha
+escolhida), o pedido fica em `core_pedidoacesso` com a senha já em hash, e **nada entra até alguém da
+Administração aceitar** (a seção "Pedidos de acesso" no topo da Administração, escolhendo o nível)
+ou recusar. Aceitar cria a pessoa na equipe e a conta com o **e-mail como login**
+(`aceitarPedidoDeAcesso` em `dominio/pessoas.js`). Quem tenta entrar com um pedido pendente, e a
+senha do pedido, ouve que ainda não foi liberado; com outra senha, ouve o erro comum. O mesmo
+contador de tentativas da entrada limita os pedidos por endereço.
 
 **As Demandas são quadros de cada conta, no jeito do Trello** (05/10/2026, migração `0007`).
 Recomeçou do zero, por escolha do Guilherme: o quadro de etapas do time (Backlog → Publicado),

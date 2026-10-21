@@ -296,3 +296,36 @@ export const DEFINICAO_USUARIO_PROPRIO = {
     }
   },
 };
+
+// -------------------------------------------------------------- pedir acesso
+//
+// Quem nao tem conta pede pelo e-mail na tela de entrar (21/10/2026). O pedido
+// so vira conta quando alguem da Administracao aceita; ate la, nada entra. O
+// e-mail vai ser o login, por isso passa pela mesma regra de senha parecida.
+
+export const DEFINICAO_PEDIR_ACESSO = {
+  campos: [
+    { nome: "nome", tipo: "texto", rotulo: "seu nome", max: 80, placeholder: "Ex.: Thais Souza" },
+    { nome: "email", tipo: "texto", email: true, rotulo: "seu e-mail", max: 254, placeholder: "voce@zenseguros.com.br",
+      ajuda: "Vai ser o seu usuário para entrar." },
+    { nome: "senha", tipo: "senha", rotulo: "escolha uma senha" },
+    { nome: "repetir", tipo: "senha", rotulo: "repita a senha" },
+  ],
+
+  async validar(form) {
+    const v = form.valores;
+    const banco = form.banco;
+    if (v.email && !form.erros.email) {
+      if (await contas.emailEmUso(banco, v.email)) {
+        form.erros.email = ["Já existe uma conta com este e-mail. Se for a sua, é só entrar."];
+      } else if (await contas.pedidoPorEmail(banco, v.email)) {
+        form.erros.email = ["Já existe um pedido com este e-mail esperando liberação."];
+      }
+    }
+    if (v.senha && v.repetir && v.senha !== v.repetir) form.erros.repetir = ["As duas não conferem."];
+    if (v.senha && !form.erros.senha) {
+      const motivos = validarSenha(v.senha, { usuario: v.email, email: v.email, nome: v.nome });
+      if (motivos.length) form.erros.senha = motivos;
+    }
+  },
+};

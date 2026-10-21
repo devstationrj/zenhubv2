@@ -2,7 +2,7 @@
 
 import * as contas from "../../dominio/contas.js";
 import { conferirSenha, hashSenha } from "../../dominio/senhas.js";
-import { DEFINICAO_SENHA_PROPRIA, DEFINICAO_USUARIO_PROPRIO } from "../definicoes.js";
+import { DEFINICAO_PEDIR_ACESSO, DEFINICAO_SENHA_PROPRIA, DEFINICAO_USUARIO_PROPRIO } from "../definicoes.js";
 import { Formulario } from "../formulario.js";
 import { ROTAS, caminhoSeguro, url } from "../rotas.js";
 import {
@@ -11,6 +11,7 @@ import {
 
 const ERRO_DE_LOGIN = "Usuário ou senha não conferem. A senha diferencia maiúscula de minúscula.";
 const ERRO_DE_LIMITE = "Muitas tentativas seguidas. Espere alguns minutos e tente de novo.";
+const ERRO_PENDENTE = "Seu pedido de acesso ainda não foi liberado. Quem administra o painel precisa aceitá-lo.";
 
 export function registrarContas(app, ctx) {
   const { banco, config, hub } = ctx;
@@ -54,7 +55,12 @@ export function registrarContas(app, ctx) {
     if (!conta || !confere || !conta.is_active) {
       limite.falhou(ip, login);
       anotar(`senha ou usuario errados: "${login}" (${ip})`);
-      return telaDeEntrada(req, res, { erro: ERRO_DE_LOGIN });
+      // Quem pediu acesso e ainda nao foi liberado ouve isso, em vez de "senha
+      // errada" — mas so se a senha for a do pedido: o aviso nao entrega a quem
+      // chuta um e-mail que existe um pedido com ele.
+      const pedido = !conta ? await contas.pedidoPorEmail(banco, login) : null;
+      const ehQuemPediu = Boolean(pedido) && (await conferirSenha(senha, pedido.password));
+      return telaDeEntrada(req, res, { erro: ehQuemPediu ? ERRO_PENDENTE : ERRO_DE_LOGIN });
     }
 
     limite.acertou(ip, login);
@@ -63,6 +69,36 @@ export function registrarContas(app, ctx) {
     anotar(`entrou: ${conta.username} (${ip})`);
     return res.redirect(caminhoSeguro(req.body.next, url("visao_geral")));
   });
+
+  // ---------------------------------------------------------- pedir acesso
+  //
+  // Quem nao tem conta pede pelo e-mail (21/10/2026). O pedido fica esperando ate
+  // alguem da Administracao aceitar; ate la, nada entra. O mesmo contador de
+  // tentativas da entrada segura quem tentar encher a lista de pedidos.
+  const pedirAcesso = async (req, res) => {
+    if (req.usuario) return res.redirect(url("visao_geral"));
+    const sessao = await garantirSessao(req, res, { config, banco });
+    res.locals.csrf = sessao.csrf;
+
+    const enviado = req.method === "POST";
+    const form = new Formulario(banco, DEFINICAO_PEDIR_ACESSO, { dados: enviado ? req.body : null });
+    let feito = false;
+    if (enviado) {
+      if (limite.bloqueado(req.ip, "pedido-de-acesso")) {
+        form.erroGeral(ERRO_DE_LIMITE);
+      } else if (await form.validar()) {
+        // Cada pedido conta como uma "tentativa": ninguem enche a lista de uma vez so.
+        limite.falhou(req.ip, "pedido-de-acesso");
+        await contas.criarPedidoDeAcesso(banco, { ...form.valores, ip: req.ip });
+        anotar(`pediu acesso: ${form.valores.email} (${req.ip})`);
+        feito = true;
+      }
+    }
+    return res.renderizar("contas/pedir_acesso.html", {
+      form, campos: form.campos(), enviado: feito, nome: form.valores.nome ?? "",
+    });
+  };
+  app.route(ROTAS.pedir_acesso).get(pedirAcesso).post(pedirAcesso);
 
   // Sair e POST: um link de GET deslogaria quem so passasse o mouse por uma imagem de fora.
   app.post(ROTAS.sair, exigirLogin, async (req, res) => {

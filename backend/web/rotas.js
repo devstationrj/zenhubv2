@@ -61,8 +61,12 @@ export const ROTAS = {
   editar_pessoa: "/administracao/:pk/editar/",
   trocar_senha: "/administracao/:pk/senha/",
   alternar_acesso: "/administracao/:pk/acesso/",
+  // Pedidos de acesso (quem pediu pela tela de entrar): aceitar vira pessoa + conta.
+  aceitar_pedido: "/administracao/pedidos/:pk/aceitar/",
+  recusar_pedido: "/administracao/pedidos/:pk/recusar/",
 
   entrar: "/contas/entrar/",
+  pedir_acesso: "/contas/pedir-acesso/",
   sair: "/contas/sair/",
   senha_propria: "/contas/senha/",
   usuario_proprio: "/contas/usuario/",
