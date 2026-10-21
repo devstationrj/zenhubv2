@@ -342,6 +342,22 @@ export function ddlPedidosDeAcesso(dialeto) {
 }
 
 /**
+ * Capas e visual dos projetos e arquivos (migracao 0010): o cartao do projeto tem
+ * uma imagem de capa e e personalizado (cor, borda, fonte do titulo); o arquivo
+ * tambem ganha capa. Imagem fica em media/projetos/ e media/arquivos/.
+ */
+export function ddlCapasDeProjeto(dialeto) {
+  const t = tipos(dialeto);
+  return [
+    `ALTER TABLE core_projeto ADD COLUMN capa ${t.texto(100)} NOT NULL DEFAULT ''`,
+    `ALTER TABLE core_projeto ADD COLUMN cor ${t.texto(20)} NOT NULL DEFAULT 'azul'`,
+    `ALTER TABLE core_projeto ADD COLUMN borda ${t.texto(20)} NOT NULL DEFAULT 'fina'`,
+    `ALTER TABLE core_projeto ADD COLUMN fonte ${t.texto(20)} NOT NULL DEFAULT 'padrao'`,
+    `ALTER TABLE core_arquivo ADD COLUMN capa ${t.texto(100)} NOT NULL DEFAULT ''`,
+  ];
+}
+
+/**
  * Equipes e configuracao do painel (migracao 0009).
  *
  * Equipe e um setor ou um grupo de trabalho (Audiovisual, Design, Diretoria...), com

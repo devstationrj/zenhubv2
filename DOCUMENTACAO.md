@@ -192,6 +192,20 @@ fica em `core_configuracao` (`dominio/configuracao.js`, `ABAS_OCULTAVEIS`). A re
 menu só acompanha (`ve_aba` e `abas_liberadas` em `res.locals`). O cadastro da aba escondida
 (`/cadastro/perfil/...`) some junto. Aba nova em desenvolvimento = uma linha em `ABAS_OCULTAVEIS`.
 
+**Projetos e Arquivos são abas separadas** (22/10/2026, migração `0010`). O cartão do projeto
+tem a própria cara: capa em paisagem (`core_projeto.capa`, `media/projetos/`, via `imagemPropria`),
+cor (`CORES_EQUIPE`), borda (`BORDAS_PROJETO`) e fonte do título (`FONTES_TITULO`) — classes
+`cor-*`, `borda-*`, `fonte-*` em `_projetos.html`, valores fechados, nunca texto livre. Sem capa,
+entra um bloco na cor com a inicial. A aba **Arquivos** (`/arquivos/`, `consultas.arquivos`) lista
+no jeito do Drive: filtro por tipo (`?tipo=`), grupos por projeto (sem projeto por último) e cartão
+com capa (`core_arquivo.capa`, `media/arquivos/`) ou o ícone do tipo. Salvar um arquivo volta para
+Arquivos (`cadastros.js`: `volta: "arquivos"`); o assunto de tempo real é `arquivos`.
+
+**As abas do operacional novo já existem** (22/10/2026): Esteira, Pauta, Zen Fluxo, Mural e Chat
+estão no menu e nas rotas, mas **em construção** (`paginas/em_construcao.html`) e escondidas pelo
+mesmo mecanismo das abas em desenvolvimento (`ABAS_OCULTAVEIS`). Cada uma ganha a tela na sua
+etapa; a referência de desenho é `docs/referencia-runrun.md`.
+
 **Marca e lado** (22/10/2026): o painel se chama **Central Zen** e o logotipo é só "Zen"
 (`static/img/zen.png`, recortado do original — a palavra "Seguros" saiu de todos os nomes e
 logotipos). A **barra lateral fica à direita** (`.app{flex-direction:row-reverse}`; a folha

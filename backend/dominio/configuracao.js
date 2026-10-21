@@ -10,6 +10,11 @@ import { agoraParaBanco } from "./tempo.js";
 
 /** As abas que podem ficar escondidas: chave da aba -> rotulo. */
 export const ABAS_OCULTAVEIS = [
+  ["esteira", "Esteira"],
+  ["pauta", "Pauta"],
+  ["fluxo", "Zen Fluxo"],
+  ["mural", "Mural"],
+  ["chat", "Chat"],
   ["conexoes", "Conexões"],
   ["perfis", "Corporativo"],
 ];

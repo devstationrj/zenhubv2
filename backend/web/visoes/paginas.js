@@ -25,11 +25,41 @@ export function registrarPaginas(app, ctx) {
       blocos: { principal: "parciais/_projetos.html" },
       dados: {
         aba: "projetos",
-        titulo: "Projetos e arquivos",
-        subtitulo: "projetos em andamento e onde ficam os arquivos",
-        ...(await consultas.projetosEArquivos(banco)),
+        titulo: "Projetos",
+        subtitulo: "objetivos, responsáveis e próximos prazos, cada projeto com a própria cara",
+        projetos: await consultas.projetos(banco),
       },
     }));
+
+  // Arquivos: aba propria (22/10/2026), agrupados por projeto, com filtro por tipo.
+  app.get(ROTAS.arquivos, exigirLogin, async (req, res) =>
+    paginaOuBloco(req, res, {
+      pagina: "paginas/arquivos.html",
+      blocos: { principal: "parciais/_arquivos.html" },
+      dados: {
+        aba: "arquivos",
+        titulo: "Arquivos",
+        subtitulo: "pastas, artes, roteiros e planilhas: onde cada coisa está",
+        ...(await consultas.arquivos(banco, { tipo: String(req.query.tipo ?? "") })),
+      },
+    }));
+
+  // ----------------------------------------- o operacional novo, em construcao
+  //
+  // Esteira, Pauta, Zen Fluxo, Mural e Chat ja existem como abas (escondidas ate
+  // serem liberadas na Administracao); cada uma ganha a tela na sua etapa.
+
+  const emConstrucao = [
+    ["esteira", "Esteira", "o fluxo do trabalho em etapas, do pedido à entrega, no jeito do Kanban"],
+    ["pauta", "Pauta", "a lista de tudo o que está em produção, para planejar a semana"],
+    ["fluxo", "Zen Fluxo", "as etapas interligadas: quem recebe o trabalho em cada passo"],
+    ["mural", "Mural", "avisos para toda a empresa ou para uma equipe"],
+    ["chat", "Chat", "conversa entre equipes e entre pessoas, em tempo real"],
+  ];
+  for (const [aba, titulo, resumo] of emConstrucao) {
+    app.get(ROTAS[aba], exigirAba(aba), (req, res) =>
+      res.renderizar("paginas/em_construcao.html", { aba, titulo, subtitulo: resumo, resumo }));
+  }
 
   // ---------------------------------------------------------------- canais
   //

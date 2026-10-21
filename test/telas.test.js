@@ -68,8 +68,8 @@ after(() => app.encerrar());
 
 describe("as telas mostram os dados", () => {
   test("todas abrem, escapam o que vem do usuario e nao vazam 'undefined'", async () => {
-    const paginas = ["/", "/agenda/", "/demandas/", `/demandas/${base.quadro}/`, `/demandas/cartoes/${base.cartao}/`, "/projetos/", "/metricas/",
-      "/influenciadores/", "/perfis/", "/equipe/", "/conexoes/"];
+    const paginas = ["/", "/agenda/", "/demandas/", `/demandas/${base.quadro}/`, `/demandas/cartoes/${base.cartao}/`, "/projetos/", "/arquivos/",
+      "/arquivos/?tipo=pasta", "/metricas/", "/influenciadores/", "/perfis/", "/equipe/", "/conexoes/"];
     for (const caminho of paginas) {
       const { status, texto } = await editor.get(caminho);
       assert.equal(status, 200, caminho);
@@ -81,7 +81,7 @@ describe("as telas mostram os dados", () => {
 
   test("todo link de editar de todas as telas abre", async () => {
     let total = 0;
-    for (const caminho of ["/", "/agenda/", `/demandas/${base.quadro}/`, "/projetos/", "/metricas/", "/influenciadores/", "/perfis/", "/equipe/"]) {
+    for (const caminho of ["/", "/agenda/", `/demandas/${base.quadro}/`, "/projetos/", "/arquivos/", "/metricas/", "/influenciadores/", "/perfis/", "/equipe/"]) {
       const { texto } = await editor.get(caminho);
       for (const [, href] of texto.matchAll(/href="([^"]*\/editar\/[^"]*)"/g)) {
         total++;
@@ -140,7 +140,7 @@ describe("blocos", () => {
   // atualizacao de fundo, apontava para /vivo/canais/ (o pedaco de HTML cru).
   test("REGRESSAO: o next dos links de editar nunca leva o ?parcial=", async () => {
     // (o quadro de demandas e a agenda nao tem mais link de editar no cartao: e no detalhe)
-    for (const caminho of ["/projetos/", "/equipe/", "/influenciadores/"]) {
+    for (const caminho of ["/projetos/", "/arquivos/", "/equipe/", "/influenciadores/"]) {
       const { texto } = await editor.get(`${caminho}${caminho.includes("?") ? "&" : "?"}parcial=principal`);
       const nexts = [...texto.matchAll(/[?&]next=([^"&]+)/g)].map((m) => decodeURIComponent(m[1]));
       assert.ok(nexts.length > 0, `sem links de editar em ${caminho}`);
@@ -388,5 +388,40 @@ describe("cadastros genericos", () => {
     const visitante = await app.navegador().get("/nao-existe/");
     assert.equal(visitante.status, 404);
     assert.equal(visitante.texto, "Não encontrado.", "nao entrega nada sobre o painel a quem nao entrou");
+  });
+});
+
+// ============================================================ projetos e arquivos (22/10/2026)
+
+describe("projetos com cara propria e a aba Arquivos", () => {
+  test("o cartao do projeto leva cor, borda e fonte; a capa entra pelo formulario e sai na exclusao", async () => {
+    await editor.get("/cadastro/projeto/novo/");
+    const r = await editor.postArquivo("/cadastro/projeto/novo/", {
+      nome: "Projeto Colorido", status: "andamento", progresso: "20", cor: "rosa", borda: "grossa", fonte: "serifa", descricao: "",
+    }, null);
+    assert.equal(r.status, 302, r.texto);
+    const t = (await editor.get("/projetos/")).texto;
+    assert.match(t, /class="proj cor-rosa borda-grossa fonte-serifa/);
+    assert.match(t, /proj-capa-vazia/);
+    const invalida = await editor.post("/cadastro/projeto/novo/", { nome: "P", status: "andamento", progresso: "0", cor: "dourado", borda: "fina", fonte: "padrao" });
+    assert.match(invalida.texto, /Faça uma escolha válida/);
+    const p = await app.banco.um("SELECT id FROM core_projeto WHERE nome = ?", ["Projeto Colorido"]);
+    await app.banco.executar("DELETE FROM core_projeto WHERE id = ?", [p.id]);
+  });
+
+  test("arquivos: aba propria, agrupados por projeto, com filtro por tipo e link de editar que volta para la", async () => {
+    const t = html((await editor.get("/arquivos/")).texto);
+    assert.match(t, /Campanha de Natal <small>1<\/small>/);
+    assert.match(t, /class="arquivo-card tipo-pasta/);
+    assert.match(t, /\/cadastro\/arquivo\/\d+\/editar\/\?next=%2Farquivos%2F/);
+    assert.match(html((await editor.get("/arquivos/?tipo=video")).texto), /Nenhum arquivo cadastrado deste tipo ainda/);
+    assert.equal((await editor.get("/arquivos/?tipo=lixo")).status, 200);
+    // Salvar um arquivo volta para a aba Arquivos, nao para Projetos.
+    await editor.get("/cadastro/arquivo/novo/");
+    const r = await editor.post("/cadastro/arquivo/novo/", { nome: "Planilha de midia", tipo: "planilha", url: "https://docs.google.com/x" });
+    assert.equal(r.local, "/arquivos/");
+    const depois = html((await editor.get("/arquivos/")).texto);
+    assert.match(depois, /Sem projeto <small>\d+<\/small>/);
+    assert.match(depois, /Planilha de midia/);
   });
 });

@@ -134,27 +134,54 @@ async function anexosDe(banco, tabela, coluna, dono) {
   return linhas.map((a) => ({ ...a, quem: a.pessoa || a.username || "", capa: a.arquivo === dono.imagem }));
 }
 
-// ------------------------------------------------------------------- projetos
+// ------------------------------------------------------- projetos e arquivos
 
-export async function projetosEArquivos(banco) {
-  const projetos = (
+/** Os projetos, com o responsavel e quantos arquivos cada um tem. */
+export async function projetos(banco) {
+  return (
     await banco.consultar(
-      `SELECT p.*, r.nome AS responsavel FROM core_projeto p
+      `SELECT p.*, r.nome AS responsavel, COALESCE(a.n, 0) AS n_arquivos FROM core_projeto p
          LEFT JOIN core_responsavel r ON r.id = p.responsavel_id
+         LEFT JOIN (SELECT projeto_id, COUNT(*) AS n FROM core_arquivo GROUP BY projeto_id) a ON a.projeto_id = p.id
         ORDER BY CASE p.status WHEN 'andamento' THEN 0 WHEN 'planejamento' THEN 1 WHEN 'pausado' THEN 2 ELSE 3 END,
                  (p.prazo IS NULL), p.prazo, p.nome`,
     )
-  ).map((p) => ({ ...p, status_rotulo: rotuloDe(STATUS_PROJETO, p.status) }));
+  ).map((p) => ({ ...p, status_rotulo: rotuloDe(STATUS_PROJETO, p.status), responsavel_iniciais: iniciais(p.responsavel) }));
+}
 
-  const arquivos = (
+/** Os arquivos, agrupados por projeto (os sem projeto por ultimo), e os tipos para o filtro. */
+export async function arquivos(banco, { tipo = "" } = {}) {
+  const tipos = TIPOS_ARQUIVO.map(([v]) => v);
+  const filtro = tipos.includes(tipo) ? tipo : "";
+  const lista = (
     await banco.consultar(
       `SELECT a.*, p.nome AS projeto FROM core_arquivo a
          LEFT JOIN core_projeto p ON p.id = a.projeto_id
-        ORDER BY a.tipo, a.nome`,
+        ${filtro ? "WHERE a.tipo = ?" : ""}
+        ORDER BY (a.projeto_id IS NULL), p.nome, a.tipo, a.nome`,
+      filtro ? [filtro] : [],
     )
   ).map((a) => ({ ...a, tipo_rotulo: rotuloDe(TIPOS_ARQUIVO, a.tipo) }));
 
-  return { projetos, arquivos };
+  const grupos = [];
+  for (const a of lista) {
+    const chave = a.projeto ?? "";
+    let g = grupos.find((x) => x.projeto === chave);
+    if (!g) grupos.push((g = { projeto: chave, projeto_id: a.projeto_id, arquivos: [] }));
+    g.arquivos.push(a);
+  }
+  const contagem = await banco.consultar("SELECT tipo, COUNT(*) AS n FROM core_arquivo GROUP BY tipo");
+  const porTipo = new Map(contagem.map((c) => [c.tipo, Number(c.n)]));
+  return {
+    grupos,
+    total: lista.length,
+    tipo: filtro,
+    tipos: TIPOS_ARQUIVO.map(([v, r]) => ({ valor: v, rotulo: r, n: porTipo.get(v) ?? 0 })),
+  };
+}
+
+export async function projetosEArquivos(banco) {
+  return { projetos: await projetos(banco), arquivos: (await arquivos(banco)).grupos.flatMap((g) => g.arquivos) };
 }
 
 // --------------------------------------------------------------------- canais

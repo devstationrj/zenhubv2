@@ -10,7 +10,13 @@
   {%- if nome == "visao" -%}<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="11" width="8" height="10" rx="2"/><rect x="3" y="14" width="8" height="7" rx="2"/>
   {%- elif nome == "agenda" -%}<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>
   {%- elif nome == "demandas" -%}<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/>
-  {%- elif nome == "projetos" -%}<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+  {%- elif nome == "projetos" -%}<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 13h8M8 17h5"/>
+  {%- elif nome == "arquivos" -%}<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+  {%- elif nome == "esteira" -%}<rect x="3" y="5" width="4" height="14" rx="1"/><rect x="10" y="5" width="4" height="9" rx="1"/><rect x="17" y="5" width="4" height="11" rx="1"/>
+  {%- elif nome == "pauta" -%}<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>
+  {%- elif nome == "fluxo" -%}<rect x="3" y="4" width="6" height="5" rx="1.2"/><rect x="15" y="4" width="6" height="5" rx="1.2"/><rect x="9" y="15" width="6" height="5" rx="1.2"/><path d="M6 9v3h12V9M12 12v3"/>
+  {%- elif nome == "mural" -%}<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4M7 9h6M7 12h10"/>
+  {%- elif nome == "chat" -%}<path d="M4 5h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9l-4 3v-3H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M20 9h1a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-1v2l-3-2h-3"/>
   {%- elif nome == "metricas" -%}<path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/>
   {%- elif nome == "influenciadores" -%}<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>
   {%- elif nome == "perfis" -%}<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2.2"/><path d="M5 18a4 4 0 0 1 8 0M14 9h4M14 13h4"/>
@@ -41,14 +47,27 @@
         {{ item("visao", "visao_geral", "Visão geral") }}
         {{ item("agenda", "agenda", "Agenda") }}
         {{ item("demandas", "demandas", "Demandas") }}
+        {% if ve_aba("esteira") %}{{ item("esteira", "esteira", "Esteira", not abas_liberadas.esteira) }}{% endif %}
+        {% if ve_aba("pauta") %}{{ item("pauta", "pauta", "Pauta", not abas_liberadas.pauta) }}{% endif %}
+        {% if ve_aba("fluxo") %}{{ item("fluxo", "fluxo", "Zen Fluxo", not abas_liberadas.fluxo) }}{% endif %}
       </div>
     </div>
     <div class="aba-grupo" role="group" aria-label="Conteúdo">
       <span class="aba-grupo-nome" aria-hidden="true">Conteúdo</span>
       <div class="aba-grupo-itens">
         {{ item("projetos", "projetos", "Projetos") }}
+        {{ item("arquivos", "arquivos", "Arquivos") }}
       </div>
     </div>
+    {% if ve_aba("mural") or ve_aba("chat") %}
+    <div class="aba-grupo" role="group" aria-label="Comunicação">
+      <span class="aba-grupo-nome" aria-hidden="true">Comunicação</span>
+      <div class="aba-grupo-itens">
+        {% if ve_aba("mural") %}{{ item("mural", "mural", "Mural", not abas_liberadas.mural) }}{% endif %}
+        {% if ve_aba("chat") %}{{ item("chat", "chat", "Chat", not abas_liberadas.chat) }}{% endif %}
+      </div>
+    </div>
+    {% endif %}
     <div class="aba-grupo" role="group" aria-label="Audiência">
       <span class="aba-grupo-nome" aria-hidden="true">Audiência</span>
       <div class="aba-grupo-itens">

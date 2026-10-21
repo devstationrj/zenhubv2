@@ -62,6 +62,21 @@ export const CORES_EQUIPE = [
   ["cinza", "Cinza"],
 ];
 
+// O cartao do projeto e personalizado (22/10/2026): cor (as mesmas das equipes),
+// borda e a fonte do titulo. Sao classes de CSS, nao valores livres.
+export const BORDAS_PROJETO = [
+  ["fina", "Fina"],
+  ["grossa", "Grossa, na cor"],
+  ["nenhuma", "Sem borda"],
+];
+
+export const FONTES_TITULO = [
+  ["padrao", "Padrão (DM Sans)"],
+  ["destaque", "Destaque (caixa alta, pesada)"],
+  ["serifa", "Serifa (editorial)"],
+  ["mono", "Monoespaçada (técnica)"],
+];
+
 export const STATUS_PROJETO = [
   ["planejamento", "Planejamento"],
   ["andamento", "Em andamento"],
@@ -172,10 +187,14 @@ export const MODELOS = {
       progresso: inteiro("progresso (%)", 100),
       pasta: texto("link da pasta", 200, { branco: true, url: true }),
       descricao: longo("descrição"),
+      capa: texto("imagem de capa", 100, { branco: true, imagem: true }),
+      cor: escolha("cor do cartão", CORES_EQUIPE, { padrao: "azul" }),
+      borda: escolha("borda", BORDAS_PROJETO, { padrao: "fina" }),
+      fonte: escolha("fonte do título", FONTES_TITULO, { padrao: "padrao" }),
       criado_em: auto("criado_em"),
       atualizado_em: auto("atualizado_em"),
     },
-    assuntos: ["projetos", "visao"],
+    assuntos: ["projetos", "arquivos", "visao"],
     aoExcluir: [
       ["core_arquivo", "projeto_id"],
     ],
@@ -327,9 +346,10 @@ export const MODELOS = {
       projeto: relacao("projeto", "projeto", "projeto"),
       url: texto("link", 200, { branco: true, url: true }),
       observacoes: longo("observações"),
+      capa: texto("imagem", 100, { branco: true, imagem: true }),
       atualizado_em: auto("atualizado_em"),
     },
-    assuntos: ["projetos"],
+    assuntos: ["arquivos", "projetos"],
     aoExcluir: [],
   },
 };

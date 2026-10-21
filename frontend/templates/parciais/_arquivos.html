@@ -1,0 +1,55 @@
+{% from "parciais/_acoes.html" import acao with context %}
+{#
+  A aba Arquivos (22/10/2026), no jeito do Drive: um filtro por tipo em cima, e
+  os arquivos agrupados por projeto (os sem projeto por último). Cada cartão tem
+  a capa (um print, a arte) ou o ícone do tipo.
+  Espera: grupos [{projeto, projeto_id, arquivos}], total, tipo, tipos [{valor, rotulo, n}].
+#}
+{% macro icone_tipo(tipo) %}
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  {%- if tipo == "pasta" -%}<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+  {%- elif tipo == "planilha" -%}<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/>
+  {%- elif tipo == "arte" -%}<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/>
+  {%- elif tipo == "video" -%}<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/>
+  {%- elif tipo == "roteiro" -%}<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h6M9 16h6"/>
+  {%- elif tipo == "contrato" -%}<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h3"/>
+  {%- elif tipo == "relatorio" -%}<path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/>
+  {%- else -%}<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/>
+  {%- endif -%}
+</svg>
+{% endmacro %}
+
+<div class="sectionhead centro">
+  <p>{{ total }} arquivo{{ total | pluralize }}{% if tipo %} deste tipo{% endif %}. O link abre no Drive ou onde o arquivo estiver; o painel guarda só o endereço e a capa.</p>
+  <div class="spacer"></div>
+  {% if pode_editar %}{{ acao("adicionar", "Arquivo", url("criar_cadastro", "arquivo") ~ "?next=" ~ (caminho_completo | urlencode), { classe: "primary", dica: "Novo arquivo" }) }}{% endif %}
+</div>
+
+<nav class="filtro-tipos" aria-label="Filtrar por tipo">
+  <a class="filtro-tipo" href="{{ url('arquivos') }}" {% if not tipo %}aria-current="true"{% endif %}>Todos</a>
+  {% for t in tipos %}{% if t.n %}<a class="filtro-tipo" href="{{ url('arquivos') }}?tipo={{ t.valor }}" {% if tipo == t.valor %}aria-current="true"{% endif %}>{{ icone_tipo(t.valor) }}{{ t.rotulo }} <small>{{ t.n }}</small></a>{% endif %}{% endfor %}
+</nav>
+
+{% for g in grupos %}
+<section class="arquivos-grupo">
+  <h2>{% if g.projeto %}{{ g.projeto }}{% else %}Sem projeto{% endif %} <small>{{ g.arquivos | length }}</small></h2>
+  <div class="registros arquivos">
+    {% for a in g.arquivos %}
+    <article class="arquivo-card tipo-{{ a.tipo }} {% if pode_editar %}cartao-clicavel{% endif %}">
+      {% if a.capa %}<img class="arquivo-capa" src="/media/{{ a.capa }}" alt="" loading="lazy">
+      {% else %}<div class="arquivo-capa arquivo-icone" aria-hidden="true">{{ icone_tipo(a.tipo) }}</div>{% endif %}
+      <div class="arquivo-corpo">
+        <div class="registro-cabecalho"><h3>{{ a.nome }}</h3><span class="pill">{{ a.tipo_rotulo }}</span></div>
+        {% if a.observacoes %}<p class="cartao-descricao">{{ a.observacoes | truncatechars(160) }}</p>{% endif %}
+        <footer class="cartao-rodape">
+          {% if a.url %}<a class="btn tiny" href="{{ a.url }}" target="_blank" rel="noopener">Abrir</a>{% endif %}
+          {% if pode_editar %}{{ acao("editar", "Editar", url("editar_cadastro", "arquivo", a.id) ~ "?next=" ~ (caminho_completo | urlencode), { classe: "tiny ghost editar-cartao", rotulo_aria: "Editar " ~ a.nome }) }}{% endif %}
+        </footer>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% else %}
+<div class="empty">Nenhum arquivo cadastrado{% if tipo %} deste tipo{% endif %} ainda. Cadastre o link da pasta ou do arquivo e, se quiser, um print de capa.</div>
+{% endfor %}

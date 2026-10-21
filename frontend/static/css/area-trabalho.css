@@ -653,3 +653,58 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
 .abas-dev li:first-child{border-top:0; padding-top:4px}
 /* No menu, a aba que só o superusuário vê leva a marca "dev". */
 .aba-dev{margin-left:auto; font-size:10px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--accent-ink); background:var(--accent-soft); padding:1px 6px; border-radius:var(--r-xs)}
+
+/* =====================================================================
+   PROJETOS — cada cartão com a própria cara (22/10/2026): capa em paisagem
+   (ou um bloco na cor com a inicial), faixa na cor, borda e fonte do título
+   escolhidas no cadastro. As cores são as das equipes (--eq-*).
+   ===================================================================== */
+.proj{padding:0; gap:0; overflow:hidden; border-top:3px solid var(--eq, var(--accent))}
+.proj.borda-grossa{border:2px solid var(--eq, var(--accent)); border-top-width:6px}
+.proj.borda-nenhuma{border-color:transparent; border-top-color:var(--eq, var(--accent)); background:var(--surface-2)}
+.proj-capa{display:block; width:100%; aspect-ratio:16/7; object-fit:cover; background:var(--surface-3)}
+.proj-capa-vazia{display:flex; align-items:center; justify-content:center; background:var(--eq-soft, var(--accent-soft)); color:var(--eq, var(--accent))}
+.proj-capa-vazia span{font-size:40px; font-weight:700; letter-spacing:-.02em; opacity:.8}
+.proj-corpo{display:flex; flex-direction:column; gap:14px; padding:18px 22px 20px; flex:1 1 auto}
+.proj .pill.accent{background:var(--eq-soft, var(--accent-soft)); color:var(--eq, var(--accent-ink))}
+.proj .bar > i{background:var(--eq, var(--accent))}
+.proj-avatar{width:20px; height:20px; font-size:9px; margin-right:6px; vertical-align:-5px; background:var(--eq-soft, var(--accent-soft)); color:var(--eq, var(--accent-ink))}
+.proj h3{font-size:17px; font-weight:600; letter-spacing:-.01em}
+.proj.fonte-destaque h3{font-size:16px; font-weight:800; text-transform:uppercase; letter-spacing:.06em; color:var(--eq, var(--ink))}
+.proj.fonte-serifa h3{font-family:Georgia, "Times New Roman", "Iowan Old Style", serif; font-size:19px; font-weight:600; letter-spacing:0}
+.proj.fonte-mono h3{font-family:var(--mono); font-size:14.5px; font-weight:600; letter-spacing:-.01em}
+
+/* =====================================================================
+   ARQUIVOS — a aba própria, no jeito do Drive: filtro por tipo em cima,
+   grupos por projeto, cartão com capa ou ícone do tipo.
+   ===================================================================== */
+.filtro-tipos{display:flex; flex-wrap:wrap; gap:6px}
+.filtro-tipo{display:inline-flex; align-items:center; gap:7px; min-height:32px; padding:0 12px; border:1px solid var(--line); border-radius:var(--r-pill); background:var(--surface); color:var(--ink-2); font-size:13px; text-decoration:none}
+.filtro-tipo svg{width:15px; height:15px; color:var(--muted)}
+.filtro-tipo small{font-size:11.5px; color:var(--muted)}
+.filtro-tipo:hover{border-color:var(--line-hover); color:var(--ink)}
+.filtro-tipo[aria-current="true"]{background:var(--ink); border-color:var(--ink); color:var(--surface)}
+.filtro-tipo[aria-current="true"] :is(svg,small){color:inherit; opacity:.8}
+.arquivos-grupo{display:flex; flex-direction:column; gap:12px}
+.arquivos-grupo h2{font-size:15px; font-weight:600; display:flex; align-items:baseline; gap:8px}
+.arquivos-grupo h2 small{font-size:12.5px; font-weight:400; color:var(--muted)}
+.registros.arquivos{grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr))}
+.arquivo-card{display:flex; flex-direction:column; background:var(--surface); border:1px solid var(--line); border-radius:var(--r); overflow:hidden; min-width:0}
+.arquivo-capa{display:block; width:100%; aspect-ratio:16/9; object-fit:cover; background:var(--surface-3)}
+.arquivo-icone{display:flex; align-items:center; justify-content:center; background:var(--surface-2); color:var(--muted)}
+.arquivo-icone svg{width:44px; height:44px}
+.tipo-pasta .arquivo-icone{color:#c2600e; background:#fff0e0}
+.tipo-planilha .arquivo-icone{color:#1f8a4c; background:#def7e6}
+.tipo-arte .arquivo-icone{color:#c0266c; background:#ffe6f0}
+.tipo-video .arquivo-icone{color:#6d3fc7; background:#efe7ff}
+.tipo-roteiro .arquivo-icone,.tipo-documento .arquivo-icone{color:#2f5fe0; background:#e7edff}
+.tipo-contrato .arquivo-icone{color:#5b647a; background:#eceef2}
+.tipo-relatorio .arquivo-icone{color:#0e7c8c; background:#dcf6f9}
+:root[data-tema="noite"] .arquivo-icone{background:var(--surface-2); color:var(--ink-2)}
+.arquivo-corpo{display:flex; flex-direction:column; gap:10px; padding:14px 16px 16px; flex:1 1 auto}
+.arquivo-corpo h3{font-size:14.5px; font-weight:600; overflow-wrap:anywhere}
+.arquivo-corpo .cartao-rodape{padding-top:10px}
+
+/* A aba em construção. */
+.em-construcao .body{display:flex; flex-direction:column; align-items:flex-start; gap:12px; padding:28px 28px 30px}
+.em-construcao h2{font-size:22px; font-weight:600}
