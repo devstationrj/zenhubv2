@@ -354,6 +354,23 @@ janela de confirmação e aparece no menu "⋯" de cada item e no topo da conver
 interação: toque duplo no balão = ❤️ (coração estourando), a pílula "Novas mensagens" quando se
 está lendo o passado (não puxa a tela), e o ícone de grupo no avatar.
 
+**O chat é da empresa inteira: grupos** (22/10/2026, migração `0016`, etapa 1 — o modelo;
+`dominio/grupos.js`). Terceiro tipo de conversa, `grupo`: `nome`, `criado_por_id`, `criada_em`,
+`encerrada_em` (null = ativo) e `encerra_em` (data em que encerra sozinho, o chat temporário — vale
+até o fim daquele dia). Os **membros são pessoas** da equipe, em `core_conversapessoa`
+(`entrou_em`/`saiu_em`); um **grupo entre equipes** liga equipes inteiras em `core_conversaequipe`,
+e os membros dessas equipes são membros do grupo **por cálculo** (`membrosDoGrupo`): quem entra ou
+sai da equipe entra ou sai do grupo sozinho, sem linha própria. Avulsos entram à parte; quem sai
+(ou é tirado) ganha uma linha com `saiu_em`, que vale mesmo para quem estava lá pela equipe — e só
+volta se for adicionado de novo. Regras-padrão: qualquer conta logada conversa (a Diretoria
+também — chat não é edição de trabalho); qualquer um cria grupo; quem criou e quem administra
+gerenciam (`podeGerir`); grupo entre equipes só por quem está numa delas (quem administra pode
+sempre); quem administra vê todos os grupos. **Encerrado some da lista, mas o histórico fica**:
+`acessoAConversa` devolve `encerrado: true`, `enviar` recusa, e `conversasDaConta(..., {arquivados:
+true})` lista só os encerrados. A conversa a dois pode ser com qualquer conta ativa. Mencionáveis e
+o sino de um grupo são os membros com conta. `equipesDe`/`garantirConversasDasEquipes` não
+mudaram: a conversa de equipe continua uma por equipe.
+
 Com isso, **todas as abas do operacional novo têm tela**; o que decide quem as vê continua sendo
 "Abas em desenvolvimento" na Administração (`ABAS_OCULTAVEIS`).
 

@@ -13,6 +13,7 @@ import { randomUUID } from "node:crypto";
 
 import { autorAtual } from "./autor.js";
 import { equipesDaPessoa, iniciaisDe } from "./equipes.js";
+import * as grupos from "./grupos.js";
 import { contasDaEquipe, notificar } from "./notificacoes.js";
 import { podeAdministrar } from "./permissoes.js";
 import { nomeDaConta } from "./quadros.js";
@@ -23,6 +24,8 @@ export const assuntoDa = (conversaId) => `conversa:${conversaId}`;
 export const ehAssuntoDeConversa = (assunto) => /^conversa:\d+$/.test(assunto);
 
 const MAX_TEXTO = 2000;
+// "Hoje" para saber se um grupo temporario ja encerrou (encerra_em e so data).
+const hojePadrao = () => new Date().toISOString().slice(0, 10);
 
 // ---------------------------------------------------------------- acesso
 
@@ -34,10 +37,16 @@ async function equipesDe(banco, usuario) {
 }
 
 /** A conversa, se esta conta entra nela; senao null. */
-export async function acessoAConversa(banco, usuario, id) {
+export async function acessoAConversa(banco, usuario, id, hoje = hojePadrao()) {
   const c = await banco.um("SELECT c.*, q.nome AS equipe, q.cor AS equipe_cor FROM core_conversa c LEFT JOIN core_equipe q ON q.id = c.equipe_id WHERE c.id = ?", [id]);
   if (!c || !usuario) return null;
   if (c.tipo === "geral") return c;
+  // Grupo: os membros (pela equipe ou avulsos) e quem administra. Encerrado continua
+  // abrindo (o historico fica), mas vem marcado — ninguem escreve nele.
+  if (c.tipo === "grupo") {
+    const entra = podeAdministrar(usuario) || (await grupos.ehMembro(banco, c.id, usuario.responsavel?.id ?? null));
+    return entra ? { ...c, encerrado: grupos.estaEncerrado(c, hoje) } : null;
+  }
   if (c.tipo === "equipe") {
     const minhas = await equipesDe(banco, usuario);
     return minhas === null || minhas.includes(c.equipe_id) ? c : null;
@@ -78,9 +87,13 @@ function previaDe(m) {
   return m.texto || rotulo || "";
 }
 
-export async function conversasDaConta(banco, usuario) {
+export async function conversasDaConta(banco, usuario, { hoje = hojePadrao(), arquivados = false } = {}) {
   await garantirConversasDasEquipes(banco, usuario);
   const minhas = await equipesDe(banco, usuario);
+  // Os grupos ativos de que a pessoa e membro (ou todos, para quem administra);
+  // com `arquivados`, so os encerrados — e so eles.
+  const meusGrupos = await grupos.idsDosGruposDaConta(banco, usuario, hoje, { arquivados });
+  const filtroGrupo = `(c.tipo = 'grupo' AND c.id IN (${meusGrupos.length ? meusGrupos.map(() => "?").join(",") : "0"}))`;
   const filtroEquipe = minhas === null ? "c.tipo = 'equipe'" : `(c.tipo = 'equipe' AND c.equipe_id IN (${minhas.length ? minhas.map(() => "?").join(",") : "0"}))`;
   // Em passos simples, sem subconsulta correlacionada (o pg-mem nao a entende):
   // as conversas, depois a ultima mensagem de cada uma, depois as nao lidas.
@@ -89,9 +102,9 @@ export async function conversasDaConta(banco, usuario) {
        FROM core_conversa c
        LEFT JOIN core_equipe q ON q.id = c.equipe_id
        LEFT JOIN core_conversamembro m ON m.conversa_id = c.id AND m.usuario_id = ?
-      WHERE c.tipo = 'geral' OR ${filtroEquipe} OR (c.tipo = 'direta' AND m.id IS NOT NULL)
+      WHERE ${arquivados ? filtroGrupo : `c.tipo = 'geral' OR ${filtroEquipe} OR (c.tipo = 'direta' AND m.id IS NOT NULL) OR ${filtroGrupo}`}
       ORDER BY c.atualizado_em DESC, c.id`,
-    [usuario.id, ...(minhas ?? [])],
+    [usuario.id, ...(arquivados ? [] : (minhas ?? [])), ...meusGrupos],
   );
   const ids = conversas.map((c) => c.id);
   const marcas = ids.length ? ids.map(() => "?").join(",") : "0";
@@ -210,6 +223,10 @@ export async function mencionaveisDaConversa(banco, conversaId) {
   if (!c) return [];
   const todas = await contasMencionaveis(banco);
   if (c.tipo === "geral") return todas;
+  if (c.tipo === "grupo") {
+    const contas = new Set(await grupos.contasDoGrupo(banco, c.id));
+    return todas.filter((conta) => contas.has(conta.id));
+  }
   const ids = new Set(c.tipo === "equipe"
     ? await contasDaEquipe(banco, c.equipe_id)
     : (await banco.consultar("SELECT usuario_id FROM core_conversamembro WHERE conversa_id = ?", [c.id])).map((l) => l.usuario_id));
@@ -430,6 +447,7 @@ export function criarGravacoesDoChat({ banco, hub }) {
      * conversa (a dois ou da equipe) recebe uma notificacao; a geral so acende o balao.
      */
     async enviar(usuario, conversa, textoBruto, extra = {}) {
+      if (conversa.encerrado) return null; // grupo encerrado: so leitura
       const tipo = TIPOS_DE_MENSAGEM.includes(extra.tipo) ? extra.tipo : "texto";
       const texto = String(textoBruto ?? "").replace(/\r\n?/g, "\n").trim();
       if ([...texto].length > MAX_TEXTO) return null;
@@ -468,8 +486,9 @@ export function criarGravacoesDoChat({ banco, hub }) {
       if (notificar && conversa.tipo !== "geral") {
         const contas = conversa.tipo === "direta"
           ? (await banco.consultar("SELECT usuario_id FROM core_conversamembro WHERE conversa_id = ?", [conversa.id])).map((l) => l.usuario_id)
+          : conversa.tipo === "grupo" ? await grupos.contasDoGrupo(banco, conversa.id)
           : await contasDaEquipe(banco, conversa.equipe_id);
-        const onde = conversa.tipo === "equipe" ? ` em ${conversa.nome || conversa.equipe || "equipe"}` : "";
+        const onde = conversa.tipo !== "direta" ? ` em ${conversa.nome || conversa.equipe || "equipe"}` : "";
         await notificar(banco, hub, contas.filter((c) => !mencionados.includes(c)), { tipo: "mensagem", texto: `${nome}${onde}: ${resumo}`, link: `/chat/${conversa.id}/` }, { exceto: usuario.id });
       }
       return id;

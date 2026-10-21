@@ -485,6 +485,37 @@ export function ddlConversasApagaveis(dialeto) {
 }
 
 /**
+ * Grupos do chat (migracao 0016): a conversa do tipo "grupo" tem quem criou, quando
+ * nasce, quando encerrou (null = ativa) e, se for temporaria, a data em que encerra
+ * sozinha. Os membros sao PESSOAS da equipe (core_conversapessoa: entrou/saiu), e um
+ * grupo "entre equipes" liga equipes inteiras (core_conversaequipe): quem entra ou sai
+ * de uma dessas equipes entra ou sai do grupo sozinho.
+ */
+export function ddlGruposDoChat(dialeto) {
+  const t = tipos(dialeto);
+  const nn = "NOT NULL";
+  return [
+    `ALTER TABLE core_conversa ADD COLUMN criado_por_id ${t.inteiro} NULL REFERENCES auth_user (id) ON DELETE SET NULL`,
+    `ALTER TABLE core_conversa ADD COLUMN criada_em ${t.dataHora} NULL`,
+    `ALTER TABLE core_conversa ADD COLUMN encerrada_em ${t.dataHora} NULL`,
+    `ALTER TABLE core_conversa ADD COLUMN encerra_em ${t.data} NULL`,
+    `CREATE TABLE IF NOT EXISTS core_conversapessoa (
+       id ${t.pk},
+       conversa_id ${t.inteiro} ${nn} REFERENCES core_conversa (id) ON DELETE CASCADE,
+       pessoa_id ${t.inteiro} ${nn} REFERENCES core_responsavel (id) ON DELETE CASCADE,
+       entrou_em ${t.dataHora} ${nn},
+       saiu_em ${t.dataHora} NULL)`,
+    `CREATE INDEX IF NOT EXISTS idx_conversapessoa_conversa ON core_conversapessoa (conversa_id, pessoa_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_conversapessoa_pessoa ON core_conversapessoa (pessoa_id)`,
+    `CREATE TABLE IF NOT EXISTS core_conversaequipe (
+       id ${t.pk},
+       conversa_id ${t.inteiro} ${nn} REFERENCES core_conversa (id) ON DELETE CASCADE,
+       equipe_id ${t.inteiro} ${nn} REFERENCES core_equipe (id) ON DELETE CASCADE)`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_conversaequipe_unico ON core_conversaequipe (conversa_id, equipe_id)`,
+  ];
+}
+
+/**
  * Capas e visual dos projetos e arquivos (migracao 0010): o cartao do projeto tem
  * uma imagem de capa e e personalizado (cor, borda, fonte do titulo); o arquivo
  * tambem ganha capa. Imagem fica em media/projetos/ e media/arquivos/.

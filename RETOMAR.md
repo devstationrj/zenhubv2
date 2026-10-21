@@ -84,6 +84,15 @@ pg-mem. Migrações até `0014`.
   `criar-superusuario --pessoa`. Em produção: `node backend/cli.js ligar-conta guilherme "Guilherme"`.
 - Os dois itens foram conferidos pelo usuário e estão no git.
 
+- **Chat da empresa inteira — etapa 1, o modelo** (migração 0016, `dominio/grupos.js`): tipo
+  `grupo`, membros por pessoa, grupos entre equipes (acompanham a equipe), encerrar/temporário,
+  arquivados, regras de quem gerencia. Sem tela ainda. **Etapa 2 (a tela)** é o próximo passo:
+  painel esquerdo em seções fixas (Equipes / Grupos / Pessoas por equipe) com busca única e
+  "+ Novo grupo", folha de novo grupo (equipes + pessoas + encerrar em), cabeçalho com subtítulo
+  (online / visto às / N pessoas · M online / encerra em), menu ⋯ (membros, adicionar/remover,
+  renomear, encerrar, sair), "Arquivados". O pedido completo está na mensagem do usuário de
+  22/10/2026 ("O escopo do chat mudou").
+
 ## Próximos passos prováveis
 
 - Receber prints das referências (morrow.to, cody.chop-chop.org/chat) e ajustar o desenho do chat.

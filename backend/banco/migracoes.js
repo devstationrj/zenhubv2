@@ -7,7 +7,7 @@
 import { agoraParaBanco } from "../dominio/tempo.js";
 import {
   ddlAgendaCompartilhada, ddlAnexos, ddlAnexosDaAgenda, ddlBase, ddlBiografiaDaEquipe, ddlCapasDeProjeto, ddlChatRicoENotificacoes, ddlConversasApagaveis, ddlEquipes,
-  ddlEsteira, ddlFotoDaEquipe, ddlMuralEChat, ddlPedidosDeAcesso, ddlQuadros,
+  ddlEsteira, ddlFotoDaEquipe, ddlGruposDoChat, ddlMuralEChat, ddlPedidosDeAcesso, ddlQuadros,
 } from "./esquema.js";
 
 // Os tres niveis de acesso. Sao dados do sistema, nao cadastro do dia a dia:
@@ -155,6 +155,13 @@ export const MIGRACOES = [
     descricao: "Apagar ou limpar uma conversa só para mim (a outra pessoa mantém o histórico).",
     async aplicar(tx) {
       await tx.executarDdl(ddlConversasApagaveis(tx.dialeto));
+    },
+  },
+  {
+    id: "0016_grupos_do_chat",
+    descricao: "Grupos no chat: membros por pessoa, grupos entre equipes (acompanham quem entra e sai), encerramento e chat temporário.",
+    async aplicar(tx) {
+      await tx.executarDdl(ddlGruposDoChat(tx.dialeto));
     },
   },
 ];
