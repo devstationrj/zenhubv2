@@ -12,7 +12,8 @@
 // a pasta que precisa de backup proprio.
 
 import { randomUUID } from "node:crypto";
-import { mkdir, unlink, writeFile } from "node:fs/promises";
+import { createWriteStream } from "node:fs";
+import { mkdir, rename, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import busboy from "busboy";
@@ -68,6 +69,154 @@ export async function apagarImagem(pastaMidia, relativo) {
 export function nomeParaMostrar(nome) {
   const limpo = String(nome ?? "").split(/[/\\]/).pop().replace(/[\u0000-\u001f\u007f]/g, "").trim();
   return (limpo || "imagem").slice(0, 160);
+}
+
+// ------------------------------------------------- anexos do chat (em fluxo)
+//
+// O chat aceita foto, video e arquivo, e um video nao cabe na memoria de um
+// servidor pequeno (o Starter do Render tem 512 MB): aqui o arquivo vai direto
+// para o disco, pedaco a pedaco, e so os primeiros bytes ficam na memoria para
+// descobrir o que e. Limites por tipo; o excedente e cortado e apagado.
+//
+// So comeca a gravar depois de ver o token de CSRF (campo _csrf, que o
+// formulario manda antes dos arquivos, ou o cabecalho): sem isso, um link
+// malicioso aberto por quem esta logado encheria o disco.
+
+export const LIMITES_DO_CHAT = { imagem: 8 * 1024 * 1024, video: 40 * 1024 * 1024, arquivo: 20 * 1024 * 1024 };
+export const ANEXOS_POR_ENVIO = 5;
+const MAIOR_LIMITE = Math.max(...Object.values(LIMITES_DO_CHAT));
+// Extensoes aceitas como "arquivo" (pelo nome, ja que nao tem assinatura confiavel). Nada que o navegador execute.
+const EXTENSOES_DE_ARQUIVO = new Set(["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "csv", "txt", "zip", "rar", "mp3", "wav", "m4a", "psd", "ai", "srt", "key", "numbers", "pages", "odt", "ods"]);
+
+/** Descobre o tipo pelos primeiros bytes (e, para arquivo, pela extensao do nome). */
+export function tipoDoAnexo(cabeca, nome) {
+  const img = conferirImagem(cabeca);
+  if (!img.erro) return { tipo: "imagem", ext: img.ext };
+  const b = cabeca;
+  const ftyp = b.length > 12 && b.subarray(4, 8).toString("latin1") === "ftyp";
+  if (ftyp) {
+    const marca = b.subarray(8, 12).toString("latin1");
+    return { tipo: "video", ext: /^qt/.test(marca) ? "mov" : "mp4" };
+  }
+  if (b.length > 4 && b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return { tipo: "video", ext: "webm" };
+  const ext = String(nome ?? "").split(".").pop().toLowerCase();
+  if (b.length > 4 && b.subarray(0, 4).toString("latin1") === "%PDF") return { tipo: "arquivo", ext: "pdf" };
+  if (EXTENSOES_DE_ARQUIVO.has(ext)) return { tipo: "arquivo", ext };
+  return { erro: "Esse tipo de arquivo não entra no chat. Mande foto, vídeo (MP4, MOV, WebM), PDF, documento, planilha, apresentação ou ZIP." };
+}
+
+export function lerAnexosParaODisco(pastaMidia) {
+  return async function lerAnexos(req, res, next) {
+    const corpo = Object.create(null);
+    const anexos = [];
+    let recusa = null;
+    let confirmado = false; // o token de CSRF ja chegou e bate?
+    const pendentes = [];
+    const esperado = req.sessao?.csrf ?? null;
+    const confere = (token) => Boolean(esperado && token && String(token) === esperado);
+    if (confere(req.headers["x-csrf-token"])) confirmado = true;
+
+    let leitor;
+    try {
+      leitor = busboy({ headers: req.headers, limits: { fileSize: MAIOR_LIMITE, files: ANEXOS_POR_ENVIO, fields: 20, fieldSize: 64 * 1024, parts: 30 } });
+    } catch {
+      return res.status(400).type("text/plain").send("Formulário ilegível.");
+    }
+
+    leitor.on("field", (nome, valor) => {
+      corpo[nome] = valor;
+      if (nome === "_csrf" && confere(valor)) confirmado = true;
+    });
+
+    leitor.on("file", (campo, fluxo, info) => {
+      if (campo !== "arquivo" || !confirmado) return fluxo.resume();
+      const nome = nomeParaMostrar(info.filename);
+      const agora = new Date();
+      const pasta = path.join(pastaMidia, "chat", String(agora.getUTCFullYear()), String(agora.getUTCMonth() + 1).padStart(2, "0"));
+      const temp = path.join(pasta, `${randomUUID()}.parte`);
+      let tipo = null;
+      let cabeca = Buffer.alloc(0);
+      let tamanho = 0;
+      let escrita = null;
+      let erro = null;
+      let aberto = null;
+
+      const garantir = () => {
+        if (!aberto) aberto = mkdir(pasta, { recursive: true }).then(() => { escrita = createWriteStream(temp, { flags: "wx" }); return escrita; });
+        return aberto;
+      };
+
+      const tarefa = new Promise((resolver) => {
+        const fechar = () => {
+          const fim = () => resolver({ temp, nome, tipo, tamanho, erro });
+          if (escrita) escrita.end(fim);
+          else fim();
+        };
+        fluxo.on("data", (pedaco) => {
+          if (erro) return;
+          if (!tipo) {
+            cabeca = Buffer.concat([cabeca, pedaco]);
+            if (cabeca.length < 16 && !fluxo.readableEnded) return;
+            const r = tipoDoAnexo(cabeca, nome);
+            if (r.erro) { erro = r.erro; return fluxo.resume(); }
+            tipo = r;
+            pedaco = cabeca;
+          }
+          tamanho += pedaco.length;
+          if (tamanho > LIMITES_DO_CHAT[tipo.tipo]) {
+            erro = `${tipo.tipo === "video" ? "O vídeo" : tipo.tipo === "imagem" ? "A imagem" : "O arquivo"} passa de ${LIMITES_DO_CHAT[tipo.tipo] / 1024 / 1024} MB.`;
+            return fluxo.resume();
+          }
+          fluxo.pause();
+          garantir().then((w) => { w.write(pedaco, () => fluxo.resume()); }).catch(() => { erro = "Não deu para guardar o arquivo."; fluxo.resume(); });
+        });
+        fluxo.on("limit", () => { erro ??= "O arquivo é grande demais."; });
+        fluxo.on("end", () => {
+          // Arquivo menor que 16 bytes nunca decidiu o tipo.
+          if (!tipo && !erro) {
+            const r = cabeca.length ? tipoDoAnexo(cabeca, nome) : { erro: "O arquivo enviado está vazio." };
+            if (r.erro) erro = r.erro;
+          }
+          if (aberto) aberto.then(fechar, fechar);
+          else fechar();
+        });
+        fluxo.on("error", () => { erro ??= "Falha ao receber o arquivo."; fechar(); });
+      });
+      pendentes.push(tarefa);
+    });
+    leitor.on("filesLimit", () => { recusa ??= `Envie no máximo ${ANEXOS_POR_ENVIO} arquivos por vez.`; });
+    leitor.on("error", () => { if (!res.headersSent) res.status(400).type("text/plain").send("Formulário ilegível."); });
+
+    leitor.on("close", async () => {
+      const prontos = await Promise.all(pendentes);
+      for (const p of prontos) {
+        if (p.erro || !p.tipo || recusa) {
+          recusa ??= p.erro;
+          await unlink(p.temp).catch(() => {});
+          continue;
+        }
+        const definitivo = p.temp.replace(/\.parte$/, `.${p.tipo.ext}`);
+        try {
+          await rename(p.temp, definitivo);
+          anexos.push({ arquivo: path.relative(pastaMidia, definitivo).split(path.sep).join("/"), nome: p.nome, tipo: p.tipo.tipo, tamanho: p.tamanho });
+        } catch {
+          recusa ??= "Não deu para guardar o arquivo.";
+          await unlink(p.temp).catch(() => {});
+        }
+      }
+      // Recusou um, recusa o envio inteiro (como nas artes): nada fica pela metade.
+      if (recusa) for (const a of anexos) await unlink(path.join(pastaMidia, a.arquivo)).catch(() => {});
+      req.body = corpo;
+      req.anexos = recusa ? [] : anexos;
+      req.anexoRecusado = recusa;
+      req.arquivos = [];
+      req.arquivo = null;
+      req.arquivoRecusado = null;
+      req.motivoDaRecusa = null;
+      next();
+    });
+    req.pipe(leitor);
+  };
 }
 
 // ------------------------------------------------------------ leitura do corpo
@@ -131,7 +280,8 @@ function lerMultipart(req, res, next) {
 }
 
 /** Middleware unico para POST: urlencoded ou multipart, sempre deixando req.body preenchido. */
-export function lerCorpo() {
+export function lerCorpo({ pastaMidia } = {}) {
+  const anexosDoChat = pastaMidia ? lerAnexosParaODisco(pastaMidia) : null;
   const urlencoded = express.urlencoded({ extended: false, limit: "256kb", parameterLimit: 200 });
   return (req, res, next) => {
     req.arquivo = null;
@@ -154,6 +304,8 @@ export function lerCorpo() {
           mensagem: "Sua sessão expirou. Entre de novo e repita o envio.",
         });
       }
+      // Os anexos do chat vao em fluxo para o disco (foto, video, arquivo), nao para a memoria.
+      if (anexosDoChat && /^\/chat\/\d+\/anexar\/$/.test(req.path)) return anexosDoChat(req, res, next);
       return lerMultipart(req, res, next);
     }
     urlencoded(req, res, (erro) => {

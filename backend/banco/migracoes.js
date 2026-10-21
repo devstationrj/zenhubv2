@@ -6,7 +6,7 @@
 
 import { agoraParaBanco } from "../dominio/tempo.js";
 import {
-  ddlAgendaCompartilhada, ddlAnexos, ddlAnexosDaAgenda, ddlBase, ddlBiografiaDaEquipe, ddlCapasDeProjeto, ddlEquipes,
+  ddlAgendaCompartilhada, ddlAnexos, ddlAnexosDaAgenda, ddlBase, ddlBiografiaDaEquipe, ddlCapasDeProjeto, ddlChatRicoENotificacoes, ddlEquipes,
   ddlEsteira, ddlFotoDaEquipe, ddlMuralEChat, ddlPedidosDeAcesso, ddlQuadros,
 } from "./esquema.js";
 
@@ -141,6 +141,13 @@ export const MIGRACOES = [
     async aplicar(tx) {
       await tx.executarDdl(ddlMuralEChat(tx.dialeto));
       await tx.inserir("core_conversa", { tipo: "geral", nome: "Geral", equipe_id: null, atualizado_em: agoraParaBanco() });
+    },
+  },
+  {
+    id: "0014_chat_rico_e_notificacoes",
+    descricao: "Chat com figurinhas, anexos (foto, vídeo, arquivo), demandas e trabalhos compartilhados e reações; o sino de notificações de cada conta.",
+    async aplicar(tx) {
+      await tx.executarDdl(ddlChatRicoENotificacoes(tx.dialeto));
     },
   },
 ];

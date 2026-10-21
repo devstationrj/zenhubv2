@@ -1,4 +1,9 @@
-{# As mensagens, com um separador por dia e as seguidas da mesma pessoa agrupadas. #}
+{#
+  As mensagens, com um separador por dia e as seguidas da mesma pessoa agrupadas.
+  Tipos: texto, figurinha (emoji grande), imagem (abre em tela cheia), vídeo,
+  arquivo (cartão com nome e tamanho), cartao e trabalho (a demanda ou o
+  trabalho compartilhado, como um cartão com link). Embaixo, as reações.
+#}
 {% for m in mensagens %}
   {% set anterior = mensagens[loop.index0 - 1] if loop.index0 > 0 else null %}
   {% set dia = m.criado_em | data("Y-m-d") %}
@@ -6,14 +11,63 @@
     <div class="msg-dia"><span>{% if dia == hoje %}Hoje{% else %}{{ m.criado_em | data("l, d/m") }}{% endif %}</span></div>
   {% endif %}
   {% set mesma = anterior and (anterior.criado_em | data("Y-m-d")) == dia and anterior.autor == m.autor and anterior.minha == m.minha %}
-  <div class="msg {% if m.minha %}minha{% endif %} {% if mesma %}seguida{% endif %}" data-mensagem="{{ m.id }}">
+  <div class="msg {% if m.minha %}minha{% endif %} {% if mesma %}seguida{% endif %} tipo-{{ m.tipo }}" data-mensagem="{{ m.id }}">
     {% if not mesma %}
       {% if m.foto %}<img class="avatar avatar-foto" src="/media/{{ m.foto }}" alt="" width="28" height="28">{% else %}<span class="avatar">{{ m.iniciais }}</span>{% endif %}
     {% endif %}
-    <div class="msg-balao">
-      {% if not mesma %}<span class="msg-quem">{{ m.autor }}</span>{% endif %}
-      <div class="msg-texto">{{ m.texto | linebreaks }}</div>
-      <time class="msg-hora" datetime="{{ m.criado_em }}">{{ m.criado_em | hora("H:i") }}</time>
+    <div class="msg-corpo">
+      <div class="msg-balao">
+        {% if not mesma %}<span class="msg-quem">{{ m.autor }}</span>{% endif %}
+        {% if m.tipo == "figurinha" %}
+          <div class="msg-figurinha" aria-label="figurinha">{{ m.texto }}</div>
+        {% elif m.tipo == "imagem" %}
+          <a class="msg-imagem" href="/media/{{ m.arquivo }}" target="_blank" rel="noopener" data-previa data-previa-nome="{{ m.nome_arquivo }}" title="Ver em tela cheia"><img src="/media/{{ m.arquivo }}" alt="{{ m.nome_arquivo }}" loading="lazy" decoding="async"></a>
+          {% if m.texto %}<div class="msg-texto">{{ m.texto | linebreaks }}</div>{% endif %}
+        {% elif m.tipo == "video" %}
+          <video class="msg-video" src="/media/{{ m.arquivo }}" controls preload="metadata" playsinline></video>
+          {% if m.texto %}<div class="msg-texto">{{ m.texto | linebreaks }}</div>{% endif %}
+        {% elif m.tipo == "arquivo" %}
+          <a class="msg-arquivo" href="/media/{{ m.arquivo }}" download="{{ m.nome_arquivo }}">
+            <span class="msg-arquivo-icone" aria-hidden="true">📎</span>
+            <span class="msg-arquivo-texto"><b>{{ m.nome_arquivo }}</b><small>{{ m.tamanho }} · baixar</small></span>
+          </a>
+          {% if m.texto %}<div class="msg-texto">{{ m.texto | linebreaks }}</div>{% endif %}
+        {% elif m.tipo == "cartao" %}
+          {% if m.ref %}
+            <a class="msg-cartao" href="{{ url('cartao_detalhe', m.ref.id) }}">
+              <span class="msg-cartao-rotulo">Demanda · {{ m.ref.quadro }} · {{ m.ref.lista }}</span>
+              <b>{{ m.ref.titulo }}</b>
+              <small>{% if m.ref.concluida %}concluída{% elif m.ref.prazo %}prazo {{ m.ref.prazo | data("d/m") }}{% else %}sem prazo{% endif %}</small>
+            </a>
+          {% else %}<div class="msg-cartao apagado"><b>Demanda apagada</b></div>{% endif %}
+          {% if m.texto %}<div class="msg-texto">{{ m.texto | linebreaks }}</div>{% endif %}
+        {% elif m.tipo == "trabalho" %}
+          {% if m.ref %}
+            <a class="msg-cartao cor-{{ m.ref.etapa_cor }}" href="{{ url('trabalho_detalhe', m.ref.id) }}">
+              <span class="msg-cartao-rotulo">Trabalho · <span class="pill pill-eq">{{ m.ref.etapa }}</span></span>
+              <b>#{{ m.ref.id }} {{ m.ref.titulo }}</b>
+              <small>{% if m.ref.prazo %}prazo {{ m.ref.prazo | data("d/m") }}{% else %}sem prazo{% endif %}{% if m.ref.aprovacao %} · {{ m.ref.aprovacao }}{% endif %}</small>
+            </a>
+          {% else %}<div class="msg-cartao apagado"><b>Trabalho apagado</b></div>{% endif %}
+          {% if m.texto %}<div class="msg-texto">{{ m.texto | linebreaks }}</div>{% endif %}
+        {% else %}
+          <div class="msg-texto">{{ m.texto | linebreaks }}</div>
+        {% endif %}
+        <time class="msg-hora" datetime="{{ m.criado_em }}">{{ m.criado_em | hora("H:i") }}</time>
+      </div>
+      {% if m.reacoes | length %}
+        <div class="msg-reacoes">
+          {% for r in m.reacoes %}
+            <form method="post" action="{{ url('reagir_mensagem', m.id) }}" data-reagir><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="reacao {% if r.minha %}minha{% endif %}" type="submit" name="emoji" value="{{ r.emoji }}" title="{{ r.n }}">{{ r.emoji }} <b>{{ r.n }}</b></button></form>
+          {% endfor %}
+        </div>
+      {% endif %}
+      <div class="msg-acoes" aria-label="Ações da mensagem">
+        <button class="msg-acao" type="button" data-reagir-rapido="{{ m.id }}" title="Reagir" aria-label="Reagir">😊</button>
+        {% if m.pode_apagar %}
+          <form method="post" action="{{ url('apagar_mensagem', m.id) }}" data-apagar-mensagem><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="msg-acao" type="submit" title="Apagar" aria-label="Apagar mensagem">🗑</button></form>
+        {% endif %}
+      </div>
     </div>
   </div>
 {% else %}

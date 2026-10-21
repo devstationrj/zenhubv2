@@ -4,6 +4,7 @@
 // aviso e de quem o escreveu ou de quem administra (404 para os outros).
 
 import * as mural from "../../dominio/mural.js";
+import { contasDaEquipe, notificar, todasAsContas } from "../../dominio/notificacoes.js";
 import { ROTAS, url } from "../rotas.js";
 import { exigirAba, exigirAdministracao, exigirEdicao } from "../seguranca.js";
 import { formatarData } from "../templates.js";
@@ -30,6 +31,9 @@ export function registrarMural(app, ctx) {
     voltarDaExclusao: () => url("mural"),
     async aoCriar({ id, req }) {
       await banco.executar("UPDATE core_aviso SET criado_por_id = ? WHERE id = ?", [req.usuario.id, id]);
+      const a = await banco.um("SELECT titulo, equipe_id FROM core_aviso WHERE id = ?", [id]);
+      const contas = a.equipe_id ? await contasDaEquipe(banco, a.equipe_id) : await todasAsContas(banco);
+      await notificar(banco, hub, contas, { tipo: "mural", texto: `${req.usuario.nome} publicou no mural: ${a.titulo}`, link: url("mural") }, { exceto: req.usuario.id });
     },
   };
 

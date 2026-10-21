@@ -41,6 +41,29 @@
         {# Sem isso, quem só lê acha que o painel quebrou. #}
         <span class="pill" title="Sua conta acompanha, mas não altera">Somente leitura</span>
       {% endif %}
+      {# O balão do chat e o sino (22/10/2026): em toda tela, ao lado da marca. Cada um abre
+         uma gaveta com o bloco vivo (static/js/topo.js pede o bloco ao abrir; o tempo real
+         atualiza o contador pelos assuntos "chat" e "notificacoes:<conta>"). #}
+      {% if ve_aba("chat") %}
+      <div class="topo-gaveta" data-gaveta="chat">
+        <button class="topo-botao" type="button" data-gaveta-abrir aria-haspopup="true" aria-expanded="false" aria-label="Chat" title="Chat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H9l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>
+          <span class="topo-contador" data-contador hidden>0</span>
+        </button>
+        <div class="topo-painel" hidden>
+          <div class="topo-painel-corpo" data-vivo data-vivo-url="{{ url('balao_do_chat') }}?parcial=balao" data-vivo-assunto="chat" data-gaveta-bloco><div class="empty">Carregando…</div></div>
+        </div>
+      </div>
+      {% endif %}
+      <div class="topo-gaveta" data-gaveta="sino">
+        <button class="topo-botao" type="button" data-gaveta-abrir aria-haspopup="true" aria-expanded="false" aria-label="Notificações" title="Notificações">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/></svg>
+          <span class="topo-contador" data-contador {% if not sino_nao_lidas %}hidden{% endif %}>{{ sino_nao_lidas }}</span>
+        </button>
+        <div class="topo-painel" hidden>
+          <div class="topo-painel-corpo" data-vivo data-vivo-url="{{ url('notificacoes') }}?parcial=sino" data-vivo-assunto="notificacoes:{{ usuario.id }}" data-gaveta-bloco><div class="empty">Carregando…</div></div>
+        </div>
+      </div>
       {# Todo mundo tem os próprios quadros (até quem só lê o resto do painel): o
          atalho fica nas telas de operação, onde faz sentido, não em todas. #}
       {% if aba == "visao" or aba == "demandas" or aba == "agenda" %}
@@ -87,10 +110,11 @@
 <script src="{{ estatico('js/graficos.js') }}" defer></script>
 <script src="{{ estatico('js/metricas.js') }}" defer></script>
 {% endif %}
-{% if aba == "demandas" or aba == "agenda" or aba == "esteira" %}
+{% if aba == "demandas" or aba == "agenda" or aba == "esteira" or aba == "chat" %}
 <script src="{{ estatico('js/previa.js') }}" defer></script>
 <script src="{{ estatico('js/quadro.js') }}" defer></script>
 {% endif %}
 {% if aba == "chat" %}<script src="{{ estatico('js/chat.js') }}" defer></script>{% endif %}
+{% if usuario %}<script src="{{ estatico('js/topo.js') }}" defer></script>{% endif %}
 </body>
 </html>

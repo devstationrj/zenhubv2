@@ -13,6 +13,7 @@ import { randomUUID } from "node:crypto";
 
 import { autorAtual } from "./autor.js";
 import { equipesDaPessoa, iniciaisDe } from "./equipes.js";
+import { contasDaEquipe, notificar } from "./notificacoes.js";
 import { podeAdministrar } from "./permissoes.js";
 import { nomeDaConta } from "./quadros.js";
 import { agoraParaBanco } from "./tempo.js";
@@ -71,6 +72,12 @@ async function garantirConversasDasEquipes(banco, usuario) {
  * as das equipes dela e as diretas. Na ordem: geral, equipes, diretas pela
  * mensagem mais recente.
  */
+/** O que a lista mostra da ultima mensagem: o texto, ou o que e o anexo. */
+function previaDe(m) {
+  const rotulo = { imagem: "📷 foto", video: "🎬 vídeo", arquivo: `📎 ${m.nome_arquivo || "arquivo"}`, cartao: "📌 demanda", trabalho: "📌 trabalho" }[m.tipo];
+  return m.texto || rotulo || "";
+}
+
 export async function conversasDaConta(banco, usuario) {
   await garantirConversasDasEquipes(banco, usuario);
   const minhas = await equipesDe(banco, usuario);
@@ -90,7 +97,7 @@ export async function conversasDaConta(banco, usuario) {
   const marcas = ids.length ? ids.map(() => "?").join(",") : "0";
   const ultimasIds = (await banco.consultar(`SELECT conversa_id, MAX(id) AS id FROM core_mensagem WHERE conversa_id IN (${marcas}) GROUP BY conversa_id`, ids)).map((l) => l.id);
   const ultimas = ultimasIds.length
-    ? await banco.consultar(`SELECT id, conversa_id, texto, criado_em, usuario_id FROM core_mensagem WHERE id IN (${ultimasIds.map(() => "?").join(",")})`, ultimasIds)
+    ? await banco.consultar(`SELECT id, conversa_id, texto, criado_em, usuario_id, tipo, nome_arquivo FROM core_mensagem WHERE id IN (${ultimasIds.map(() => "?").join(",")})`, ultimasIds)
     : [];
   const naoLidas = await banco.consultar(
     `SELECT x.conversa_id, COUNT(*) AS n FROM core_mensagem x
@@ -103,7 +110,7 @@ export async function conversasDaConta(banco, usuario) {
     const ult = ultimas.find((u) => u.conversa_id === c.id);
     return {
       ...c,
-      ultima_texto: ult?.texto ?? null, ultima_em: ult?.criado_em ?? null, ultima_de: ult?.usuario_id ?? null,
+      ultima_texto: ult ? previaDe(ult) : null, ultima_em: ult?.criado_em ?? null, ultima_de: ult?.usuario_id ?? null,
       nao_lidas: Number(naoLidas.find((n) => n.conversa_id === c.id)?.n ?? 0),
     };
   });
@@ -144,7 +151,30 @@ export async function contasParaConversar(banco, usuario) {
   return linhas.map((l) => ({ id: l.id, nome: nomeDaConta(l), iniciais: iniciaisDe(nomeDaConta(l)), foto: l.foto ?? "" }));
 }
 
-/** As mensagens de uma conversa (as ultimas `limite`), com quem mandou. */
+// ------------------------------------------------------------- mensagens
+//
+// Tipos de mensagem (core_mensagem.tipo):
+//   texto      o comum;
+//   figurinha  um emoji grande, sozinho;
+//   imagem | video | arquivo   um anexo em media/chat/ (arquivo, nome_arquivo, tamanho);
+//   cartao | trabalho          uma demanda dos quadros ou um trabalho da esteira (ref_id).
+
+export const TIPOS_DE_MENSAGEM = ["texto", "figurinha", "imagem", "video", "arquivo", "cartao", "trabalho"];
+
+/** Um emoji so (uma figurinha e uma reacao sao isso). */
+export function ehEmoji(texto) {
+  const t = String(texto ?? "").trim();
+  return t.length > 0 && t.length <= 16 && /^(\p{Extended_Pictographic}|\p{Emoji_Presentation})(️|‍\p{Extended_Pictographic}|\p{Emoji_Modifier})*$/u.test(t);
+}
+
+export function tamanhoLegivel(bytes) {
+  const n = Number(bytes) || 0;
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
+  return `${(n / 1024 / 1024).toFixed(1).replace(".", ",")} MB`;
+}
+
+/** As mensagens de uma conversa (as ultimas `limite`), com quem mandou, os anexos, as referencias e as reacoes. */
 export async function mensagens(banco, conversaId, usuario, { limite = 200 } = {}) {
   const linhas = await banco.consultar(
     `SELECT * FROM (
@@ -154,10 +184,96 @@ export async function mensagens(banco, conversaId, usuario, { limite = 200 } = {
         WHERE m.conversa_id = ? ORDER BY m.id DESC LIMIT ${Number(limite)}) ultimas ORDER BY id`,
     [conversaId],
   );
+  if (!linhas.length) return [];
+  const ids = linhas.map((m) => m.id);
+  const marcas = ids.map(() => "?").join(",");
+
+  // As reacoes, agrupadas por mensagem e emoji, e se a conta reagiu.
+  const reacoes = await banco.consultar(
+    `SELECT mensagem_id, emoji, COUNT(*) AS n, SUM(CASE WHEN usuario_id = ? THEN 1 ELSE 0 END) AS minha
+       FROM core_reacao WHERE mensagem_id IN (${marcas}) GROUP BY mensagem_id, emoji ORDER BY MIN(id)`,
+    [usuario.id, ...ids],
+  );
+
+  // As demandas e os trabalhos compartilhados (so o titulo e o essencial, sem abrir o acesso).
+  const refs = (tipo) => linhas.filter((m) => m.tipo === tipo && m.ref_id).map((m) => m.ref_id);
+  const cartaoIds = [...new Set(refs("cartao"))];
+  const trabalhoIds = [...new Set(refs("trabalho"))];
+  const cartoes = cartaoIds.length
+    ? await banco.consultar(
+      `SELECT c.id, c.titulo, c.prazo, c.concluida, c.tipo, l.nome AS lista, q.nome AS quadro
+         FROM core_cartao c JOIN core_lista l ON l.id = c.lista_id JOIN core_quadro q ON q.id = l.quadro_id
+        WHERE c.id IN (${cartaoIds.map(() => "?").join(",")})`,
+      cartaoIds,
+    )
+    : [];
+  const trabalhos = trabalhoIds.length
+    ? await banco.consultar(
+      `SELECT t.id, t.titulo, t.prazo, t.tipo, t.aprovacao, e.nome AS etapa, e.cor AS etapa_cor
+         FROM core_trabalho t JOIN core_etapa e ON e.id = t.etapa_id
+        WHERE t.id IN (${trabalhoIds.map(() => "?").join(",")})`,
+      trabalhoIds,
+    )
+    : [];
+
   return linhas.map((m) => {
     const nome = nomeDaConta(m) || "alguém";
-    return { id: m.id, texto: m.texto, criado_em: m.criado_em, autor: nome, iniciais: iniciaisDe(nome), foto: m.foto ?? "", minha: m.usuario_id === usuario.id };
+    const tipo = TIPOS_DE_MENSAGEM.includes(m.tipo) ? m.tipo : "texto";
+    let ref = null;
+    if (tipo === "cartao") ref = cartoes.find((c) => c.id === m.ref_id) ?? null;
+    if (tipo === "trabalho") ref = trabalhos.find((t) => t.id === m.ref_id) ?? null;
+    return {
+      id: m.id,
+      tipo,
+      texto: m.texto,
+      arquivo: m.arquivo ?? "",
+      nome_arquivo: m.nome_arquivo ?? "",
+      tamanho: tamanhoLegivel(m.tamanho),
+      ref,
+      criado_em: m.criado_em,
+      autor: nome,
+      iniciais: iniciaisDe(nome),
+      foto: m.foto ?? "",
+      minha: m.usuario_id === usuario.id,
+      pode_apagar: m.usuario_id === usuario.id || podeAdministrar(usuario),
+      reacoes: reacoes.filter((r) => r.mensagem_id === m.id).map((r) => ({ emoji: r.emoji, n: Number(r.n), minha: Number(r.minha) > 0 })),
+    };
   });
+}
+
+/**
+ * O que esta conta pode compartilhar numa conversa: as demandas abertas dos quadros
+ * dela e os trabalhos abertos da esteira (os mais recentes primeiro).
+ */
+export async function compartilhaveis(banco, usuario, { busca = "", limite = 30 } = {}) {
+  const termo = `%${String(busca).trim().toLowerCase().replace(/[%_]/g, "")}%`;
+  const cartoes = await banco.consultar(
+    `SELECT c.id, c.titulo, c.prazo, q.nome AS quadro, l.nome AS lista
+       FROM core_cartao c JOIN core_lista l ON l.id = c.lista_id JOIN core_quadro q ON q.id = l.quadro_id
+       LEFT JOIN core_quadromembro m ON m.quadro_id = q.id AND m.usuario_id = ?
+      WHERE (q.dono_id = ? OR m.id IS NOT NULL) AND c.tipo = 'demanda' AND c.concluida = 0 AND LOWER(c.titulo) LIKE ?
+      ORDER BY c.atualizado_em DESC LIMIT ${Number(limite)}`,
+    [usuario.id, usuario.id, termo],
+  );
+  const trabalhos = await banco.consultar(
+    `SELECT t.id, t.titulo, t.prazo, e.nome AS etapa, e.cor AS etapa_cor
+       FROM core_trabalho t JOIN core_etapa e ON e.id = t.etapa_id
+      WHERE e.entregue = 0 AND LOWER(t.titulo) LIKE ?
+      ORDER BY t.atualizado_em DESC LIMIT ${Number(limite)}`,
+    [termo],
+  );
+  return { cartoes, trabalhos };
+}
+
+/** Pode esta conta compartilhar este cartao (e de um quadro dela)? */
+export async function podeCompartilharCartao(banco, usuario, cartaoId) {
+  const l = await banco.um(
+    `SELECT c.id FROM core_cartao c JOIN core_lista l ON l.id = c.lista_id JOIN core_quadro q ON q.id = l.quadro_id
+       LEFT JOIN core_quadromembro m ON m.quadro_id = q.id AND m.usuario_id = ?
+      WHERE c.id = ? AND (q.dono_id = ? OR m.id IS NOT NULL)`,
+    [usuario.id, cartaoId, usuario.id],
+  );
+  return Boolean(l);
 }
 
 // --------------------------------------------------------------- gravacao
@@ -191,19 +307,77 @@ export function criarGravacoesDoChat({ banco, hub }) {
       if (!r.alterados) await banco.inserir("core_conversamembro", { conversa_id: conversaId, usuario_id: usuario.id, lido_em: agora }, { retorno: null });
     },
 
-    /** Manda uma mensagem. Devolve o id, ou null se o texto nao serve. */
-    async enviar(usuario, conversa, textoBruto) {
+    /**
+     * Manda uma mensagem. `extra` = { tipo, arquivo, nome_arquivo, tamanho, ref_id }
+     * (sem extra, e texto). Devolve o id, ou null se nao serve. Quem esta na
+     * conversa (a dois ou da equipe) recebe uma notificacao; a geral so acende o balao.
+     */
+    async enviar(usuario, conversa, textoBruto, extra = {}) {
+      const tipo = TIPOS_DE_MENSAGEM.includes(extra.tipo) ? extra.tipo : "texto";
       const texto = String(textoBruto ?? "").replace(/\r\n?/g, "\n").trim();
-      if (!texto || [...texto].length > MAX_TEXTO) return null;
+      if ([...texto].length > MAX_TEXTO) return null;
+      if (tipo === "texto" && !texto) return null;
+      if (tipo === "figurinha" && !ehEmoji(texto)) return null;
+      if (["imagem", "video", "arquivo"].includes(tipo) && !extra.arquivo) return null;
+      if (["cartao", "trabalho"].includes(tipo) && !extra.ref_id) return null;
+
       const agora = agoraParaBanco();
-      const id = await banco.inserir("core_mensagem", { conversa_id: conversa.id, usuario_id: usuario.id, texto, criado_em: agora });
+      const id = await banco.inserir("core_mensagem", {
+        conversa_id: conversa.id, usuario_id: usuario.id, texto, criado_em: agora, tipo,
+        arquivo: extra.arquivo ?? "", nome_arquivo: String(extra.nome_arquivo ?? "").slice(0, 160), tamanho: Number(extra.tamanho ?? 0), ref_id: extra.ref_id ?? null,
+      });
       await banco.executar("UPDATE core_conversa SET atualizado_em = ? WHERE id = ?", [agora, conversa.id]);
       await this.marcarLida(usuario, conversa.id);
+
       const autor = autorAtual() ?? usuario;
-      const curto = texto.length > 70 ? `${texto.slice(0, 69)}…` : texto;
-      hub.publicar(assuntoDa(conversa.id), { novidade: { id: randomUUID(), por: usuario.id, texto: `${autor.nome || autor.username}: ${curto}` } });
+      const nome = autor.nome || autor.username;
+      const resumo = {
+        texto: texto.length > 70 ? `${texto.slice(0, 69)}…` : texto,
+        figurinha: texto, imagem: "📷 foto", video: "🎬 vídeo", arquivo: `📎 ${extra.nome_arquivo || "arquivo"}`,
+        cartao: "📌 compartilhou uma demanda", trabalho: "📌 compartilhou um trabalho",
+      }[tipo];
+      hub.publicar(assuntoDa(conversa.id), { novidade: { id: randomUUID(), por: usuario.id, texto: `${nome}: ${resumo}` } });
       hub.publicar(ASSUNTO_LISTA);
+
+      // O sino: na conversa a dois, a outra pessoa; na da equipe, os membros. A geral nao avisa.
+      if (notificar && conversa.tipo !== "geral") {
+        const contas = conversa.tipo === "direta"
+          ? (await banco.consultar("SELECT usuario_id FROM core_conversamembro WHERE conversa_id = ?", [conversa.id])).map((l) => l.usuario_id)
+          : await contasDaEquipe(banco, conversa.equipe_id);
+        const onde = conversa.tipo === "equipe" ? ` em ${conversa.nome || conversa.equipe || "equipe"}` : "";
+        await notificar(banco, hub, contas, { tipo: "mensagem", texto: `${nome}${onde}: ${resumo}`, link: `/chat/${conversa.id}/` }, { exceto: usuario.id });
+      }
       return id;
+    },
+
+    /** Reage (ou tira a reacao) com um emoji. Devolve false se o emoji nao serve ou a mensagem nao existe. */
+    async reagir(usuario, mensagemId, emoji) {
+      const e = String(emoji ?? "").trim();
+      if (!ehEmoji(e)) return false;
+      const m = await banco.um("SELECT conversa_id FROM core_mensagem WHERE id = ?", [mensagemId]);
+      if (!m) return false;
+      const ja = await banco.um("SELECT id FROM core_reacao WHERE mensagem_id = ? AND usuario_id = ? AND emoji = ?", [mensagemId, usuario.id, e]);
+      if (ja) await banco.executar("DELETE FROM core_reacao WHERE id = ?", [ja.id]);
+      else await banco.inserir("core_reacao", { mensagem_id: mensagemId, usuario_id: usuario.id, emoji: e }, { retorno: null });
+      hub.publicar(assuntoDa(m.conversa_id));
+      return true;
+    },
+
+    /** Apaga a mensagem (o autor, ou quem administra). Devolve o arquivo a apagar do disco ("" se nao havia), ou null. */
+    async apagar(usuario, mensagemId) {
+      const m = await banco.um("SELECT conversa_id, usuario_id, arquivo FROM core_mensagem WHERE id = ?", [mensagemId]);
+      if (!m) return null;
+      if (m.usuario_id !== usuario.id && !podeAdministrar(usuario)) return null;
+      await banco.executar("DELETE FROM core_reacao WHERE mensagem_id = ?", [mensagemId]);
+      await banco.executar("DELETE FROM core_mensagem WHERE id = ?", [mensagemId]);
+      hub.publicar(assuntoDa(m.conversa_id));
+      hub.publicar(ASSUNTO_LISTA);
+      return m.arquivo ?? "";
+    },
+
+    /** Os arquivos de todas as mensagens de uma conversa (para apagar do disco se ela sumir). */
+    async arquivosDe(conversaId) {
+      return (await banco.consultar("SELECT arquivo FROM core_mensagem WHERE conversa_id = ? AND arquivo <> ''", [conversaId])).map((l) => l.arquivo);
     },
   };
 }

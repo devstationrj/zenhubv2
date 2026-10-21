@@ -443,6 +443,39 @@ export function ddlMuralEChat(dialeto) {
 }
 
 /**
+ * Chat rico e notificacoes (migracao 0014). A mensagem ganha tipo (texto, figurinha,
+ * imagem, video, arquivo, cartao, trabalho), o anexo (arquivo em media/chat/) e a
+ * referencia (o cartao ou o trabalho compartilhado); as reacoes com emoji ficam em
+ * core_reacao. core_notificacao e o sino de cada conta: um texto, um link e se ja leu.
+ */
+export function ddlChatRicoENotificacoes(dialeto) {
+  const t = tipos(dialeto);
+  const nn = "NOT NULL";
+  return [
+    `ALTER TABLE core_mensagem ADD COLUMN tipo ${t.texto(20)} ${nn} DEFAULT 'texto'`,
+    `ALTER TABLE core_mensagem ADD COLUMN arquivo ${t.texto(200)} ${nn} DEFAULT ''`,
+    `ALTER TABLE core_mensagem ADD COLUMN nome_arquivo ${t.texto(160)} ${nn} DEFAULT ''`,
+    `ALTER TABLE core_mensagem ADD COLUMN tamanho ${t.inteiro} ${nn} DEFAULT 0`,
+    `ALTER TABLE core_mensagem ADD COLUMN ref_id ${t.inteiro} NULL`,
+    `CREATE TABLE IF NOT EXISTS core_reacao (
+       id ${t.pk},
+       mensagem_id ${t.inteiro} ${nn} REFERENCES core_mensagem (id) ON DELETE CASCADE,
+       usuario_id ${t.inteiro} ${nn} REFERENCES auth_user (id) ON DELETE CASCADE,
+       emoji ${t.texto(16)} ${nn})`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_reacao_unica ON core_reacao (mensagem_id, usuario_id, emoji)`,
+    `CREATE TABLE IF NOT EXISTS core_notificacao (
+       id ${t.pk},
+       usuario_id ${t.inteiro} ${nn} REFERENCES auth_user (id) ON DELETE CASCADE,
+       tipo ${t.texto(30)} ${nn},
+       texto ${t.texto(240)} ${nn},
+       link ${t.texto(240)} ${nn} DEFAULT '',
+       lida ${t.booleano} ${nn} DEFAULT 0,
+       criado_em ${t.dataHora} ${nn})`,
+    `CREATE INDEX IF NOT EXISTS idx_notificacao_conta ON core_notificacao (usuario_id, lida, id)`,
+  ];
+}
+
+/**
  * Capas e visual dos projetos e arquivos (migracao 0010): o cartao do projeto tem
  * uma imagem de capa e e personalizado (cor, borda, fonte do titulo); o arquivo
  * tambem ganha capa. Imagem fica em media/projetos/ e media/arquivos/.

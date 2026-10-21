@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{# A página do sino: todas as notificações da conta. #}
+{% block conteudo %}
+<div class="sectionhead">
+  <p>Clique numa notificação para ir até ela. As novas ficam em destaque.</p>
+  <div class="spacer"></div>
+  {% if nao_lidas %}
+    <form method="post" action="{{ url('ler_notificacoes') }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ url('notificacoes') }}"><button class="btn tiny" type="submit">Marcar todas como lidas</button></form>
+  {% endif %}
+</div>
+<div class="notif-pagina" data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="notificacoes:{{ usuario.id }}">
+  {% include "parciais/_notificacoes.html" %}
+</div>
+{% endblock %}

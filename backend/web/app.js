@@ -23,6 +23,8 @@ import { registrarDemandas } from "./visoes/demandas.js";
 import { registrarEsteira } from "./visoes/esteira.js";
 import { registrarMural } from "./visoes/mural.js";
 import { registrarChat } from "./visoes/chat.js";
+import { registrarNotificacoes } from "./visoes/notificacoes.js";
+import * as notificacoes from "../dominio/notificacoes.js";
 import { registrarEventos } from "./visoes/eventos.js";
 import { registrarInicio } from "./visoes/inicio.js";
 import { registrarPaginas } from "./visoes/paginas.js";
@@ -104,6 +106,12 @@ export function criarApp(deps) {
     } catch (erro) {
       return next(erro);
     }
+    // O sino do topo: quantas notificacoes nao lidas (o balao do chat vem pelo bloco vivo).
+    try {
+      res.locals.sino_nao_lidas = req.usuario && !req.query.parcial ? await notificacoes.naoLidas(banco, req.usuario.id) : 0;
+    } catch (erro) {
+      return next(erro);
+    }
     res.locals.csrf = req.sessao?.csrf ?? "";
     res.locals.caminho = req.path;
     res.locals.debug = config.debug;
@@ -124,7 +132,7 @@ export function criarApp(deps) {
     next();
   });
 
-  app.use(lerCorpo());
+  app.use(lerCorpo({ pastaMidia: config.pastaMidia }));
   // Para onde voltar depois de salvar: so endereco deste site (nunca o ?next= cru).
   app.use((req, res, next) => {
     res.locals.proximo = caminhoSeguro(req.body?.next || req.query?.next, "");
@@ -149,6 +157,7 @@ export function criarApp(deps) {
   registrarEsteira(app, ctx);
   registrarMural(app, ctx);
   registrarChat(app, ctx);
+  registrarNotificacoes(app, ctx);
   registrarPaginas(app, ctx);
   registrarAdministracao(app, ctx);
 

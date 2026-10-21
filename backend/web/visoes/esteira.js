@@ -7,6 +7,7 @@
 // nao pode. Etapas sao de quem administra.
 
 import * as esteira from "../../dominio/esteira.js";
+import { contaDaPessoa, contasDaEquipe, notificar } from "../../dominio/notificacoes.js";
 import { TIPOS_TRABALHO, rotuloDe } from "../../dominio/modelos.js";
 import * as repositorio from "../../dominio/repositorio.js";
 import { ROTAS, url } from "../rotas.js";
@@ -23,6 +24,19 @@ export function registrarEsteira(app, ctx) {
   const gravar = esteira.criarGravacoesDaEsteira({ banco, hub: ctx.hub });
   const hoje = () => hojeDaEmpresa(config);
   const alcance = (req) => esteira.alcanceNaEsteira(banco, req.usuario);
+
+  // O sino. Quem fez nunca e avisado do que acabou de fazer (`exceto`).
+  const aspas = (t) => `“${String(t).length > 60 ? `${String(t).slice(0, 59)}…` : t}”`;
+  async function avisarResponsavel(req, id, titulo, responsavelId, anterior = null) {
+    if (!responsavelId || responsavelId === anterior) return;
+    const conta = await contaDaPessoa(banco, responsavelId);
+    if (conta) await notificar(banco, ctx.hub, [conta], { tipo: "trabalho", texto: `${req.usuario.nome} pôs ${aspas(titulo)} no seu nome`, link: url("trabalho_detalhe", id) }, { exceto: req.usuario.id });
+  }
+  async function avisarEquipeDaEtapa(req, id, titulo, etapaId) {
+    const etapa = await banco.um("SELECT nome, equipe_id FROM core_etapa WHERE id = ?", [etapaId]);
+    if (!etapa?.equipe_id) return;
+    await notificar(banco, ctx.hub, await contasDaEquipe(banco, etapa.equipe_id), { tipo: "trabalho", texto: `${aspas(titulo)} chegou em ${etapa.nome}: é a vez da sua equipe`, link: url("trabalho_detalhe", id) }, { exceto: req.usuario.id });
+  }
 
   /** Pode mexer neste trabalho? Senao ja respondeu 403. */
   function confere(req, res, a, trabalho) {
@@ -58,8 +72,17 @@ export function registrarEsteira(app, ctx) {
     urlExcluir: (id) => url("excluir_trabalho", id),
     voltarDaExclusao: (id) => url("trabalho_detalhe", id),
     destinoDepoisDeEditar: (id) => url("trabalho_detalhe", id),
+    retrato: (id) => repositorio.obter(banco, "trabalho", id),
     async aoCriar({ id, req }) {
       await gravar.acomodar(id, req.usuario.id);
+      const t = await repositorio.obter(banco, "trabalho", id);
+      await avisarResponsavel(req, id, t.titulo, t.responsavel_id);
+      await avisarEquipeDaEtapa(req, id, t.titulo, t.etapa_id);
+    },
+    async aoEditar({ id, antes, req }) {
+      const t = await repositorio.obter(banco, "trabalho", id);
+      await avisarResponsavel(req, id, t.titulo, t.responsavel_id, antes?.responsavel_id ?? null);
+      if (antes && antes.etapa_id !== t.etapa_id) await avisarEquipeDaEtapa(req, id, t.titulo, t.etapa_id);
     },
   };
 
@@ -117,6 +140,7 @@ export function registrarEsteira(app, ctx) {
     if (!para || !(await repositorio.existe(banco, "etapa", para))) return naoEncontrado(res);
     const de = idDe(req.body.de) ?? t.etapa_id;
     const moveu = await gravar.moverTrabalho(id, de, para, idDe(req.body.antes));
+    if (moveu && para !== de) await avisarEquipeDaEtapa(req, id, t.titulo, para);
     return respostaDeMover(req, res, moveu, destinoSeguro(req, url("esteira")));
   });
 
@@ -126,7 +150,13 @@ export function registrarEsteira(app, ctx) {
     const t = id ? await repositorio.obter(banco, "trabalho", id) : null;
     if (!t) return naoEncontrado(res);
     if (!confere(req, res, await alcance(req), t)) return;
-    const ok = await gravar.definirAprovacao(id, String(req.body.valor ?? ""));
+    const valor = String(req.body.valor ?? "");
+    const ok = await gravar.definirAprovacao(id, valor);
+    if (ok && valor && t.responsavel_id) {
+      const conta = await contaDaPessoa(banco, t.responsavel_id);
+      const frase = { aprovado: "aprovou", reprovado: "reprovou", pendente: "deixou pendente" }[valor];
+      if (conta) await notificar(banco, ctx.hub, [conta], { tipo: "aprovacao", texto: `${req.usuario.nome} ${frase} ${aspas(t.titulo)}`, link: url("trabalho_detalhe", id) }, { exceto: req.usuario.id });
+    }
     if (ehChamadaDeFundo(req)) return res.status(ok ? 204 : 409).end();
     return res.redirect(destinoSeguro(req, url("trabalho_detalhe", id)));
   });

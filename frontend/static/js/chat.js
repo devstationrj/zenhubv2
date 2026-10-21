@@ -1,8 +1,12 @@
-// O Chat (22/10/2026). Quatro coisas:
+// O Chat (22/10/2026). O que mora aqui:
 //   - Enter envia (Shift+Enter quebra a linha), sem recarregar; a mensagem aparece
-//     na hora, apagada, e firma quando o servidor confirma (o tempo real traz o
-//     bloco de verdade; tempo-real.js dispara vivo:depois ao trocar);
+//     na hora, apagada, e firma quando o bloco de verdade chega pelo tempo real;
 //   - a conversa fica rolada até a última mensagem;
+//   - o seletor de emojis (entra no texto) e o de figurinhas (manda um emoji grande);
+//   - anexar foto, vídeo ou arquivo: pelo clipe, arrastando para a conversa ou
+//     colando (Ctrl+V); vai em fluxo para o servidor, com barra de progresso;
+//   - compartilhar uma demanda dos seus quadros ou um trabalho da esteira;
+//   - reagir com um toque (a barra rápida ao passar o mouse / tocar) e apagar;
 //   - no celular, "Conversas" mostra a lista por cima da conversa;
 //   - a busca de "Conversar com alguém" filtra os nomes.
 // Sem este arquivo, o formulário envia do jeito comum e a página volta aqui.
@@ -15,12 +19,41 @@
   var caixa = raiz.querySelector("[data-chat-mensagens]");
   var form = raiz.querySelector("[data-chat-form]");
 
+  var EMOJIS = ("😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 🙃 😉 😍 🥰 😘 😋 😜 🤪 🤔 🤨 😐 😏 😒 🙄 😬 🤯 😳 🥺 😢 😭 😤 😡 🥳 🤩 😎 🤓 🫡 🤝 👍 👎 👏 🙌 🙏 💪 👀 🧠 ❤️ 🧡 💛 💚 💙 💜 🖤 💔 🔥 ✨ ⭐ 🎉 🎊 🎯 ✅ ❌ ⚠️ 📌 📎 📷 🎬 🎙️ 📝 📅 🕒 🚀 💡 💬 📣 🏆 🥇 ☕ 🍕 🍺 🌴 🌞 🌧️ 🫶 🤞 ✌️ 👋 🤙 💯 🆗 🔔 🔕 🎨 🖥️ 📱").split(" ");
+  var FIGURINHAS = "🎉 🥳 🔥 🚀 ✅ 👏 🙌 💪 🙏 🤝 😂 😍 😎 🤯 🥺 😴 ☕ 🍕 🎯 💡 📣 🏆 💯 👀".split(" ");
+  var RAPIDAS = "👍 ❤️ 😂 🎉 👀 ✅".split(" ");
+
+  function csrf() {
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? meta.getAttribute("content") : ((form && form.querySelector('[name="_csrf"]')) || {}).value || "";
+  }
+  function post(url, corpo) {
+    return fetch(url, {
+      method: "POST", credentials: "same-origin",
+      headers: { "X-Requested-With": "fetch", "X-CSRF-Token": csrf(), "Content-Type": "application/x-www-form-urlencoded" },
+      body: corpo.toString(),
+    });
+  }
+  function conferir() {
+    if (caixa) caixa.dispatchEvent(new CustomEvent("vivo:conferir", { bubbles: true }));
+  }
+  function avisar(texto) {
+    var el = document.createElement("div");
+    el.className = "chat-aviso";
+    el.textContent = texto;
+    raiz.appendChild(el);
+    window.setTimeout(function () { el.remove(); }, 4000);
+  }
+
   /* ---------------------------------------------------------- rolagem */
   function rolarAoFim() {
     if (caixa) caixa.scrollTop = caixa.scrollHeight;
   }
   rolarAoFim();
-  if (caixa) caixa.addEventListener("vivo:depois", rolarAoFim);
+  if (caixa) caixa.addEventListener("vivo:depois", function () {
+    // So acompanha o fim se a pessoa ja estava perto dele (senao, lendo o passado, nao puxa).
+    rolarAoFim();
+  });
 
   /* ------------------------------------------------- lista no celular */
   raiz.addEventListener("click", function (evento) {
@@ -32,8 +65,6 @@
   });
 
   /* --------------------------------------------- busca de contatos */
-  // A lista é trocada pelo tempo real: a busca vale por delegação, e o texto
-  // digitado é reaplicado quando o bloco volta.
   var buscaAtual = "";
   function filtrar() {
     var termo = buscaAtual.trim().toLowerCase();
@@ -60,7 +91,6 @@
       if (campo && buscaAtual) { campo.value = buscaAtual; if (detalhes) detalhes.open = true; }
       filtrar();
     });
-    // Abriu "Conversar com alguém": o cursor já vai para a busca.
     lista.addEventListener("toggle", function (evento) {
       var d = evento.target;
       if (d instanceof HTMLDetailsElement && d.open) {
@@ -70,35 +100,298 @@
     }, true);
   }
 
+  /* ------------------------------------------- reagir e apagar (delegacao) */
+  var barraRapida = null;
+  function fecharBarraRapida() {
+    if (barraRapida) { barraRapida.remove(); barraRapida = null; }
+  }
+  function abrirBarraRapida(botao, mensagemId) {
+    fecharBarraRapida();
+    var barra = document.createElement("div");
+    barra.className = "reacoes-rapidas";
+    RAPIDAS.forEach(function (e) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = e;
+      b.setAttribute("aria-label", "Reagir com " + e);
+      b.addEventListener("click", function () {
+        fecharBarraRapida();
+        reagir(mensagemId, e);
+      });
+      barra.appendChild(b);
+    });
+    botao.parentNode.appendChild(barra);
+    barraRapida = barra;
+  }
+  function reagir(mensagemId, emoji) {
+    var corpo = new URLSearchParams();
+    corpo.set("emoji", emoji);
+    post("/chat/mensagens/" + mensagemId + "/reagir/", corpo).then(function (r) {
+      if (r.status === 401) { window.location.reload(); return; }
+      conferir();
+    });
+  }
+  if (caixa) {
+    caixa.addEventListener("click", function (evento) {
+      var alvo = evento.target instanceof Element ? evento.target : null;
+      if (!alvo) return;
+      var rapido = alvo.closest("[data-reagir-rapido]");
+      if (rapido) {
+        evento.preventDefault();
+        if (barraRapida && rapido.parentNode.contains(barraRapida)) fecharBarraRapida();
+        else abrirBarraRapida(rapido, rapido.getAttribute("data-reagir-rapido"));
+        return;
+      }
+      if (!alvo.closest(".reacoes-rapidas")) fecharBarraRapida();
+    });
+    caixa.addEventListener("submit", function (evento) {
+      var f = evento.target;
+      if (!(f instanceof HTMLFormElement)) return;
+      if (f.hasAttribute("data-reagir")) {
+        evento.preventDefault();
+        var botao = evento.submitter || f.querySelector("button");
+        reagir(f.getAttribute("action").split("/")[3], botao.value);
+      } else if (f.hasAttribute("data-apagar-mensagem")) {
+        evento.preventDefault();
+        if (!window.confirm("Apagar esta mensagem para todo mundo?")) return;
+        post(f.getAttribute("action"), new URLSearchParams()).then(function (r) {
+          if (r.status === 403) avisar("Só quem escreveu a mensagem a apaga.");
+          conferir();
+        });
+      }
+    });
+  }
+
   /* ------------------------------------------------------- escrever */
   if (!form) return;
   var campo = form.querySelector("textarea");
-  var botao = form.querySelector("button[type=submit]");
+  var botao = form.querySelector(".chat-enviar");
+  var seletores = {};
+  Array.prototype.forEach.call(form.querySelectorAll("[data-seletor]"), function (s) { seletores[s.getAttribute("data-seletor")] = s; });
 
-  function csrf() {
-    var meta = document.querySelector('meta[name="csrf-token"]');
-    return meta ? meta.getAttribute("content") : (form.querySelector('[name="_csrf"]') || {}).value || "";
-  }
-
-  // O campo cresce com o texto, até umas seis linhas.
   function ajustar() {
     campo.style.height = "auto";
     campo.style.height = Math.min(campo.scrollHeight, 160) + "px";
   }
   campo.addEventListener("input", ajustar);
 
-  // A mensagem aparece na hora, apagada; quando o bloco de verdade chegar, ela some.
-  function mostrarProvisoria(texto) {
+  function fecharSeletores() {
+    Object.keys(seletores).forEach(function (k) { seletores[k].hidden = true; });
+    Array.prototype.forEach.call(form.querySelectorAll("[data-abrir]"), function (b) { b.setAttribute("aria-expanded", "false"); });
+  }
+  function abrirSeletor(nome, botaoDe) {
+    var ja = !seletores[nome].hidden;
+    fecharSeletores();
+    if (ja) return;
+    seletores[nome].hidden = false;
+    botaoDe.setAttribute("aria-expanded", "true");
+    if (nome === "compartilhar") {
+      var busca = seletores[nome].querySelector("[data-busca-compartilhar]");
+      carregarCompartilhaveis(busca ? busca.value : "");
+      if (busca) busca.focus();
+    }
+  }
+  form.addEventListener("click", function (evento) {
+    var alvo = evento.target instanceof Element ? evento.target : null;
+    var b = alvo && alvo.closest("[data-abrir]");
+    if (b) { evento.preventDefault(); abrirSeletor(b.getAttribute("data-abrir"), b); }
+  });
+  document.addEventListener("click", function (evento) {
+    var alvo = evento.target instanceof Element ? evento.target : null;
+    if (alvo && !form.contains(alvo)) fecharSeletores();
+  });
+  document.addEventListener("keydown", function (evento) {
+    if (evento.key === "Escape") { fecharSeletores(); fecharBarraRapida(); }
+  });
+
+  // Emojis: entram no texto, onde o cursor estiver.
+  function montarGrade(onde, itens, aoEscolher) {
+    var grade = document.createElement("div");
+    grade.className = "chat-grade";
+    itens.forEach(function (e) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = e;
+      b.addEventListener("click", function () { aoEscolher(e); });
+      grade.appendChild(b);
+    });
+    onde.appendChild(grade);
+  }
+  montarGrade(seletores.emojis, EMOJIS, function (e) {
+    var i = campo.selectionStart || campo.value.length;
+    var j = campo.selectionEnd || i;
+    campo.value = campo.value.slice(0, i) + e + campo.value.slice(j);
+    campo.selectionStart = campo.selectionEnd = i + e.length;
+    campo.focus();
+    ajustar();
+  });
+  // Figurinhas: mandam na hora, como uma mensagem so.
+  montarGrade(seletores.figurinhas, FIGURINHAS, function (e) {
+    fecharSeletores();
+    enviar(e, "figurinha");
+  });
+
+  /* ------------------------------------------------- compartilhar */
+  var buscaTimer = null;
+  var listaCompartilhar = seletores.compartilhar.querySelector("[data-lista-compartilhar]");
+  function carregarCompartilhaveis(q) {
+    fetch(form.getAttribute("data-compartilhaveis") + "?q=" + encodeURIComponent(q || ""), { credentials: "same-origin", headers: { "X-Requested-With": "fetch" } })
+      .then(function (r) { return r.json(); })
+      .then(function (dados) {
+        while (listaCompartilhar.firstChild) listaCompartilhar.removeChild(listaCompartilhar.firstChild);
+        var grupos = [["Demandas dos seus quadros", dados.cartoes, "cartao"], ["Trabalhos da esteira", dados.trabalhos, "trabalho"]];
+        var algum = false;
+        grupos.forEach(function (g) {
+          if (!g[1].length) return;
+          algum = true;
+          var titulo = document.createElement("div");
+          titulo.className = "chat-grupo-nome";
+          titulo.textContent = g[0];
+          listaCompartilhar.appendChild(titulo);
+          g[1].forEach(function (item) {
+            var b = document.createElement("button");
+            b.type = "button";
+            b.className = "chat-compartilhavel";
+            var nome = document.createElement("b");
+            nome.textContent = (g[2] === "trabalho" ? "#" + item.id + " " : "") + item.titulo;
+            var onde = document.createElement("small");
+            onde.textContent = g[2] === "trabalho" ? item.etapa + (item.prazo ? " · prazo " + item.prazo.slice(8, 10) + "/" + item.prazo.slice(5, 7) : "") : item.quadro + " · " + item.lista;
+            b.appendChild(nome);
+            b.appendChild(onde);
+            b.addEventListener("click", function () {
+              fecharSeletores();
+              var corpo = new URLSearchParams();
+              corpo.set("tipo", g[2]);
+              corpo.set("ref", item.id);
+              corpo.set("texto", campo.value.trim());
+              campo.value = "";
+              ajustar();
+              post(form.getAttribute("data-compartilhar"), corpo).then(function (r) {
+                if (!r.ok) avisar("Não deu para compartilhar.");
+                conferir();
+              });
+            });
+            listaCompartilhar.appendChild(b);
+          });
+        });
+        if (!algum) {
+          var vazio = document.createElement("div");
+          vazio.className = "empty";
+          vazio.textContent = "Nada encontrado.";
+          listaCompartilhar.appendChild(vazio);
+        }
+      })
+      .catch(function () { avisar("Não deu para carregar a lista."); });
+  }
+  var buscaCompartilhar = seletores.compartilhar.querySelector("[data-busca-compartilhar]");
+  if (buscaCompartilhar) {
+    buscaCompartilhar.addEventListener("input", function () {
+      window.clearTimeout(buscaTimer);
+      buscaTimer = window.setTimeout(function () { carregarCompartilhaveis(buscaCompartilhar.value); }, 250);
+    });
+    buscaCompartilhar.addEventListener("keydown", function (evento) { if (evento.key === "Enter") evento.preventDefault(); });
+  }
+
+  /* ------------------------------------------------------ anexos */
+  var entradaArquivos = form.querySelector("[data-chat-arquivos]");
+  var zona = raiz.querySelector("[data-chat-solta]");
+  var enviandoAnexo = false;
+
+  function barraDeProgresso() {
+    if (!caixa) return null;
+    var el = document.createElement("div");
+    el.className = "msg minha enviando";
+    el.innerHTML = '<div class="msg-balao"><div class="msg-texto">Enviando anexo…</div><div class="chat-progresso"><i></i></div></div>';
+    caixa.appendChild(el);
+    rolarAoFim();
+    return el;
+  }
+  function enviarArquivos(arquivos) {
+    if (!arquivos || !arquivos.length || enviandoAnexo) return;
+    var lista = Array.prototype.slice.call(arquivos, 0, 5);
+    enviandoAnexo = true;
+    var dados = new FormData();
+    dados.append("_csrf", csrf()); // antes dos arquivos: o servidor so grava depois de ver o token
+    dados.append("texto", campo.value.trim());
+    lista.forEach(function (a) { dados.append("arquivo", a, a.name); });
+    var barra = barraDeProgresso();
+    var xhr = new XMLHttpRequest();
+    xhr.open("POST", form.getAttribute("data-anexar"));
+    xhr.setRequestHeader("X-Requested-With", "fetch");
+    xhr.setRequestHeader("X-CSRF-Token", csrf());
+    xhr.upload.addEventListener("progress", function (e) {
+      if (barra && e.lengthComputable) barra.querySelector(".chat-progresso i").style.width = Math.round((e.loaded / e.total) * 100) + "%";
+    });
+    xhr.addEventListener("load", function () {
+      enviandoAnexo = false;
+      if (barra) barra.remove();
+      if (xhr.status === 401) { window.location.reload(); return; }
+      if (xhr.status >= 400) {
+        var erro = "Não deu para anexar.";
+        try { erro = JSON.parse(xhr.responseText).erro || erro; } catch (e) { /* sem corpo */ }
+        avisar(erro);
+      } else {
+        campo.value = "";
+        ajustar();
+      }
+      conferir();
+    });
+    xhr.addEventListener("error", function () {
+      enviandoAnexo = false;
+      if (barra) barra.remove();
+      avisar("Sem conexão: o anexo não foi enviado.");
+    });
+    xhr.send(dados);
+  }
+  if (entradaArquivos) {
+    entradaArquivos.addEventListener("change", function () {
+      enviarArquivos(entradaArquivos.files);
+      entradaArquivos.value = "";
+    });
+  }
+  // Arrastar para a conversa.
+  var contagem = 0;
+  ["dragenter", "dragover"].forEach(function (nome) {
+    raiz.addEventListener(nome, function (evento) {
+      if (!evento.dataTransfer || Array.prototype.indexOf.call(evento.dataTransfer.types, "Files") < 0) return;
+      evento.preventDefault();
+      if (nome === "dragenter") contagem++;
+      if (zona) zona.hidden = false;
+    });
+  });
+  raiz.addEventListener("dragleave", function () {
+    contagem = Math.max(0, contagem - 1);
+    if (!contagem && zona) zona.hidden = true;
+  });
+  raiz.addEventListener("drop", function (evento) {
+    if (!evento.dataTransfer || !evento.dataTransfer.files.length) return;
+    evento.preventDefault();
+    contagem = 0;
+    if (zona) zona.hidden = true;
+    enviarArquivos(evento.dataTransfer.files);
+  });
+  // Colar um print.
+  campo.addEventListener("paste", function (evento) {
+    var itens = evento.clipboardData ? evento.clipboardData.files : null;
+    if (itens && itens.length) {
+      evento.preventDefault();
+      enviarArquivos(itens);
+    }
+  });
+
+  /* ------------------------------------------------------ enviar texto */
+  function mostrarProvisoria(texto, tipo) {
     if (!caixa) return null;
     var vazio = caixa.querySelector(".chat-vazio");
     if (vazio) vazio.remove();
     var el = document.createElement("div");
-    el.className = "msg minha enviando";
+    el.className = "msg minha enviando tipo-" + tipo;
     var balao = document.createElement("div");
     balao.className = "msg-balao";
     var corpo = document.createElement("div");
-    corpo.className = "msg-texto";
-    texto.split(/\n{2,}/).forEach(function (par) {
+    corpo.className = tipo === "figurinha" ? "msg-figurinha" : "msg-texto";
+    if (tipo === "figurinha") corpo.textContent = texto;
+    else texto.split(/\n{2,}/).forEach(function (par) {
       var p = document.createElement("p");
       par.split("\n").forEach(function (linha, i) {
         if (i) p.appendChild(document.createElement("br"));
@@ -111,48 +404,42 @@
     hora.textContent = "enviando…";
     balao.appendChild(corpo);
     balao.appendChild(hora);
-    el.appendChild(balao);
+    var wrap = document.createElement("div");
+    wrap.className = "msg-corpo";
+    wrap.appendChild(balao);
+    el.appendChild(wrap);
     caixa.appendChild(el);
     rolarAoFim();
     return el;
   }
 
-  function enviar() {
-    var texto = campo.value.trim();
+  function enviar(textoDado, tipo) {
+    var texto = textoDado !== undefined ? textoDado : campo.value.trim();
+    tipo = tipo || "texto";
     if (!texto || botao.disabled) return;
     botao.disabled = true;
-    campo.value = "";
-    ajustar();
-    var provisoria = mostrarProvisoria(texto);
+    if (tipo === "texto") { campo.value = ""; ajustar(); }
+    var provisoria = mostrarProvisoria(texto, tipo);
     var corpo = new URLSearchParams();
     corpo.set("texto", texto);
-    fetch(form.getAttribute("action"), {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "X-Requested-With": "fetch", "X-CSRF-Token": csrf(), "Content-Type": "application/x-www-form-urlencoded" },
-      body: corpo.toString(),
-    })
+    corpo.set("tipo", tipo);
+    post(form.getAttribute("action"), corpo)
       .then(function (r) {
         if (r.status === 401) { window.location.reload(); return; }
         if (!r.ok) throw new Error(String(r.status));
-        // O bloco de verdade (com a mensagem gravada) vem pelo tempo real; pedir já tira a espera.
-        if (caixa) {
-          caixa.dispatchEvent(new CustomEvent("vivo:conferir", { bubbles: true }));
-          // Se o bloco nao trocou (a conexao caiu), a provisoria firma sozinha.
-          window.setTimeout(function () {
-            if (provisoria && provisoria.parentNode) {
-              provisoria.classList.remove("enviando");
-              var h = provisoria.querySelector(".msg-hora");
-              if (h) h.textContent = "enviada";
-            }
-          }, 1500);
-        }
+        conferir();
+        window.setTimeout(function () {
+          if (provisoria && provisoria.parentNode) {
+            provisoria.classList.remove("enviando");
+            var h = provisoria.querySelector(".msg-hora");
+            if (h) h.textContent = "enviada";
+          }
+        }, 1500);
       })
       .catch(function () {
         if (provisoria) provisoria.remove();
-        campo.value = texto; // nada se perde: o texto volta para o campo
-        ajustar();
-        window.alert("Não deu para enviar. Confira a conexão e tente de novo.");
+        if (tipo === "texto") { campo.value = texto; ajustar(); }
+        avisar("Não deu para enviar. Confira a conexão e tente de novo.");
       })
       .then(function () {
         botao.disabled = false;
@@ -170,7 +457,5 @@
       enviar();
     }
   });
-  // Ao abrir no computador, o cursor já está no campo; no celular, só quando a pessoa tocar
-  // (senão o teclado sobe por cima da conversa).
   if (window.matchMedia("(min-width: 901px)").matches) campo.focus();
 })();

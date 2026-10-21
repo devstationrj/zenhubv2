@@ -1,10 +1,14 @@
 // O Chat: a lista de conversas a esquerda, a conversa aberta a direita, e o
-// campo de escrever embaixo. Ler e gravar moram em dominio/chat.js. E uma aba
-// em desenvolvimento (exigirAba). Quem nao entra numa conversa recebe 404.
+// campo de escrever embaixo — com figurinhas, anexos (foto, video, arquivo),
+// demandas e trabalhos compartilhados e reacoes. Ler e gravar moram em
+// dominio/chat.js. E uma aba em desenvolvimento (exigirAba). Quem nao entra
+// numa conversa recebe 404.
 
 import * as chat from "../../dominio/chat.js";
+import * as esteira from "../../dominio/esteira.js";
 import { ROTAS, url } from "../rotas.js";
-import { ehChamadaDeFundo, exigirAba } from "../seguranca.js";
+import { ehChamadaDeFundo, exigirAba, exigirLogin } from "../seguranca.js";
+import { apagarImagem } from "../uploads.js";
 import { hojeDaEmpresa, idDe, naoEncontrado, paginaOuBloco } from "./comum.js";
 
 export function registrarChat(app, ctx) {
@@ -24,6 +28,7 @@ export function registrarChat(app, ctx) {
         aba: "chat",
         titulo: "Chat",
         hoje: hojeDaEmpresa(config),
+        erro_chat: req.query.erro ? String(req.query.erro).slice(0, 200) : null,
         subtitulo: atual ? (atual.tipo === "geral" ? "toda a empresa" : atual.tipo === "equipe" ? `a equipe ${atual.nome}` : `com ${atual.nome}`) : "conversas entre equipes e entre pessoas",
         grupos: [["geral", "Empresa"], ["equipe", "Equipes"], ["direta", "Pessoas"]].map(([tipo, nome]) => ({
           nome, conversas: lista.filter((c) => c.tipo === tipo).map((c) => ({ ...c, nao_lidas: atual && c.id === atual.id ? 0 : c.nao_lidas })),
@@ -35,6 +40,18 @@ export function registrarChat(app, ctx) {
     });
   }
 
+  /** A conversa, se esta conta entra nela; senao ja respondeu 404. */
+  async function conversaDe(req, res) {
+    const id = idDe(req.params.pk);
+    const conversa = id ? await chat.acessoAConversa(banco, req.usuario, id) : null;
+    if (!conversa) naoEncontrado(res);
+    return conversa;
+  }
+  const responder = (req, res, ok, id, codigoRuim = 422) => {
+    if (ehChamadaDeFundo(req)) return res.status(ok ? 204 : codigoRuim).end();
+    return res.redirect(url("conversa", id));
+  };
+
   // /chat/ abre a primeira conversa (a geral): o endereco da pagina sempre diz
   // qual conversa esta aberta, e o tempo real pede os blocos desse endereco.
   app.get(ROTAS.chat, exigirAba("chat"), async (req, res) => {
@@ -43,7 +60,18 @@ export function registrarChat(app, ctx) {
     return tela(req, res, null);
   });
 
-  // "com" antes de "/chat/:pk/": abre (ou acha) a conversa a dois com uma conta.
+  // O balao do topo (em toda tela): quantas nao lidas e as conversas com novidade.
+  app.get(ROTAS.balao_do_chat, exigirLogin, async (req, res) => {
+    if (!req.veAba("chat")) return res.status(404).type("text/plain").send("Não encontrado.");
+    const lista = await chat.conversasDaConta(banco, req.usuario);
+    const dados = {
+      conversas: lista.filter((c) => c.nao_lidas > 0 || c.ultima).slice(0, 6),
+      nao_lidas: lista.reduce((n, c) => n + c.nao_lidas, 0),
+    };
+    return paginaOuBloco(req, res, { pagina: "parciais/_balao.html", blocos: { balao: "parciais/_balao.html" }, dados });
+  });
+
+  // As rotas fixas vem antes de "/chat/:pk/".
   app.post(ROTAS.conversar_com, exigirAba("chat"), async (req, res) => {
     const id = await gravar.abrirDireta(req.usuario, idDe(req.params.conta));
     if (!id) return naoEncontrado(res);
@@ -51,19 +79,73 @@ export function registrarChat(app, ctx) {
     return res.redirect(url("conversa", id));
   });
 
-  app.get(ROTAS.conversa, exigirAba("chat"), async (req, res) => {
+  /** O que da para compartilhar (o seletor do botao "compartilhar"): JSON. */
+  app.get(ROTAS.compartilhaveis, exigirAba("chat"), async (req, res) => {
+    const { cartoes, trabalhos } = await chat.compartilhaveis(banco, req.usuario, { busca: String(req.query.q ?? "").slice(0, 60) });
+    return res.json({ cartoes, trabalhos });
+  });
+
+  app.post(ROTAS.reagir_mensagem, exigirAba("chat"), async (req, res) => {
     const id = idDe(req.params.pk);
-    const conversa = id ? await chat.acessoAConversa(banco, req.usuario, id) : null;
+    const m = id ? await banco.um("SELECT conversa_id FROM core_mensagem WHERE id = ?", [id]) : null;
+    const conversa = m ? await chat.acessoAConversa(banco, req.usuario, m.conversa_id) : null;
     if (!conversa) return naoEncontrado(res);
-    return tela(req, res, conversa);
+    const ok = await gravar.reagir(req.usuario, id, req.body.emoji);
+    return responder(req, res, ok, conversa.id);
+  });
+
+  app.post(ROTAS.apagar_mensagem, exigirAba("chat"), async (req, res) => {
+    const id = idDe(req.params.pk);
+    const m = id ? await banco.um("SELECT conversa_id FROM core_mensagem WHERE id = ?", [id]) : null;
+    const conversa = m ? await chat.acessoAConversa(banco, req.usuario, m.conversa_id) : null;
+    if (!conversa) return naoEncontrado(res);
+    const arquivo = await gravar.apagar(req.usuario, id);
+    if (arquivo === null) return ehChamadaDeFundo(req) ? res.status(403).end() : res.status(403).renderizar("erros/403.html", { titulo: "Sem permissão", mensagem: "Só quem escreveu a mensagem (ou quem administra) a apaga." });
+    if (arquivo) await apagarImagem(config.pastaMidia, arquivo);
+    return responder(req, res, true, conversa.id);
+  });
+
+  app.get(ROTAS.conversa, exigirAba("chat"), async (req, res) => {
+    const conversa = await conversaDe(req, res);
+    if (conversa) return tela(req, res, conversa);
   });
 
   app.post(ROTAS.enviar_mensagem, exigirAba("chat"), async (req, res) => {
-    const id = idDe(req.params.pk);
-    const conversa = id ? await chat.acessoAConversa(banco, req.usuario, id) : null;
-    if (!conversa) return naoEncontrado(res);
-    const enviou = await gravar.enviar(req.usuario, conversa, req.body.texto);
-    if (ehChamadaDeFundo(req)) return res.status(enviou ? 204 : 422).end();
-    return res.redirect(url("conversa", id));
+    const conversa = await conversaDe(req, res);
+    if (!conversa) return;
+    const tipo = req.body.tipo === "figurinha" ? "figurinha" : "texto";
+    const enviou = await gravar.enviar(req.usuario, conversa, req.body.texto, { tipo });
+    return responder(req, res, Boolean(enviou), conversa.id);
+  });
+
+  /** Foto, video ou arquivo: um anexo por mensagem; a legenda (texto) vai com o primeiro. */
+  app.post(ROTAS.anexar_no_chat, exigirAba("chat"), async (req, res) => {
+    const conversa = await conversaDe(req, res);
+    if (!conversa) return;
+    if (req.anexoRecusado || !req.anexos?.length) {
+      const motivo = req.anexoRecusado ?? "Escolha pelo menos um arquivo.";
+      if (ehChamadaDeFundo(req)) return res.status(422).json({ ok: false, erro: motivo });
+      return res.redirect(`${url("conversa", conversa.id)}?erro=${encodeURIComponent(motivo)}`);
+    }
+    let legenda = String(req.body.texto ?? "");
+    for (const a of req.anexos) {
+      await gravar.enviar(req.usuario, conversa, legenda, { tipo: a.tipo, arquivo: a.arquivo, nome_arquivo: a.nome, tamanho: a.tamanho });
+      legenda = "";
+    }
+    return responder(req, res, true, conversa.id);
+  });
+
+  /** Compartilhar uma demanda (dos seus quadros) ou um trabalho da esteira. */
+  app.post(ROTAS.compartilhar_no_chat, exigirAba("chat"), async (req, res) => {
+    const conversa = await conversaDe(req, res);
+    if (!conversa) return;
+    const tipo = req.body.tipo === "trabalho" ? "trabalho" : "cartao";
+    const ref = idDe(req.body.ref);
+    let pode = false;
+    if (ref && tipo === "cartao") pode = await chat.podeCompartilharCartao(banco, req.usuario, ref);
+    if (ref && tipo === "trabalho") pode = Boolean(await esteira.detalheDoTrabalho(banco, ref, hojeDaEmpresa(config)));
+    if (!pode) return responder(req, res, false, conversa.id, 404);
+    const enviou = await gravar.enviar(req.usuario, conversa, req.body.texto, { tipo, ref_id: ref });
+    return responder(req, res, Boolean(enviou), conversa.id);
   });
 }

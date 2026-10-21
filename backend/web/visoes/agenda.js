@@ -10,6 +10,7 @@ import {
   alcanceDaAgenda, anexosDoItem, detalheDoItem, listaDaAgenda, mesDaAgenda, semanaDaAgenda,
 } from "../../dominio/consultas.js";
 import { TIPOS_AGENDA, rotuloDe } from "../../dominio/modelos.js";
+import { contasDaEquipe, notificar } from "../../dominio/notificacoes.js";
 import { pessoaDoUsuario } from "../../dominio/pessoas.js";
 import { dataValida } from "../../dominio/tempo.js";
 import { ROTAS, url } from "../rotas.js";
@@ -59,6 +60,11 @@ export function registrarAgenda(app, ctx) {
 
     async aoCriar({ id, req, imagem }) {
       if (imagem) await servicos.anexarImagens("itemagenda", id, req.usuario.id, [imagem]);
+      // Item para uma equipe: os membros ficam sabendo pelo sino.
+      const item = await banco.um("SELECT titulo, data, visibilidade, equipe_id FROM core_itemagenda WHERE id = ?", [id]);
+      if (item?.visibilidade === "equipe" && item.equipe_id) {
+        await notificar(banco, ctx.hub, await contasDaEquipe(banco, item.equipe_id), { tipo: "agenda", texto: `${req.usuario.nome} pôs na agenda da equipe: ${item.titulo} (${formatarData(item.data, "d/m", config.fuso)})`, link: url("item_agenda_detalhe", id) }, { exceto: req.usuario.id });
+      }
     },
 
     // A capa ja esta entre os anexos; entra de novo so por garantia.

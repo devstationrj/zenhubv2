@@ -28,6 +28,14 @@ equipe ou pessoais; Visão geral já filtrada por conta.
 - A tela "em construção" não existe mais: todas as abas têm tela. Quem as vê continua sendo
   decidido em Administração → "Abas em desenvolvimento" (hoje escondidas de todos, menos do
   superusuário).
+- **Chat rico** (migração 0014): figurinhas, emojis, anexos (foto 8 MB, vídeo 40 MB, arquivo 20 MB,
+  em fluxo para o disco), demandas e trabalhos compartilhados como cartão, reações, apagar;
+  duas telas no celular; Enter envia.
+- **Balão do chat e sino no topo** de toda tela, com gavetas vivas e contadores; página
+  `/notificacoes/`. Quem gera notificação: mensagem a dois/equipe, trabalho no seu nome, chegada
+  na etapa da sua equipe, aprovação, mural, agenda da equipe.
+- Referências visuais pedidas (morrow.to e cody.chop-chop.org/chat) **não abriram** daqui
+  (sem resposta / DNS); o visual seguiu o do painel. Se o usuário mandar prints, ajustar.
 
 ## O que o usuário ainda precisa fazer (fora do código)
 

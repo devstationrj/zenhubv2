@@ -76,8 +76,18 @@ export const ROTAS = {
   // O Chat (visoes/chat.js). "com" vem antes de "/chat/:pk/".
   chat: "/chat/",
   conversar_com: "/chat/com/:conta/",
+  compartilhaveis: "/chat/compartilhaveis/",
+  reagir_mensagem: "/chat/mensagens/:pk/reagir/",
+  apagar_mensagem: "/chat/mensagens/:pk/apagar/",
   conversa: "/chat/:pk/",
   enviar_mensagem: "/chat/:pk/enviar/",
+  anexar_no_chat: "/chat/:pk/anexar/",
+  compartilhar_no_chat: "/chat/:pk/compartilhar/",
+  // O sino (visoes/notificacoes.js): a pagina, o bloco do topo e os atalhos.
+  notificacoes: "/notificacoes/",
+  ler_notificacoes: "/notificacoes/ler-todas/",
+  abrir_notificacao: "/notificacoes/:pk/abrir/",
+  balao_do_chat: "/chat/balao/",
   canais: "/canais/",
   metricas: "/metricas/",
   influenciadores: "/influenciadores/",

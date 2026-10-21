@@ -268,6 +268,37 @@ lista de todo mundo); `visoes/eventos.js` só deixa acompanhar `conversa:<id>` q
 (`chat.podeAcompanhar`). Um bloco pedido com `?parcial=` **não** marca como lido. Tudo em
 `dominio/chat.js` e `visoes/chat.js`.
 
+**Chat rico** (22/10/2026, migração `0014`): a mensagem tem **tipo** (`texto`, `figurinha` = um
+emoji grande, `imagem`, `video`, `arquivo`, `cartao` = uma demanda dos quadros, `trabalho` = um
+trabalho da esteira; `TIPOS_DE_MENSAGEM` em `dominio/chat.js`), anexo (`arquivo`, `nome_arquivo`,
+`tamanho`) e referência (`ref_id`); as **reações** (um emoji por pessoa por mensagem, `ehEmoji`)
+ficam em `core_reacao`. **Anexos** vão por `/chat/<id>/anexar/` (multipart) e são lidos **em fluxo
+para o disco** (`lerAnexosParaODisco` em `web/uploads.js`, `media/chat/AAAA/MM/`): só os primeiros
+bytes ficam na memória para descobrir o tipo (PNG/JPEG/GIF/WebP; MP4/MOV pelo `ftyp`, WebM; PDF;
+documentos pela extensão numa lista fechada — nada que o navegador execute). Limites
+(`LIMITES_DO_CHAT`): imagem 8 MB, vídeo 40 MB, arquivo 20 MB, até 5 por envio; um ruim recusa o
+envio inteiro. **Só começa a gravar depois de ver o token de CSRF** (o `_csrf` vem antes dos
+arquivos no formulário, ou o cabeçalho). Cada anexo vira uma mensagem; a legenda vai com o
+primeiro. **Compartilhar**: o seletor (`/chat/compartilhaveis/`, JSON) lista as demandas abertas
+dos quadros da conta e os trabalhos abertos; a rota confere que o cartão é de um quadro da conta
+(quem recebe vê o título; abrir a demanda continua exigindo estar no quadro). Apagar é do autor ou
+de quem administra (o anexo sai do disco). `static/js/chat.js`: emojis no texto, figurinhas,
+clipe/arrastar/colar com barra de progresso (XHR), barra rápida de reações, apagar. Na lista, a
+prévia da última mensagem diz o que é o anexo (`previaDe`).
+
+**O balão e o sino no topo** (22/10/2026): em toda tela logada, ao lado do seletor de tema
+(`base.html`, `static/js/topo.js`): o balão do chat (só para quem vê a aba) e o sino. Cada um abre
+uma gaveta que é um bloco vivo (`/chat/balao/?parcial=balao`, `/notificacoes/?parcial=sino`); o
+número no botão sai de `data-contador-valor` do bloco, então o tempo real o atualiza com a gaveta
+fechada (assuntos `chat` e `notificacoes:<conta>`). O sino inicial vem do servidor
+(`sino_nao_lidas` em `app.js`, uma contagem por página). **Notificações** (`core_notificacao`,
+`dominio/notificacoes.js`): `notificar(banco, hub, contas, {tipo, texto, link}, {exceto})` — quem
+fez nunca é avisado. Quem gera: mensagem a dois e de equipe (a geral não), trabalho posto no seu
+nome, trabalho que chegou na etapa da sua equipe, aprovação do seu trabalho, aviso no mural (empresa
+ou equipe), item da agenda para a sua equipe. Abrir (`/notificacoes/<id>/abrir/`) marca lida e leva
+ao link; "ler todas" é POST; a página `/notificacoes/` lista as últimas 100. `visoes/eventos.js` só
+deixa acompanhar `notificacoes:<id>` a própria conta.
+
 Com isso, **todas as abas do operacional novo têm tela**; o que decide quem as vê continua sendo
 "Abas em desenvolvimento" na Administração (`ABAS_OCULTAVEIS`).
 
@@ -494,6 +525,13 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   (`ProtectSystem=strict`, só `media/` gravável), põe `limit_req` do nginx na tela de entrar e
   liga `unattended-upgrades`. Mudou a cerca do systemd? Rode o `instalar.sh` de novo (ele
   reescreve a unit); o arquivo do nginx só é criado na primeira vez.
+- **Memória e disco no Render** (22/10/2026): o plano Starter tem **512 MB de RAM** e o disco das
+  artes tem **1 GB** (`render.yaml`). As artes dos cartões ainda passam pela memória (até 10 × 8 MB
+  por envio); os anexos do chat **não** (vão em fluxo para o disco). Sinais de que é hora de subir
+  de plano: o serviço reiniciando com "out of memory" nos logs, ou o uso de memória passando de
+  ~400 MB no painel do Render; e o disco acima de ~800 MB (vídeos de 40 MB enchem 1 GB com 25
+  envios). Nesse caso: Standard (2 GB) e disco de 5–10 GB. Para vídeos maiores que 40 MB, subir
+  `LIMITES_DO_CHAT.video` só depois de ter disco para isso.
 - **Senha de superusuário de desenvolvimento** é fraca e existe no `db.sqlite3` local:
   trocar antes de qualquer deploy (`node backend/cli.js trocar-senha <usuario>`).
 - **Testes de PostgreSQL** têm dois modos. `TESTE_BANCO=pg` usa o `pg-mem`, um

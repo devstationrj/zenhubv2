@@ -6,6 +6,7 @@
 
 import { podeEditar } from "../../dominio/permissoes.js";
 import * as chat from "../../dominio/chat.js";
+import { ehAssuntoDeNotificacao } from "../../dominio/notificacoes.js";
 import { ehAssuntoDeQuadro, podeAcompanhar } from "../../dominio/quadros.js";
 import { ROTAS } from "../rotas.js";
 import { exigirLogin } from "../seguranca.js";
@@ -24,7 +25,9 @@ export function registrarEventos(app, ctx) {
     // para quem esta no quadro: o aviso leva o titulo do cartao na frase.
     const assuntos = [];
     for (const a of pedidos) {
-      if (chat.ehAssuntoDeConversa(a)) { if (await chat.podeAcompanhar(ctx.banco, req.usuario, a)) assuntos.push(a); }
+      // O sino (notificacoes:<conta>) so para a propria conta.
+      if (ehAssuntoDeNotificacao(a)) { if (a === `notificacoes:${req.usuario.id}`) assuntos.push(a); }
+      else if (chat.ehAssuntoDeConversa(a)) { if (await chat.podeAcompanhar(ctx.banco, req.usuario, a)) assuntos.push(a); }
       else if (!ehAssuntoDeQuadro(a) || (await podeAcompanhar(ctx.banco, req.usuario, a))) assuntos.push(a);
     }
 
