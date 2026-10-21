@@ -67,7 +67,12 @@ export const ROTAS = {
   editar_etapa: "/fluxo/etapas/:pk/editar/",
   excluir_etapa: "/fluxo/etapas/:pk/excluir/",
   mover_etapa: "/fluxo/etapas/:pk/mover/",
+  // O Mural (visoes/mural.js): avisos para toda a empresa ou para uma equipe.
   mural: "/mural/",
+  criar_aviso: "/mural/novo/",
+  editar_aviso: "/mural/:pk/editar/",
+  excluir_aviso: "/mural/:pk/excluir/",
+  fixar_aviso: "/mural/:pk/fixar/",
   chat: "/chat/",
   canais: "/canais/",
   metricas: "/metricas/",

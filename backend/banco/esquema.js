@@ -399,6 +399,50 @@ export function ddlEsteira(dialeto) {
 }
 
 /**
+ * Mural e Chat (migracao 0013). O aviso do mural e para toda a empresa (equipe_id
+ * nulo) ou para uma equipe. A conversa do chat e geral (uma so), de uma equipe
+ * (uma por equipe) ou direta (entre duas contas, membros em core_conversamembro);
+ * as mensagens ficam em core_mensagem.
+ */
+export function ddlMuralEChat(dialeto) {
+  const t = tipos(dialeto);
+  const nn = "NOT NULL";
+  return [
+    `CREATE TABLE IF NOT EXISTS core_aviso (
+       id ${t.pk},
+       titulo ${t.texto(160)} ${nn},
+       texto ${t.longo} ${nn},
+       fixado ${t.booleano} ${nn} DEFAULT 0,
+       equipe_id ${t.inteiro} NULL REFERENCES core_equipe (id) ON DELETE CASCADE,
+       criado_por_id ${t.inteiro} NULL REFERENCES auth_user (id) ON DELETE SET NULL,
+       criado_em ${t.dataHora} ${nn},
+       atualizado_em ${t.dataHora} ${nn})`,
+    `CREATE INDEX IF NOT EXISTS idx_aviso_equipe ON core_aviso (equipe_id, fixado, criado_em)`,
+    `CREATE TABLE IF NOT EXISTS core_conversa (
+       id ${t.pk},
+       tipo ${t.texto(10)} ${nn},
+       nome ${t.texto(80)} ${nn} DEFAULT '',
+       equipe_id ${t.inteiro} NULL REFERENCES core_equipe (id) ON DELETE CASCADE,
+       atualizado_em ${t.dataHora} ${nn})`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_conversa_equipe ON core_conversa (equipe_id)`,
+    `CREATE TABLE IF NOT EXISTS core_conversamembro (
+       id ${t.pk},
+       conversa_id ${t.inteiro} ${nn} REFERENCES core_conversa (id) ON DELETE CASCADE,
+       usuario_id ${t.inteiro} ${nn} REFERENCES auth_user (id) ON DELETE CASCADE,
+       lido_em ${t.dataHora} NULL)`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_conversamembro_unico ON core_conversamembro (conversa_id, usuario_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_conversamembro_usuario ON core_conversamembro (usuario_id)`,
+    `CREATE TABLE IF NOT EXISTS core_mensagem (
+       id ${t.pk},
+       conversa_id ${t.inteiro} ${nn} REFERENCES core_conversa (id) ON DELETE CASCADE,
+       usuario_id ${t.inteiro} NULL REFERENCES auth_user (id) ON DELETE SET NULL,
+       texto ${t.longo} ${nn},
+       criado_em ${t.dataHora} ${nn})`,
+    `CREATE INDEX IF NOT EXISTS idx_mensagem_conversa ON core_mensagem (conversa_id, id)`,
+  ];
+}
+
+/**
  * Capas e visual dos projetos e arquivos (migracao 0010): o cartao do projeto tem
  * uma imagem de capa e e personalizado (cor, borda, fonte do titulo); o arquivo
  * tambem ganha capa. Imagem fica em media/projetos/ e media/arquivos/.

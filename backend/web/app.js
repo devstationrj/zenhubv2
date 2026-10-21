@@ -21,6 +21,7 @@ import { registrarAgenda } from "./visoes/agenda.js";
 import { registrarContas } from "./visoes/contas.js";
 import { registrarDemandas } from "./visoes/demandas.js";
 import { registrarEsteira } from "./visoes/esteira.js";
+import { registrarMural } from "./visoes/mural.js";
 import { registrarEventos } from "./visoes/eventos.js";
 import { registrarInicio } from "./visoes/inicio.js";
 import { registrarPaginas } from "./visoes/paginas.js";
@@ -145,6 +146,7 @@ export function criarApp(deps) {
   registrarAgenda(app, ctx);
   registrarDemandas(app, ctx);
   registrarEsteira(app, ctx);
+  registrarMural(app, ctx);
   registrarPaginas(app, ctx);
   registrarAdministracao(app, ctx);
 

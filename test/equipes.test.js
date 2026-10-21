@@ -56,8 +56,8 @@ describe("abas em desenvolvimento", () => {
     assert.match(menu, /class="aba" href="\/conexoes\/"[^>]*>[^<]*(<svg[\s\S]*?<\/svg>)?\s*<span>Conexões<\/span><i class="aba-dev"/);
     assert.equal((await dono.get("/conexoes/")).status, 200);
     assert.equal((await dono.get("/perfis/")).status, 200);
-    for (const caminho of ["/esteira/", "/pauta/", "/fluxo/"]) assert.equal((await dono.get(caminho)).status, 200, caminho);
-    for (const caminho of ["/mural/", "/chat/"]) {
+    for (const caminho of ["/esteira/", "/pauta/", "/fluxo/", "/mural/"]) assert.equal((await dono.get(caminho)).status, 200, caminho);
+    for (const caminho of ["/chat/"]) {
       const r = await dono.get(caminho);
       assert.equal(r.status, 200, caminho);
       assert.match(r.texto, /em construção/, caminho);

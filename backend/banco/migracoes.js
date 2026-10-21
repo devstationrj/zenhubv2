@@ -7,7 +7,7 @@
 import { agoraParaBanco } from "../dominio/tempo.js";
 import {
   ddlAgendaCompartilhada, ddlAnexos, ddlAnexosDaAgenda, ddlBase, ddlBiografiaDaEquipe, ddlCapasDeProjeto, ddlEquipes,
-  ddlEsteira, ddlFotoDaEquipe, ddlPedidosDeAcesso, ddlQuadros,
+  ddlEsteira, ddlFotoDaEquipe, ddlMuralEChat, ddlPedidosDeAcesso, ddlQuadros,
 } from "./esquema.js";
 
 // Os tres niveis de acesso. Sao dados do sistema, nao cadastro do dia a dia:
@@ -133,6 +133,14 @@ export const MIGRACOES = [
       for (const [posicao, [nome, cor, descricao, entregue]] of ETAPAS_INICIAIS.entries()) {
         await tx.inserir("core_etapa", { nome, cor, descricao, posicao, entregue: entregue ? 1 : 0, equipe_id: null, atualizado_em: agora });
       }
+    },
+  },
+  {
+    id: "0013_mural_e_chat",
+    descricao: "O Mural (avisos para toda a empresa ou para uma equipe) e o Chat (conversa geral, por equipe e entre duas pessoas).",
+    async aplicar(tx) {
+      await tx.executarDdl(ddlMuralEChat(tx.dialeto));
+      await tx.inserir("core_conversa", { tipo: "geral", nome: "Geral", equipe_id: null, atualizado_em: agoraParaBanco() });
     },
   },
 ];

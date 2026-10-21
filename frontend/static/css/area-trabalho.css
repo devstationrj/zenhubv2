@@ -910,3 +910,25 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
 .trilha li.atual{background:var(--eq-soft); color:var(--eq); border-bottom-color:var(--eq); font-weight:700}
 .aprovacao-botoes{display:flex; gap:6px; flex-wrap:wrap}
 .aprovacao-botoes form{display:inline}
+
+/* =====================================================================
+   MURAL (22/10/2026): avisos para toda a empresa ou para uma equipe.
+   ===================================================================== */
+.mural{display:flex; flex-direction:column; gap:12px; max-width:860px}
+.aviso{display:flex; flex-direction:column; gap:8px; padding:16px 20px 18px; background:var(--surface); border:1px solid var(--line); border-left:4px solid var(--eq, var(--line-strong)); border-radius:var(--r)}
+.aviso.fixado{background:var(--card); border-color:var(--line-accent); border-left-color:var(--eq, var(--accent))}
+.aviso-topo{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+.aviso-topo .avatar{width:32px; height:32px; font-size:12px}
+.aviso-topo .avatar-foto{object-fit:cover; object-position:center top; border-radius:50%}
+.aviso-quem{display:flex; flex-direction:column; line-height:1.3; min-width:0; flex:1 1 auto}
+.aviso-quem b{font-size:13.5px; font-weight:600}
+.aviso-quem small{font-size:12px; color:var(--muted)}
+.aviso-quem .etiqueta{background:var(--eq-soft); color:var(--eq); vertical-align:middle}
+.aviso-pino{display:inline-flex; color:var(--accent)}
+.aviso-acoes{display:flex; gap:4px; align-items:center; margin-left:auto}
+.aviso-acoes form{display:inline}
+.aviso h3{font-size:17px; font-weight:600; margin:2px 0 0; overflow-wrap:anywhere}
+.aviso-texto{font-size:14px; line-height:1.65; color:var(--ink-2)}
+.aviso-texto p{margin:0 0 8px}
+.aviso-texto p:last-child{margin-bottom:0}
+.mural>.empty{padding:28px 18px}

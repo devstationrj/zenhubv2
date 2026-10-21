@@ -50,7 +50,6 @@ export function registrarPaginas(app, ctx) {
   // serem liberadas na Administracao); cada uma ganha a tela na sua etapa.
 
   const emConstrucao = [
-    ["mural", "Mural", "avisos para toda a empresa ou para uma equipe"],
     ["chat", "Chat", "conversa entre equipes e entre pessoas, em tempo real"],
   ];
   for (const [aba, titulo, resumo] of emConstrucao) {

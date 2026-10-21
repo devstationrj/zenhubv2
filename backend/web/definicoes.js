@@ -153,6 +153,18 @@ export const DEFINICOES = {
     vazio: { equipe: "ninguém em especial" },
   },
 
+  // ------------------------------------------------- o mural (22/10/2026)
+  aviso: {
+    modelo: "aviso",
+    campos: [
+      { nome: "titulo", placeholder: "Ex.: Reunião geral na sexta às 10h" },
+      { nome: "equipe", opcoesPara: equipesParaEscolher, ajuda: "Sem equipe, o aviso é para toda a empresa." },
+      { nome: "fixado", somenteQuem: podeAdministrar, ajuda: "Fica no topo do mural até ser desafixado." },
+      { nome: "texto", linhas: 8, placeholder: "O recado, com os detalhes que a equipe precisa." },
+    ],
+    vazio: { equipe: "toda a empresa" },
+  },
+
   projeto: {
     modelo: "projeto",
     campos: [

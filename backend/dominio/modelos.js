@@ -245,6 +245,23 @@ export const MODELOS = {
     aoExcluir: [],
   },
 
+  // O aviso do Mural: para toda a empresa (sem equipe) ou para uma equipe.
+  aviso: {
+    tabela: "core_aviso",
+    singular: "aviso",
+    campos: {
+      titulo: texto("título", 160),
+      texto: longo("aviso", { branco: false }),
+      equipe: relacao("equipe", "para quem", "equipe"),
+      fixado: { tipo: "booleano", rotulo: "fixado no topo", padrao: false },
+      criado_por: relacao("criado_por", "criado por", "usuario", { sistema: true }),
+      criado_em: auto("criado_em"),
+      atualizado_em: auto("atualizado_em"),
+    },
+    assuntos: ["mural", "visao"],
+    aoExcluir: [],
+  },
+
   projeto: {
     tabela: "core_projeto",
     singular: "projeto",

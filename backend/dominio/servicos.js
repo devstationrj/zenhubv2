@@ -18,6 +18,7 @@ const NA_FRASE = {
   itemagenda: ["o item da agenda", "um item da agenda"],
   trabalho: ["o trabalho", "um trabalho da esteira"],
   etapa: ["a etapa", "uma etapa da esteira"],
+  aviso: ["o aviso", "um aviso no mural"],
   projeto: ["o projeto", "um projeto"],
   arquivo: ["o arquivo", "um arquivo"],
   influenciador: ["o influenciador", "um influenciador"],
