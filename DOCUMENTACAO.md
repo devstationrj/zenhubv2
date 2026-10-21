@@ -313,6 +313,13 @@ Um bloco com `data-vivo-silencio` (a conversa aberta) não gera o toast dos assu
 do chat mostra o ponto de presença (`hub.estaOnline`) nas conversas a dois e a data da última
 mensagem; o topo da conversa diz quantas pessoas há na equipe ou se a outra está online.
 
+**"Fulano está digitando…"** (22/10/2026): o `Hub` ganhou `sinalizar(assunto, evento, dados,
+{exceto})` — um evento SSE próprio, passageiro, que **não** é `mudou` e por isso não recarrega bloco
+nenhum. O campo do chat manda POST em `/chat/<id>/digitando/` no máximo a cada 2,5 s enquanto há
+texto; a rota confere o acesso à conversa e sinaliza a quem a acompanha, menos a quem digita.
+`tempo-real.js` repassa como `vivo:digitando`; `chat.js` mostra a frase (primeiro nome; vários:
+"Ana e Caio estão digitando") por 3 s depois do último sinal e a tira quando a mensagem chega.
+
 Com isso, **todas as abas do operacional novo têm tela**; o que decide quem as vê continua sendo
 "Abas em desenvolvimento" na Administração (`ABAS_OCULTAVEIS`).
 

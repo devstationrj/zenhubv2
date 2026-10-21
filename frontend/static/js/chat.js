@@ -231,6 +231,41 @@
     enviar(e, "figurinha");
   });
 
+  /* ------------------------------------------- "fulano esta digitando" */
+  // Enquanto a pessoa digita, um sinal vai ao servidor a cada 2,5 s (hub.sinalizar,
+  // sem gravar nada); quem esta na mesma conversa ve a frase por 3 s depois do
+  // ultimo sinal. Varias pessoas: "Ana e Caio estão digitando".
+  var caixaDigitando = raiz.querySelector("[data-chat-digitando]");
+  var conversaAtual = raiz.getAttribute("data-conversa");
+  var ultimoSinal = 0;
+  var digitando = {}; // id -> { nome, ate }
+  function sinalizarDigitando() {
+    var agora = Date.now();
+    if (agora - ultimoSinal < 2500 || !campo.value.trim()) return;
+    ultimoSinal = agora;
+    post(form.getAttribute("data-digitando"), new URLSearchParams()).catch(function () { /* passageiro */ });
+  }
+  campo.addEventListener("input", sinalizarDigitando);
+  function desenharDigitando() {
+    if (!caixaDigitando) return;
+    var agora = Date.now();
+    var nomes = Object.keys(digitando).filter(function (id) { return digitando[id].ate > agora; }).map(function (id) { return digitando[id].nome; });
+    Object.keys(digitando).forEach(function (id) { if (digitando[id].ate <= agora) delete digitando[id]; });
+    if (!nomes.length) { caixaDigitando.hidden = true; return; }
+    var texto = nomes.length === 1 ? nomes[0] + " está digitando" : nomes.slice(0, -1).join(", ") + " e " + nomes[nomes.length - 1] + " estão digitando";
+    caixaDigitando.querySelector("span").textContent = texto;
+    caixaDigitando.hidden = false;
+  }
+  document.addEventListener("vivo:digitando", function (evento) {
+    var d = evento.detail || {};
+    if (d.assunto !== "conversa:" + conversaAtual || !d.nome) return;
+    digitando[d.por] = { nome: d.nome.split(" ")[0], ate: Date.now() + 3000 };
+    desenharDigitando();
+  });
+  window.setInterval(desenharDigitando, 1000);
+  // Chegou a mensagem: a frase some na hora.
+  if (caixa) caixa.addEventListener("vivo:depois", function () { digitando = {}; desenharDigitando(); });
+
   /* ------------------------------------------------------ mencoes (@) */
   // Digitou "@" e um pedaco do nome: a lista de pessoas aparece em cima do campo;
   // setas e Enter escolhem, Esc fecha. Entra "@Nome Sobrenome " no texto.
@@ -463,12 +498,31 @@
   });
 
   /* ------------------------------------------------------ enviar texto */
+  // Quantos emojis, se o texto e so emoji (ate 3); senao 0. O mesmo que soEmojis no servidor.
+  var segmentador = window.Intl && Intl.Segmenter ? new Intl.Segmenter("pt", { granularity: "grapheme" }) : null;
+  var grafemaEmoji = /^[\p{Extended_Pictographic}\p{Emoji_Presentation}\p{Emoji_Modifier}\p{Regional_Indicator}‍️⃣\u{E0020}-\u{E007F}#*0-9]+$/u;
+  var temDesenho = /[\p{Extended_Pictographic}\p{Regional_Indicator}⃣]/u;
+  function soEmojis(texto) {
+    var t = String(texto || "").trim();
+    if (!t || t.length > 60 || !segmentador) return 0;
+    var n = 0;
+    var partes = Array.from(segmentador.segment(t));
+    for (var i = 0; i < partes.length; i++) {
+      var s = partes[i].segment;
+      if (/^\s+$/.test(s)) continue;
+      if (!grafemaEmoji.test(s) || !temDesenho.test(s)) return 0;
+      if (++n > 3) return 0;
+    }
+    return n;
+  }
+
   function mostrarProvisoria(texto, tipo) {
     if (!caixa) return null;
     var vazio = caixa.querySelector(".chat-vazio");
     if (vazio) vazio.remove();
     var el = document.createElement("div");
-    el.className = "msg minha enviando tipo-" + tipo;
+    var emojis = tipo === "texto" ? soEmojis(texto) : 0;
+    el.className = "msg minha enviando tipo-" + tipo + (emojis ? " so-emoji emojis-" + emojis : "");
     var balao = document.createElement("div");
     balao.className = "msg-balao";
     var corpo = document.createElement("div");

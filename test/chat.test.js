@@ -107,6 +107,24 @@ describe("chat", () => {
     assert.match(html((await caio.get("/chat/1/?parcial=lista")).texto), /<b>Ana Lima<\/b> <small>Oi Caio</);
   });
 
+  test("'fulano esta digitando': um evento proprio, so para quem esta na conversa, e nunca para quem digita", async () => {
+    const doDesign = await app.banco.um("SELECT id FROM core_conversa WHERE equipe_id = ?", [design.id]);
+    const colega = await abrirEventos(admin.base, admin.cookies, `assuntos=conversa:${doDesign.id}`);
+    const quemDigita = await abrirEventos(ana.base, ana.cookies, `assuntos=conversa:${doDesign.id}`);
+    const intruso = await abrirEventos(caio.base, caio.cookies, `assuntos=conversa:${doDesign.id}`);
+    await ana.get(`/chat/${doDesign.id}/`);
+    assert.equal((await ana.post(`/chat/${doDesign.id}/digitando/`, {}, fundo)).status, 204);
+    assert.equal((await caio.post(`/chat/${doDesign.id}/digitando/`, {}, fundo)).status, 404, "quem nao entra nem sinaliza");
+    assert.ok(await colega.esperar((ev) => ev.some((e) => e.evento === "digitando" && e.dados.nome === "Ana Lima" && e.dados.assunto === `conversa:${doDesign.id}`), 3000));
+    await new Promise((ok) => setTimeout(ok, 150));
+    assert.ok(!quemDigita.eventos.some((e) => e.evento === "digitando"), "quem digita nao recebe o proprio sinal");
+    assert.ok(!intruso.eventos.some((e) => e.evento === "digitando"), "quem nao entra na conversa nao recebe");
+    assert.ok(!colega.eventos.some((e) => e.evento === "mudou"), "nao recarrega bloco nenhum");
+    await colega.fechar();
+    await quemDigita.fechar();
+    await intruso.fechar();
+  });
+
   test("o canal de tempo real: so quem entra na conversa a acompanha", async () => {
     const doDesign = await app.banco.um("SELECT id FROM core_conversa WHERE equipe_id = ?", [design.id]);
     assert.equal(await chat.podeAcompanhar(app.banco, { id: contas.caio, grupos: ["Marketing"], responsavel: { id: (await app.banco.um("SELECT id FROM core_responsavel WHERE nome = 'Caio Reis'")).id } }, `conversa:${doDesign.id}`), false);

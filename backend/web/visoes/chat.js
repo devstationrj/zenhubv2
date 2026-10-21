@@ -81,9 +81,12 @@ export function registrarChat(app, ctx) {
     return res.redirect(url("conversa", id));
   });
 
-  /** Quem pode ser mencionado com @ (o seletor do campo): JSON. */
+  /** Quem pode ser mencionado com @ nesta conversa (?conversa=<id>; o seletor do campo): JSON. */
   app.get(ROTAS.contatos_do_chat, exigirAba("chat"), async (req, res) => {
-    const contas = await chat.contasMencionaveis(banco);
+    const id = idDe(req.query.conversa);
+    const conversa = id ? await chat.acessoAConversa(banco, req.usuario, id) : null;
+    if (!conversa) return naoEncontrado(res);
+    const contas = await chat.mencionaveisDaConversa(banco, conversa.id);
     return res.json({ contatos: contas.filter((c) => c.id !== req.usuario.id).map((c) => ({ id: c.id, nome: c.nome, online: hub.estaOnline(c.id) })) });
   });
 
@@ -124,6 +127,14 @@ export function registrarChat(app, ctx) {
     const tipo = req.body.tipo === "figurinha" ? "figurinha" : "texto";
     const enviou = await gravar.enviar(req.usuario, conversa, req.body.texto, { tipo });
     return responder(req, res, Boolean(enviou), conversa.id);
+  });
+
+  /** "Estou digitando": um sinal passageiro para quem esta na conversa (nao grava nada). */
+  app.post(ROTAS.digitando_no_chat, exigirAba("chat"), async (req, res) => {
+    const conversa = await conversaDe(req, res);
+    if (!conversa) return;
+    hub.sinalizar(chat.assuntoDa(conversa.id), "digitando", { por: req.usuario.id, nome: req.usuario.nome }, { exceto: req.usuario.id });
+    return res.status(204).end();
   });
 
   /** Foto, video ou arquivo: um anexo por mensagem; a legenda (texto) vai com o primeiro. */

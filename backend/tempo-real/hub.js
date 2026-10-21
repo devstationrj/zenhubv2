@@ -160,6 +160,17 @@ export class Hub {
     for (const a of new Set(assuntos)) this.publicar(a, dados);
   }
 
+  /**
+   * Um sinal passageiro a quem acompanha o assunto ("fulano esta digitando"):
+   * vai como evento proprio, nao como "mudou", entao a tela nao recarrega bloco
+   * nenhum. `exceto` nao recebe (quem digita ja sabe).
+   */
+  sinalizar(assunto, evento, dados = {}, { exceto = null } = {}) {
+    for (const c of this.#conexoes.values()) {
+      if (c.assuntos.has(assunto) && c.usuario.id !== exceto) this.#enviar(c, evento, { assunto, ...dados });
+    }
+  }
+
   /** Nomes de quem mais esta editando este registro (sem repetir, sem contar `paraQuem`). */
   quemEdita(chave, paraQuemId) {
     const nomes = new Map();

@@ -63,11 +63,14 @@ novos (`chat-rico`, `notificacoes`, `chat`, `banco`) passam no pg-mem. Migraçõ
 - **Visual do chat com as referências** (morrow.to, cody.chop-chop.org/chat): continuam sem abrir
   daqui (rede e busca não acham). Pedir prints ao usuário; o visual atual segue o painel.
 
+- **"Fulano está digitando…"** (`hub.sinalizar`, evento SSE próprio `digitando`). Com isso o usuário
+  deu a **primeira versão do chat por fechada**.
+
 ## Próximos passos prováveis
 
-- Receber prints das referências e ajustar o desenho do chat em cima delas.
-- "Fulano está digitando…" (precisa de um evento próprio no hub, sem recarregar bloco).
+- Receber prints das referências (morrow.to, cody.chop-chop.org/chat) e ajustar o desenho do chat.
 - Responder a uma mensagem (citação) e fixar mensagem na conversa.
+- Liberar as abas novas para a equipe e acompanhar o uso real no Render (memória e disco).
 
 ## Ideias para depois (não pedidas, só anotadas)
 

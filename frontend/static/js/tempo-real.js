@@ -236,6 +236,11 @@
       document.dispatchEvent(new CustomEvent("vivo:mudou", { detail: { assunto: dados.assunto, novidade: dados.novidade || null, minha: Boolean(dados.novidade && String(dados.novidade.por) === meuId) } }));
     });
 
+    // "Fulano esta digitando": passageiro, nao recarrega nada; o chat.js escuta.
+    fonte.addEventListener("digitando", function (evento) {
+      document.dispatchEvent(new CustomEvent("vivo:digitando", { detail: lerJson(evento.data) }));
+    });
+
     fonte.addEventListener("presenca", function (evento) {
       mostrarPresenca(lerJson(evento.data).outros);
     });

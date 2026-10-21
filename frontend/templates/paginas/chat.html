@@ -25,14 +25,14 @@
         {% if atual.foto %}<img class="avatar avatar-foto" src="/media/{{ atual.foto }}" alt="" width="32" height="32">{% else %}<span class="avatar {% if atual.equipe_cor %}cor-{{ atual.equipe_cor }} avatar-eq{% endif %}">{{ atual.iniciais }}</span>{% endif %}
         <div><b>{{ atual.nome }}</b><small>{% if atual.tipo == "geral" %}toda a empresa{% elif atual.tipo == "equipe" %}{{ atual.membros }} {% if atual.membros == 1 %}pessoa{% else %}pessoas{% endif %} na equipe{% elif atual.online %}<i class="chat-online on"></i> online agora{% else %}<i class="chat-online"></i> offline{% endif %}</small></div>
         <span class="spacer"></span>
-        <small class="chat-dica-mencao" aria-hidden="true">@ menciona alguém</small>
       </header>
       <div class="chat-mensagens" data-chat-mensagens data-vivo data-vivo-silencio data-vivo-url="{{ url_do_bloco('mensagens') }}" data-vivo-assunto="conversa:{{ atual.id }}">
         {% include "parciais/_chat_mensagens.html" %}
       </div>
+      <div class="chat-digitando" data-chat-digitando aria-live="polite" hidden><i></i><i></i><i></i><span></span></div>
       <div class="chat-solta" data-chat-solta hidden><span>Solte aqui para anexar</span></div>
       <form class="chat-escrever" method="post" action="{{ url('enviar_mensagem', atual.id) }}" data-chat-form
-            data-anexar="{{ url('anexar_no_chat', atual.id) }}" data-compartilhar="{{ url('compartilhar_no_chat', atual.id) }}" data-compartilhaveis="{{ url('compartilhaveis') }}" data-contatos="{{ url('contatos_do_chat') }}">
+            data-digitando="{{ url('digitando_no_chat', atual.id) }}" data-anexar="{{ url('anexar_no_chat', atual.id) }}" data-compartilhar="{{ url('compartilhar_no_chat', atual.id) }}" data-compartilhaveis="{{ url('compartilhaveis') }}" data-contatos="{{ url('contatos_do_chat') }}?conversa={{ atual.id }}">
         <input type="hidden" name="_csrf" value="{{ csrf }}">
         <div class="chat-ferramentas">
           <button class="chat-ferramenta" type="button" data-abrir="emojis" title="Emoji" aria-label="Emoji" aria-expanded="false">😊</button>

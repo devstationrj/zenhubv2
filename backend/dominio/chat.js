@@ -188,6 +188,42 @@ export async function contasMencionaveis(banco) {
   return linhas.map((l) => ({ id: l.id, nome: nomeDaConta(l), nomes: [...new Set([nomeDaConta(l), l.username].filter(Boolean))] }));
 }
 
+/**
+ * Quem pode ser mencionado nesta conversa: so quem esta nela. Na geral, todos;
+ * na da equipe, os membros da equipe; na conversa a dois, as duas pessoas.
+ */
+export async function mencionaveisDaConversa(banco, conversaId) {
+  const c = await banco.um("SELECT id, tipo, equipe_id FROM core_conversa WHERE id = ?", [conversaId]);
+  if (!c) return [];
+  const todas = await contasMencionaveis(banco);
+  if (c.tipo === "geral") return todas;
+  const ids = new Set(c.tipo === "equipe"
+    ? await contasDaEquipe(banco, c.equipe_id)
+    : (await banco.consultar("SELECT usuario_id FROM core_conversamembro WHERE conversa_id = ?", [c.id])).map((l) => l.usuario_id));
+  return todas.filter((conta) => ids.has(conta.id));
+}
+
+// Um emoji "de verdade" (com tom de pele, juncoes como familia e bandeiras).
+const GRAFEMA_EMOJI = /^[\p{Extended_Pictographic}\p{Emoji_Presentation}\p{Emoji_Modifier}\p{Regional_Indicator}‍️⃣\u{E0020}-\u{E007F}#*0-9]+$/u;
+const TEM_DESENHO = /[\p{Extended_Pictographic}\p{Regional_Indicator}⃣]/u;
+const SEGMENTADOR = typeof Intl !== "undefined" && Intl.Segmenter ? new Intl.Segmenter("pt", { granularity: "grapheme" }) : null;
+
+/**
+ * Quantos emojis a mensagem tem, se ela e SO emoji (ate 3, como no WhatsApp e no
+ * iMessage, que mostram grande e sem balao). Fora isso, 0.
+ */
+export function soEmojis(texto) {
+  const t = String(texto ?? "").trim();
+  if (!t || t.length > 60 || !SEGMENTADOR) return 0;
+  let n = 0;
+  for (const { segment } of SEGMENTADOR.segment(t)) {
+    if (/^\s+$/u.test(segment)) continue;
+    if (!GRAFEMA_EMOJI.test(segment) || !TEM_DESENHO.test(segment)) return 0;
+    if (++n > 3) return 0;
+  }
+  return n;
+}
+
 const escaparRegex = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const ANTES = "(^|[^\\p{L}\\p{N}_])";
 const DEPOIS = "(?![\\p{L}\\p{N}_])";
@@ -234,7 +270,7 @@ export async function mensagens(banco, conversaId, usuario, { limite = 200 } = {
     [conversaId],
   );
   if (!linhas.length) return [];
-  const mencionaveis = await contasMencionaveis(banco);
+  const mencionaveis = await mencionaveisDaConversa(banco, conversaId);
   const ids = linhas.map((m) => m.id);
   const marcas = ids.map(() => "?").join(",");
 
@@ -277,6 +313,7 @@ export async function mensagens(banco, conversaId, usuario, { limite = 200 } = {
       tipo,
       texto: m.texto,
       texto_html: htmlDaMensagem(m.texto, mencionaveis),
+      emojis: tipo === "texto" ? soEmojis(m.texto) : 0,
       arquivo: m.arquivo ?? "",
       nome_arquivo: m.nome_arquivo ?? "",
       tamanho: tamanhoLegivel(m.tamanho),
@@ -390,12 +427,10 @@ export function criarGravacoesDoChat({ banco, hub }) {
       hub.publicar(assuntoDa(conversa.id), { novidade: { id: randomUUID(), por: usuario.id, texto: `${nome}: ${resumo}` } });
       hub.publicar(ASSUNTO_LISTA);
 
-      // Quem foi mencionado com @ recebe o sino, em qualquer conversa em que entre (ate na geral).
+      // Quem foi mencionado com @ recebe o sino (ate na geral) — so quem esta na conversa.
       let mencionados = [];
       if (notificar && texto.includes("@")) {
-        for (const id of mencionadosEm(texto, await contasMencionaveis(banco))) {
-          if (id !== usuario.id && (await acessoAConversa(banco, await contaParaAcesso(banco, id), conversa.id))) mencionados.push(id);
-        }
+        mencionados = mencionadosEm(texto, await mencionaveisDaConversa(banco, conversa.id)).filter((id) => id !== usuario.id);
         const onde = conversa.tipo === "geral" ? " na geral" : conversa.tipo === "equipe" ? ` em ${conversa.nome}` : "";
         if (mencionados.length) await notificar(banco, hub, mencionados, { tipo: "mencao", texto: `${nome} mencionou você${onde}: ${resumo}`, link: `/chat/${conversa.id}/` }, { exceto: usuario.id });
       }
