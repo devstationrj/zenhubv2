@@ -66,12 +66,18 @@ export class Formulario {
       });
   }
 
-  /** Busca no banco as opcoes das listas (responsavel, projeto...). */
+  /**
+   * Busca no banco as opcoes das listas (responsavel, projeto...). Um campo com
+   * `opcoesPara(banco, usuario, atual)` na definicao monta a propria lista — e o
+   * jeito de ela depender de quem esta preenchendo (as equipes da pessoa).
+   */
   async carregar() {
     for (const d of this.especificacoes) {
       if (d.tipo !== "relacao") continue;
       const atual = this.instancia?.[d.coluna] ?? null;
-      this.opcoes[d.nome] = await repositorio.opcoesDeRelacao(this.banco, d.para, { incluir: atual });
+      this.opcoes[d.nome] = d.opcoesPara
+        ? await d.opcoesPara(this.banco, this.usuario, atual)
+        : await repositorio.opcoesDeRelacao(this.banco, d.para, { incluir: atual });
     }
     return this;
   }

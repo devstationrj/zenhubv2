@@ -67,7 +67,7 @@ describe("imagens do item da agenda", () => {
     await editor.get(`/agenda/nova/?data=${hoje}`);
     const form = new FormData();
     form.set("_csrf", editor.csrf);
-    for (const [k, v] of Object.entries({ titulo: "Gravacao com arte", data: hoje, hora: "", tipo: "gravacao", canal: "", responsavel: "", observacoes: "" })) form.set(k, v);
+    for (const [k, v] of Object.entries({ titulo: "Gravacao com arte", data: hoje, hora: "", tipo: "gravacao", canal: "", visibilidade: "todos", equipe: "", observacoes: "" })) form.set(k, v);
     form.set("imagem", new Blob([PNG], { type: "image/png" }), "roteiro.png");
     assert.equal((await editor.pedir("/agenda/nova/", { metodo: "POST", corpo: form })).status, 302);
 
@@ -75,7 +75,7 @@ describe("imagens do item da agenda", () => {
     assert.match(criado.imagem, /^agenda\/\d{4}\/\d{2}\/[0-9a-f-]+\.png$/);
     assert.equal((await anexos(criado.id))[0].nome, "roteiro.png");
 
-    const semana = html((await editor.get("/agenda/")).texto);
+    const semana = html((await editor.get("/agenda/?ver=semana")).texto);
     assert.match(semana, new RegExp(`<a class="card-capa" href="/agenda/${criado.id}/"[^>]*> <img src="/media/${criado.imagem}"`));
     assert.match(semana, new RegExp(`data-cartao="${criado.id}" data-arrastar data-mover="/agenda/${criado.id}/mover/" data-de="${hoje}"`));
   });
@@ -123,9 +123,11 @@ describe("imagens do item da agenda", () => {
     assert.ok(!detalhe.includes("data-soltar-imagens"));
     assert.ok(!detalhe.includes("Pôr de capa") && !detalhe.includes("Tirar capa"));
 
-    const semana = (await leitor.get("/agenda/")).texto;
-    assert.ok(!semana.includes("data-arrastar") && !semana.includes("data-soltar-em"));
-    assert.match(semana, new RegExp(`class="t abrir-cartao" href="/agenda/${id}/"`), "o cartao abre o detalhe");
+    for (const ver of ["mes", "semana"]) {
+      const tela = (await leitor.get(`/agenda/?ver=${ver}`)).texto;
+      assert.ok(!tela.includes("data-arrastar") && !tela.includes("data-soltar-em"), ver);
+      assert.match(tela, new RegExp(`class="t abrir-cartao" href="/agenda/${id}/"`), `${ver}: o cartao abre o detalhe`);
+    }
 
     assert.equal((await anexar(leitor, id, ["b.png"])).status, 403);
     assert.equal((await leitor.post(`/agenda/${id}/imagens/${a.id}/excluir/`)).status, 403);

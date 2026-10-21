@@ -93,6 +93,14 @@ export const TIPOS_AGENDA = [
   ["entrega", "Entrega"],
 ];
 
+// Quem ve um item da agenda (22/10/2026): todo mundo (como sempre foi), so uma
+// equipe (equipe_id) ou so quem criou (o responsavel). A regra mora em consultas.js.
+export const VISIBILIDADES_AGENDA = [
+  ["todos", "Todo mundo"],
+  ["equipe", "Só uma equipe"],
+  ["pessoal", "Só eu"],
+];
+
 export const STATUS_INFLUENCIADOR = [
   ["prospeccao", "Prospecção"],
   ["negociacao", "Negociação"],
@@ -269,6 +277,8 @@ export const MODELOS = {
       tipo: escolha("tipo", TIPOS_AGENDA, { padrao: "publicacao" }),
       canal: escolha("canal", CANAIS, { branco: true }),
       responsavel: relacao("responsavel", "responsável", "responsavel"),
+      visibilidade: escolha("quem vê", VISIBILIDADES_AGENDA, { padrao: "todos" }),
+      equipe: relacao("equipe", "equipe", "equipe"),
       observacoes: longo("observações"),
       imagem: texto("imagem", 100, { branco: true, imagem: true }),
       mlabs_post_id: texto("id do post no mLabs", 40, { branco: true, sistema: true }),

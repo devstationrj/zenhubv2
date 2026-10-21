@@ -18,7 +18,7 @@ uma parte do painel:
 | RD Station Marketing | Métricas > RD Station > Marketing, `backend/integracoes/rd_marketing.js`; o mês: conversões por ativo, e-mails de campanha e de automação, **só contagens** |
 | Tráfego pago (Meta e Google Ads) | canal + `metrica`, busca em `backend/integracoes/fontes/` |
 | YouTube, Kwai, Podcast | canais + `metrica` |
-| Agenda semanal | `itemagenda` |
+| Agenda (mês, semana ou lista; itens de todos, de uma equipe ou pessoais) | `itemagenda`, `backend/web/visoes/agenda.js` |
 | Influenciadores | `influenciador` |
 | Corporativo (perfis dos diretores) | `perfil` |
 
@@ -200,6 +200,24 @@ entra um bloco na cor com a inicial. A aba **Arquivos** (`/arquivos/`, `consulta
 no jeito do Drive: filtro por tipo (`?tipo=`), grupos por projeto (sem projeto por último) e cartão
 com capa (`core_arquivo.capa`, `media/arquivos/`) ou o ícone do tipo. Salvar um arquivo volta para
 Arquivos (`cadastros.js`: `volta: "arquivos"`); o assunto de tempo real é `arquivos`.
+
+**A Agenda é um calendário, e cada item diz quem o vê** (22/10/2026, migração `0011`).
+Três visões pela URL (`?ver=mes`, o padrão; `semana`; `lista`), com a barra Hoje / ‹ › / período /
+seletor em `paginas/agenda.html` — tudo link, então funciona sem JavaScript e o tempo real pede o
+mesmo endereço de volta. O mês (`_agenda_mes.html`, `consultas.mesDaAgenda`) é a grade de semanas
+inteiras com cartões compactos (`.cartao-mini`, barrinha na cor do tipo) e o mesmo arrastar da
+semana (`quadro.js`: `data-quadro="data"`, `data-soltar-em` em cada dia); a semana é a de sempre
+(`?semana=` sozinho continua abrindo-a); a lista são os próximos 90 dias por dia. **Quem vê**
+(`core_itemagenda.visibilidade`: `todos`, o padrão; `equipe` + `equipe_id`; `pessoal`): todo mundo
+vê os de todos; os pessoais só o responsável (quem salvou); os de equipe só os membros da equipe —
+e quem administra (ou é superusuário) vê os de **toda** equipe, mas **não** os pessoais dos outros.
+A regra é uma só, `alcanceDaAgenda` + o filtro em `dominio/consultas.js`, e vale para **todas** as
+rotas da agenda (ver, editar, excluir, mover, imagens): quem não vê recebe **404**, pelo gancho
+`podeMexer` da ficha (`visoes/crud.js`) e das imagens. No formulário, o campo `equipe` só oferece
+as equipes da pessoa (quem administra escolhe qualquer uma) — é o `opcoesPara` que o motor ganhou
+para listas que dependem de quem preenche; "Só uma equipe" exige a equipe, e as outras escolhas a
+apagam (`validar` da definição). A Visão geral mostra só o que a conta vê (agenda de hoje, os
+próximos sete dias, "suas equipes" no título) — o primeiro passo da Visão geral por pessoa.
 
 **As abas do operacional novo já existem** (22/10/2026): Esteira, Pauta, Zen Fluxo, Mural e Chat
 estão no menu e nas rotas, mas **em construção** (`paginas/em_construcao.html`) e escondidas pelo

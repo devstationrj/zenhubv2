@@ -73,7 +73,7 @@ describe("React nos botoes de adicionar, editar e excluir", () => {
 
   test("excluir leva a pergunta e o que acontece; sem JavaScript, cai na pagina de confirmacao", async () => {
     await n.get("/agenda/nova/");
-    await n.post("/agenda/nova/", { titulo: 'Live "especial" <b>', data: "2026-10-07", tipo: "live" });
+    await n.post("/agenda/nova/", { titulo: 'Live "especial" <b>', data: "2026-10-07", tipo: "live", visibilidade: "todos" });
     const id = (await app.banco.um("SELECT id FROM core_itemagenda ORDER BY id DESC")).id;
     const t = (await n.get(`/agenda/${id}/`)).texto.replace(/\s+/g, " ");
     const botao = /<a class="btn tiny ghost acao acao-excluir" href="([^"]+)" data-acao="excluir" data-rotulo="Excluir" data-confirmar-titulo="([^"]+)" data-confirmar-texto="[^"]+"/.exec(t);

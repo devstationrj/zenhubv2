@@ -6,8 +6,8 @@
 
 import { agoraParaBanco } from "../dominio/tempo.js";
 import {
-  ddlAnexos, ddlAnexosDaAgenda, ddlBase, ddlBiografiaDaEquipe, ddlCapasDeProjeto, ddlEquipes, ddlFotoDaEquipe,
-  ddlPedidosDeAcesso, ddlQuadros,
+  ddlAgendaCompartilhada, ddlAnexos, ddlAnexosDaAgenda, ddlBase, ddlBiografiaDaEquipe, ddlCapasDeProjeto, ddlEquipes,
+  ddlFotoDaEquipe, ddlPedidosDeAcesso, ddlQuadros,
 } from "./esquema.js";
 
 // Os tres niveis de acesso. Sao dados do sistema, nao cadastro do dia a dia:
@@ -104,6 +104,13 @@ export const MIGRACOES = [
     descricao: "O cartão do projeto ganha capa, cor, borda e fonte do título; o arquivo ganha capa.",
     async aplicar(tx) {
       await tx.executarDdl(ddlCapasDeProjeto(tx.dialeto));
+    },
+  },
+  {
+    id: "0011_agenda_compartilhada",
+    descricao: "O item da agenda diz quem o vê: todo mundo, só uma equipe ou só quem criou.",
+    async aplicar(tx) {
+      await tx.executarDdl(ddlAgendaCompartilhada(tx.dialeto));
     },
   },
 ];

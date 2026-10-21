@@ -1,7 +1,8 @@
 // A visao geral: tudo num lugar so — as demandas dos seus quadros, vendas (CRM),
 // anuncios, agenda e projetos — com os melhores graficos de cada um.
 
-import { visaoGeral } from "../../dominio/consultas.js";
+import { alcanceDaAgenda, visaoGeral } from "../../dominio/consultas.js";
+import { equipesDaPessoa } from "../../dominio/equipes.js";
 import { demandasNaVisao } from "../../dominio/quadros.js";
 import { montanha } from "../graficos.js";
 import { ROTAS } from "../rotas.js";
@@ -17,7 +18,7 @@ const SECOES = [
   { chave: "demandas", nome: "Demandas", resumo: "os prazos dos seus quadros" },
   { chave: "vendas", nome: "Vendas", resumo: "funil do RD Station CRM" },
   { chave: "anuncios", nome: "Anúncios", resumo: "leads, investimento e custo" },
-  { chave: "agenda", nome: "Agenda e projetos", resumo: "hoje e o que está em andamento" },
+  { chave: "agenda", nome: "Agenda e projetos", resumo: "sua agenda e o que está em andamento" },
 ];
 
 export function registrarInicio(app, ctx) {
@@ -26,7 +27,9 @@ export function registrarInicio(app, ctx) {
   app.get(ROTAS.visao_geral, exigirLogin, async (req, res) => {
     const hoje = hojeDaEmpresa(config);
     const numeros = await montarNumeros({ banco, config, env, funil });
-    const visao = await visaoGeral(banco, hoje);
+    // A agenda e a de quem esta olhando: so o que essa conta ve (consultas.js).
+    const visao = await visaoGeral(banco, hoje, alcanceDaAgenda(req.usuario));
+    const minhas_equipes = req.usuario.responsavel?.id ? await equipesDaPessoa(banco, req.usuario.responsavel.id) : [];
     // As demandas sao as dos quadros de quem esta olhando — cada um ve as suas.
     const demandas = await demandasNaVisao(banco, req.usuario, hoje, config.fuso);
     const criadas = montanha(
@@ -48,6 +51,7 @@ export function registrarInicio(app, ctx) {
         subtitulo: "demandas, vendas, anúncios, agenda e projetos num lugar só",
         ...visao,
         ...numeros,
+        minhas_equipes,
         demandas,
         criadas,
         criadas_total: demandas.por_semana.reduce((soma, s) => soma + s.n, 0),

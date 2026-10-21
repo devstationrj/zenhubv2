@@ -212,7 +212,7 @@ describe("mudou para um, muda para todos", () => {
     await editor.get(`/demandas/${quadro}/`);
     await editor.post(`/demandas/cartoes/${id}/concluir/`);
     await editor.get("/agenda/nova/");
-    await editor.post("/agenda/nova/", { titulo: "Item publico", data: "2026-10-01", tipo: "reuniao" });
+    await editor.post("/agenda/nova/", { titulo: "Item publico", data: "2026-10-01", tipo: "reuniao", visibilidade: "todos" });
     assert.ok(await intrusa.esperar(mudou("agenda")), "o resto continua chegando");
     assert.ok(!intrusa.eventos.some((e) => /^(quadro|cartao|meus-quadros):/.test(e.dados?.assunto ?? "")), "nada do quadro alheio");
     await intrusa.fechar();

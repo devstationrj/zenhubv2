@@ -18,6 +18,9 @@
       <dt>Responsável</dt>
       <dd>{{ item.responsavel or "a definir" }}</dd>
 
+      <dt>Quem vê</dt>
+      <dd>{% if item.equipe %}<span class="etiqueta etiqueta-equipe cor-{{ item.equipe_cor }}">{{ item.equipe }}</span>{% elif item.visibilidade == "pessoal" %}Só você{% else %}Todo mundo{% endif %}</dd>
+
     </dl>
   </div>
 </section>

@@ -5,10 +5,27 @@
 // mlabs_post_id, origem) e coisa de sistema e nao aparece sozinho para quem
 // cadastra.
 
+import { equipesDaPessoa } from "../dominio/equipes.js";
 import { NIVEIS, podeAdministrar } from "../dominio/permissoes.js";
 import { validarSenha } from "../dominio/senhas.js";
 import * as contas from "../dominio/contas.js";
 import * as repositorio from "../dominio/repositorio.js";
+
+/**
+ * As equipes que podem ver um item da agenda: as da pessoa que esta preenchendo.
+ * Quem administra escolhe qualquer uma. A equipe ja gravada continua na lista
+ * (senao editar um item apagaria a escolha sem ninguem pedir).
+ */
+async function equipesParaAgenda(banco, usuario, atual) {
+  if (podeAdministrar(usuario)) return repositorio.opcoesDeRelacao(banco, "equipe");
+  const minhas = usuario?.responsavel?.id ? await equipesDaPessoa(banco, usuario.responsavel.id) : [];
+  const opcoes = minhas.map((e) => ({ valor: e.id, rotulo: e.nome }));
+  if (atual && !opcoes.some((o) => o.valor === atual)) {
+    const e = await banco.um("SELECT id, nome FROM core_equipe WHERE id = ?", [atual]);
+    if (e) opcoes.push({ valor: e.id, rotulo: e.nome });
+  }
+  return opcoes;
+}
 
 const SEM_RESPONSAVEL = { responsavel: "sem responsável" };
 /** O que pode ser um nome de usuario (o mesmo que o Django aceitava). */
@@ -83,11 +100,26 @@ export const DEFINICOES = {
       { nome: "tipo" },
       { nome: "canal" },
       {
+        nome: "visibilidade", rotulo: "quem vê",
+        ajuda: "Todo mundo que entra no painel, só os membros de uma equipe sua, ou só você.",
+      },
+      { nome: "equipe", opcoesPara: equipesParaAgenda, ajuda: "Só vale com “Só uma equipe”." },
+      {
         nome: "imagem", rotulo: "imagem de capa", somenteNovo: true,
         ajuda: "Opcional. Outras imagens se anexam depois, no próprio item.",
       },
       { nome: "observacoes", linhas: 4 },
     ],
+    vazio: { equipe: "escolha a equipe" },
+    // "Só uma equipe" pede a equipe; nas outras escolhas a equipe nao faz sentido e sai.
+    async validar(form) {
+      if (form.erros.visibilidade || form.erros.equipe) return;
+      if (form.valores.visibilidade === "equipe") {
+        if (!form.valores.equipe) form.erros.equipe = ["Escolha a equipe que vê este item."];
+      } else {
+        form.valores.equipe = null;
+      }
+    },
   },
 
   projeto: {

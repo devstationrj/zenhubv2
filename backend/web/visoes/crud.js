@@ -14,6 +14,8 @@
 //   arquivos(id)  imagens do registro no disco, para apagar junto na exclusao
 //   extras        valores fixos gravados junto (ex.: a metrica lancada aqui e sempre "manual")
 //   automaticos(req)  valores que dependem de quem salva (o responsavel da demanda e da agenda)
+//   podeMexer(req, instancia)  se esta conta alcanca este registro; false = 404, como se
+//                 nao existisse (a agenda usa a regra de quem ve o item)
 //   presenca      prefixo de "quem esta editando" (ex.: "demanda")
 //   iniciais(req) valores sugeridos no formulario novo
 //   destinoDepoisDeCriar(id) / destinoDepoisDeEditar(id) / destinoDepoisDeExcluir(id)
@@ -111,6 +113,7 @@ export function fluxoDeEdicao(ctx, ficha) {
     const id = idDe(req.params.pk);
     let instancia = id ? await repositorio.obter(banco, ficha.chave, id) : null;
     if (!instancia) return naoEncontrado(res);
+    if (ficha.podeMexer && !(await ficha.podeMexer(req, instancia))) return naoEncontrado(res);
 
     const enviado = req.method === "POST";
     const antes = ficha.retrato ? await ficha.retrato(id) : null;
@@ -181,6 +184,7 @@ export function fluxoDeExclusao(ctx, ficha) {
     const id = idDe(req.params.pk);
     const instancia = id ? await repositorio.obter(banco, ficha.chave, id) : null;
     if (!instancia) return naoEncontrado(res);
+    if (ficha.podeMexer && !(await ficha.podeMexer(req, instancia))) return naoEncontrado(res);
 
     if (req.method === "POST") {
       const arquivos = (await ficha.arquivos?.(id)) ?? [];

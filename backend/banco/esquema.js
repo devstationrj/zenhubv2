@@ -342,6 +342,20 @@ export function ddlPedidosDeAcesso(dialeto) {
 }
 
 /**
+ * A agenda compartilhada (migracao 0011): cada item diz quem o ve — todo mundo
+ * (o padrao, como sempre foi), so uma equipe (equipe_id) ou so quem criou
+ * ("pessoal": o responsavel). A regra de quem ve mora em dominio/consultas.js.
+ */
+export function ddlAgendaCompartilhada(dialeto) {
+  const t = tipos(dialeto);
+  return [
+    `ALTER TABLE core_itemagenda ADD COLUMN visibilidade ${t.texto(20)} NOT NULL DEFAULT 'todos'`,
+    `ALTER TABLE core_itemagenda ADD COLUMN equipe_id ${t.inteiro} NULL REFERENCES core_equipe (id) ON DELETE SET NULL`,
+    `CREATE INDEX IF NOT EXISTS idx_agenda_equipe ON core_itemagenda (equipe_id)`,
+  ];
+}
+
+/**
  * Capas e visual dos projetos e arquivos (migracao 0010): o cartao do projeto tem
  * uma imagem de capa e e personalizado (cor, borda, fonte do titulo); o arquivo
  * tambem ganha capa. Imagem fica em media/projetos/ e media/arquivos/.

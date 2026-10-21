@@ -103,6 +103,94 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
 .avatar{width:24px; height:24px; border-radius:50%; display:inline-grid; place-items:center; background:var(--accent-soft); color:var(--accent-ink); font-size:11px; font-weight:600; flex:none}
 
 .cartao-trello.cartao-vaga{background:rgba(47,95,224,.06)!important}
+/* Quem vê o item: a equipe (na cor dela) ou "só você". */
+.etiqueta.etiqueta-equipe{background:var(--eq-soft, var(--accent-soft)); color:var(--eq, var(--accent-ink))}
+.etiqueta.etiqueta-pessoal{background:var(--surface-3); color:var(--muted); border:1px dashed var(--line-strong); line-height:18px}
+
+/* =====================================================================
+   AGENDA (22/10/2026): a barra de cima, o mês em grade e a lista.
+   (A semana em colunas é o .week dos quadros, logo acima.)
+   ===================================================================== */
+.agenda-barra{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:6px}
+.agenda-setas{display:flex; gap:2px}
+.agenda-setas .btn{min-width:30px; padding:0 8px; font-size:18px; line-height:1}
+.agenda-periodo{font-size:17px; font-weight:600; color:var(--ink); margin:0 4px; text-transform:none}
+.agenda-periodo::first-letter{text-transform:uppercase}
+.agenda-dica{margin:0 0 14px; font-size:13px; color:var(--muted)}
+/* O seletor Mês | Semana | Lista: um trilho tonal com a pílula no escolhido (como o das Métricas). */
+.segmento{display:inline-flex; gap:2px; padding:3px; border-radius:var(--r-btn); background:var(--surface-3)}
+.segmento a{padding:5px 14px; border-radius:var(--r-btn); font-size:13px; font-weight:500; color:var(--ink-2); text-decoration:none; transition:background-color .2s ease, color .2s ease}
+.segmento a:hover{color:var(--ink); background:var(--surface-2)}
+.segmento a[aria-current="true"]{color:var(--ink); background:var(--seletor-luz)}
+.segmento a:focus-visible{outline:2px solid var(--accent); outline-offset:1px}
+
+/* ---------- o mês ---------- */
+.mes{display:flex; flex-direction:column; gap:6px}
+.mes-cabecalho,.mes-semana{display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px}
+.mes-cabecalho span{padding:0 10px 4px; font-size:12px; font-weight:600; color:var(--muted); text-transform:lowercase}
+.mes-dia{display:flex; flex-direction:column; min-height:118px; min-width:0; background:var(--surface-3); border:1px solid var(--line); border-radius:10px}
+.mes-dia.fora{background:transparent; border-style:dashed; border-color:var(--line-soft)}
+.mes-dia.fora>header .d{color:var(--faint)}
+.mes-dia.today{background:var(--hoje-bg); border-color:var(--hoje-line)}
+.mes-dia>header{display:flex; align-items:center; gap:6px; padding:8px 8px 4px 10px}
+.mes-dia>header .d{font-size:14px; font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums}
+.mes-dia.today>header .d{color:var(--accent)}
+.mes-dia>header .pill{padding:0 6px; font-size:10.5px; line-height:16px}
+.mes-add{margin-left:auto; width:22px; height:22px; display:grid; place-items:center; border-radius:6px; color:var(--faint); font-size:16px; line-height:1; text-decoration:none; opacity:0; transition:opacity .15s ease, background-color .15s ease}
+.mes-dia:hover .mes-add,.mes-add:focus-visible{opacity:1}
+.mes-add:hover{background:var(--surface-2); color:var(--ink)}
+.mes-dia .stack{display:flex; flex-direction:column; gap:3px; padding:0 6px 6px; flex:1}
+.mes-dia.recebendo{background:var(--accent-soft); border-color:var(--line-accent)}
+/* O cartão compacto: a cor do tipo na barrinha, a hora e o título numa linha só. */
+.cartao-mini{--tipo:var(--line-strong); margin:0; padding:0; background:var(--card); border:1px solid var(--line); border-radius:6px; min-width:0}
+.cartao-mini:hover{border-color:var(--line-accent)}
+.cartao-mini .t{display:flex; align-items:center; gap:5px; padding:3px 7px 3px 5px; font-size:12px; line-height:1.4; color:var(--ink); text-decoration:none; min-width:0}
+.cartao-mini .t span{flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:500}
+.cartao-mini time{flex:none; font-size:11px; color:var(--muted); font-variant-numeric:tabular-nums}
+.cartao-mini .mini-cor{flex:none; width:3px; height:14px; border-radius:2px; background:var(--tipo)}
+.cartao-mini .mini-selo{flex:none; color:var(--faint)}
+.cartao-mini.tipo-gravacao{--tipo:#e8893a}.cartao-mini.tipo-live{--tipo:#e5534b}.cartao-mini.tipo-publicacao{--tipo:#2fa36e}
+.cartao-mini.tipo-reuniao{--tipo:#3b7bff}.cartao-mini.tipo-edicao{--tipo:#2aa0bd}.cartao-mini.tipo-entrega{--tipo:#d4a017}
+/* Item de uma equipe: a cor da equipe toma o cartão. */
+.cartao-mini[class*="cor-"]{background:var(--eq-soft); border-color:transparent}
+.cartao-mini[class*="cor-"] .t,.cartao-mini[class*="cor-"] time{color:var(--eq)}
+.cartao-mini.cartao-vaga{background:rgba(47,95,224,.06)!important}
+.cartao-mini.cartao-fantasma{box-shadow:0 10px 24px rgba(20,27,45,.22)!important}
+@media(max-width:900px){
+  .mes-cabecalho span{padding:0 4px 2px; font-size:11px}
+  .mes-dia{min-height:72px; border-radius:7px}
+  .mes-dia>header{padding:5px 5px 2px 6px}
+  .mes-dia>header .d{font-size:12.5px}
+  .mes-dia>header .pill{display:none}
+  .mes-add{display:none}
+  .mes-dia .stack{gap:2px; padding:0 4px 4px}
+  /* No celular, cada item vira só uma barrinha na cor: o dia abre a semana. */
+  .cartao-mini .t{padding:0}
+  .cartao-mini .t span,.cartao-mini time,.cartao-mini .mini-selo{display:none}
+  .cartao-mini .mini-cor{width:100%; height:5px; border-radius:3px}
+}
+
+/* ---------- a lista ---------- */
+.agenda-lista{display:flex; flex-direction:column; gap:14px}
+.lista-dia{display:grid; grid-template-columns:72px minmax(0,1fr); gap:14px; align-items:start}
+.lista-dia>header{display:flex; flex-direction:column; align-items:flex-start; gap:2px; padding-top:6px}
+.lista-dia>header .d{font-size:22px; font-weight:700; line-height:1; color:var(--ink); font-variant-numeric:tabular-nums}
+.lista-dia>header .m{font-size:12px; font-weight:600; color:var(--muted)}
+.lista-dia.today>header .d{color:var(--accent)}
+.lista-dia>header .pill{margin-top:4px}
+.lista-itens{display:flex; flex-direction:column; gap:6px; min-width:0}
+.lista-item{display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 14px; background:var(--card); border:1px solid var(--line); border-radius:var(--r-sm); color:var(--ink); text-decoration:none; min-width:0}
+.lista-item:hover{border-color:var(--line-accent); background:var(--card)}
+.lista-item time{flex:none; width:44px; font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums}
+.lista-item b{flex:1 1 200px; min-width:0; font-size:14px; font-weight:500; overflow-wrap:anywhere}
+.lista-item .lista-quem{display:flex; align-items:center; gap:6px; margin-left:auto}
+.agenda-lista>.empty{padding:28px 18px}
+@media(max-width:600px){
+  .lista-dia{grid-template-columns:52px minmax(0,1fr); gap:10px}
+  .lista-dia>header .d{font-size:18px}
+  .lista-item{padding:8px 10px}
+  .lista-item .lista-quem .avatar{display:none}
+}
 
 /* ---------- os quadros das Demandas ---------- */
 .board.quadro-pessoal{display:flex; align-items:flex-start; gap:12px; overflow-x:auto; padding:2px 2px 14px}

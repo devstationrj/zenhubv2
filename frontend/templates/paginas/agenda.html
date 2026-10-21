@@ -1,19 +1,41 @@
 {% extends "base.html" %}
+{% from "parciais/_acoes.html" import acao with context %}
+{#
+  A agenda (22/10/2026): um calendário do mês (o padrão), a semana em colunas ou
+  a lista do que vem pela frente. A barra de cima tem "Hoje", as setas e o
+  seletor da visão; tudo é link (?ver=, ?mes=, ?semana=), então funciona sem
+  JavaScript e o tempo real pede o mesmo endereço de volta.
+  Só aparece o que esta conta vê: os itens de todo mundo, os das suas equipes e
+  os pessoais dela (consultas.js, alcanceDaAgenda).
+#}
 {% block conteudo %}
-<div class="sectionhead">
-  <p>{% if pode_editar %}Clique num cartão para ver as imagens e os detalhes; arraste para mudar de dia.{% else %}Clique num cartão para ver as imagens e os detalhes.{% endif %}</p>
+<div class="agenda-barra">
+  {% if ver != "lista" %}
+    <a class="btn tiny" href="{% if ver == 'semana' %}?ver=semana&amp;semana=0{% else %}?ver=mes{% endif %}">Hoje</a>
+    <nav class="agenda-setas" aria-label="Mudar o período">
+      <a class="btn tiny ghost" href="{{ anterior }}" aria-label="{% if ver == 'semana' %}Semana anterior{% else %}Mês anterior{% endif %}" title="{% if ver == 'semana' %}Semana anterior{% else %}Mês anterior{% endif %}">&lsaquo;</a>
+      <a class="btn tiny ghost" href="{{ proximo }}" aria-label="{% if ver == 'semana' %}Próxima semana{% else %}Próximo mês{% endif %}" title="{% if ver == 'semana' %}Próxima semana{% else %}Próximo mês{% endif %}">&rsaquo;</a>
+    </nav>
+  {% endif %}
+  <h2 class="agenda-periodo">{{ rotulo_periodo }}</h2>
   <div class="spacer"></div>
-  <a class="btn tiny" href="?semana={{ semana_anterior }}">&larr; Semana anterior</a>
-  <a class="btn tiny" href="?semana=0">Esta semana</a>
-  <a class="btn tiny" href="?semana={{ semana_proxima }}">Próxima semana &rarr;</a>
+  <nav class="segmento" aria-label="Como ver a agenda">
+    <a href="?ver=mes" {% if ver == "mes" %}aria-current="true"{% endif %}>Mês</a>
+    <a href="?ver=semana" {% if ver == "semana" %}aria-current="true"{% endif %}>Semana</a>
+    <a href="?ver=lista" {% if ver == "lista" %}aria-current="true"{% endif %}>Lista</a>
+  </nav>
+  {% if pode_editar %}{{ acao("adicionar", "Novo item", url("criar_item_agenda") ~ "?next=" ~ ((url("agenda") ~ voltar) | urlencode), { classe: "tiny" }) }}{% endif %}
 </div>
+<p class="agenda-dica">{% if pode_editar %}Clique num cartão para ver as imagens e os detalhes; arraste para mudar de dia.{% else %}Clique num cartão para ver as imagens e os detalhes.{% endif %}</p>
 
 {#
   data-vivo faz este bloco se atualizar sozinho quando alguém muda a agenda: o
   servidor avisa pelo canal de tempo real e a tela pede este mesmo endereço de
-  novo (com a mesma semana) para trocar só o que mudou.
+  novo (com a mesma visão e o mesmo período) para trocar só o que mudou.
 #}
-<div class="week" data-quadro="data" data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="agenda">
-  {% include "parciais/_agenda_semana.html" %}
+<div class="{% if ver == 'semana' %}week{% elif ver == 'lista' %}agenda-lista{% else %}mes{% endif %}" {% if ver != "lista" %}data-quadro="data"{% endif %} data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="agenda">
+  {% if ver == "semana" %}{% include "parciais/_agenda_semana.html" %}
+  {% elif ver == "lista" %}{% include "parciais/_agenda_lista.html" %}
+  {% else %}{% include "parciais/_agenda_mes.html" %}{% endif %}
 </div>
 {% endblock %}

@@ -1,0 +1,30 @@
+{#
+  A lista: o que vem pela frente, de hoje em diante, um grupo por dia. Cada linha
+  abre a tela do item. Sem arrastar aqui — a lista é para ler de cima a baixo.
+#}
+{% for dia in dias %}
+  <section class="lista-dia {% if dia.hoje %}today{% endif %}" aria-label="{{ dia.data | data('l, d/m') }}">
+    <header>
+      <span class="d">{{ dia.data | data("j") }}</span>
+      <span class="m">{{ dia.data | data("D") }} · {{ dia.data | data("M") }}</span>
+      {% if dia.hoje %}<span class="pill accent">Hoje</span>{% endif %}
+    </header>
+    <div class="lista-itens">
+      {% for item in dia.itens %}
+        <a class="lista-item cartao-clicavel {% if item.visibilidade == 'equipe' %}cor-{{ item.equipe_cor }}{% endif %}" href="{{ url('item_agenda_detalhe', item.id) }}">
+          <time>{{ item.hora | hora("H:i") or "—" }}</time>
+          <span class="etiqueta tipo-{{ item.tipo }}">{{ item.tipo_rotulo }}</span>
+          <b>{{ item.titulo }}</b>
+          <span class="lista-quem">
+            {% if item.canal %}<span class="etiqueta etiqueta-canal">{{ item.canal_rotulo }}</span>{% endif %}
+            {% if item.equipe %}<span class="etiqueta etiqueta-equipe">{{ item.equipe }}</span>
+            {% elif item.visibilidade == "pessoal" %}<span class="etiqueta etiqueta-pessoal">só você</span>{% endif %}
+            {% if item.responsavel %}<span class="avatar" title="Responsável: {{ item.responsavel }}">{{ item.responsavel_iniciais }}</span>{% endif %}
+          </span>
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+{% else %}
+  <div class="empty">Nada agendado nos próximos 90 dias.</div>
+{% endfor %}

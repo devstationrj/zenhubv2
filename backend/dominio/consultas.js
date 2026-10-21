@@ -8,9 +8,10 @@
 // Datas vazias vao para o fim ((coluna IS NULL) primeiro).
 
 import {
-  CANAIS, STATUS_INFLUENCIADOR, STATUS_PROJETO, TIPOS_AGENDA, TIPOS_ARQUIVO, rotuloDe,
+  CANAIS, STATUS_INFLUENCIADOR, STATUS_PROJETO, TIPOS_AGENDA, TIPOS_ARQUIVO, VISIBILIDADES_AGENDA, rotuloDe,
 } from "./modelos.js";
-import { inicioDaSemana, minutosDesde, somarDias } from "./tempo.js";
+import { podeAdministrar } from "./permissoes.js";
+import { dataValida, inicioDaSemana, minutosDesde, primeiroDoMes, somarDias } from "./tempo.js";
 
 // ------------------------------------------------------------------ decoracao
 
@@ -19,9 +20,54 @@ function decorarItem(linha) {
     ...linha,
     tipo_rotulo: rotuloDe(TIPOS_AGENDA, linha.tipo),
     canal_rotulo: rotuloDe(CANAIS, linha.canal),
+    visibilidade_rotulo: rotuloDe(VISIBILIDADES_AGENDA, linha.visibilidade ?? "todos"),
     anexos: Number(linha.anexos ?? 0),
     responsavel_iniciais: iniciais(linha.responsavel),
   };
+}
+
+// ------------------------------------------------------------ quem ve o que
+//
+// Um item da agenda e de todo mundo (o padrao), de uma equipe ou so de quem criou.
+// Quem olha ve: os de todos; os pessoais em que e o responsavel; os das equipes de
+// que a pessoa dele faz parte. Quem administra (e o superusuario) ve os de toda
+// equipe — mas nao os pessoais dos outros: esses sao o caderno de cada um.
+
+/** O alcance de uma conta na agenda: { pessoa, todasAsEquipes }. */
+export function alcanceDaAgenda(usuario) {
+  return { pessoa: usuario?.responsavel?.id ?? 0, todasAsEquipes: podeAdministrar(usuario) };
+}
+
+/** O pedaco de WHERE (com a tabela `i`) e os parametros que ele usa. */
+function filtroDaAgenda(alcance) {
+  const { pessoa, todasAsEquipes } = alcance ?? { pessoa: 0, todasAsEquipes: true };
+  const daEquipe = todasAsEquipes
+    ? "i.visibilidade = 'equipe'"
+    : "(i.visibilidade = 'equipe' AND i.equipe_id IN (SELECT equipe_id FROM core_equipemembro WHERE pessoa_id = ?))";
+  return {
+    sql: `(i.visibilidade = 'todos' OR (i.visibilidade = 'pessoal' AND i.responsavel_id = ?) OR ${daEquipe})`,
+    parametros: todasAsEquipes ? [pessoa] : [pessoa, pessoa],
+  };
+}
+
+const ITEM_COM_NOMES = `
+  SELECT i.*, r.nome AS responsavel, an.anexos, e.nome AS equipe, e.cor AS equipe_cor
+    FROM core_itemagenda i
+    LEFT JOIN (SELECT item_id, COUNT(*) AS anexos FROM core_anexoagenda GROUP BY item_id) an ON an.item_id = i.id
+    LEFT JOIN core_responsavel r ON r.id = i.responsavel_id
+    LEFT JOIN core_equipe e ON e.id = i.equipe_id`;
+
+/** Os itens visiveis entre duas datas (inclusive), na ordem do calendario. */
+async function itensEntre(banco, inicio, fim, alcance) {
+  const f = filtroDaAgenda(alcance);
+  return (
+    await banco.consultar(
+      `${ITEM_COM_NOMES}
+        WHERE i.data >= ? AND i.data <= ? AND ${f.sql}
+        ORDER BY i.data, (i.hora IS NULL), i.hora, i.id`,
+      [inicio, fim, ...f.parametros],
+    )
+  ).map(decorarItem);
 }
 
 /** "Matheus Passos" -> "MP", "Thais" -> "TH": a bolinha do responsavel no cartao. */
@@ -32,30 +78,21 @@ function iniciais(nome) {
   return (partes[0][0] + partes[partes.length - 1][0]).toUpperCase();
 }
 
-const ITEM_COM_NOMES = `
-  SELECT i.*, r.nome AS responsavel, an.anexos
-    FROM core_itemagenda i
-    LEFT JOIN (SELECT item_id, COUNT(*) AS anexos FROM core_anexoagenda GROUP BY item_id) an ON an.item_id = i.id
-    LEFT JOIN core_responsavel r ON r.id = i.responsavel_id`;
-
 // ---------------------------------------------------------------------- visao
 
 /**
- * O que a Visao geral mostra da agenda e dos projetos. As demandas (os quadros
- * de cada conta) vem de dominio/quadros.js, so dos quadros de quem esta olhando.
+ * O que a Visao geral mostra da agenda e dos projetos, para quem esta olhando
+ * (`alcance`, de alcanceDaAgenda): so os itens que essa conta ve. As demandas
+ * (os quadros de cada conta) vem de dominio/quadros.js, so dos quadros dela.
  */
-export async function visaoGeral(banco, hoje) {
+export async function visaoGeral(banco, hoje, alcance = null) {
   const contar = async (sql, parametros = []) => (await banco.um(sql, parametros)).n;
   const inicio = inicioDaSemana(hoje);
+  const f = filtroDaAgenda(alcance);
 
-  const hoje_agenda = (
-    await banco.consultar(
-      `SELECT i.*, r.nome AS responsavel FROM core_itemagenda i
-         LEFT JOIN core_responsavel r ON r.id = i.responsavel_id
-        WHERE i.data = ? ORDER BY (i.hora IS NULL), i.hora, i.id`,
-      [hoje],
-    )
-  ).map(decorarItem);
+  const hoje_agenda = await itensEntre(banco, hoje, hoje, alcance);
+  // Os proximos sete dias, depois de hoje: o que vem pela frente para esta pessoa.
+  const proximos = (await itensEntre(banco, somarDias(hoje, 1), somarDias(hoje, 7), alcance)).slice(0, 8);
 
   const projetos = await banco.consultar(
     `SELECT p.*, r.nome AS responsavel FROM core_projeto p
@@ -68,10 +105,11 @@ export async function visaoGeral(banco, hoje) {
     // Da semana, e so dela: o antigo "a partir de domingo" contava tambem todas
     // as publicacoes das semanas seguintes.
     publicacoes_semana: await contar(
-      "SELECT COUNT(*) AS n FROM core_itemagenda WHERE tipo = 'publicacao' AND data >= ? AND data <= ?",
-      [inicio, somarDias(inicio, 6)],
+      `SELECT COUNT(*) AS n FROM core_itemagenda i WHERE i.tipo = 'publicacao' AND i.data >= ? AND i.data <= ? AND ${f.sql}`,
+      [inicio, somarDias(inicio, 6), ...f.parametros],
     ),
     hoje_agenda,
+    proximos,
     projetos,
   };
 }
@@ -86,18 +124,11 @@ export function deslocamentoDeSemana(bruto) {
   return Math.abs(n) <= 520 ? n : 0;
 }
 
-export async function semanaDaAgenda(banco, hoje, deslocamentoBruto) {
+export async function semanaDaAgenda(banco, hoje, deslocamentoBruto, alcance = null) {
   const deslocamento = deslocamentoDeSemana(deslocamentoBruto);
   const inicio = somarDias(inicioDaSemana(hoje), deslocamento * 7);
   const fim = somarDias(inicio, 6);
-
-  const itens = (
-    await banco.consultar(
-      `${ITEM_COM_NOMES}
-        WHERE i.data >= ? AND i.data <= ? ORDER BY i.data, (i.hora IS NULL), i.hora, i.id`,
-      [inicio, fim],
-    )
-  ).map(decorarItem);
+  const itens = await itensEntre(banco, inicio, fim, alcance);
 
   const dias = Array.from({ length: 7 }, (_, i) => {
     const data = somarDias(inicio, i);
@@ -111,9 +142,70 @@ export async function semanaDaAgenda(banco, hoje, deslocamentoBruto) {
   };
 }
 
-/** Um item da agenda, com os nomes — para a tela do item. */
-export async function detalheDoItem(banco, id) {
-  const linha = await banco.um(`${ITEM_COM_NOMES} WHERE i.id = ?`, [id]);
+/** "?mes=" chegou como texto qualquer: so "AAAA-MM" razoavel vale; senao, o mes de hoje. */
+export function mesPedido(bruto, hoje) {
+  const t = String(bruto ?? "").trim();
+  if (/^\d{4}-\d{2}$/.test(t) && dataValida(`${t}-01`)) {
+    const ano = Number(t.slice(0, 4));
+    if (Math.abs(ano - Number(hoje.slice(0, 4))) <= 10) return t;
+  }
+  return hoje.slice(0, 7);
+}
+
+/** Soma meses a um "AAAA-MM". */
+export function somarMeses(mes, n) {
+  const [ano, m] = mes.split("-").map(Number);
+  const d = new Date(Date.UTC(ano, m - 1 + n, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+/**
+ * O mes em grade de calendario: semanas inteiras, de domingo a sabado, cobrindo
+ * do primeiro ao ultimo dia do mes (os dias de fora entram apagados, para a grade
+ * nao ter buraco). Cada dia traz os itens que esta conta ve.
+ */
+export async function mesDaAgenda(banco, hoje, mesBruto, alcance = null) {
+  const mes = mesPedido(mesBruto, hoje);
+  const primeiro = `${mes}-01`;
+  const ultimo = somarDias(`${somarMeses(mes, 1)}-01`, -1);
+  const inicio = inicioDaSemana(primeiro);
+  const fim = somarDias(inicioDaSemana(ultimo), 6);
+  const itens = await itensEntre(banco, inicio, fim, alcance);
+
+  const semanas = [];
+  for (let data = inicio; data <= fim; data = somarDias(data, 7)) {
+    semanas.push(Array.from({ length: 7 }, (_, i) => {
+      const dia = somarDias(data, i);
+      return { data: dia, no_mes: dia.startsWith(mes), hoje: dia === hoje, itens: itens.filter((x) => x.data === dia) };
+    }));
+  }
+
+  return {
+    mes, primeiro, ultimo, semanas,
+    total: itens.filter((x) => x.data.startsWith(mes)).length,
+    mes_anterior: somarMeses(mes, -1),
+    mes_proximo: somarMeses(mes, 1),
+    mes_de_hoje: mes === hoje.slice(0, 7),
+  };
+}
+
+/** A lista: o que vem pela frente (de hoje em diante, ate 90 dias), agrupado por dia. */
+export async function listaDaAgenda(banco, hoje, alcance = null) {
+  const fim = somarDias(hoje, 90);
+  const itens = await itensEntre(banco, hoje, fim, alcance);
+  const dias = [];
+  for (const item of itens) {
+    let d = dias[dias.length - 1];
+    if (!d || d.data !== item.data) dias.push((d = { data: item.data, hoje: item.data === hoje, itens: [] }));
+    d.itens.push(item);
+  }
+  return { dias, inicio: hoje, fim, total: itens.length };
+}
+
+/** Um item da agenda, com os nomes — para a tela do item. So se esta conta o ve. */
+export async function detalheDoItem(banco, id, alcance = null) {
+  const f = filtroDaAgenda(alcance);
+  const linha = await banco.um(`${ITEM_COM_NOMES} WHERE i.id = ? AND ${f.sql}`, [id, ...f.parametros]);
   return linha ? decorarItem(linha) : null;
 }
 

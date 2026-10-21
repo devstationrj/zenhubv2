@@ -11,7 +11,7 @@
 {% block conteudo %}
 
 <div class="detalhe-acoes">
-  <a class="btn tiny ghost" href="{{ url('agenda') }}?semana={{ semana_do_item }}">&larr; Voltar à semana</a>
+  <a class="btn tiny ghost" href="{{ url('agenda') }}?ver=mes&amp;mes={{ mes_do_item }}">&larr; Voltar à agenda</a>
   <div class="spacer"></div>
   {% if pode_editar %}
     {{ acao("editar", "Editar", url("editar_item_agenda", item.id) ~ "?next=" ~ (caminho | urlencode), { classe: "tiny" }) }}

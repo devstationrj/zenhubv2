@@ -159,23 +159,45 @@
 {# ------------------------------------------------------- agenda e projetos #}
 <section class="metricas-secao" data-fonte="tudo agenda">
   <header class="metricas-titulo">
-    <h2>Agenda e projetos <small>o que vai ao ar hoje e o que está em andamento</small></h2>
+    <h2>Agenda e projetos <small>a sua agenda de hoje, o que vem aí e o que está em andamento</small></h2>
+    {% if minhas_equipes | length %}
+      <span class="frescor" title="Você vê os itens de todo mundo, os pessoais seus e os destas equipes">suas equipes:
+        {% for e in minhas_equipes %}<span class="etiqueta etiqueta-equipe cor-{{ e.cor }}">{{ e.nome }}</span>{% endfor %}
+      </span>
+    {% endif %}
     {{ ver_mais(url('agenda'), "abrir a agenda") }}
   </header>
   <div class="{{ grade_dupla }}">
     <section class="panel">
-      <header><h2>Agenda de hoje</h2></header>
+      <header><h2>Agenda de hoje</h2><span class="hint">só o que você vê</span></header>
       <div class="body">
         {% for item in hoje_agenda %}
           <div class="resumo-card {% if pode_editar %}cartao-clicavel{% endif %} tw:flex tw:flex-wrap tw:items-baseline tw:gap-2.5">
             <span class="tw:w-11 tw:text-[14px] tw:tabular-nums tw:text-apagado">{{ item.hora | hora("H:i") or "—" }}</span>
             <div>
               <div class="rowmain">{{ item.titulo }}</div>{% if pode_editar %}{{ acao("editar", "Editar", url("editar_item_agenda", item.id) ~ "?next=/", { classe: "tiny ghost editar-cartao" }) }}{% endif %}
-              <div class="rowsub">{{ item.tipo_rotulo }} · {{ item.canal_rotulo or "—" }}</div>
+              <div class="rowsub">{{ item.tipo_rotulo }} · {{ item.canal_rotulo or "—" }}{% if item.equipe %} · {{ item.equipe }}{% elif item.visibilidade == "pessoal" %} · só você{% endif %}</div>
             </div>
           </div>
         {% else %}
           <div class="empty">Nada agendado para hoje.</div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="panel">
+      <header><h2>Próximos 7 dias</h2><span class="hint">o que vem depois de hoje</span></header>
+      <div class="body">
+        {% for item in proximos %}
+          <div class="resumo-card cartao-clicavel tw:flex tw:flex-wrap tw:items-baseline tw:gap-2.5">
+            <span class="tw:w-11 tw:text-[14px] tw:tabular-nums tw:text-apagado">{{ item.data | data("d/m") }}</span>
+            <div>
+              <a class="rowmain abrir-cartao" href="{{ url('item_agenda_detalhe', item.id) }}">{{ item.titulo }}</a>
+              <div class="rowsub">{{ item.hora | hora("H:i") or "sem horário" }} · {{ item.tipo_rotulo }}{% if item.equipe %} · {{ item.equipe }}{% elif item.visibilidade == "pessoal" %} · só você{% endif %}</div>
+            </div>
+          </div>
+        {% else %}
+          <div class="empty">Nada nos próximos sete dias.</div>
         {% endfor %}
       </div>
     </section>
