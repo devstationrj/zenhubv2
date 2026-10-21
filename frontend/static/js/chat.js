@@ -50,10 +50,48 @@
     if (caixa) caixa.scrollTop = caixa.scrollHeight;
   }
   rolarAoFim();
+
+  /* ---------------------------------------------- o que chegou, anima */
+  // O bloco inteiro e trocado pelo tempo real; para a tela nao "piscar" tudo,
+  // guardamos o que ja estava la: so a mensagem nova entra deslizando, e so a
+  // reacao que mudou "pula". A primeira carga nao anima nada.
+  var vistas = {};   // id da mensagem -> assinatura das reacoes
+  function assinatura(msg) {
+    return Array.prototype.map.call(msg.querySelectorAll(".reacao"), function (r) { return r.getAttribute("value") + ":" + r.querySelector("b").textContent; }).join("|");
+  }
+  function registrarVistas(animar) {
+    if (!caixa) return;
+    Array.prototype.forEach.call(caixa.querySelectorAll(".msg[data-mensagem]"), function (msg) {
+      var id = msg.getAttribute("data-mensagem");
+      var agora = assinatura(msg);
+      if (animar) {
+        if (!(id in vistas)) msg.classList.add("chegando");
+        else if (vistas[id] !== agora) {
+          var reacoes = msg.querySelector(".msg-reacoes");
+          if (reacoes) reacoes.classList.add("pulando");
+        }
+      }
+      vistas[id] = agora;
+    });
+  }
+  registrarVistas(false);
   if (caixa) caixa.addEventListener("vivo:depois", function () {
-    // So acompanha o fim se a pessoa ja estava perto dele (senao, lendo o passado, nao puxa).
+    registrarVistas(true);
     rolarAoFim();
   });
+
+  /** O emoji "voa" do lugar onde foi tocado ate sumir (reagir, figurinha). */
+  function voar(emoji, deOnde, grande) {
+    if (!deOnde) return;
+    var r = deOnde.getBoundingClientRect();
+    var el = document.createElement("span");
+    el.className = "emoji-voando" + (grande ? " grande" : "");
+    el.textContent = emoji;
+    el.style.left = r.left + r.width / 2 + "px";
+    el.style.top = r.top + r.height / 2 + "px";
+    document.body.appendChild(el);
+    window.setTimeout(function () { el.remove(); }, 900);
+  }
 
   /* ------------------------------------------------- lista no celular */
   raiz.addEventListener("click", function (evento) {
@@ -109,12 +147,14 @@
     fecharBarraRapida();
     var barra = document.createElement("div");
     barra.className = "reacoes-rapidas";
-    RAPIDAS.forEach(function (e) {
+    RAPIDAS.forEach(function (e, i) {
       var b = document.createElement("button");
       b.type = "button";
       b.textContent = e;
       b.setAttribute("aria-label", "Reagir com " + e);
+      b.style.setProperty("--i", String(i)); // a entrada em cascata (CSS)
       b.addEventListener("click", function () {
+        voar(e, b);
         fecharBarraRapida();
         reagir(mensagemId, e);
       });
@@ -149,13 +189,17 @@
       if (!(f instanceof HTMLFormElement)) return;
       if (f.hasAttribute("data-reagir")) {
         evento.preventDefault();
-        var botao = evento.submitter || f.querySelector("button");
-        reagir(f.getAttribute("action").split("/")[3], botao.value);
+        var botaoReacao = evento.submitter || f.querySelector("button");
+        botaoReacao.classList.add("tocada");
+        if (!botaoReacao.classList.contains("minha")) voar(botaoReacao.value, botaoReacao);
+        reagir(f.getAttribute("action").split("/")[3], botaoReacao.value);
       } else if (f.hasAttribute("data-apagar-mensagem")) {
         evento.preventDefault();
         if (!window.confirm("Apagar esta mensagem para todo mundo?")) return;
+        var msg = f.closest(".msg");
+        if (msg) msg.classList.add("saindo");
         post(f.getAttribute("action"), new URLSearchParams()).then(function (r) {
-          if (r.status === 403) avisar("Só quem escreveu a mensagem a apaga.");
+          if (r.status === 403) { avisar("Só quem escreveu a mensagem a apaga."); if (msg) msg.classList.remove("saindo"); }
           conferir();
         });
       }
@@ -545,6 +589,7 @@
     wrap.className = "msg-corpo";
     wrap.appendChild(balao);
     el.appendChild(wrap);
+    el.classList.add("chegando");
     caixa.appendChild(el);
     rolarAoFim();
     return el;
@@ -555,6 +600,11 @@
     tipo = tipo || "texto";
     if (!texto || botao.disabled) return;
     botao.disabled = true;
+    // O aviao decola; a figurinha voa do seletor ate o balao.
+    botao.classList.remove("voando");
+    void botao.offsetWidth;
+    botao.classList.add("voando");
+    if (tipo === "figurinha") voar(texto, form.querySelector('[data-abrir="figurinhas"]'), true);
     if (tipo === "texto") { campo.value = ""; ajustar(); }
     var provisoria = mostrarProvisoria(texto, tipo);
     var corpo = new URLSearchParams();

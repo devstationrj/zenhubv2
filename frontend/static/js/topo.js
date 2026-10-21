@@ -31,9 +31,20 @@
     var topo = g.bloco.querySelector("[data-contador-valor]");
     if (!topo) return;
     var n = Number(topo.getAttribute("data-contador-valor")) || 0;
+    var antes = g.ultimo === undefined ? n : g.ultimo;
+    g.ultimo = n;
     g.contador.textContent = n > 99 ? "99+" : String(n);
     g.contador.hidden = n === 0;
     g.botao.classList.toggle("com-novas", n > 0);
+    // Chegou coisa nova: o numero pulsa e o botao balanca (o sino "toca").
+    if (n > antes) {
+      ["pulsando", "balancando"].forEach(function (c, i) {
+        var el = i ? g.botao : g.contador;
+        el.classList.remove(c);
+        void el.offsetWidth;
+        el.classList.add(c);
+      });
+    }
   }
 
   gavetas = gavetas.map(function (raiz) {

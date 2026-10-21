@@ -320,6 +320,18 @@ texto; a rota confere o acesso à conversa e sinaliza a quem a acompanha, menos 
 `tempo-real.js` repassa como `vivo:digitando`; `chat.js` mostra a frase (primeiro nome; vários:
 "Ana e Caio estão digitando") por 3 s depois do último sinal e a tira quando a mensagem chega.
 
+**O chat é animado** (22/10/2026, bloco "O CHAT ANIMADO" em `area-trabalho.css`; tudo desliga com
+`prefers-reduced-motion`, pela regra geral do `painel.css`). Como o tempo real troca o bloco
+inteiro, `chat.js` guarda o que já estava na tela (`vistas`: id → assinatura das reações) e marca só
+o que mudou: a mensagem nova entra com `.chegando` (desliza e cresce, mola), a reação que mudou
+`.pulando`, a apagada sai com `.saindo` antes de o servidor responder. O emoji **voa** do botão
+(`.emoji-voando`, posição fixa) ao reagir e ao mandar figurinha; a figurinha entra pulando e dança no
+hover; a barra rápida entra em cascata (`--i`); seletores, menções, gaveta do topo e "digitando"
+brotam do canto; o avião do botão de enviar decola (`.voando`); a bolinha de quem está online
+"respira"; no topo, o número pulsa (`.pulsando`) e o sino balança (`.balancando`) quando o
+contador sobe (`topo.js` compara com o valor anterior). Curvas: `--mola` (overshoot) para
+entradas, `--suave` para o resto; saídas secas.
+
 Com isso, **todas as abas do operacional novo têm tela**; o que decide quem as vê continua sendo
 "Abas em desenvolvimento" na Administração (`ABAS_OCULTAVEIS`).
 

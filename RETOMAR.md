@@ -66,6 +66,13 @@ novos (`chat-rico`, `notificacoes`, `chat`, `banco`) passam no pg-mem. Migraçõ
 - **"Fulano está digitando…"** (`hub.sinalizar`, evento SSE próprio `digitando`). Com isso o usuário
   deu a **primeira versão do chat por fechada**.
 
+- **Chat animado**: chegada de mensagem, reação que pula e emoji que voa, barra rápida em cascata,
+  figurinha pulando, seletores brotando, avião no enviar, sino balançando e contador pulsando.
+  Sem referências externas (continuam inacessíveis); padrão iMessage/Slack/WhatsApp.
+- **Atenção**: nesta sessão ficou claro que **outra sessão edita o mesmo diretório em paralelo**
+  (apareceram `mencionaveisDaConversa`, `soEmojis`, mensagens só de emoji). Antes de mexer no chat,
+  rodar `git status`/`git diff` e conferir o que já está lá.
+
 ## Próximos passos prováveis
 
 - Receber prints das referências (morrow.to, cody.chop-chop.org/chat) e ajustar o desenho do chat.
