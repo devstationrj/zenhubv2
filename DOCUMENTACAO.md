@@ -208,9 +208,12 @@ etapa; a referência de desenho é `docs/referencia-runrun.md`.
 
 **Marca e lado** (22/10/2026): o painel se chama **Central Zen** e o logotipo é só "Zen"
 (`static/img/zen.png`, recortado do original — a palavra "Seguros" saiu de todos os nomes e
-logotipos). A **barra lateral fica à direita** (`.app{flex-direction:row-reverse}`; a folha
-afasta-se 8px da esquerda; no celular a gaveta abre pela direita). A ordem do HTML não mudou:
-barra, palco.
+logotipos). A **barra lateral fica à esquerda e recolhe** (22/10/2026, depois de um dia à
+direita): a seta branca redonda na borda (`.nav-alternar`, `data-nav-alternar` em `paginas.js`)
+deixa só os ícones (64px, classe `.nav-recolhida` no `<html>`; cada `.aba` leva `title` para o
+nome aparecer ao passar o mouse) e abre de novo. A escolha fica no navegador
+(`central-zen:nav`) e `tema.js` a restaura antes de pintar, como faz com o tema. No celular a
+gaveta abre pela esquerda e a seta não existe.
 
 **Quem está online** aparece no cartão da Equipe: ponto verde e "Online" para a conta que tem
 alguma tela do painel aberta; "Offline" (tem conta, não está) e "Sem acesso ao painel" (sem
