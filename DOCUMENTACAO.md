@@ -219,10 +219,31 @@ para listas que dependem de quem preenche; "Só uma equipe" exige a equipe, e as
 apagam (`validar` da definição). A Visão geral mostra só o que a conta vê (agenda de hoje, os
 próximos sete dias, "suas equipes" no título) — o primeiro passo da Visão geral por pessoa.
 
-**As abas do operacional novo já existem** (22/10/2026): Esteira, Pauta, Zen Fluxo, Mural e Chat
-estão no menu e nas rotas, mas **em construção** (`paginas/em_construcao.html`) e escondidas pelo
-mesmo mecanismo das abas em desenvolvimento (`ABAS_OCULTAVEIS`). Cada uma ganha a tela na sua
-etapa; a referência de desenho é `docs/referencia-runrun.md`.
+**A esteira de produção: Esteira, Pauta e Zen Fluxo são três visões de um objeto só**
+(22/10/2026, migração `0012`, com o Runrun.it de referência — `docs/referencia-runrun.md`). As
+**etapas** (`core_etapa`: nome, cor, descrição, `entregue` = fim da esteira, `equipe_id` = quem
+recebe o trabalho naquele passo; nascem seis, `ETAPAS_INICIAIS` em `migracoes.js`) e os
+**trabalhos** (`core_trabalho`: tipo `TIPOS_TRABALHO`, prazo, prioridade, urgente, aprovação
+`APROVACOES`, equipe, responsável, projeto, quem criou) moram em `backend/dominio/esteira.js`; as
+rotas em `visoes/esteira.js`. A **Esteira** (`/esteira/`) é o kanban: uma coluna por etapa (as
+entregues mais escuras, cartões apagados), cartão com barrinhas de cor (tipo, equipe, prioridade
+alta), faixa de aprovação, selos em caixa alta, `#id`, avatar, prazo (vermelho vencido, laranja em
+até 2 dias), bandeira de urgente e a linha de progresso embaixo; arrasta-se com o `quadro.js`
+(`data-quadro="etapa"` com ordem, rota `mover_trabalho` com `de=`/`antes=`, 409 se alguém moveu
+antes). A **Pauta** (`/pauta/`) é a lista, prazo mais perto primeiro e entregues no fim. O **Zen
+Fluxo** (`/fluxo/`) são as etapas em sequência com a equipe que recebe e os contadores; só quem
+administra cria, renomeia, move (setas) e apaga etapas — apagar leva os trabalhos para a vizinha, e
+a última não se apaga. Filtros na URL (`?so=minhas|abertos`, `?equipe=`, `?responsavel=`,
+`?etapa=`). **Permissão por equipe** (`podeMexerNoTrabalho`): quem administra mexe em tudo; quem
+edita mexe nos trabalhos sem equipe e nos das equipes da pessoa dele (o formulário só oferece essas
+equipes); a Diretoria só vê. Rota de quem não pode: 403 (mover, aprovar) ou 404 (editar/excluir,
+pelo `podeMexer` da ficha). A aprovação (aprovar / reprovar / pendente / tirar) é na tela do
+trabalho (`/esteira/:id/`), que mostra também a trilha das etapas. Assuntos de tempo real:
+`esteira`, `pauta`, `fluxo`, `visao` e `trabalho:<id>`.
+
+**Mural e Chat** ainda estão **em construção** (`paginas/em_construcao.html`) e escondidos pelo
+mecanismo das abas em desenvolvimento (`ABAS_OCULTAVEIS`), como Esteira, Pauta e Zen Fluxo até
+serem liberadas na Administração.
 
 **Marca e lado** (22/10/2026): o painel se chama **Central Zen** e o logotipo é só "Zen"
 (`static/img/zen.png`, recortado do original — a palavra "Seguros" saiu de todos os nomes e

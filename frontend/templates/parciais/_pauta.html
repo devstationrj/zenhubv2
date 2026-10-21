@@ -1,0 +1,20 @@
+{% if trabalhos | length %}
+<table class="tabela tabela-pauta">
+  <thead><tr><th>Trabalho</th><th>Etapa</th><th>Equipe</th><th>Responsável</th><th>Prazo</th><th>Prioridade</th><th>Aprovação</th></tr></thead>
+  <tbody>
+  {% for t in trabalhos %}
+    <tr class="{% if t.etapa_entregue %}entregue{% elif t.atrasado %}atrasado{% elif t.em_risco %}risco{% endif %}">
+      <td class="pauta-titulo"><a class="abrir-cartao" href="{{ url('trabalho_detalhe', t.id) }}"><small>#{{ t.id }}</small> {{ t.titulo }}</a><span class="selo-caixa tipo">{{ t.tipo_rotulo }}</span>{% if t.urgente %}<span class="trab-bandeira" title="Urgente"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M5 21V4h11l-1.5 4L16 12H5" fill="currentColor"/></svg></span>{% endif %}</td>
+      <td><span class="pill cor-{{ t.etapa_cor }} pill-eq">{{ t.etapa }}</span></td>
+      <td>{% if t.equipe %}<span class="etiqueta etiqueta-equipe cor-{{ t.equipe_cor }}">{{ t.equipe }}</span>{% else %}<span class="apagado">—</span>{% endif %}</td>
+      <td>{% if t.responsavel %}<span class="avatar" title="{{ t.responsavel }}">{{ t.responsavel_iniciais }}</span> {{ t.responsavel }}{% else %}<span class="apagado">—</span>{% endif %}</td>
+      <td class="pauta-prazo {% if t.atrasado %}atrasado{% elif t.em_risco %}risco{% endif %}">{% if t.prazo %}{{ t.prazo | data("d/m") }}{% if t.atrasado %} <small>({{ -t.dias_ate_prazo }}d atrás)</small>{% elif t.dias_ate_prazo == 0 %} <small>(hoje)</small>{% endif %}{% else %}<span class="apagado">—</span>{% endif %}</td>
+      <td>{{ t.prioridade_rotulo }}</td>
+      <td>{% if t.aprovacao %}<span class="pill {% if t.aprovacao == 'aprovado' %}ok{% elif t.aprovacao == 'reprovado' %}crit{% else %}warn{% endif %}">{{ t.aprovacao_rotulo }}</span>{% else %}<span class="apagado">—</span>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="empty">Nenhum trabalho neste recorte.</div>
+{% endif %}

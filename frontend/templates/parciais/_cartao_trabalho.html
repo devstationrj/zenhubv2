@@ -1,0 +1,25 @@
+{#
+  O cartão de um trabalho na Esteira (o do Runrun.it, traduzido): as barrinhas
+  de cor no topo (tipo e equipe), a faixa de aprovação, os selos em caixa alta,
+  o #id com o título, a linha de pessoas e prazo (vermelho se atrasado, bandeira
+  se urgente) e a linha de progresso na borda de baixo. Espera `t`.
+#}
+<article class="card cartao-trabalho {% if t.etapa_entregue %}entregue{% endif %} {% if t.atrasado %}atrasado{% elif t.em_risco %}risco{% endif %} {% if t.equipe_cor %}cor-{{ t.equipe_cor }}{% endif %} tipo-{{ t.tipo }}"
+         data-cartao="{{ t.id }}"
+         {% if t.pode_mexer %}data-arrastar data-mover="{{ url('mover_trabalho', t.id) }}" data-de="{{ t.etapa_id }}"{% endif %}>
+  <div class="trab-barras" aria-hidden="true"><i class="barra-tipo"></i>{% if t.equipe %}<i class="barra-equipe"></i>{% endif %}{% if t.prioridade == "alta" %}<i class="barra-alta"></i>{% endif %}</div>
+  {% if t.aprovacao %}<div class="trab-aprovacao {{ t.aprovacao }}">{{ t.aprovacao_rotulo }}</div>{% endif %}
+  <div class="trab-selos">
+    <span class="selo-caixa tipo">{{ t.tipo_rotulo }}</span>
+    {% if t.equipe %}<span class="selo-caixa equipe">{{ t.equipe }}</span>{% endif %}
+    {% if t.projeto %}<span class="selo-caixa projeto">{{ t.projeto }}</span>{% endif %}
+  </div>
+  <a class="t abrir-cartao" href="{{ url('trabalho_detalhe', t.id) }}"><small>#{{ t.id }}</small> {{ t.titulo }}</a>
+  <div class="trab-rodape">
+    {% if t.responsavel %}<span class="avatar" title="Responsável: {{ t.responsavel }}">{{ t.responsavel_iniciais }}</span>{% else %}<span class="avatar vago" title="Sem responsável">?</span>{% endif %}
+    <span class="spacer"></span>
+    {% if t.urgente %}<span class="trab-bandeira" title="Urgente"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 21V4h11l-1.5 4L16 12H5" fill="currentColor"/></svg></span>{% endif %}
+    {% if t.prazo %}<span class="trab-prazo {% if t.atrasado %}atrasado{% elif t.em_risco %}risco{% endif %}" title="Prazo{% if t.atrasado %} (atrasado){% endif %}">{{ t.prazo | data("j M") }}</span>{% endif %}
+  </div>
+  <i class="trab-progresso" aria-hidden="true"><b style="width:{{ t.progresso }}%"></b></i>
+</article>

@@ -50,9 +50,6 @@ export function registrarPaginas(app, ctx) {
   // serem liberadas na Administracao); cada uma ganha a tela na sua etapa.
 
   const emConstrucao = [
-    ["esteira", "Esteira", "o fluxo do trabalho em etapas, do pedido à entrega, no jeito do Kanban"],
-    ["pauta", "Pauta", "a lista de tudo o que está em produção, para planejar a semana"],
-    ["fluxo", "Zen Fluxo", "as etapas interligadas: quem recebe o trabalho em cada passo"],
     ["mural", "Mural", "avisos para toda a empresa ou para uma equipe"],
     ["chat", "Chat", "conversa entre equipes e entre pessoas, em tempo real"],
   ];

@@ -147,6 +147,8 @@ export async function opcoesDeRelacao(banco, para, { incluir = null } = {}) {
     linhas = await banco.consultar("SELECT id, nome AS rotulo FROM core_projeto ORDER BY nome");
   } else if (para === "equipe") {
     linhas = await banco.consultar("SELECT id, nome AS rotulo FROM core_equipe ORDER BY nome");
+  } else if (para === "etapa") {
+    linhas = await banco.consultar("SELECT id, nome AS rotulo FROM core_etapa ORDER BY posicao, id");
   } else if (para === "usuario") {
     // Cada conta so pode estar ligada a uma pessoa da equipe.
     linhas = await banco.consultar(

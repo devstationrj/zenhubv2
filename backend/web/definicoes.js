@@ -16,7 +16,7 @@ import * as repositorio from "../dominio/repositorio.js";
  * Quem administra escolhe qualquer uma. A equipe ja gravada continua na lista
  * (senao editar um item apagaria a escolha sem ninguem pedir).
  */
-async function equipesParaAgenda(banco, usuario, atual) {
+async function equipesParaEscolher(banco, usuario, atual) {
   if (podeAdministrar(usuario)) return repositorio.opcoesDeRelacao(banco, "equipe");
   const minhas = usuario?.responsavel?.id ? await equipesDaPessoa(banco, usuario.responsavel.id) : [];
   const opcoes = minhas.map((e) => ({ valor: e.id, rotulo: e.nome }));
@@ -103,7 +103,7 @@ export const DEFINICOES = {
         nome: "visibilidade", rotulo: "quem vê",
         ajuda: "Todo mundo que entra no painel, só os membros de uma equipe sua, ou só você.",
       },
-      { nome: "equipe", opcoesPara: equipesParaAgenda, ajuda: "Só vale com “Só uma equipe”." },
+      { nome: "equipe", opcoesPara: equipesParaEscolher, ajuda: "Só vale com “Só uma equipe”." },
       {
         nome: "imagem", rotulo: "imagem de capa", somenteNovo: true,
         ajuda: "Opcional. Outras imagens se anexam depois, no próprio item.",
@@ -120,6 +120,37 @@ export const DEFINICOES = {
         form.valores.equipe = null;
       }
     },
+  },
+
+  // ------------------------------------------------- a esteira (22/10/2026)
+  trabalho: {
+    modelo: "trabalho",
+    campos: [
+      { nome: "titulo", placeholder: "Ex.: Carrossel sobre seguro residencial" },
+      { nome: "tipo" },
+      { nome: "etapa", ajuda: "Em que ponto da esteira está. Dá para arrastar depois." },
+      { nome: "prazo" },
+      { nome: "prioridade" },
+      { nome: "urgente", ajuda: "Põe a bandeira vermelha no cartão." },
+      { nome: "equipe", opcoesPara: equipesParaEscolher, ajuda: "Quem é dono deste trabalho: só a equipe (e quem administra) mexe nele." },
+      { nome: "responsavel" },
+      { nome: "projeto" },
+      { nome: "aprovacao" },
+      { nome: "descricao", linhas: 6, placeholder: "O que precisa sair, para quem, com que tom, referências." },
+    ],
+    vazio: { equipe: "sem equipe (todo mundo mexe)", responsavel: "sem responsável", projeto: "sem projeto", aprovacao: "sem aprovação" },
+  },
+
+  etapa: {
+    modelo: "etapa",
+    campos: [
+      { nome: "nome", placeholder: "Ex.: Revisão" },
+      { nome: "descricao", linhas: 3, placeholder: "O que acontece com o trabalho nesta etapa." },
+      { nome: "cor" },
+      { nome: "equipe", ajuda: "Quem recebe o trabalho quando ele chega aqui. Aparece no Zen Fluxo." },
+      { nome: "entregue", ajuda: "Marque na etapa final: os cartões nela ficam apagados e saem dos prazos." },
+    ],
+    vazio: { equipe: "ninguém em especial" },
   },
 
   projeto: {

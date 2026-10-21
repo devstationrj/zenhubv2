@@ -16,6 +16,8 @@ import { agoraParaBanco } from "./tempo.js";
 // (Os cartoes dos quadros montam a frase deles em dominio/quadros.js.)
 const NA_FRASE = {
   itemagenda: ["o item da agenda", "um item da agenda"],
+  trabalho: ["o trabalho", "um trabalho da esteira"],
+  etapa: ["a etapa", "uma etapa da esteira"],
   projeto: ["o projeto", "um projeto"],
   arquivo: ["o arquivo", "um arquivo"],
   influenciador: ["o influenciador", "um influenciador"],

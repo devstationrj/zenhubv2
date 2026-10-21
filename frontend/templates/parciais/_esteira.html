@@ -1,0 +1,21 @@
+{% from "parciais/_acoes.html" import acao with context %}
+{% for e in etapas %}
+  <div class="col etapa cor-{{ e.cor }} {% if e.entregue %}entregue{% endif %}">
+    <header title="{{ e.descricao }}">
+      <i class="org-cor" aria-hidden="true"></i>
+      <h3>{{ e.nome }}</h3>
+      {% if e.equipe %}<span class="etapa-equipe" title="Quem recebe: {{ e.equipe }}">{{ e.equipe }}</span>{% endif %}
+      <span class="count">{{ e.trabalhos | length }}{% if e.atrasados %} <b class="atrasados" title="{{ e.atrasados }} com prazo vencido">{{ e.atrasados }}</b>{% endif %}</span>
+    </header>
+    <div class="stack" {% if pode_mexer %}data-soltar-em="{{ e.id }}"{% endif %}>
+      {% for t in e.trabalhos %}{% include "parciais/_cartao_trabalho.html" %}{% else %}<div class="empty">vazia</div>{% endfor %}
+    </div>
+    {% if pode_mexer %}
+      <div class="lista-adicionar">
+        {{ acao("adicionar", "Adicionar trabalho", url("criar_trabalho") ~ "?etapa=" ~ e.id ~ "&next=" ~ (caminho_completo | urlencode), { base: "add", dica: "Novo trabalho em " ~ e.nome }) }}
+      </div>
+    {% endif %}
+  </div>
+{% else %}
+  <div class="empty">A esteira ainda não tem etapas. Crie a primeira no <a href="{{ url('fluxo') }}">Zen Fluxo</a>.</div>
+{% endfor %}

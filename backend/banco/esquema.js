@@ -356,6 +356,49 @@ export function ddlAgendaCompartilhada(dialeto) {
 }
 
 /**
+ * A esteira de producao (migracao 0012): as etapas do trabalho (Pedido -> ... ->
+ * Publicado), cada uma com a equipe que recebe o trabalho naquele passo, e os
+ * trabalhos, que andam de etapa em etapa. Esteira (kanban), Pauta (lista) e Zen
+ * Fluxo (as etapas em sequencia) sao tres visoes destas duas tabelas.
+ */
+export function ddlEsteira(dialeto) {
+  const t = tipos(dialeto);
+  const nn = "NOT NULL";
+  return [
+    `CREATE TABLE IF NOT EXISTS core_etapa (
+       id ${t.pk},
+       nome ${t.texto(60)} ${nn} UNIQUE,
+       descricao ${t.longo} ${nn},
+       cor ${t.texto(20)} ${nn},
+       posicao ${t.inteiro} ${nn} DEFAULT 0,
+       entregue ${t.booleano} ${nn} DEFAULT 0,
+       equipe_id ${t.inteiro} NULL REFERENCES core_equipe (id) ON DELETE SET NULL,
+       atualizado_em ${t.dataHora} ${nn})`,
+    `CREATE TABLE IF NOT EXISTS core_trabalho (
+       id ${t.pk},
+       titulo ${t.texto(200)} ${nn},
+       tipo ${t.texto(20)} ${nn},
+       descricao ${t.longo} ${nn},
+       etapa_id ${t.inteiro} ${nn} REFERENCES core_etapa (id),
+       posicao ${t.inteiro} ${nn} DEFAULT 0,
+       prioridade ${t.texto(10)} ${nn},
+       urgente ${t.booleano} ${nn} DEFAULT 0,
+       prazo ${t.data} NULL,
+       aprovacao ${t.texto(20)} ${nn} DEFAULT '',
+       equipe_id ${t.inteiro} NULL REFERENCES core_equipe (id) ON DELETE SET NULL,
+       responsavel_id ${t.inteiro} NULL REFERENCES core_responsavel (id) ON DELETE SET NULL,
+       projeto_id ${t.inteiro} NULL REFERENCES core_projeto (id) ON DELETE SET NULL,
+       criado_por_id ${t.inteiro} NULL REFERENCES auth_user (id) ON DELETE SET NULL,
+       criado_em ${t.dataHora} ${nn},
+       atualizado_em ${t.dataHora} ${nn})`,
+    `CREATE INDEX IF NOT EXISTS idx_trabalho_etapa ON core_trabalho (etapa_id, posicao)`,
+    `CREATE INDEX IF NOT EXISTS idx_trabalho_prazo ON core_trabalho (prazo)`,
+    `CREATE INDEX IF NOT EXISTS idx_trabalho_equipe ON core_trabalho (equipe_id)`,
+    `CREATE INDEX IF NOT EXISTS idx_trabalho_responsavel ON core_trabalho (responsavel_id)`,
+  ];
+}
+
+/**
  * Capas e visual dos projetos e arquivos (migracao 0010): o cartao do projeto tem
  * uma imagem de capa e e personalizado (cor, borda, fonte do titulo); o arquivo
  * tambem ganha capa. Imagem fica em media/projetos/ e media/arquivos/.

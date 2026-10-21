@@ -800,3 +800,113 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
 /* A aba em construção. */
 .em-construcao .body{display:flex; flex-direction:column; align-items:flex-start; gap:12px; padding:28px 28px 30px}
 .em-construcao h2{font-size:22px; font-weight:600}
+
+/* =====================================================================
+   ESTEIRA, PAUTA E ZEN FLUXO (22/10/2026, com o Runrun.it de referência).
+   Uma coleção (etapas + trabalhos), três visões.
+   ===================================================================== */
+.esteira-filtros{display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center}
+.esteira-filtros label{display:flex; align-items:center; gap:6px; font-size:12.5px; color:var(--muted)}
+.esteira-filtros select{min-height:32px; padding:0 28px 0 10px; font-size:13px}
+.apagado{color:var(--faint)}
+.texto-crit{color:var(--crit)}
+
+/* ---------- a esteira (kanban) ---------- */
+.board.esteira{display:flex; align-items:flex-start; gap:12px; overflow-x:auto; padding:2px 2px 14px}
+.esteira>.col{flex:0 0 280px; max-width:280px}
+.esteira>.col.entregue{background:var(--surface-2)}
+.esteira>.col.entregue .cartao-trabalho{opacity:.6}
+.esteira .col>header{gap:8px}
+.esteira .col>header h3{flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.etapa-equipe{font-size:11px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.esteira .count .atrasados{color:var(--crit)}
+.esteira>.empty{flex:1}
+
+.cartao-trabalho{position:relative; display:flex; flex-direction:column; gap:6px; padding:8px 12px 12px; background:var(--card); border:1px solid var(--line); border-radius:var(--r-sm); color:var(--ink); --tipo:var(--line-strong); overflow:hidden; transition:border-color .12s ease}
+.cartao-trabalho:hover{border-color:var(--line-accent)}
+.cartao-trabalho.atrasado{background:var(--crit-soft)}
+.cartao-trabalho.tipo-post{--tipo:#2fa36e}.cartao-trabalho.tipo-carrossel{--tipo:#3b7bff}.cartao-trabalho.tipo-reels{--tipo:#e5534b}
+.cartao-trabalho.tipo-video{--tipo:#e8893a}.cartao-trabalho.tipo-podcast{--tipo:#8b5cf6}.cartao-trabalho.tipo-texto{--tipo:#2aa0bd}
+.cartao-trabalho.tipo-arte{--tipo:#d4a017}.cartao-trabalho.tipo-campanha{--tipo:#c0266c}.cartao-trabalho.tipo-outro{--tipo:#6b7084}
+.trab-barras{display:flex; gap:4px; height:4px}
+.trab-barras i{display:block; width:32px; height:4px; border-radius:2px}
+.trab-barras .barra-tipo{background:var(--tipo)}
+.trab-barras .barra-equipe{background:var(--eq, var(--line-strong))}
+.trab-barras .barra-alta{background:var(--crit)}
+.trab-aprovacao{margin:0 -12px; padding:2px 12px; font-size:10px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; text-align:center}
+.trab-aprovacao.aprovado{background:var(--ok-soft); color:var(--ok-ink)}
+.trab-aprovacao.reprovado{background:var(--crit-soft); color:var(--crit-ink)}
+.trab-aprovacao.pendente{background:var(--surface-3); color:var(--ink-2)}
+.trab-aprovacao.grande{margin:0 0 12px; padding:8px 14px; border-radius:var(--r-sm); font-size:12px}
+.trab-selos{display:flex; flex-wrap:wrap; gap:4px}
+.selo-caixa{display:inline-flex; align-items:center; padding:0 6px; height:18px; border-radius:3px; font-size:10px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; background:var(--surface-3); color:var(--ink-2); white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis}
+.selo-caixa.tipo{background:color-mix(in srgb, var(--tipo) 18%, transparent); color:var(--ink)}
+.selo-caixa.equipe{background:var(--eq-soft, var(--surface-3)); color:var(--eq, var(--ink-2))}
+.selo-caixa.projeto{background:#dfd8fd; color:#352c63}
+:root[data-tema="noite"] .selo-caixa.projeto{background:#231836; color:#b89cff}
+.cartao-trabalho .t{font-size:14px; font-weight:600; line-height:1.4; color:var(--ink); text-decoration:none; overflow-wrap:anywhere}
+.cartao-trabalho .t small{font-weight:500; color:var(--faint); font-size:12px}
+.cartao-trabalho .t:hover{color:var(--accent)}
+.trab-rodape{display:flex; align-items:center; gap:8px; min-height:24px}
+.trab-rodape .spacer{flex:1}
+.avatar.vago{background:var(--surface-3); color:var(--faint); border:1px dashed var(--line-strong)}
+.trab-bandeira{display:inline-flex; color:var(--crit)}
+.trab-prazo{font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap}
+.trab-prazo.atrasado{color:var(--crit); font-weight:600}
+.trab-prazo.risco{color:var(--warn); font-weight:600}
+.trab-progresso{position:absolute; left:0; right:0; bottom:0; height:3px; background:var(--line-soft)}
+.trab-progresso b{display:block; height:100%; background:var(--ok)}
+.cartao-trabalho.atrasado .trab-progresso b{background:var(--crit)}
+.cartao-trabalho.risco .trab-progresso b{background:var(--warn)}
+.cartao-trabalho.cartao-vaga{background:rgba(47,95,224,.06)!important}
+.cartao-trabalho.cartao-vaga>*{visibility:hidden}
+
+/* ---------- a pauta (lista) ---------- */
+.tabela-pauta{width:100%; border-collapse:collapse; font-size:13.5px}
+.tabela-pauta th{text-align:left; font-size:12px; font-weight:500; color:var(--muted); padding:8px 10px; border-bottom:1px solid var(--line)}
+.tabela-pauta td{padding:10px; border-bottom:1px solid var(--line-soft); vertical-align:middle}
+.tabela-pauta tr.entregue td{color:var(--muted)}
+.tabela-pauta tr.atrasado{background:var(--crit-soft)}
+.pauta-titulo{min-width:220px}
+.pauta-titulo a{font-weight:600; color:var(--ink); text-decoration:none}
+.pauta-titulo a:hover{color:var(--accent)}
+.pauta-titulo a small{font-weight:500; color:var(--faint); font-size:12px}
+.pauta-titulo .selo-caixa,.pauta-titulo .trab-bandeira{margin-left:8px; vertical-align:middle}
+.pauta-prazo{white-space:nowrap; font-variant-numeric:tabular-nums}
+.pauta-prazo.atrasado{color:var(--crit); font-weight:600}
+.pauta-prazo.risco{color:var(--warn); font-weight:600}
+.pauta-prazo small{color:var(--muted); font-weight:400}
+.pill.pill-eq{background:var(--eq-soft); color:var(--eq)}
+.tabela-pauta .avatar{vertical-align:middle; margin-right:4px}
+@media(max-width:900px){
+  .pauta{overflow-x:auto}
+  .tabela-pauta th:nth-child(6),.tabela-pauta td:nth-child(6){display:none}
+}
+
+/* ---------- o zen fluxo (as etapas em sequência) ---------- */
+.fluxo{list-style:none; margin:0; padding:8px 0; display:flex; gap:0; overflow-x:auto; align-items:stretch}
+.fluxo-no{position:relative; flex:0 0 250px; display:flex; flex-direction:column; gap:10px; padding:16px 18px 14px; margin-right:34px; background:var(--surface); border:1px solid var(--line); border-top:3px solid var(--eq); border-radius:var(--r); min-width:0}
+.fluxo-no.entregue{background:var(--surface-2)}
+.fluxo-no:not(:last-child)::after{content:""; position:absolute; right:-34px; top:50%; width:34px; height:1px; background:var(--line-strong)}
+.fluxo-no:not(:last-child)::before{content:""; position:absolute; right:-10px; top:calc(50% - 4px); width:8px; height:8px; border-top:1px solid var(--line-strong); border-right:1px solid var(--line-strong); transform:translateX(-24px) rotate(45deg); z-index:1}
+.fluxo-no:last-child{margin-right:0}
+.fluxo-topo{display:flex; align-items:center; gap:8px}
+.fluxo-numero{flex:none; width:24px; height:24px; border-radius:50%; display:grid; place-items:center; background:var(--eq-soft); color:var(--eq); font-size:12px; font-weight:700}
+.fluxo-topo h3{font-size:16px; font-weight:600; flex:1 1 auto; min-width:0; overflow-wrap:anywhere}
+.fluxo-descricao{margin:-4px 0 0; font-size:12.5px; line-height:1.5; color:var(--muted)}
+.fluxo-quem{font-size:12.5px; color:var(--ink-2); display:flex; align-items:center; gap:6px; flex-wrap:wrap}
+.fluxo-numeros{display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13px; margin-top:auto}
+.fluxo-numeros a{color:var(--ink); text-decoration:none}
+.fluxo-numeros a:hover{color:var(--accent)}
+.fluxo-numeros b{font-size:18px; font-weight:600}
+.fluxo-acoes{display:flex; gap:4px; flex-wrap:wrap; padding-top:10px; border-top:1px solid var(--line-soft)}
+.fluxo-acoes form{display:inline}
+.fluxo>.empty{flex:1}
+
+/* ---------- o trabalho (detalhe): a trilha das etapas ---------- */
+.trilha{list-style:none; margin:0 0 18px; padding:0; display:flex; gap:4px; overflow-x:auto}
+.trilha li{flex:1 1 0; min-width:90px; padding:7px 10px; border-radius:6px; background:var(--surface-3); color:var(--muted); font-size:12.5px; font-weight:500; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; border-bottom:3px solid transparent}
+.trilha li.passada{color:var(--ink-2); border-bottom-color:var(--eq)}
+.trilha li.atual{background:var(--eq-soft); color:var(--eq); border-bottom-color:var(--eq); font-weight:700}
+.aprovacao-botoes{display:flex; gap:6px; flex-wrap:wrap}
+.aprovacao-botoes form{display:inline}

@@ -101,6 +101,25 @@ export const VISIBILIDADES_AGENDA = [
   ["pessoal", "Só eu"],
 ];
 
+// A esteira de producao (22/10/2026): o que e cada trabalho e em que pe esta a aprovacao.
+export const TIPOS_TRABALHO = [
+  ["post", "Post"],
+  ["carrossel", "Carrossel"],
+  ["reels", "Reels"],
+  ["video", "Vídeo"],
+  ["podcast", "Podcast"],
+  ["texto", "Texto"],
+  ["arte", "Arte"],
+  ["campanha", "Campanha"],
+  ["outro", "Outro"],
+];
+
+export const APROVACOES = [
+  ["pendente", "Pendente"],
+  ["aprovado", "Aprovado"],
+  ["reprovado", "Reprovado"],
+];
+
 export const STATUS_INFLUENCIADOR = [
   ["prospeccao", "Prospecção"],
   ["negociacao", "Negociação"],
@@ -182,6 +201,48 @@ export const MODELOS = {
     assuntos: ["equipe", "administracao"],
     aoExcluir: [],
     cascata: [["core_equipemembro", "equipe_id"]],
+  },
+
+  // A esteira: as etapas (Zen Fluxo) e os trabalhos que andam por elas.
+  etapa: {
+    tabela: "core_etapa",
+    singular: "etapa",
+    campos: {
+      nome: texto("nome", 60, { unico: true, mensagemUnico: "Já existe uma etapa com este nome." }),
+      descricao: longo("o que acontece nesta etapa", { max: 300 }),
+      cor: escolha("cor", CORES_EQUIPE, { padrao: "azul" }),
+      equipe: relacao("equipe", "equipe que recebe o trabalho", "equipe"),
+      entregue: { tipo: "booleano", rotulo: "é o fim da esteira (trabalho entregue)", padrao: false },
+      posicao: inteiro("posição", INT, { sistema: true }),
+      atualizado_em: auto("atualizado_em"),
+    },
+    assuntos: ["esteira", "pauta", "fluxo"],
+    aoExcluir: [],
+  },
+
+  trabalho: {
+    tabela: "core_trabalho",
+    singular: "trabalho",
+    campos: {
+      titulo: texto("título", 200),
+      tipo: escolha("tipo", TIPOS_TRABALHO, { padrao: "post" }),
+      descricao: longo("descrição"),
+      etapa: relacao("etapa", "etapa", "etapa", { nulo: false }),
+      posicao: inteiro("posição", INT, { sistema: true }),
+      prioridade: escolha("prioridade", PRIORIDADES, { padrao: "media" }),
+      urgente: { tipo: "booleano", rotulo: "urgente", padrao: false },
+      prazo: data("prazo"),
+      aprovacao: escolha("aprovação", APROVACOES, { padrao: "", branco: true }),
+      equipe: relacao("equipe", "equipe", "equipe"),
+      responsavel: relacao("responsavel", "responsável", "responsavel"),
+      projeto: relacao("projeto", "projeto", "projeto"),
+      criado_por: relacao("criado_por", "criado por", "usuario", { sistema: true }),
+      criado_em: auto("criado_em"),
+      atualizado_em: auto("atualizado_em"),
+    },
+    assuntos: ["esteira", "pauta", "fluxo", "visao"],
+    assuntoDoRegistro: "trabalho",
+    aoExcluir: [],
   },
 
   projeto: {

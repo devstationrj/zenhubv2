@@ -52,9 +52,21 @@ export const ROTAS = {
   arquivos: "/arquivos/",
   // As abas do operacional novo (22/10/2026), em construcao: nascem escondidas
   // (dominio/configuracao.js) e cada uma ganha a tela na sua etapa.
+  // A esteira de producao (visoes/esteira.js): Esteira (kanban), Pauta (lista) e
+  // Zen Fluxo (as etapas). "novo" vem antes de "/esteira/:pk/".
   esteira: "/esteira/",
   pauta: "/pauta/",
   fluxo: "/fluxo/",
+  criar_trabalho: "/esteira/novo/",
+  trabalho_detalhe: "/esteira/:pk/",
+  editar_trabalho: "/esteira/:pk/editar/",
+  excluir_trabalho: "/esteira/:pk/excluir/",
+  mover_trabalho: "/esteira/:pk/mover/",
+  aprovar_trabalho: "/esteira/:pk/aprovacao/",
+  criar_etapa: "/fluxo/etapas/nova/",
+  editar_etapa: "/fluxo/etapas/:pk/editar/",
+  excluir_etapa: "/fluxo/etapas/:pk/excluir/",
+  mover_etapa: "/fluxo/etapas/:pk/mover/",
   mural: "/mural/",
   chat: "/chat/",
   canais: "/canais/",

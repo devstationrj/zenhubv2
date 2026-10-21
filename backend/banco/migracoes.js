@@ -7,12 +7,22 @@
 import { agoraParaBanco } from "../dominio/tempo.js";
 import {
   ddlAgendaCompartilhada, ddlAnexos, ddlAnexosDaAgenda, ddlBase, ddlBiografiaDaEquipe, ddlCapasDeProjeto, ddlEquipes,
-  ddlFotoDaEquipe, ddlPedidosDeAcesso, ddlQuadros,
+  ddlEsteira, ddlFotoDaEquipe, ddlPedidosDeAcesso, ddlQuadros,
 } from "./esquema.js";
 
 // Os tres niveis de acesso. Sao dados do sistema, nao cadastro do dia a dia:
 // nascem com o banco, nunca a mao.
 export const GRUPOS = ["Administracao", "Marketing", "Diretoria"];
+
+/** As etapas com que a esteira nasce (migracao 0012): [nome, cor, descricao, entregue]. */
+export const ETAPAS_INICIAIS = [
+  ["Pedido", "azul", "O que chegou e ainda não começou.", false],
+  ["Roteiro", "roxo", "Texto, pauta e referências sendo escritos.", false],
+  ["Produção", "laranja", "Gravação, arte ou edição em andamento.", false],
+  ["Revisão", "ciano", "Pronto para alguém conferir.", false],
+  ["Aprovação", "rosa", "Esperando o sim de quem aprova.", false],
+  ["Publicado", "verde", "No ar. Fim da esteira.", true],
+];
 
 async function garantirGrupos(banco) {
   for (const nome of GRUPOS) {
@@ -111,6 +121,18 @@ export const MIGRACOES = [
     descricao: "O item da agenda diz quem o vê: todo mundo, só uma equipe ou só quem criou.",
     async aplicar(tx) {
       await tx.executarDdl(ddlAgendaCompartilhada(tx.dialeto));
+    },
+  },
+  {
+    id: "0012_esteira",
+    descricao: "A esteira de produção: as etapas do trabalho (com a equipe que recebe em cada passo) e os trabalhos que andam por elas.",
+    async aplicar(tx) {
+      await tx.executarDdl(ddlEsteira(tx.dialeto));
+      // As etapas iniciais; cada uma pode ser renomeada, movida ou apagada no Zen Fluxo.
+      const agora = agoraParaBanco();
+      for (const [posicao, [nome, cor, descricao, entregue]] of ETAPAS_INICIAIS.entries()) {
+        await tx.inserir("core_etapa", { nome, cor, descricao, posicao, entregue: entregue ? 1 : 0, equipe_id: null, atualizado_em: agora });
+      }
     },
   },
 ];

@@ -1,0 +1,30 @@
+{% from "parciais/_acoes.html" import acao with context %}
+<ol class="fluxo">
+{% for e in etapas %}
+  <li class="fluxo-no cor-{{ e.cor }} {% if e.entregue %}entregue{% endif %}">
+    <div class="fluxo-topo">
+      <span class="fluxo-numero">{{ loop.index }}</span>
+      <h3>{{ e.nome }}</h3>
+      {% if e.entregue %}<span class="pill ok">fim</span>{% endif %}
+    </div>
+    {% if e.descricao %}<p class="fluxo-descricao">{{ e.descricao }}</p>{% endif %}
+    <div class="fluxo-quem">
+      {% if e.equipe %}<span class="etiqueta etiqueta-equipe cor-{{ e.equipe_cor }}">{{ e.equipe }}</span> recebe{% else %}<span class="apagado">ninguém em especial recebe</span>{% endif %}
+    </div>
+    <div class="fluxo-numeros">
+      <a href="{{ url('pauta') }}?etapa={{ e.id }}"><b>{{ e.total }}</b> {% if e.total == 1 %}trabalho{% else %}trabalhos{% endif %}</a>
+      {% if e.atrasados %}<span class="pill crit">{{ e.atrasados }} atrasado{% if e.atrasados != 1 %}s{% endif %}</span>{% endif %}
+    </div>
+    {% if pode_administrar %}
+    <div class="fluxo-acoes">
+      {% if not e.primeira %}<form method="post" action="{{ url('mover_etapa', e.id) }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn tiny ghost" type="submit" name="direcao" value="esquerda" title="Uma casa para trás" aria-label="Mover {{ e.nome }} para trás">&larr;</button></form>{% endif %}
+      {% if not e.ultima %}<form method="post" action="{{ url('mover_etapa', e.id) }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn tiny ghost" type="submit" name="direcao" value="direita" title="Uma casa para a frente" aria-label="Mover {{ e.nome }} para a frente">&rarr;</button></form>{% endif %}
+      {{ acao("editar", "Editar", url("editar_etapa", e.id), { classe: "tiny ghost", rotulo_aria: "Editar a etapa " ~ e.nome }) }}
+      {% if etapas | length > 1 %}{{ acao("excluir", "Excluir", url("excluir_etapa", e.id), { classe: "tiny ghost", confirmar: "Excluir a etapa “" ~ e.nome ~ "”?", texto: (e.total ~ " trabalho(s) vão para a etapa vizinha.") if e.total else "A etapa está vazia." }) }}{% endif %}
+    </div>
+    {% endif %}
+  </li>
+{% else %}
+  <li class="empty">Nenhuma etapa ainda.</li>
+{% endfor %}
+</ol>

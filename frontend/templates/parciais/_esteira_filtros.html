@@ -1,0 +1,35 @@
+{#
+  Os filtros da Esteira e da Pauta: tudo na URL (?equipe=, ?responsavel=, ?so=,
+  e na Pauta ?etapa=), então o tempo real pede o mesmo recorte de volta e um
+  endereço filtrado pode ser guardado. Escolher já envia (data-auto-enviar).
+#}
+<form class="esteira-filtros" method="get" action="">
+  <label>o quê
+    <select name="so" data-auto-enviar>
+      <option value="" {% if not so %}selected{% endif %}>tudo</option>
+      <option value="minhas" {% if so == "minhas" %}selected{% endif %}>o meu e das minhas equipes</option>
+      <option value="abertos" {% if so == "abertos" %}selected{% endif %}>só o que não foi entregue</option>
+    </select>
+  </label>
+  <label>equipe
+    <select name="equipe" data-auto-enviar>
+      <option value="">todas</option>
+      {% for e in equipes_filtro %}<option value="{{ e.id }}" {% if filtros.equipe == e.id %}selected{% endif %}>{{ e.nome }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>responsável
+    <select name="responsavel" data-auto-enviar>
+      <option value="">qualquer um</option>
+      {% for p in pessoas_filtro %}<option value="{{ p.id }}" {% if filtros.responsavel == p.id %}selected{% endif %}>{{ p.nome }}</option>{% endfor %}
+    </select>
+  </label>
+  {% if com_etapa %}
+  <label>etapa
+    <select name="etapa" data-auto-enviar>
+      <option value="">todas</option>
+      {% for e in etapas %}<option value="{{ e.id }}" {% if filtros.etapa == e.id %}selected{% endif %}>{{ e.nome }}</option>{% endfor %}
+    </select>
+  </label>
+  {% endif %}
+  <noscript><button class="btn tiny" type="submit">Filtrar</button></noscript>
+</form>

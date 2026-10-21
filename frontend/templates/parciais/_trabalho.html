@@ -1,0 +1,49 @@
+{# A trilha das etapas: onde o trabalho está, o que já passou e o que falta. #}
+<ol class="trilha">
+  {% for e in etapas %}
+    <li class="cor-{{ e.cor }} {% if e.id == t.etapa_id %}atual{% elif e.posicao < t.etapa_posicao %}passada{% endif %}"><span>{{ e.nome }}</span></li>
+  {% endfor %}
+</ol>
+
+<div class="detalhe">
+  <div class="detalhe-principal">
+    {% if t.aprovacao %}<div class="trab-aprovacao grande {{ t.aprovacao }}">{{ t.aprovacao_rotulo }}</div>{% endif %}
+    <section class="panel">
+      <header><h2>Descrição</h2></header>
+      <div class="body">
+        {% if t.descricao %}<div class="detalhe-texto">{{ t.descricao | linebreaks }}</div>{% else %}<div class="empty">Sem descrição.</div>{% endif %}
+      </div>
+    </section>
+    {% if t.pode_mexer %}
+    <section class="panel">
+      <header><h2>Aprovação</h2><span class="hint">quem aprova diz aqui</span></header>
+      <div class="body aprovacao-botoes">
+        {% for valor, rotulo in [["aprovado", "Aprovar"], ["reprovado", "Reprovar"], ["pendente", "Deixar pendente"], ["", "Sem aprovação"]] %}
+          <form method="post" action="{{ url('aprovar_trabalho', t.id) }}">
+            <input type="hidden" name="_csrf" value="{{ csrf }}">
+            <button class="btn tiny {% if t.aprovacao == valor %}primary{% else %}ghost{% endif %}" type="submit" name="valor" value="{{ valor }}" {% if t.aprovacao == valor %}aria-pressed="true"{% endif %}>{{ rotulo }}</button>
+          </form>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+  </div>
+  <aside class="detalhe-ficha">
+    <section class="panel">
+      <header><h2>Ficha</h2></header>
+      <div class="body">
+        <dl class="ficha">
+          <dt>Etapa</dt><dd><span class="pill cor-{{ t.etapa_cor }} pill-eq">{{ t.etapa }}</span></dd>
+          <dt>Tipo</dt><dd>{{ t.tipo_rotulo }}</dd>
+          <dt>Prazo</dt><dd>{% if t.prazo %}<span class="{% if t.atrasado %}texto-crit{% endif %}">{{ t.prazo | data("l, d/m/Y") }}{% if t.atrasado %} · atrasado{% elif t.dias_ate_prazo == 0 %} · hoje{% endif %}</span>{% else %}sem prazo{% endif %}</dd>
+          <dt>Prioridade</dt><dd>{{ t.prioridade_rotulo }}{% if t.urgente %} · <b class="texto-crit">urgente</b>{% endif %}</dd>
+          <dt>Equipe</dt><dd>{% if t.equipe %}<span class="etiqueta etiqueta-equipe cor-{{ t.equipe_cor }}">{{ t.equipe }}</span>{% else %}sem equipe (todo mundo mexe){% endif %}</dd>
+          <dt>Responsável</dt><dd>{{ t.responsavel or "a definir" }}</dd>
+          <dt>Projeto</dt><dd>{{ t.projeto or "—" }}</dd>
+          <dt>Criado por</dt><dd>{{ t.criado_por or "—" }} · {{ t.criado_em | data("d/m/Y") }}</dd>
+        </dl>
+      </div>
+    </section>
+    <p class="detalhe-rodape">Última alteração {{ t.atualizado_em | data("d/m/Y H:i") }}</p>
+  </aside>
+</div>

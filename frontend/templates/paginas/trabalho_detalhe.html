@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "parciais/_acoes.html" import acao with context %}
+{# A tela de um trabalho da esteira: ficha, descrição, aprovação e a trilha das etapas. #}
+{% block conteudo %}
+<div class="detalhe-acoes">
+  <a class="btn tiny ghost" href="{{ url('esteira') }}">&larr; Voltar à esteira</a>
+  <div class="spacer"></div>
+  {% if t.pode_mexer %}
+    {{ acao("editar", "Editar", url("editar_trabalho", t.id) ~ "?next=" ~ (caminho | urlencode), { classe: "tiny" }) }}
+    {{ acao("excluir", "Excluir", url("excluir_trabalho", t.id), { classe: "tiny ghost", confirmar: "Excluir “" ~ t.titulo ~ "” da esteira?", texto: "O trabalho some da esteira e da pauta. Não dá para desfazer." }) }}
+  {% endif %}
+</div>
+<div class="vivo-solto" data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="trabalho:{{ t.id }}">
+  {% include "parciais/_trabalho.html" %}
+</div>
+{% endblock %}
