@@ -19,14 +19,8 @@ __pycache__/
 staticfiles/
 .ruff_cache/
 
-# Configuracao local do Claude Code — e da maquina, nao do projeto
-.claude/
-
 # Cache de build do Next.js (resto de outro projeto; nao faz parte da Central)
 .next/
 
-# Senhas iniciais das contas de desenvolvimento (ver claude/README-usuarios.md)
-claude/*.local.md
-
-# Arquivos de trabalho do tasteskill (prints e medições do inspetor) — da máquina, não do projeto
-.taste-skill/
+# Senhas iniciais das contas de desenvolvimento (ver docs/usuarios.md)
+docs/*.local.md

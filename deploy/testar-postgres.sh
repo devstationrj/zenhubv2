@@ -4,7 +4,7 @@
 #   bash /srv/central/deploy/testar-postgres.sh
 #
 # Faca uma vez antes de liberar o painel para a equipe: o simulador usado no
-# dia a dia (pg-mem) nao confere tudo (ver CLAUDE.md, "Cuidados").
+# dia a dia (pg-mem) nao confere tudo (ver DOCUMENTACAO.md, "Cuidados").
 set -euo pipefail
 
 PASTA=/srv/central

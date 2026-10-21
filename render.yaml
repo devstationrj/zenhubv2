@@ -6,7 +6,7 @@
 # em Environment — nunca aqui.
 #
 # ATENCAO (LGPD): o Render nao tem regiao no Brasil. "virginia" e a mais perto; os
-# dados ficam nos EUA. A decisao registrada no CLAUDE.md e manter os dados no pais
+# dados ficam nos EUA. A decisao registrada na DOCUMENTACAO.md e manter os dados no pais
 # (VPS da HostGator, deploy/). Use isto sabendo disso, ou enquanto a central nao
 # encosta em dado de lead.
 #
@@ -31,7 +31,7 @@ services:
     startCommand: npm start
     healthCheckPath: /saude/
     autoDeploy: true
-    # Um processo so (ver CLAUDE.md): a presenca e o tempo real vivem na memoria dele.
+    # Um processo so (ver DOCUMENTACAO.md): a presenca e o tempo real vivem na memoria dele.
     numInstances: 1
     # As artes enviadas. Sem disco, cada deploy apagaria media/.
     disk:

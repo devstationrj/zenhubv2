@@ -48,7 +48,7 @@ futuro, ainda não implementado.
   **compartilhada** dela continua sem servir (não roda Node atual, nem conexão longa).
   Instalação e atualização pelos scripts de `deploy/` (ver README). A HostGator não
   faz backup desse plano: `deploy/backup.sh` faz, e a cópia precisa sair do servidor.
-  **Render como alternativa** (20/10/2026, a pedido do Guilherme): `render.yaml` na raiz sobe
+  **Render como alternativa** (20/10/2026): `render.yaml` na raiz sobe
   o painel com um clique (web Starter + PostgreSQL + disco para as artes, região Virgínia).
   Serve para subir rápido, mas **os dados ficam nos EUA**: a ressalva da LGPD vale aqui.
   Para isso o código ganhou `MEDIA_ROOT` (a pasta das artes, para o disco montado fora do
@@ -91,7 +91,7 @@ campo de formulário: é quem salva (`pessoaDoUsuario` em `backend/dominio/pesso
 sem pessoa na equipe ganha uma na primeira vez que salva. 21 Live e novelinhas saíram da
 central em 29/09/2026 (migração `0004`). Cada pessoa troca a própria senha (pede a
 atual) e o próprio nome de usuário (pede só a senha) clicando no próprio nome, no topo. Sem
-convite por e-mail e sem OAuth. **Pedido de acesso** (21/10/2026, a pedido do Guilherme; migração
+convite por e-mail e sem OAuth. **Pedido de acesso** (21/10/2026; migração
 `0008`): quem não tem conta pede pela tela de entrar ("Pedir acesso": nome, e-mail e uma senha
 escolhida), o pedido fica em `core_pedidoacesso` com a senha já em hash, e **nada entra até alguém da
 Administração aceitar** (a seção "Pedidos de acesso" no topo da Administração, escolhendo o nível)
@@ -101,7 +101,7 @@ senha do pedido, ouve que ainda não foi liberado; com outra senha, ouve o erro 
 contador de tentativas da entrada limita os pedidos por endereço.
 
 **As Demandas são quadros de cada conta, no jeito do Trello** (05/10/2026, migração `0007`).
-Recomeçou do zero, por escolha do Guilherme: o quadro de etapas do time (Backlog → Publicado),
+Recomeçou do zero, por decisão da equipe: o quadro de etapas do time (Backlog → Publicado),
 o histórico, a conversa e as imagens das demandas saíram do banco; os arquivos antigos ficaram
 em `media/demandas/` e podem ser apagados à mão. Agora cada conta — **inclusive a Diretoria** —
 cria os próprios quadros (`core_quadro`), que nascem com as listas A fazer, Fazendo e Feito
@@ -159,7 +159,7 @@ sai pelo formulário de pessoa (`imagemPropria` em `backend/web/cadastros.js`, t
 `visoes/crud.js`), com as mesmas regras de upload das artes; trocar ou excluir apaga o arquivo
 antigo do disco. O cartão é um retângulo de canto vivo, sem sombra nem selo: o retrato inteiro
 em 3:4 e, embaixo, só o nome e a área (sem foto, entram as iniciais). É a exceção ao canto
-arredondado do resto do painel, a pedido do Guilherme. Quem tem `lider` marcado aparece sozinho
+arredondado do resto do painel, de propósito. Quem tem `lider` marcado aparece sozinho
 no topo, no meio, num cartão maior e com os números; sem ninguém marcado, o lugar fica guardado
 com um contorno tracejado. Cada pessoa tem também uma **biografia** curta (migração `0006`,
 até 400 caracteres), editada no formulário e mostrada no cartão.
@@ -239,10 +239,8 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   `data-*` (ex.: `data-auto-enviar`), não em `onclick=`.
 - **Ordenar pelo significado, nunca pelo texto**: prioridade alta → média → baixa, e
   não "media, baixa, alta". Datas vazias vão para o fim.
-- **Visual: "livro-razão", dois temas sobre a mesma estrutura** (21/10/2026, a pedido do
-  Guilherme, com o Legency Media e o Trafft de referência para o claro e o Vexel para o
-  escuro; feito com o taste-skill, estilo `achromatic-ledger`, seed 1797845310, folha em
-  `.taste-skill/direction.json`; o briefing está em `claude/briefing-visual-referencias.md`).
+- **Visual: "livro-razão", dois temas sobre a mesma estrutura** (21/10/2026, com o Legency
+  Media e o Trafft de referência para o claro e o Vexel para o escuro).
   `frontend/static/css/painel.css` (tokens, controles, peças comuns) e
   `frontend/static/css/area-trabalho.css` (o que é de uma tela só) são o visual, e **toda cor
   sai de um token**: cor fixa no CSS quebra um dos temas.
@@ -250,22 +248,21 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
     elétrico (`--accent`, `#0004f6`) só no botão principal (que leva o quadrado com a seta, do
     Legency), no foco e na linha do gráfico; a régua de números (`.kpis`) é o cartão preto
     (`--destaque-*`); uma grotesca só (DM Sans), título a 28px, rótulos em caixa baixa.
-    Regras de tela de app do taste-skill: sem vidro, brilho, gradiente, mono, caixa alta
-    espaçada ou numeração de seção; o login é página, não app, e mantém o céu e o degradê
-    (linhas marcadas `taste-skill-ignore`).
+    Regras de tela de app: sem vidro, brilho, gradiente, mono, caixa alta espaçada ou
+    numeração de seção; o login é página, não app, e mantém o céu e o degradê.
   - **Noite:** o mesmo desenho sobre o preto neutro, superfícies opacas um passo acima, e o céu
     de estrelas do login atrás da área de trabalho. É o bloco `:root[data-tema="noite"]`.
   - **Auto** escolhe pela hora (Dia das 6h às 18h). O seletor fica no fim da barra lateral;
     `frontend/static/js/tema.js` carrega no `<head>`, sem defer e antes do CSS, para a página
     não piscar, e guarda a escolha no navegador (`central-zen:tema`).
-  O **esqueleto** é "moldura e folha" (esqueleto *tinted frame, white sheet* do taste-skill, o mais
-  comum do estudo dele): a **barra lateral** (`parciais/_navegacao.html`, 228px, marca em cima, as
+  O **esqueleto** é "moldura e folha" (*tinted frame, white sheet*, o arranjo mais comum entre
+  os painéis de referência): a **barra lateral** (`parciais/_navegacao.html`, 228px, marca em cima, as
   seções em grupos com ícone SVG inline, a conta embaixo) e a **barra do topo** (`.barra-topo`, 48px,
   no `base.html`: a trilha "Central de Marketing / tela", a ação principal com o quadrado da seta e o
   seletor de tema) formam um L na cor do fundo, sem linha entre elas; a tela vive numa **folha**
   branca (`main.folha`, borda de 1px, cantos de 16px, 8px afastada da direita e de baixo) que começa
-  com o título a 24px e a frase do dia. As abas ficam na barra lateral porque são dez destinos: o
-  skill reserva a navegação no topo para cinco ou menos. No celular a moldura some, a folha é a tela
+  com o título a 24px e a frase do dia. As abas ficam na barra lateral porque são dez destinos:
+  navegação no topo só cabe bem com cinco ou menos. No celular a moldura some, a folha é a tela
   e a barra lateral vira a gaveta do botão de menu.
 - **O céu de estrelas** (`frontend/static/js/estrelas.js`, canvas) só existe no tema Noite:
   denso no login (`data-ceu="forte"`) e discreto atrás da área de trabalho (`data-ceu="discreto"`,
@@ -277,16 +274,15 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   frase de apoio; à direita a caixa de entrar com os campos e o botão do painel (azul, com o
   quadrado da seta). O login continua sendo a frase, não o formulário. Segue os dois temas
   (carrega `tema.js`); não tem mais tokens próprios nem fonte própria. Sem degradê, sem vidro,
-  sem brilho: regras de página do taste-skill.
+  sem brilho.
 - **Sem framework de frontend nas telas do painel.** Templates e CSS; JavaScript só onde
-  paga o custo. **A exceção é a caixa de entrar, que é React** (pedido do Guilherme em
-  01/10/2026): o fonte é `frontend/react/login.jsx` e `npm run build` gera
+  paga o custo. **A exceção é a caixa de entrar, que é React** (desde 01/10/2026): o fonte é `frontend/react/login.jsx` e `npm run build` gera
   `frontend/static/js/login-react.js`, que **vai para o git** — o servidor não precisa de
   React nem de esbuild (são `devDependencies`). O template continua mandando o formulário
   pronto: sem JavaScript ele funciona igual, e o envio segue sendo um POST comum. Mexeu no
   `.jsx`? Rode `npm run build`; um teste (`test/react.test.js`) acusa pacote velho. Levar
   React a outra tela é reescrevê-la (tempo real, trava de edição): não é troca de biblioteca.
-- **A Visão geral é a única tela em Tailwind** (pedido do Guilherme, 07/10/2026), com o mesmo
+- **A Visão geral é a única tela em Tailwind** (desde 07/10/2026), com o mesmo
   visual do resto. Fonte em `frontend/tailwind/visao.css`: sem o reset (preflight), com prefixo
   `tw:` em toda classe e lendo só `_visao.html` e `visao_geral.html` — classe `tw:` em outro
   template não sai no CSS. As cores apontam para as variáveis do `painel.css` (`tw:text-estrela`,
@@ -295,8 +291,7 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   `npm run build` gera `static/css/visao-tailwind.css`, que **vai para o git** (Tailwind é
   `devDependency`), e `test/tailwind.test.js` acusa arquivo velho. Só a Visão geral o carrega
   (`{% block estilos %}` do `base.html`). Levar a outra tela = acrescentar o `@source` dela.
-- **Os botões de adicionar, editar e excluir também são React** (pedido do Guilherme,
-  05/10/2026), do mesmo jeito da caixa de entrar: "ilhas", não telas. O servidor monta todos
+- **Os botões de adicionar, editar e excluir também são React** (desde 05/10/2026), do mesmo jeito da caixa de entrar: "ilhas", não telas. O servidor monta todos
   pelo macro `acao` (`templates/parciais/_acoes.html`) — botão novo dessas três coisas é
   sempre por ele, nunca `<a class="btn">` à mão — e o que ele gera funciona sem JavaScript
   (link, ou formulário de POST; excluir cai na página de confirmação). O
@@ -335,7 +330,7 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   oportunidades, vendas); sem ele, a tela diz que falta o plano. O "Conversões" do funil é o
   `contacts_count`; o relatório de ativos só conta páginas feitas no próprio RD.
 - **A aba YouTube das Métricas** (`?fonte=youtube`, bloco `parciais/_youtube.html`) é a única
-  seção com cor de marca: preto e vermelho do YouTube, a pedido do Guilherme (05/10/2026),
+  seção com cor de marca: preto e vermelho do YouTube (05/10/2026),
   só dentro de `.metricas-secao.youtube`. Os números saem de `backend/integracoes/youtube_canal.js`,
   na memória e com as mesmas regras do funil do CRM (só com as Métricas abertas, 5 minutos,
   piso de 30 s). Com chave de API só se lê o que é público, então o "mês a mês" é dos vídeos

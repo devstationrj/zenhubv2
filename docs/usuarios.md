@@ -16,7 +16,7 @@ saber se a pessoa está online.
 | Thais | `thais` | Editor (Marketing) | criada agora |
 | Guilherme | `Guilherme` | Superusuário | já existia, não mexi |
 
-- **Senhas iniciais**: estão em `claude/senhas-iniciais.local.md`, que fica **fora do git**.
+- **Senhas iniciais**: estão em `docs/senhas-iniciais.local.md`, que fica **fora do git**.
   Foram sorteadas, uma por pessoa. Repasse cada uma em particular e apague o arquivo.
 - **Trocar a senha**: cada pessoa clica no próprio nome, no topo do painel. Quem administra
   também troca pela tela Administração.
@@ -73,5 +73,5 @@ Quem pode editar: Editores e Administradores, a de qualquer pessoa. Quem só lê
   Em produção, crie cada pessoa em Administração (com usuário, senha inicial e nível), envie a
   foto em "Editar pessoa" e marque o líder.
 - Não reaproveite em produção as senhas iniciais do arquivo local.
-- O "online" depende de o painel rodar num processo só, como hoje (ver `CLAUDE.md`, "Um
+- O "online" depende de o painel rodar num processo só, como hoje (ver `DOCUMENTACAO.md`, "Um
   processo só").

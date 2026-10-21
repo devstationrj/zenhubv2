@@ -7,9 +7,7 @@
    cartões brancos com borda de 1px e sem sombra, o azul elétrico só no botão
    principal e na linha do gráfico, e um cartão preto com os números grandes
    (a "cara" da tela). Uma grotesca só (DM Sans), títulos em 18-28px, rótulos
-   em caixa baixa num cinza legível. Estilo "achromatic-ledger" do taste-skill
-   (seed 1797845310, .taste-skill/legency/direction.json), com as cores da
-   marca no lugar das dele.
+   em caixa baixa num cinza legível, com as cores da marca.
 
    NOITE: o mesmo desenho sobre o preto, com o céu de estrelas do login atrás
    da área de trabalho (referência: Vexel). Superfícies opacas um passo acima
@@ -159,8 +157,8 @@ a:hover{text-decoration-color:var(--accent)}
 @media (prefers-reduced-motion: reduce){*{animation:none !important; transition:none !important}}
 
 /* =====================================================================
-   O ARCABOUÇO — "moldura e folha" (taste-skill, esqueleto "tinted frame,
-   white sheet"): a barra lateral e a barra do topo formam um L na cor do
+   O ARCABOUÇO — "moldura e folha" (esqueleto "tinted frame, white sheet"):
+   a barra lateral e a barra do topo formam um L na cor do
    fundo, sem linha entre elas; a tela vive numa folha branca com borda de
    1px e cantos de 16px, 8px afastada da direita e de baixo. Nada tem sombra.
    ===================================================================== */
