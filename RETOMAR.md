@@ -37,14 +37,30 @@ equipe ou pessoais; Visão geral já filtrada por conta.
 - Referências visuais pedidas (morrow.to e cody.chop-chop.org/chat) **não abriram** daqui
   (sem resposta / DNS); o visual seguiu o do painel. Se o usuário mandar prints, ajustar.
 
+## Último commit desta rodada
+
+`2304b62` — Chat rico + balão e sino no topo. Suíte: 408 testes passando no SQLite; os arquivos
+novos (`chat-rico`, `notificacoes`, `chat`, `banco`) passam no pg-mem. Migrações até `0014`.
+
 ## O que o usuário ainda precisa fazer (fora do código)
 
 1. **Liberar as abas** para a equipe quando quiser: Administração → Abas em desenvolvimento
    (Esteira, Pauta, Zen Fluxo, Mural, Chat; Conexões e Corporativo seguem a critério dele).
 2. **Render**: colar as variáveis de integração (chaves no `.env` local; `RD_CONVERSAS_TOKEN`), e no
-   Shell: `node backend/cli.js migrar` (sobe 0011, 0012 e 0013) e `node backend/cli.js importar-equipe`;
+   Shell: `node backend/cli.js migrar` (sobe 0011 a 0014) e `node backend/cli.js importar-equipe`;
    depois criar as equipes na Administração e pôr a equipe que recebe em cada etapa (Zen Fluxo).
-3. Senha do superusuário de desenvolvimento é local e fraca: trocar antes de qualquer deploy.
+3. **Memória e disco do Render** (o usuário pediu aviso): Starter = 512 MB de RAM, disco de 1 GB.
+   Subir de plano (Standard 2 GB, disco 5–10 GB) se aparecer "out of memory" nos logs, memória
+   acima de ~400 MB, ou disco acima de ~800 MB. Vídeos maiores que 40 MB só depois disso
+   (`LIMITES_DO_CHAT` em `web/uploads.js`). Detalhes em DOCUMENTACAO.md, "Cuidados".
+4. Senha do superusuário de desenvolvimento é local e fraca: trocar antes de qualquer deploy.
+
+## Próximos passos prováveis (o usuário sinalizou)
+
+- **Visual do chat** com as referências morrow.to e cody.chop-chop.org/chat: as duas não abriram
+  daqui. Pedir prints ou tentar de novo; depois ajustar balões, lista e gavetas em cima.
+- Notificação sonora/desktop ao chegar mensagem (hoje: contador + toast de quem está na conversa).
+- Mencionar alguém com @ no chat (geraria notificação na geral).
 
 ## Ideias para depois (não pedidas, só anotadas)
 
