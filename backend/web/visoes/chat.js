@@ -5,10 +5,10 @@
 import * as chat from "../../dominio/chat.js";
 import { ROTAS, url } from "../rotas.js";
 import { ehChamadaDeFundo, exigirAba } from "../seguranca.js";
-import { idDe, naoEncontrado, paginaOuBloco } from "./comum.js";
+import { hojeDaEmpresa, idDe, naoEncontrado, paginaOuBloco } from "./comum.js";
 
 export function registrarChat(app, ctx) {
-  const { banco, hub } = ctx;
+  const { banco, config, hub } = ctx;
   const gravar = chat.criarGravacoesDoChat({ banco, hub });
 
   async function tela(req, res, conversa) {
@@ -23,6 +23,7 @@ export function registrarChat(app, ctx) {
       dados: {
         aba: "chat",
         titulo: "Chat",
+        hoje: hojeDaEmpresa(config),
         subtitulo: atual ? (atual.tipo === "geral" ? "toda a empresa" : atual.tipo === "equipe" ? `a equipe ${atual.nome}` : `com ${atual.nome}`) : "conversas entre equipes e entre pessoas",
         grupos: [["geral", "Empresa"], ["equipe", "Equipes"], ["direta", "Pessoas"]].map(([tipo, nome]) => ({
           nome, conversas: lista.filter((c) => c.tipo === tipo).map((c) => ({ ...c, nao_lidas: atual && c.id === atual.id ? 0 : c.nao_lidas })),

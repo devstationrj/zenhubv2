@@ -256,8 +256,13 @@ Quem entra: na geral, qualquer conta (a Diretoria também); na de equipe, os mem
 administra; na direta, só os dois — **nem o superusuário lê a conversa alheia** (404). `/chat/`
 redireciona para a primeira conversa (`/chat/<id>/`), assim o endereço da página diz qual está
 aberta e o tempo real pede os blocos dela (`lista` e `mensagens`). Mandar é POST em
-`/chat/<id>/enviar/` (204 por fetch, redirect sem JavaScript); `static/js/chat.js` envia sem
-recarregar, Enter envia, Shift+Enter quebra a linha, e mantém a conversa rolada até o fim. O hub
+`/chat/<id>/enviar/` (204 por fetch, redirect sem JavaScript); `static/js/chat.js` (carregado só
+na aba `chat`, pelo `base.html`) envia sem recarregar, Enter envia, Shift+Enter quebra a linha,
+mostra a mensagem na hora (apagada, até o bloco de verdade chegar pelo tempo real) e mantém a
+conversa rolada até o fim; "Conversar com alguém" é um botão no topo da lista com busca por nome.
+No celular são **duas telas** (`.so-lista` / `.mostrar-lista`): a lista e a conversa, com o botão
+"Conversas" no topo para voltar. As mensagens têm separador por dia e as seguidas da mesma pessoa
+se agrupam. O hub
 publica `conversa:<id>` (com a frase "Fulano: texto" para quem está na conversa) e `chat` (a
 lista de todo mundo); `visoes/eventos.js` só deixa acompanhar `conversa:<id>` quem entra nela
 (`chat.podeAcompanhar`). Um bloco pedido com `?parcial=` **não** marca como lido. Tudo em

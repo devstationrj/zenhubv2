@@ -1,3 +1,24 @@
+{# "Conversar com alguém" fica no topo, aberto por um botão; a busca filtra os nomes (chat.js). #}
+{% if contatos | length %}
+<details class="chat-novo" data-chat-contatos>
+  <summary class="btn tiny chat-novo-botao"><span aria-hidden="true">+</span> Conversar com alguém</summary>
+  <div class="chat-novo-caixa">
+    <input type="search" placeholder="Buscar pessoa…" aria-label="Buscar pessoa" data-chat-busca autocomplete="off">
+    <div class="chat-contatos">
+      {% for p in contatos %}
+        <form method="post" action="{{ url('conversar_com', p.id) }}" data-nome="{{ p.nome | lower }}">
+          <input type="hidden" name="_csrf" value="{{ csrf }}">
+          <button class="chat-item" type="submit">
+            {% if p.foto %}<img class="avatar avatar-foto" src="/media/{{ p.foto }}" alt="" width="32" height="32">{% else %}<span class="avatar">{{ p.iniciais }}</span>{% endif %}
+            <span class="chat-item-texto"><b>{{ p.nome }}</b></span>
+          </button>
+        </form>
+      {% endfor %}
+      <div class="empty chat-sem-contato" hidden>Ninguém com esse nome.</div>
+    </div>
+  </div>
+</details>
+{% endif %}
 {% for g in grupos %}
   <div class="chat-grupo">
     <span class="chat-grupo-nome">{{ g.nome }}</span>
@@ -13,17 +34,3 @@
     {% endfor %}
   </div>
 {% endfor %}
-{% if contatos | length %}
-<details class="chat-grupo chat-novo">
-  <summary class="chat-grupo-nome">Conversar com alguém</summary>
-  {% for p in contatos %}
-    <form method="post" action="{{ url('conversar_com', p.id) }}">
-      <input type="hidden" name="_csrf" value="{{ csrf }}">
-      <button class="chat-item" type="submit">
-        {% if p.foto %}<img class="avatar avatar-foto" src="/media/{{ p.foto }}" alt="" width="32" height="32">{% else %}<span class="avatar">{{ p.iniciais }}</span>{% endif %}
-        <span class="chat-item-texto"><b>{{ p.nome }}</b></span>
-      </button>
-    </form>
-  {% endfor %}
-</details>
-{% endif %}
