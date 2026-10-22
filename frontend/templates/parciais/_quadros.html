@@ -3,8 +3,9 @@
   `meus` e `compartilhados` vêm de dominio/quadros.js (quadrosDaConta).
   Azul é quadro meu; vermelho, quadro que alguém compartilhou comigo.
 #}
-{% macro bloco(q) %}
-  <a class="quadro-bloco quadro-resumo {% if q.papel != 'dono' %}compartilhado{% endif %}" href="{{ url('quadro', q.id) }}" data-quadro-nome="{{ q.nome }} {{ q.descricao }}">
+{% macro bloco(q, grupo, itens, indice) %}
+  <article class="quadro-item" data-quadro-id="{{ q.id }}" data-quadro-nome="{{ q.nome }} {{ q.descricao }}">
+  <a class="quadro-bloco quadro-resumo {% if q.papel != 'dono' %}compartilhado{% endif %}" href="{{ url('quadro', q.id) }}">
     <span class="quadro-capa quadro-cor-{{ q.cor or 'azul' }}" {% if q.capa %}style="background-image:url('/media/{{ q.capa }}')"{% endif %}><span class="quadro-privacidade">{% if q.papel == 'dono' and not q.n_membros %}Pessoal{% else %}Compartilhado{% endif %}</span>{% if not q.capa %}<span class="quadro-capa-inicial" aria-hidden="true">{{ q.nome | truncate(1, true, "") | upper }}</span>{% endif %}</span>
     <span class="quadro-resumo-corpo"><b>{{ q.nome }}</b>
     {% if q.descricao %}<span class="quadro-resumo-descricao">{{ q.descricao }}</span>{% endif %}
@@ -22,12 +23,22 @@
     </span>
     </span>
   </a>
+  <details class="quadro-item-menu"><summary aria-label="Organizar {{ q.nome }}" title="Organizar quadro">⋯</summary><div class="lista-menu-itens">
+    <form method="post" action="{{ url('ordenar_quadros') }}" data-ordem-quadro-form>
+      <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="quadro" value="{{ q.id }}"><input type="hidden" name="grupo" value="{{ grupo }}">
+      <input type="hidden" name="ordem" value="{% for item in itens %}{{ item.id }}{% if not loop.last %},{% endif %}{% endfor %}">
+      <button name="direcao" value="subir" {% if indice == 0 %}disabled{% endif %}>Mover para antes</button>
+      <button name="direcao" value="descer" {% if indice == (itens | length) - 1 %}disabled{% endif %}>Mover para depois</button>
+    </form>
+    {% if q.papel == 'dono' and ve_aba('chat') %}<a href="{{ url('enviar_quadro_chat', q.id) }}">Enviar quadro no chat</a>{% endif %}
+  </div></details>
+  </article>
 {% endmacro %}
 
 <section class="quadros-secao">
   <h2 class="quadros-titulo">Meus quadros</h2>
   {% if meus | length %}
-    <div class="quadros-grade">{% for q in meus %}{{ bloco(q) }}{% endfor %}</div>
+    <div class="quadros-grade" data-ordenar-quadros="meus" data-ordenar-url="{{ url('ordenar_quadros') }}">{% for q in meus %}{{ bloco(q, 'meus', meus, loop.index0) }}{% endfor %}</div>
   {% else %}
     <div class="empty">Você ainda não tem quadro. Crie o primeiro: ele já vem com as listas A fazer, Fazendo e Feito.</div>
   {% endif %}
@@ -36,8 +47,14 @@
 {% if compartilhados | length %}
   <section class="quadros-secao">
     <h2 class="quadros-titulo">Compartilhados comigo</h2>
-    <div class="quadros-grade">{% for q in compartilhados %}{{ bloco(q) }}{% endfor %}</div>
+    <div class="quadros-grade" data-ordenar-quadros="compartilhados" data-ordenar-url="{{ url('ordenar_quadros') }}">{% for q in compartilhados %}{{ bloco(q, 'compartilhados', compartilhados, loop.index0) }}{% endfor %}</div>
   </section>
+{% endif %}
+
+{% if listas_compartilhadas | length %}
+<section class="quadros-secao"><h2 class="quadros-titulo">Listas compartilhadas comigo</h2><div class="quadros-grade">
+  {% for l in listas_compartilhadas %}<a class="quadro-bloco compartilhado demanda-recebida" href="{{ url('lista_detalhe', l.id) }}" data-quadro-nome="{{ l.nome }} {{ l.quadro_nome }}"><span class="pill">Lista{% if l.arquivada %} arquivada{% endif %}</span><b>{{ l.nome }}</b><span class="quadro-bloco-quem">{{ l.quadro_nome }} · {% if l.pode_editar %}você edita{% else %}você só vê{% endif %}</span></a>{% endfor %}
+</div></section>
 {% endif %}
 
 {% if recebidas_chat | length %}

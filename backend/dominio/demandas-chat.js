@@ -22,7 +22,12 @@ export async function destinatariosDeDemandas(banco, { cartaoId, listaId, quadro
         AND cm.usuario_id <> m.usuario_id AND ${filtro} = ?`,
     [id],
   );
-  return linhas.map((l) => l.usuario_id);
+  const listas = await banco.consultar(`SELECT DISTINCT lm.usuario_id FROM core_listamembro lm
+    JOIN core_lista l ON l.id = lm.lista_id JOIN core_cartao c ON c.lista_id = l.id WHERE ${filtro} = ?`, [id]);
+  // Inclui listas vazias antes de excluir um quadro/lista.
+  const vazias = cartaoId ? [] : await banco.consultar(`SELECT DISTINCT lm.usuario_id FROM core_listamembro lm
+    JOIN core_lista l ON l.id = lm.lista_id WHERE ${listaId ? "l.id" : "l.quadro_id"} = ?`, [id]);
+  return [...new Set([...linhas, ...listas, ...vazias].map((l) => l.usuario_id))];
 }
 
 /** Sem frases do quadro: elas podem citar OUTROS cartoes, que continuam privados. */

@@ -12,6 +12,7 @@
   <a class="btn" href="{{ url('importar_trello') }}">Trazer do Trello</a>
   {{ acao("adicionar", "Novo quadro", url("criar_quadro"), { classe: "primary" }) }}
 </div>
+<p class="quadros-dica-ordem" data-quadros-dica>Arraste os quadros para organizar do seu jeito. A ordem fica salva só para você. No menu ⋯ também é possível mudar a posição.</p>
 
 <div class="vivo-solto" data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="meus-quadros:{{ usuario.id }}">
   {% include "parciais/_quadros.html" %}

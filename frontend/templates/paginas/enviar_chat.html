@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "parciais/_acoes.html" import acao with context %}
+{% block classe_da_pagina %}pagina-formulario{% endblock %}
+{% block conteudo %}
+{% if erro %}<div class="form-erro-geral" role="alert">{{ erro }}</div>{% endif %}
+<form method="post" class="form-pagina compartilhar-chat-form">
+  <input type="hidden" name="_csrf" value="{{ csrf }}">
+  <section class="panel"><header><h2>Compartilhar com uma pessoa</h2></header><div class="body form-campos">
+    <label class="field"><span>Pessoa</span><select name="conta" required><option value="">Escolha uma pessoa</option>{% for p in contatos %}<option value="{{ p.id }}">{{ p.nome }}</option>{% endfor %}</select></label>
+    <label class="field"><span>Permissão</span><select name="papel"><option value="leitor">Pode visualizar</option><option value="editor">Pode editar</option></select></label>
+    <label class="field largura-toda"><span>Mensagem (opcional)</span><textarea name="texto" rows="3" maxlength="2000" placeholder="Conte o que precisa ser acompanhado…"></textarea></label>
+    <p class="form-ajuda largura-toda">{% if tipo == 'quadro' %}O quadro completo aparecerá nas Demandas dessa pessoa. Você pode gerenciar os acessos em Compartilhar quadro.{% else %}A pessoa receberá esta lista e seus cartões. As outras listas continuam privadas. Você pode gerenciar os convites abaixo.{% endif %} Reenviar com leitura preserva quem já edita. Apagar a mensagem mantém o convite.</p>
+  </div></section>
+  <div class="form-acoes"><button class="btn primary">Compartilhar e enviar</button><a class="btn" href="{{ url('quadro', quadro.id) }}">Voltar ao quadro</a>{% if tipo == 'quadro' %}<a class="btn ghost" href="{{ url('compartilhar_quadro', quadro.id) }}">Gerenciar acessos</a>{% endif %}</div>
+</form>
+{% if tipo == 'lista' %}<section class="panel"><header><h2>Convites desta lista</h2></header><div class="body membros">
+{% for p in membros %}<div class="membro"><span class="membro-nome">{{ p.pessoa or p.username }}</span><form method="post" class="membro-papel"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="papel"><input type="hidden" name="conta" value="{{ p.id }}"><select name="papel" aria-label="Permissão de {{ p.pessoa or p.username }}"><option value="leitor" {% if not p.pode_editar %}selected{% endif %}>Só vê</option><option value="editor" {% if p.pode_editar %}selected{% endif %}>Pode editar</option></select><button class="btn tiny">Salvar</button></form>
+{{ acao("excluir", "Tirar", url('remover_membro_lista', objeto_id, p.id), {classe: "tiny ghost", metodo: "post", confirmar: "Retirar o convite desta lista?", texto: "Acessos concedidos pelo quadro ou por cartões individuais continuam valendo."}) }}</div>
+{% else %}<p class="form-ajuda">Nenhum convite individual para esta lista.</p>{% endfor %}
+</div></section>{% endif %}
+{% endblock %}

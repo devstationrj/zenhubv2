@@ -13,11 +13,14 @@
 <div class="quadro-topo">
   <a class="btn tiny ghost" href="{{ url('demandas') }}">&larr; Quadros</a>
   <h1 class="quadro-nome-compacto">{{ quadro.nome }}</h1>
-  <div class="quadro-pessoas" data-vivo data-vivo-url="{{ url_do_bloco('pessoas') }}" data-vivo-assunto="quadro:{{ quadro.id }}">
+  {% if not lista_restrita %}<div class="quadro-pessoas" data-vivo data-vivo-url="{{ url_do_bloco('pessoas') }}" data-vivo-assunto="{{ assunto_quadro }}">
     {% include "parciais/_quadro_pessoas.html" %}
-  </div>
+  </div>{% endif %}
   <div class="spacer"></div>
-  {% if pode_gerir %}
+  {% if lista_restrita %}
+    <span class="pill">Lista · {% if pode_mexer %}você edita{% else %}só leitura{% endif %}</span>
+    {% if not pode_gerir %}<form method="post" action="{{ url('sair_da_lista', lista_id) }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn tiny ghost">Sair da lista</button></form>{% endif %}
+  {% elif pode_gerir %}
     <a class="btn tiny" href="{{ url('compartilhar_quadro', quadro.id) }}">Compartilhar</a>
     <details class="quadro-menu-config"><summary class="btn tiny ghost" aria-label="Opções do quadro">Opções ⋯</summary><div class="quadro-menu-itens">
     {{ acao("editar", "Personalizar", url("editar_quadro", quadro.id), { classe: "tiny ghost" }) }}
@@ -31,6 +34,7 @@
          classe: "tiny ghost", metodo: "post", confirmar: "Sair do quadro “" ~ quadro.nome ~ "”?",
          texto: "Ele some da sua lista. Quem compartilhou pode chamar você de novo.", botao: "Sair" }) }}
   {% endif %}
+  {% if pode_enviar_chat and not lista_restrita %}<a class="btn tiny" href="{{ url('enviar_quadro_chat', quadro.id) }}">Enviar no chat</a>{% endif %}
 </div>
 {% if quadro.descricao %}<p class="quadro-descricao">{{ quadro.descricao }}</p>{% endif %}
 {% if importado %}<p class="quadro-importado" role="status">{% if importado == 'existente' %}Este quadro já foi importado. Suas alterações foram preservadas.{% else %}Quadro importado do Trello. Confira os cartões e escolha com quem compartilhar.{% endif %}</p>{% endif %}
@@ -40,19 +44,19 @@
   <select name="etiqueta" aria-label="Etiqueta"><option value="">Todas as etiquetas</option>{% for e in etiquetas %}<option {% if filtros.etiqueta == e %}selected{% endif %}>{{ e }}</option>{% endfor %}</select>
   <select name="pessoa" aria-label="Responsável"><option value="">Todos os responsáveis</option>{% for p in pessoas %}<option value="{{ p.id }}" {% if filtros.pessoa == p.id %}selected{% endif %}>{{ p.nome }}</option>{% endfor %}</select>
   <button class="btn tiny" type="submit">Filtrar</button>
-  {% if filtros.busca or filtros.estado != 'todos' or filtros.etiqueta or filtros.pessoa %}<a class="btn tiny ghost" href="{{ url('quadro', quadro.id) }}">Limpar</a>{% endif %}
+  {% if filtros.busca or filtros.estado != 'todos' or filtros.etiqueta or filtros.pessoa %}<a class="btn tiny ghost" href="{% if lista_restrita %}{{ url('lista_detalhe', lista_id) }}{% else %}{{ url('quadro', quadro.id) }}{% endif %}">Limpar</a>{% endif %}
   {% if importacao and pode_gerir %}<a class="quadro-original" href="{{ url('exportar_trello_original', quadro.id) }}">JSON original ↧</a>{% endif %}
 </form>
 
 {% if not pode_mexer %}
-  <p class="aviso-leitura">Este quadro foi compartilhado com você só para ver.</p>
+  <p class="aviso-leitura">{% if lista_restrita %}Esta lista{% else %}Este quadro{% endif %} foi compartilhad{% if lista_restrita %}a{% else %}o{% endif %} com você só para ver.</p>
 {% endif %}
 
-<p class="quadro-dica-mouse">{% if pode_mexer %}Arraste os cartões ou o cabeçalho das listas para organizar. {% endif %}Para navegar para os lados, segure e puxe o fundo do quadro.</p>
+<p class="quadro-dica-mouse">{% if pode_mexer %}Arraste os cartões{% if not lista_restrita %} ou o cabeçalho das listas{% endif %} para organizar. {% endif %}Para navegar para os lados, segure e puxe o fundo do quadro.</p>
 <div class="board quadro-pessoal" data-quadro="lista" data-ordem
      data-navegar-quadro
      data-listas-arquivadas="{% if filtros.estado == 'arquivados' %}1{% else %}0{% endif %}"
-     data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="quadro:{{ quadro.id }}">
+     data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="{{ assunto_quadro }}">
   {% include "parciais/_quadro.html" %}
 </div>
 </div>

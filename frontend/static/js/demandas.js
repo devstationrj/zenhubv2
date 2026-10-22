@@ -14,6 +14,8 @@
     });
     var vazio = document.querySelector("[data-quadros-sem-resultado]");
     if (vazio) vazio.hidden = !termo || n > 0;
+    var dica = document.querySelector("[data-quadros-dica]");
+    if (dica) dica.textContent = termo ? "Limpe a busca para arrastar e reorganizar todos os quadros." : "Arraste os quadros para organizar do seu jeito. A ordem fica salva só para você. No menu ⋯ também é possível mudar a posição.";
   }
   document.querySelectorAll("[data-vivo]").forEach(function (el) {
     el.addEventListener("vivo:depois", function () { if (busca) filtrar(); });

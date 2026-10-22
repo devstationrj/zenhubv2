@@ -109,6 +109,33 @@ pg-mem. Migrações até `0014`.
 
 ## Próximos passos prováveis
 
+### Ordem dos quadros e três níveis de compartilhamento no chat (22/10/2026, Codex)
+
+- Usuário confirmou: ordenar os quadros na tela Demandas e compartilhar **quadro completo,
+  lista/coluna e cartão**. Ordem é pessoal, em Meus quadros e Compartilhados comigo.
+- `quadros-ordem.js`: mouse na grade, cancelamentos, persistência e SSE da própria conta.
+  Menu ⋯ permite antes/depois por teclado/toque/sem JS. Limpar busca antes de arrastar.
+- Migração **0021_organizacao_dos_quadros** cria `core_quadroordem` e `core_listamembro`.
+  Backend valida snapshot e grupo da ordem; não aceita quadro alheio ou ordem antiga.
+- Seletor do chat inclui quadros/listas do dono, cartões (todos os tipos/concluídos) e trabalhos.
+  Enviar no chat fica no quadro e no menu da lista. Leitura/edição e pessoa nas novas telas.
+- Quadro/lista enviados em conversa individual geram convite e mensagem na mesma transação.
+  Só dono concede esses escopos; reenviar leitura não reduz edição. Grupos enviam links para
+  quem já acessa. Apagar mensagem preserva convites de quadro/lista; acesso de cartão mantém
+  o modelo anterior, vinculado às mensagens. A interface explica as diferenças.
+- Lista recebida aparece em Demandas e abre sozinha, sem revelar outras colunas, pessoas,
+  descrição ou capa privadas do quadro. Edição fica nos cartões da lista; não move colunas.
+  Dono gerencia convites na tela Enviar lista no chat e destinatário pode sair. Retirar um
+  convite preserva outros acessos legítimos. SSE `lista:<id>` protegido e sem frases privadas.
+- Exclusões e transferência de conta contemplam as duas tabelas. Seletor do chat ajustado
+  para não cortar no celular horizontal; falha no envio preserva a mensagem digitada.
+- Migração aplicada no SQLite local, com integridade OK e contagens dos dados preservadas.
+  Backup: `C:\Users\guilh\Documents\central-zen-backups\db-antes-organizacao-2026-10-22T17-31-19-024Z.sqlite3`.
+  A inicialização também aplica a migração em produção (`backend/iniciar.js`).
+- Validação: **494 testes SQLite**, **51 PostgreSQL simulado** e **119 capturas** de desktop
+  e mobile. Gestos reais incluem ordem pessoal persistida, menu/clique/cancelamento, envio
+  dos três níveis pelo seletor, criação na lista recebida e popup horizontal sem sobreposição.
+
 ### Arrastar listas/colunas nas Demandas (22/10/2026, Codex)
 
 - Resposta do usuário **“2 e 3”**: mover listas/colunas e puxar o fundo para navegar.

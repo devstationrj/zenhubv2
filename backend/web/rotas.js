@@ -23,6 +23,12 @@ export const ROTAS = {
   // ("novo", "listas", "cartoes") vem antes de "/demandas/:pk/" no app — senao
   // "novo" seria lido como o numero de um quadro.
   demandas: "/demandas/",
+  ordenar_quadros: "/demandas/ordenar/",
+  enviar_quadro_chat: "/demandas/:pk/enviar-chat/",
+  lista_detalhe: "/demandas/listas/:pk/",
+  enviar_lista_chat: "/demandas/listas/:pk/enviar-chat/",
+  remover_membro_lista: "/demandas/listas/:pk/compartilhar/:conta/remover/",
+  sair_da_lista: "/demandas/listas/:pk/sair/",
   importar_trello: "/demandas/importar/trello/",
   exportar_trello_original: "/demandas/:pk/trello-original/",
   criar_quadro: "/demandas/novo/",

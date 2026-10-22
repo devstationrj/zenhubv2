@@ -94,6 +94,7 @@ test("receber edicao por cartao prevalece sobre leitura do quadro; leitor nao re
   await compartilhar(c.cartao);
   assert.equal((await quadros.acessoPeloCartao(app.banco, { id: contas.bia }, c.cartao)).pode_editar, true);
   assert.equal((await quadros.acessoAoQuadro(app.banco, { id: contas.bia }, c.quadro)).pode_editar, false);
+  assert.equal((await bia.post(`/demandas/cartoes/${c.cartao}/mover/`, { lista: c.outraLista }, fundo)).status, 404, "edição individual não permite mover para outra lista de um quadro só de leitura");
   await compartilhar(c.cartao, contas.caio, "leitor");
   await caio.get(`/demandas/cartoes/${c.cartao}/`);
   assert.equal((await caio.post(`/demandas/cartoes/${c.cartao}/enviar-chat/`, { conta: contas.bia, papel: "editor" })).status, 403);

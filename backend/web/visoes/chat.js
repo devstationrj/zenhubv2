@@ -7,7 +7,6 @@
 import * as chat from "../../dominio/chat.js";
 import * as esteira from "../../dominio/esteira.js";
 import * as grupos from "../../dominio/grupos.js";
-import { acessoPeloCartao } from "../../dominio/quadros.js";
 import { instanteParaBanco } from "../../dominio/tempo.js";
 import { ROTAS, url } from "../rotas.js";
 import { ehChamadaDeFundo, exigirAba, exigirLogin } from "../seguranca.js";
@@ -296,8 +295,7 @@ export function registrarChat(app, ctx) {
 
   /** O que da para compartilhar (o seletor do botao "compartilhar"): JSON. */
   app.get(ROTAS.compartilhaveis, exigirAba("chat"), async (req, res) => {
-    const { cartoes, trabalhos } = await chat.compartilhaveis(banco, req.usuario, { busca: String(req.query.q ?? "").slice(0, 60) });
-    return res.json({ cartoes, trabalhos });
+    return res.json(await chat.compartilhaveis(banco, req.usuario, { busca: String(req.query.q ?? "").slice(0, 60) }));
   });
 
   app.post(ROTAS.reagir_mensagem, exigirAba("chat"), async (req, res) => {
@@ -385,14 +383,16 @@ export function registrarChat(app, ctx) {
   app.post(ROTAS.compartilhar_no_chat, exigirAba("chat"), async (req, res) => {
     const conversa = await conversaDe(req, res);
     if (!conversa) return;
-    const tipo = req.body.tipo === "trabalho" ? "trabalho" : "cartao";
+    const tipo = req.body.tipo || "cartao";
+    if (!["cartao", "trabalho", "quadro", "lista"].includes(tipo)) return res.status(400).end();
     const ref = idDe(req.body.ref);
     let pode = false;
     if (ref && tipo === "cartao") pode = await chat.podeCompartilharCartao(banco, req.usuario, ref);
+    if (ref && ["quadro", "lista"].includes(tipo)) pode = Boolean(await chat.acessoParaCompartilhar(banco, req.usuario, tipo, ref));
     if (ref && tipo === "trabalho") pode = Boolean(await esteira.detalheDoTrabalho(banco, ref, hojeDaEmpresa(config)));
     if (!pode) return responder(req, res, false, conversa.id, 404);
-    const editar = tipo === "cartao" && conversa.tipo === "direta" && req.body.ref_edicao === "1";
-    if (editar && !(await acessoPeloCartao(banco, req.usuario, ref))?.pode_editar) return res.status(403).end();
+    const editar = tipo !== "trabalho" && conversa.tipo === "direta" && req.body.ref_edicao === "1";
+    if (editar && !(await chat.acessoParaCompartilhar(banco, req.usuario, tipo, ref))?.pode_editar) return res.status(403).end();
     const enviou = await gravar.enviar(req.usuario, conversa, req.body.texto, { tipo, ref_id: ref, ref_edicao: editar });
     return responder(req, res, Boolean(enviou), conversa.id);
   });

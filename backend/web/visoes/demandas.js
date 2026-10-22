@@ -15,6 +15,7 @@ import { agoraParaBanco } from "../../dominio/tempo.js";
 import { colaboracaoDoCartao, contasDoCartao, etiquetasDoCartao, etiquetasParaBanco } from "../../dominio/cartoes.js";
 import { contasParaConversar } from "../../dominio/chat.js";
 import { registrarColaboracao } from "./cartoes.js";
+import { registrarCompartilhamentoChat } from "./compartilhamento-chat.js";
 import { registrarImportacaoTrello } from "./importacao-trello.js";
 import * as quadros from "../../dominio/quadros.js";
 import * as repositorio from "../../dominio/repositorio.js";
@@ -91,6 +92,7 @@ export function registrarDemandas(app, ctx) {
 
   registrarImportacaoTrello(app, ctx);
   registrarColaboracao(app, ctx, { gravar, confere });
+  registrarCompartilhamentoChat(app, ctx);
 
   app.get(ROTAS.demandas, exigirLogin, async (req, res) =>
     paginaOuBloco(req, res, {
@@ -102,8 +104,24 @@ export function registrarDemandas(app, ctx) {
         subtitulo: "seus quadros de demandas e anotações, e os que compartilharam com você",
         ...(await quadros.quadrosDaConta(banco, req.usuario, hoje())),
         recebidas_chat: await quadros.demandasRecebidasNoChat(banco, req.usuario, hoje()),
+        listas_compartilhadas: await quadros.listasCompartilhadas(banco, req.usuario),
       },
     }));
+
+  app.post(ROTAS.ordenar_quadros, exigirLogin, async (req, res) => {
+    const id = idDe(req.body.quadro);
+    const ordem = typeof req.body.ordem === "string" ? req.body.ordem.split(",").map(idDe) : [];
+    if (!id || !ordem.length || ordem.some((n) => n === null) || !["meus", "compartilhados"].includes(req.body.grupo)) return res.status(400).end();
+    let antes = req.body.antes === "" ? null : idDe(req.body.antes);
+    if (req.body.direcao) {
+      const i = ordem.indexOf(id);
+      if (req.body.direcao === "subir" && i > 0) antes = ordem[i - 1];
+      else if (req.body.direcao === "descer" && i >= 0 && i < ordem.length - 1) antes = ordem[i + 2] ?? null;
+      else return respostaDeMover(req, res, false, url("demandas"));
+    } else if (req.body.antes !== "" && antes === null) return res.status(400).end();
+    const ok = await gravar.ordenarQuadros(req.usuario, req.body.grupo, id, antes, ordem);
+    return respostaDeMover(req, res, ok, url("demandas"));
+  });
 
   // "novo" antes de "/demandas/:pk/": senao seria lido como o numero de um quadro.
   formEmPagina(ROTAS.criar_quadro, async (req, res) => {
@@ -172,7 +190,7 @@ export function registrarDemandas(app, ctx) {
           await servicos.anexarImagens("cartao", id, req.usuario.id, [{ arquivo, nome: plano.nome }]);
           await gravar.avisar(acesso.quadro.id, { cartaoId: id });
         }
-        return res.redirect(destinoSeguro(req, url("quadro", acesso.quadro.id)));
+        return res.redirect(destinoSeguro(req, acesso.lista_restrita ? url("lista_detalhe", acesso.lista.id) : url("quadro", acesso.quadro.id)));
       }
     }
 
@@ -199,6 +217,8 @@ export function registrarDemandas(app, ctx) {
         cartao,
         quadro: acesso.quadro,
         recebido_no_chat: acesso.recebido_no_chat ?? false,
+        lista_restrita: acesso.lista_restrita,
+        lista_id: acesso.lista.id,
         quadro_compartilhado: Boolean(await banco.um("SELECT 1 AS sim FROM core_quadromembro WHERE quadro_id = ?", [acesso.quadro.id])),
         pode_mexer: acesso.pode_editar,
         pode_excluir: acesso.pode_editar && !acesso.recebido_no_chat,
@@ -220,7 +240,8 @@ export function registrarDemandas(app, ctx) {
     if (!confere(req, res, acesso, "editar")) return;
 
     // Trocar de lista pelo formulario (o caminho de quem nao arrasta), so dentro do mesmo quadro.
-    const opcoes = (await banco.consultar(acesso.recebido_no_chat ? "SELECT id, nome FROM core_lista WHERE id = ?" : "SELECT id, nome FROM core_lista WHERE quadro_id = ? ORDER BY posicao, id", [acesso.recebido_no_chat ? acesso.lista.id : acesso.quadro.id]))
+    const restrito = acesso.recebido_no_chat || acesso.lista_restrita;
+    const opcoes = (await banco.consultar(restrito ? "SELECT id, nome FROM core_lista WHERE id = ?" : "SELECT id, nome FROM core_lista WHERE quadro_id = ? ORDER BY posicao, id", [restrito ? acesso.lista.id : acesso.quadro.id]))
       .map((l) => [String(l.id), l.nome]);
     let instancia = await repositorio.obter(banco, "cartao", id);
     const etiquetasOriginais = instancia.etiquetas;
@@ -257,7 +278,7 @@ export function registrarDemandas(app, ctx) {
     if (acesso.recebido_no_chat) return res.status(403).type("text/plain").send("Só quem edita o quadro pode excluir este cartão.");
     if (req.method === "POST") {
       await apagarArquivos(await gravar.excluirCartao(id));
-      return res.redirect(url("quadro", acesso.quadro.id));
+      return res.redirect(acesso.lista_restrita ? url("lista_detalhe", acesso.lista.id) : url("quadro", acesso.quadro.id));
     }
     return confirmar(res, {
       titulo: acesso.cartao.tipo === "anotacao" ? "Excluir anotação" : "Excluir demanda",
@@ -273,7 +294,7 @@ export function registrarDemandas(app, ctx) {
     const acesso = id ? await quadros.acessoPeloCartao(banco, req.usuario, id) : null;
     if (!confere(req, res, acesso, "editar")) return;
     const destino = await quadros.acessoPelaLista(banco, req.usuario, idDe(req.body.lista));
-    if (!destino || destino.quadro.id !== acesso.quadro.id) return naoEncontrado(res);
+    if (acesso.recebido_no_chat || !destino?.pode_editar || destino.quadro.id !== acesso.quadro.id) return naoEncontrado(res);
 
     const de = idDe(req.body.de) ?? acesso.cartao.lista_id;
     const moveu = await gravar.moverCartao(id, de, destino.lista.id, idDe(req.body.antes));
@@ -318,6 +339,7 @@ export function registrarDemandas(app, ctx) {
     const id = idDe(req.params.pk);
     const acesso = id ? await quadros.acessoPelaLista(banco, req.usuario, id) : null;
     if (!confere(req, res, acesso, "editar")) return;
+    if (acesso.lista_restrita) return res.status(403).end();
 
     let instancia = acesso.lista;
     const enviado = req.method === "POST";
@@ -325,7 +347,7 @@ export function registrarDemandas(app, ctx) {
     let conflitou = false;
     if (enviado && (await form.validar())) {
       const r = await gravar.renomearLista(id, form.valores.nome, req.body.versao || null, form.valores.cor);
-      if (r.ok) return res.redirect(url("quadro", acesso.quadro.id));
+      if (r.ok) return res.redirect(acesso.lista_restrita ? url("lista_detalhe", id) : url("quadro", acesso.quadro.id));
       if (r.inexistente) return naoEncontrado(res, "Esta lista foi apagada enquanto você editava.");
       conflitou = true;
       instancia = (await repositorio.obter(banco, "lista", id)) ?? instancia;
@@ -342,9 +364,10 @@ export function registrarDemandas(app, ctx) {
     const id = idDe(req.params.pk);
     const acesso = id ? await quadros.acessoPelaLista(banco, req.usuario, id) : null;
     if (!confere(req, res, acesso, "editar")) return;
+    if (acesso.lista_restrita) return res.status(403).end();
     if (req.method === "POST") {
       await apagarArquivos(await gravar.excluirLista(id));
-      return res.redirect(url("quadro", acesso.quadro.id));
+      return res.redirect(acesso.lista_restrita ? url("demandas") : url("quadro", acesso.quadro.id));
     }
     const n = Number((await banco.um("SELECT COUNT(*) AS n FROM core_cartao WHERE lista_id = ?", [id])).n);
     return confirmar(res, {
@@ -359,6 +382,7 @@ export function registrarDemandas(app, ctx) {
     const id = idDe(req.params.pk);
     const acesso = id ? await quadros.acessoPelaLista(banco, req.usuario, id) : null;
     if (!confere(req, res, acesso, "editar")) return;
+    if (acesso.lista_restrita) return res.status(403).end();
     let destino = String(req.body.direcao ?? "");
     if (Object.hasOwn(req.body, "antes")) {
       const antes = req.body.antes === "" ? null : idDe(req.body.antes);
@@ -373,15 +397,13 @@ export function registrarDemandas(app, ctx) {
 
   // ------------------------------------------------------------- um quadro
 
-  app.get(ROTAS.quadro, exigirLogin, async (req, res) => {
-    const id = idDe(req.params.pk);
-    const acesso = id ? await quadros.acessoAoQuadro(banco, req.usuario, id) : null;
-    if (!confere(req, res, acesso)) return;
+  async function telaDoQuadro(req, res, acesso, listaUnica = null) {
+    const id = acesso.quadro.id;
     const busca = String(req.query.q ?? "").trim().slice(0, 100);
     const estado = ["abertas", "concluidas", "arquivados"].includes(req.query.estado) ? req.query.estado : "todos";
     const etiqueta = String(req.query.etiqueta ?? "").slice(0, 40);
     const pessoa = idDe(req.query.pessoa);
-    const todas = await quadros.listasDoQuadro(banco, id, hoje(), { incluirArquivadas: estado === "arquivados" });
+    const todas = await quadros.listasDoQuadro(banco, id, hoje(), { incluirArquivadas: estado === "arquivados" || Boolean(listaUnica), listaId: listaUnica });
     const etiquetas = [...new Set(todas.flatMap((l) => l.cartoes.flatMap((c) => c.etiquetas_lista.map((e) => e.nome))))].sort();
     const listas = todas.map((l) => ({ ...l, cartoes: l.cartoes.filter((c) => {
       if (estado === "arquivados" ? !c.arquivado && !l.arquivada : c.arquivado) return false;
@@ -396,22 +418,34 @@ export function registrarDemandas(app, ctx) {
       blocos: { principal: "parciais/_quadro.html", pessoas: "parciais/_quadro_pessoas.html" },
       dados: {
         aba: "demandas",
-        titulo: acesso.quadro.nome,
+        titulo: listaUnica ? acesso.lista.nome : acesso.quadro.nome,
         subtitulo: PAPEL_EM_TEXTO[acesso.papel],
-        quadro: acesso.quadro,
+        quadro: listaUnica ? { id, nome: acesso.quadro.nome, cor: acesso.quadro.cor } : acesso.quadro,
         papel: acesso.papel,
         pode_mexer: acesso.pode_editar,
         pode_gerir: acesso.pode_gerir,
+        lista_restrita: Boolean(listaUnica),
+        lista_id: listaUnica,
+        assunto_quadro: listaUnica ? `lista:${listaUnica}` : `quadro:${id}`,
+        pode_enviar_chat: req.veAba("chat") && acesso.pode_gerir,
         listas,
         filtros: { busca, estado, etiqueta, pessoa },
         etiquetas,
         total_visiveis: listas.reduce((n, l) => n + l.cartoes.filter((c) => c.tipo !== "separador").length, 0),
-        importacao: await banco.um("SELECT id FROM core_importacaotrello WHERE quadro_id = ?", [id]),
+        importacao: listaUnica ? null : await banco.um("SELECT id FROM core_importacaotrello WHERE quadro_id = ?", [id]),
         importado: req.query.importado,
-        pessoas: await quadros.pessoasDoQuadro(banco, acesso.quadro),
+        pessoas: listaUnica ? [] : await quadros.pessoasDoQuadro(banco, acesso.quadro),
         cores: CORES_ANOTACAO,
       },
     });
+  }
+  app.get(ROTAS.quadro, exigirLogin, async (req, res) => {
+    const acesso = await quadros.acessoAoQuadro(banco, req.usuario, idDe(req.params.pk));
+    if (confere(req, res, acesso)) return telaDoQuadro(req, res, acesso);
+  });
+  app.get(ROTAS.lista_detalhe, exigirLogin, async (req, res) => {
+    const acesso = await quadros.acessoPelaLista(banco, req.usuario, idDe(req.params.pk));
+    if (confere(req, res, acesso)) return telaDoQuadro(req, res, acesso, acesso.lista.id);
   });
 
   formEmPagina(ROTAS.editar_quadro, async (req, res) => {
@@ -555,9 +589,10 @@ export function registrarDemandas(app, ctx) {
   app.post(ROTAS.arquivar_lista, exigirLogin, async (req, res) => {
     const a = await quadros.acessoPelaLista(banco, req.usuario, idDe(req.params.pk));
     if (!confere(req, res, a, "editar")) return;
+    if (a.lista_restrita) return res.status(403).end();
     await banco.executar("UPDATE core_lista SET arquivada = ?, atualizado_em = ? WHERE id = ?", [req.body.arquivada === "1" ? 1 : 0, agoraParaBanco(), a.lista.id]);
     await gravar.avisar(a.quadro.id);
-    return res.redirect(url("quadro", a.quadro.id));
+    return res.redirect(a.lista_restrita ? url("lista_detalhe", a.lista.id) : url("quadro", a.quadro.id));
   });
 
   formEmPagina(ROTAS.criar_lista, async (req, res) => {

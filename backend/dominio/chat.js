@@ -17,7 +17,7 @@ import { equipesDaPessoa, iniciaisDe } from "./equipes.js";
 import * as grupos from "./grupos.js";
 import { assuntoDe as assuntoDoSino } from "./notificacoes.js";
 import { podeAdministrar } from "./permissoes.js";
-import { acessoPeloCartao, nomeDaConta } from "./quadros.js";
+import { acessoAoQuadro, acessoPelaLista, acessoPeloCartao, nomeDaConta } from "./quadros.js";
 import { agoraParaBanco } from "./tempo.js";
 
 export const ASSUNTO_LISTA = "chat";
@@ -84,7 +84,7 @@ async function garantirConversasDasEquipes(banco, usuario) {
  */
 /** O que a lista mostra da ultima mensagem: o texto, ou o que e o anexo. */
 function previaDe(m) {
-  const rotulo = { imagem: "📷 foto", video: "🎬 vídeo", arquivo: `📎 ${m.nome_arquivo || "arquivo"}`, cartao: "📌 demanda", trabalho: "📌 trabalho" }[m.tipo];
+  const rotulo = { imagem: "📷 foto", video: "🎬 vídeo", arquivo: `📎 ${m.nome_arquivo || "arquivo"}`, cartao: "📌 cartão", trabalho: "📌 trabalho", quadro: "▦ quadro", lista: "▤ lista" }[m.tipo];
   return m.texto || rotulo || "";
 }
 
@@ -190,7 +190,7 @@ export async function contasParaConversar(banco, usuario) {
 //   imagem | video | arquivo   um anexo em media/chat/ (arquivo, nome_arquivo, tamanho);
 //   cartao | trabalho          uma demanda dos quadros ou um trabalho da esteira (ref_id).
 
-export const TIPOS_DE_MENSAGEM = ["texto", "figurinha", "imagem", "video", "arquivo", "cartao", "trabalho"];
+export const TIPOS_DE_MENSAGEM = ["texto", "figurinha", "imagem", "video", "arquivo", "cartao", "trabalho", "quadro", "lista"];
 
 /** Um emoji so (uma figurinha e uma reacao sao isso). */
 export function ehEmoji(texto) {
@@ -340,6 +340,9 @@ export async function mensagens(banco, conversaId, usuario, { limite = 200 } = {
       trabalhoIds,
     )
     : [];
+  const quadroIds = [...new Set(refs("quadro"))], listaIds = [...new Set(refs("lista"))];
+  const quadros = quadroIds.length ? await banco.consultar(`SELECT id, nome AS titulo, cor FROM core_quadro WHERE id IN (${quadroIds.map(() => "?").join(",")})`, quadroIds) : [];
+  const listas = listaIds.length ? await banco.consultar(`SELECT l.id, l.nome AS titulo, q.nome AS quadro, q.cor FROM core_lista l JOIN core_quadro q ON q.id = l.quadro_id WHERE l.id IN (${listaIds.map(() => "?").join(",")})`, listaIds) : [];
 
   return linhas.map((m) => {
     const nome = nomeDaConta(m) || "alguém";
@@ -347,6 +350,8 @@ export async function mensagens(banco, conversaId, usuario, { limite = 200 } = {
     let ref = null;
     if (tipo === "cartao") ref = cartoes.find((c) => c.id === m.ref_id) ?? null;
     if (tipo === "trabalho") ref = trabalhos.find((t) => t.id === m.ref_id) ?? null;
+    if (tipo === "quadro") ref = quadros.find((q) => q.id === m.ref_id) ?? null;
+    if (tipo === "lista") ref = listas.find((l) => l.id === m.ref_id) ?? null;
     return {
       id: m.id,
       tipo,
@@ -375,12 +380,12 @@ export async function mensagens(banco, conversaId, usuario, { limite = 200 } = {
 export async function compartilhaveis(banco, usuario, { busca = "", limite = 30 } = {}) {
   const termo = `%${String(busca).trim().toLowerCase().replace(/[%_]/g, "")}%`;
   const cartoes = await banco.consultar(
-    `SELECT c.id, c.titulo, c.prazo, q.nome AS quadro, l.nome AS lista
+    `SELECT c.id, c.titulo, c.tipo, c.prazo, q.nome AS quadro, l.nome AS lista
        FROM core_cartao c JOIN core_lista l ON l.id = c.lista_id JOIN core_quadro q ON q.id = l.quadro_id
        LEFT JOIN core_quadromembro m ON m.quadro_id = q.id AND m.usuario_id = ?
-      WHERE (q.dono_id = ? OR m.id IS NOT NULL OR c.id IN (${CARTOES_RECEBIDOS_NO_CHAT})) AND c.tipo = 'demanda' AND c.concluida = 0 AND c.arquivado = 0 AND l.arquivada = 0 AND LOWER(c.titulo) LIKE ?
+      WHERE (q.dono_id = ? OR m.id IS NOT NULL OR c.id IN (${CARTOES_RECEBIDOS_NO_CHAT}) OR l.id IN (SELECT lista_id FROM core_listamembro WHERE usuario_id = ?)) AND c.arquivado = 0 AND l.arquivada = 0 AND LOWER(c.titulo) LIKE ?
       ORDER BY c.atualizado_em DESC LIMIT ${Number(limite)}`,
-    [usuario.id, usuario.id, usuario.id, usuario.id, termo],
+    [usuario.id, usuario.id, usuario.id, usuario.id, usuario.id, termo],
   );
   const trabalhos = await banco.consultar(
     `SELECT t.id, t.titulo, t.prazo, e.nome AS etapa, e.cor AS etapa_cor
@@ -389,7 +394,15 @@ export async function compartilhaveis(banco, usuario, { busca = "", limite = 30 
       ORDER BY t.atualizado_em DESC LIMIT ${Number(limite)}`,
     [termo],
   );
-  return { cartoes, trabalhos };
+  const quadros = await banco.consultar(`SELECT id, nome AS titulo, descricao FROM core_quadro WHERE dono_id = ? AND LOWER(nome) LIKE ? ORDER BY nome, id LIMIT ${Number(limite)}`, [usuario.id, termo]);
+  const listas = await banco.consultar(`SELECT l.id, l.nome AS titulo, q.nome AS quadro FROM core_lista l JOIN core_quadro q ON q.id = l.quadro_id WHERE q.dono_id = ? AND l.arquivada = 0 AND LOWER(l.nome) LIKE ? ORDER BY q.nome, l.posicao, l.id LIMIT ${Number(limite)}`, [usuario.id, termo]);
+  return { cartoes, trabalhos, quadros, listas };
+}
+
+export async function acessoParaCompartilhar(banco, usuario, tipo, id) {
+  const a = tipo === "quadro" ? await acessoAoQuadro(banco, usuario, id) : tipo === "lista" ? await acessoPelaLista(banco, usuario, id) : tipo === "cartao" ? await acessoPeloCartao(banco, usuario, id) : null;
+  if (!a || (["quadro", "lista"].includes(tipo) && !a.pode_gerir)) return null;
+  return a;
 }
 
 /** Pode esta conta compartilhar este cartao (e de um quadro dela)? */
@@ -455,14 +468,32 @@ export function criarGravacoesDoChat({ banco, hub }) {
       if (tipo === "texto" && !texto) return null;
       if (tipo === "figurinha" && !ehEmoji(texto)) return null;
       if (["imagem", "video", "arquivo"].includes(tipo) && !extra.arquivo) return null;
-      if (["cartao", "trabalho"].includes(tipo) && !extra.ref_id) return null;
+      if (["cartao", "trabalho", "quadro", "lista"].includes(tipo) && !extra.ref_id) return null;
 
       const agora = agoraParaBanco();
-      const id = await banco.inserir("core_mensagem", {
+      const dados = {
         conversa_id: conversa.id, usuario_id: usuario.id, texto, criado_em: agora, tipo,
         arquivo: extra.arquivo ?? "", nome_arquivo: String(extra.nome_arquivo ?? "").slice(0, 160), tamanho: Number(extra.tamanho ?? 0), ref_id: extra.ref_id ?? null,
-        ref_edicao: tipo === "cartao" && extra.ref_edicao ? 1 : 0,
-      });
+        ref_edicao: ["cartao", "quadro", "lista"].includes(tipo) && extra.ref_edicao ? 1 : 0,
+      };
+      const convidados = [];
+      const id = ["quadro", "lista"].includes(tipo) ? await banco.transacao(async (tx) => {
+        const a = await acessoParaCompartilhar(tx, usuario, tipo, extra.ref_id);
+        const cv = await tx.um("SELECT tipo FROM core_conversa WHERE id = ?", [conversa.id]);
+        if (!a || !cv) return null;
+        if (cv.tipo === "direta") {
+          const membros = await tx.consultar("SELECT u.id, u.is_active FROM core_conversamembro m JOIN auth_user u ON u.id = m.usuario_id WHERE m.conversa_id = ?", [conversa.id]);
+          if (!membros.some((m) => m.id === usuario.id) || membros.length !== 2 || membros.some((m) => !m.is_active)) return null;
+          const tabela = tipo === "quadro" ? "core_quadromembro" : "core_listamembro", coluna = tipo === "quadro" ? "quadro_id" : "lista_id";
+          for (const membro of membros.filter((m) => m.id !== usuario.id)) {
+            await tx.executar(`INSERT INTO ${tabela} (${coluna}, usuario_id, pode_editar) VALUES (?, ?, ?)
+              ON CONFLICT (${coluna}, usuario_id) DO UPDATE SET pode_editar = CASE WHEN ${tabela}.pode_editar = 1 THEN 1 ELSE EXCLUDED.pode_editar END`, [extra.ref_id, membro.id, dados.ref_edicao]);
+            convidados.push(membro.id);
+          }
+        }
+        return tx.inserir("core_mensagem", dados);
+      }) : await banco.inserir("core_mensagem", dados);
+      if (!id) return null;
       await banco.executar("UPDATE core_conversa SET atualizado_em = ? WHERE id = ?", [agora, conversa.id]);
       await this.marcarLida(usuario, conversa.id);
 
@@ -471,7 +502,7 @@ export function criarGravacoesDoChat({ banco, hub }) {
       const resumo = {
         texto: texto.length > 70 ? `${texto.slice(0, 69)}…` : texto,
         figurinha: texto, imagem: "📷 foto", video: "🎬 vídeo", arquivo: `📎 ${extra.nome_arquivo || "arquivo"}`,
-        cartao: "📌 compartilhou uma demanda", trabalho: "📌 compartilhou um trabalho",
+        cartao: "📌 compartilhou um cartão", trabalho: "📌 compartilhou um trabalho", quadro: "▦ compartilhou um quadro", lista: "▤ compartilhou uma lista",
       }[tipo];
       hub.publicar(assuntoDa(conversa.id), { novidade: { id: randomUUID(), por: usuario.id, texto: `${nome}: ${resumo}` } });
       hub.publicar(ASSUNTO_LISTA);
@@ -479,6 +510,7 @@ export function criarGravacoesDoChat({ banco, hub }) {
       if (tipo === "cartao" && conversa.tipo === "direta") {
         avisarDemandasRecebidas(hub, await destinatariosDeDemandas(banco, { cartaoId: extra.ref_id }), extra.ref_id);
       }
+      if (["quadro", "lista"].includes(tipo)) hub.publicarVarios([`${tipo}:${extra.ref_id}`, ...convidados.map((u) => `meus-quadros:${u}`)]);
 
       // O sino mostra apenas a contagem viva; mensagens e mencoes ficam no chat.
       return id;

@@ -20,6 +20,7 @@ let pessoaVelha;
 let quadro;
 let geral;
 let direta;
+let listaCompartilhada;
 const hub = { publicar() {}, publicarVarios() {}, sinalizar() {}, estaOnline() { return false; } };
 
 before(async () => {
@@ -37,6 +38,10 @@ before(async () => {
   await g.definirMembro(quadro, nova, true); // as duas no mesmo quadro: a linha da nova fica
   const outro = await g.criarQuadro(uNova, "Da Gui");
   await g.definirMembro(outro, velha, false);
+  const terceiro = await g.criarQuadro(thais, "Lista da Thais");
+  listaCompartilhada = (await app.banco.um("SELECT id FROM core_lista WHERE quadro_id = ? ORDER BY posicao LIMIT 1", [terceiro])).id;
+  await app.banco.inserir("core_listamembro", { lista_id: listaCompartilhada, usuario_id: velha, pode_editar: 1 });
+  await app.banco.inserir("core_quadroordem", { quadro_id: quadro, usuario_id: velha, posicao: 0 });
 
   const c = chat.criarGravacoesDoChat({ banco: app.banco, hub });
   geral = (await app.banco.um("SELECT id FROM core_conversa WHERE tipo = 'geral'")).id;
@@ -76,6 +81,8 @@ describe("transferir-conta", () => {
     assert.equal((await app.banco.um("SELECT dono_id FROM core_quadro WHERE id = ?", [quadro])).dono_id, nova);
     assert.equal((await app.banco.consultar("SELECT * FROM core_quadromembro WHERE usuario_id = ?", [nova])).length, 0, "dona dos dois quadros, membro de nenhum");
     assert.equal((await app.banco.um("SELECT COUNT(*) AS n FROM core_quadro WHERE dono_id = ?", [nova])).n, 2);
+    assert.equal((await app.banco.um("SELECT pode_editar FROM core_listamembro WHERE lista_id = ? AND usuario_id = ?", [listaCompartilhada, nova])).pode_editar, 1);
+    assert.equal((await app.banco.um("SELECT posicao FROM core_quadroordem WHERE quadro_id = ? AND usuario_id = ?", [quadro, nova])).posicao, 0);
     const naGeral = await app.banco.consultar("SELECT usuario_id FROM core_conversamembro WHERE conversa_id = ?", [geral]);
     assert.deepEqual(naGeral.map((l) => l.usuario_id), [nova], "na geral, uma linha so, a da Gui");
     assert.equal((await app.banco.um("SELECT COUNT(*) AS n FROM core_mensagem WHERE usuario_id = ?", [nova])).n, 2);

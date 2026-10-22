@@ -7,6 +7,7 @@
 import { agoraParaBanco } from "../dominio/tempo.js";
 import { separarEsteirasExistentes } from "../dominio/projetos.js";
 import {
+  ddlOrganizacaoDosQuadros,
   ddlVisaoPessoal,
   ddlEsteirasPorProjeto,
   ddlDemandasCompletas,
@@ -196,6 +197,11 @@ export const MIGRACOES = [
       await tx.executarDdl(ddlEsteirasPorProjeto(tx.dialeto));
       await separarEsteirasExistentes(tx);
     },
+  },
+  {
+    id: "0021_organizacao_dos_quadros",
+    descricao: "Ordem pessoal dos quadros e compartilhamento de listas sem abrir o restante do quadro.",
+    async aplicar(tx) { await tx.executarDdl(ddlOrganizacaoDosQuadros(tx.dialeto)); },
   },
 ];
 

@@ -12,7 +12,8 @@
 {% block conteudo %}
 
 <div class="detalhe-acoes">
-  {% if recebido_no_chat %}
+  {% if lista_restrita %}<a class="btn tiny ghost" href="{{ url('lista_detalhe', lista_id) }}">&larr; Voltar à lista</a>
+  {% elif recebido_no_chat %}
   <a class="btn tiny ghost" href="{{ url('demandas') }}">&larr; Voltar às demandas</a>
   <span class="pill">Recebida pelo chat · {% if pode_mexer %}pode editar{% else %}só leitura{% endif %}</span>
   {% else %}

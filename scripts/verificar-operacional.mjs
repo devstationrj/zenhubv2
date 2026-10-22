@@ -33,6 +33,11 @@ try {
   const g = quadros.criarGravacoesDosQuadros({ banco: app.banco, hub: app.hub });
   const quadro = await g.criarQuadro({ id: ana }, "Influenciadores", { cor: "ciano", descricao: "Calendário de entregas, roteiros e publicações dos nossos parceiros." });
   const quadroEquipe = await g.criarQuadro({ id: ana }, "Quadro da equipe", { cor: "roxo" });
+  const quadroLista = await g.criarQuadro({ id: ana }, "Revisões compartilhadas", { cor: "verde" });
+  const listaRecebida = (await app.banco.um("SELECT id FROM core_lista WHERE quadro_id = ? ORDER BY posicao LIMIT 1", [quadroLista])).id;
+  await g.renomearLista(listaRecebida, "Entregas para revisão", null, "verde");
+  await g.criarCartao({ lista: listaRecebida, tipo: "demanda", titulo: "Revisar a próxima campanha", texto: "Conferir o roteiro e os materiais antes de publicar." }, { id: ana });
+  await app.banco.inserir("core_listamembro", { lista_id: listaRecebida, usuario_id: matsui, pode_editar: 1 });
   await g.definirMembro(quadro, matsui, true);
   const antigas = await app.banco.consultar("SELECT id FROM core_lista WHERE quadro_id = ? ORDER BY posicao", [quadro]);
   const nomes = ["IGOR DI MENOR", "TROPEÃO", "CESINHA DO XICRETE"];
@@ -146,8 +151,8 @@ try {
   for (const [name, value] of navegador.cookies) await call("Network.setCookie", { name, value, url: app.base, httpOnly: true });
   for (const [width, height, tema] of (somenteGestos ? [[1024,800,"noite"]] : [[1680,1000,"noite"], [1440,900,"dia"], [390,844,"noite"], [360,740,"dia"], [844,390,"noite"]])) {
     await call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 900 });
-    for (const [nome, rota] of [["visao", "/"], ["agenda", "/agenda/?ver=semana"], ["projeto", `/projetos/${projetoZen}/`], ["projeto-pauta", `/projetos/${projetoZen}/pauta/`], ["projeto-etapas", `/projetos/${projetoZen}/fluxo/`], ["mural", "/mural/"], ["projetos", "/projetos/"], ["equipe", "/equipe/"], ["influenciadores", "/influenciadores/"], ["metricas", "/metricas/"], ["quadros", "/demandas/"], ["kanban", `/demandas/${quadro}/`], ["cartao", `/demandas/cartoes/${destaque}/`], ["perfil", "/contas/perfil/"], ["trello", "/demandas/importar/trello/"], ["notificacoes", "/notificacoes/"], ["compartilhar", `/demandas/${quadroEquipe}/compartilhar/`]]) {
-      if (somenteGestos && nome !== "kanban") continue;
+    for (const [nome, rota] of [["visao", "/"], ["agenda", "/agenda/?ver=semana"], ["projeto", `/projetos/${projetoZen}/`], ["projeto-pauta", `/projetos/${projetoZen}/pauta/`], ["projeto-etapas", `/projetos/${projetoZen}/fluxo/`], ["mural", "/mural/"], ["projetos", "/projetos/"], ["equipe", "/equipe/"], ["influenciadores", "/influenciadores/"], ["metricas", "/metricas/"], ["quadros", "/demandas/"], ["kanban", `/demandas/${quadro}/`], ["cartao", `/demandas/cartoes/${destaque}/`], ["perfil", "/contas/perfil/"], ["trello", "/demandas/importar/trello/"], ["notificacoes", "/notificacoes/"], ["compartilhar", `/demandas/${quadroEquipe}/compartilhar/`], ["enviar-quadro", `/demandas/${quadro}/enviar-chat/`], ["enviar-lista", `/demandas/listas/${listaRecebida}/enviar-chat/`], ["lista-compartilhada", `/demandas/listas/${listaRecebida}/`]]) {
+      if (somenteGestos && !["kanban", "quadros"].includes(nome)) continue;
       await navegar(rota);
       await evaluate(`if (document.documentElement.dataset.tema !== ${JSON.stringify(tema)}) document.querySelector('[data-tema-alternar]').click()`);
       await evaluate("new Promise(r => setTimeout(r, 350))");
@@ -168,6 +173,7 @@ try {
       const img = await call("Page.captureScreenshot", { format: "png" });
       await writeFile(path.join(imagens, `${nome}-${width}-${tema}.png`), Buffer.from(img.data, "base64"));
       resultados.push({ tela: nome, width, height, tema, ...medidas });
+      if (nome === "enviar-quadro" || nome === "enviar-lista") assert.equal(await evaluate("getComputedStyle(document.querySelector('.compartilhar-chat-form .field>span')).position"),"static");
       if (nome === "compartilhar") {
         assert.equal(await evaluate("document.querySelector('[data-compartilhar-equipe] [name=equipe]').value"), String(equipeMarketing.id));
         assert.equal(await evaluate("getComputedStyle(document.querySelector('[data-compartilhar-equipe] .field>span')).position"), "static");
@@ -231,6 +237,31 @@ try {
   await evaluate("document.querySelector('[data-gaveta=sino] [data-gaveta-abrir]').click()");
   await evaluate("document.querySelector('.visao-preferencia').open=true;document.querySelector('#visao-prioridade').value='agenda';document.querySelector('.visao-preferencia form').requestSubmit()");
   await esperar(() => evaluate("document.readyState==='complete' && document.querySelector('#visao-prioridade')?.value==='agenda' && document.querySelector('.metricas-secao[data-area=agenda]')?.dataset.ordem==='0'"), "Preferencia da Visao geral nao persistiu");
+  // Quadros: ordem pessoal na grade, cancelamento e clique simples preservados.
+  await navegar("/demandas/");
+  const ordemQuadros = async () => (await quadros.quadrosDaConta(app.banco,{id:ana},hoje)).meus.map(q=>q.id);
+  const antesQuadros=await ordemQuadros();
+  const arrastarQuadro = async (cancelar=false) => {
+    const p=await evaluate(`(() => {const g=document.querySelector('[data-ordenar-quadros="meus"]');const a=g.querySelector('[data-quadro-id="${antesQuadros[0]}"] .quadro-capa').getBoundingClientRect();const b=g.querySelector('[data-quadro-id="${antesQuadros[1]}"]').getBoundingClientRect();return {a:{x:a.left+30,y:a.top+30},b:{x:b.right-25,y:b.top+40}};})()`);
+    await call("Input.dispatchMouseEvent",{type:"mousePressed",button:"left",clickCount:1,...p.a});
+    for(let i=1;i<=10;i++) await call("Input.dispatchMouseEvent",{type:"mouseMoved",button:"left",buttons:1,x:p.a.x+(p.b.x-p.a.x)*i/10,y:p.a.y+(p.b.y-p.a.y)*i/10});
+    assert.ok(await evaluate("document.body.classList.contains('ordenando-quadros')"),"Quadro nao iniciou arraste");
+    if(!cancelar) await writeFile(path.join(imagens,"quadros-durante-arraste.png"),Buffer.from((await call("Page.captureScreenshot",{format:"png"})).data,"base64"));
+    if(cancelar) await call("Input.dispatchKeyEvent",{type:"keyDown",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
+    await call("Input.dispatchMouseEvent",{type:"mouseReleased",button:"left",clickCount:1,...p.b});
+  };
+  await arrastarQuadro(true);
+  assert.deepEqual(await ordemQuadros(),antesQuadros);
+  assert.equal(await evaluate("location.pathname"),"/demandas/");
+  await arrastarQuadro();
+  const depoisQuadros=[antesQuadros[1],antesQuadros[0],...antesQuadros.slice(2)];
+  await esperar(async()=>JSON.stringify(await ordemQuadros())===JSON.stringify(depoisQuadros),"Ordem pessoal dos quadros nao foi salva");
+  await navegar("/demandas/");
+  assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('[data-ordenar-quadros=meus]>[data-quadro-id]')).map(q=>Number(q.dataset.quadroId))"),depoisQuadros);
+  const cliqueQuadro=await evaluate(`(() => {const r=document.querySelector('[data-quadro-id="${depoisQuadros[0]}"] .quadro-capa').getBoundingClientRect();return {x:r.left+40,y:r.top+30};})()`);
+  await call("Input.dispatchMouseEvent",{type:"mousePressed",button:"left",clickCount:1,...cliqueQuadro});
+  await call("Input.dispatchMouseEvent",{type:"mouseReleased",button:"left",clickCount:1,...cliqueQuadro});
+  await esperar(()=>evaluate(`location.pathname==='/demandas/${depoisQuadros[0]}/'`),"Clique simples no quadro nao abriu");
   await navegar(`/projetos/${projetoZen}/`);
   const pontosProjeto = await evaluate(`(() => { const a=document.querySelector('[data-cartao="${trabalhoZen}"]').getBoundingClientRect(); const b=document.querySelector('[data-soltar-em="${etapasZen[1].id}"]').getBoundingClientRect();return {a:{x:a.x+80,y:a.y+a.height/2},b:{x:b.x+100,y:b.y+70}} })()`);
   await call("Input.dispatchMouseEvent", { type: "mouseMoved", ...pontosProjeto.a });
@@ -339,10 +370,13 @@ try {
   }
   await call("Input.dispatchMouseEvent",{type:"mouseReleased",button:"left",clickCount:1,...pontoBorda});
   await esperar(async () => (await ordemListas()).at(-1)===listas[1],"Arrastar pela borda nao levou a coluna ao fim");
+  await esperar(()=>evaluate(`!document.querySelector('[data-navegar-quadro]').hasAttribute('data-segurar')&&!document.querySelector('[data-lista="${listas[1]}"] .lista-menu [value=direita]')`),"Ordem das listas nao foi confirmada na interface");
   assert.deepEqual(await app.banco.consultar("SELECT id,lista_id,posicao FROM core_cartao ORDER BY id"),antesDeNavegar,"Ordenar listas nao altera os cartoes");
-  await evaluate("document.querySelector('.lista-menu>summary').click()");
-  assert.ok(await evaluate("document.querySelector('.lista-menu').open&&!document.body.classList.contains('arrastando-lista')"),"Menu continua abrindo");
-  await evaluate("document.querySelector('.lista-menu').open=false");
+  const menuLista=await evaluate(`(() => {const s=document.querySelector('[data-lista="${listas[1]}"] .lista-menu>summary');s.scrollIntoView({block:'nearest'});const r=s.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};})()`);
+  await call("Input.dispatchMouseEvent",{type:"mousePressed",button:"left",clickCount:1,...menuLista});
+  await call("Input.dispatchMouseEvent",{type:"mouseReleased",button:"left",clickCount:1,...menuLista});
+  assert.ok(await evaluate(`document.querySelector('[data-lista="${listas[1]}"] .lista-menu').open&&!document.body.classList.contains('arrastando-lista')`),"Menu continua abrindo");
+  await evaluate(`document.querySelector('[data-lista="${listas[1]}"] .lista-menu').open=false`);
   const abrir=await evaluate(`(() => {const a=document.querySelector('[data-cartao="${destaque}"] .abrir-cartao');a.scrollIntoView({block:'nearest'});const r=a.getBoundingClientRect();return {x:r.left+20,y:r.top+r.height/2};})()`);
   await call("Input.dispatchMouseEvent",{type:"mousePressed",button:"left",clickCount:1,...abrir});
   await call("Input.dispatchMouseEvent",{type:"mouseReleased",button:"left",clickCount:1,...abrir});
@@ -373,8 +407,38 @@ try {
   await navegador.get(`/projetos/${projetoZen}/`);
   assert.equal((await navegador.post(`/esteira/novo/?projeto=${projetoZen}`,{titulo:"Entrega ao vivo no projeto",tipo:"post",etapa:etapasZen[0].id,prioridade:"media",equipe:"",responsavel:"",aprovacao:"",descricao:"",prazo:""})).status,302);
   await esperar(() => evaluate("document.body.textContent.includes('Entrega ao vivo no projeto')"), "Projeto nao recebeu trabalho por SSE");
+  await navegar(`/demandas/listas/${listaRecebida}/`);
+  assert.equal(await evaluate("document.querySelectorAll('[data-lista]').length"),1,"Lista recebida deve mostrar uma unica coluna");
+  assert.equal(await evaluate("document.querySelectorAll('[data-mover-lista],.lista-nova,.quadro-pessoas').length"),0);
+  await evaluate("const f=document.querySelector('.lista-criar form');f.querySelector('textarea').value='Criada na lista recebida';f.requestSubmit()");
+  await esperar(()=>evaluate("document.readyState==='complete'&&document.body?.textContent.includes('Criada na lista recebida')"),"Criar cartao na lista recebida nao funcionou");
+  assert.equal(await evaluate("location.pathname"),`/demandas/listas/${listaRecebida}/`);
+  // Os tres niveis tambem podem ser enviados pelo seletor da conversa individual.
+  for(const [name,value] of navegador.cookies) await call("Network.setCookie",{name,value,url:app.base,httpOnly:true});
+  await navegar(`/chat/${conversa}/`);
+  for(const [tipo,ref] of [["quadro",quadroLista],["lista",listaRecebida],["cartao",destaque]]) {
+    await evaluate("document.querySelector('[data-abrir=compartilhar]').click()");
+    await esperar(()=>evaluate(`!!document.querySelector('[data-compartilhar-tipo="${tipo}"][data-compartilhar-id="${ref}"]')`),`Seletor nao encontrou ${tipo}`);
+    await evaluate(`document.querySelector('[data-compartilhar-papel]').value='editor';document.querySelector('[data-compartilhar-tipo="${tipo}"][data-compartilhar-id="${ref}"]').click()`);
+    await esperar(()=>evaluate(`document.querySelector('[data-chat-mensagens] .tipo-${tipo}')!==null&&document.querySelector('[data-seletor=compartilhar]').hidden`),`Compartilhamento de ${tipo} nao concluiu`);
+  }
+  assert.equal((await app.banco.um("SELECT pode_editar FROM core_quadromembro WHERE quadro_id = ? AND usuario_id = ?",[quadroLista,matsui])).pode_editar,1);
+  assert.equal((await app.banco.um("SELECT pode_editar FROM core_listamembro WHERE lista_id = ? AND usuario_id = ?",[listaRecebida,matsui])).pode_editar,1);
+  for(const [width,height] of [[390,844],[360,740],[844,390]]) {
+    await call("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:true});
+    await navegar(`/chat/${conversa}/`);
+    await evaluate("document.querySelector('[data-abrir=compartilhar]').click()");
+    await esperar(()=>evaluate("!!document.querySelector('[data-compartilhar-tipo=quadro]')"),"Seletor mobile nao carregou");
+    const r=await evaluate("document.querySelector('[data-seletor=compartilhar]').getBoundingClientRect().toJSON()");
+    assert.ok(r.left>=0&&r.right<=width+1&&r.top>=0&&r.bottom<=height+1,`Seletor mobile fora da tela: ${JSON.stringify({width,height,r})}`);
+    await evaluate("new Promise(r=>setTimeout(r,220))");
+    assert.ok(await evaluate("(() => {const b=document.querySelector('[data-fechar-seletor]'),r=b.getBoundingClientRect();return document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('[data-fechar-seletor]')===b;})()"),"Cabecalho nao pode cobrir o seletor mobile");
+    await writeFile(path.join(imagens,`chat-compartilhar-${width}.png`),Buffer.from((await call("Page.captureScreenshot",{format:"png"})).data,"base64"));
+    await evaluate("document.querySelector('[data-fechar-seletor]').click()");
+    assert.ok(await evaluate("document.querySelector('[data-seletor=compartilhar]').hidden&&document.activeElement.matches('[data-abrir=compartilhar]')"));
+  }
   assert.deepEqual(erros, []);
-  console.log(JSON.stringify({ imagens, resultados, verificacoes: ["Estrelas no login e pedido de acesso nos dois temas", "Movimento reduzido preserva estrelas paradas", "Botoes sem quadrado com seta e login centralizado", "Temas com fundos da referencia e botao pelo teclado", "Escolha do tema persistida", "Sino com agenda e um resumo do chat por SSE", "Ler avisos preserva o chat; ler chat em outra aba atualiza o sino", "Preferencia pessoal persistida", "Visao geral e demandas atualizadas por SSE", "Busca de quadros", "Cartoes entre listas e etapas do projeto", "Colunas pelo cabecalho: persistencia, cancelamentos, falhas e rolagem nas bordas", "Ordem das colunas atualizada por SSE", "Fundo navegavel para editores e leitores", somenteGestos ? "Capturas reduzidas para repetir os gestos" : "Cinco combinacoes de tela e tema, incluindo celular na horizontal", "Sem erros de JavaScript"] }, null, 2));
+  console.log(JSON.stringify({ imagens, resultados, verificacoes: ["Estrelas no login e pedido de acesso nos dois temas", "Movimento reduzido preserva estrelas paradas", "Botoes sem quadrado com seta e login centralizado", "Temas com fundos da referencia e botao pelo teclado", "Escolha do tema persistida", "Sino com agenda e um resumo do chat por SSE", "Ler avisos preserva o chat; ler chat em outra aba atualiza o sino", "Preferencia pessoal persistida", "Visao geral e demandas atualizadas por SSE", "Busca de quadros", "Ordem pessoal dos quadros persistida", "Quadro, lista e cartao enviados pelo chat", "Lista recebida isolada com criacao de cartoes", "Seletor mobile visivel e com botao de fechar", "Cartoes entre listas e etapas do projeto", "Colunas pelo cabecalho: persistencia, cancelamentos, falhas e rolagem nas bordas", "Ordem das colunas atualizada por SSE", "Fundo navegavel para editores e leitores", somenteGestos ? "Capturas reduzidas para repetir os gestos" : "Cinco combinacoes de tela e tema, incluindo celular na horizontal", "Sem erros de JavaScript"] }, null, 2));
   await cdp("Browser.close");
 } finally {
   if (ws?.readyState === 1) ws.close();

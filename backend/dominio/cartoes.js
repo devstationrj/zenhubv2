@@ -54,10 +54,11 @@ export async function colaboracaoDoCartao(banco, cartaoId) {
 }
 
 export async function contasDoCartao(banco, cartaoId) {
-  const c = await banco.um("SELECT q.id, q.dono_id FROM core_cartao c JOIN core_lista l ON l.id = c.lista_id JOIN core_quadro q ON q.id = l.quadro_id WHERE c.id = ?", [cartaoId]);
+  const c = await banco.um("SELECT q.id, q.dono_id, l.id AS lista_id FROM core_cartao c JOIN core_lista l ON l.id = c.lista_id JOIN core_quadro q ON q.id = l.quadro_id WHERE c.id = ?", [cartaoId]);
   if (!c) return [];
   const ids = await banco.consultar(`SELECT usuario_id AS id FROM core_quadromembro WHERE quadro_id = ?
     UNION SELECT cm.usuario_id AS id FROM core_mensagem m JOIN core_conversa cv ON cv.id = m.conversa_id JOIN core_conversamembro cm ON cm.conversa_id = cv.id WHERE m.ref_id = ? AND m.tipo = 'cartao' AND cv.tipo = 'direta' AND cm.usuario_id <> m.usuario_id`, [c.id, cartaoId]);
-  const contas = [...new Set([c.dono_id, ...ids.map((l) => l.id)])];
+  const listas = await banco.consultar("SELECT usuario_id AS id FROM core_listamembro WHERE lista_id = ?", [c.lista_id]);
+  const contas = [...new Set([c.dono_id, ...ids.map((l) => l.id), ...listas.map((l) => l.id)])];
   return banco.consultar(`SELECT u.id, u.username, r.nome, r.foto FROM auth_user u LEFT JOIN core_responsavel r ON r.usuario_id = u.id WHERE u.is_active = 1 AND u.id IN (${contas.map(() => "?").join(",")}) ORDER BY u.username`, contas);
 }

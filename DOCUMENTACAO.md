@@ -175,6 +175,46 @@ arquivar ou excluir globalmente. Um convite de edição do cartão vale mesmo se
 o quadro. As permissões do quadro são preservadas. Apagar o último vínculo de compartilhamento
 retira o acesso concedido pelo chat; manter outra mensagem mantém a permissão que ela concede.
 
+**Organizar quadros e compartilhar a estrutura** (22/10/2026, migração `0021`). Na tela
+Demandas, arrastar o cartão de um quadro muda sua posição em **Meus quadros** ou
+**Compartilhados comigo**. `core_quadroordem` salva a ordem por conta: leitores também
+organizam seus convites, sem mudar a tela do dono ou de colegas. O menu ⋯ oferece mover
+para antes/depois pelo teclado, toque e sem JavaScript. Durante a busca, limpe o filtro
+para arrastar. Clique simples continua abrindo o quadro; Esc, perda de foco/captura e
+soltar fora cancelam. O POST `ordenar_quadros` valida os IDs, o grupo e a ordem anterior
+na transação, serializa por conta e recusa conflitos com 409. SSE avisa somente a própria
+conta; novos quadros sem posição ficam depois dos organizados, por nome.
+
+O seletor do chat agora inclui **quadros completos, listas, cartões de todos os tipos**
+(inclusive concluídos, anotações e separadores) e trabalhos dos projetos. O dono pode
+enviar seu quadro pelo menu ⋯ na grade ou pelo botão **Enviar no chat** dentro dele;
+o menu de cada lista oferece **Enviar lista no chat**. As telas de envio permitem escolher
+pessoa, leitura/edição e mensagem. Cartões mantêm o envio pelo detalhe. Falha no seletor
+preserva o texto digitado e evita envio duplicado enquanto aguarda a resposta.
+
+Em conversa **individual**, enviar um quadro cria/atualiza um convite comum de
+`core_quadromembro`; enviar uma lista cria/atualiza `core_listamembro`. Mensagem e convite
+são gravados na mesma transação, com destinatário ativo e dono conferidos no servidor.
+Somente o dono concede esses dois escopos; editores e leitores continuam sujeitos às
+regras dos cartões. Reenviar leitura preserva um convite que já edita. Os convites de
+quadro/lista são permanentes até sair ou retirar o acesso: apagar a mensagem não os retira.
+O dono gerencia quadros na tela Compartilhar e listas na tela Enviar lista no chat
+(alterar leitura/edição ou retirar); quem recebe uma lista pode sair dela. Convites de
+quadro, lista e cartão são independentes, e retirar um não apaga os outros.
+Em grupos, geral e equipes, os envios continuam sendo links para quem já possui acesso;
+a interface explica que o convite automático exige conversa individual.
+
+Listas recebidas aparecem em **Listas compartilhadas comigo** e abrem em
+`/demandas/listas/:id/`: somente aquela coluna e seus cartões, sem nomes/conteúdo de outras
+listas, descrição/capa privadas do quadro, pessoas do quadro ou o botão de criar colunas.
+Leitores só leem; editores criam e alteram cartões nessa lista, sem reorganizar colunas do
+quadro inteiro. Formulários, imagens, checklist, atribuição, Visão geral e exclusões usam
+o mesmo acesso. `lista:<id>` é um assunto protegido; atualizações chegam sem frases de
+outras listas privadas. Exclusões removem convites/posições e referências antigas ficam
+indisponíveis no chat. Transferir conta também leva as novas preferências e convites.
+O seletor do chat limita a altura à tela; no celular horizontal abre sobre a página,
+com botão de fechar visível e retorno do foco ao botão de compartilhar.
+
 **Meu perfil** (`/contas/perfil/`, `visoes/perfil.js`): cada conta, inclusive Diretoria, edita
 foto, nome, cargo/área, biografia de até 400 caracteres e e-mail de contato. Login e senha
 continuam nos formulários próprios com senha atual. O perfil usa a pessoa da equipe da conta,

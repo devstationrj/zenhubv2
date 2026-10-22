@@ -23,6 +23,8 @@ const ONDE_A_PESSOA_APARECE = [
 const ONDE_A_CONTA_APARECE = [
   ["core_quadro", "dono_id", "quadros", null],
   ["core_quadromembro", "usuario_id", "quadros compartilhados", "quadro_id"],
+  ["core_listamembro", "usuario_id", "listas compartilhadas", "lista_id"],
+  ["core_quadroordem", "usuario_id", "ordem dos quadros", "quadro_id"],
   ["core_cartao", "criado_por_id", "cartões criados", null],
   ["core_cartao", "responsavel_id", "demandas sob responsabilidade", null],
   ["core_cartaocomentario", "usuario_id", "comentários de demandas", null],

@@ -32,10 +32,15 @@
             <span class="msg-arquivo-texto"><b>{{ m.nome_arquivo }}</b><small>{{ m.tamanho }} · baixar</small></span>
           </a>
           {% if m.texto %}<div class="msg-texto">{{ m.texto_html | safe }}</div>{% endif %}
+        {% elif m.tipo == "quadro" or m.tipo == "lista" %}
+          {% if m.ref %}<a class="msg-cartao cor-{{ m.ref.cor }}" href="{% if m.tipo == 'quadro' %}{{ url('quadro', m.ref.id) }}{% else %}{{ url('lista_detalhe', m.ref.id) }}{% endif %}">
+            <span class="msg-cartao-rotulo">{% if m.tipo == 'quadro' %}Quadro completo{% else %}Lista · {{ m.ref.quadro }}{% endif %}</span><b>{{ m.ref.titulo }}</b><small>Abrir {% if m.tipo == 'quadro' %}quadro{% else %}lista{% endif %}</small>
+          </a>{% else %}<div class="msg-cartao apagado"><b>{% if m.tipo == 'quadro' %}Quadro indisponível{% else %}Lista indisponível{% endif %}</b></div>{% endif %}
+          {% if m.texto %}<div class="msg-texto">{{ m.texto_html | safe }}</div>{% endif %}
         {% elif m.tipo == "cartao" %}
           {% if m.ref %}
             <a class="msg-cartao" href="{{ url('cartao_detalhe', m.ref.id) }}">
-              <span class="msg-cartao-rotulo">Demanda · {{ m.ref.quadro }} · {{ m.ref.lista }}</span>
+              <span class="msg-cartao-rotulo">{% if m.ref.tipo == 'anotacao' %}Anotação{% elif m.ref.tipo == 'separador' %}Separador{% else %}Demanda{% endif %} · {{ m.ref.quadro }} · {{ m.ref.lista }}</span>
               <b>{{ m.ref.titulo }}</b>
               <small>{% if m.ref.concluida %}concluída{% elif m.ref.prazo %}prazo {{ m.ref.prazo | data("d/m") }}{% else %}sem prazo{% endif %}</small>
             </a>

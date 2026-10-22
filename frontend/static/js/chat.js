@@ -315,6 +315,9 @@
   }
   form.addEventListener("click", function (evento) {
     var alvo = evento.target instanceof Element ? evento.target : null;
+    if (alvo && alvo.closest("[data-fechar-seletor]")) {
+      evento.preventDefault(); fecharSeletores(); form.querySelector('[data-abrir="compartilhar"]').focus(); return;
+    }
     var b = alvo && alvo.closest("[data-abrir]");
     if (b) { evento.preventDefault(); abrirSeletor(b.getAttribute("data-abrir"), b); }
   });
@@ -472,14 +475,16 @@
   }, true);
 
   /* ------------------------------------------------- compartilhar */
-  var buscaTimer = null;
+  var buscaTimer = null, compartilhando = false, buscaCompartilharNumero = 0;
   var listaCompartilhar = seletores.compartilhar.querySelector("[data-lista-compartilhar]");
   function carregarCompartilhaveis(q) {
+    var pedido = ++buscaCompartilharNumero;
     fetch(form.getAttribute("data-compartilhaveis") + "?q=" + encodeURIComponent(q || ""), { credentials: "same-origin", headers: { "X-Requested-With": "fetch" } })
       .then(function (r) { return r.json(); })
       .then(function (dados) {
+        if (pedido !== buscaCompartilharNumero) return;
         while (listaCompartilhar.firstChild) listaCompartilhar.removeChild(listaCompartilhar.firstChild);
-        var grupos = [["Demandas dos seus quadros", dados.cartoes, "cartao"], ["Trabalhos da esteira", dados.trabalhos, "trabalho"]];
+        var grupos = [["Seus quadros completos", dados.quadros || [], "quadro"], ["Listas dos seus quadros", dados.listas || [], "lista"], ["Cartões e anotações", dados.cartoes || [], "cartao"], ["Trabalhos dos projetos", dados.trabalhos || [], "trabalho"]];
         var algum = false;
         grupos.forEach(function (g) {
           if (!g[1].length) return;
@@ -492,26 +497,31 @@
             var b = document.createElement("button");
             b.type = "button";
             b.className = "chat-compartilhavel";
+            b.dataset.compartilharTipo = g[2]; b.dataset.compartilharId = item.id;
             var nome = document.createElement("b");
             nome.textContent = (g[2] === "trabalho" ? "#" + item.id + " " : "") + item.titulo;
             var onde = document.createElement("small");
-            onde.textContent = g[2] === "trabalho" ? item.etapa + (item.prazo ? " · prazo " + item.prazo.slice(8, 10) + "/" + item.prazo.slice(5, 7) : "") : item.quadro + " · " + item.lista;
+            onde.textContent = g[2] === "trabalho" ? item.etapa + (item.prazo ? " · prazo " + item.prazo.slice(8, 10) + "/" + item.prazo.slice(5, 7) : "") : g[2] === "quadro" ? "Todas as listas e cartões" : g[2] === "lista" ? item.quadro : item.quadro + " · " + item.lista;
             b.appendChild(nome);
             b.appendChild(onde);
             b.addEventListener("click", function () {
-              fecharSeletores();
+              if (compartilhando) return;
+              compartilhando = true; b.disabled = true;
               var corpo = new URLSearchParams();
               corpo.set("tipo", g[2]);
               corpo.set("ref", item.id);
               var papel = form.querySelector("[data-compartilhar-papel]");
               if (papel && papel.value === "editor") corpo.set("ref_edicao", "1");
-              corpo.set("texto", campo.value.trim());
-              campo.value = "";
-              ajustar();
+              var textoEnviado = campo.value;
+              corpo.set("texto", textoEnviado.trim());
               post(form.getAttribute("data-compartilhar"), corpo).then(function (r) {
-                if (!r.ok) avisar("Não deu para compartilhar.");
-                conferir();
-              });
+                if (r.status === 401) { window.location.reload(); return; }
+                if (!r.ok) { avisar("Não deu para compartilhar. Confira o acesso e tente de novo."); return; }
+                fecharSeletores();
+                if (campo.value === textoEnviado) campo.value = "";
+                ajustar(); conferir();
+              }).catch(function () { avisar("Sem conexão. Sua mensagem foi preservada para tentar novamente."); })
+                .then(function () { compartilhando = false; b.disabled = false; });
             });
             listaCompartilhar.appendChild(b);
           });

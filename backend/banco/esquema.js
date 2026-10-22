@@ -53,6 +53,24 @@ export function ddlEsteirasPorProjeto(dialeto) {
     "CREATE INDEX idx_trabalho_projeto ON core_trabalho (projeto_id, etapa_id, posicao)"];
 }
 
+/** Ordem pessoal e convites de lista (0021), sem ampliar o acesso ao quadro. */
+export function ddlOrganizacaoDosQuadros(dialeto) {
+  const t = tipos(dialeto);
+  return [
+    `CREATE TABLE IF NOT EXISTS core_quadroordem (
+       id ${t.pk}, usuario_id ${t.inteiro} NOT NULL REFERENCES auth_user (id) ON DELETE CASCADE,
+       quadro_id ${t.inteiro} NOT NULL REFERENCES core_quadro (id) ON DELETE CASCADE,
+       posicao ${t.inteiro} NOT NULL,
+       CONSTRAINT ordem_unica_por_conta UNIQUE (usuario_id, quadro_id))`,
+    `CREATE TABLE IF NOT EXISTS core_listamembro (
+       id ${t.pk}, lista_id ${t.inteiro} NOT NULL REFERENCES core_lista (id) ON DELETE CASCADE,
+       usuario_id ${t.inteiro} NOT NULL REFERENCES auth_user (id) ON DELETE CASCADE,
+       pode_editar ${t.booleano} NOT NULL DEFAULT 0,
+       CONSTRAINT membro_unico_por_lista UNIQUE (lista_id, usuario_id))`,
+    `CREATE INDEX IF NOT EXISTS idx_listamembro_usuario ON core_listamembro (usuario_id)`,
+  ];
+}
+
 /** Preferencia da pagina inicial e contadores agregados por area, sem historico de URLs. */
 export function ddlVisaoPessoal(dialeto) {
   const t = tipos(dialeto);

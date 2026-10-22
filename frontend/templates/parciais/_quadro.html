@@ -13,13 +13,14 @@
 #}
 {% for l in listas %}
   <div class="col lista cor-{{ l.cor }}" data-lista="{{ l.id }}">
-    <header {% if pode_mexer %}data-mover-lista="{{ url('mover_lista', l.id) }}" title="Arraste para mover esta lista. O menu também permite mudar de lugar."{% endif %}>
+    <header {% if pode_mexer and not lista_restrita %}data-mover-lista="{{ url('mover_lista', l.id) }}" title="Arraste para mover esta lista. O menu também permite mudar de lugar."{% endif %}>
       <h3>{{ l.nome }}</h3>
       <span class="count">{{ l.cartoes | length }}</span>
-      {% if pode_mexer %}
+      {% if pode_mexer and (not lista_restrita or pode_gerir) %}
         <details class="lista-menu">
           <summary aria-label="Opções da lista {{ l.nome }}" title="Opções da lista">⋯</summary>
           <div class="lista-menu-itens">
+            {% if pode_enviar_chat %}<a href="{{ url('enviar_lista_chat', l.id) }}">Enviar lista no chat</a>{% endif %}
             <form method="post" action="{{ url('arquivar_lista', l.id) }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="arquivada" value="{% if l.arquivada %}0{% else %}1{% endif %}"><button type="submit">{% if l.arquivada %}Restaurar lista{% else %}Arquivar lista{% endif %}</button></form>
             {{ acao("editar", "Renomear", url("editar_lista", l.id), { base: "", rotulo_aria: "Renomear a lista " ~ l.nome }) }}
             {% if not l.primeira %}
@@ -127,7 +128,7 @@
   </div>
 {% endfor %}
 
-{% if pode_mexer %}
+{% if pode_mexer and not lista_restrita %}
   <div class="col lista-nova">
     <form method="post" action="{{ url('criar_lista', quadro.id) }}">
       <input type="hidden" name="_csrf" value="{{ csrf }}">
