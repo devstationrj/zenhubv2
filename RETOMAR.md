@@ -111,6 +111,12 @@ pg-mem. Migrações até `0014`.
 
 ### Visão geral pessoal e identidade dos cartões (22/10/2026, Codex)
 
+- Ajuste posterior de fluidez: hover de 100 ms sem animação de sombra; deslocamento 160 ms,
+  entrada 120 ms e encaixe 140 ms, controlados por variáveis em `painel.css`. `quadro.js` cancela
+  o movimento anterior de cada cartão e mede os destinos em lote. Fantasma sem transições CSS.
+  Verificado no navegador: movimentos rápidos sem animações sobrepostas, arraste persistido,
+  Esteira no celular e redução de movimento. Os 37 testes de Quadros, Esteira e Tailwind passaram.
+
 - Migração **0019_visao_pessoal**: prioridade da inicial e contadores agregados por conta/área.
   Sem URLs/títulos; no máximo um incremento por meia hora. Acessos antigos perdem peso em 30 dias.
 - Inicial com saudação, agenda, atalhos relevantes e ordem por preferência/urgência/uso recente;

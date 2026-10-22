@@ -29,7 +29,33 @@
   var SEGURAR_TOQUE = 280;   // ms parado para pegar o cartão no toque
   var INCLINACAO = 3;        // graus, parado — como o Trello
   var BORDA = 70;            // px perto da borda que faz a tela rolar sozinha
-  var SUAVE = "cubic-bezier(.2,.8,.2,1)";
+  var visual = window.getComputedStyle(document.documentElement);
+  var SUAVE = visual.getPropertyValue("--cartao-curva").trim() || "cubic-bezier(.2,.8,.2,1)";
+  var TEMPO_MOVER = tempo("--cartao-deslocamento", 160);
+  var TEMPO_ENTRAR = tempo("--cartao-entrada", 120);
+  var TEMPO_POUSAR = tempo("--cartao-pouso", 140);
+  var animacoes = new WeakMap();
+
+  function tempo(nome, padrao) {
+    var valor = visual.getPropertyValue(nome).trim();
+    var n = parseFloat(valor);
+    return Number.isFinite(n) ? Math.max(0, n * (valor.endsWith("ms") ? 1 : 1000)) : padrao;
+  }
+
+  function pararAnimacao(el) {
+    var animacao = animacoes.get(el);
+    if (animacao) animacao.cancel();
+    animacoes.delete(el);
+  }
+
+  function animar(el, quadros, duracao) {
+    if (!duracao) return;
+    var animacao = el.animate(quadros, { duration: duracao, easing: SUAVE });
+    animacoes.set(el, animacao);
+    animacao.onfinish = function () {
+      if (animacoes.get(el) === animacao) animacoes.delete(el);
+    };
+  }
 
   var arrasto = null;        // o arrasto em andamento
   var engatilhado = null;    // botão apertado, ainda sem virar arrasto
@@ -53,20 +79,23 @@
   // Cada cartão sai de onde estava (antes) e desliza até onde está agora.
   function deslizar(raiz, antes, pular, novosAparecem) {
     if (reduzir || !Element.prototype.animate) return;
-    Array.prototype.forEach.call(raiz.querySelectorAll("[data-cartao]"), function (el) {
-      if (el === pular) return;
+    var cartoes = Array.prototype.filter.call(raiz.querySelectorAll("[data-cartao]"), function (el) { return el !== pular; });
+    // Uma animacao por cartao. Mede todos os destinos antes de animar para
+    // nao alternar leitura de layout com escrita a cada cartao da lista.
+    cartoes.forEach(pararAnimacao);
+    var movimentos = cartoes.map(function (el) {
       var r0 = antes[el.getAttribute("data-cartao")];
       if (!r0) {
-        if (novosAparecem) {
-          el.animate([{ opacity: 0, transform: "scale(.94)" }, { opacity: 1, transform: "none" }], { duration: 280, easing: SUAVE });
-        }
-        return;
+        return novosAparecem ? { el: el, quadros: [{ opacity: 0, transform: "scale(.98)" }, { opacity: 1, transform: "none" }], duracao: TEMPO_ENTRAR } : null;
       }
       var r1 = el.getBoundingClientRect();
       var dx = r0.left - r1.left;
       var dy = r0.top - r1.top;
-      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
-      el.animate([{ transform: "translate(" + dx + "px," + dy + "px)" }, { transform: "none" }], { duration: 300, easing: SUAVE });
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return null;
+      return { el: el, quadros: [{ transform: "translate(" + dx + "px," + dy + "px)" }, { transform: "none" }], duracao: TEMPO_MOVER };
+    });
+    movimentos.forEach(function (movimento) {
+      if (movimento) animar(movimento.el, movimento.quadros, movimento.duracao);
     });
   }
 
@@ -118,6 +147,7 @@
   function comecar(cartao, x, y, pointerId) {
     var quadro = cartao.closest("[data-quadro]");
     var r = cartao.getBoundingClientRect();
+    pararAnimacao(cartao);
 
     var fantasma = cartao.cloneNode(true);
     fantasma.classList.add("cartao-fantasma");
@@ -337,14 +367,14 @@
   function pousar(a, depois) {
     var r = a.cartao.getBoundingClientRect();
     var atual = a.fantasma.style.transform;
-    if (reduzir || !a.fantasma.animate) {
+    if (reduzir || !TEMPO_POUSAR || !a.fantasma.animate) {
       a.fantasma.remove();
       depois();
       return;
     }
     var anim = a.fantasma.animate(
       [{ transform: atual }, { transform: transformacao(r.left, r.top, 0, 1) }],
-      { duration: 220, easing: SUAVE, fill: "forwards" },
+      { duration: TEMPO_POUSAR, easing: SUAVE, fill: "forwards" },
     );
     anim.onfinish = function () {
       a.fantasma.remove();

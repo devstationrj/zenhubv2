@@ -86,6 +86,12 @@
   --barra-topo:48px;         /* a altura da barra do topo e da marca */
   --controle:36px;           /* a altura de todo controle */
   --gap:16px;                /* a única calha, nos dois sentidos */
+  /* Feedback dos cartoes; quadro.js tambem usa estes tempos no arraste/SSE. */
+  --cartao-resposta:100ms;
+  --cartao-deslocamento:160ms;
+  --cartao-entrada:120ms;
+  --cartao-pouso:140ms;
+  --cartao-curva:cubic-bezier(.2,.8,.2,1);
   color-scheme:light;
 }
 

@@ -18,7 +18,7 @@ body.area-trabalho{font-size:14px; line-height:1.6}
 .cartao-ficha dt{font-size:12.5px; font-weight:400; color:var(--muted); margin-bottom:3px}
 .cartao-ficha dd{font-size:13px; color:var(--ink); margin:0; overflow-wrap:anywhere; font-weight:500}
 .cartao-rodape{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:auto; padding-top:14px; border-top:1px solid var(--line-soft)}
-.cartao-clicavel{cursor:pointer; transition:background-color .18s}
+.cartao-clicavel{cursor:pointer; transition:background-color var(--cartao-resposta) ease}
 .cartao-clicavel:hover{background:var(--white)}
 :is(.card,.slot,.proj,.chcard,.registro-card,.resumo-card,.detalhe-texto){overflow-wrap:anywhere}
 /* As linhas de uma lista resumida (Visão geral): sem cartão dentro do painel,
@@ -42,7 +42,7 @@ body.area-trabalho{font-size:14px; line-height:1.6}
    ARRASTAR CARTÕES (static/js/quadro.js)
    ===================================================================== */
 [data-arrastar]{cursor:grab; -webkit-touch-callout:none}
-.cartao-fantasma{position:fixed; left:0; top:0; margin:0; z-index:1000; pointer-events:none; cursor:grabbing; will-change:transform; box-shadow:0 18px 40px rgba(20,27,45,.25), 0 4px 10px rgba(20,27,45,.12)!important; border-color:var(--accent)!important}
+.cartao-fantasma{position:fixed; left:0; top:0; margin:0; z-index:1000; pointer-events:none; cursor:grabbing; will-change:transform; transition:none!important; box-shadow:0 18px 40px rgba(20,27,45,.25), 0 4px 10px rgba(20,27,45,.12)!important; border-color:var(--accent)!important}
 .cartao-vaga{background:rgba(47,95,224,.06)!important; border:1.5px dashed rgba(47,95,224,.45)!important; box-shadow:none!important}
 .cartao-vaga>*,.cartao-vaga::before{visibility:hidden}
 .stack:has(>.cartao-vaga)>.dia-vazio,.stack:has(>.cartao-vaga)>.empty{display:none}
@@ -543,11 +543,11 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
 
 /* A troca de frente responde ao clique com uma entrada curta; ao abrir a
    página nada entra animado (a tela é trabalho, não apresentação). */
-.metricas-palco.trocando .metricas-secao:not(.seletor-rd)>*{animation:metricas-entra .4s cubic-bezier(.2,.8,.2,1) both}
-.metricas-palco.trocando .metricas-secao>:nth-child(2){animation-delay:.05s}
-.metricas-palco.trocando .metricas-secao>:nth-child(3){animation-delay:.10s}
-.metricas-palco.trocando .metricas-secao>:nth-child(n+4){animation-delay:.15s}
-@keyframes metricas-entra{from{opacity:0; transform:translateY(8px)}to{opacity:1; transform:none}}
+.metricas-palco.trocando .metricas-secao:not(.seletor-rd)>*{animation:metricas-entra 180ms var(--cartao-curva) both}
+.metricas-palco.trocando .metricas-secao>:nth-child(2){animation-delay:20ms}
+.metricas-palco.trocando .metricas-secao>:nth-child(3){animation-delay:40ms}
+.metricas-palco.trocando .metricas-secao>:nth-child(n+4){animation-delay:60ms}
+@keyframes metricas-entra{from{opacity:0; transform:translateY(4px)}to{opacity:1; transform:none}}
 @media(max-width:700px){.seletor-fontes{flex-wrap:nowrap; width:100%; overflow-x:auto}.seletor-fonte{padding:8px 14px; flex:none}}
 @media print{.seletor-fontes{display:none}}
 

@@ -190,6 +190,14 @@ com nome acessível. `node scripts/verificar-operacional.mjs` sobe um banco temp
 capturas em Chrome headless e verifica overflow, arraste e recebimento por SSE. Não usa o banco
 local nem altera contas reais. `CHROME_BIN` permite indicar outro executável de Chrome.
 
+**Animações dos cartões** (22/10/2026): os tempos ficam no `:root` do `painel.css`, em
+`--cartao-resposta` (100 ms no hover), `--cartao-deslocamento` (160 ms), `--cartao-entrada`
+(120 ms) e `--cartao-pouso` (140 ms). `quadro.js` lê esses valores para o arraste e as atualizações
+por SSE. Uma nova movimentação cancela a anterior do mesmo cartão; os destinos são medidos em
+lote antes de animar. O hover não interpola sombras, e o fantasma do arraste não recebe transições
+CSS. Trocar a frente da Visão geral/Métricas leva até 240 ms, contando os atrasos da sequência.
+`prefers-reduced-motion` continua desativando as animações e transições.
+
 **O cadastro do dia a dia acontece no próprio painel.** Formulário em página própria,
 não em modal, e cada um aceita `?next=` e volta para a tela de origem depois de salvar
 (só endereço deste site: `caminhoSeguro` em `backend/web/rotas.js`).

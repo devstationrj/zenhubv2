@@ -37,7 +37,7 @@
 .visao-contexto{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:20px;font-size:12px;color:var(--muted);line-height:1.5}
 .visao-contexto .pill{padding:5px 9px;gap:5px}
 .visao-contexto .icone-area{width:13px;height:13px}
-.visao-compromisso{display:flex;align-items:center;gap:12px;min-width:0;padding:20px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);text-decoration:none;transition:border-color .15s}
+.visao-compromisso{display:flex;align-items:center;gap:12px;min-width:0;padding:20px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);text-decoration:none;transition:border-color var(--cartao-resposta)}
 .visao-compromisso:hover{border-color:var(--area)}
 .visao-compromisso-texto{display:flex;flex-direction:column;gap:7px;min-width:0}
 .visao-compromisso-texto small{font-size:9.5px;letter-spacing:.06em;font-weight:600;color:var(--area)}

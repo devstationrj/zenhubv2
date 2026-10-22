@@ -6,7 +6,7 @@
 .demandas-busca>span{position:absolute;left:12px;font-size:24px;color:var(--muted);line-height:1}
 .demandas-busca input{padding-left:38px;background:var(--surface-2);border-color:var(--line)}
 .pagina-quadros .quadros-grade{grid-template-columns:repeat(auto-fill,minmax(min(270px,100%),320px));gap:20px}
-.quadro-bloco.quadro-resumo{display:flex;padding:0;gap:0;overflow:hidden;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;min-height:222px;transition:border-color .15s,transform .15s,box-shadow .15s}
+.quadro-bloco.quadro-resumo{display:flex;padding:0;gap:0;overflow:hidden;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;min-height:222px;transition:border-color var(--cartao-resposta),transform var(--cartao-resposta)}
 .quadro-bloco.quadro-resumo:hover{border-color:var(--accent);box-shadow:var(--sombra-2);transform:translateY(-2px)}
 .quadro-bloco.quadro-resumo.compartilhado{border-color:var(--line-accent)}
 .quadro-cor-azul{--q-a:#153d70;--q-b:#3488ac;--q-bg:#163651}

@@ -18,7 +18,7 @@
 .area-trabalho :is(.registro-cabecalho,.chcard .top) h3{font-weight:600;line-height:1.45}
 .area-trabalho .cartao-ficha{padding:12px;border-radius:8px;background:var(--surface-2)}
 .area-trabalho .cartao-rodape{padding-top:12px;border-top:1px solid var(--line-soft)}
-.area-trabalho :is(.registro-card,.proj,.arquivo-card,.chcard,.cartao-trello,.cartao-trabalho){transition:border-color .15s ease,box-shadow .15s ease}
+.area-trabalho :is(.registro-card,.proj,.arquivo-card,.chcard,.cartao-trello,.cartao-trabalho){transition:border-color var(--cartao-resposta) ease}
 .area-trabalho :is(.registro-card,.proj,.arquivo-card,.chcard,.cartao-trello,.cartao-trabalho).cartao-clicavel:hover{border-color:var(--eq,var(--area));box-shadow:0 3px 12px color-mix(in srgb,var(--area) 9%,transparent)}
 .area-trabalho :is(.registro-card,.proj,.arquivo-card,.cartao-trello,.cartao-trabalho):focus-within{outline:2px solid var(--area);outline-offset:2px}
 .area-trabalho .kpis{background:none;color:var(--ink);gap:12px;padding:0;overflow:visible;border-radius:0}
