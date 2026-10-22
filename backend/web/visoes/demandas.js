@@ -479,6 +479,20 @@ export function registrarDemandas(app, ctx) {
 
     const pessoas = await quadros.pessoasDoQuadro(banco, acesso.quadro);
     const novas = await quadros.contasParaChamar(banco, acesso.quadro);
+    const equipes = await quadros.equipesParaCompartilhar(banco, req.usuario.id);
+    const enviado = req.method === "POST";
+    const paraEquipe = enviado && req.body.destino === "equipe";
+    const formEquipe = new Formulario(banco, {
+      campos: [
+        { nome: "equipe", tipo: "escolha", rotulo: "Sua equipe", opcoes: equipes.map((e) => [String(e.id), `${e.nome} · ${e.total} ${e.total === 1 ? "pessoa com conta ativa" : "pessoas com conta ativa"}`]) },
+        { ...DEFINICOES.membro.campos.find((c) => c.nome === "papel"), rotulo: "Permissão para a equipe" },
+      ], vazio: { equipe: "Escolha uma das suas equipes" },
+    }, { dados: paraEquipe ? req.body : null, iniciais: equipes.length === 1 ? { equipe: String(equipes[0].id) } : {} });
+    if (paraEquipe && (await formEquipe.validar())) {
+      const r = await gravar.compartilharComEquipe(id, req.usuario, Number(formEquipe.valores.equipe), formEquipe.valores.papel === "editor");
+      if (r.ok) return res.redirect(`${url("compartilhar_quadro", id)}?equipe=${r.equipe}`);
+      formEquipe.erroGeral(r.vazia ? "Esta equipe ainda não tem outras pessoas com conta ativa." : "Sua equipe mudou. Confira a equipe vinculada à sua conta e tente novamente.");
+    }
     // Chamar alguem novo ou trocar o papel de quem ja esta: o mesmo formulario.
     const escolhiveis = [
       ...novas.map((o) => [o.valor, o.rotulo]),
@@ -488,9 +502,8 @@ export function registrarDemandas(app, ctx) {
       ...DEFINICOES.membro,
       campos: DEFINICOES.membro.campos.map((c) => (c.nome === "conta" ? { ...c, opcoes: escolhiveis } : c)),
     };
-    const enviado = req.method === "POST";
-    const form = new Formulario(banco, definicao, { dados: enviado ? req.body : null, usuario: req.usuario });
-    if (enviado && (await form.validar())) {
+    const form = new Formulario(banco, definicao, { dados: enviado && !paraEquipe ? req.body : null, usuario: req.usuario });
+    if (enviado && !paraEquipe && (await form.validar())) {
       await gravar.definirMembro(id, Number(form.valores.conta), form.valores.papel === "editor");
       return res.redirect(url("compartilhar_quadro", id));
     }
@@ -501,6 +514,10 @@ export function registrarDemandas(app, ctx) {
       subtitulo: acesso.quadro.nome,
       quadro: acesso.quadro,
       pessoas,
+      equipes,
+      campos_equipe: formEquipe.campos().map((c) => ({ ...c, id: `id_equipe_${c.nome}` })),
+      erros_equipe: formEquipe.errosGerais,
+      equipe_compartilhada: equipes.find((e) => String(e.id) === String(req.query.equipe)),
       form,
       campos: form.campos().map((c) => (c.nome === "conta" ? { ...c, opcoes: c.opcoes.filter((o) => !o.valor || novas.some((n) => n.valor === o.valor)) } : c)),
       tem_quem_chamar: novas.length > 0,

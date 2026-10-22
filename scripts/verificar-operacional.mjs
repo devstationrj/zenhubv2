@@ -9,6 +9,7 @@ import { subir } from "../test/apoio-web.js";
 import { liberarAba } from "../backend/dominio/configuracao.js";
 import * as quadros from "../backend/dominio/quadros.js";
 import * as chat from "../backend/dominio/chat.js";
+import { salvarEquipe } from "../backend/dominio/equipes.js";
 import { hojeNoFuso, somarDias } from "../backend/dominio/tempo.js";
 import { inserir } from "../backend/dominio/repositorio.js";
 
@@ -23,9 +24,13 @@ try {
   await liberarAba(app.banco, "mural", true);
   const ana = await app.criarConta("ana", "Marketing", { pessoa: "Ana Lima" });
   const matsui = await app.criarConta("matsui", "Marketing", { pessoa: "Matsui" });
+  const pessoaAna = (await app.banco.um("SELECT id FROM core_responsavel WHERE usuario_id = ?", [ana])).id;
+  const pessoaMatsui = (await app.banco.um("SELECT id FROM core_responsavel WHERE usuario_id = ?", [matsui])).id;
+  const equipeMarketing = await salvarEquipe(app.banco, { nome: "Marketing", cor: "azul", lider: pessoaAna, membros: [pessoaMatsui] });
   await app.banco.executar("UPDATE core_responsavel SET area = ?, bio = ? WHERE usuario_id = ?", ["Marketing · Conteúdo", "Roteiros, campanhas e ideias que viram projetos.\nVamos criar juntos.", ana]);
   const g = quadros.criarGravacoesDosQuadros({ banco: app.banco, hub: app.hub });
   const quadro = await g.criarQuadro({ id: ana }, "Influenciadores", { cor: "ciano", descricao: "Calendário de entregas, roteiros e publicações dos nossos parceiros." });
+  const quadroEquipe = await g.criarQuadro({ id: ana }, "Quadro da equipe", { cor: "roxo" });
   await g.definirMembro(quadro, matsui, true);
   const antigas = await app.banco.consultar("SELECT id FROM core_lista WHERE quadro_id = ? ORDER BY posicao", [quadro]);
   const nomes = ["IGOR DI MENOR", "TROPEÃO", "CESINHA DO XICRETE"];
@@ -55,7 +60,6 @@ try {
   const navegador = app.navegador();
   await navegador.entrar("ana");
   const hoje = hojeNoFuso(app.config.fuso);
-  const pessoaAna = (await app.banco.um("SELECT id FROM core_responsavel WHERE usuario_id = ?", [ana])).id;
   const projetoZen = await inserir(app.banco, "projeto", { nome: "Zen Cast", descricao: "Conversas que aproximam pessoas e transformam ideias em novos projetos.", status: "andamento", cor: "ciano", progresso: 35, responsavel: pessoaAna, prazo: somarDias(hoje, 15) });
   const etapasZen = await app.banco.consultar("SELECT id FROM core_etapa WHERE projeto_id = ? ORDER BY posicao",[projetoZen]);
   const trabalhoZen = await inserir(app.banco, "trabalho", { titulo: "Novo episódio do Zen Cast", tipo: "video", descricao: "Revisar a edição e preparar os cortes para as redes.", projeto: projetoZen, etapa: etapasZen[0].id, responsavel: pessoaAna, criado_por: ana, prazo: somarDias(hoje, 1) });
@@ -140,7 +144,7 @@ try {
   for (const [name, value] of navegador.cookies) await call("Network.setCookie", { name, value, url: app.base, httpOnly: true });
   for (const [width, height, tema] of [[1680,1000,"noite"], [1440,900,"dia"], [390,844,"noite"], [360,740,"dia"], [844,390,"noite"]]) {
     await call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 900 });
-    for (const [nome, rota] of [["visao", "/"], ["agenda", "/agenda/?ver=semana"], ["projeto", `/projetos/${projetoZen}/`], ["projeto-pauta", `/projetos/${projetoZen}/pauta/`], ["projeto-etapas", `/projetos/${projetoZen}/fluxo/`], ["mural", "/mural/"], ["projetos", "/projetos/"], ["equipe", "/equipe/"], ["influenciadores", "/influenciadores/"], ["metricas", "/metricas/"], ["quadros", "/demandas/"], ["kanban", `/demandas/${quadro}/`], ["cartao", `/demandas/cartoes/${destaque}/`], ["perfil", "/contas/perfil/"], ["trello", "/demandas/importar/trello/"], ["notificacoes", "/notificacoes/"]]) {
+    for (const [nome, rota] of [["visao", "/"], ["agenda", "/agenda/?ver=semana"], ["projeto", `/projetos/${projetoZen}/`], ["projeto-pauta", `/projetos/${projetoZen}/pauta/`], ["projeto-etapas", `/projetos/${projetoZen}/fluxo/`], ["mural", "/mural/"], ["projetos", "/projetos/"], ["equipe", "/equipe/"], ["influenciadores", "/influenciadores/"], ["metricas", "/metricas/"], ["quadros", "/demandas/"], ["kanban", `/demandas/${quadro}/`], ["cartao", `/demandas/cartoes/${destaque}/`], ["perfil", "/contas/perfil/"], ["trello", "/demandas/importar/trello/"], ["notificacoes", "/notificacoes/"], ["compartilhar", `/demandas/${quadroEquipe}/compartilhar/`]]) {
       await navegar(rota);
       await evaluate(`if (document.documentElement.dataset.tema !== ${JSON.stringify(tema)}) document.querySelector('[data-tema-alternar]').click()`);
       await evaluate("new Promise(r => setTimeout(r, 350))");
@@ -161,6 +165,11 @@ try {
       const img = await call("Page.captureScreenshot", { format: "png" });
       await writeFile(path.join(imagens, `${nome}-${width}-${tema}.png`), Buffer.from(img.data, "base64"));
       resultados.push({ tela: nome, width, height, tema, ...medidas });
+      if (nome === "compartilhar") {
+        assert.equal(await evaluate("document.querySelector('[data-compartilhar-equipe] [name=equipe]').value"), String(equipeMarketing.id));
+        assert.equal(await evaluate("getComputedStyle(document.querySelector('[data-compartilhar-equipe] .field>span')).position"), "static");
+        assert.ok(await evaluate("(() => { const ids=Array.from(document.querySelectorAll('[id]')).map(e=>e.id);return ids.length===new Set(ids).size;})()"));
+      }
       if (nome === "notificacoes") {
         await evaluate("document.querySelector('[data-gaveta=sino] [data-gaveta-abrir]').click()");
         await esperar(() => evaluate("document.querySelector('[data-gaveta=sino] [data-resumo-chat]') !== null"), "Resumo do chat nao apareceu no sino");
@@ -196,6 +205,12 @@ try {
   assert.equal(await evaluate("document.documentElement.dataset.tema"), "dia");
   await navegar("/");
   assert.equal(await evaluate("document.documentElement.dataset.tema"), "dia", "Tema deve persistir ao navegar");
+  await navegar(`/demandas/${quadroEquipe}/compartilhar/`);
+  await evaluate("document.querySelector('[data-compartilhar-equipe]').requestSubmit()");
+  await esperar(() => evaluate("document.querySelector('.compartilhar-confirmacao')?.textContent.includes('Marketing')"), "Compartilhar com a equipe nao confirmou");
+  assert.deepEqual(await app.banco.consultar("SELECT usuario_id,pode_editar FROM core_quadromembro WHERE quadro_id = ?", [quadroEquipe]), [{ usuario_id: matsui, pode_editar: 0 }]);
+  assert.equal((await origemAgenda.get(`/demandas/${quadroEquipe}/`)).status, 200, "Destinatario precisa receber o quadro");
+  await navegar("/");
   await evaluate("document.querySelector('[data-gaveta=sino] [data-gaveta-abrir]').click()");
   await esperar(() => evaluate("document.querySelector('[data-gaveta=sino] [data-resumo-chat]')?.dataset.resumoChat==='1'"), "Resumo inicial incorreto");
   for (const texto of ["Primeira mensagem privada", "Segunda mensagem privada"]) await gravarChat.enviar({ id: matsui, username: "Matsui" }, { id: conversa, tipo: "direta" }, texto);

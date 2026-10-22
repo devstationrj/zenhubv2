@@ -134,6 +134,20 @@ ficam em `backend/dominio/quadros.js` (não passam por `servicos.criar`): o avis
 `visoes/eventos.js` só deixa acompanhar esses assuntos quem está no quadro (a frase do aviso
 leva o título do cartão). A Visão geral mostra só as demandas dos quadros de quem olha.
 
+**Compartilhar com minha equipe** (22/10/2026): a tela de compartilhar oferece as equipes
+vinculadas à pessoa da conta, com a quantidade de outras contas ativas. O dono escolhe a equipe
+e leitura/edição; o mesmo POST (`destino=equipe`) inclui seus membros atuais em uma transação.
+Pessoas inativas, contas bloqueadas, pessoas sem conta e o próprio dono não entram. Quem já
+edita mantém esse acesso; escolher edição pode promover leitores. A ação não duplica membros
+nem altera quem já entrou por convite individual fora da equipe. Novos membros podem ser
+incluídos repetindo a ação; alterações futuras na composição da equipe não concedem nem retiram
+acessos automaticamente. Cada acesso continua ajustável/removível na lista de pessoas.
+`equipesParaCompartilhar` e `compartilharComEquipe` (`dominio/quadros.js`) conferem os vínculos
+atuais no servidor, inclusive dentro da transação. Nem um administrador compartilha com uma
+equipe à qual não pertence, nem o superusuário compartilha quadros de outro dono. A lista de
+quadros dos destinatários atualiza pelo SSE existente; compartilhar não gera aviso no sino.
+Não há migração: são acessos comuns de `core_quadromembro`.
+
 **Demandas completas** (22/10/2026, migração `0018`). As referências são os prints do Trello
 fornecidos pelo usuário e o [Kan](https://github.com/kanbn/kan), estudado como referência de
 produto e interação; a implementação continua em Express/Nunjucks. O quadro tem descrição,

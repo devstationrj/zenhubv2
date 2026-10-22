@@ -86,6 +86,15 @@
 .cartao-responsavel{margin-left:auto;display:flex}.cartao-responsavel .avatar-foto{object-fit:cover}
 .cartao-trello .etiqueta{font-size:10.5px;max-width:100%;min-height:18px;line-height:18px}
 .quadro-pessoas .avatar-foto{object-fit:cover}
+.compartilhar-equipe{margin-bottom:20px}
+.compartilhar-equipe-form{display:flex;flex-direction:column;align-items:flex-start;gap:16px}
+.compartilhar-equipe-form .form-campos{width:100%;padding:0}
+.pagina-formulario .compartilhar-equipe-form .form-campos>.field:first-child{grid-column:auto}
+.pagina-formulario .compartilhar-equipe-form .form-campos>.field:first-child>span{position:static;width:auto;height:auto;overflow:visible;clip:auto}
+.compartilhar-equipe .body>.form-ajuda{margin:0 0 16px}
+.compartilhar-equipe-form>.form-ajuda{margin:0}
+.compartilhar-confirmacao{padding:12px 16px;border:1px solid var(--ok);border-radius:var(--r);background:var(--ok-soft);color:var(--ok-ink);margin:0 0 20px}
+@media(max-width:600px){.compartilhar-equipe-form>.btn{width:100%}}
 .cor-amarelo{--eq:#9b7300;--eq-soft:#fff0b3}
 .cor-ciano{--postit:#bce4ec}.cor-laranja{--postit:#fedec8}
 

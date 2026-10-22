@@ -225,6 +225,28 @@ export async function contasParaChamar(banco, quadro) {
     .sort((a, b) => a.rotulo.localeCompare(b.rotulo, "pt-BR"));
 }
 
+/** Equipes da propria conta, com as outras contas ativas que podem receber o quadro. */
+export async function equipesParaCompartilhar(banco, usuarioId) {
+  const equipes = await banco.consultar(
+    `SELECT e.id, e.nome, e.cor FROM core_equipemembro m
+       JOIN core_equipe e ON e.id = m.equipe_id
+       JOIN core_responsavel r ON r.id = m.pessoa_id
+      WHERE r.usuario_id = ? AND r.ativo = 1 ORDER BY e.nome`, [usuarioId],
+  );
+  if (!equipes.length) return [];
+  const membros = await banco.consultar(
+    `SELECT DISTINCT m.equipe_id, r.usuario_id FROM core_equipemembro m
+       JOIN core_responsavel r ON r.id = m.pessoa_id AND r.ativo = 1
+       JOIN auth_user u ON u.id = r.usuario_id AND u.is_active = 1
+      WHERE m.equipe_id IN (${equipes.map(() => "?").join(",")}) AND u.id <> ?`,
+    [...equipes.map((e) => e.id), usuarioId],
+  );
+  return equipes.map((e) => {
+    const contas = membros.filter((m) => m.equipe_id === e.id).map((m) => m.usuario_id);
+    return { ...e, contas, total: contas.length };
+  });
+}
+
 /**
  * As listas em que esta conta pode pôr cartao, como [id, "Quadro · Lista", id do quadro]
  * — o seletor do formulario do cartao (o terceiro item so serve para escolher a lista inicial).
@@ -430,6 +452,29 @@ export function criarGravacoesDosQuadros({ banco, hub }) {
         await banco.inserir("core_quadromembro", { quadro_id: quadroId, usuario_id: usuarioId, pode_editar: Number(podeEditar) });
       }
       await avisar(quadroId);
+    },
+
+    /** Compartilha com os membros atuais da propria equipe, preservando quem ja edita. */
+    async compartilharComEquipe(quadroId, usuario, equipeId, podeEditar) {
+      if (!usuario?.id || typeof podeEditar !== "boolean") return { ok: false };
+      const resultado = await banco.transacao(async (tx) => {
+        const quadro = await tx.um("SELECT dono_id FROM core_quadro WHERE id = ?", [quadroId]);
+        if (!quadro || quadro.dono_id !== usuario.id) return { ok: false };
+        const equipe = (await equipesParaCompartilhar(tx, usuario.id)).find((e) => e.id === equipeId);
+        if (!equipe) return { ok: false };
+        if (!equipe.total) return { ok: false, vazia: true };
+        for (const conta of equipe.contas) {
+          await tx.executar(
+            `INSERT INTO core_quadromembro (quadro_id, usuario_id, pode_editar) VALUES (?, ?, ?)
+             ON CONFLICT (quadro_id, usuario_id) DO UPDATE SET pode_editar =
+               CASE WHEN core_quadromembro.pode_editar = 1 THEN 1 ELSE EXCLUDED.pode_editar END`,
+            [quadroId, conta, Number(podeEditar)],
+          );
+        }
+        return { ok: true, equipe: equipe.id, total: equipe.total };
+      });
+      if (resultado.ok) await avisar(quadroId);
+      return resultado;
     },
 
     /** Tira a conta do quadro (o dono tirando alguem, ou a pessoa saindo). */

@@ -109,6 +109,22 @@ pg-mem. Migrações até `0014`.
 
 ## Próximos passos prováveis
 
+### Compartilhar quadro com a equipe atribuída (22/10/2026, Codex)
+
+- Em **Compartilhar quadro → Compartilhar com minha equipe**, o dono escolhe uma das equipes
+  vinculadas à própria conta e a permissão (leitura/edição). Uma equipe única vem selecionada.
+- Ação inclui todos os membros atuais com pessoa/conta ativas, excluindo dono e pessoas sem
+  conta. Preserva editores e convites fora da equipe; repetir não duplica. Cada acesso continua
+  ajustável/removível individualmente. Novos integrantes entram ao repetir o compartilhamento;
+  não há vínculo automático com futuras mudanças de equipe.
+- `quadros.equipesParaCompartilhar` e `gravar.compartilharComEquipe` validam a equipe da conta e
+  o dono no servidor/transação; conta externa, equipe forjada, papel inválido e falta de CSRF
+  são recusados. Nem superusuário entra em quadro alheio. Sem migração de banco.
+- SSE atualiza os quadros dos destinatários; nenhum novo tipo de notificação no sino.
+- Regressão: **471 testes SQLite**, incluindo seis novos casos em `test/quadro-equipe.test.js`,
+  e **30 testes PostgreSQL simulado** passaram. QA com **99 capturas** inclui formulário nos dois
+  temas e cinco tamanhos, além do envio real, conferindo a abertura pelo destinatário.
+
 ### Botões e estrelas do login (22/10/2026, Codex)
 
 - Removido o quadrado branco com seta dos botões primários. “Nova demanda” mantém o ícone
@@ -249,7 +265,6 @@ pg-mem. Migrações até `0014`.
 
 - Imagens nos trabalhos da esteira (reaproveitar `visoes/imagens.js`, como a agenda).
 - Comentários no trabalho (hoje a conversa é no Chat da equipe).
-- Quadros das Demandas compartilhados com uma equipe inteira (o Runrun faz isso).
 - Visão geral: blocos arrastáveis/escondíveis por pessoa (o "dashboard" do Runrun).
 
 ## Como conferir rápido

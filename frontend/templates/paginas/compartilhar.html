@@ -13,6 +13,29 @@
 
 {% block conteudo %}
 
+{% if equipe_compartilhada %}
+  <p class="compartilhar-confirmacao" role="status">Quadro compartilhado com as contas ativas da equipe <b>{{ equipe_compartilhada.nome }}</b>.</p>
+{% endif %}
+
+<section class="panel compartilhar-equipe">
+  <header><h2>Compartilhar com minha equipe</h2></header>
+  <div class="body">
+    {% if equipes | length %}
+      <p class="form-ajuda">Inclua todos os membros atuais da sua equipe com conta ativa de uma só vez. Quem já pode editar mantém esse acesso.</p>
+      <form method="post" class="compartilhar-equipe-form" data-compartilhar-equipe novalidate>
+        <input type="hidden" name="_csrf" value="{{ csrf }}">
+        <input type="hidden" name="destino" value="equipe">
+        {% if erros_equipe | length %}<div class="form-erro-geral" role="alert">{% for erro in erros_equipe %}<p>{{ erro }}</p>{% endfor %}</div>{% endif %}
+        <div class="form-campos">{% for c in campos_equipe %}{{ campo(c) }}{% endfor %}</div>
+        <button class="btn primary" type="submit">Compartilhar com a equipe</button>
+        <p class="form-ajuda">Os acessos podem ser ajustados por pessoa abaixo. Novos membros da equipe podem ser incluídos repetindo esta ação.</p>
+      </form>
+    {% else %}
+      <p class="form-ajuda">Sua conta ainda não está vinculada a uma equipe. Peça à administração para conferir seu vínculo em Equipe.</p>
+    {% endif %}
+  </div>
+</section>
+
 <section class="panel">
   <header><h2>Quem está no quadro</h2></header>
   <div class="body membros">
