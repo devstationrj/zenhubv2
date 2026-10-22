@@ -261,7 +261,6 @@ export const DEFINICOES = {
       { nome: "bio", linhas: 4, placeholder: "Ex.: Cuida das artes e dos vídeos curtos. Na Zen desde 2024.",
         ajuda: "Opcional. Um parágrafo curto (até 400 caracteres), mostrado no cartão da pessoa." },
       { nome: "usuario", somenteQuem: podeAdministrar },
-      { nome: "lider", ajuda: "Quem lidera aparece sozinho no topo da tela Equipe, acima dos demais." },
       {
         nome: "ativo",
         ajuda: "Desmarque quando a pessoa sair: ela some das listas de escolha, mas o histórico dela fica.",
@@ -300,8 +299,6 @@ export function definicaoDePessoa(pessoa) {
         ? [{ nome: "senha", tipo: "senha", rotulo: "senha inicial", branco: true,
              ajuda: "Só quando a conta é criada. A pessoa deve trocar no primeiro acesso." }]
         : []),
-      { nome: "lider", tipo: "booleano", rotulo: "líder da equipe", padrao: false,
-        ajuda: "Quem lidera aparece sozinho no topo da tela Equipe, acima dos demais." },
       { nome: "nivel", tipo: "escolha", rotulo: "nível de acesso", opcoes: opcoesDeNivel, branco: true },
       { nome: "ativo", tipo: "booleano", rotulo: "ativo", padrao: true,
         ajuda: "Desmarque quando a pessoa sair: ela some das listas, mas o histórico dela fica." },
@@ -345,8 +342,8 @@ export function definicaoDePessoa(pessoa) {
 
 // --------------------------------------------------------------------- equipe
 //
-// Nome, cor, lider e membros. As pessoas elegiveis (ativas, sem conta de
-// superusuario) chegam da rota, prontas: o lider e uma delas; os membros, varias.
+// Nome, cor, líder e membros. Pessoas ativas, inclusive administradores e
+// superusuários, chegam da rota; integrantes atuais continuam disponíveis.
 
 /** Definicao do formulario de equipe. `pessoas` = pessoasElegiveis(...). */
 export function definicaoDeEquipe(pessoas) {
@@ -356,10 +353,10 @@ export function definicaoDeEquipe(pessoas) {
     campos: [
       { nome: "nome", placeholder: "Ex.: Audiovisual, Design, Diretoria" },
       { nome: "cor", ajuda: "A cor da equipe no organograma e nos cartões." },
-      { nome: "lider", tipo: "escolha", rotulo: "líder", opcoes: opcoes.map(([v, r]) => [v, r]), branco: true,
-        ajuda: "Quem responde pela equipe. Entra como membro sozinho." },
+      { nome: "lider", tipo: "escolha", rotulo: "líder do setor", opcoes: opcoes.map(([v, r]) => [v, r]), branco: true,
+        ajuda: "Escolha quem responde pelo setor. O líder entra automaticamente como membro. Isso não altera o nível de acesso da conta." },
       { nome: "membros", tipo: "multipla", rotulo: "membros", opcoes, numerico: true, branco: true,
-        ajuda: "Uma pessoa pode estar em mais de uma equipe. Quem tem conta de superusuário não entra em equipe." },
+        ajuda: "Uma pessoa pode participar de vários setores. Administradores e superusuários também podem ser membros e líderes." },
       { nome: "descricao", linhas: 3, placeholder: "Ex.: Grava, edita e entrega os vídeos do podcast e das redes." },
     ],
     vazio: { lider: "sem líder por enquanto" },

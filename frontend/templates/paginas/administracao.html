@@ -56,7 +56,7 @@
 {% endif %}
 
 {# ------------------------------------------------------------ as equipes #}
-<div class="sectionhead centro">
+<div class="sectionhead centro" id="equipes">
   <h2>Equipes</h2>
   <p>Setores e grupos de trabalho. Uma pessoa pode estar em mais de uma equipe; cada equipe tem um líder.</p>
   <div class="spacer"></div>
@@ -93,15 +93,16 @@
         </header>
         {% if e.descricao %}<p class="org-descricao">{{ e.descricao }}</p>{% endif %}
 
-        <div class="org-lider">
+        <a class="org-lider org-lider-editar" href="{{ url('editar_equipe', e.id) }}#id_lider" aria-label="{% if e.lider %}Alterar{% else %}Definir{% endif %} líder do setor {{ e.nome }}" title="{% if e.lider %}Alterar{% else %}Definir{% endif %} líder do setor">
           {% if e.lider %}
             {{ retrato(e.lider, "medio") }}
             <div class="org-no-texto"><b>{{ e.lider.nome }}</b><small>Líder{% if e.lider.area %} · {{ e.lider.area }}{% endif %}</small></div>
           {% else %}
             <span class="org-foto medio sem-foto vaga" aria-hidden="true">?</span>
-            <div class="org-no-texto"><b>Sem líder</b><small>escolha ao editar a equipe</small></div>
+            <div class="org-no-texto"><b>Sem líder</b><small>Definir líder do setor</small></div>
           {% endif %}
-        </div>
+          <svg class="org-lider-icone" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m16 3 5 5-12 12-6 1 1-6L16 3ZM14 5l5 5"/></svg>
+        </a>
 
         <ul class="org-membros">
           {% for m in e.membros %}

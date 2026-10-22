@@ -4,6 +4,29 @@
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
 
+### Definir líderes dos setores como administrador (22/10/2026, Codex)
+
+- Pedido confirmado: atribuir uma pessoa como líder de cada setor. Na Administração,
+  clicar no bloco do líder/“Sem líder” abre o campo **líder do setor** da equipe; escolher
+  e salvar. Administradores e superusuários também podem liderar; entram como membros
+  automaticamente, sem alterar o nível de acesso das contas.
+- Causa reproduzida por teste antes da correção: a edição passava `lider`, mas o formulário
+  recupera a relação em `lider_id`. O seletor abria vazio e salvar outra informação apagava
+  a liderança. Corrigido em `visoes/administracao.js`.
+- Retirado o checkbox antigo dos formulários de pessoa, que não definia o líder dos setores.
+  Cadastro unificado orienta para Administração → Equipes. A marca histórica da pessoa é
+  preservada; a fonte atual continua `core_equipe.lider_id`. Sem migração ou alteração de
+  líderes reais durante a implementação.
+- **546 testes SQLite passaram**, sem falhas ou testes pulados. Recorte de Equipes, Equipe,
+  Administração e Abas por equipe: **53 testes passaram em PostgreSQL simulado (pg-mem)**.
+  Cobrem seleção persistida, salvar sem remover líder, inclusão de superusuário, membro
+  automático, permissões, CSRF, escolha inválida e líder atual inativo.
+- Chrome isolado: atalho do organograma, troca pelo formulário real, reabertura e novo
+  salvamento, líder exibido na equipe. QA existente de fotos/permissões preservado;
+  **32 capturas** nos dois temas e cinco combinações de tamanho/tema, sem overflow ou
+  exceções JavaScript. Script: `scripts/verificar-abas-equipes.mjs`; capturas em
+  `%TEMP%\central-abas-visual-vXgRrv\imagens`.
+
 ### Melhor visualização de influenciadores (22/10/2026, Codex)
 
 - Retrato inteiro ao lado da identidade, sem a faixa horizontal que cortava o rosto.

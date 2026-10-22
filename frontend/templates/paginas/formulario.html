@@ -27,6 +27,7 @@
 {% block classe_da_pagina %}pagina-formulario{% endblock %}
 
 {% block conteudo %}
+{% if lideranca_setores_url %}<p class="tip formulario-lideranca">A liderança é definida em cada setor. <a href="{{ lideranca_setores_url }}">Gerenciar líderes dos setores</a>.</p>{% endif %}
 
 {#
   Dois avisos sobre trabalho ao mesmo tempo, e eles não são a mesma coisa:

@@ -56,6 +56,32 @@ try {
   }
   const admin = await navegador(nAdmin), ana = await navegador(nAna);
   for (const n of [admin, ana]) await n.call("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
+  const rotaLider = `/administracao/equipes/${marketing}/editar/`;
+  await admin.ir("/administracao/");
+  await admin.clicar(`.org-lider-editar[href="${rotaLider}#id_lider"]`);
+  await admin.esperar(`location.pathname===${JSON.stringify(rotaLider)} && document.readyState==='complete'`);
+  assert.equal(await admin.ev("document.querySelector('[name=lider]').value"), String(ids.ana), "edição recupera o líder já salvo");
+  await admin.captura("lider-setor-atual-selecionado");
+  await admin.ev(`document.querySelector('[name=lider]').value=${JSON.stringify(String(ids.bruno))}`);
+  await admin.clicar('.form-acoes button[type="submit"]');
+  await admin.esperar("location.pathname==='/administracao/' && document.readyState==='complete'");
+  assert.equal((await equipePorId(app.banco, marketing)).lider.id, ids.bruno);
+  await admin.ir(rotaLider);
+  assert.equal(await admin.ev("document.querySelector('[name=lider]').value"), String(ids.bruno));
+  await admin.captura("lider-setor-novo-selecionado");
+  await admin.clicar('.form-acoes button[type="submit"]');
+  await admin.esperar("location.pathname==='/administracao/' && document.readyState==='complete'");
+  assert.equal((await equipePorId(app.banco, marketing)).lider.id, ids.bruno, "salvar novamente conserva a liderança");
+  await ana.ir(`/equipe/?equipe=${marketing}`);
+  assert.equal(await ana.ev("document.querySelector('.minha-equipe-lider b').textContent"), "Bruno Santos");
+  await ana.captura("lider-setor-no-organograma");
+  // Restaurar a equipe fictícia mantém os demais cenários independentes.
+  await admin.ir(rotaLider);
+  await admin.ev(`document.querySelector('[name=lider]').value=${JSON.stringify(String(ids.ana))}`);
+  await admin.clicar(`[name=membros][value="${ids.bruno}"]`);
+  assert.equal(await admin.ev(`document.querySelector('[name=membros][value="${ids.bruno}"]').checked`), false);
+  await admin.clicar('.form-acoes button[type="submit"]');
+  await admin.esperar("location.pathname==='/administracao/' && document.readyState==='complete'");
   const rotaFoto = `/administracao/${ids.ana}/foto/`;
   await admin.ir("/administracao/");
   await admin.clicar(`a[href="${rotaFoto}"]`);
@@ -114,5 +140,5 @@ try {
   await ana.ir("/metricas/"); assert.equal(await ana.ev("document.title.includes('Métricas')"), true);
   assert.equal((await equipePorId(app.banco, marketing)).total, 6);
   assert.deepEqual(erros, []);
-  console.log(JSON.stringify({ imagens, verificacoes: ["Salvar foto de outra pessoa pelo formulário real", "Prévia e foto recebida no perfil da conta", "Salvar abas pelo formulário real", "Revogar sessão aberta via SSE sem deslogar", "Menu e URL bloqueados", "Corporativo liberado por equipe", "Organogramas isolados", "Trocar equipe no celular", "Restaurar padrão preserva pessoas", "Ações do organograma contidas nos cartões após React", "Equipe vazia sem mensagem de liderança incorreta", "29 capturas em cinco tamanhos/temas sem overflow ou erros JS"] }));
+  console.log(JSON.stringify({ imagens, verificacoes: ["Definir líder pelo organograma da Administração", "Recuperar seleção e conservar líder ao salvar novamente", "Exibir novo líder no organograma da equipe", "Salvar foto de outra pessoa pelo formulário real", "Prévia e foto recebida no perfil da conta", "Salvar abas pelo formulário real", "Revogar sessão aberta via SSE sem deslogar", "Menu e URL bloqueados", "Corporativo liberado por equipe", "Organogramas isolados", "Trocar equipe no celular", "Restaurar padrão preserva pessoas", "Ações do organograma contidas nos cartões após React", "Equipe vazia sem mensagem de liderança incorreta", "32 capturas em cinco tamanhos/temas sem overflow ou erros JS"] }));
 } finally { ws?.close(); chrome?.kill(); await app.encerrar(); }

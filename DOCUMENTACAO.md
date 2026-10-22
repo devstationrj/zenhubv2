@@ -333,9 +333,9 @@ sai pelo formulário de pessoa (`imagemPropria` em `backend/web/cadastros.js`, t
 `visoes/crud.js`), com as mesmas regras de upload das artes; trocar ou excluir apaga o arquivo
 antigo do disco. O cartão é um retângulo de canto vivo, sem sombra nem selo: o retrato inteiro
 em 3:4 e, embaixo, só o nome e a área (sem foto, entram as iniciais). É a exceção ao canto
-arredondado do resto do painel, de propósito. Quem tem `lider` marcado aparece sozinho
-no topo, no meio, num cartão maior e com os números; sem ninguém marcado, o lugar fica guardado
-com um contorno tracejado. Cada pessoa tem também uma **biografia** curta (migração `0006`,
+arredondado do resto do painel, de propósito. A marca antiga `core_responsavel.lider` pertence
+ao organograma anterior: a liderança atual é atribuída em cada setor, por `core_equipe.lider_id`,
+na Administração. Cada pessoa tem também uma **biografia** curta (migração `0006`,
 até 400 caracteres), editada no formulário e mostrada no cartão.
 **A equipe viaja com o código** (20/10/2026): `node backend/cli.js exportar-equipe` escreve
 `backend/banco/equipe/` (`equipe.json` + `fotos/`), que **vai para o git** — a única exceção a
@@ -380,6 +380,15 @@ linha; **Editar** e **Excluir** dividem a segunda, inclusive após a montagem do
 Os botões ficam dentro do cartão e têm altura mínima de 44 px no celular. Equipe sem membros
 nem líder informa “Nenhuma pessoa atribuída ainda.”; “Só o líder por enquanto.” vale apenas
 quando existe líder atribuído.
+
+**Definir líderes dos setores** (22/10/2026): na Administração, clicar no bloco do líder
+(ou “Sem líder”) abre a edição da equipe diretamente no campo **líder do setor**. Escolher
+a pessoa e salvar a inclui automaticamente como membro; administradores e superusuários
+também podem liderar, sem alteração do nível de acesso da conta. Corrigido o preenchimento
+da edição: `Formulario` lê a coluna `lider_id`, mas a rota passava `lider`; por isso o
+seletor voltava vazio e salvar outra informação removia a liderança. Agora recupera e conserva
+a escolha. O checkbox global antigo foi retirado dos formulários de pessoa, com orientação
+para gerenciar a liderança nos setores. Valores históricos continuam preservados, sem migração.
 
 **Equipe mostra o organograma da própria equipe** (22/10/2026): `/equipe/` consulta os vínculos
 da conta e exibe nome/cor/descrição da equipe, líder atribuído àquela equipe e seus membros,

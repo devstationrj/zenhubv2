@@ -92,7 +92,7 @@ export function registrarAdministracao(app, ctx) {
     const form = new Formulario(banco, definicaoDeEquipe(pessoas), {
       dados: enviado ? req.body : null,
       usuario: req.usuario,
-      instancia: equipe ? { id: equipe.id, nome: equipe.nome, cor: equipe.cor, descricao: equipe.descricao, lider: String(equipe.lider?.id ?? ""), membros: atuais } : null,
+      instancia: equipe ? { id: equipe.id, nome: equipe.nome, cor: equipe.cor, descricao: equipe.descricao, lider_id: equipe.lider?.id ?? null, membros: atuais } : null,
     });
 
     if (enviado && (await form.validar())) {
@@ -207,6 +207,7 @@ export function registrarAdministracao(app, ctx) {
     return res.renderizar("paginas/formulario.html", {
       aba: "administracao",
       titulo: "Nova pessoa",
+      lideranca_setores_url: `${url("administracao")}#equipes`,
       subtitulo: "cadastra a pessoa e, se ela entrar no painel, o acesso dela",
       form,
       campos: form.campos(),
@@ -260,6 +261,7 @@ export function registrarAdministracao(app, ctx) {
     return res.renderizar("paginas/formulario.html", {
       aba: "administracao",
       titulo: "Editar pessoa e acesso",
+      lideranca_setores_url: `${url("administracao")}#equipes`,
       subtitulo: pessoa.nome,
       form,
       campos: form.campos(),

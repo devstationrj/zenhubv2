@@ -139,6 +139,9 @@ describe("o lugar do lider", () => {
 
   test("liderança da equipe usa a atribuição do organograma, independente da marca antiga na pessoa", async () => {
     const p = await pessoa("Thais");
+    // Dados antigos podem continuar marcados; a definição atual vem do setor.
+    await app.banco.executar("UPDATE core_responsavel SET lider = 1 WHERE id = ?", [p.id]);
+    assert.doesNotMatch((await editor.get(`/cadastro/responsavel/${p.id}/editar/`)).texto, /name="lider"/);
     const r = await salvar(editor, `/cadastro/responsavel/${p.id}/editar/`, { nome: "Thais", area: "Design", ativo: "on", lider: "on" });
     assert.equal(r.status, 302);
     assert.equal((await pessoa("Thais")).lider, 1);

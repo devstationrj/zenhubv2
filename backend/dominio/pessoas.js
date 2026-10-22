@@ -230,7 +230,7 @@ export async function salvarPessoaComConta(banco, valores, pessoa = null) {
     // com validação do arquivo e limpeza do disco. Editar pessoa/acesso a conserva.
     const dados = {
       nome: valores.nome, area: valores.area, ativo: valores.ativo,
-      lider: valores.lider ?? false, usuario: contaId,
+      lider: valores.lider ?? Boolean(pessoa?.lider), usuario: contaId,
     };
     let pessoaId = pessoa?.id;
     if (pessoa) await repositorio.atualizar(tx, "responsavel", pessoa.id, dados);

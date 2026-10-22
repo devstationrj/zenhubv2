@@ -119,6 +119,50 @@ describe("equipes", () => {
     assert.equal((await equipes.listarEquipes(app.banco)).length, 1);
   });
 
+  test("reabrir a edição mantém o líder selecionado e salvar descrição não apaga a liderança", async () => {
+    const [equipe] = await equipes.listarEquipes(app.banco);
+    const rota = `/administracao/equipes/${equipe.id}/editar/`;
+    const pagina = (await admin.get(rota)).texto;
+    const seletor = /<select name="lider"[^>]*>([\s\S]*?)<\/select>/.exec(pagina)?.[1];
+    assert.match(seletor || "", new RegExp(`<option value="${pessoas.erick}" selected`));
+    const selecionado = /<option value="([^"]*)" selected/.exec(seletor)?.[1];
+    assert.equal((await admin.post(rota, { nome: equipe.nome, cor: equipe.cor, descricao: "Descrição para a apresentação", lider: selecionado, membros: [String(pessoas.thais)] })).status, 302);
+    assert.equal((await equipes.equipePorId(app.banco, equipe.id)).lider.id, pessoas.erick);
+  });
+
+  test("administrador define líder do setor, inclusive superusuário, sem mudar níveis de acesso", async () => {
+    const pagina = (await admin.get("/administracao/equipes/nova/")).texto;
+    assert.match(pagina, /líder do setor/);
+    assert.doesNotMatch(pagina, /superusuário não entra em equipe/);
+    const base = { nome: "Setor da apresentação", cor: "azul", lider: String(pessoas.gui), membros: [], descricao: "" };
+    assert.equal((await admin.post("/administracao/equipes/nova/", base)).status, 302);
+    const equipe = (await equipes.listarEquipes(app.banco)).find((e) => e.nome === base.nome);
+    const rota = `/administracao/equipes/${equipe.id}/editar/`;
+    try {
+      assert.equal(equipe.lider.id, pessoas.gui);
+      assert.equal(equipe.total, 1, "líder entra automaticamente como membro");
+      assert.match((await admin.get(rota)).texto, new RegExp(`<option value="${pessoas.gui}" selected`));
+      assert.equal((await admin.post(rota, base, { comCsrf: false })).status, 403);
+      assert.equal((await editor.get(rota)).status, 403);
+      assert.equal((await editor.post(rota, { ...base, lider: String(pessoas.erick) })).status, 403);
+      const invalido = await admin.post(rota, { ...base, lider: "999999" });
+      assert.equal(invalido.status, 200); assert.match(invalido.texto, /Faça uma escolha válida/);
+      assert.equal((await equipes.equipePorId(app.banco, equipe.id)).lider.id, pessoas.gui);
+      // Integrante atual inativo permanece selecionável em uma edição sem mudanças.
+      await app.banco.executar("UPDATE core_responsavel SET ativo = 0 WHERE id = ?", [pessoas.gui]);
+      assert.match((await admin.get(rota)).texto, new RegExp(`<option value="${pessoas.gui}" selected`));
+      assert.equal((await admin.post(rota, { ...base, descricao: "Liderança mantida" })).status, 302);
+      assert.equal((await equipes.equipePorId(app.banco, equipe.id)).lider.id, pessoas.gui);
+      assert.equal(Number((await app.banco.um("SELECT is_superuser FROM auth_user WHERE username = 'admin'")).is_superuser), 0);
+      assert.equal(Number((await app.banco.um("SELECT is_superuser FROM auth_user WHERE username = 'dono'")).is_superuser), 1);
+      assert.doesNotMatch((await admin.get(`/administracao/${pessoas.erick}/editar/`)).texto, /name="lider"/);
+      assert.match((await admin.get(`/administracao/${pessoas.erick}/editar/`)).texto, /Gerenciar líderes dos setores/);
+    } finally {
+      await app.banco.executar("UPDATE core_responsavel SET ativo = 1 WHERE id = ?", [pessoas.gui]);
+      await equipes.excluirEquipe(app.banco, equipe.id);
+    }
+  });
+
   test("editar troca membros e lider; uma pessoa pode estar em duas equipes", async () => {
     const [equipe] = await equipes.listarEquipes(app.banco);
     const tela = html((await admin.get(`/administracao/equipes/${equipe.id}/editar/`)).texto);
