@@ -206,6 +206,12 @@
       if (a.x < r.left + BORDA) { q.scrollLeft -= velocidade(r.left + BORDA - a.x); rolou = true; }
       else if (a.x > r.right - BORDA) { q.scrollLeft += velocidade(a.x - (r.right - BORDA)); rolou = true; }
     }
+    var pilha = colunaEmbaixo();
+    if (pilha && pilha.scrollHeight > pilha.clientHeight) {
+      var caixa = pilha.getBoundingClientRect();
+      if (a.y < caixa.top + BORDA) { pilha.scrollTop -= velocidade(caixa.top + BORDA - a.y); rolou = true; }
+      else if (a.y > caixa.bottom - BORDA) { pilha.scrollTop += velocidade(a.y - (caixa.bottom - BORDA)); rolou = true; }
+    }
     if (a.y < BORDA) { window.scrollBy(0, -velocidade(BORDA - a.y)); rolou = true; }
     else if (a.y > window.innerHeight - BORDA) { window.scrollBy(0, velocidade(a.y - (window.innerHeight - BORDA))); rolou = true; }
     if (rolou) procurarLugar();

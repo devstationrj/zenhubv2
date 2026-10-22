@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "parciais/_acoes.html" import acao with context %}
+{% block classe_da_pagina %}pagina-quadro{% endblock %}
 {% block conteudo %}
 {#
   Um quadro, no jeito do Trello: listas lado a lado, cartões de demanda e de
@@ -7,25 +8,40 @@
   para outra e muda a ordem dentro da lista (static/js/quadro.js); quem só vê
   abre os cartões e lê. Tudo se atualiza sozinho pelo assunto "quadro:<id>".
 #}
+<div class="quadro-cenario quadro-cor-{{ quadro.cor }}" {% if quadro.capa %}style="--quadro-capa:url('/media/{{ quadro.capa }}')"{% endif %}>
 <div class="quadro-topo">
   <a class="btn tiny ghost" href="{{ url('demandas') }}">&larr; Quadros</a>
+  <h1 class="quadro-nome-compacto">{{ quadro.nome }}</h1>
   <div class="quadro-pessoas" data-vivo data-vivo-url="{{ url_do_bloco('pessoas') }}" data-vivo-assunto="quadro:{{ quadro.id }}">
     {% include "parciais/_quadro_pessoas.html" %}
   </div>
   <div class="spacer"></div>
   {% if pode_gerir %}
     <a class="btn tiny" href="{{ url('compartilhar_quadro', quadro.id) }}">Compartilhar</a>
-    {{ acao("editar", "Renomear", url("editar_quadro", quadro.id), { classe: "tiny ghost" }) }}
+    <details class="quadro-menu-config"><summary class="btn tiny ghost" aria-label="Opções do quadro">Opções ⋯</summary><div class="quadro-menu-itens">
+    {{ acao("editar", "Personalizar", url("editar_quadro", quadro.id), { classe: "tiny ghost" }) }}
     {{ acao("excluir", "Excluir quadro", url("excluir_quadro", quadro.id), {
          classe: "tiny ghost quadro-excluir", confirmar: "Excluir o quadro “" ~ quadro.nome ~ "”?",
          texto: "Todas as listas, cartões e imagens somem — também para quem tem o quadro compartilhado. Não dá para desfazer.",
          digitar: quadro.nome, botao: "Excluir para sempre" }) }}
+    </div></details>
   {% else %}
     {{ acao("sair", "Sair do quadro", url("sair_do_quadro", quadro.id), {
          classe: "tiny ghost", metodo: "post", confirmar: "Sair do quadro “" ~ quadro.nome ~ "”?",
          texto: "Ele some da sua lista. Quem compartilhou pode chamar você de novo.", botao: "Sair" }) }}
   {% endif %}
 </div>
+{% if quadro.descricao %}<p class="quadro-descricao">{{ quadro.descricao }}</p>{% endif %}
+{% if importado %}<p class="quadro-importado" role="status">{% if importado == 'existente' %}Este quadro já foi importado. Suas alterações foram preservadas.{% else %}Quadro importado do Trello. Confira os cartões e escolha com quem compartilhar.{% endif %}</p>{% endif %}
+<form class="quadro-filtros" method="get" role="search">
+  <input type="search" name="q" value="{{ filtros.busca }}" placeholder="Buscar no quadro…" aria-label="Buscar no quadro">
+  <select name="estado" aria-label="Situação"><option value="todos" {% if filtros.estado == 'todos' %}selected{% endif %}>Todos os cartões</option><option value="abertas" {% if filtros.estado == 'abertas' %}selected{% endif %}>Demandas abertas</option><option value="concluidas" {% if filtros.estado == 'concluidas' %}selected{% endif %}>Concluídas</option><option value="arquivados" {% if filtros.estado == 'arquivados' %}selected{% endif %}>Arquivados</option></select>
+  <select name="etiqueta" aria-label="Etiqueta"><option value="">Todas as etiquetas</option>{% for e in etiquetas %}<option {% if filtros.etiqueta == e %}selected{% endif %}>{{ e }}</option>{% endfor %}</select>
+  <select name="pessoa" aria-label="Responsável"><option value="">Todos os responsáveis</option>{% for p in pessoas %}<option value="{{ p.id }}" {% if filtros.pessoa == p.id %}selected{% endif %}>{{ p.nome }}</option>{% endfor %}</select>
+  <button class="btn tiny" type="submit">Filtrar</button>
+  {% if filtros.busca or filtros.estado != 'todos' or filtros.etiqueta or filtros.pessoa %}<a class="btn tiny ghost" href="{{ url('quadro', quadro.id) }}">Limpar</a>{% endif %}
+  {% if importacao and pode_gerir %}<a class="quadro-original" href="{{ url('exportar_trello_original', quadro.id) }}">JSON original ↧</a>{% endif %}
+</form>
 
 {% if not pode_mexer %}
   <p class="aviso-leitura">Este quadro foi compartilhado com você só para ver.</p>
@@ -34,5 +50,6 @@
 <div class="board quadro-pessoal" data-quadro="lista" data-ordem
      data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="quadro:{{ quadro.id }}">
   {% include "parciais/_quadro.html" %}
+</div>
 </div>
 {% endblock %}

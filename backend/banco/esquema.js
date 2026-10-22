@@ -26,6 +26,67 @@ function tipos(dialeto) {
   };
 }
 
+/** Preferencia da pagina inicial e contadores agregados por area, sem historico de URLs. */
+export function ddlVisaoPessoal(dialeto) {
+  const t = tipos(dialeto);
+  return [
+    `CREATE TABLE core_usosecao (
+      usuario_id integer NOT NULL REFERENCES auth_user (id) ON DELETE CASCADE,
+      secao varchar(12) NOT NULL,
+      acessos integer NOT NULL DEFAULT 1,
+      ultimo_em ${t.dataHora} NOT NULL,
+      PRIMARY KEY (usuario_id, secao))`,
+    `CREATE TABLE core_preferenciavisao (
+      usuario_id integer PRIMARY KEY REFERENCES auth_user (id) ON DELETE CASCADE,
+      prioridade varchar(12) NOT NULL DEFAULT 'auto')`,
+  ];
+}
+
+/** Quadros personalizados, colaboracao nos cartoes e importacao do Trello. */
+export function ddlDemandasCompletas(dialeto) {
+  const t = tipos(dialeto);
+  return [
+    "ALTER TABLE core_quadro ADD COLUMN descricao text NOT NULL DEFAULT ''",
+    "ALTER TABLE core_quadro ADD COLUMN cor varchar(10) NOT NULL DEFAULT 'azul'",
+    "ALTER TABLE core_quadro ADD COLUMN capa varchar(100) NOT NULL DEFAULT ''",
+    "ALTER TABLE core_lista ADD COLUMN cor varchar(10) NOT NULL DEFAULT 'cinza'",
+    `ALTER TABLE core_lista ADD COLUMN arquivada ${t.booleano} NOT NULL DEFAULT 0`,
+    "ALTER TABLE core_cartao ADD COLUMN etiquetas text NOT NULL DEFAULT '[]'",
+    `ALTER TABLE core_cartao ADD COLUMN arquivado ${t.booleano} NOT NULL DEFAULT 0`,
+    `ALTER TABLE core_cartao ADD COLUMN responsavel_id integer NULL REFERENCES auth_user (id) ON DELETE SET NULL`,
+    "ALTER TABLE core_cartao ADD COLUMN origem_url varchar(500) NOT NULL DEFAULT ''",
+    "ALTER TABLE core_cartao ADD COLUMN extras_trello text NOT NULL DEFAULT '{}'",
+    `CREATE TABLE core_cartaoitem (
+      id ${t.pk}, cartao_id integer NOT NULL REFERENCES core_cartao (id) ON DELETE CASCADE,
+      grupo varchar(200) NOT NULL DEFAULT 'Checklist', texto text NOT NULL,
+      feito ${t.booleano} NOT NULL DEFAULT 0, posicao integer NOT NULL DEFAULT 0)`,
+    "CREATE INDEX idx_cartaoitem_cartao ON core_cartaoitem (cartao_id, posicao)",
+    `CREATE TABLE core_cartaocomentario (
+      id ${t.pk}, cartao_id integer NOT NULL REFERENCES core_cartao (id) ON DELETE CASCADE,
+      usuario_id integer NULL REFERENCES auth_user (id) ON DELETE SET NULL,
+      autor_externo varchar(200) NOT NULL DEFAULT '', texto text NOT NULL, criado_em ${t.dataHora} NOT NULL)`,
+    "CREATE INDEX idx_cartaocomentario_cartao ON core_cartaocomentario (cartao_id, id)",
+    `CREATE TABLE core_cartaoatividade (
+      id ${t.pk}, cartao_id integer NOT NULL REFERENCES core_cartao (id) ON DELETE CASCADE,
+      usuario_id integer NULL REFERENCES auth_user (id) ON DELETE SET NULL,
+      texto varchar(500) NOT NULL, criado_em ${t.dataHora} NOT NULL)`,
+    "CREATE INDEX idx_cartaoatividade_cartao ON core_cartaoatividade (cartao_id, id)",
+    `CREATE TABLE core_cartaolink (
+      id ${t.pk}, cartao_id integer NOT NULL REFERENCES core_cartao (id) ON DELETE CASCADE,
+      nome varchar(200) NOT NULL, url text NOT NULL)`,
+    `CREATE TABLE core_importacaotrello (
+      id ${t.pk}, usuario_id integer NOT NULL REFERENCES auth_user (id) ON DELETE CASCADE,
+      quadro_id integer NOT NULL REFERENCES core_quadro (id) ON DELETE CASCADE,
+      origem_id varchar(100) NOT NULL, conteudo text NOT NULL, criado_em ${t.dataHora} NOT NULL,
+      UNIQUE (usuario_id, origem_id))`,
+    `CREATE TABLE core_previatrello (
+      id varchar(64) PRIMARY KEY, usuario_id integer NOT NULL REFERENCES auth_user (id) ON DELETE CASCADE,
+      conteudo text NOT NULL, expira_em ${t.dataHora} NOT NULL)`,
+    "CREATE INDEX idx_mensagem_referencia ON core_mensagem (tipo, ref_id, conversa_id)",
+    `ALTER TABLE core_mensagem ADD COLUMN ref_edicao ${t.booleano} NOT NULL DEFAULT 0`,
+  ];
+}
+
 /** Todos os comandos que criam o esquema, na ordem em que se referenciam. */
 export function ddlBase(dialeto) {
   const t = tipos(dialeto);

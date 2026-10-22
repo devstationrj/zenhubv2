@@ -89,10 +89,10 @@
   </nav>
   <div class="navtopo-conta">
     <div class="conta-quem">
-      <span class="avatar-conta" aria-hidden="true">{{ usuario.nome | truncate(2, true, "") | upper }}</span>
+      {% if usuario.responsavel.foto %}<img class="avatar-conta avatar-conta-foto" src="/media/{{ usuario.responsavel.foto }}" alt="" width="32" height="32">{% else %}<span class="avatar-conta" aria-hidden="true">{{ usuario.nome | truncate(2, true, "") | upper }}</span>{% endif %}
       <span><b>{{ usuario.nome }}</b><small>{{ nivel }}</small></span>
     </div>
-    <a class="aba" href="{{ url('usuario_proprio') }}" title="Trocar o nome de usuário">{{ icone("usuario") }}<span>{{ usuario.username }}</span></a>
+    <a class="aba" href="{{ url('perfil_proprio') }}" title="Editar foto e informações do perfil">{{ icone("usuario") }}<span>Meu perfil</span></a>
     <a class="aba" href="{{ url('senha_propria') }}" title="Trocar a senha de {{ usuario.username }}">{{ icone("senha") }}<span>Senha</span></a>
     <form method="post" action="{{ url('sair') }}" class="acao-inline">
       <input type="hidden" name="_csrf" value="{{ csrf }}">

@@ -24,7 +24,8 @@ equipe ou pessoais; Visão geral já filtrada por conta.
   `dominio/mural.js`, `visoes/mural.js`.
 - **Chat** (migração 0013): conversa geral, por equipe e a dois, em tempo real pelo hub
   (`conversa:<id>` + `chat`), não lidas, `static/js/chat.js`. `dominio/chat.js`, `visoes/chat.js`.
-- **Visão geral por perfil**: ordem das seções por perfil (`data-ordem`), seções Esteira e Mural.
+- **Visão geral pessoal**: urgência, uso recente e preferência da conta ordenam as seções (`data-ordem`);
+  o perfil desempata. Migração `0019_visao_pessoal`.
 - A tela "em construção" não existe mais: todas as abas têm tela. Quem as vê continua sendo
   decidido em Administração → "Abas em desenvolvimento" (hoje escondidas de todos, menos do
   superusuário).
@@ -107,6 +108,55 @@ pg-mem. Migrações até `0014`.
   pessoa duplicada. Conferir em Administração → organograma e Equipe.
 
 ## Próximos passos prováveis
+
+### Visão geral pessoal e identidade dos cartões (22/10/2026, Codex)
+
+- Migração **0019_visao_pessoal**: prioridade da inicial e contadores agregados por conta/área.
+  Sem URLs/títulos; no máximo um incremento por meia hora. Acessos antigos perdem peso em 30 dias.
+- Inicial com saudação, agenda, atalhos relevantes e ordem por preferência/urgência/uso recente;
+  o perfil desempata. **Personalizar** salva a prioridade na conta. Blocos vazios saem de **Seu dia**,
+  disponíveis no seletor; conta nova recebe orientação para criar um quadro.
+- `static/css/identidade.css` é a camada comum para cartões, painéis, indicadores e estados em
+  todo o sistema. `static/css/visao.css` compõe a inicial, após o Tailwind. Cores dos quadros
+  acompanham os cartões no resumo. Demandas recebidas continuam aparecendo pelo chat/SSE.
+- Testes em `test/visao-pessoal.test.js`: isolamento, urgência/frequência, limitação de visitas,
+  preferência com CSRF e abas permitidas. A transferência de contas preserva a preferência.
+- Migrações **0018 e 0019 aplicadas no SQLite local** com cópia consistente antes da alteração,
+  em `%TEMP%/central-zen-antes-visao-1792680294998.sqlite3`; contagens de contas, quadros, listas e
+  cartões conferidas antes e depois. Nenhuma alteração em banco de produção.
+- QA: `node scripts/verificar-operacional.mjs` cobre 13 telas × 5 tamanhos/temas, mais o formulário
+  de personalização no celular; verifica seletor, persistência, SSE, busca e arraste.
+- Validação: **456 testes SQLite**, **34 testes distintos no PostgreSQL simulado** nas áreas
+  envolvidas, e **66 capturas**. O PostgreSQL real continua dependendo de corrigir a autenticação
+  local já registrada na rodada anterior; não foram alteradas credenciais. A ordem das seções
+  também está no HTML, para teclado/leitor de tela, e não apenas no CSS.
+
+### Reformulação de Demandas e perfil (22/10/2026, Codex)
+
+- Referências: prints do Trello fornecidos pelo usuário e estudo do repositório `kanbn/kan`.
+  Implementação própria na arquitetura atual, sem adicionar Next.js ou outra plataforma.
+- Migração **0018_demandas_completas**: quadros com capa/cor/descrição; listas coloridas e
+  arquiváveis; separadores; etiquetas, responsável, checklist, comentários, histórico e
+  arquivamento nos cartões. As exclusões limpam as novas tabelas e os uploads correspondentes.
+- Kanban com texto de descrição, etiquetas e contadores; criação curta na lista; filtros pela
+  URL; largura/altura úteis da folha, rolagem interna e arraste com rolagem de lista na borda.
+- Chat permite compartilhar a demanda com **leitura ou edição do cartão**, em ambas as telas.
+  Receber edição não abre o quadro, não permite mudar de lista nem arquivar/excluir globalmente.
+  Mensagens antigas permanecem de leitura. Dados e notificações continuam por SSE.
+- **Meu perfil**: foto com prévia, nome, área, biografia, e-mail; senha/login nas ações próprias.
+  Usa a pessoa já vinculada, protege campos de administração e conflitos de versão.
+- Importador **Demandas → Trazer do Trello**: JSON por quadro, prévia, confirmação transacional,
+  token por conta, prevenção de duplicados e original preservado para download do dono. Importa
+  listas/cartões/descrições/etiquetas/prazos/checklists/comentários/atividades/arquivados e registra
+  membros/campos personalizados. **Anexos ficam como links HTTPS; binários ainda não são copiados.**
+- **Migração dos dados reais pendente dos arquivos JSON do usuário**. API sem TRELLO_KEY/TOKEN
+  no ambiente local; não foram inventados dados nem criados acessos de equipe automaticamente.
+- Validação: **452 testes no SQLite**, **46 testes nas áreas alteradas em pg-mem**. PostgreSQL
+  real continua impedido pela autenticação local já registrada anteriormente.
+- `scripts/verificar-operacional.mjs`: QA visual reproduzível com banco temporário e Chrome
+  headless; 25 capturas (1680/1440/390/360/844, claro/escuro e celular na horizontal), busca, arraste real e recebimento por
+  SSE. Sem overflow horizontal de página e sem exceções JavaScript. Capturas ficam em `%TEMP%`.
+- Nenhuma alteração no banco de produção; a migração é aplicada pelo fluxo normal ao iniciar.
 
 ### Correções do chat (22/10/2026, Codex)
 

@@ -12,7 +12,7 @@
   Sem JavaScript, o cartão muda de lista pelo formulário de editar.
 #}
 {% for l in listas %}
-  <div class="col lista">
+  <div class="col lista cor-{{ l.cor }}">
     <header>
       <h3>{{ l.nome }}</h3>
       <span class="count">{{ l.cartoes | length }}</span>
@@ -20,6 +20,7 @@
         <details class="lista-menu">
           <summary aria-label="Opções da lista {{ l.nome }}" title="Opções da lista">⋯</summary>
           <div class="lista-menu-itens">
+            <form method="post" action="{{ url('arquivar_lista', l.id) }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="arquivada" value="{% if l.arquivada %}0{% else %}1{% endif %}"><button type="submit">{% if l.arquivada %}Restaurar lista{% else %}Arquivar lista{% endif %}</button></form>
             {{ acao("editar", "Renomear", url("editar_lista", l.id), { base: "", rotulo_aria: "Renomear a lista " ~ l.nome }) }}
             {% if not l.primeira %}
               <form method="post" action="{{ url('mover_lista', l.id) }}">
@@ -43,15 +44,19 @@
 
     <div class="stack" {% if pode_mexer %}data-soltar-em="{{ l.id }}"{% endif %}>
       {% for c in l.cartoes %}
-        <div class="card cartao-trello cartao-clicavel {% if c.demanda %}p-{{ c.prioridade }}{% if c.concluida %} concluida{% endif %}{% else %}cartao-anotacao cor-{{ c.cor }}{% endif %}"
+        <div class="card cartao-trello cartao-clicavel {% if c.tipo == 'separador' %}cartao-separador cor-{{ c.cor }}{% elif c.demanda %}p-{{ c.prioridade }}{% if c.concluida %} concluida{% endif %}{% else %}cartao-anotacao cor-{{ c.cor }}{% endif %}"
              data-cartao="{{ c.id }}"
              {% if pode_mexer %}data-arrastar data-mover="{{ url('mover_cartao', c.id) }}" data-de="{{ l.id }}"{% endif %}>
+          {% if c.tipo == "separador" %}
+            <a class="t abrir-cartao" href="{{ url('cartao_detalhe', c.id) }}">{{ c.titulo }}</a>
+          {% else %}
           {% if c.imagem %}
             <a class="card-capa" href="{{ url('cartao_detalhe', c.id) }}" tabindex="-1" aria-hidden="true">
               <img src="/media/{{ c.imagem }}" alt="" loading="lazy" decoding="async" draggable="false">
             </a>
           {% endif %}
 
+          {% if c.etiquetas_lista | length %}<div class="cartao-etiquetas">{% for e in c.etiquetas_lista %}<span class="etiqueta etiqueta-equipe cor-{{ e.cor }}">{{ e.nome }}</span>{% endfor %}</div>{% endif %}
           {% if c.demanda %}
             {% if c.prioridade == "alta" or c.concluida %}
               <div class="cartao-etiquetas">
@@ -72,12 +77,16 @@
               {% endif %}
               <a class="t abrir-cartao" href="{{ url('cartao_detalhe', c.id) }}">{{ c.titulo }}</a>
             </div>
+            {% if c.texto %}<p class="cartao-descricao-previa">{{ c.texto | truncate(180) }}</p>{% endif %}
           {% else %}
             <a class="t abrir-cartao" href="{{ url('cartao_detalhe', c.id) }}">{{ c.titulo }}</a>
             {% if c.texto %}<p class="anotacao-texto">{{ c.texto | truncate(240) }}</p>{% endif %}
           {% endif %}
 
           <div class="cartao-selos">
+            {% if c.arquivado %}<span class="selo">Arquivado</span>{% endif %}
+            {% if c.checklist_total %}<span class="selo {% if c.checklist_feitos == c.checklist_total %}checklist-completo{% endif %}" title="Checklist">☑ {{ c.checklist_feitos }}/{{ c.checklist_total }}</span>{% endif %}
+            {% if c.comentarios_total %}<span class="selo" title="Comentários"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 4h16v12H8l-4 4z"/></svg> {{ c.comentarios_total }}</span>{% endif %}
             {% if c.demanda and c.prazo %}
               <span class="selo-data {% if c.concluida %}feito{% elif c.atrasada %}atrasado{% endif %}"
                     title="Prazo: {{ c.prazo | data('d/m/Y') }}{% if c.atrasada %} (atrasada){% endif %}">
@@ -96,20 +105,23 @@
                 {{ c.anexos }}
               </span>
             {% endif %}
-            {% if c.criado_por_iniciais and pessoas | length > 1 %}
+            {% if c.responsavel_nome %}<span class="cartao-responsavel" title="Responsável: {{ c.responsavel_nome }}">{% if c.responsavel_foto %}<img class="avatar avatar-foto" src="/media/{{ c.responsavel_foto }}" alt="{{ c.responsavel_nome }}">{% else %}<span class="avatar">{{ c.responsavel_nome | truncate(2, true, '') | upper }}</span>{% endif %}</span>{% elif c.criado_por_iniciais and pessoas | length > 1 %}
               <span class="avatar" title="Criado por {{ c.criado_por_nome }}">{{ c.criado_por_iniciais }}</span>
             {% endif %}
           </div>
+          {% endif %}
         </div>
       {% else %}
         <div class="empty">vazia</div>
       {% endfor %}
     </div>
 
-    {% if pode_mexer %}
+    {% if pode_mexer and not l.arquivada %}
       <div class="lista-adicionar">
+        <details class="lista-criar"><summary>+ Adicionar cartão</summary><form method="post" action="{{ url('criar_cartao') }}?next={{ caminho_completo | urlencode }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="lista" value="{{ l.id }}"><input type="hidden" name="prioridade" value="media"><label><span class="sr-only">Título da demanda</span><textarea name="titulo" rows="2" maxlength="200" placeholder="O que precisa ser feito?" required></textarea></label><button class="btn tiny primary" type="submit">Adicionar</button></form></details>
         {{ acao("adicionar", "Demanda", url("criar_cartao") ~ "?lista=" ~ l.id ~ "&next=" ~ (caminho_completo | urlencode), { base: "add", dica: "Nova demanda em " ~ l.nome }) }}
         {{ acao("adicionar", "Anotação", url("criar_cartao") ~ "?lista=" ~ l.id ~ "&tipo=anotacao&next=" ~ (caminho_completo | urlencode), { base: "add", dica: "Nova anotação em " ~ l.nome }) }}
+        <a class="add" href="{{ url('criar_cartao') }}?lista={{ l.id }}&tipo=separador&next={{ caminho_completo | urlencode }}">+ Separador</a>
       </div>
     {% endif %}
   </div>

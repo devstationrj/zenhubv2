@@ -11,7 +11,7 @@ uma parte do painel:
 | Frente | Onde está |
 |---|---|
 | Demandas e anotações | quadros de cada conta (`quadro`, `lista`, `cartao`), em `backend/dominio/quadros.js` |
-| Trello | `backend/integracoes/trello.js` busca os cards; ainda não viram cartão |
+| Trello | importação de quadros por JSON em `dominio/importacao-trello.js`, com prévia e original preservado; a leitura por API continua em `integracoes/trello.js` |
 | mLabs (agendamento de posts) | catálogo em `backend/integracoes/registro.js`; ainda sem código |
 | RD Station CRM (funil de vendas) | Métricas > RD Station > Comercial (e o resumo na Visão geral), `backend/integracoes/rd_crm.js`; **só contagens**, nenhum dado de cliente |
 | RD Station Conversas (atendimento) | Métricas > RD Station > Conversas, `backend/integracoes/rd_conversas.js`; geral, por setor e por atendente, **só contagens e tempos** |
@@ -120,8 +120,9 @@ o histórico, a conversa e as imagens das demandas saíram do banco; os arquivos
 em `media/demandas/` e podem ser apagados à mão. Agora cada conta — **inclusive a Diretoria** —
 cria os próprios quadros (`core_quadro`), que nascem com as listas A fazer, Fazendo e Feito
 (`core_lista`, renomeia, cria, apaga e muda de lugar). O cartão (`core_cartao`) é de um de dois
-tipos: **demanda** (prazo, prioridade, "concluída" — o círculo antes do título) ou **anotação**
-(texto livre, cor de post-it). Não tem canal nem responsável: tem quem criou (`criado_por`).
+tipos: **demanda** (prazo, prioridade, "concluída" — o círculo antes do título), **anotação**
+(texto livre, cor de post-it) ou **separador** (um título colorido, como MAIO e JUNHO).
+Cada cartão mantém quem criou (`criado_por`) e pode ter um responsável com acesso à demanda.
 O dono **compartilha** escolhendo, para cada conta, "pode editar" ou "só vê"
 (`core_quadromembro`); só o dono renomeia, compartilha e apaga o quadro, e quem foi chamado
 pode sair. A regra mora em `papelNoQuadro` (`permissoes.js`) e **não é a do grupo**: por isso
@@ -132,6 +133,62 @@ ficam em `backend/dominio/quadros.js` (não passam por `servicos.criar`): o avis
 `quadro:<id>`, `cartao:<id>` e `meus-quadros:<conta>` de cada pessoa do quadro, e
 `visoes/eventos.js` só deixa acompanhar esses assuntos quem está no quadro (a frase do aviso
 leva o título do cartão). A Visão geral mostra só as demandas dos quadros de quem olha.
+
+**Demandas completas** (22/10/2026, migração `0018`). As referências são os prints do Trello
+fornecidos pelo usuário e o [Kan](https://github.com/kanbn/kan), estudado como referência de
+produto e interação; a implementação continua em Express/Nunjucks. O quadro tem descrição,
+cor e capa enviada pelo dono; a capa identifica o quadro na lista e vira o fundo do kanban.
+Os cartões mostram descrição, etiquetas, responsável, prazo e contadores de checklist e
+comentários. Separadores são cartões de verdade, ordenáveis, com tipo próprio: não contam como
+demandas. Busca, situação, etiqueta e responsável são filtros no servidor, preservados na URL e
+nas atualizações por SSE. O formulário curto em cada lista cria uma demanda pelo mesmo POST
+da página completa. Listas e cartões podem ser arquivados e restaurados; arquivados saem das
+contagens e aparecem pelo filtro próprio. Nenhuma informação anterior é apagada pela migração.
+
+**Colaboração no cartão** (`dominio/cartoes.js`, `visoes/cartoes.js`): checklists agrupados,
+comentários com autor/data e notificação, responsável limitado a contas que já acessam o cartão,
+histórico de criação, edição, movimentação e conclusão. Ler não autoriza gravar: todas as rotas
+conferem o cartão e a permissão; um item de checklist/comentário de outro cartão não é aceito.
+Excluir comentário exige ser o autor ou o dono do quadro. Contadores e pessoas do kanban são
+carregados em lote. As novas referências de conta também acompanham `transferir-conta`.
+
+**Compartilhamento pelo chat com permissão**: ao enviar uma demanda, pelo detalhe do cartão
+ou pelo seletor do chat individual, pode-se escolher leitura ou edição. Mensagens antigas
+continuam concedendo só leitura (`core_mensagem.ref_edicao = 0`). Só quem edita o cartão pode
+conceder edição; quem recebe edição pode alterar seus dados, checklist, comentários e imagens,
+sem ver os outros cartões ou listas do quadro. Não pode mover o cartão para outra lista,
+arquivar ou excluir globalmente. Um convite de edição do cartão vale mesmo se a pessoa lê
+o quadro. As permissões do quadro são preservadas. Apagar o último vínculo de compartilhamento
+retira o acesso concedido pelo chat; manter outra mensagem mantém a permissão que ela concede.
+
+**Meu perfil** (`/contas/perfil/`, `visoes/perfil.js`): cada conta, inclusive Diretoria, edita
+foto, nome, cargo/área, biografia de até 400 caracteres e e-mail de contato. Login e senha
+continuam nos formulários próprios com senha atual. O perfil usa a pessoa da equipe da conta,
+com foto também no menu e nos avatares; não cria uma segunda pessoa ao atualizar. Conta sem
+pessoa ganha uma no primeiro salvamento. Campos de permissão, liderança, ativação e conta
+vinculada não são aceitos pela edição de perfil. Foto usa a validação e o armazenamento
+existentes; substituir/remover apaga a anterior, e conflito de versão não deixa upload órfão.
+
+**Importação do Trello** (`/demandas/importar/trello/`): um JSON completo de quadro por vez,
+até 10 MB. Primeiro valida e mostra contagens; somente a confirmação cria o quadro, numa
+transação. O token da prévia é vinculado à conta, expira em 30 minutos e é protegido por CSRF.
+Listas, ordem, cartões, descrições, prazos, conclusão, etiquetas, checklists, comentários,
+atividades e arquivamento do arquivo entram na Central; nomes dos membros e campos
+personalizados ficam na ficha. Os acessos da Central são escolhidos depois, pelo dono.
+**Anexos são referências HTTPS à origem, não cópias dos arquivos binários.** Não há download
+automático de URLs do JSON. O arquivo original completo fica em `core_importacaotrello` e só
+o dono baixa, em `/demandas/<quadro>/trello-original/`; assim os dados que ainda não têm tela também
+ficam preservados. Reimportar o mesmo ID na mesma conta abre a cópia existente, sem sobrescrever
+trabalho nem duplicar cartões. A migração real ainda depende dos JSONs dos quadros do usuário;
+as credenciais da API do Trello não estavam configuradas nesta sessão.
+
+**Interface e celular**: `static/css/operacional.css` reúne os ajustes de Demandas e perfil,
+usando os tokens dos dois temas. Kanban ocupa a folha inteira, com rolagem horizontal do quadro
+e vertical de cada lista, inclusive durante o arraste. No celular as colunas têm encaixe lateral,
+os formulários ficam em uma coluna e o atalho de criar demanda no topo vira um botão compacto
+com nome acessível. `node scripts/verificar-operacional.mjs` sobe um banco temporário, gera
+capturas em Chrome headless e verifica overflow, arraste e recebimento por SSE. Não usa o banco
+local nem altera contas reais. `CHROME_BIN` permite indicar outro executável de Chrome.
 
 **O cadastro do dia a dia acontece no próprio painel.** Formulário em página própria,
 não em modal, e cada um aceita `?next=` e volta para a tela de origem depois de salvar
@@ -304,7 +361,7 @@ arquivos no formulário, ou o cabeçalho). Cada anexo vira uma mensagem; a legen
 primeiro. **Compartilhar**: o seletor (`/chat/compartilhaveis/`, JSON) lista as demandas abertas
 dos quadros da conta e os trabalhos abertos; a rota confere que o cartão é de um quadro da conta.
 Nas conversas **individuais**, a mensagem também concede ao destinatário **leitura apenas do
-cartão enviado**, que aparece automaticamente em Demandas → **Recebidas pelo chat** e nos
+cartão enviado** (ou edição, se escolhida por quem já pode editar), que aparece automaticamente em Demandas → **Recebidas pelo chat** e nos
 números da Visão geral. O quadro e os outros cartões continuam privados. Quem já edita o quadro
 mantém esse acesso. O vínculo é a própria mensagem (`dominio/demandas-chat.js`), sem cópias do
 cartão nem migração: envios antigos também passam a funcionar e reenvios não duplicam a demanda.
@@ -559,8 +616,10 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   visual do resto. Fonte em `frontend/tailwind/visao.css`: sem o reset (preflight), com prefixo
   `tw:` em toda classe e lendo só `_visao.html` e `visao_geral.html` — classe `tw:` em outro
   template não sai no CSS. As cores apontam para as variáveis do `painel.css` (`tw:text-estrela`,
-  `tw:text-apagado`). O arranjo (grades, linhas, espaços) e o que só existe ali são `tw:`; as peças
-  compartilhadas (panel, kpi, pill, metricas-numero, montanha) continuam com as classes do painel.
+  `tw:text-apagado`). As grades e linhas usam `tw:`; as peças compartilhadas (panel, kpi, pill,
+  metricas-numero, montanha) continuam com as classes do painel. `static/css/visao.css`, carregado
+  depois do Tailwind, compõe a inicial pessoal; `static/css/identidade.css` dá cores por área,
+  hierarquia, bordas e estados aos cartões de todo o sistema, nos temas Dia e Noite.
   `npm run build` gera `static/css/visao-tailwind.css`, que **vai para o git** (Tailwind é
   `devDependency`), e `test/tailwind.test.js` acusa arquivo velho. Só a Visão geral o carrega
   (`{% block estilos %}` do `base.html`). Levar a outra tela = acrescentar o `@source` dela.
@@ -612,12 +671,19 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
 - **Quem aparece na tabela de atendentes do CRM** sai de duas listas opcionais no `.env`
   (`RD_CRM_ATENDENTES_FORA` e `RD_CRM_ATENDENTES_SEMPRE`, nomes como estão no CRM). Quem
   fica de fora some só da tabela e do "quem mais vendeu": os totais do funil não mudam.
-- **A Visão geral é por perfil** (22/10/2026): as seções são as mesmas (Esteira, Demandas, Vendas,
-  Anúncios, Agenda e projetos, Mural), mas a **ordem** vem do perfil (`ORDEM` em `visoes/inicio.js`:
-  quem edita e quem administra veem a esteira primeiro; a Diretoria vê vendas e anúncios primeiro) por
-  `data-ordem` em cada seção (CSS `order`, nunca `style=` à mão); e cada bloco mostra só o que a conta
-  vê: sua agenda, seus quadros, seus trabalhos e os das suas equipes, os avisos do seu mural. Esteira
-  e Mural só entram para quem vê essas abas.
+- **A Visão geral acompanha o uso de cada conta** (22/10/2026, migração `0019_visao_pessoal`).
+  `dominio/visao-pessoal.js` ordena as áreas por preferência explícita, urgência, trabalho existente
+  e frequência recente; o perfil desempata. A preferência fica em `core_preferenciavisao` e pode
+  ser alterada em **Personalizar → O que vem primeiro?**, com POST, login e CSRF. No automático,
+  um prazo vencido pesa mais que a frequência; acessos de mais de 30 dias deixam de pesar.
+  `core_usosecao` guarda só conta, área, contador (até 100) e último acesso: um incremento a cada
+  meia hora por área; sem histórico de URLs ou títulos. `paginaOuBloco` só registra páginas GET
+  bem-sucedidas, nunca blocos SSE, erros, anônimos ou a própria inicial. Áreas vazias ficam fora
+  de **Seu dia**, disponíveis no seletor; uma conta nova vê um convite para criar seu quadro.
+  A página mostra saudação, agenda e atalhos relevantes, com `data-ordem` (sem estilos inline).
+  Os alcances continuam sendo os de cada área: agenda da conta, quadros próprios/compartilhados,
+  cartões recebidos no chat, trabalhos visíveis, mural da conta e projetos públicos da Central.
+  Esteira e Mural só entram para quem vê essas abas. Escolher uma prioridade não libera abas.
 - **A Visão geral junta tudo** (as demandas dos quadros de quem olha, vendas do CRM, anúncios, agenda e projetos) com
   o mesmo seletor (`?ver=`) e as mesmas peças das Métricas; os números integrados das duas
   telas saem de `backend/web/visoes/numeros.js`. Abri-la pede o funil do CRM (só contagens),

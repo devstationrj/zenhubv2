@@ -45,10 +45,10 @@ export async function carregarUsuario(banco, id) {
     )
   ).map((g) => g.name);
   const responsavel = await banco.um(
-    "SELECT id, nome, ativo FROM core_responsavel WHERE usuario_id = ?",
+    "SELECT id, nome, ativo, foto, bio, area FROM core_responsavel WHERE usuario_id = ?",
     [id],
   );
-  return montarUsuario(linha, grupos, responsavel && { id: responsavel.id, nome: responsavel.nome });
+  return montarUsuario(linha, grupos, responsavel && { id: responsavel.id, nome: responsavel.nome, foto: responsavel.foto, bio: responsavel.bio, area: responsavel.area });
 }
 
 /**

@@ -7,6 +7,7 @@
 
 export const ROTAS = {
   visao_geral: "/",
+  preferencia_visao: "/visao/preferencia/",
 
   agenda: "/agenda/",
   criar_item_agenda: "/agenda/nova/",
@@ -22,6 +23,8 @@ export const ROTAS = {
   // ("novo", "listas", "cartoes") vem antes de "/demandas/:pk/" no app — senao
   // "novo" seria lido como o numero de um quadro.
   demandas: "/demandas/",
+  importar_trello: "/demandas/importar/trello/",
+  exportar_trello_original: "/demandas/:pk/trello-original/",
   criar_quadro: "/demandas/novo/",
   quadro: "/demandas/:pk/",
   editar_quadro: "/demandas/:pk/editar/",
@@ -33,12 +36,21 @@ export const ROTAS = {
   editar_lista: "/demandas/listas/:pk/editar/",
   excluir_lista: "/demandas/listas/:pk/excluir/",
   mover_lista: "/demandas/listas/:pk/mover/",
+  arquivar_lista: "/demandas/listas/:pk/arquivar/",
   criar_cartao: "/demandas/cartoes/novo/",
   cartao_detalhe: "/demandas/cartoes/:pk/",
   editar_cartao: "/demandas/cartoes/:pk/editar/",
   excluir_cartao: "/demandas/cartoes/:pk/excluir/",
   mover_cartao: "/demandas/cartoes/:pk/mover/",
   concluir_cartao: "/demandas/cartoes/:pk/concluir/",
+  comentar_cartao: "/demandas/cartoes/:pk/comentarios/",
+  excluir_comentario_cartao: "/demandas/cartoes/:pk/comentarios/:item/excluir/",
+  checklist_cartao: "/demandas/cartoes/:pk/checklist/",
+  item_checklist_cartao: "/demandas/cartoes/:pk/checklist/:item/",
+  excluir_item_cartao: "/demandas/cartoes/:pk/checklist/:item/excluir/",
+  arquivar_cartao: "/demandas/cartoes/:pk/arquivar/",
+  enviar_cartao_chat: "/demandas/cartoes/:pk/enviar-chat/",
+  atribuir_cartao: "/demandas/cartoes/:pk/responsavel/",
   anexar_imagens_cartao: "/demandas/cartoes/:pk/imagens/",
   capa_imagem_cartao: "/demandas/cartoes/:pk/imagens/:anexo/capa/",
   excluir_imagem_cartao: "/demandas/cartoes/:pk/imagens/:anexo/excluir/",
@@ -126,6 +138,7 @@ export const ROTAS = {
   sair: "/contas/sair/",
   senha_propria: "/contas/senha/",
   usuario_proprio: "/contas/usuario/",
+  perfil_proprio: "/contas/perfil/",
 
   // Tempo real. O canal de eventos avisa que algo mudou; a tela entao pede de
   // novo a propria pagina com ?parcial=<bloco> e troca so aquele pedaco. Nao ha

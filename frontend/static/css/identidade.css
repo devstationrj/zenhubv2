@@ -1,0 +1,51 @@
+/* Identidade comum dos cartoes. A cor identifica a area; o estado continua
+   escrito e usa os tokens de alerta, sem depender apenas de cor. */
+.area-trabalho{--area:var(--eq-azul);--area-soft:var(--eq-azul-soft);--cartao-raio:12px}
+[data-area="demandas"],.area-demandas{--area:var(--eq-azul);--area-soft:var(--eq-azul-soft)}
+[data-area="agenda"],.area-agenda{--area:var(--eq-roxo);--area-soft:var(--eq-roxo-soft)}
+[data-area="esteira"],[data-area="pauta"],[data-area="fluxo"],.area-esteira{--area:var(--eq-ciano);--area-soft:var(--eq-ciano-soft)}
+[data-area="vendas"],.area-vendas{--area:var(--eq-verde);--area-soft:var(--eq-verde-soft)}
+[data-area="metricas"],[data-area="anuncios"],.area-anuncios{--area:var(--eq-laranja);--area-soft:var(--eq-laranja-soft)}
+[data-area="mural"],.area-mural{--area:var(--eq-rosa);--area-soft:var(--eq-rosa-soft)}
+[data-area="projetos"],[data-area="arquivos"]{--area:var(--eq-ciano);--area-soft:var(--eq-ciano-soft)}
+[data-area="equipe"],[data-area="influenciadores"],[data-area="perfis"]{--area:var(--eq-roxo);--area-soft:var(--eq-roxo-soft)}
+.icone-area{width:20px;height:20px;flex:none;vertical-align:middle}
+.area-trabalho :is(.panel,.registro-card,.proj,.chcard,.arquivo-card,.metricas-cartao,.metricas-numero,.aviso,.msg-cartao){border-radius:var(--cartao-raio)}
+.area-trabalho .aviso{border-left-color:var(--eq,var(--area))}
+.area-trabalho .panel>header{align-items:center;padding-top:18px;padding-bottom:10px;border-bottom:1px solid var(--line-soft);margin-bottom:6px}
+.area-trabalho .panel>header::before{content:"";width:4px;height:18px;background:var(--area);border-radius:3px;flex:none}
+.area-trabalho :is(.registro-card,.arquivo-card,.chcard){border-top:3px solid var(--eq,var(--area))}
+.area-trabalho :is(.registro-cabecalho,.chcard .top) h3{font-weight:600;line-height:1.45}
+.area-trabalho .cartao-ficha{padding:12px;border-radius:8px;background:var(--surface-2)}
+.area-trabalho .cartao-rodape{padding-top:12px;border-top:1px solid var(--line-soft)}
+.area-trabalho :is(.registro-card,.proj,.arquivo-card,.chcard,.cartao-trello,.cartao-trabalho){transition:border-color .15s ease,box-shadow .15s ease}
+.area-trabalho :is(.registro-card,.proj,.arquivo-card,.chcard,.cartao-trello,.cartao-trabalho).cartao-clicavel:hover{border-color:var(--eq,var(--area));box-shadow:0 3px 12px color-mix(in srgb,var(--area) 9%,transparent)}
+.area-trabalho :is(.registro-card,.proj,.arquivo-card,.cartao-trello,.cartao-trabalho):focus-within{outline:2px solid var(--area);outline-offset:2px}
+.area-trabalho .kpis{background:none;color:var(--ink);gap:12px;padding:0;overflow:visible;border-radius:0}
+.area-trabalho .kpi{position:relative;isolation:isolate;background:var(--card);border:1px solid var(--line);border-top:3px solid var(--area);border-radius:var(--cartao-raio);padding:18px 20px;gap:8px}
+.area-trabalho .kpi .k,.area-trabalho .kpi .n{color:var(--muted)}
+.area-trabalho .kpi .v{color:var(--ink);font-weight:600;font-size:32px;letter-spacing:-.04em}
+.area-trabalho .kpi.alert{border-top-color:var(--crit)}
+.area-trabalho .kpi.alert .v{color:var(--crit)}
+.area-trabalho .kpi.atencao{border-top-color:var(--warn)}
+.area-trabalho .kpi.em-dia{border-top-color:var(--ok)}
+.area-trabalho .kpi-icone{position:absolute;right:16px;top:14px;display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--area-soft);color:var(--area)}
+.area-trabalho .kpi:has(.kpi-icone) .k{padding-right:34px;min-height:23px}
+.area-trabalho .kpi.alert .kpi-icone{background:var(--crit-soft);color:var(--crit)}
+.area-trabalho .kpi.em-dia .kpi-icone{background:var(--ok-soft);color:var(--ok)}
+.area-trabalho .kpi.atencao .kpi-icone{background:var(--warn-soft);color:var(--warn)}
+.area-trabalho .metricas-numero{border-top:3px solid var(--area)}
+.area-trabalho .metricas-cartao.montanha{border-top:3px solid var(--area)}
+.area-trabalho .bar{height:6px;border-radius:8px;background:var(--surface-3);overflow:hidden}
+.area-trabalho .bar>i{background:var(--eq,var(--area));border-radius:8px}
+@media(max-width:600px){
+  .area-trabalho .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .area-trabalho .kpi{padding:14px;gap:6px}
+  .area-trabalho .kpi .k{font-size:12px;line-height:1.4}
+  .area-trabalho .kpi .v{font-size:28px}
+  .area-trabalho .kpi .n{font-size:11.5px}
+  .area-trabalho .kpi-icone{width:24px;height:24px;right:10px;top:11px}
+  .area-trabalho .kpi-icone .icone-area{width:16px;height:16px}
+  .area-trabalho .kpi:has(.kpi-icone) .k{padding-right:22px}
+}
+@media(prefers-reduced-motion:reduce){.area-trabalho :is(.registro-card,.proj,.arquivo-card,.chcard,.cartao-trello,.cartao-trabalho){transition:none}}

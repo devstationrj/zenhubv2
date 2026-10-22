@@ -1,0 +1,172 @@
+// QA visual reproduzivel, com dados ficticios e banco em memoria.
+// node scripts/verificar-operacional.mjs (CHROME_BIN pode indicar outro Chrome).
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { subir } from "../test/apoio-web.js";
+import { liberarAba } from "../backend/dominio/configuracao.js";
+import * as quadros from "../backend/dominio/quadros.js";
+import * as chat from "../backend/dominio/chat.js";
+import { hojeNoFuso, somarDias } from "../backend/dominio/tempo.js";
+import { inserir } from "../backend/dominio/repositorio.js";
+
+const pasta = await mkdtemp(path.join(os.tmpdir(), "central-operacional-visual-"));
+const imagens = path.join(pasta, "imagens");
+await mkdir(imagens);
+const app = await subir({ config: { pastaMidia: path.join(pasta, "media") } });
+let chrome, ws;
+try {
+  await liberarAba(app.banco, "chat", true);
+  await liberarAba(app.banco, "esteira", true);
+  await liberarAba(app.banco, "mural", true);
+  const ana = await app.criarConta("ana", "Marketing", { pessoa: "Ana Lima" });
+  const matsui = await app.criarConta("matsui", "Marketing", { pessoa: "Matsui" });
+  await app.banco.executar("UPDATE core_responsavel SET area = ?, bio = ? WHERE usuario_id = ?", ["Marketing · Conteúdo", "Roteiros, campanhas e ideias que viram projetos.\nVamos criar juntos.", ana]);
+  const g = quadros.criarGravacoesDosQuadros({ banco: app.banco, hub: app.hub });
+  const quadro = await g.criarQuadro({ id: ana }, "Influenciadores", { cor: "ciano", descricao: "Calendário de entregas, roteiros e publicações dos nossos parceiros." });
+  await g.definirMembro(quadro, matsui, true);
+  const antigas = await app.banco.consultar("SELECT id FROM core_lista WHERE quadro_id = ? ORDER BY posicao", [quadro]);
+  const nomes = ["IGOR DI MENOR", "TROPEÃO", "CESINHA DO XICRETE"];
+  for (const [i, l] of antigas.entries()) await g.renomearLista(l.id, nomes[i], null, ["azul", "roxo", "ciano"][i]);
+  const lista4 = await g.criarLista(quadro, "BERNARD MID", "verde");
+  const listas = [...antigas.map((l) => l.id), lista4];
+  let destaque;
+  for (const [i, lista] of listas.entries()) {
+    await g.criarCartao({ titulo: "MAIO", tipo: "separador", cor: "azul", lista }, { id: ana });
+    for (let j = 0; j < 5; j++) {
+      const id = await g.criarCartao({ titulo: ["13.05 · Vídeo para o Instagram", "Story · Bastidores da campanha", "Revisão do roteiro", "Reels · Seguro sem complicar", "Alinhar próxima entrega"][j], tipo: "demanda", texto: j % 2 ? "" : "Apresentar os benefícios de forma simples, com exemplos da rotina.\nRevisar com o time antes da publicação.", lista, prioridade: j === 2 ? "alta" : "media", prazo: "2026-11-05", etiquetas: JSON.stringify([{ nome: ["Vídeo", "Story", "Roteiro", "Reels", "Planejamento"][j], cor: ["ciano", "rosa", "roxo", "verde", "azul"][j] }]), responsavel: j % 2 ? matsui : ana }, { id: ana });
+      if (i === 0 && j === 0) destaque = id;
+      if (j === 0) {
+        await app.banco.inserir("core_cartaoitem", { cartao_id: id, grupo: "Produção", texto: "Revisar o roteiro", feito: 1, posicao: 0 });
+        await app.banco.inserir("core_cartaoitem", { cartao_id: id, grupo: "Produção", texto: "Aprovar a edição e publicar", feito: 0, posicao: 1 });
+      }
+    }
+    await g.criarCartao({ titulo: "JUNHO", tipo: "separador", cor: "verde", lista }, { id: ana });
+    await g.criarCartao({ titulo: "Ideias para o próximo mês", tipo: "anotacao", cor: "amarelo", texto: "Dúvidas frequentes, bastidores e histórias de clientes.", lista }, { id: ana });
+  }
+  for (const [nome, cor] of [["Calendário editorial", "roxo"], ["Demandas pessoais", "verde"], ["Operação Marketing", "laranja"]]) await g.criarQuadro({ id: ana }, nome, { cor, descricao: "Ideias, prioridades e próximos passos da nossa rotina." });
+  await app.banco.inserir("core_cartaocomentario", { cartao_id: destaque, usuario_id: matsui, texto: "O roteiro está aprovado. Podemos seguir com a edição e conferir o corte final por aqui.", autor_externo: "", criado_em: "2026-10-22 12:00:00.000000" });
+  const gravarChat = chat.criarGravacoesDoChat({ banco: app.banco, hub: app.hub });
+  const conversa = await gravarChat.abrirDireta({ id: ana }, matsui);
+  await gravarChat.enviar({ id: ana, username: "Ana" }, { id: conversa, tipo: "direta" }, "Vamos revisar esta entrega juntos.", { tipo: "cartao", ref_id: destaque, ref_edicao: true });
+  const navegador = app.navegador();
+  await navegador.entrar("ana");
+  const hoje = hojeNoFuso(app.config.fuso);
+  const pessoaAna = (await app.banco.um("SELECT id FROM core_responsavel WHERE usuario_id = ?", [ana])).id;
+  const etapa = await inserir(app.banco, "etapa", { nome: "Em produção", cor: "ciano" });
+  await inserir(app.banco, "trabalho", { titulo: "Novo episódio do Zen Cast", tipo: "video", descricao: "Revisar a edição e preparar os cortes para as redes.", etapa, responsavel: pessoaAna, criado_por: ana, prazo: somarDias(hoje, 1) });
+  await inserir(app.banco, "aviso", { titulo: "Nossa próxima campanha", texto: "O briefing está pronto para revisão. Compartilhe suas ideias com a equipe pelo chat.", criado_por: ana, fixado: true });
+  await inserir(app.banco, "projeto", { nome: "Zen Cast", descricao: "Conversas que aproximam pessoas e transformam ideias em novos projetos.", status: "andamento", cor: "ciano", progresso: 35, responsavel: pessoaAna, prazo: somarDias(hoje, 15) });
+  await inserir(app.banco, "influenciador", { nome: "Igor", handle: "@igor", status: "ativo", rede: "instagram", entregas_mes: 4, seguidores: 18500 });
+  for (const [titulo, data, hora, tipo] of [["Gravação com Wellerson", hoje, "12:00", "gravacao"], ["Alinhamento da campanha", hoje, "14:00", "reuniao"], ["Vídeo tutorial · Tag", somarDias(hoje, 1), "09:00", "gravacao"]]) {
+    await navegador.get("/agenda/nova/");
+    assert.equal((await navegador.post("/agenda/nova/", { titulo, data, hora, tipo, canal: "", visibilidade: "todos", observacoes: "" })).status, 302);
+  }
+  await app.banco.executar("UPDATE core_cartao SET prazo = ? WHERE id = ?", [somarDias(hoje, -1), destaque]);
+  const bin = process.env.CHROME_BIN || (process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "google-chrome");
+  chrome = spawn(bin, ["--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--remote-debugging-port=0", `--user-data-dir=${path.join(pasta, "chrome")}`, "about:blank"], { windowsHide: true, stdio: ["ignore", "ignore", "pipe"] });
+  const endereco = await new Promise((resolve, reject) => {
+    let buf = "";
+    chrome.stderr.on("data", (d) => { buf += d; const m = /DevTools listening on (ws:\/\/\S+)/.exec(buf); if (m) resolve(m[1]); });
+    chrome.once("error", reject);
+    setTimeout(() => reject(new Error("Chrome nao iniciou em 15 segundos")), 15000).unref();
+  });
+  ws = new WebSocket(endereco);
+  await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
+  let numero = 0;
+  const pedidos = new Map(), erros = [];
+  ws.onmessage = ({ data }) => {
+    const r = JSON.parse(data);
+    if (r.method === "Runtime.exceptionThrown") erros.push(r.params.exceptionDetails.text);
+    if (r.id) { const p = pedidos.get(r.id); pedidos.delete(r.id); r.error ? p.reject(r.error) : p.resolve(r.result); }
+  };
+  const cdp = (method, params = {}, sessionId) => new Promise((resolve, reject) => { const id = ++numero; pedidos.set(id, { resolve, reject }); ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) })); });
+  const { targetId } = await cdp("Target.createTarget", { url: "about:blank" });
+  const { sessionId } = await cdp("Target.attachToTarget", { targetId, flatten: true });
+  const call = (method, params) => cdp(method, params, sessionId);
+  await call("Page.enable"); await call("Runtime.enable");
+  for (const [name, value] of navegador.cookies) await call("Network.setCookie", { name, value, url: app.base, httpOnly: true });
+  const evaluate = async (expression) => {
+    const r = await call("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+    return r.result.value;
+  };
+  async function esperar(fn, mensagem) {
+    for (let i = 0; i < 60; i++) { if (await fn()) return; await new Promise((r) => setTimeout(r, 100)); }
+    throw new Error(mensagem);
+  }
+  async function navegar(caminho) {
+    await call("Page.navigate", { url: app.base + caminho });
+    await esperar(() => evaluate(`location.pathname === ${JSON.stringify(caminho.split("?")[0])} && document.readyState === "complete"`), `Pagina nao carregou: ${caminho}`);
+    assert.ok(await evaluate("!document.title.includes('Erro') && !document.title.includes('Não encontrado')"), caminho);
+    await evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))");
+  }
+  const resultados = [];
+  for (const [width, height, tema] of [[1680,1000,"noite"], [1440,900,"dia"], [390,844,"noite"], [360,740,"dia"], [844,390,"noite"]]) {
+    await call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 900 });
+    for (const [nome, rota] of [["visao", "/"], ["agenda", "/agenda/?ver=semana"], ["esteira", "/esteira/"], ["mural", "/mural/"], ["projetos", "/projetos/"], ["equipe", "/equipe/"], ["influenciadores", "/influenciadores/"], ["metricas", "/metricas/"], ["quadros", "/demandas/"], ["kanban", `/demandas/${quadro}/`], ["cartao", `/demandas/cartoes/${destaque}/`], ["perfil", "/contas/perfil/"], ["trello", "/demandas/importar/trello/"]]) {
+      await navegar(rota);
+      await evaluate(`document.querySelector('[data-tema-botao="${tema}"]').click()`);
+      await evaluate("new Promise(r => setTimeout(r, 350))");
+      const medidas = await evaluate(`({largura:innerWidth,documento:document.documentElement.scrollWidth,altura:innerHeight,alturaDocumento:document.documentElement.scrollHeight,quadro:document.querySelector('.board')?.getBoundingClientRect().toJSON()})`);
+      if (medidas.documento > width + 1) {
+        const img = await call("Page.captureScreenshot", { format: "png" });
+        await writeFile(path.join(imagens, `erro-${nome}-${width}.png`), Buffer.from(img.data, "base64"));
+        console.log(JSON.stringify({ imagens, elementos: await evaluate(`Array.from(document.querySelectorAll('body *')).map(e=>({e,c:e.getBoundingClientRect()})).filter(o=>o.c.right>${width}+1&&o.c.width>0).slice(-25).map(o=>({tag:o.e.tagName,classe:o.e.className,largura:o.c.width,direita:o.c.right,min:getComputedStyle(o.e).minWidth}))`) }, null, 2));
+      }
+      assert.ok(medidas.documento <= width + 1, `${nome} ${width}: ${JSON.stringify(medidas)}`);
+      if (nome === "kanban") {
+        assert.ok(medidas.quadro.height > 100, JSON.stringify(medidas));
+        assert.ok(medidas.alturaDocumento <= height + 1, JSON.stringify(medidas));
+      }
+      const img = await call("Page.captureScreenshot", { format: "png" });
+      await writeFile(path.join(imagens, `${nome}-${width}-${tema}.png`), Buffer.from(img.data, "base64"));
+      resultados.push({ tela: nome, width, height, tema, ...medidas });
+      if (nome === "visao") {
+        await evaluate("document.querySelector('.seletor-fonte[data-fonte=agenda]').click()");
+        assert.equal(await evaluate("document.querySelector('[data-metricas-palco]').dataset.fonteAtiva"), "agenda");
+        assert.equal(await evaluate("getComputedStyle(document.querySelector('.metricas-secao[data-area=demandas]')).display"), "none");
+        await evaluate("document.querySelector('.seletor-fonte[data-fonte=tudo]').click()");
+        if (width === 390) {
+          await evaluate("document.querySelector('.visao-preferencia').open=true");
+          assert.ok(await evaluate("document.querySelector('.visao-preferencia form').getBoundingClientRect().left>=0"));
+          const img = await call("Page.captureScreenshot", { format: "png" });
+          await writeFile(path.join(imagens, "visao-personalizar-mobile.png"), Buffer.from(img.data, "base64"));
+        }
+      }
+    }
+  }
+  await call("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await navegar("/");
+  await evaluate("document.querySelector('.visao-preferencia').open=true;document.querySelector('#visao-prioridade').value='agenda';document.querySelector('.visao-preferencia form').requestSubmit()");
+  await esperar(() => evaluate("document.readyState==='complete' && document.querySelector('#visao-prioridade')?.value==='agenda' && document.querySelector('.metricas-secao[data-area=agenda]')?.dataset.ordem==='0'"), "Preferencia da Visao geral nao persistiu");
+  await navegar("/demandas/");
+  assert.equal(await evaluate(`(() => { const i=document.querySelector('[data-busca-quadros]');i.value='influenciadores';i.dispatchEvent(new Event('input',{bubbles:true}));return document.querySelectorAll('[data-quadro-nome]:not([hidden])').length })()`), 1);
+  await navegar(`/demandas/${quadro}/`);
+  const pontos = await evaluate(`(() => { const a=document.querySelector('[data-cartao="${destaque}"]').getBoundingClientRect(); const b=document.querySelector('[data-soltar-em="${listas[1]}"]').getBoundingClientRect();return {a:{x:a.x+80,y:a.y+a.height/2},b:{x:b.x+100,y:b.y+70}} })()`);
+  await call("Input.dispatchMouseEvent", { type: "mouseMoved", ...pontos.a });
+  await call("Input.dispatchMouseEvent", { type: "mousePressed", button: "left", clickCount: 1, ...pontos.a });
+  for (let i = 1; i <= 12; i++) await call("Input.dispatchMouseEvent", { type: "mouseMoved", button: "left", buttons: 1, x: pontos.a.x+(pontos.b.x-pontos.a.x)*i/12, y: pontos.a.y+(pontos.b.y-pontos.a.y)*i/12 });
+  await call("Input.dispatchMouseEvent", { type: "mouseReleased", button: "left", clickCount: 1, ...pontos.b });
+  await esperar(async () => (await app.banco.um("SELECT lista_id FROM core_cartao WHERE id = ?", [destaque])).lista_id === listas[1], "Arrastar nao gravou a nova lista");
+  // Uma demanda chega enquanto a pagina do destinatario ja esta aberta.
+  const nMatsui = app.navegador(); await nMatsui.entrar("matsui");
+  for (const [name, value] of nMatsui.cookies) await call("Network.setCookie", { name, value, url: app.base, httpOnly: true });
+  await navegar("/demandas/");
+  const novo = await g.criarCartao({ titulo: "Chegou com a tela aberta", tipo: "demanda", lista: listas[0] }, { id: ana });
+  await gravarChat.enviar({ id: ana, username: "Ana" }, { id: conversa, tipo: "direta" }, "Mais uma entrega", { tipo: "cartao", ref_id: novo, ref_edicao: true });
+  await esperar(() => evaluate("document.body.textContent.includes('Chegou com a tela aberta')"), "Recebimento por SSE nao atualizou a tela");
+  await navegar("/");
+  const maisUm = await g.criarCartao({ titulo: "Entrega recebida no seu resumo", tipo: "demanda", lista: listas[0] }, { id: ana });
+  await gravarChat.enviar({ id: ana, username: "Ana" }, { id: conversa, tipo: "direta" }, "Veja tambem no seu resumo", { tipo: "cartao", ref_id: maisUm });
+  await esperar(() => evaluate("document.querySelector('.metricas-secao[data-area=demandas]').textContent.includes('Entrega recebida no seu resumo')"), "Visao geral nao recebeu a demanda por SSE");
+  assert.deepEqual(erros, []);
+  console.log(JSON.stringify({ imagens, resultados, verificacoes: ["Seletor da Visao geral", "Preferencia pessoal persistida", "Visao geral e demandas atualizadas por SSE", "Busca de quadros", "Arrastar entre listas", "Cinco combinacoes de tela e tema, incluindo celular na horizontal", "Sem erros de JavaScript"] }, null, 2));
+  await cdp("Browser.close");
+} finally {
+  if (ws?.readyState === 1) ws.close();
+  chrome?.kill();
+  await app.encerrar();
+}

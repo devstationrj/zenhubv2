@@ -11,6 +11,11 @@
 // autorizar o acesso ao restante do quadro (dominio/demandas-chat.js).
 
 import { CORES_ANOTACAO } from "../../dominio/modelos.js";
+import { agoraParaBanco } from "../../dominio/tempo.js";
+import { colaboracaoDoCartao, contasDoCartao, etiquetasDoCartao, etiquetasParaBanco } from "../../dominio/cartoes.js";
+import { contasParaConversar } from "../../dominio/chat.js";
+import { registrarColaboracao } from "./cartoes.js";
+import { registrarImportacaoTrello } from "./importacao-trello.js";
 import * as quadros from "../../dominio/quadros.js";
 import * as repositorio from "../../dominio/repositorio.js";
 import { caminhoSeguro, ROTAS, url } from "../rotas.js";
@@ -31,6 +36,14 @@ export function registrarDemandas(app, ctx) {
   const { banco, config, servicos } = ctx;
   const gravar = quadros.criarGravacoesDosQuadros({ banco, hub: ctx.hub });
   const hoje = () => hojeDaEmpresa(config);
+
+  async function capaDoQuadro(req, form, atual = "") {
+    if (req.arquivoRecusado) { form.erros.capa = [req.arquivoRecusado]; return null; }
+    if (!req.arquivo) return { capa: req.body["capa-limpar"] ? "" : atual, nova: false };
+    const plano = conferirImagem(req.arquivo.buffer);
+    if (plano.erro) { form.erros.capa = [plano.erro]; return null; }
+    return { capa: await guardarImagem(config.pastaMidia, req.arquivo.buffer, plano.ext, new Date(), "fundos"), nova: true };
+  }
 
   /**
    * Confere o acesso. `nivel`: "ver" | "editar" | "gerir". Devolve true se pode;
@@ -76,6 +89,9 @@ export function registrarDemandas(app, ctx) {
 
   // ----------------------------------------------------------- os quadros
 
+  registrarImportacaoTrello(app, ctx);
+  registrarColaboracao(app, ctx, { gravar, confere });
+
   app.get(ROTAS.demandas, exigirLogin, async (req, res) =>
     paginaOuBloco(req, res, {
       pagina: "paginas/quadros.html",
@@ -92,10 +108,15 @@ export function registrarDemandas(app, ctx) {
   // "novo" antes de "/demandas/:pk/": senao seria lido como o numero de um quadro.
   formEmPagina(ROTAS.criar_quadro, async (req, res) => {
     const enviado = req.method === "POST";
-    const form = new Formulario(banco, DEFINICOES.quadro, { dados: enviado ? req.body : null, usuario: req.usuario });
+    const form = new Formulario(banco, DEFINICOES.quadro, { dados: enviado ? { ...req.body, cor: req.body.cor || "azul" } : null, usuario: req.usuario });
     if (enviado && (await form.validar())) {
-      const id = await gravar.criarQuadro(req.usuario, form.valores.nome);
-      return res.redirect(url("quadro", id));
+      const plano = await capaDoQuadro(req, form);
+      if (plano) {
+        try {
+          const id = await gravar.criarQuadro(req.usuario, form.valores.nome, { ...form.valores, capa: plano.capa });
+          return res.redirect(url("quadro", id));
+        } catch (erro) { if (plano.nova) await apagarImagem(config.pastaMidia, plano.capa); throw erro; }
+      }
     }
     return formulario(res, {
       titulo: "Novo quadro",
@@ -110,12 +131,12 @@ export function registrarDemandas(app, ctx) {
 
   /** O formulario do cartao do tipo certo, com as listas que a pessoa pode escolher. */
   function definicaoDoCartao(tipo, opcoes) {
-    const base = tipo === "anotacao" ? DEFINICOES.cartao_anotacao : DEFINICOES.cartao_demanda;
+    const base = tipo === "separador" ? DEFINICOES.cartao_separador : tipo === "anotacao" ? DEFINICOES.cartao_anotacao : DEFINICOES.cartao_demanda;
     return { ...base, campos: base.campos.map((c) => (c.nome === "lista" ? { ...c, opcoes } : c)) };
   }
 
   formEmPagina(ROTAS.criar_cartao, async (req, res) => {
-    const tipo = req.query.tipo === "anotacao" ? "anotacao" : "demanda";
+    const tipo = ["anotacao", "separador"].includes(req.query.tipo) ? req.query.tipo : "demanda";
     const opcoes = await quadros.listasOndeEscrever(banco, req.usuario);
     // Sem quadro nenhum ainda: o primeiro passo e criar um.
     if (!opcoes.length) return res.redirect(url("criar_quadro"));
@@ -145,7 +166,7 @@ export function registrarDemandas(app, ctx) {
       }
       const acesso = await quadros.acessoPelaLista(banco, req.usuario, Number(form.valores.lista));
       if (!form.temErros && acesso?.pode_editar) {
-        const id = await gravar.criarCartao({ ...form.valores, lista: acesso.lista.id, tipo }, req.usuario);
+        const id = await gravar.criarCartao({ ...form.valores, etiquetas: etiquetasParaBanco(form.valores.etiquetas), lista: acesso.lista.id, tipo }, req.usuario);
         if (plano) {
           const arquivo = await guardarImagem(config.pastaMidia, plano.buffer, plano.ext, new Date(), "quadros");
           await servicos.anexarImagens("cartao", id, req.usuario.id, [{ arquivo, nome: plano.nome }]);
@@ -156,7 +177,7 @@ export function registrarDemandas(app, ctx) {
     }
 
     return formulario(res, {
-      titulo: tipo === "anotacao" ? "Nova anotação" : "Nova demanda",
+      titulo: tipo === "separador" ? "Novo separador" : tipo === "anotacao" ? "Nova anotação" : "Nova demanda",
       subtitulo: tipo === "anotacao" ? "um post-it no quadro" : "um cartão novo no quadro",
       form, campos: form.campos(), voltar_para: destinoSeguro(req, url("demandas")),
     });
@@ -180,6 +201,12 @@ export function registrarDemandas(app, ctx) {
         recebido_no_chat: acesso.recebido_no_chat ?? false,
         quadro_compartilhado: Boolean(await banco.um("SELECT 1 AS sim FROM core_quadromembro WHERE quadro_id = ?", [acesso.quadro.id])),
         pode_mexer: acesso.pode_editar,
+        pode_excluir: acesso.pode_editar && !acesso.recebido_no_chat,
+        pode_gerir: acesso.pode_gerir,
+        ...(await colaboracaoDoCartao(banco, id)),
+        contatos_chat: req.veAba("chat") ? await contasParaConversar(banco, req.usuario) : [],
+        contas_cartao: await contasDoCartao(banco, id),
+        erro_cartao: req.query.erro ? String(req.query.erro).slice(0, 200) : "",
         anexos: await quadros.anexosDoCartao(banco, cartao),
         aviso_imagens: AVISOS_DE_IMAGEM[req.query.imagens] ?? null,
         imagens: { ...rotasDasImagens(IMAGENS_DO_CARTAO, id), pode_editar: acesso.pode_editar },
@@ -193,9 +220,11 @@ export function registrarDemandas(app, ctx) {
     if (!confere(req, res, acesso, "editar")) return;
 
     // Trocar de lista pelo formulario (o caminho de quem nao arrasta), so dentro do mesmo quadro.
-    const opcoes = (await banco.consultar("SELECT id, nome FROM core_lista WHERE quadro_id = ? ORDER BY posicao, id", [acesso.quadro.id]))
+    const opcoes = (await banco.consultar(acesso.recebido_no_chat ? "SELECT id, nome FROM core_lista WHERE id = ?" : "SELECT id, nome FROM core_lista WHERE quadro_id = ? ORDER BY posicao, id", [acesso.recebido_no_chat ? acesso.lista.id : acesso.quadro.id]))
       .map((l) => [String(l.id), l.nome]);
     let instancia = await repositorio.obter(banco, "cartao", id);
+    const etiquetasOriginais = instancia.etiquetas;
+    instancia = { ...instancia, etiquetas: etiquetasDoCartao(instancia.etiquetas).map((e) => e.nome).join(", ") };
     const enviado = req.method === "POST";
     const form = new Formulario(banco, definicaoDoCartao(instancia.tipo, opcoes), {
       dados: enviado ? req.body : null, instancia, usuario: req.usuario,
@@ -203,7 +232,8 @@ export function registrarDemandas(app, ctx) {
 
     let conflitou = false;
     if (enviado && (await form.validar())) {
-      const r = await gravar.atualizarCartao(id, { ...form.valores, lista: Number(form.valores.lista) }, req.body.versao || null);
+      const etiquetas = form.valores.etiquetas === instancia.etiquetas ? etiquetasOriginais : etiquetasParaBanco(form.valores.etiquetas);
+      const r = await gravar.atualizarCartao(id, { ...form.valores, etiquetas, lista: Number(form.valores.lista) }, req.body.versao || null);
       if (r.ok) return res.redirect(destinoSeguro(req, url("cartao_detalhe", id)));
       if (r.inexistente) return naoEncontrado(res, "Este cartão foi apagado enquanto você editava.");
       conflitou = true;
@@ -212,10 +242,10 @@ export function registrarDemandas(app, ctx) {
     }
 
     return formulario(res, {
-      titulo: instancia.tipo === "anotacao" ? "Editar anotação" : "Editar demanda",
+      titulo: instancia.tipo === "separador" ? "Editar separador" : instancia.tipo === "anotacao" ? "Editar anotação" : "Editar demanda",
       subtitulo: instancia.titulo,
       form, campos: form.campos(), objeto: instancia, versao: instancia.atualizado_em, conflitou,
-      url_excluir: url("excluir_cartao", id),
+      url_excluir: acesso.recebido_no_chat ? null : url("excluir_cartao", id),
       voltar_para: destinoSeguro(req, url("cartao_detalhe", id)),
     });
   });
@@ -224,6 +254,7 @@ export function registrarDemandas(app, ctx) {
     const id = idDe(req.params.pk);
     const acesso = id ? await quadros.acessoPeloCartao(banco, req.usuario, id) : null;
     if (!confere(req, res, acesso, "editar")) return;
+    if (acesso.recebido_no_chat) return res.status(403).type("text/plain").send("Só quem edita o quadro pode excluir este cartão.");
     if (req.method === "POST") {
       await apagarArquivos(await gravar.excluirCartao(id));
       return res.redirect(url("quadro", acesso.quadro.id));
@@ -256,7 +287,7 @@ export function registrarDemandas(app, ctx) {
     if (!confere(req, res, acesso, "editar")) return;
     const ok = await gravar.alternarConcluida(id);
     if (req.get("X-Requested-With") === "fetch") return res.status(ok ? 204 : 409).end();
-    return res.redirect(deOndeVeio(req, url("quadro", acesso.quadro.id)));
+    return res.redirect(deOndeVeio(req, url(acesso.recebido_no_chat ? "cartao_detalhe" : "quadro", acesso.recebido_no_chat ? id : acesso.quadro.id)));
   });
 
   // As imagens do cartao: as mesmas tres rotas da agenda (imagens.js), com a
@@ -290,10 +321,10 @@ export function registrarDemandas(app, ctx) {
 
     let instancia = acesso.lista;
     const enviado = req.method === "POST";
-    const form = new Formulario(banco, DEFINICOES.lista, { dados: enviado ? req.body : null, instancia, usuario: req.usuario });
+    const form = new Formulario(banco, DEFINICOES.lista, { dados: enviado ? { ...req.body, cor: req.body.cor || instancia.cor || "cinza" } : null, instancia, usuario: req.usuario });
     let conflitou = false;
     if (enviado && (await form.validar())) {
-      const r = await gravar.renomearLista(id, form.valores.nome, req.body.versao || null);
+      const r = await gravar.renomearLista(id, form.valores.nome, req.body.versao || null, form.valores.cor);
       if (r.ok) return res.redirect(url("quadro", acesso.quadro.id));
       if (r.inexistente) return naoEncontrado(res, "Esta lista foi apagada enquanto você editava.");
       conflitou = true;
@@ -338,6 +369,20 @@ export function registrarDemandas(app, ctx) {
     const id = idDe(req.params.pk);
     const acesso = id ? await quadros.acessoAoQuadro(banco, req.usuario, id) : null;
     if (!confere(req, res, acesso)) return;
+    const busca = String(req.query.q ?? "").trim().slice(0, 100);
+    const estado = ["abertas", "concluidas", "arquivados"].includes(req.query.estado) ? req.query.estado : "todos";
+    const etiqueta = String(req.query.etiqueta ?? "").slice(0, 40);
+    const pessoa = idDe(req.query.pessoa);
+    const todas = await quadros.listasDoQuadro(banco, id, hoje(), { incluirArquivadas: estado === "arquivados" });
+    const etiquetas = [...new Set(todas.flatMap((l) => l.cartoes.flatMap((c) => c.etiquetas_lista.map((e) => e.nome))))].sort();
+    const listas = todas.map((l) => ({ ...l, cartoes: l.cartoes.filter((c) => {
+      if (estado === "arquivados" ? !c.arquivado && !l.arquivada : c.arquivado) return false;
+      if (busca && !`${c.titulo} ${c.texto}`.toLocaleLowerCase("pt-BR").includes(busca.toLocaleLowerCase("pt-BR"))) return false;
+      if (estado === "abertas" && (c.concluida || !c.demanda)) return false;
+      if (estado === "concluidas" && !c.concluida) return false;
+      if (etiqueta && !c.etiquetas_lista.some((e) => e.nome === etiqueta)) return false;
+      return !pessoa || c.responsavel_id === pessoa;
+    }) }));
     return paginaOuBloco(req, res, {
       pagina: "paginas/quadro.html",
       blocos: { principal: "parciais/_quadro.html", pessoas: "parciais/_quadro_pessoas.html" },
@@ -349,7 +394,12 @@ export function registrarDemandas(app, ctx) {
         papel: acesso.papel,
         pode_mexer: acesso.pode_editar,
         pode_gerir: acesso.pode_gerir,
-        listas: await quadros.listasDoQuadro(banco, id, hoje()),
+        listas,
+        filtros: { busca, estado, etiqueta, pessoa },
+        etiquetas,
+        total_visiveis: listas.reduce((n, l) => n + l.cartoes.filter((c) => c.tipo !== "separador").length, 0),
+        importacao: await banco.um("SELECT id FROM core_importacaotrello WHERE quadro_id = ?", [id]),
+        importado: req.query.importado,
         pessoas: await quadros.pessoasDoQuadro(banco, acesso.quadro),
         cores: CORES_ANOTACAO,
       },
@@ -363,18 +413,27 @@ export function registrarDemandas(app, ctx) {
 
     let instancia = acesso.quadro;
     const enviado = req.method === "POST";
-    const form = new Formulario(banco, DEFINICOES.quadro, { dados: enviado ? req.body : null, instancia, usuario: req.usuario });
+    const form = new Formulario(banco, DEFINICOES.quadro, { dados: enviado ? { ...req.body, cor: req.body.cor || instancia.cor || "azul" } : null, instancia, usuario: req.usuario });
     let conflitou = false;
     if (enviado && (await form.validar())) {
-      const r = await gravar.renomearQuadro(id, form.valores.nome, req.body.versao || null);
-      if (r.ok) return res.redirect(url("quadro", id));
-      if (r.inexistente) return naoEncontrado(res, "Este quadro foi apagado enquanto você editava.");
-      conflitou = true;
-      instancia = (await repositorio.obter(banco, "quadro", id)) ?? instancia;
-      form.instancia = instancia;
+      const plano = await capaDoQuadro(req, form, instancia.capa);
+      if (plano) {
+        try {
+          const r = await gravar.renomearQuadro(id, form.valores.nome, req.body.versao || null, { descricao: form.valores.descricao, cor: form.valores.cor, capa: plano.capa });
+          if (r.ok) {
+            if (instancia.capa && instancia.capa !== plano.capa) await apagarImagem(config.pastaMidia, instancia.capa);
+            return res.redirect(url("quadro", id));
+          }
+          if (plano.nova) await apagarImagem(config.pastaMidia, plano.capa);
+          if (r.inexistente) return naoEncontrado(res, "Este quadro foi apagado enquanto você editava.");
+          conflitou = true;
+          instancia = (await repositorio.obter(banco, "quadro", id)) ?? instancia;
+          form.instancia = instancia;
+        } catch (erro) { if (plano.nova) await apagarImagem(config.pastaMidia, plano.capa); throw erro; }
+      }
     }
     return formulario(res, {
-      titulo: "Renomear quadro", subtitulo: instancia.nome,
+      titulo: "Personalizar quadro", subtitulo: instancia.nome,
       form, campos: form.campos(), objeto: instancia, versao: instancia.atualizado_em, conflitou,
       url_excluir: url("excluir_quadro", id), voltar_para: url("quadro", id),
     });
@@ -468,14 +527,22 @@ export function registrarDemandas(app, ctx) {
 
   // -------------------------------------------------------------- listas
 
+  app.post(ROTAS.arquivar_lista, exigirLogin, async (req, res) => {
+    const a = await quadros.acessoPelaLista(banco, req.usuario, idDe(req.params.pk));
+    if (!confere(req, res, a, "editar")) return;
+    await banco.executar("UPDATE core_lista SET arquivada = ?, atualizado_em = ? WHERE id = ?", [req.body.arquivada === "1" ? 1 : 0, agoraParaBanco(), a.lista.id]);
+    await gravar.avisar(a.quadro.id);
+    return res.redirect(url("quadro", a.quadro.id));
+  });
+
   formEmPagina(ROTAS.criar_lista, async (req, res) => {
     const id = idDe(req.params.pk);
     const acesso = id ? await quadros.acessoAoQuadro(banco, req.usuario, id) : null;
     if (!confere(req, res, acesso, "editar")) return;
     const enviado = req.method === "POST";
-    const form = new Formulario(banco, DEFINICOES.lista, { dados: enviado ? req.body : null, usuario: req.usuario });
+    const form = new Formulario(banco, DEFINICOES.lista, { dados: enviado ? { ...req.body, cor: req.body.cor || "cinza" } : null, usuario: req.usuario });
     if (enviado && (await form.validar())) {
-      await gravar.criarLista(id, form.valores.nome);
+      await gravar.criarLista(id, form.valores.nome, form.valores.cor);
       return res.redirect(url("quadro", id));
     }
     return formulario(res, {

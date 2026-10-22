@@ -18,6 +18,7 @@ import path from "node:path";
 
 import busboy from "busboy";
 import express from "express";
+import { LIMITE_JSON_TRELLO } from "../dominio/importacao-trello.js";
 
 export const TAMANHO_MAXIMO_DA_ARTE = 8 * 1024 * 1024;
 export const IMAGENS_POR_ENVIO = 10;
@@ -282,6 +283,29 @@ function lerMultipart(req, res, next) {
 }
 
 /** Middleware unico para POST: urlencoded ou multipart, sempre deixando req.body preenchido. */
+function lerImportacaoTrello(req, res, next) {
+  req.body = Object.create(null);
+  req.importacaoTrello = null;
+  req.erroImportacao = "";
+  let confirmado = Boolean(req.headers["x-csrf-token"] && req.headers["x-csrf-token"] === req.sessao?.csrf);
+  let leitor;
+  try { leitor = busboy({ headers: req.headers, limits: { fileSize: LIMITE_JSON_TRELLO, files: 1, fields: 5, fieldSize: 2000, parts: 7 } }); }
+  catch { return res.status(400).type("text/plain").send("Formulário ilegível."); }
+  leitor.on("field", (nome, valor) => { req.body[nome] = valor; if (nome === "_csrf" && valor === req.sessao?.csrf) confirmado = true; });
+  leitor.on("file", (campo, fluxo, info) => {
+    if (!confirmado || campo !== "trello") return fluxo.resume();
+    if (!/\.json$/i.test(info.filename)) { req.erroImportacao = "Selecione um arquivo .json exportado do Trello."; return fluxo.resume(); }
+    const partes = [];
+    fluxo.on("limit", () => { req.erroImportacao = "O JSON passa de 10 MB. Exporte um quadro por arquivo."; });
+    fluxo.on("data", (parte) => partes.push(parte));
+    fluxo.on("end", () => { if (!fluxo.truncated) req.importacaoTrello = Buffer.concat(partes).toString("utf8"); });
+  });
+  leitor.on("filesLimit", () => { req.erroImportacao = "Envie um JSON de quadro por vez."; });
+  leitor.on("error", () => res.status(400).type("text/plain").send("Arquivo ilegível."));
+  leitor.on("finish", () => { if (!res.headersSent) next(); });
+  req.pipe(leitor);
+}
+
 export function lerCorpo({ pastaMidia } = {}) {
   const anexosDoChat = pastaMidia ? lerAnexosParaODisco(pastaMidia) : null;
   const urlencoded = express.urlencoded({ extended: false, limit: "256kb", parameterLimit: 200 });
@@ -308,6 +332,7 @@ export function lerCorpo({ pastaMidia } = {}) {
       }
       // Os anexos do chat vao em fluxo para o disco (foto, video, arquivo), nao para a memoria.
       if (anexosDoChat && /^\/chat\/\d+\/anexar\/$/.test(req.path)) return anexosDoChat(req, res, next);
+      if (req.path === "/demandas/importar/trello/") return lerImportacaoTrello(req, res, next);
       return lerMultipart(req, res, next);
     }
     urlencoded(req, res, (erro) => {

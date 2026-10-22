@@ -44,12 +44,23 @@ export const DEFINICOES = {
       { nome: "lista", tipo: "escolha", opcoes: [], rotulo: "lista" },
       { nome: "prazo" },
       { nome: "prioridade" },
+      { nome: "etiquetas", tipo: "texto", max: 300, ajuda: "Separe por vírgulas. Ex.: Instagram, Campanha, Revisão." },
       { nome: "concluida", ajuda: "Marque quando estiver pronta. Dá para marcar direto no quadro também." },
       {
         nome: "imagem", rotulo: "imagem de capa", somenteNovo: true,
         ajuda: "Opcional. Outras imagens se anexam depois, no próprio cartão.",
       },
       { nome: "texto", linhas: 6, placeholder: "O que precisa sair, para quem, com que tom." },
+    ],
+    vazio: { lista: "escolha a lista" },
+  },
+
+  cartao_separador: {
+    modelo: "cartao",
+    campos: [
+      { nome: "titulo", placeholder: "Ex.: MAIO, JUNHO, Campanha de Natal" },
+      { nome: "lista", tipo: "escolha", opcoes: [], rotulo: "lista" },
+      { nome: "cor" },
     ],
     vazio: { lista: "escolha a lista" },
   },
@@ -71,12 +82,17 @@ export const DEFINICOES = {
 
   quadro: {
     modelo: "quadro",
-    campos: [{ nome: "nome", placeholder: "Ex.: Meu quadro, Campanha de dezembro" }],
+    campos: [
+      { nome: "nome", placeholder: "Ex.: Calendário editorial, Influenciadores" },
+      { nome: "cor" },
+      { nome: "capa", ajuda: "Uma imagem para identificar o quadro e usar como fundo. Até 8 MB." },
+      { nome: "descricao", linhas: 3, placeholder: "O que a equipe organiza neste quadro?" },
+    ],
   },
 
   lista: {
     modelo: "lista",
-    campos: [{ nome: "nome", placeholder: "Ex.: Ideias, Para revisar, Feito" }],
+    campos: [{ nome: "nome", placeholder: "Ex.: Ideias, Para revisar, Feito" }, { nome: "cor" }],
   },
 
   // Chamar alguem para o quadro. As contas chegam com as opcoes montadas pela rota.

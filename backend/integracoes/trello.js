@@ -1,12 +1,12 @@
-// Trello — os cards do quadro, para um dia virarem cartoes nos quadros da central.
+// Trello — leitura simples dos cards pela API (CLI e diagnostico da conexao).
 //
 // Precisa de TRELLO_KEY, TRELLO_TOKEN e TRELLO_BOARD_ID no .env.
 // Chave e token: https://trello.com/power-ups/admin
 //
 // Nao e uma fonte de metrica: nao entra em fontes/index.js nem em Metrica.
 // Devolve os cards como a API entrega. Ainda nao ha quem transforme card em
-// cartao — quando houver, quem grava e dominio/quadros.js (que tambem avisa o
-// quadro), e o cartao vai precisar de uma coluna para guardar o id do card.
+// cartao por esta API. A importacao completa por JSON, com previa e original
+// preservado, mora em dominio/importacao-trello.js e tem tela nas Demandas.
 
 import { pedirJson } from "./http.js";
 

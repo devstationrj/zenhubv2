@@ -1,9 +1,5 @@
-// A visao geral: tudo num lugar so — a esteira, as demandas dos seus quadros,
-// vendas (CRM), anuncios, agenda, projetos e o mural — com os melhores graficos
-// de cada um. E "de acordo com o uso de cada pessoa" (22/10/2026): as secoes sao
-// as mesmas, mas a ORDEM muda com o perfil (quem edita ve primeiro o trabalho;
-// a Diretoria ve primeiro os numeros), e o que cada bloco mostra e so o que a
-// conta ve (sua agenda, seus quadros, seus trabalhos, seu mural).
+// A inicial acompanha prazos, compromissos, uso recente e a preferencia da
+// conta. O perfil desempata; as consultas conservam o alcance de cada area.
 
 import { alcanceDaAgenda, visaoGeral } from "../../dominio/consultas.js";
 import { equipesDaPessoa } from "../../dominio/equipes.js";
@@ -11,6 +7,7 @@ import * as esteira from "../../dominio/esteira.js";
 import * as mural from "../../dominio/mural.js";
 import { podeAdministrar, podeEditar } from "../../dominio/permissoes.js";
 import { demandasNaVisao } from "../../dominio/quadros.js";
+import { organizarVisao, preferenciasDaVisao, salvarPrioridade } from "../../dominio/visao-pessoal.js";
 import { montanha } from "../graficos.js";
 import { ROTAS } from "../rotas.js";
 import { exigirLogin } from "../seguranca.js";
@@ -30,14 +27,6 @@ const SECOES = [
   { chave: "mural", nome: "Mural", resumo: "os últimos avisos", aba: "mural" },
 ];
 
-// A ordem das secoes por perfil: quem faz o trabalho ve o trabalho primeiro;
-// quem so acompanha ve os numeros primeiro.
-const ORDEM = {
-  diretoria: ["vendas", "anuncios", "agenda", "esteira", "mural", "demandas"],
-  marketing: ["esteira", "demandas", "agenda", "mural", "vendas", "anuncios"],
-  administracao: ["esteira", "demandas", "vendas", "agenda", "mural", "anuncios"],
-};
-
 export function perfilDe(usuario) {
   if (podeAdministrar(usuario)) return "administracao";
   return podeEditar(usuario) ? "marketing" : "diretoria";
@@ -45,6 +34,14 @@ export function perfilDe(usuario) {
 
 export function registrarInicio(app, ctx) {
   const { banco, config, env, funil } = ctx;
+
+  app.post(ROTAS.preferencia_visao, exigirLogin, async (req, res) => {
+    const prioridade = String(req.body.prioridade ?? "");
+    const permitida = prioridade === "auto" || SECOES.some((s) => s.chave === prioridade && (!s.aba || req.veAba(s.aba)));
+    if (!permitida || !await salvarPrioridade(banco, req.usuario.id, prioridade)) return res.status(400).type("text/plain").send("Escolha uma area disponivel.");
+    ctx.hub.publicar(`meus-quadros:${req.usuario.id}`);
+    return res.redirect(303, ROTAS.visao_geral);
+  });
 
   app.get(ROTAS.visao_geral, exigirLogin, async (req, res) => {
     const hoje = hojeDaEmpresa(config);
@@ -68,9 +65,12 @@ export function registrarInicio(app, ctx) {
     const avisos = ve("mural") ? await mural.avisos(banco, req.usuario, { limite: 3 }) : [];
 
     const perfil = perfilDe(req.usuario);
-    const ordem = Object.fromEntries(ORDEM[perfil].map((chave, i) => [chave, i]));
     const ligada = { vendas: Boolean(numeros.funil.ligado), anuncios: numeros.canais.tem };
     const secoes = SECOES.filter((s) => !s.aba || ve(s.aba));
+    const pessoal = organizarVisao({ secoes, perfil, preferencias: await preferenciasDaVisao(banco, req.usuario.id), demandas, visao, trabalho, avisos, ligada });
+    const hora = Number(new Intl.DateTimeFormat("pt-BR", { timeZone: config.fuso, hour: "numeric", hourCycle: "h23" }).format(new Date()));
+    const nome = req.usuario.nome || req.usuario.responsavel?.nome || req.usuario.username;
+    const proximidade = visao.hoje_agenda[0] ?? visao.proximos[0];
     return paginaOuBloco(req, res, {
       pagina: "paginas/visao_geral.html",
       blocos: { principal: "parciais/_visao.html" },
@@ -87,7 +87,11 @@ export function registrarInicio(app, ctx) {
         trabalho,
         avisos,
         perfil,
-        ordem,
+        ...pessoal,
+        saudacao: hora < 12 ? "Bom dia" : hora < 18 ? "Boa tarde" : "Boa noite",
+        primeiro_nome: nome.trim().split(/\s+/)[0],
+        data_de_hoje: `${formatarData(hoje, "l, d", config.fuso)} de ${formatarData(hoje, "F", config.fuso)}`,
+        proximo_compromisso: proximidade,
         secoes: secoes.map((s) => ({ ...s, ligada: ligada[s.chave] ?? true })),
         secao_ativa: secoes.some((s) => s.chave === req.query.ver) ? req.query.ver : "tudo",
       },

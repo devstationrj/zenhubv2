@@ -503,6 +503,8 @@
               var corpo = new URLSearchParams();
               corpo.set("tipo", g[2]);
               corpo.set("ref", item.id);
+              var papel = form.querySelector("[data-compartilhar-papel]");
+              if (papel && papel.value === "editor") corpo.set("ref_edicao", "1");
               corpo.set("texto", campo.value.trim());
               campo.value = "";
               ajustar();

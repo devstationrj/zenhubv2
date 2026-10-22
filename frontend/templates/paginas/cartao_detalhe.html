@@ -8,23 +8,26 @@
   ganha os botões — e as rotas também barram (visoes/demandas.js).
 #}
 
+{% block classe_da_pagina %}pagina-cartao{% endblock %}
 {% block conteudo %}
 
 <div class="detalhe-acoes">
   {% if recebido_no_chat %}
   <a class="btn tiny ghost" href="{{ url('demandas') }}">&larr; Voltar às demandas</a>
-  <span class="pill">Recebida pelo chat · só leitura</span>
+  <span class="pill">Recebida pelo chat · {% if pode_mexer %}pode editar{% else %}só leitura{% endif %}</span>
   {% else %}
   <a class="btn tiny ghost" href="{{ url('quadro', quadro.id) }}">&larr; Voltar ao quadro</a>
   {% endif %}
   <div class="spacer"></div>
   {% if pode_mexer %}
     {{ acao("editar", "Editar", url("editar_cartao", cartao.id) ~ "?next=" ~ (caminho | urlencode), { classe: "tiny" }) }}
-    {{ acao("excluir", "Excluir", url("excluir_cartao", cartao.id), {
+    {% if pode_excluir %}{{ acao("excluir", "Excluir", url("excluir_cartao", cartao.id), {
          classe: "tiny ghost", confirmar: "Excluir “" ~ cartao.titulo ~ "”?",
-         texto: "O cartão e as imagens dele somem do quadro" ~ (" — para todo mundo que está nele" if quadro_compartilhado else "") ~ ". Não dá para desfazer." }) }}
+         texto: "O cartão e as imagens dele somem do quadro" ~ (" — para todo mundo que está nele" if quadro_compartilhado else "") ~ ". Não dá para desfazer." }) }}{% endif %}
   {% endif %}
 </div>
+{% if erro_cartao %}<div class="form-erro-geral" role="alert">{{ erro_cartao }}</div>{% endif %}
+{% if cartao.arquivado %}<div class="aviso-leitura">Este cartão está arquivado. O histórico e os anexos continuam disponíveis.</div>{% endif %}
 
 <div class="detalhe">
   <div class="detalhe-principal">

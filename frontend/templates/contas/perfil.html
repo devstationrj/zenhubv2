@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "parciais/_campo.html" import campo %}
+{% block classe_da_pagina %}pagina-perfil{% endblock %}
+{% block conteudo %}
+{% if salvo %}<div class="perfil-sucesso" role="status">Perfil atualizado. Sua foto e seu nome já aparecem na Central.</div>{% endif %}
+<div class="perfil-layout">
+  <aside class="perfil-identidade">
+    {% if pessoa.foto %}<img class="perfil-retrato" src="/media/{{ pessoa.foto }}" alt="Foto de {{ pessoa.nome }}" data-perfil-retrato>{% else %}<div class="perfil-retrato perfil-iniciais" data-perfil-retrato>{{ pessoa.nome | truncate(2, true, "") | upper }}</div>{% endif %}
+    <h2>{{ pessoa.nome }}</h2><p>{{ pessoa.area or nivel }}</p>
+    {% if pessoa.bio %}<p class="perfil-biografia">{{ pessoa.bio }}</p>{% endif %}
+    <span class="pill">{{ nivel }}</span>
+  </aside>
+  <form method="post" enctype="multipart/form-data" class="perfil-form" data-perfil-form>
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <input type="hidden" name="versao" value="{{ versao }}">
+    <header><h2>Informações do perfil</h2><p>Escolha como as pessoas vão reconhecer você.</p></header>
+    {% for erro in form.errosGerais %}<div class="form-erro-geral" role="alert">{{ erro }}</div>{% endfor %}
+    <div class="perfil-foto-controle"><label class="field"><span>Foto do perfil</span><input type="file" name="foto" accept="image/png,image/jpeg,image/webp,image/gif" data-perfil-foto><small>PNG, JPEG, WebP ou GIF. Até 8 MB.</small></label>{% if pessoa.foto %}<label class="perfil-remover"><input type="checkbox" name="remover_foto" value="1"> Remover foto atual</label>{% endif %}</div>
+    <div class="perfil-campos">{% for c in campos %}{{ campo(c) }}{% endfor %}</div>
+    <footer><a class="btn ghost" href="{{ url('visao_geral') }}">Voltar</a><button class="btn primary" type="submit">Salvar perfil</button></footer>
+  </form>
+</div>
+<section class="perfil-seguranca"><div><h2>Acesso e segurança</h2><p>Você entra como <b>{{ usuario.username }}</b>.</p></div><a class="btn" href="{{ url('usuario_proprio') }}">Alterar usuário</a><a class="btn" href="{{ url('senha_propria') }}">Trocar senha</a></section>
+{% endblock %}

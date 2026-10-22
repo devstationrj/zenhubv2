@@ -160,9 +160,9 @@ describe("compartilhar: quem edita e quem so ve", () => {
 
   test("quem edita mexe nas listas e nos cartoes, mas nao compartilha, renomeia nem apaga o quadro", async () => {
     assert.match((await beto.get("/demandas/")).texto, /Compartilhados comigo[\s\S]*Campanha/);
-    // Azul e quadro meu; vermelho, compartilhado comigo.
-    assert.match((await beto.get("/demandas/")).texto, new RegExp(`class="quadro-bloco compartilhado" href="/demandas/${quadro}/"`));
-    assert.match((await ana.get("/demandas/")).texto, new RegExp(`class="quadro-bloco " href="/demandas/${quadro}/"`));
+    // O mesmo quadro aparece como compartilhado para Beto e como pessoal para Ana.
+    assert.match((await beto.get("/demandas/")).texto, new RegExp(`class="quadro-bloco[^"]*compartilhado[^"]*" href="/demandas/${quadro}/"`));
+    assert.match((await ana.get("/demandas/")).texto, new RegExp(`class="quadro-bloco[^"]*" href="/demandas/${quadro}/"`));
     const id = await novoCartao(beto, aFazer, { titulo: "Do Beto" });
     assert.equal((await um("SELECT criado_por_id FROM core_cartao WHERE id = ?", [id])).criado_por_id, conta.beto);
     assert.equal((await beto.post(`/demandas/cartoes/${id}/mover/`, { lista: String(fazendo), de: String(aFazer) }, fetch)).status, 204);

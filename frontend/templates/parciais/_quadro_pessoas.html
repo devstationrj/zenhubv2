@@ -1,5 +1,5 @@
 {# Quem está no quadro: uma bolinha por pessoa, com o nome e o papel ao passar o mouse. #}
 {% for p in pessoas %}
-  <span class="avatar papel-{{ p.papel }}" title="{{ p.nome }} · {% if p.papel == 'dono' %}dono{% elif p.papel == 'editor' %}pode editar{% else %}só vê{% endif %}">{{ p.iniciais }}</span>
+  {% if p.foto %}<img class="avatar avatar-foto papel-{{ p.papel }}" src="/media/{{ p.foto }}" alt="{{ p.nome }}" title="{{ p.nome }} · {{ p.papel }}">{% else %}<span class="avatar papel-{{ p.papel }}" title="{{ p.nome }} · {% if p.papel == 'dono' %}dono{% elif p.papel == 'editor' %}pode editar{% else %}só vê{% endif %}">{{ p.iniciais }}</span>{% endif %}
 {% endfor %}
 {% if pessoas | length == 1 %}<span class="quadro-so-seu">só seu</span>{% endif %}

@@ -1,17 +1,20 @@
 {% extends "base.html" %}
 {% from "parciais/_acoes.html" import acao with context %}
+{% block classe_da_pagina %}pagina-quadros{% endblock %}
 {% block conteudo %}
 {#
   A aba Demandas: os quadros da pessoa e os que compartilharam com ela. A lista
   acompanha o assunto "meus-quadros:<conta>" — quando alguém compartilha um
   quadro, mexe num cartão ou apaga um quadro, ela se atualiza sozinha.
 #}
-<div class="sectionhead centro">
-  <p>Cada quadro é seu: crie listas, deixe demandas e anotações, e compartilhe com quem quiser — escolhendo quem edita e quem só vê.</p>
+<div class="demandas-toolbar">
+  <label class="demandas-busca"><span aria-hidden="true">⌕</span><input type="search" placeholder="Encontrar quadro ou demanda…" aria-label="Encontrar quadro ou demanda" data-busca-quadros></label>
+  <a class="btn" href="{{ url('importar_trello') }}">Trazer do Trello</a>
   {{ acao("adicionar", "Novo quadro", url("criar_quadro"), { classe: "primary" }) }}
 </div>
 
 <div class="vivo-solto" data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="meus-quadros:{{ usuario.id }}">
   {% include "parciais/_quadros.html" %}
 </div>
+<div class="empty" data-quadros-sem-resultado hidden>Nenhum quadro ou demanda corresponde à busca.</div>
 {% endblock %}

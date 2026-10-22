@@ -96,7 +96,7 @@ describe("contas", () => {
     const usuario = await contas.carregarUsuario(banco, id);
     assert.equal(usuario.username, "thais");
     assert.deepEqual(usuario.grupos, ["Marketing"]);
-    assert.deepEqual(usuario.responsavel, { id: 1, nome: "Thais" });
+    assert.deepEqual(usuario.responsavel, { id: 1, nome: "Thais", foto: "", bio: "", area: "" });
     assert.equal(usuario.is_superuser, false);
     assert.equal(usuario.is_active, true);
     assert.ok(await conferirSenha("Senha-forte-2026", (await contas.buscarPorUsername(banco, "thais")).password));

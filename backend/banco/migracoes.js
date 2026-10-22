@@ -6,6 +6,8 @@
 
 import { agoraParaBanco } from "../dominio/tempo.js";
 import {
+  ddlVisaoPessoal,
+  ddlDemandasCompletas,
   ddlAgendaCompartilhada, ddlAnexos, ddlAnexosDaAgenda, ddlBase, ddlBiografiaDaEquipe, ddlCapasDeProjeto, ddlChatRicoENotificacoes, ddlConversasApagaveis, ddlEquipes,
   ddlCapaDeInfluenciador, ddlEsteira, ddlFotoDaEquipe, ddlGruposDoChat, ddlMuralEChat, ddlPedidosDeAcesso, ddlQuadros,
 } from "./esquema.js";
@@ -169,6 +171,20 @@ export const MIGRACOES = [
     descricao: "Capa (foto ou print do perfil) no cadastro de influenciador.",
     async aplicar(tx) {
       await tx.executarDdl(ddlCapaDeInfluenciador(tx.dialeto));
+    },
+  },
+  {
+    id: "0018_demandas_completas",
+    descricao: "Quadros com capa e cor, separadores, etiquetas, checklist, comentarios, historico e importacao do Trello.",
+    async aplicar(tx) {
+      await tx.executarDdl(ddlDemandasCompletas(tx.dialeto));
+    },
+  },
+  {
+    id: "0019_visao_pessoal",
+    descricao: "Preferencia da Visao geral e uso agregado das areas por conta.",
+    async aplicar(tx) {
+      await tx.executarDdl(ddlVisaoPessoal(tx.dialeto));
     },
   },
 ];

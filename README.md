@@ -90,6 +90,32 @@ central-zen/
   sobrescreve: a tela mostra o que ela digitou e explica o que aconteceu.
 - Nas Métricas, o número novo chega sozinho (veja abaixo).
 
+## Quadros, perfil e importação do Trello
+
+Em **Demandas**, crie um quadro e escolha cor, descrição e uma imagem de capa. Dentro dele,
+use demandas, anotações e separadores (como MAIO/JUNHO), com texto no kanban, etiquetas,
+checklist, responsável, comentários e histórico. O botão **Compartilhar no chat**, no cartão,
+envia para uma pessoa com leitura ou edição apenas daquela demanda. Ela aparece automaticamente
+em **Recebidas pelo chat**. As opções de leitura/edição do quadro continuam independentes.
+
+No menu, **Meu perfil** permite editar foto, nome, área, biografia e e-mail de contato. Login e
+senha têm ações próprias na mesma página. As telas acompanham os temas Dia/Noite e o celular.
+
+Para trazer um quadro do Trello:
+
+1. No Trello, abra o menu do quadro → **Imprimir e exportar** → **Exportar como JSON**.
+2. Na Central, abra **Demandas → Trazer do Trello** e envie o `.json` (um quadro por vez, até 10 MB).
+3. Confira a prévia e confirme. A importação nasce privada na sua conta; compartilhe depois.
+
+Listas, cartões, descrições, etiquetas, prazos, checklists, comentários e arquivados presentes
+no arquivo são preservados. Membros e campos personalizados também ficam registrados. Os
+anexos ficam como **links para a origem**; esta etapa não copia seus arquivos binários.
+O JSON original pode ser baixado pelo dono do quadro. Reenviar o mesmo quadro abre a cópia já
+importada, preservando as alterações feitas na Central. [Instruções oficiais de exportação](https://support.atlassian.com/trello/docs/exporting-data-from-trello/).
+
+QA visual com dados fictícios: `node scripts/verificar-operacional.mjs` (requer Chrome;
+`CHROME_BIN` pode indicar o executável). Capturas são salvas numa pasta temporária.
+
 ---
 
 ## Ligar as integrações

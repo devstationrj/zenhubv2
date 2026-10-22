@@ -9,6 +9,7 @@ import express from "express";
 
 import { abasLiberadas, veAba } from "../dominio/configuracao.js";
 import { criarServicos } from "../dominio/servicos.js";
+import { registrarUso, secaoVisitada } from "../dominio/visao-pessoal.js";
 import { podeAdministrar, podeEditar, nivelDe } from "../dominio/permissoes.js";
 import { ROTAS, caminhoSeguro } from "./rotas.js";
 import {
@@ -19,6 +20,7 @@ import { lerCorpo } from "./uploads.js";
 import { registrarAdministracao } from "./visoes/administracao.js";
 import { registrarAgenda } from "./visoes/agenda.js";
 import { registrarContas } from "./visoes/contas.js";
+import { registrarPerfil } from "./visoes/perfil.js";
 import { registrarDemandas } from "./visoes/demandas.js";
 import { registrarEsteira } from "./visoes/esteira.js";
 import { registrarMural } from "./visoes/mural.js";
@@ -114,6 +116,7 @@ export function criarApp(deps) {
     }
     res.locals.csrf = req.sessao?.csrf ?? "";
     res.locals.caminho = req.path;
+    req.registrarUso = (aba) => registrarUso(banco, req.usuario?.id, secaoVisitada(aba, req.query.fonte));
     res.locals.debug = config.debug;
 
     // A pagina, sem o ?parcial= — mesmo quando quem pede e um bloco. E este
@@ -150,6 +153,7 @@ export function criarApp(deps) {
   });
 
   registrarContas(app, ctx);
+  registrarPerfil(app, ctx);
   registrarEventos(app, ctx);
   registrarInicio(app, ctx);
   registrarAgenda(app, ctx);

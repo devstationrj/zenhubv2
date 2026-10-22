@@ -10,6 +10,7 @@ import * as contas from "../backend/dominio/contas.js";
 import * as quadros from "../backend/dominio/quadros.js";
 import { transferirConta } from "../backend/dominio/pessoas.js";
 import * as repo from "../backend/dominio/repositorio.js";
+import { preferenciasDaVisao, registrarUso, salvarPrioridade } from "../backend/dominio/visao-pessoal.js";
 import { subir } from "./apoio-web.js";
 
 let app;
@@ -45,6 +46,10 @@ before(async () => {
   direta = await c.abrirDireta(uVelha, thais.id);
   await c.enviar(uVelha, await chat.acessoAConversa(app.banco, uVelha, direta), "a dois");
   await repo.inserir(app.banco, "aviso", { titulo: "Aviso", texto: "x", criado_por: velha });
+  await registrarUso(app.banco, velha, "demandas");
+  await registrarUso(app.banco, velha, "agenda");
+  await registrarUso(app.banco, nova, "agenda");
+  await salvarPrioridade(app.banco, velha, "demandas");
 });
 after(() => app.encerrar());
 
@@ -78,5 +83,8 @@ describe("transferir-conta", () => {
     const uNova = await contas.carregarUsuario(app.banco, nova);
     assert.ok(await chat.acessoAConversa(app.banco, uNova, direta), "a Gui entra na conversa a dois que era da velha");
     assert.ok(uNova.grupos.includes("Marketing"), "o grupo que ja tinha ficou");
+    const pessoal = await preferenciasDaVisao(app.banco, nova);
+    assert.equal(pessoal.prioridade, "demandas");
+    assert.deepEqual(pessoal.uso.map((u) => u.secao).sort(), ["agenda", "demandas"]);
   });
 });

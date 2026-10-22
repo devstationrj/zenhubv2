@@ -3,6 +3,7 @@
   num post-it da cor escolhida. Clicar numa imagem abre a pré-visualização
   em tela cheia (static/js/previa.js).
 #}
+{% if cartao.etiquetas_lista | length %}<div class="cartao-etiquetas cartao-etiquetas-detalhe">{% for e in cartao.etiquetas_lista %}<span class="etiqueta etiqueta-equipe cor-{{ e.cor }}">{{ e.nome }}</span>{% endfor %}</div>{% endif %}
 {% if cartao.imagem %}
   <a class="detalhe-imagem" href="/media/{{ cartao.imagem }}" target="_blank" rel="noopener"
      data-previa data-previa-atalho title="Ver em tela cheia">
@@ -31,4 +32,5 @@
   </section>
 {% endif %}
 
-{% include "parciais/_imagens.html" %}
+{% if anexos | length %}{% include "parciais/_imagens.html" %}{% elif pode_mexer %}<details class="cartao-imagens-vazias"><summary>+ Anexar imagens à demanda</summary>{% include "parciais/_imagens.html" %}</details>{% endif %}
+{% if cartao.tipo != 'separador' %}{% include "parciais/_cartao_colaboracao.html" %}{% endif %}

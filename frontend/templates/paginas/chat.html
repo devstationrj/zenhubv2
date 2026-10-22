@@ -75,7 +75,7 @@
         <div class="chat-seletor" data-seletor="emojis" hidden></div>
         <div class="chat-seletor" data-seletor="figurinhas" hidden></div>
         <div class="chat-seletor chat-seletor-largo" data-seletor="compartilhar" hidden>
-          {% if atual.tipo == "direta" %}<p class="chat-compartilhar-ajuda">A demanda também aparecerá em Demandas para {{ atual.nome }}, com acesso de leitura.</p>{% endif %}
+          {% if atual.tipo == "direta" %}<p class="chat-compartilhar-ajuda">A demanda também aparecerá em Demandas para {{ atual.nome }}.</p><label class="chat-compartilhar-permissao">Permissão <select data-compartilhar-papel><option value="leitor">Pode visualizar</option><option value="editor">Pode editar a demanda</option></select></label>{% endif %}
           <input type="search" placeholder="Buscar demanda ou trabalho…" aria-label="Buscar" data-busca-compartilhar autocomplete="off">
           <div class="chat-compartilhaveis" data-lista-compartilhar><div class="empty">Carregando…</div></div>
         </div>

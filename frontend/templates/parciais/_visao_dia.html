@@ -1,0 +1,51 @@
+{% from "parciais/_icones.html" import icone %}
+{% from "parciais/_acoes.html" import acao with context %}
+<section class="metricas-secao visao-dia" data-fonte="tudo" aria-label="Seu dia na Central">
+  <div class="visao-boas-vindas">
+    <div class="visao-saudacao">
+      <span class="visao-assinatura">CENTRAL ZEN <i></i> SEU ESPAÇO</span>
+      <h2>{{ saudacao }}, {{ primeiro_nome }}<span>.</span></h2>
+      <p>{{ data_de_hoje }}</p>
+      <div class="visao-contexto">
+        {% if demandas.atrasadas or (trabalho and trabalho.n_atrasados) %}
+          <span class="pill crit">{{ icone("alerta") }} {{ demandas.atrasadas + (trabalho.n_atrasados or 0) }} prazo{% if demandas.atrasadas + (trabalho.n_atrasados or 0) != 1 %}s{% endif %} vencido{% if demandas.atrasadas + (trabalho.n_atrasados or 0) != 1 %}s{% endif %}</span>
+          <span>Comece pelas entregas que precisam de atenção.</span>
+        {% elif demandas.vencem_logo %}
+          <span class="pill warn">{{ icone("agenda") }} {{ demandas.vencem_logo }} entrega{% if demandas.vencem_logo != 1 %}s{% endif %} nos próximos 3 dias</span>
+          <span>Acompanhe os prazos nos seus quadros.</span>
+        {% elif hoje_agenda | length %}
+          <span class="pill accent">{{ hoje_agenda | length }} compromisso{% if hoje_agenda | length != 1 %}s{% endif %} hoje</span>
+          <span>Reserve espaço para as suas próximas entregas.</span>
+        {% else %}
+          <span class="pill ok">{{ icone("check") }} Prazos em dia</span>
+          <span>Um bom momento para adiantar suas ideias.</span>
+        {% endif %}
+      </div>
+    </div>
+    {% if proximo_compromisso %}
+    <a class="visao-compromisso area-agenda" href="{{ url('item_agenda_detalhe', proximo_compromisso.id) }}">
+      <span class="visao-selo">{{ icone("agenda") }}</span>
+      <span class="visao-compromisso-texto"><small>NA SUA AGENDA · {{ proximo_compromisso.data | data("d/m") }}</small><b>{{ proximo_compromisso.titulo }}</b><span>{{ proximo_compromisso.hora | hora("H:i") or "Sem horário" }} · {{ proximo_compromisso.tipo_rotulo }}</span></span>
+      {{ icone("seta") }}
+    </a>
+    {% else %}
+    <a class="visao-compromisso area-demandas" href="{{ url('demandas') }}">
+      <span class="visao-selo">{{ icone("demandas") }}</span>
+      <span class="visao-compromisso-texto"><small>SUAS IDEIAS EM MOVIMENTO</small><b>{% if demandas.abertas %}{{ demandas.abertas }} demanda{% if demandas.abertas != 1 %}s{% endif %} em aberto{% else %}Dê espaço ao próximo projeto{% endif %}</b><span>Organize, acompanhe e compartilhe seus quadros.</span></span>
+      {{ icone("seta") }}
+    </a>
+    {% endif %}
+  </div>
+  {% if atalhos | length %}
+  <nav class="visao-atalhos" aria-label="Seus atalhos">
+    {% for s in atalhos %}
+    <a class="visao-atalho area-{{ s.chave }}" href="{% if s.chave == 'vendas' %}{{ url('metricas') }}?fonte=rd_crm{% elif s.chave == 'anuncios' %}{{ url('metricas') }}?fonte=meta_ads{% else %}{{ url(s.chave) }}{% endif %}">
+      <span class="visao-selo">{{ icone(s.chave) }}</span><span><b>{{ s.nome }}</b><small>{{ s.motivo }}</small></span>{{ icone("seta") }}
+    </a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+  {% if not tem_atividade %}
+  <div class="visao-comecar"><span class="visao-selo area-demandas">{{ icone("demandas") }}</span><div><h3>Seu próximo passo começa aqui</h3><p>Crie um quadro pessoal ou compartilhe uma demanda pelo chat. Sua rotina aparece aqui conforme você usa a Central.</p></div>{{ acao("adicionar", "Criar meu primeiro quadro", url('criar_quadro'), { classe: "primary" }) }}</div>
+  {% endif %}
+</section>

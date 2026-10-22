@@ -4,8 +4,10 @@
   Azul é quadro meu; vermelho, quadro que alguém compartilhou comigo.
 #}
 {% macro bloco(q) %}
-  <a class="quadro-bloco {% if q.papel != 'dono' %}compartilhado{% endif %}" href="{{ url('quadro', q.id) }}">
-    <b>{{ q.nome }}</b>
+  <a class="quadro-bloco quadro-resumo {% if q.papel != 'dono' %}compartilhado{% endif %}" href="{{ url('quadro', q.id) }}" data-quadro-nome="{{ q.nome }} {{ q.descricao }}">
+    <span class="quadro-capa quadro-cor-{{ q.cor or 'azul' }}" {% if q.capa %}style="background-image:url('/media/{{ q.capa }}')"{% endif %}><span class="quadro-privacidade">{% if q.papel == 'dono' and not q.n_membros %}Pessoal{% else %}Compartilhado{% endif %}</span>{% if not q.capa %}<span class="quadro-capa-inicial" aria-hidden="true">{{ q.nome | truncate(1, true, "") | upper }}</span>{% endif %}</span>
+    <span class="quadro-resumo-corpo"><b>{{ q.nome }}</b>
+    {% if q.descricao %}<span class="quadro-resumo-descricao">{{ q.descricao }}</span>{% endif %}
     <span class="quadro-bloco-quem">
       {% if q.papel == "dono" %}
         {% if q.n_membros %}compartilhado com {{ q.n_membros }} pessoa{% if q.n_membros > 1 %}s{% endif %}{% else %}só seu{% endif %}
@@ -17,6 +19,7 @@
       <span>{{ q.abertas }} demanda{% if q.abertas != 1 %}s{% endif %} aberta{% if q.abertas != 1 %}s{% endif %}</span>
       {% if q.atrasadas %}<span class="pill crit">{{ q.atrasadas }} atrasada{% if q.atrasadas > 1 %}s{% endif %}</span>{% endif %}
       {% if q.anotacoes %}<span>{{ q.anotacoes }} anotaç{% if q.anotacoes > 1 %}ões{% else %}ão{% endif %}</span>{% endif %}
+    </span>
     </span>
   </a>
 {% endmacro %}
@@ -42,7 +45,7 @@
     <h2 class="quadros-titulo">Recebidas pelo chat</h2>
     <div class="quadros-grade">
       {% for c in recebidas_chat %}
-        <a class="quadro-bloco compartilhado" href="{{ url('cartao_detalhe', c.id) }}">
+        <a class="quadro-bloco compartilhado demanda-recebida" href="{{ url('cartao_detalhe', c.id) }}" data-quadro-nome="{{ c.titulo }} {{ c.quadro_nome }}">
           <b>{{ c.titulo }}</b>
           <span class="quadro-bloco-quem">{{ c.quadro_nome }} · {{ c.lista_nome }}</span>
           <span class="quadro-bloco-numeros">

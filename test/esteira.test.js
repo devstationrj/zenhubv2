@@ -171,13 +171,13 @@ describe("trabalhos", () => {
     assert.equal(v.n_abertos, 2);
   });
 
-  test("a Visao geral por perfil: quem edita ve a esteira primeiro, a Diretoria ve os numeros primeiro", async () => {
+  test("a Visao geral prioriza trabalho existente antes de integracoes vazias, em todos os perfis", async () => {
     const deAna = (await ana.get("/")).texto;
     assert.match(deAna, /data-fonte="tudo esteira" data-ordem="0"/);
     assert.match(deAna, /Seus trabalhos[\s\S]*Arte do Design/);
     const doLeitor = (await leitor.get("/")).texto;
-    assert.match(doLeitor, /data-fonte="(tudo )?vendas" data-ordem="0"/);
-    assert.match(doLeitor, /data-fonte="tudo esteira" data-ordem="3"/);
+    assert.match(doLeitor, /data-fonte="tudo esteira" data-ordem="0"/);
+    assert.ok(Number(/data-fonte="(?:tudo )?vendas" data-ordem="(\d)"/.exec(doLeitor)?.[1]) > 0);
     assert.match((await admin.get("/")).texto, /data-fonte="tudo esteira" data-ordem="0"/);
     assert.match(deAna, /href="\?ver=esteira"/, "a esteira entra no seletor");
   });

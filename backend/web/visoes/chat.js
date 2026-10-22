@@ -7,6 +7,7 @@
 import * as chat from "../../dominio/chat.js";
 import * as esteira from "../../dominio/esteira.js";
 import * as grupos from "../../dominio/grupos.js";
+import { acessoPeloCartao } from "../../dominio/quadros.js";
 import { instanteParaBanco } from "../../dominio/tempo.js";
 import { ROTAS, url } from "../rotas.js";
 import { ehChamadaDeFundo, exigirAba, exigirLogin } from "../seguranca.js";
@@ -390,7 +391,9 @@ export function registrarChat(app, ctx) {
     if (ref && tipo === "cartao") pode = await chat.podeCompartilharCartao(banco, req.usuario, ref);
     if (ref && tipo === "trabalho") pode = Boolean(await esteira.detalheDoTrabalho(banco, ref, hojeDaEmpresa(config)));
     if (!pode) return responder(req, res, false, conversa.id, 404);
-    const enviou = await gravar.enviar(req.usuario, conversa, req.body.texto, { tipo, ref_id: ref });
+    const editar = tipo === "cartao" && conversa.tipo === "direta" && req.body.ref_edicao === "1";
+    if (editar && !(await acessoPeloCartao(banco, req.usuario, ref))?.pode_editar) return res.status(403).end();
+    const enviou = await gravar.enviar(req.usuario, conversa, req.body.texto, { tipo, ref_id: ref, ref_edicao: editar });
     return responder(req, res, Boolean(enviou), conversa.id);
   });
 }

@@ -12,12 +12,12 @@
 import { randomUUID } from "node:crypto";
 
 import { autorAtual } from "./autor.js";
-import { avisarDemandasRecebidas, destinatariosDeDemandas } from "./demandas-chat.js";
+import { avisarDemandasRecebidas, CARTOES_RECEBIDOS_NO_CHAT, destinatariosDeDemandas } from "./demandas-chat.js";
 import { equipesDaPessoa, iniciaisDe } from "./equipes.js";
 import * as grupos from "./grupos.js";
 import { contasDaEquipe, notificar } from "./notificacoes.js";
 import { podeAdministrar } from "./permissoes.js";
-import { nomeDaConta } from "./quadros.js";
+import { acessoPeloCartao, nomeDaConta } from "./quadros.js";
 import { agoraParaBanco } from "./tempo.js";
 
 export const ASSUNTO_LISTA = "chat";
@@ -374,9 +374,9 @@ export async function compartilhaveis(banco, usuario, { busca = "", limite = 30 
     `SELECT c.id, c.titulo, c.prazo, q.nome AS quadro, l.nome AS lista
        FROM core_cartao c JOIN core_lista l ON l.id = c.lista_id JOIN core_quadro q ON q.id = l.quadro_id
        LEFT JOIN core_quadromembro m ON m.quadro_id = q.id AND m.usuario_id = ?
-      WHERE (q.dono_id = ? OR m.id IS NOT NULL) AND c.tipo = 'demanda' AND c.concluida = 0 AND LOWER(c.titulo) LIKE ?
+      WHERE (q.dono_id = ? OR m.id IS NOT NULL OR c.id IN (${CARTOES_RECEBIDOS_NO_CHAT})) AND c.tipo = 'demanda' AND c.concluida = 0 AND c.arquivado = 0 AND l.arquivada = 0 AND LOWER(c.titulo) LIKE ?
       ORDER BY c.atualizado_em DESC LIMIT ${Number(limite)}`,
-    [usuario.id, usuario.id, termo],
+    [usuario.id, usuario.id, usuario.id, usuario.id, termo],
   );
   const trabalhos = await banco.consultar(
     `SELECT t.id, t.titulo, t.prazo, e.nome AS etapa, e.cor AS etapa_cor
@@ -390,13 +390,7 @@ export async function compartilhaveis(banco, usuario, { busca = "", limite = 30 
 
 /** Pode esta conta compartilhar este cartao (e de um quadro dela)? */
 export async function podeCompartilharCartao(banco, usuario, cartaoId) {
-  const l = await banco.um(
-    `SELECT c.id FROM core_cartao c JOIN core_lista l ON l.id = c.lista_id JOIN core_quadro q ON q.id = l.quadro_id
-       LEFT JOIN core_quadromembro m ON m.quadro_id = q.id AND m.usuario_id = ?
-      WHERE c.id = ? AND (q.dono_id = ? OR m.id IS NOT NULL)`,
-    [usuario.id, cartaoId, usuario.id],
-  );
-  return Boolean(l);
+  return Boolean(await acessoPeloCartao(banco, usuario, cartaoId));
 }
 
 // --------------------------------------------------------------- gravacao
@@ -462,6 +456,7 @@ export function criarGravacoesDoChat({ banco, hub }) {
       const id = await banco.inserir("core_mensagem", {
         conversa_id: conversa.id, usuario_id: usuario.id, texto, criado_em: agora, tipo,
         arquivo: extra.arquivo ?? "", nome_arquivo: String(extra.nome_arquivo ?? "").slice(0, 160), tamanho: Number(extra.tamanho ?? 0), ref_id: extra.ref_id ?? null,
+        ref_edicao: tipo === "cartao" && extra.ref_edicao ? 1 : 0,
       });
       await banco.executar("UPDATE core_conversa SET atualizado_em = ? WHERE id = ?", [agora, conversa.id]);
       await this.marcarLida(usuario, conversa.id);

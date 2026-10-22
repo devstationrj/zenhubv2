@@ -36,10 +36,13 @@ export const PRIORIDADES = [
 export const TIPOS_CARTAO = [
   ["demanda", "Demanda"],
   ["anotacao", "Anotação"],
+  ["separador", "Separador"],
 ];
 
 export const CORES_ANOTACAO = [
   ["amarelo", "Amarelo"],
+  ["laranja", "Laranja"],
+  ["ciano", "Ciano"],
   ["verde", "Verde"],
   ["azul", "Azul"],
   ["rosa", "Rosa"],
@@ -298,6 +301,9 @@ export const MODELOS = {
     singular: "quadro",
     campos: {
       nome: texto("nome do quadro", 80),
+      descricao: longo("descrição", { max: 2000 }),
+      cor: escolha("cor do quadro", CORES_EQUIPE, { padrao: "azul" }),
+      capa: texto("capa do quadro", 100, { branco: true, imagem: true }),
       dono: relacao("dono", "dono", "usuario", { nulo: false, sistema: true }),
       criado_em: auto("criado_em"),
       atualizado_em: auto("atualizado_em"),
@@ -311,6 +317,8 @@ export const MODELOS = {
     singular: "lista",
     campos: {
       nome: texto("nome da lista", 60),
+      cor: escolha("cor da lista", CORES_EQUIPE, { padrao: "cinza" }),
+      arquivada: { tipo: "booleano", rotulo: "arquivada", padrao: false },
       quadro: relacao("quadro", "quadro", "quadro", { nulo: false, sistema: true }),
       posicao: inteiro("posição", INT, { sistema: true }),
       atualizado_em: auto("atualizado_em"),
@@ -327,6 +335,11 @@ export const MODELOS = {
       tipo: escolha("tipo", TIPOS_CARTAO, { padrao: "demanda", sistema: true }),
       lista: relacao("lista", "lista", "lista", { nulo: false }),
       texto: longo("descrição"),
+      etiquetas: longo("etiquetas", { max: 2000, padrao: "[]" }),
+      arquivado: { tipo: "booleano", rotulo: "arquivado", padrao: false },
+      responsavel: relacao("responsavel", "responsável", "usuario"),
+      origem_url: texto("origem", 500, { branco: true, sistema: true }),
+      extras_trello: longo("informações do Trello", { padrao: "{}", sistema: true }),
       prazo: data("prazo"),
       prioridade: escolha("prioridade", PRIORIDADES, { padrao: "media" }),
       concluida: { tipo: "booleano", rotulo: "concluída", padrao: false },

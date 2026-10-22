@@ -24,6 +24,12 @@ const ONDE_A_CONTA_APARECE = [
   ["core_quadro", "dono_id", "quadros", null],
   ["core_quadromembro", "usuario_id", "quadros compartilhados", "quadro_id"],
   ["core_cartao", "criado_por_id", "cartões criados", null],
+  ["core_cartao", "responsavel_id", "demandas sob responsabilidade", null],
+  ["core_cartaocomentario", "usuario_id", "comentários de demandas", null],
+  ["core_cartaoatividade", "usuario_id", "atividades de demandas", null],
+  ["core_importacaotrello", "usuario_id", "importações do Trello", "origem_id"],
+  ["core_previatrello", "usuario_id", "prévias do Trello", null],
+  ["core_usosecao", "usuario_id", "uso das áreas", "secao"],
   ["core_anexocartao", "usuario_id", "imagens de cartão", null],
   ["core_anexoagenda", "usuario_id", "imagens da agenda", null],
   ["core_trabalho", "criado_por_id", "trabalhos criados", null],
@@ -91,6 +97,12 @@ export async function transferirConta(banco, { de, para }) {
       relato.push(`pessoa "${pessoaDe.nome}" (id ${pessoaDe.id}) apagada; fica "${pessoaPara.nome}"`);
     }
 
+    // A preferencia existente da conta que fica prevalece.
+    if (await tx.um("SELECT usuario_id FROM core_preferenciavisao WHERE usuario_id = ?", [destino.id])) {
+      await tx.executar("DELETE FROM core_preferenciavisao WHERE usuario_id = ?", [origem.id]);
+    } else {
+      await tx.executar("UPDATE core_preferenciavisao SET usuario_id = ? WHERE usuario_id = ?", [destino.id, origem.id]);
+    }
     // 3. Tudo o que e da conta.
     for (const [tabela, coluna, rotulo, chave] of ONDE_A_CONTA_APARECE) {
       if (chave) {

@@ -27,9 +27,10 @@ export function naoEncontrado(res, mensagem = "Não achei o que você procurava.
  * E assim que a tela troca um pedaco sozinha quando o servidor avisa que mudou:
  * pede a mesma URL de novo, com o mesmo filtro, e recebe so o HTML do bloco.
  */
-export function paginaOuBloco(req, res, { pagina, blocos, dados }) {
+export async function paginaOuBloco(req, res, { pagina, blocos, dados }) {
   const pedido = String(req.query.parcial ?? "");
   if (pedido && Object.hasOwn(blocos, pedido)) return res.renderizar(blocos[pedido], dados);
   if (pedido) return res.status(404).type("text/plain").send("Bloco desconhecido.");
+  if (req.method === "GET" && res.statusCode === 200) await req.registrarUso?.(dados.aba);
   return res.renderizar(pagina, dados);
 }

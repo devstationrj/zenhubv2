@@ -15,11 +15,13 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="{{ estatico('css/painel.css') }}">
   <link rel="stylesheet" href="{{ estatico('css/area-trabalho.css') }}">
+  <link rel="stylesheet" href="{{ estatico('css/operacional.css') }}">
+  <link rel="stylesheet" href="{{ estatico('css/identidade.css') }}">
   {# CSS próprio de uma tela só (hoje, o Tailwind da Visão geral): vem depois, para valer sobre o do painel. #}
   {% block estilos %}{% endblock %}
 </head>
 {# data-ceu="discreto": na área de trabalho o céu é o fundo, não o assunto, e só existe no tema Noite. #}
-<body class="area-trabalho {% block classe_da_pagina %}{% endblock %}" data-ceu="discreto">
+<body class="area-trabalho {% block classe_da_pagina %}{% endblock %}" data-ceu="discreto" data-area="{{ aba }}">
 
 {% if usuario %}
 <canvas id="ceu" aria-hidden="true"></canvas>
@@ -67,7 +69,7 @@
       {# Todo mundo tem os próprios quadros (até quem só lê o resto do painel): o
          atalho fica nas telas de operação, onde faz sentido, não em todas. #}
       {% if aba == "visao" or aba == "demandas" or aba == "agenda" %}
-        {{ acao("adicionar", "Nova demanda", url("criar_cartao") ~ "?next=" ~ (caminho_completo | urlencode), { classe: "primary" }) }}
+        {{ acao("adicionar", "Nova demanda", url("criar_cartao") ~ "?next=" ~ (caminho_completo | urlencode), { classe: "primary", rotulo_aria: "Nova demanda" }) }}
       {% endif %}
       {# Dia, Noite ou Auto (pela hora): static/js/tema.js guarda a escolha no navegador e marca o botão. #}
       <div class="tema-seletor" role="group" aria-label="Tema da tela">
@@ -114,7 +116,9 @@
 <script src="{{ estatico('js/previa.js') }}" defer></script>
 <script src="{{ estatico('js/quadro.js') }}" defer></script>
 {% endif %}
+{% if aba == "demandas" %}<script src="{{ estatico('js/demandas.js') }}" defer></script>{% endif %}
 {% if aba == "chat" %}<script src="{{ estatico('js/chat.js') }}" defer></script><script src="{{ estatico('js/grupo.js') }}" defer></script>{% endif %}
 {% if usuario %}<script src="{{ estatico('js/topo.js') }}" defer></script>{% endif %}
+<script src="{{ estatico('js/perfil.js') }}" defer></script>
 </body>
 </html>

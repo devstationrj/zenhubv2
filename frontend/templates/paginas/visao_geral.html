@@ -1,27 +1,31 @@
 {% extends "base.html" %}
+{% from "parciais/_icones.html" import icone %}
 {# A Visão geral é a única tela em Tailwind (frontend/tailwind/visao.css; `npm run build` gera este arquivo). #}
-{% block estilos %}<link rel="stylesheet" href="{{ estatico('css/visao-tailwind.css') }}">{% endblock %}
-{# A coluna de 1100px no meio (area-trabalho.css, "VISÃO GERAL"). #}
+{% block estilos %}<link rel="stylesheet" href="{{ estatico('css/visao-tailwind.css') }}"><link rel="stylesheet" href="{{ estatico('css/visao.css') }}">{% endblock %}
+{# A composicao pessoal fica em visao.css; as pecas compartilhadas, em identidade.css. #}
 {% block classe_da_pagina %}pagina-visao{% endblock %}
 {#
   A frase do dia, embaixo do título: o que mais pede atenção agora, com os
   mesmos números da seção Demandas (quem recarrega a página vê os de agora).
 #}
-{% block subtitulo -%}
-  {%- set vencidos = demandas.atrasadas -%}
-  {%- set logo = demandas.vencem_logo -%}
-  {%- set agenda_n = hoje_agenda | length -%}
-  {%- if vencidos -%}
-    <b>{{ vencidos }} prazo{% if vencidos != 1 %}s{% endif %} vencido{% if vencidos != 1 %}s{% endif %}</b> nos seus quadros
-  {%- elif logo -%}
-    <b>{{ logo }} demanda{% if logo != 1 %}s{% endif %}</b> {% if logo == 1 %}vence{% else %}vencem{% endif %} até daqui a 3 dias
-  {%- else -%}
-    Nenhum prazo apertado nos seus quadros
-  {%- endif -%}
-  {%- if vencidos and logo %}, {{ logo }} {% if logo == 1 %}vence{% else %}vencem{% endif %} até daqui a 3 dias{% endif -%}
-  {%- if agenda_n %} e {{ agenda_n }} {% if agenda_n == 1 %}item{% else %}itens{% endif %} na agenda de hoje{% endif %}.
-{%- endblock %}
+{% block subtitulo %}Suas prioridades, seu ritmo, sua Central.{% endblock %}
 {% block conteudo %}
+<div class="visao-configuracao">
+  <span>{{ icone("check") }} Um espaço que acompanha sua rotina</span>
+  <details class="visao-preferencia">
+    <summary>{{ icone("ajustes") }} Personalizar</summary>
+    <form method="post" action="{{ url('preferencia_visao') }}">
+      <input type="hidden" name="_csrf" value="{{ csrf }}">
+      <label for="visao-prioridade">O que vem primeiro?</label>
+      <p>No automático, os prazos, compromissos e as áreas que você usa orientam a ordem.</p>
+      <select id="visao-prioridade" name="prioridade">
+        <option value="auto" {% if prioridade == "auto" %}selected{% endif %}>Automático · minha rotina</option>
+        {% for s in secoes %}{% if s.chave != "tudo" %}<option value="{{ s.chave }}" {% if prioridade == s.chave %}selected{% endif %}>{{ s.nome }}</option>{% endif %}{% endfor %}
+      </select>
+      <button type="submit" class="btn primary">Salvar preferência</button>
+    </form>
+  </details>
+</div>
 {#
   O seletor é o mesmo das Métricas (static/js/metricas.js): cada item é um link
   (?ver=...) e, com JavaScript, a troca é na hora e animada. A tela traz sempre
@@ -32,10 +36,10 @@
   {% for x in secoes %}
     <a class="seletor-fonte {% if not x.ligada %}desligada{% endif %}" href="?ver={{ x.chave }}" data-fonte="{{ x.chave }}"
        {% if x.chave == secao_ativa %}aria-current="true"{% endif %}>
-      <span class="seletor-sinal" aria-hidden="true"></span>
+      <span class="seletor-icone area-{{ x.chave }}">{{ icone(x.chave) }}</span>
       <span class="seletor-texto">
-        <b>{{ x.nome }}</b>
-        <small>{% if x.ligada %}{{ x.resumo }}{% else %}ainda sem números{% endif %}</small>
+        <b>{% if x.chave == "tudo" %}Seu dia{% else %}{{ x.nome }}{% endif %}</b>
+        <small>{% if x.chave == "tudo" %}o que importa agora{% elif x.ligada %}{{ x.resumo }}{% else %}ainda sem números{% endif %}</small>
       </span>
     </a>
   {% endfor %}
