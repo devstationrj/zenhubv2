@@ -45,7 +45,7 @@
   <select name="pessoa" aria-label="Responsável"><option value="">Todos os responsáveis</option>{% for p in pessoas %}<option value="{{ p.id }}" {% if filtros.pessoa == p.id %}selected{% endif %}>{{ p.nome }}</option>{% endfor %}</select>
   <button class="btn tiny" type="submit">Filtrar</button>
   {% if filtros.busca or filtros.estado != 'todos' or filtros.etiqueta or filtros.pessoa %}<a class="btn tiny ghost" href="{% if lista_restrita %}{{ url('lista_detalhe', lista_id) }}{% else %}{{ url('quadro', quadro.id) }}{% endif %}">Limpar</a>{% endif %}
-  {% if importacao and pode_gerir %}<a class="quadro-original" href="{{ url('exportar_trello_original', quadro.id) }}">JSON original ↧</a>{% endif %}
+  {% if importacao and pode_gerir %}<a class="btn tiny" href="{{ url('midias_trello', quadro.id) }}">Fotos e mídias do Trello</a><a class="quadro-original" href="{{ url('exportar_trello_original', quadro.id) }}">JSON original ↧</a>{% endif %}
 </form>
 
 {% if not pode_mexer %}

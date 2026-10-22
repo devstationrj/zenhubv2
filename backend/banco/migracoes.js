@@ -7,6 +7,7 @@
 import { agoraParaBanco } from "../dominio/tempo.js";
 import { separarEsteirasExistentes } from "../dominio/projetos.js";
 import {
+  ddlMidiasTrello,
   ddlOrganizacaoDosQuadros,
   ddlVisaoPessoal,
   ddlEsteirasPorProjeto,
@@ -202,6 +203,11 @@ export const MIGRACOES = [
     id: "0021_organizacao_dos_quadros",
     descricao: "Ordem pessoal dos quadros e compartilhamento de listas sem abrir o restante do quadro.",
     async aplicar(tx) { await tx.executarDdl(ddlOrganizacaoDosQuadros(tx.dialeto)); },
+  },
+  {
+    id: "0022_midias_trello",
+    descricao: "Cópias locais, capas e retomada dos arquivos trazidos do Trello.",
+    async aplicar(tx) { await tx.executarDdl(ddlMidiasTrello()); },
   },
 ];
 

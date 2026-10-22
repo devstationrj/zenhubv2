@@ -109,6 +109,31 @@ pg-mem. Migrações até `0014`.
 
 ## Próximos passos prováveis
 
+### Fotos, capas e mídias do Trello (22/10/2026, Codex)
+
+- Importar JSON com uploads agora encaminha à transferência dos arquivos. O quadro mantém
+  atalho **Fotos e mídias do Trello**, inclusive para completar importações antigas.
+- Migração **0022_midias_trello** acrescenta identificação, capa, arquivo, tipo, tamanho,
+  estado/erro e reserva de tentativa em `core_cartaolink`; o JSON original continua intacto.
+- Dono usa sua chave/token de leitura, sem persistência de credenciais digitadas. Só
+  superusuário pode optar pela conexão configurada no servidor. Fila pelo navegador, um
+  arquivo por POST com CSRF, pausa/retomada, sem repetir os prontos ou removidos.
+- Cópias em `media/trello/`, em fluxo, limite de 250 MB/arquivo e reserva de disco. API
+  canônica pelos IDs, redirects restritos, header OAuth só no host inicial, erros sem segredos.
+  Links externos não são baixados. 401/403/429 param a fila com orientação.
+- Fotos entram na galeria e capa original sem sobrescrever a capa da Central. Vídeos com
+  player e documentos com download/remoção. Contadores e limpeza de exclusões os incluem.
+  Acesso direto às mídias respeita quadro, lista ou cartão compartilhado no chat.
+- QA dedicado: `node scripts/verificar-trello-midias.mjs`, com banco temporário e arquivos
+  fictícios. Testa pausa/retomada, falha de autorização, capa carregada, credenciais apagadas
+  ao recarregar e 16 capturas em cinco tamanhos/temas. Nenhum JSON real foi fornecido nesta
+  rodada; a transferência dos arquivos reais exige o JSON e autorização no Trello.
+- Migração 0022 aplicada no SQLite local; integridade OK e contagens preservadas. Backup:
+  `C:\Users\guilh\Documents\central-zen-backups\db-antes-midias-trello-2026-10-22T18-00-37-677Z.sqlite3`.
+  Não havia quadro importado/anexo Trello nem chave/token configurados no ambiente local.
+- Validação final: **510 testes SQLite**, **71 testes de integração no PostgreSQL simulado**
+  (mais a repetição final dos 16 de mídias após os ajustes), e QA visual com **16 capturas**.
+
 ### Kanbans/colunas dentro dos quadros (22/10/2026, Codex)
 
 - Usuário reforçou que quer mover os kanbans internos. O cabeçalho já arrastava por mouse;

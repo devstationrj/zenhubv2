@@ -185,7 +185,9 @@ function decorarCartao(c, hoje) {
 const CARTAO_COM_NOMES = `
   SELECT c.*, u.username, u.first_name, u.last_name, r.nome AS pessoa, an.anexos
     FROM core_cartao c
-    LEFT JOIN (SELECT cartao_id, COUNT(*) AS anexos FROM core_anexocartao GROUP BY cartao_id) an ON an.cartao_id = c.id
+    LEFT JOIN (SELECT cartao_id, COUNT(*) AS anexos FROM (
+      SELECT cartao_id FROM core_anexocartao UNION ALL SELECT cartao_id FROM core_cartaolink WHERE estado = 'pronto' AND tipo <> 'imagem'
+    ) arquivos GROUP BY cartao_id) an ON an.cartao_id = c.id
     LEFT JOIN auth_user u ON u.id = c.criado_por_id
     LEFT JOIN core_responsavel r ON r.usuario_id = c.criado_por_id`;
 
@@ -418,7 +420,9 @@ export function criarGravacoesDosQuadros({ banco, hub }) {
          JOIN core_lista l ON l.id = c.lista_id WHERE ${filtro}`,
       parametros,
     );
-    return linhas.map((l) => l.arquivo).filter(Boolean);
+    const midias = await banco.consultar(`SELECT a.arquivo FROM core_cartaolink a JOIN core_cartao c ON c.id = a.cartao_id
+      JOIN core_lista l ON l.id = c.lista_id WHERE ${filtro} AND a.arquivo <> ''`, parametros);
+    return [...new Set([...linhas, ...midias].map((l) => l.arquivo).filter(Boolean))];
   }
   // Apaga na mao, de baixo para cima: nao depender do ON DELETE CASCADE do banco
   // (o pg-mem dos testes, por exemplo, nem sempre o cumpre).

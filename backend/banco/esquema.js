@@ -26,6 +26,23 @@ function tipos(dialeto) {
   };
 }
 
+/** Arquivos locais e retomada dos anexos do Trello (0022). */
+export function ddlMidiasTrello() {
+  return [
+    "ALTER TABLE core_cartaolink ADD COLUMN origem_cartao varchar(100) NOT NULL DEFAULT ''",
+    "ALTER TABLE core_cartaolink ADD COLUMN origem_anexo varchar(100) NOT NULL DEFAULT ''",
+    "ALTER TABLE core_cartaolink ADD COLUMN nome_download varchar(500) NOT NULL DEFAULT ''",
+    "ALTER TABLE core_cartaolink ADD COLUMN capa smallint NOT NULL DEFAULT 0",
+    "ALTER TABLE core_cartaolink ADD COLUMN arquivo varchar(100) NOT NULL DEFAULT ''",
+    "ALTER TABLE core_cartaolink ADD COLUMN tipo varchar(10) NOT NULL DEFAULT ''",
+    "ALTER TABLE core_cartaolink ADD COLUMN tamanho integer NOT NULL DEFAULT 0",
+    "ALTER TABLE core_cartaolink ADD COLUMN estado varchar(12) NOT NULL DEFAULT 'link'",
+    "ALTER TABLE core_cartaolink ADD COLUMN erro varchar(240) NOT NULL DEFAULT ''",
+    "ALTER TABLE core_cartaolink ADD COLUMN tentativa varchar(64) NOT NULL DEFAULT ''",
+    "ALTER TABLE core_cartaolink ADD COLUMN tentativa_em varchar(30) NOT NULL DEFAULT ''",
+  ];
+}
+
 /** Etapas com nomes unicos dentro do projeto, sem a unicidade global antiga. */
 export function ddlEsteirasPorProjeto(dialeto) {
   if (dialeto !== "sqlite") return [

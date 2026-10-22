@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block classe_da_pagina %}pagina-importacao{% endblock %}
+{% block conteudo %}
+<a class="btn tiny ghost" href="{{ url('quadro', quadro.id) }}">&larr; Voltar ao quadro</a>
+<div class="importacao-layout" data-importar-midias data-status-url="{{ url('midias_trello', quadro.id) }}?formato=json">
+  <section class="importacao-painel">
+    <span class="importacao-etapa">Arquivos originais · cópias na Central</span>
+    <h2>Fotos, capas e mídias no lugar certo</h2>
+    <p>As imagens entram na galeria de cada cartão, com a capa escolhida no Trello. Vídeos e documentos ficam anexados ao cartão. Os links externos continuam como referências.</p>
+    <form method="post" action="{{ url('midias_trello', quadro.id) }}" data-autorizar-midias autocomplete="off">
+      <input type="hidden" name="_csrf" value="{{ csrf }}">
+      {% if credenciais_servidor %}<label class="trello-usar-servidor"><input type="checkbox" name="servidor" value="1" checked> Usar a conexão Trello configurada no servidor</label>{% endif %}
+      <div class="trello-credenciais" {% if credenciais_servidor %}hidden{% endif %}>
+        <label>Chave de API do Trello<input name="key" type="password" autocomplete="off" spellcheck="false" maxlength="256" data-trello-key></label>
+        <label>Token de leitura do Trello<input name="token" type="password" autocomplete="off" spellcheck="false" maxlength="256"></label>
+        <small>Use uma conta que tenha acesso aos arquivos. As credenciais são usadas somente nesta transferência e não são salvas.</small>
+      </div>
+      <div class="importacao-acoes"><button class="btn primary" type="submit" data-iniciar-midias disabled>Trazer arquivos pendentes</button><button class="btn" type="button" data-pausar-midias hidden>Pausar após este arquivo</button></div>
+    </form>
+    <div class="trello-progresso" role="status" aria-live="polite"><progress value="0" max="1" aria-label="Arquivos transferidos"></progress><p data-resumo-midias>Confira os arquivos abaixo antes de iniciar.</p></div>
+    <p class="trello-aviso" data-aviso-midias role="alert" hidden></p>
+    <noscript><p>Ative o JavaScript para transferir os arquivos e acompanhar o progresso.</p></noscript>
+  </section>
+  <aside class="importacao-instrucoes"><h2>Como autorizar</h2><ol><li>Abra <a href="https://trello.com/apps/admin" target="_blank" rel="noopener noreferrer">suas integrações do Trello</a> e copie a chave de API.</li><li>Preencha a chave e <a data-token-trello href="https://developer.atlassian.com/cloud/trello/guides/rest-api/authorization/" target="_blank" rel="noopener noreferrer">gere um token de leitura</a>.</li><li>Cole o token e inicie. Mantenha esta página aberta durante a transferência.</li></ol><p>Até 250 MB por arquivo. Se houver uma falha, os demais continuam disponíveis e você pode tentar novamente. Fechar a página interrompe a fila; o que já terminou fica salvo.</p></aside>
+  <section class="trello-arquivos" aria-label="Situação dos arquivos"><h2>Arquivos do quadro</h2><ul>
+    {% for a in anexos %}<li data-midia-id="{{ a.id }}" data-estado="{{ a.estado }}" data-download-url="{{ url('baixar_midia_trello', quadro.id, a.id) }}"><div><a href="{{ url('cartao_detalhe', a.cartao_id) }}">{{ a.nome }}</a><small>{{ a.titulo }}{% if a.capa %} · capa do cartão{% endif %}</small></div><span data-estado-midia>{{ a.estado }}</span><small data-erro-midia>{{ a.erro }}</small></li>{% else %}<li>Este quadro não tem anexos na exportação.</li>{% endfor %}
+  </ul></section>
+</div>
+<script src="{{ estatico('js/trello-midias.js') }}" defer></script>
+{% endblock %}

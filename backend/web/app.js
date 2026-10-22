@@ -9,6 +9,7 @@ import express from "express";
 
 import { abasLiberadas, veAba } from "../dominio/configuracao.js";
 import { criarServicos } from "../dominio/servicos.js";
+import { acessoPeloCartao } from "../dominio/quadros.js";
 import { registrarUso, secaoVisitada } from "../dominio/visao-pessoal.js";
 import { podeAdministrar, podeEditar, nivelDe } from "../dominio/permissoes.js";
 import { ROTAS, caminhoSeguro } from "./rotas.js";
@@ -16,7 +17,7 @@ import {
   carregarSessao, cabecalhosDeSeguranca, exigirLogin, verificarCsrf, verificarHost,
 } from "./seguranca.js";
 import { criarMotorDeTemplates } from "./templates.js";
-import { lerCorpo } from "./uploads.js";
+import { lerCorpo, nomeParaMostrar } from "./uploads.js";
 import { registrarAdministracao } from "./visoes/administracao.js";
 import { registrarAgenda } from "./visoes/agenda.js";
 import { registrarContas } from "./visoes/contas.js";
@@ -151,9 +152,17 @@ export function criarApp(deps) {
   app.use(verificarCsrf());
 
   // As artes enviadas: so para quem esta logado (nao ha link publico para elas).
-  app.get(`${ROTAS.midia}*path`, exigirLogin, (req, res) => {
+  app.get(`${ROTAS.midia}*path`, exigirLogin, async (req, res) => {
     const relativo = [].concat(req.params.path).join("/");
+    const raiz = path.resolve(config.pastaMidia);
+    const normalizado = path.relative(raiz, path.resolve(raiz, relativo)).split(path.sep).join("/");
+    let anexo;
+    if (normalizado.startsWith("trello/")) {
+      anexo = await banco.um("SELECT cartao_id, nome, nome_download, tipo FROM core_cartaolink WHERE arquivo = ? AND estado = 'pronto'", [normalizado]);
+      if (!anexo || !(await acessoPeloCartao(banco, req.usuario, anexo.cartao_id))) return res.status(404).end();
+    }
     res.set({ "Cache-Control": "private, max-age=86400", "Content-Disposition": "inline" });
+    if (anexo?.tipo === "arquivo") res.attachment(anexo.nome_download || nomeParaMostrar(anexo.nome));
     res.sendFile(relativo, { root: path.resolve(config.pastaMidia), dotfiles: "deny" }, (erro) => {
       if (erro && !res.headersSent) res.status(404).type("text/plain").send("Não encontrado.");
     });

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { etiquetasParaBanco } from "./cartoes.js";
 import * as repo from "./repositorio.js";
 import { agoraParaBanco, instanteParaBanco } from "./tempo.js";
+import { dadosDoAnexoTrello } from "./midias-trello.js";
 
 export const LIMITE_JSON_TRELLO = 10 * 1024 * 1024;
 const lista = (v) => Array.isArray(v) ? v : [];
@@ -78,7 +79,7 @@ export async function confirmarImportacao(banco, hub, usuarioId, token) {
       }) };
       const cartaoId = await repo.inserir(tx, "cartao", {
         lista: listas.get(c.idList), titulo: texto(c.name || "Sem título"), texto: texto(c.desc, 200000),
-        tipo: /^#{1,3}\s/.test(c.name ?? "") && !c.desc ? "separador" : "demanda",
+        tipo: /^#{1,3}\s/.test(c.name ?? "") && !c.desc && !lista(c.attachments).length ? "separador" : "demanda",
         prioridade: "media", cor: cor(c.cover?.color), concluida: Boolean(c.dueComplete),
         arquivado: Boolean(c.closed), prazo: dataValida(c.due)?.toISOString().slice(0, 10) ?? null,
         etiquetas: etiquetasParaBanco(etiquetas.map((e) => ({ nome: e.name || e.color || "Etiqueta", cor: cor(e.color) }))),
@@ -87,9 +88,12 @@ export async function confirmarImportacao(banco, hub, usuarioId, token) {
       cartoes.set(c.id, cartaoId);
       const criacao = /^[a-f\d]{24}$/i.test(c.id) ? new Date(parseInt(c.id.slice(0, 8), 16) * 1000) : null;
       if (criacao && Number.isFinite(criacao.getTime())) await tx.executar("UPDATE core_cartao SET criado_em = ? WHERE id = ?", [instanteParaBanco(criacao), cartaoId]);
+      const anexosVistos = new Set();
       for (const a of lista(c.attachments)) {
         const url = linkSeguro(a.url);
-        if (url) await tx.inserir("core_cartaolink", { cartao_id: cartaoId, nome: texto(a.name || "Anexo do Trello"), url });
+        const identificacao = a.id || url;
+        if (url && !anexosVistos.has(identificacao)) await tx.inserir("core_cartaolink", { cartao_id: cartaoId, nome: texto(a.name || "Anexo do Trello"), url, ...dadosDoAnexoTrello(c, a) });
+        anexosVistos.add(identificacao);
       }
     }
     for (const [grupoPosicao, cl] of ordenar(lista(b.checklists)).entries()) {

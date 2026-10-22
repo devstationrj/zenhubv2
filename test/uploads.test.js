@@ -157,7 +157,7 @@ describe("imagens do cartao, como no Trello", () => {
     for (const a of anexos) assert.ok(existsSync(path.join(pasta, a.arquivo)));
     assert.equal(await imagemDe(id), anexos[0].arquivo);
     assert.match((await editor.get(detalhe(id))).texto, /data-previa-nome="story.jpg"/);
-    assert.match((await editor.get(`/demandas/${quadro}/`)).texto, /class="selo card-anexos"[^>]*title="2 imagens anexadas"/);
+    assert.match((await editor.get(`/demandas/${quadro}/`)).texto, /class="selo card-anexos"[^>]*title="2 anexos"/);
   });
 
   test("anexar mais depois nao troca a capa que ja existe", async () => {

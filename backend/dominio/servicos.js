@@ -139,6 +139,7 @@ export function criarServicos({ banco, hub }) {
       const anexo = await banco.transacao(async (tx) => {
         const achado = await tx.um(`SELECT * FROM ${im.tabela} WHERE id = ? AND ${im.coluna} = ?`, [anexoId, donoId]);
         if (!achado) return null;
+        if (chave === "cartao") await tx.executar("UPDATE core_cartaolink SET estado = 'removido', arquivo = '' WHERE cartao_id = ? AND arquivo = ?", [donoId, achado.arquivo]);
         await tx.executar(`DELETE FROM ${im.tabela} WHERE id = ?`, [anexoId]);
         await tx.executar(`UPDATE ${im.dono} SET imagem = '' WHERE id = ? AND imagem = ?`, [donoId, achado.arquivo]);
         return achado;

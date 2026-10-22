@@ -229,12 +229,41 @@ transação. O token da prévia é vinculado à conta, expira em 30 minutos e é
 Listas, ordem, cartões, descrições, prazos, conclusão, etiquetas, checklists, comentários,
 atividades e arquivamento do arquivo entram na Central; nomes dos membros e campos
 personalizados ficam na ficha. Os acessos da Central são escolhidos depois, pelo dono.
-**Anexos são referências HTTPS à origem, não cópias dos arquivos binários.** Não há download
-automático de URLs do JSON. O arquivo original completo fica em `core_importacaotrello` e só
-o dono baixa, em `/demandas/<quadro>/trello-original/`; assim os dados que ainda não têm tela também
-ficam preservados. Reimportar o mesmo ID na mesma conta abre a cópia existente, sem sobrescrever
-trabalho nem duplicar cartões. A migração real ainda depende dos JSONs dos quadros do usuário;
-as credenciais da API do Trello não estavam configuradas nesta sessão.
+**Fotos e mídias** (migração `0022_midias_trello`): a confirmação encaminha para
+`/demandas/<quadro>/trello-midias/` quando há uploads para copiar; o atalho também fica no quadro.
+O dono informa sua chave de API e token de leitura do Trello nessa página. Só o superusuário
+pode escolher usar `TRELLO_KEY`/`TRELLO_TOKEN` do servidor; nunca se emprestam as credenciais
+da integração às demais contas. Credenciais digitadas não entram no banco, sessão ou storage
+do navegador; após recarregar, é preciso informá-las novamente. Autorização segue a
+[documentação oficial do Trello](https://developer.atlassian.com/cloud/trello/guides/rest-api/authorization/)
+e o [download autenticado de anexos](https://community.developer.atlassian.com/t/update-authenticated-access-to-s3/43681).
+
+O navegador mantém uma fila de POSTs com CSRF, um arquivo por pedido, progresso e pausa após
+o atual. Reabrir a página permite retomar só os pendentes/erros. Cada arquivo vai em fluxo para
+`media/trello/AAAA/MM/`, até 250 MB, timeout de 25 s e reserva de 64 MB no disco; tipos usam a
+validação compartilhada em `backend/arquivos.js`. HTTP 401/403/429 interrompe a fila com orientação;
+outras falhas mantêm o link de origem e permitem continuar. Estado, tamanho e identificação
+ficam em `core_cartaolink`; reserva de tentativa impede cópia concorrente do mesmo anexo e
+expira em 60 s se o processo cair. Há no máximo duas transferências simultâneas por processo.
+Não se baixam URLs arbitrárias do JSON: o endpoint é construído com IDs válidos da API do
+Trello, redirects são restritos aos hosts do Trello/S3 e credenciais só seguem no host inicial.
+
+Imagens entram na galeria existente (`core_anexocartao`) e a capa escolhida no Trello vira
+`core_cartao.imagem`, sem substituir uma capa já escolhida na Central. Vídeos têm player,
+documentos têm download, e ambos contam nos anexos do kanban. Arquivos importados exigem
+acesso ao cartão, inclusive ao abrir diretamente `/media/trello/...`; leitores, listas isoladas
+e cartões recebidos usam as permissões existentes. Remover imagem, vídeo ou documento impede
+que uma retomada o recrie. Exclusão de cartão/lista/quadro também recolhe esses arquivos para
+limpeza. Referências externas (Drive etc.) continuam links; formatos não suportados ficam
+com a referência original e uma explicação.
+
+O original completo fica em `core_importacaotrello`, disponível só ao dono em
+`/demandas/<quadro>/trello-original/`. Reimportar o mesmo ID na mesma conta não sobrescreve
+trabalho nem duplica cartões. Importações antigas recuperam os anexos/capas pelo original e
+pela URL do cartão; não se adivinha a correspondência por títulos editáveis.
+`node scripts/verificar-trello-midias.mjs` testa fila, pausa, falha, retomada e capas em cinco
+tamanhos/temas, usando arquivos fictícios e banco temporário. A migração dos quadros reais
+depende do JSON e da autorização da conta Trello que tem acesso aos arquivos.
 
 **Interface e celular**: `static/css/operacional.css` reúne os ajustes de Demandas e perfil,
 usando os tokens dos dois temas. Kanban ocupa a folha inteira, com rolagem horizontal do quadro
