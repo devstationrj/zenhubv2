@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from "parciais/_acoes.html" import acao with context %}
+{#
+  Os membros de um grupo, com a equipe de cada um e como entrou (pela equipe ou
+  avulso). Quem gerencia tira e adiciona; qualquer membro sai.
+#}
+{% block conteudo %}
+<div class="detalhe-acoes">
+  <a class="btn tiny ghost" href="{{ url('conversa', grupo.id) }}">&larr; Voltar à conversa</a>
+  <div class="spacer"></div>
+  {% if pode_gerir %}<a class="btn tiny" href="{{ url('renomear_grupo', grupo.id) }}">Renomear</a>{% endif %}
+</div>
+{% if grupo.equipes | length %}
+<p class="membros-equipes">Grupo entre equipes: {% for e in grupo.equipes %}<span class="etiqueta etiqueta-equipe cor-{{ e.cor }}">{{ e.nome }}</span> {% endfor %}— quem entra ou sai dessas equipes entra ou sai daqui sozinho.</p>
+{% endif %}
+{% if grupo.encerrado %}<p class="aviso-leitura">Grupo encerrado: só leitura.</p>{% endif %}
+
+<section class="panel">
+  <header><h2>Membros</h2><span class="hint">{{ grupo.membros | length }}</span></header>
+  <div class="body">
+    <ul class="membros-lista">
+      {% for m in grupo.membros %}
+        <li class="membro-linha">
+          {% if m.foto %}<img class="avatar avatar-foto" src="/media/{{ m.foto }}" alt="" width="32" height="32">{% else %}<span class="avatar">{{ m.nome | truncate(2, true, "") | upper }}</span>{% endif %}
+          <span class="membro-texto">
+            <b>{{ m.nome }}{% if m.id == minha_pessoa %} <small>(você)</small>{% endif %}</b>
+            <small>{% for e in m.equipes %}<span class="etiqueta etiqueta-equipe cor-{{ e.cor }}">{{ e.nome }}</span> {% else %}sem equipe {% endfor %}{% if m.via == "equipe" %}· pela equipe{% else %}· avulso{% endif %}{% if not m.usuario_id %} · sem conta no painel{% endif %}</small>
+          </span>
+          {% if pode_gerir and not grupo.encerrado %}
+            <form method="post" action="{{ url('remover_membro_do_grupo', grupo.id, m.id) }}" data-confirmar="Tirar {{ m.nome }} do grupo?"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn tiny ghost" type="submit">Remover</button></form>
+          {% endif %}
+        </li>
+      {% else %}
+        <li class="empty">Ninguém no grupo.</li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+
+{% if pode_gerir and not grupo.encerrado %}
+<section class="panel" id="adicionar">
+  <header><h2>Adicionar pessoas</h2><span class="hint">quem ainda não está no grupo</span></header>
+  <div class="body">
+    <form method="post" action="{{ url('adicionar_membros_do_grupo', grupo.id) }}" data-grupo-novo>
+      <input type="hidden" name="_csrf" value="{{ csrf }}">
+      <div class="chips" data-chips aria-live="polite"></div>
+      <input class="chat-busca" type="search" placeholder="Buscar pessoa…" aria-label="Buscar pessoa" data-busca-pessoas autocomplete="off">
+      <div class="caixas caixas-pessoas" data-lista-pessoas>
+        {% for p in fora %}
+          <label class="caixa" data-nome="{{ p.nome | lower }}">
+            <input type="checkbox" name="pessoas" value="{{ p.pessoa_id }}" data-rotulo="{{ p.nome }}">
+            {% if p.foto %}<img class="avatar avatar-foto" src="/media/{{ p.foto }}" alt="">{% else %}<span class="avatar" aria-hidden="true">{{ p.iniciais }}</span>{% endif %}
+            <span class="caixa-texto"><b>{{ p.nome }}</b><small>{% for e in p.equipes %}{{ e.nome }}{% if not loop.last %}, {% endif %}{% else %}sem equipe{% endfor %}</small></span>
+          </label>
+        {% else %}
+          <div class="empty">Todo mundo da empresa já está no grupo.</div>
+        {% endfor %}
+        <div class="empty chat-sem-contato" hidden>Ninguém com esse nome.</div>
+      </div>
+      <div class="form-acoes"><button class="btn primary" type="submit">Adicionar</button></div>
+    </form>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

@@ -111,6 +111,15 @@ export class Hub {
     return this.#online.has(usuarioId);
   }
 
+  // Quando cada conta esteve online pela ultima vez (memoria do processo, como o
+  // online): o "visto as HH:MM" do chat. Some ao reiniciar o servidor.
+  #vistoEm = new Map();
+
+  /** A ultima vez que a conta esteve online nesta subida do servidor, ou null. */
+  vistoEm(usuarioId) {
+    return this.#vistoEm.get(usuarioId) ?? null;
+  }
+
   #temConexao(usuarioId) {
     for (const c of this.#conexoes.values()) if (c.usuario.id === usuarioId) return true;
     return false;
@@ -128,7 +137,10 @@ export class Hub {
     if (!this.#online.has(usuarioId) || this.#temConexao(usuarioId)) return;
     clearTimeout(this.#online.get(usuarioId) ?? undefined);
     const sair = () => {
-      if (!this.#temConexao(usuarioId) && this.#online.delete(usuarioId)) this.publicar(ASSUNTO_ONLINE);
+      if (!this.#temConexao(usuarioId) && this.#online.delete(usuarioId)) {
+        this.#vistoEm.set(usuarioId, new Date());
+        this.publicar(ASSUNTO_ONLINE);
+      }
     };
     if (jaSaiu || this.carenciaMs <= 0) return sair();
     const espera = setTimeout(sair, this.carenciaMs);

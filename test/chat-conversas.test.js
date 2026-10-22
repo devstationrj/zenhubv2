@@ -40,23 +40,28 @@ before(async () => {
 after(() => app.encerrar());
 
 describe("a lista", () => {
-  test("a conversa com a mensagem mais recente vem primeiro, e /chat/ abre nela", async () => {
+  test("uma lista so, em secoes: Equipes, Grupos (a geral) e Pessoas; a mais recente primeiro; /chat/ abre a mais recente", async () => {
     await ana.post("/chat/1/enviar/", { texto: "na geral" }, fundo);
     await ana.post(`/chat/${direta}/enviar/`, { texto: "a dois" }, fundo);
-    assert.deepEqual(nomes((await ana.get("/chat/1/?parcial=lista")).texto), ["Geral", "Design"], "na geral, a aba e Grupos (o Design ainda sem mensagem fica depois)");
+    const lista = (await ana.get("/chat/1/?parcial=lista")).texto;
+    assert.match(lista, /data-secao="equipes"[\s\S]*data-secao="grupos"[\s\S]*data-secao="pessoas"/, "as tres secoes, nessa ordem");
+    assert.deepEqual(nomes(lista), ["Design", "Geral", "Caio Reis"], "Design em Equipes, Geral em Grupos, Caio em Pessoas");
     assert.equal((await ana.get("/chat/")).local, `/chat/${direta}/`);
     const doDesign = (await app.banco.um("SELECT id FROM core_conversa WHERE equipe_id = ?", [design.id])).id;
     await caio.get(`/chat/${doDesign}/`);
     await caio.post(`/chat/${doDesign}/enviar/`, { texto: "no design" }, fundo);
-    assert.deepEqual(nomes((await ana.get("/chat/1/?lista=grupos&parcial=lista")).texto), ["Design", "Geral"]);
-    assert.deepEqual(nomes((await ana.get(`/chat/${direta}/?parcial=lista`)).texto), ["Caio Reis"], "na conversa a dois, a aba e Pessoas");
+    assert.equal((await ana.get("/chat/")).local, `/chat/${doDesign}/`, "a mais recente agora e a do Design");
   });
 
-  test("as abas: Pessoas so as conversas a dois, Grupos a geral e as equipes", async () => {
-    assert.deepEqual(nomes((await ana.get("/chat/1/?lista=pessoas&parcial=lista")).texto), ["Caio Reis"]);
-    assert.deepEqual(nomes((await ana.get("/chat/1/?lista=grupos&parcial=lista")).texto), ["Design", "Geral"]);
-    assert.match((await ana.get("/chat/1/?lista=grupos")).texto, /href="\?lista=grupos" aria-current="true"/);
-    assert.deepEqual(nomes((await ana.get("/chat/1/?lista=lixo&parcial=lista")).texto), ["Design", "Geral"], "filtro desconhecido = a aba da conversa aberta");
+  test("Pessoas agrupa por equipe e inclui quem ainda nao tem conversa; a busca e uma so", async () => {
+    await app.criarConta("dani", "Diretoria", { pessoa: "Dani Rocha" });
+    const lista = (await ana.get("/chat/1/?parcial=lista")).texto.replace(/\s+/g, " ");
+    assert.match(lista, /data-secao="pessoas"[\s\S]*chat-subgrupo-nome[^>]*><i[^>]*><\/i>Design[\s\S]*Caio Reis/, "o Caio sob a equipe Design");
+    assert.match(lista, /Sem equipe[\s\S]*data-pessoa-item="\d+" data-nome="dani rocha"/, "a Dani, sem equipe e sem conversa, aparece para abrir uma");
+    assert.match(lista, /placeholder="Buscar conversa ou pessoa…"/);
+    assert.match(lista, /href="\/chat\/grupos\/novo\/"/);
+    assert.match(lista, /href="\/chat\/arquivados\/"/);
+    assert.ok(!lista.includes("Conversar com alguém"));
   });
 });
 

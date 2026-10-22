@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block classe_da_pagina %}pagina-formulario{% endblock %}
+{% block conteudo %}
+<form method="post" class="form-pagina">
+  <input type="hidden" name="_csrf" value="{{ csrf }}">
+  {% if erro %}<div class="form-erro-geral" role="alert"><p>{{ erro }}</p></div>{% endif %}
+  <section class="panel"><div class="body form-campos">
+    <div class="field wide">
+      <label for="id_nome">nome do grupo <i class="obrigatorio" title="obrigatório">*</i></label>
+      <input type="text" name="nome" id="id_nome" value="{{ nome }}" maxlength="80" required autofocus>
+    </div>
+  </div></section>
+  <div class="form-acoes">
+    <button class="btn primary" type="submit">Salvar</button>
+    <a class="btn" href="{{ url('conversa', conversa.id) }}">Cancelar</a>
+  </div>
+</form>
+{% endblock %}

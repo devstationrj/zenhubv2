@@ -24,11 +24,24 @@
       <header class="chat-topo">
         <button class="chat-voltar" type="button" data-chat-abrir-lista aria-label="Ver as conversas" title="Conversas"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>Conversas</span></button>
         {% if atual.foto %}<img class="avatar avatar-foto" src="/media/{{ atual.foto }}" alt="" width="32" height="32">{% else %}<span class="avatar {% if atual.equipe_cor %}cor-{{ atual.equipe_cor }} avatar-eq{% endif %}">{{ atual.iniciais }}</span>{% endif %}
-        <div><b>{{ atual.nome }}</b><small>{% if atual.tipo == "geral" %}toda a empresa{% elif atual.tipo == "equipe" %}{{ atual.membros }} {% if atual.membros == 1 %}pessoa{% else %}pessoas{% endif %} na equipe{% elif atual.online %}<i class="chat-online on"></i> online agora{% else %}<i class="chat-online"></i> offline{% endif %}</small></div>
+        <div class="chat-topo-texto"><b>{{ atual.nome }}</b><small>{% if atual.tipo == "direta" %}<i class="chat-online {% if atual.online %}on{% endif %}"></i> {% endif %}{{ atual.subtitulo }}</small></div>
         <span class="spacer"></span>
         <details class="chat-item-menu chat-topo-menu" data-chat-menu>
           <summary aria-label="Opções da conversa" title="Opções">⋯</summary>
           <div class="chat-item-menu-itens">
+            {% if atual.tipo == "grupo" %}
+              <a class="chat-menu-link" href="{{ url('membros_do_grupo', atual.id) }}">Ver membros ({{ atual.membros | length }})</a>
+              {% if atual.pode_gerir %}
+                <a class="chat-menu-link" href="{{ url('membros_do_grupo', atual.id) }}#adicionar">Adicionar ou remover</a>
+                <a class="chat-menu-link" href="{{ url('renomear_grupo', atual.id) }}">Renomear</a>
+                {% if not atual.encerrado %}
+                  {{ acao("excluir", "Encerrar grupo", url("encerrar_grupo", atual.id), { base: "", metodo: "post", confirmar: "Encerrar o grupo " ~ atual.nome ~ "?", texto: "Ninguém mais escreve nele. O histórico fica e abre em Arquivados.", botao: "Encerrar" }) }}
+                {% endif %}
+              {% endif %}
+              {% if atual.sou_membro %}
+                {{ acao("sair", "Sair do grupo", url("sair_do_grupo", atual.id), { base: "", metodo: "post", confirmar: "Sair do grupo " ~ atual.nome ~ "?", texto: "Você deixa de ver as mensagens novas. Quem gerencia o grupo pode te chamar de volta.", botao: "Sair" }) }}
+              {% endif %}
+            {% endif %}
             {{ acao("excluir", ("Apagar conversa" if atual.tipo == "direta" else "Limpar conversa"), url("apagar_conversa", atual.id), {
                  base: "", metodo: "post",
                  confirmar: ("Apagar a conversa com " ~ atual.nome ~ "?") if atual.tipo == "direta" else ("Limpar a conversa " ~ atual.nome ~ "?"),
@@ -43,6 +56,9 @@
       </div>
       <div class="chat-digitando" data-chat-digitando aria-live="polite" hidden><i></i><i></i><i></i><span></span></div>
       <div class="chat-solta" data-chat-solta hidden><span>Solte aqui para anexar</span></div>
+      {% if atual.encerrado %}
+      <div class="chat-encerrado">Grupo encerrado{% if atual.encerrada_em %} em {{ atual.encerrada_em | data("d/m/Y") }}{% elif atual.encerra_em %} em {{ atual.encerra_em | data("d/m/Y") }}{% endif %} · só leitura. <a href="{{ url('arquivados') }}">Ver arquivados</a></div>
+      {% else %}
       <form class="chat-escrever" method="post" action="{{ url('enviar_mensagem', atual.id) }}" data-chat-form
             data-digitando="{{ url('digitando_no_chat', atual.id) }}" data-anexar="{{ url('anexar_no_chat', atual.id) }}" data-compartilhar="{{ url('compartilhar_no_chat', atual.id) }}" data-compartilhaveis="{{ url('compartilhaveis') }}" data-contatos="{{ url('contatos_do_chat') }}?conversa={{ atual.id }}">
         <input type="hidden" name="_csrf" value="{{ csrf }}">
@@ -68,8 +84,9 @@
         <input type="file" name="arquivo" multiple>
         <button class="btn tiny" type="submit">Anexar</button>
       </form>
+      {% endif %}
     {% else %}
-      <div class="empty">Escolha uma conversa ao lado.</div>
+      <div class="empty">{% if arquivados %}Escolha um grupo encerrado ao lado para ler o histórico.{% else %}Escolha uma conversa ao lado.{% endif %}</div>
     {% endif %}
   </section>
 </div>

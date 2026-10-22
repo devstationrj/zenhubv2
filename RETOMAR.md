@@ -84,14 +84,12 @@ pg-mem. Migrações até `0014`.
   `criar-superusuario --pessoa`. Em produção: `node backend/cli.js ligar-conta guilherme "Guilherme"`.
 - Os dois itens foram conferidos pelo usuário e estão no git.
 
-- **Chat da empresa inteira — etapa 1, o modelo** (migração 0016, `dominio/grupos.js`): tipo
-  `grupo`, membros por pessoa, grupos entre equipes (acompanham a equipe), encerrar/temporário,
-  arquivados, regras de quem gerencia. Sem tela ainda. **Etapa 2 (a tela)** é o próximo passo:
-  painel esquerdo em seções fixas (Equipes / Grupos / Pessoas por equipe) com busca única e
-  "+ Novo grupo", folha de novo grupo (equipes + pessoas + encerrar em), cabeçalho com subtítulo
-  (online / visto às / N pessoas · M online / encerra em), menu ⋯ (membros, adicionar/remover,
-  renomear, encerrar, sair), "Arquivados". O pedido completo está na mensagem do usuário de
-  22/10/2026 ("O escopo do chat mudou").
+- **Chat da empresa inteira** (migração 0016, `dominio/grupos.js`): etapa 1 (o modelo: tipo
+  `grupo`, membros por pessoa, grupos entre equipes que acompanham a equipe, encerrar/temporário,
+  arquivados) e etapa 2 (a tela: lista única em seções Equipes / Grupos / Pessoas por equipe com busca
+  e "+ Novo grupo", folha de novo grupo, cabeçalho com online / visto às / N pessoas · M online /
+  encerra em, menu ⋯ com membros, adicionar/remover, renomear, encerrar, sair; Arquivados). Prints
+  do desktop e do celular conferidos. Ver DOCUMENTACAO.md, "O chat é da empresa inteira".
 
 ## Próximos passos prováveis
 

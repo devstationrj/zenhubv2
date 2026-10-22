@@ -936,7 +936,7 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
    No computador, lado a lado; no celular, duas telas (static/js/chat.js
    troca com a classe .mostrar-lista; sem conversa aberta é .so-lista).
    ===================================================================== */
-.chat{position:relative; display:grid; grid-template-columns:290px minmax(0,1fr); height:calc(100vh - 200px); min-height:460px; border:1px solid var(--line); border-radius:var(--r); overflow:hidden; background:var(--surface)}
+.chat{position:relative; display:grid; grid-template-columns:340px minmax(0,1fr); height:calc(100vh - 200px); min-height:460px; border:1px solid var(--line); border-radius:var(--r); overflow:hidden; background:var(--surface)}
 .chat-lista{display:flex; flex-direction:column; min-height:0; overflow-y:auto; border-right:1px solid var(--line); background:var(--surface-3)}
 .chat-lista-vivo{display:flex; flex-direction:column; gap:12px; padding:12px 10px; min-width:0}
 .chat-lista{overflow-x:hidden}
@@ -1295,3 +1295,53 @@ mark.mencao{background:var(--accent-soft); color:var(--accent-ink); border-radiu
 .chat-item-linha form,form.chat-item-linha{display:flex}
 form.chat-item-linha .chat-item{flex:1 1 auto}
 form.chat-item-linha .chat-item-texto small{color:var(--accent-ink)}
+
+/* =====================================================================
+   O CHAT DA EMPRESA INTEIRA (22/10/2026, etapa 2): o painel esquerdo em seções,
+   a folha de novo grupo, a página de membros e o cabeçalho novo.
+   ===================================================================== */
+.chat-lista-topo{display:flex; gap:8px; align-items:center; position:sticky; top:0; z-index:2; padding-bottom:6px; background:var(--surface-3)}
+.chat-lista-topo .chat-busca{margin:0; flex:1 1 auto; min-width:0; width:auto; padding:0 10px; font-size:12.5px}
+.chat-lista-topo .acao-raiz,.chat-lista-topo .btn{flex:none; white-space:nowrap}
+.chat-voltar-lista{display:block; padding:6px 10px; font-size:13px; color:var(--accent-ink); text-decoration:none; font-weight:500}
+.chat-secao{display:flex; flex-direction:column; gap:2px; margin-top:6px}
+.chat-secao[hidden],.chat-subgrupo[hidden]{display:none}
+.chat-secao-nome{margin:0; padding:8px 10px 4px; font-size:11.5px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted)}
+.chat-subgrupo{display:flex; flex-direction:column; gap:2px}
+.chat-subgrupo-nome{display:flex; align-items:center; gap:6px; padding:8px 10px 2px; font-size:11.5px; font-weight:600; color:var(--faint)}
+.chat-subgrupo-nome .org-cor{width:7px; height:7px; background:var(--eq, var(--line-strong))}
+.chat-secao-vazia{margin:2px 4px 6px; padding:8px 10px; font-size:12.5px}
+.chat-arquivados-link{display:block; margin-top:10px; padding:8px 10px; font-size:13px; color:var(--muted); text-decoration:none; border-top:1px solid var(--line-soft)}
+.chat-arquivados-link:hover{color:var(--ink)}
+.chat-topo-texto{display:flex; flex-direction:column; line-height:1.3; min-width:0}
+.chat-topo-texto b{font-size:15px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.chat-topo-texto small{font-size:12px; color:var(--muted)}
+.chat-menu-link{display:block; padding:8px 10px; border-radius:6px; color:var(--ink); font-size:13.5px; text-decoration:none}
+.chat-menu-link:hover{background:var(--surface-2)}
+.chat-item-menu-itens .acao-sair button{color:var(--ink)}
+.chat-encerrado{padding:14px 16px; border-top:1px solid var(--line); background:var(--surface-3); color:var(--muted); font-size:13.5px; text-align:center}
+.chat-encerrado a{color:var(--accent-ink)}
+/* A folha de novo grupo: as equipes na cor, as pessoas com busca e chips. */
+.grupo-novo .caixa .org-cor{width:10px; height:10px; flex:none; background:var(--eq, var(--line-strong))}
+.caixa-desligada{opacity:.55; cursor:not-allowed}
+.caixas-pessoas{max-height:320px; overflow-y:auto; padding:2px}
+.caixas-pessoas [hidden]{display:none}
+.grupo-novo .chat-busca,.chat-busca.solta{margin:6px 0}
+.chips{display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 8px}
+.chips[hidden]{display:none}
+.chip{display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border:1px solid var(--accent); border-radius:var(--r-pill); background:var(--accent-soft); color:var(--accent-ink); font:inherit; font-size:13px; font-weight:500; cursor:pointer; animation:pular .3s var(--mola) both}
+.chip span{font-size:15px; line-height:1; opacity:.7}
+.chip:hover span{opacity:1}
+.rotulo{display:block; font-size:13.5px; font-weight:500; margin-bottom:4px}
+.ajuda{margin:0 0 8px; font-size:12.5px; color:var(--muted); line-height:1.5}
+/* A página de membros. */
+.membros-equipes{margin:0 0 14px; font-size:13.5px; color:var(--ink-2); line-height:1.7}
+.membros-lista{list-style:none; margin:0; padding:0; display:flex; flex-direction:column}
+.membro-linha{display:flex; align-items:center; gap:12px; padding:10px 0; border-top:1px solid var(--line-soft)}
+.membro-linha:first-child{border-top:0}
+.membro-linha .avatar{width:32px; height:32px; font-size:12px; flex:none}
+.membro-linha .avatar-foto{object-fit:cover; object-position:center top; border-radius:50%}
+.membro-texto{display:flex; flex-direction:column; gap:2px; min-width:0; flex:1 1 auto; line-height:1.3}
+.membro-texto b{font-size:14px; font-weight:600}
+.membro-texto small{font-size:12px; color:var(--muted)}
+.membro-linha form{flex:none}

@@ -163,19 +163,26 @@
     }
   });
 
-  /* --------------------------------------------- busca de contatos */
+  /* ------------------------------------- a busca (conversa ou pessoa) */
+  // Filtra a lista inteira pelo nome; secao ou subgrupo que ficar vazio some junto.
   var buscaAtual = "";
   function filtrar() {
     var termo = buscaAtual.trim().toLowerCase();
-    var formularios = raiz.querySelectorAll("[data-chat-conversas] [data-nome]");
+    var linhas = raiz.querySelectorAll("[data-chat-conversas] [data-nome]");
     var algum = false;
-    Array.prototype.forEach.call(formularios, function (f) {
+    Array.prototype.forEach.call(linhas, function (f) {
       var bate = !termo || f.getAttribute("data-nome").indexOf(termo) >= 0;
       f.hidden = !bate;
       if (bate) algum = true;
     });
+    Array.prototype.forEach.call(raiz.querySelectorAll("[data-subgrupo]"), function (g) {
+      g.hidden = Boolean(termo) && !g.querySelector("[data-nome]:not([hidden])");
+    });
+    Array.prototype.forEach.call(raiz.querySelectorAll(".chat-secao"), function (s) {
+      s.hidden = Boolean(termo) && !s.querySelector("[data-nome]:not([hidden])");
+    });
     var vazio = raiz.querySelector(".chat-sem-contato");
-    if (vazio) vazio.hidden = algum;
+    if (vazio) vazio.hidden = algum || !termo;
   }
   raiz.addEventListener("input", function (evento) {
     if (evento.target instanceof HTMLInputElement && evento.target.hasAttribute("data-chat-busca")) {

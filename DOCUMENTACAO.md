@@ -371,6 +371,26 @@ true})` lista só os encerrados. A conversa a dois pode ser com qualquer conta a
 o sino de um grupo são os membros com conta. `equipesDe`/`garantirConversasDasEquipes` não
 mudaram: a conversa de equipe continua uma por equipe.
 
+**A tela do chat da empresa inteira** (etapa 2, mesma data). O painel esquerdo é **uma lista só, uma
+rolagem só** (`_chat_lista.html`, `secoes` montadas em `visoes/chat.js`): em cima a busca
+("Buscar conversa ou pessoa…", filtra tudo abaixo e esconde seção ou equipe que ficar vazia,
+`chat.js`) e o botão "+ Novo grupo"; depois as seções fixas **Equipes** (as minhas), **Grupos** (a
+geral e os grupos ativos de que faço parte) e **Pessoas** (todas as contas ativas menos a minha, por
+equipe — a primeira equipe de cada uma, "Sem equipe" por último; quem não tem conversa aparece com
+"sem mensagens ainda" e um clique abre a direta); mais recente primeiro em cada seção; "Arquivados"
+no fim (`/chat/arquivados/`, a mesma tela com só os grupos encerrados). Não há mais abas nem
+"+ Conversar com alguém". O **cabeçalho** da conversa diz quem ela é (`decorarAtual`): direta "online"
+ou "visto às HH:MM" (o hub guarda na memória quando cada conta saiu, `hub.vistoEm`; some ao
+reiniciar); equipe "N pessoas · M online"; grupo "N pessoas · encerra em DD/MM". O menu ⋯ do grupo:
+ver membros, adicionar ou remover, renomear, encerrar (quem gerencia) e sair (qualquer membro).
+**Novo grupo** (`/chat/grupos/novo/`, `chat_grupo_novo.html`): nome, equipes em caixas (as de que não
+faço parte ficam desligadas, menos para quem administra), pessoas com busca e chips (`static/js/grupo.js`)
+e "encerrar em"; criar abre a conversa. **Membros** (`/chat/:id/membros/`, `chat_membros.html`): cada
+um com as etiquetas das equipes e "pela equipe" ou "avulso"; quem gerencia tira e adiciona ali.
+Grupo encerrado abre só para ler: sem campo de escrever, com a faixa "Grupo encerrado". As rotas
+dos grupos se chamam `*_do_grupo` porque `remover_membro` já era dos quadros das Demandas.
+`test/chat-tela.test.js` cobre a tela; `test/chat-conversas.test.js`, a lista.
+
 Com isso, **todas as abas do operacional novo têm tela**; o que decide quem as vê continua sendo
 "Abas em desenvolvimento" na Administração (`ABAS_OCULTAVEIS`).
 
