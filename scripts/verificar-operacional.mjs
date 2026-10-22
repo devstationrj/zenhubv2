@@ -91,7 +91,6 @@ try {
   const { sessionId } = await cdp("Target.attachToTarget", { targetId, flatten: true });
   const call = (method, params) => cdp(method, params, sessionId);
   await call("Page.enable"); await call("Runtime.enable");
-  for (const [name, value] of navegador.cookies) await call("Network.setCookie", { name, value, url: app.base, httpOnly: true });
   const evaluate = async (expression) => {
     const r = await call("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
@@ -108,6 +107,37 @@ try {
     await evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))");
   }
   const resultados = [];
+  // Acesso: o ceu permanece visivel nos dois temas, inclusive com a antiga preferencia off.
+  const medirCeu = () => evaluate(`(() => {
+    const c=document.querySelector('#ceu'), dados=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+    let pixels=0, assinatura=0;
+    for(let i=3;i<dados.length;i+=4){if(dados[i])pixels++;assinatura=(assinatura+dados[i]*(i%997))%2147483647;}
+    return {display:getComputedStyle(c).display,pixels,assinatura,fundo:getComputedStyle(document.body).backgroundColor};
+  })()`);
+  for (const [width,height] of [[1440,900],[390,844]]) {
+    await call("Emulation.setDeviceMetricsOverride", {width,height,deviceScaleFactor:1,mobile:width<900});
+    for (const tema of ["dia","noite"]) {
+      await navegar("/contas/entrar/");
+      await evaluate(`localStorage.setItem('central-zen:tema',${JSON.stringify(tema)});localStorage.setItem('central-zen:ceu','off')`);
+      for (const [nome,rota] of [["login","/contas/entrar/"],["pedir-acesso","/contas/pedir-acesso/"]]) {
+        await navegar(rota);
+        assert.equal(await evaluate("document.documentElement.dataset.tema"),tema);
+        const ceu=await medirCeu();
+        assert.equal(ceu.display,"block"); assert.ok(ceu.pixels>100); assert.equal(ceu.fundo,"rgb(16, 17, 20)");
+        const botao=await evaluate(`(() => {const b=document.querySelector('.login-campos button[type=submit]'),r=b.getBoundingClientRect();return {altura:r.height,depois:getComputedStyle(b,'::after').content,alinhamento:getComputedStyle(b).justifyContent,documento:document.documentElement.scrollWidth};})()`);
+        assert.equal(botao.alinhamento,"center"); assert.ok(botao.altura>=44); assert.ok(["none","normal"].includes(botao.depois)); assert.ok(botao.documento<=width+1);
+        const img=await call("Page.captureScreenshot",{format:"png"});
+        await writeFile(path.join(imagens,`${nome}-${width}-${tema}.png`),Buffer.from(img.data,"base64"));
+      }
+    }
+  }
+  await call("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
+  await evaluate("new Promise(r=>setTimeout(r,100))");
+  const ceuParado=await medirCeu();
+  await evaluate("new Promise(r=>setTimeout(r,150))");
+  assert.deepEqual(await medirCeu(),ceuParado,"Movimento reduzido deve manter as estrelas paradas");
+  await call("Emulation.setEmulatedMedia",{features:[]});
+  for (const [name, value] of navegador.cookies) await call("Network.setCookie", { name, value, url: app.base, httpOnly: true });
   for (const [width, height, tema] of [[1680,1000,"noite"], [1440,900,"dia"], [390,844,"noite"], [360,740,"dia"], [844,390,"noite"]]) {
     await call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 900 });
     for (const [nome, rota] of [["visao", "/"], ["agenda", "/agenda/?ver=semana"], ["projeto", `/projetos/${projetoZen}/`], ["projeto-pauta", `/projetos/${projetoZen}/pauta/`], ["projeto-etapas", `/projetos/${projetoZen}/fluxo/`], ["mural", "/mural/"], ["projetos", "/projetos/"], ["equipe", "/equipe/"], ["influenciadores", "/influenciadores/"], ["metricas", "/metricas/"], ["quadros", "/demandas/"], ["kanban", `/demandas/${quadro}/`], ["cartao", `/demandas/cartoes/${destaque}/`], ["perfil", "/contas/perfil/"], ["trello", "/demandas/importar/trello/"], ["notificacoes", "/notificacoes/"]]) {
@@ -142,6 +172,8 @@ try {
         await writeFile(path.join(imagens, `sino-${width}-${tema}.png`), Buffer.from(img.data, "base64"));
       }
       if (nome === "visao") {
+        const demanda=await evaluate(`(() => {const b=document.querySelector('.barra-topo .acao-adicionar');return {depois:getComputedStyle(b,'::after').content,icone:!!b.querySelector('.acao-icone'),destino:b.getAttribute('href')};})()`);
+        assert.ok(["none","normal"].includes(demanda.depois)); assert.equal(demanda.icone,true); assert.equal(new URL(demanda.destino,app.base).pathname,'/demandas/cartoes/novo/');
         await evaluate("document.querySelector('.seletor-fonte[data-fonte=agenda]').click()");
         assert.equal(await evaluate("document.querySelector('[data-metricas-palco]').dataset.fonteAtiva"), "agenda");
         assert.equal(await evaluate("getComputedStyle(document.querySelector('.metricas-secao[data-area=demandas]')).display"), "none");
@@ -213,7 +245,7 @@ try {
   assert.equal((await navegador.post(`/esteira/novo/?projeto=${projetoZen}`,{titulo:"Entrega ao vivo no projeto",tipo:"post",etapa:etapasZen[0].id,prioridade:"media",equipe:"",responsavel:"",aprovacao:"",descricao:"",prazo:""})).status,302);
   await esperar(() => evaluate("document.body.textContent.includes('Entrega ao vivo no projeto')"), "Projeto nao recebeu trabalho por SSE");
   assert.deepEqual(erros, []);
-  console.log(JSON.stringify({ imagens, resultados, verificacoes: ["Temas com fundos da referencia e botao pelo teclado", "Escolha do tema persistida", "Sino com agenda e um resumo do chat por SSE", "Ler avisos preserva o chat; ler chat em outra aba atualiza o sino", "Seletor da Visao geral", "Preferencia pessoal persistida", "Visao geral e demandas atualizadas por SSE", "Busca de quadros", "Arrastar entre listas", "Cinco combinacoes de tela e tema, incluindo celular na horizontal", "Sem erros de JavaScript"] }, null, 2));
+  console.log(JSON.stringify({ imagens, resultados, verificacoes: ["Estrelas no login e pedido de acesso nos dois temas", "Movimento reduzido preserva estrelas paradas", "Botoes sem quadrado com seta e login centralizado", "Temas com fundos da referencia e botao pelo teclado", "Escolha do tema persistida", "Sino com agenda e um resumo do chat por SSE", "Ler avisos preserva o chat; ler chat em outra aba atualiza o sino", "Seletor da Visao geral", "Preferencia pessoal persistida", "Visao geral e demandas atualizadas por SSE", "Busca de quadros", "Arrastar entre listas", "Cinco combinacoes de tela e tema, incluindo celular na horizontal", "Sem erros de JavaScript"] }, null, 2));
   await cdp("Browser.close");
 } finally {
   if (ws?.readyState === 1) ws.close();

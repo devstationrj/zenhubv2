@@ -2,14 +2,14 @@
  * Céu de estrelas — fundo animado da Central de Marketing.
  *
  * Duas intensidades, escolhidas pelo atributo data-ceu no <body>:
- *   data-ceu="forte"     → tela de login: campo denso, com brilho e paralaxe
- *   data-ceu="discreto"  → painel e admin: poucas estrelas, bem apagadas
+ *   data-ceu="forte"     → telas de acesso: campo denso, com brilho e paralaxe
+ *   data-ceu="discreto"  → intensidade suave, reservada para outras telas
  *
  * Três cuidados que não são enfeite:
  *   - respeita "prefers-reduced-motion": quem pediu menos movimento vê o céu
  *     parado, não some nada;
  *   - pausa quando a aba sai de foco, para não gastar bateria à toa;
- *   - o botão de desligar guarda a escolha no navegador de cada pessoa.
+ *   - nas telas de acesso o céu é o fundo padrão, nos dois temas.
  */
 (function () {
   "use strict";
@@ -18,6 +18,7 @@
   if (!canvas || !canvas.getContext) return;
 
   var corpo = document.body;
+  var sempreVisivel = corpo.classList.contains("pagina-acesso");
   var CHAVE = "central-zen:ceu";
 
   // --- preferência de quem está olhando -------------------------------
@@ -35,7 +36,7 @@
       /* privado ou bloqueado: a escolha vale só nesta visita */
     }
   }
-  if (!ceuLigado()) corpo.classList.add("sem-ceu");
+  if (!sempreVisivel && !ceuLigado()) corpo.classList.add("sem-ceu");
 
   var botao = document.querySelector("[data-ceu-toggle]");
   if (botao) {
@@ -67,9 +68,9 @@
     ? { densidade: 0.00038, opacidade: 1.0, brilho: 1.0, deriva: 0.42, paralaxe: 22, halo: 140, cadente: 0.0016 }
     : { densidade: 0.00013, opacidade: 0.62, brilho: 0.55, deriva: 0.07, paralaxe: 0, halo: 0, cadente: 0.0003 };
 
-  // O céu só existe no tema Noite (static/js/tema.js), no painel e no login.
-  function temaDia() {
-    return document.documentElement.getAttribute("data-tema") !== "noite";
+  // O login mantém o céu independente do tema e da preferência antiga do painel.
+  function temaEscondeCeu() {
+    return !sempreVisivel && document.documentElement.getAttribute("data-tema") !== "noite";
   }
 
   var ctx = canvas.getContext("2d", { alpha: true });
@@ -235,7 +236,7 @@
 
   function laco() {
     quadro = null;
-    if (corpo.classList.contains("sem-ceu") || document.hidden || temaDia()) {
+    if (corpo.classList.contains("sem-ceu") || document.hidden || temaEscondeCeu()) {
       return;
     }
     desenhar(performance.now());
@@ -269,9 +270,9 @@
     else atualizar();
   });
 
-  // Trocou de tema: no Dia o laço para sozinho; na Noite volta a desenhar.
+  // A troca de tema preserva o céu nas telas de acesso.
   document.addEventListener("tema:mudou", function () {
-    if (!temaDia()) dimensionar();
+    if (!temaEscondeCeu()) dimensionar();
     atualizar();
   });
 

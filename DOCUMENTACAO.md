@@ -608,8 +608,9 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   `frontend/static/css/area-trabalho.css` (o que é de uma tela só) são o visual, e **toda cor
   sai de um token**: cor fixa no CSS quebra um dos temas.
   - **Dia (padrão):** fundo `#efeeeb`, conforme a referência do usuário, cartões brancos com borda de 1px e sem sombra, o azul
-    elétrico (`--accent`, `#0004f6`) só no botão principal (que leva o quadrado com a seta, do
-    Legency), no foco e na linha do gráfico; a régua de números (`.kpis`) é o cartão preto
+    elétrico (`--accent`, `#0004f6`) só no botão principal, no foco e na linha do gráfico;
+    botões têm conteúdo centralizado e o ícone da ação, sem o quadrado decorativo com seta.
+    A régua de números (`.kpis`) é o cartão preto
     (`--destaque-*`); uma grotesca só (DM Sans), título a 28px, rótulos em caixa baixa.
     Regras de tela de app: sem vidro, brilho, gradiente, mono, caixa alta espaçada ou
     numeração de seção; o login é página, não app, e mantém o céu e o degradê.
@@ -623,7 +624,7 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   O **esqueleto** é "moldura e folha" (*tinted frame, white sheet*, o arranjo mais comum entre
   os painéis de referência): a **barra lateral** (`parciais/_navegacao.html`, 228px, marca em cima, as
   seções em grupos com ícone SVG inline, a conta embaixo) e a **barra do topo** (`.barra-topo`, 48px,
-  no `base.html`: a trilha "Central de Marketing / tela", a ação principal com o quadrado da seta e o
+  no `base.html`: a trilha "Central de Marketing / tela", a ação principal e o
   seletor de tema) formam um L na cor do fundo, sem linha entre elas; a tela vive numa **folha**
   na cor do fundo (`main.folha`, borda de 1px, cantos de 16px, 8px afastada da direita e de baixo) que começa
   com o título a 24px e a frase do dia. As abas ficam na barra lateral porque são dez destinos:
@@ -638,16 +639,17 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   horizontal que aparecia na lista do chat era o `translateX` do hover empurrando o item para fora
   do contêiner (causa corrigida: o deslocamento é só do texto, e a lista tem `overflow-x:hidden`
   como cerca). O Chrome headless das fotos não desenha barras: confira no navegador.
-- **O céu de estrelas** (`frontend/static/js/estrelas.js`, canvas) só existe no tema Noite:
-  apenas no login (`data-ceu="forte"`). A área de trabalho mantém o fundo sólido pedido pelo usuário.
-  No tema Dia ele some e para de desenhar. Respeita `prefers-reduced-motion` e
-  pausa com a aba em segundo plano.
+- **O céu de estrelas** (`frontend/static/js/estrelas.js`, canvas) fica visível no login e no
+  pedido de acesso (`.pagina-acesso`, `data-ceu="forte"`) **nos dois temas**. Essas páginas usam
+  o fundo escuro `--ceu-fundo` e não herdam a preferência antiga de desligar o céu do painel.
+  Campos e formulário continuam acompanhando Dia/Noite; a área de trabalho mantém seu fundo sólido.
+  Respeita `prefers-reduced-motion` (estrelas paradas) e pausa com a aba em segundo plano.
 - **O login é a mesma casa do painel** (refeito em 21/10/2026, `contas/entrar.html`): a folha
   branca sobre o fundo, dividida em dois. À esquerda o cartão preto (`.login-capa`) com a marca e a
   frase "Da ideia ao resultado, tudo em um só lugar." a 40px em DM Sans 600, duas linhas, mais uma
-  frase de apoio; à direita a caixa de entrar com os campos e o botão do painel (azul, com o
-  quadrado da seta). O login continua sendo a frase, não o formulário. Segue os dois temas
-  (carrega `tema.js`); não tem mais tokens próprios nem fonte própria. Sem degradê, sem vidro,
+  frase de apoio; à direita a caixa de entrar com os campos e o botão azul, de altura mínima
+  de 44px e texto centralizado. O login continua sendo a frase, não o formulário. Segue os dois temas
+  (carrega `tema.js`); usa as fontes e os tokens comuns, com fundo fixo para o céu. Sem degradê, sem vidro,
   sem brilho.
 - **Sem framework de frontend nas telas do painel.** Templates e CSS; JavaScript só onde
   paga o custo. **A exceção é a caixa de entrar, que é React** (desde 01/10/2026): o fonte é `frontend/react/login.jsx` e `npm run build` gera

@@ -109,6 +109,20 @@ pg-mem. Migrações até `0014`.
 
 ## Próximos passos prováveis
 
+### Botões e estrelas do login (22/10/2026, Codex)
+
+- Removido o quadrado branco com seta dos botões primários. “Nova demanda” mantém o ícone
+  de adicionar e espaçamento uniforme; “Entrar” e “Pedir acesso” têm rótulo centralizado e
+  altura mínima de 44px. Links, formulários e estados do React continuam iguais.
+- Login e pedido de acesso têm `.pagina-acesso`: o céu fica visível **nos dois temas**, sobre
+  `--ceu-fundo: #101114`, inclusive para quem tinha o antigo `central-zen:ceu=off`. O formulário
+  continua seguindo Dia/Noite. A área logada mantém o fundo sólido.
+- Movimento reduzido mantém as estrelas paradas; segundo plano pausa a animação. QA em
+  `scripts/verificar-operacional.mjs` confere renderização real do canvas nos dois temas,
+  desktop/celular, preferência antiga desligada e estabilidade com movimento reduzido.
+- Validação: **41 testes de acesso/componentes** passaram e **94 capturas** no QA visual,
+  sem erros de JavaScript ou overflow horizontal. Sem alteração de banco ou permissões.
+
 ### Notificações da agenda e temas (22/10/2026, Codex)
 
 - Sino e página mostram somente criação/edição, reagendamento e exclusão da agenda compartilhada.

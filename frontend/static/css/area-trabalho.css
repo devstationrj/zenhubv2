@@ -1005,7 +1005,6 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
 .chat-escrever textarea{flex:1 1 auto; min-height:42px; max-height:160px; resize:none; padding:10px 14px; font-size:15px; line-height:1.4; border-radius:21px}
 .chat-enviar{min-height:42px; padding:0 14px; gap:6px; border-radius:21px}
 .area-trabalho .btn.primary.chat-enviar:not(.tiny):not(.form-excluir){padding:0 16px}
-.area-trabalho .btn.primary.chat-enviar:not(.tiny):not(.form-excluir)::after{display:none}
 .msg.minha .msg-quem{display:none}
 .chat-conversa>.empty{margin:auto}
 
