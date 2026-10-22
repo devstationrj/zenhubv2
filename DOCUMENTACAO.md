@@ -614,11 +614,15 @@ horizontalmente. Funciona também para leitores, não altera dados e ignora cart
 formulários e botões. No toque continua valendo a rolagem nativa e a pressão para pegar cartões.
 Durante o gesto a atualização do bloco fica segurada; a rolagem e o SSE são liberados ao soltar.
 
-**Arrastar listas/colunas**: pegue pelo cabeçalho e leve para a posição desejada. A coluna
+**Arrastar listas/colunas**: pegue pela alça de pontos no cabeçalho e leve para a posição desejada. A coluna
 inteira acompanha o mouse, a vaga indica onde vai ficar e as bordas rolam o quadro. Esc,
 perda de foco/captura, botão solto ou soltar fora do quadro cancelam sem gravar. O fundo
-continua sendo navegação, sem disputar o gesto com o cabeçalho. No toque, os menus
-“Para a esquerda/direita” e a rolagem nativa seguem disponíveis, inclusive sem JavaScript.
+continua sendo navegação, sem disputar o gesto com o cabeçalho. A alça funciona também
+por toque; só ela usa `touch-action:none`, preservando a rolagem nativa no restante do
+quadro. Ao iniciar por toque, a captura implícita da alça passa para o quadro sem cancelar
+o arraste. Clicar na alça ou ativá-la com Enter abre o menu da lista, com estado expandido
+acessível; os comandos “Para a esquerda/direita” continuam disponíveis sem JavaScript.
+O ícone de chat ao lado do título abre o envio daquela lista, só para quem pode compartilhá-la.
 Só dono/editor recebem `data-mover-lista`. A mesma rota `mover_lista` aceita o formulário
 anterior ou `antes`, `ordem` (IDs visíveis antes do gesto) e `arquivadas` (0/1), com CSRF.
 `moverLista` serializa os movimentos por quadro, confere a ordem na transação e responde

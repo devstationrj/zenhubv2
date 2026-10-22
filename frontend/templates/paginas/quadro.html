@@ -52,7 +52,7 @@
   <p class="aviso-leitura">{% if lista_restrita %}Esta lista{% else %}Este quadro{% endif %} foi compartilhad{% if lista_restrita %}a{% else %}o{% endif %} com você só para ver.</p>
 {% endif %}
 
-<p class="quadro-dica-mouse">{% if pode_mexer %}Arraste os cartões{% if not lista_restrita %} ou o cabeçalho das listas{% endif %} para organizar. {% endif %}Para navegar para os lados, segure e puxe o fundo do quadro.</p>
+<p class="quadro-dica-mouse">{% if pode_mexer %}Arraste os cartões para organizar.{% if not lista_restrita %} Para mover uma coluna inteira, arraste pela alça de pontos no cabeçalho.{% endif %} {% endif %}Para navegar para os lados, segure e puxe o fundo do quadro.</p>
 <div class="board quadro-pessoal" data-quadro="lista" data-ordem
      data-navegar-quadro
      data-listas-arquivadas="{% if filtros.estado == 'arquivados' %}1{% else %}0{% endif %}"

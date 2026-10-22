@@ -149,10 +149,10 @@ try {
   assert.deepEqual(await medirCeu(),ceuParado,"Movimento reduzido deve manter as estrelas paradas");
   await call("Emulation.setEmulatedMedia",{features:[]});
   for (const [name, value] of navegador.cookies) await call("Network.setCookie", { name, value, url: app.base, httpOnly: true });
-  for (const [width, height, tema] of (somenteGestos ? [[1024,800,"noite"]] : [[1680,1000,"noite"], [1440,900,"dia"], [390,844,"noite"], [360,740,"dia"], [844,390,"noite"]])) {
+  for (const [width, height, tema] of [[1680,1000,"noite"], [1440,900,"dia"], [390,844,"noite"], [360,740,"dia"], [844,390,"noite"]]) {
     await call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 900 });
     for (const [nome, rota] of [["visao", "/"], ["agenda", "/agenda/?ver=semana"], ["projeto", `/projetos/${projetoZen}/`], ["projeto-pauta", `/projetos/${projetoZen}/pauta/`], ["projeto-etapas", `/projetos/${projetoZen}/fluxo/`], ["mural", "/mural/"], ["projetos", "/projetos/"], ["equipe", "/equipe/"], ["influenciadores", "/influenciadores/"], ["metricas", "/metricas/"], ["quadros", "/demandas/"], ["kanban", `/demandas/${quadro}/`], ["cartao", `/demandas/cartoes/${destaque}/`], ["perfil", "/contas/perfil/"], ["trello", "/demandas/importar/trello/"], ["notificacoes", "/notificacoes/"], ["compartilhar", `/demandas/${quadroEquipe}/compartilhar/`], ["enviar-quadro", `/demandas/${quadro}/enviar-chat/`], ["enviar-lista", `/demandas/listas/${listaRecebida}/enviar-chat/`], ["lista-compartilhada", `/demandas/listas/${listaRecebida}/`]]) {
-      if (somenteGestos && !["kanban", "quadros"].includes(nome)) continue;
+      if (somenteGestos && !["kanban", "quadros", "lista-compartilhada"].includes(nome)) continue;
       await navegar(rota);
       await evaluate(`if (document.documentElement.dataset.tema !== ${JSON.stringify(tema)}) document.querySelector('[data-tema-alternar]').click()`);
       await evaluate("new Promise(r => setTimeout(r, 350))");
@@ -377,6 +377,55 @@ try {
   await call("Input.dispatchMouseEvent",{type:"mouseReleased",button:"left",clickCount:1,...menuLista});
   assert.ok(await evaluate(`document.querySelector('[data-lista="${listas[1]}"] .lista-menu').open&&!document.body.classList.contains('arrastando-lista')`),"Menu continua abrindo");
   await evaluate(`document.querySelector('[data-lista="${listas[1]}"] .lista-menu').open=false`);
+  // A alca tambem funciona pelo teclado; o atalho de chat nao inicia um arraste.
+  await evaluate(`document.querySelector('[data-lista="${listas[1]}"] [data-alca-lista]').focus()`);
+  await call("Input.dispatchKeyEvent",{type:"keyDown",key:"Enter",code:"Enter",text:"\r",windowsVirtualKeyCode:13});
+  await call("Input.dispatchKeyEvent",{type:"keyUp",key:"Enter",code:"Enter",windowsVirtualKeyCode:13});
+  assert.ok(await evaluate(`document.querySelector('[data-lista="${listas[1]}"] .lista-menu').open&&document.querySelector('[data-lista="${listas[1]}"] [data-alca-lista]').getAttribute('aria-expanded')==='true'`),"Alca deve oferecer menu pelo teclado");
+  await evaluate(`document.querySelector('[data-lista="${listas[1]}"] .lista-menu').open=false`);
+  const linkLista=await evaluate(`(() => {const a=document.querySelector('[data-lista="${listas[1]}"] .lista-enviar-chat');a.scrollIntoView({block:'nearest'});const r=a.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};})()`);
+  const antesDoAtalho=await ordemListas();
+  await call("Input.dispatchMouseEvent",{type:"mousePressed",button:"left",clickCount:1,...linkLista});
+  await call("Input.dispatchMouseEvent",{type:"mouseReleased",button:"left",clickCount:1,...linkLista});
+  await esperar(()=>evaluate(`location.pathname==='/demandas/listas/${listas[1]}/enviar-chat/'`),"Atalho da coluna nao abriu o envio no chat");
+  assert.deepEqual(await ordemListas(),antesDoAtalho);
+  // Toque real na alca: move, salva e cancela sem disputar a rolagem pelo fundo.
+  await call("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  await call("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:1});
+  await navegar(`/demandas/${quadro}/`);
+  const antesDoToque=await ordemListas();
+  async function esperarAlcaVisivel() {
+    await evaluate("document.querySelector('[data-navegar-quadro]').scrollLeft=0");
+    await esperar(()=>evaluate("(() => {const a=document.querySelector('[data-alca-lista]');if(!a)return false;const r=a.getBoundingClientRect();return document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('[data-alca-lista]')===a;})()"),"Alca deve estar visivel e livre da transicao da navegacao mobile");
+  }
+  await esperarAlcaVisivel();
+  const pontosToque=await evaluate("(() => {const q=document.querySelector('[data-navegar-quadro]');q.scrollLeft=0;const r=q.querySelector('[data-alca-lista]').getBoundingClientRect(),b=q.getBoundingClientRect();return {a:{x:r.left+r.width/2,y:r.top+r.height/2},b:{x:b.right-25,y:r.top+r.height/2}};})()");
+  await call("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{...pontosToque.a,id:1}]});
+  for(let i=1;i<=12;i++) await call("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{id:1,x:pontosToque.a.x+(pontosToque.b.x-pontosToque.a.x)*i/12,y:pontosToque.b.y}]});
+  assert.ok(await evaluate("document.body.classList.contains('arrastando-lista')"),"Toque na alca deve mover a coluna");
+  await esperar(()=>evaluate("document.querySelector('[data-navegar-quadro]').scrollLeft>70"),"Toque na alca nao rolou pela borda");
+  await call("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+  const ordemDepoisToque=await evaluate("Array.from(document.querySelector('[data-navegar-quadro]').children).filter(l=>l.dataset.lista).map(l=>Number(l.dataset.lista))");
+  assert.notDeepEqual(ordemDepoisToque,antesDoToque,"Toque deve mudar a ordem das colunas");
+  await esperar(async()=>JSON.stringify(await ordemListas())===JSON.stringify(ordemDepoisToque),"Ordem movida pelo toque nao foi salva");
+  await navegar(`/demandas/${quadro}/`);
+  await esperarAlcaVisivel();
+  const alcaToque=await evaluate("(() => {const q=document.querySelector('[data-navegar-quadro]');q.scrollLeft=0;const r=q.querySelector('[data-alca-lista]').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};})()");
+  await call("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{...alcaToque,id:1}]});
+  await call("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:alcaToque.x+70,y:alcaToque.y,id:1}]});
+  assert.ok(await evaluate("document.body.classList.contains('arrastando-lista')"));
+  await call("Input.dispatchTouchEvent",{type:"touchCancel",touchPoints:[]});
+  await esperar(()=>evaluate("!document.querySelector('.lista-fantasma')&&!document.querySelector('[data-navegar-quadro]').hasAttribute('data-segurar')"),"TouchCancel nao liberou a coluna");
+  assert.deepEqual(await ordemListas(),ordemDepoisToque);
+  const fundoToque=await evaluate("(() => {const q=document.querySelector('[data-navegar-quadro]');q.scrollLeft=0;const r=q.getBoundingClientRect();return {x:r.left+260,y:r.top+5};})()");
+  await call("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{...fundoToque,id:1}]});
+  for(let i=1;i<=8;i++) await call("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:fundoToque.x-i*20,y:fundoToque.y,id:1}]});
+  await call("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+  await esperar(()=>evaluate("document.querySelector('[data-navegar-quadro]').scrollLeft>30&&!document.body.classList.contains('arrastando-lista')"),"Fora da alca deve continuar a rolagem nativa");
+  assert.deepEqual(await ordemListas(),ordemDepoisToque);
+  await writeFile(path.join(imagens,"colunas-alcas-mobile.png"),Buffer.from((await call("Page.captureScreenshot",{format:"png"})).data,"base64"));
+  await call("Emulation.setTouchEmulationEnabled",{enabled:false});
+  await call("Emulation.setDeviceMetricsOverride",{width:1024,height:800,deviceScaleFactor:1,mobile:false});
   const abrir=await evaluate(`(() => {const a=document.querySelector('[data-cartao="${destaque}"] .abrir-cartao');a.scrollIntoView({block:'nearest'});const r=a.getBoundingClientRect();return {x:r.left+20,y:r.top+r.height/2};})()`);
   await call("Input.dispatchMouseEvent",{type:"mousePressed",button:"left",clickCount:1,...abrir});
   await call("Input.dispatchMouseEvent",{type:"mouseReleased",button:"left",clickCount:1,...abrir});
@@ -438,7 +487,7 @@ try {
     assert.ok(await evaluate("document.querySelector('[data-seletor=compartilhar]').hidden&&document.activeElement.matches('[data-abrir=compartilhar]')"));
   }
   assert.deepEqual(erros, []);
-  console.log(JSON.stringify({ imagens, resultados, verificacoes: ["Estrelas no login e pedido de acesso nos dois temas", "Movimento reduzido preserva estrelas paradas", "Botoes sem quadrado com seta e login centralizado", "Temas com fundos da referencia e botao pelo teclado", "Escolha do tema persistida", "Sino com agenda e um resumo do chat por SSE", "Ler avisos preserva o chat; ler chat em outra aba atualiza o sino", "Preferencia pessoal persistida", "Visao geral e demandas atualizadas por SSE", "Busca de quadros", "Ordem pessoal dos quadros persistida", "Quadro, lista e cartao enviados pelo chat", "Lista recebida isolada com criacao de cartoes", "Seletor mobile visivel e com botao de fechar", "Cartoes entre listas e etapas do projeto", "Colunas pelo cabecalho: persistencia, cancelamentos, falhas e rolagem nas bordas", "Ordem das colunas atualizada por SSE", "Fundo navegavel para editores e leitores", somenteGestos ? "Capturas reduzidas para repetir os gestos" : "Cinco combinacoes de tela e tema, incluindo celular na horizontal", "Sem erros de JavaScript"] }, null, 2));
+  console.log(JSON.stringify({ imagens, resultados, verificacoes: ["Estrelas no login e pedido de acesso nos dois temas", "Movimento reduzido preserva estrelas paradas", "Botoes sem quadrado com seta e login centralizado", "Temas com fundos da referencia e botao pelo teclado", "Escolha do tema persistida", "Sino com agenda e um resumo do chat por SSE", "Ler avisos preserva o chat; ler chat em outra aba atualiza o sino", "Preferencia pessoal persistida", "Visao geral e demandas atualizadas por SSE", "Busca de quadros", "Ordem pessoal dos quadros persistida", "Quadro, lista e cartao enviados pelo chat", "Lista recebida isolada com criacao de cartoes", "Seletor mobile visivel e com botao de fechar", "Cartoes entre listas e etapas do projeto", "Colunas pelo cabecalho: persistencia, cancelamentos, falhas e rolagem nas bordas", "Ordem das colunas atualizada por SSE", "Alca das colunas por mouse e toque; teclado e atalho de chat", "Toque cancelado e rolagem nativa preservada", "Fundo navegavel para editores e leitores", somenteGestos ? "Capturas reduzidas para repetir os gestos" : "Cinco combinacoes de tela e tema, incluindo celular na horizontal", "Sem erros de JavaScript"] }, null, 2));
   await cdp("Browser.close");
 } finally {
   if (ws?.readyState === 1) ws.close();

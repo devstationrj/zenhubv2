@@ -80,21 +80,23 @@
   }, true);
 
   // A coluna inteira muda de lugar pelo cabecalho; cartoes mantem o gesto proprio.
-  // No toque, os menus e a rolagem nativa continuam disponiveis.
+  // No toque, so a alca inicia o arraste; o resto do quadro mantem a rolagem nativa.
   var listaPendente = null;
   var listaArrastada = null;
   var salvandoLista = false;
   function listasDo(quadro) { return Array.from(quadro.children).filter(function (el) { return el.hasAttribute("data-lista"); }); }
   function ordemDasListas(quadro) { return listasDo(quadro).map(function (el) { return el.dataset.lista; }); }
   document.addEventListener("pointerdown", function (ev) {
-    if (salvandoLista || listaArrastada || ev.pointerType !== "mouse" || ev.button !== 0 || ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey || !(ev.target instanceof Element)) return;
-    if (ev.target.closest("a,button,input,select,textarea,label,form,summary,details")) return;
+    if (salvandoLista || listaArrastada || ev.isPrimary === false || ev.button !== 0 || ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey || !(ev.target instanceof Element)) return;
+    var alca = ev.target.closest("[data-alca-lista]");
+    if (ev.pointerType !== "mouse" && !alca) return;
+    if (!alca && ev.target.closest("a,button,input,select,textarea,label,form,summary,details")) return;
     var cabecalho = ev.target.closest("[data-mover-lista]");
     if (!cabecalho) return;
     var lista = cabecalho.closest("[data-lista]");
     var quadro = lista && lista.closest("[data-navegar-quadro]");
     if (!quadro || quadro.hasAttribute("data-segurar")) return;
-    listaPendente = { lista: lista, quadro: quadro, url: cabecalho.dataset.moverLista, id: ev.pointerId, x: ev.clientX, y: ev.clientY };
+    listaPendente = { lista: lista, quadro: quadro, url: cabecalho.dataset.moverLista, id: ev.pointerId, mouse: ev.pointerType === "mouse", x: ev.clientX, y: ev.clientY };
   });
   document.addEventListener("dragstart", function (ev) {
     if (ev.target instanceof Element && ev.target.closest("[data-mover-lista]")) ev.preventDefault();
@@ -102,7 +104,7 @@
   document.addEventListener("pointermove", function (ev) {
     var p = listaPendente;
     if (p && p.id === ev.pointerId) {
-      if (!(ev.buttons & 1) || !p.lista.isConnected) { listaPendente = null; return; }
+      if ((p.mouse && !(ev.buttons & 1)) || !p.lista.isConnected) { listaPendente = null; return; }
       if (Math.hypot(ev.clientX - p.x, ev.clientY - p.y) < 6) return;
       listaPendente = null;
       var r = p.lista.getBoundingClientRect();
@@ -128,7 +130,7 @@
     }
     var a = listaArrastada;
     if (!a || a.id !== ev.pointerId) return;
-    if (!(ev.buttons & 1)) return soltarLista(true);
+    if (a.mouse && !(ev.buttons & 1)) return soltarLista(true);
     ev.preventDefault();
     a.atualX = ev.clientX;
     a.atualY = ev.clientY;
@@ -218,9 +220,25 @@
   ["pointercancel", "lostpointercapture"].forEach(function (nome) {
     document.addEventListener(nome, function (ev) {
       if (listaPendente && listaPendente.id === ev.pointerId) listaPendente = null;
-      if (listaArrastada && listaArrastada.id === ev.pointerId) soltarLista(true);
+      // No toque, a captura implicita da alca passa para o quadro ao iniciar.
+      if (listaArrastada && listaArrastada.id === ev.pointerId && (nome !== "lostpointercapture" || ev.target === listaArrastada.quadro)) soltarLista(true);
     });
   });
   window.addEventListener("blur", function () { soltarLista(true); });
   document.addEventListener("keydown", function (ev) { if (ev.key === "Escape") soltarLista(true); });
+  // Clique/Enter na alca abre o mesmo menu usado como alternativa ao arraste.
+  document.addEventListener("click", function (ev) {
+    var alca = ev.target instanceof Element && ev.target.closest("[data-alca-lista]");
+    if (!alca) return;
+    var menu = alca.closest("header").querySelector(".lista-menu");
+    if (!menu) return;
+    menu.open = !menu.open;
+    alca.setAttribute("aria-expanded", String(menu.open));
+    if (menu.open) menu.querySelector("summary").focus();
+  });
+  document.addEventListener("toggle", function (ev) {
+    if (!(ev.target instanceof Element) || !ev.target.matches(".lista-menu")) return;
+    var alca = ev.target.closest("header").querySelector("[data-alca-lista]");
+    if (alca) alca.setAttribute("aria-expanded", String(ev.target.open));
+  }, true);
 })();

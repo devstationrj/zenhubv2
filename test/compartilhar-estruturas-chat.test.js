@@ -53,7 +53,7 @@ test("lista compartilhada abre só seus cartões, sem nomes, pessoas ou dados da
   assert.equal((await enviar("lista", l)).status, 204);
   const r = await beto.get(`/demandas/listas/${l}/`);
   assert.equal(r.status, 200); assert.match(r.texto, /Entrega compartilhável/);
-  assert.doesNotMatch(r.texto, /SEGREDO DE OUTRA LISTA|DESCRIÇÃO PRIVADA DO QUADRO|data-mover-lista|lista-nova|quadro-pessoas/);
+  assert.doesNotMatch(r.texto, /SEGREDO DE OUTRA LISTA|DESCRIÇÃO PRIVADA DO QUADRO|data-mover-lista|data-alca-lista|lista-nova|quadro-pessoas/);
   assert.equal((await beto.get(`/demandas/${q}/`)).status, 404);
   assert.equal((await beto.get(`/demandas/listas/${privada}/`)).status, 404);
   assert.equal((await beto.get(`/demandas/cartoes/${c}/`)).status, 200);

@@ -37,7 +37,10 @@ test("arrastar uma lista para o meio e o fim salva a ordem sem mudar os cartões
   assert.deepEqual(await listasDe(id), [b, c, a, d]);
   assert.deepEqual(await app.banco.consultar("SELECT id, lista_id, posicao FROM core_cartao"), cartoes);
   assert.deepEqual((await app.banco.consultar("SELECT posicao FROM core_lista WHERE quadro_id = ? ORDER BY posicao", [id])).map((l) => l.posicao), [0, 1, 2, 3]);
-  assert.match((await dona.get(`/demandas/${id}/`)).texto, new RegExp(`data-mover-lista="/demandas/listas/${a}/mover/"`));
+  const html = (await dona.get(`/demandas/${id}/`)).texto;
+  assert.match(html, new RegExp(`data-mover-lista="/demandas/listas/${a}/mover/"`));
+  assert.match(html, /data-alca-lista/);
+  assert.match(html, new RegExp(`aria-controls="lista-menu-${a}"`));
 });
 
 test("editor pode ordenar; leitor e contas de fora não podem", async () => {
@@ -51,7 +54,7 @@ test("editor pode ordenar; leitor e contas de fora não podem", async () => {
   }
   assert.deepEqual(await listasDe(id), atual);
   const html = (await leitor.get(`/demandas/${id}/`)).texto;
-  assert.doesNotMatch(html, /data-mover-lista/);
+  assert.doesNotMatch(html, /data-mover-lista|data-alca-lista/);
   assert.match(html, /data-navegar-quadro/, "quem lê também pode puxar o fundo");
 });
 

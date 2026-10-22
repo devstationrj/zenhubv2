@@ -109,6 +109,21 @@ pg-mem. Migrações até `0014`.
 
 ## Próximos passos prováveis
 
+### Kanbans/colunas dentro dos quadros (22/10/2026, Codex)
+
+- Usuário reforçou que quer mover os kanbans internos. O cabeçalho já arrastava por mouse;
+  agora cada coluna tem alça de pontos visível e atalho de chat junto do título para o dono.
+- Alça também arrasta por toque, sem bloquear a rolagem nativa no resto do quadro.
+  Perda da captura implícita da alça ao transferir para o quadro não cancela o gesto;
+  perda da captura do próprio quadro e TouchCancel continuam cancelando normalmente.
+- Clique/Enter na alça abre o menu nativo de alternativas de movimento, com aria-controls e
+  aria-expanded sincronizados. Leitores e listas isoladas recebidas não ganham alça.
+- Sem migração ou mudança de permissões. Persistência/SSE/conflitos usam as rotas existentes.
+- QA passou por mouse e toque reais no Chrome: salvar ordem, rolagem nas bordas, cancelar,
+  deslizar pelo fundo, abrir menu pelo teclado e abrir o envio da lista sem iniciar arraste.
+  **52 testes** de Listas/Quadros/Demandas/Compartilhamento e **29 capturas** em cinco tamanhos
+  nos dois temas passaram, sem erros de JavaScript ou overflow horizontal da página.
+
 ### Ordem dos quadros e três níveis de compartilhamento no chat (22/10/2026, Codex)
 
 - Usuário confirmou: ordenar os quadros na tela Demandas e compartilhar **quadro completo,
