@@ -18,7 +18,7 @@ uma parte do painel:
 | RD Station Marketing | Métricas > RD Station > Marketing, `backend/integracoes/rd_marketing.js`; o mês: conversões por ativo, e-mails de campanha e de automação, **só contagens** |
 | Tráfego pago (Meta e Google Ads) | canal + `metrica`, busca em `backend/integracoes/fontes/` |
 | YouTube, Kwai, Podcast | canais + `metrica` |
-| Agenda (mês, semana ou lista; itens de todos, de uma equipe ou pessoais) | `itemagenda`, `backend/web/visoes/agenda.js` |
+| Agenda (Pessoal, Da equipe e Conjunta; mês, semana ou lista) | `itemagenda`, `backend/dominio/agenda.js`, `backend/web/visoes/agenda.js` |
 | Influenciadores | `influenciador` |
 | Corporativo (perfis dos diretores) | `perfil` |
 
@@ -414,16 +414,44 @@ mesmo endereço de volta. O mês (`_agenda_mes.html`, `consultas.mesDaAgenda`) �
 inteiras com cartões compactos (`.cartao-mini`, barrinha na cor do tipo) e o mesmo arrastar da
 semana (`quadro.js`: `data-quadro="data"`, `data-soltar-em` em cada dia); a semana é a de sempre
 (`?semana=` sozinho continua abrindo-a); a lista são os próximos 90 dias por dia. **Quem vê**
-(`core_itemagenda.visibilidade`: `todos`, o padrão; `equipe` + `equipe_id`; `pessoal`): todo mundo
-vê os de todos; os pessoais só o responsável (quem salvou); os de equipe só os membros da equipe —
+(`core_itemagenda.visibilidade`: `todos`, legado; `equipe` + `equipe_id`; `pessoal`; `conjunta`): todo mundo
+vê os de todos; os pessoais só o responsável (quem criou); os de equipe só os membros da equipe —
 e quem administra (ou é superusuário) vê os de **toda** equipe, mas **não** os pessoais dos outros.
-A regra é uma só, `alcanceDaAgenda` + o filtro em `dominio/consultas.js`, e vale para **todas** as
+A regra é uma só, `alcanceDaAgenda` + `filtroDaAgenda` em `dominio/agenda.js`, e vale para **todas** as
 rotas da agenda (ver, editar, excluir, mover, imagens): quem não vê recebe **404**, pelo gancho
 `podeMexer` da ficha (`visoes/crud.js`) e das imagens. No formulário, o campo `equipe` só oferece
 as equipes da pessoa (quem administra escolhe qualquer uma) — é o `opcoesPara` que o motor ganhou
 para listas que dependem de quem preenche; "Só uma equipe" exige a equipe, e as outras escolhas a
 apagam (`validar` da definição). A Visão geral mostra só o que a conta vê (agenda de hoje, os
 próximos sete dias, "suas equipes" no título) — o primeiro passo da Visão geral por pessoa.
+
+**Três modos da agenda** (22/10/2026, migração `0024_agenda_conjunta`):
+- **Pessoal** (`?modo=pessoal`): apenas os compromissos pessoais da própria conta.
+- **Da equipe** (`?modo=equipe&equipes=<id>`): uma equipe atribuída, incluindo compromissos
+  conjuntos compartilhados com ela. Quem administra pode selecionar qualquer equipe.
+- **Conjunta** (`?modo=conjunta&equipes=<ids separados por vírgula>`): reúne os itens pessoais
+  da conta e os calendários escolhidos aos quais ela tem acesso. Sem seleção, reúne tudo que
+  pode ver, preservando os endereços antigos. Escolher uma equipe não abre seus itens internos.
+  Os compromissos legados de todos continuam visíveis nos modos compartilhados.
+
+Ao criar/editar, **Conjunta · equipes escolhidas** compartilha **um único compromisso** com uma
+ou mais equipes, mesmo que o criador não pertença a todas. A relação `core_agendaequipe`
+(`item_id`, `equipe_id`, chave composta) é gravada em transação com o evento, sem duplicá-lo.
+Membros das equipes escolhidas e o criador acessam; Administração alcança os compartilhados,
+mas não os pessoais alheios. O papel Diretoria continua só leitura. Editar mantém o responsável
+original, para o criador não perder acesso. Excluir uma equipe remove o vínculo sem publicizar
+o evento; o responsável pode corrigir o compartilhamento.
+
+Mês, Semana e Lista continuam como apresentações separadas. Filtros, período e retorno são
+preservados nos links, no formulário e no SSE. Equipes aparecem em etiquetas nos detalhes,
+semana e lista, e no indicador compacto do mês. O formulário apresenta as equipes conforme o
+alcance escolhido; sem JavaScript, os campos continuam utilizáveis. Novo formulário sem modo
+sugerido começa pessoal; `todos` só aparece ao editar registros legados, preservando seu alcance.
+
+Mídias em `/media/agenda/` conferem o alcance do item e usam `private, no-store`; retirar uma
+equipe revoga também seus links de imagem. Assinaturas individuais de SSE/presença conferem
+acesso ao item. O assunto global da agenda só invalida a leitura, sem divulgar títulos. Ao
+retirar compartilhamento, as sessões afetadas recarregam e encerram assinaturas antigas.
 
 **A esteira agora pertence ao projeto** (22/10/2026, migração `0020_esteiras_por_projeto`).
 `/projetos/:id/` abre o kanban do projeto; `/projetos/:id/pauta/` mostra a lista e
@@ -540,11 +568,16 @@ fechada (assuntos `chat` e `notificacoes:<conta>`). O sino inicial vem do servid
 desde o pedido de 22/10/2026, guardam **somente alterações na agenda compartilhada**. Criação,
 edição, reagendamento por arraste e exclusão passam por `servicos.js` e `notificarAgenda`.
 Agenda de equipe avisa seus membros; agenda de todos avisa as outras contas ativas; itens pessoais
-não notificam. O autor fica de fora, e falhas/conflitos não geram avisos. Restringir o alcance
+não notificam. A conjunta avisa a união das equipes escolhidas e o responsável, sem duplicatas.
+O autor fica de fora, e falhas/conflitos não geram avisos. Restringir o alcance
 remove títulos dos avisos de quem perdeu o acesso; a retirada avisa sem revelar o novo conteúdo.
 Exclusões levam à agenda, em vez de um detalhe que já não existe. Abrir (`/notificacoes/<id>/abrir/`) marca lida e leva
 ao link; "ler todas" é POST; a página `/notificacoes/` lista as últimas 100. `visoes/eventos.js` só
 deixa acompanhar `notificacoes:<id>` a própria conta.
+
+A leitura de formulários multipart mantém o contexto assíncrono da sessão (`AsyncResource.bind`
+em `uploads.js`): envios pelo navegador, inclusive com arquivo, preservam o autor nas
+notificações/histórico, assim como envios urlencoded.
 
 O chat aparece no sino como **um único resumo da quantidade de mensagens não lidas**, sem
 autores, textos ou anexos. `mensagensNaoLidas` reaproveita as regras de acesso/leitura do chat,

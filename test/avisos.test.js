@@ -66,13 +66,13 @@ describe("a frase de quem mexeu", () => {
     await fluxo.fechar();
   });
 
-  test("mudar o dia de um item da agenda diz o dia novo", async () => {
+  test("mudar o dia atualiza a agenda sem divulgar títulos pelo assunto global", async () => {
     const id = await repo.inserir(app.banco, "itemagenda", { titulo: "Live de terça", tipo: "live", data: "2026-10-06", observacoes: "" });
     const fluxo = await abrirEventos(leitor.base, leitor.cookies, "assuntos=agenda");
     await ana.get("/agenda/");
     await ana.post(`/agenda/${id}/mover/`, { data: "2026-10-08", de: "2026-10-06" });
-    assert.ok(await chegou(fluxo));
-    assert.equal(novidades(fluxo)[0].texto, "Ana Souza passou o item da agenda “Live de terça” para 08/10/2026");
+    assert.ok(await fluxo.esperar((ev) => ev.some((e) => e.evento === "mudou"), 3000));
+    assert.deepEqual(novidades(fluxo), []);
     await fluxo.fechar();
   });
 

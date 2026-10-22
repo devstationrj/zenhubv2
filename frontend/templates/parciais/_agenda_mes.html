@@ -16,7 +16,7 @@
         <span class="d">{{ dia.data | data("j") }}</span>
         {% if dia.hoje %}<span class="pill accent">Hoje</span>{% endif %}
         {% if pode_editar %}
-          <a class="mes-add" href="{{ url('criar_item_agenda') }}?data={{ dia.data }}&amp;next={{ (url('agenda') ~ voltar) | urlencode }}" title="Adicionar em {{ dia.data | data('d/m') }}" aria-label="Adicionar em {{ dia.data | data('d/m') }}">+</a>
+          <a class="mes-add" href="{{ url('criar_item_agenda') }}?data={{ dia.data }}&amp;next={{ (url('agenda') ~ voltar) | urlencode }}{{ agenda_sufixo }}" title="Adicionar em {{ dia.data | data('d/m') }}" aria-label="Adicionar em {{ dia.data | data('d/m') }}">+</a>
         {% endif %}
       </header>
       <div class="stack" {% if pode_editar %}data-soltar-em="{{ dia.data }}"{% endif %}>
@@ -24,10 +24,11 @@
           <article class="slot cartao-mini tipo-{{ item.tipo }} {% if item.visibilidade == 'equipe' %}cor-{{ item.equipe_cor }}{% endif %}" data-cartao="{{ item.id }}"
             {% if pode_editar %}data-arrastar data-mover="{{ url('mover_item_agenda', item.id) }}" data-de="{{ item.data }}"{% endif %}
             title="{{ item.titulo }}{% if item.hora %} · {{ item.hora | hora('H:i') }}{% endif %} · {{ item.tipo_rotulo }}{% if item.equipe %} · {{ item.equipe }}{% elif item.visibilidade == 'pessoal' %} · só você{% endif %}">
-            <a class="t abrir-cartao" href="{{ url('item_agenda_detalhe', item.id) }}">
+            <a class="t abrir-cartao" href="{{ url('item_agenda_detalhe', item.id) }}{{ agenda_destino }}">
               <i class="mini-cor" aria-hidden="true"></i>
               {% if item.hora %}<time>{{ item.hora | hora("H:i") }}</time>{% endif %}
               <span>{{ item.titulo }}</span>
+              {% if item.visibilidade == "conjunta" %}<span class="mini-selo" title="Compartilhado com {% for e in item.equipes_compartilhadas %}{{ e.nome }}{% if not loop.last %}, {% endif %}{% endfor %}" aria-label="Agenda conjunta">▦</span>{% endif %}
               {% if item.visibilidade == "pessoal" %}<svg class="mini-selo" viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4" fill="none" stroke="currentColor" stroke-width="2"/></svg>{% endif %}
             </a>
           </article>

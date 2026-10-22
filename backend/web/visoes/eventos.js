@@ -5,6 +5,7 @@
 // aberto (?editando=demanda:12). Quem trata a conexao e o Hub.
 
 import { podeEditar } from "../../dominio/permissoes.js";
+import { alcanceDaAgenda, detalheDoItem } from "../../dominio/consultas.js";
 import * as chat from "../../dominio/chat.js";
 import { ehAssuntoDeNotificacao } from "../../dominio/notificacoes.js";
 import { ehAssuntoDeQuadro, podeAcompanhar } from "../../dominio/quadros.js";
@@ -29,6 +30,7 @@ export function registrarEventos(app, ctx) {
       const aba = abaDoAssunto(a);
       if (aba && !req.veAba(aba)) continue;
       if (a === "online" && !req.veAba("equipe") && !req.veAba("chat")) continue;
+      if (/^(?:itemagenda|agenda):\d+$/.test(a) && !(await detalheDoItem(ctx.banco, Number(a.split(":")[1]), alcanceDaAgenda(req.usuario)))) continue;
       // O sino (notificacoes:<conta>) so para a propria conta.
       if (ehAssuntoDeNotificacao(a)) { if (a === `notificacoes:${req.usuario.id}`) assuntos.push(a); }
       else if (chat.ehAssuntoDeConversa(a)) { if (await chat.podeAcompanhar(ctx.banco, req.usuario, a)) assuntos.push(a); }
@@ -39,7 +41,8 @@ export function registrarEventos(app, ctx) {
     // de ninguem, e nao da para inventar presenca de mentira.
     const pedido = String(req.query.editando ?? "");
     const abaEditando = abaDoAssunto(pedido);
-    const editando = REGISTRO.test(pedido) && podeEditar(req.usuario) && (!abaEditando || req.veAba(abaEditando)) ? pedido : null;
+    let editando = REGISTRO.test(pedido) && podeEditar(req.usuario) && (!abaEditando || req.veAba(abaEditando)) ? pedido : null;
+    if (editando && /^(?:itemagenda|agenda):\d+$/.test(editando) && !(await detalheDoItem(ctx.banco, Number(editando.split(":")[1]), alcanceDaAgenda(req.usuario)))) editando = null;
 
     ctx.hub.abrir({ req, res, usuario: req.usuario, sessao: req.sessao, assuntos, editando });
 

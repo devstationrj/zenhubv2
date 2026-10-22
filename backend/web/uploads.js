@@ -12,6 +12,7 @@
 // a pasta que precisa de backup proprio.
 
 import { randomUUID } from "node:crypto";
+import { AsyncResource } from "node:async_hooks";
 import { createWriteStream } from "node:fs";
 import { mkdir, rename, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -276,6 +277,9 @@ export function lerCorpo({ pastaMidia } = {}) {
   const anexosDoChat = pastaMidia ? lerAnexosParaODisco(pastaMidia) : null;
   const urlencoded = express.urlencoded({ extended: false, limit: "256kb", parameterLimit: 200 });
   return (req, res, next) => {
+    // Busboy pode concluir fora do contexto assíncrono da sessão. Preserva o
+    // autor para notificações e histórico também nos formulários com arquivo.
+    const continuar = AsyncResource.bind(next);
     req.arquivo = null;
     req.arquivos = [];
     req.arquivoRecusado = null;
@@ -297,13 +301,13 @@ export function lerCorpo({ pastaMidia } = {}) {
         });
       }
       // Os anexos do chat vao em fluxo para o disco (foto, video, arquivo), nao para a memoria.
-      if (anexosDoChat && /^\/chat\/\d+\/anexar\/$/.test(req.path)) return anexosDoChat(req, res, next);
-      if (req.path === "/demandas/importar/trello/") return lerImportacaoTrello(req, res, next);
-      return lerMultipart(req, res, next);
+      if (anexosDoChat && /^\/chat\/\d+\/anexar\/$/.test(req.path)) return anexosDoChat(req, res, continuar);
+      if (req.path === "/demandas/importar/trello/") return lerImportacaoTrello(req, res, continuar);
+      return lerMultipart(req, res, continuar);
     }
     urlencoded(req, res, (erro) => {
       req.body ??= Object.create(null);
-      next(erro);
+      continuar(erro);
     });
   };
 }

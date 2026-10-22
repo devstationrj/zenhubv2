@@ -19,7 +19,7 @@
       <dd>{{ item.responsavel or "a definir" }}</dd>
 
       <dt>Quem vê</dt>
-      <dd>{% if item.equipe %}<span class="etiqueta etiqueta-equipe cor-{{ item.equipe_cor }}">{{ item.equipe }}</span>{% elif item.visibilidade == "pessoal" %}Só você{% else %}Todo mundo{% endif %}</dd>
+      <dd>{% if item.visibilidade == "conjunta" %}<span class="etiqueta etiqueta-conjunta">Conjunta</span>{% for e in item.equipes_compartilhadas %} <span class="etiqueta etiqueta-equipe cor-{{ e.cor }}">{{ e.nome }}</span>{% else %} Apenas o responsável, até escolher novas equipes.{% endfor %}{% elif item.equipe %}<span class="etiqueta etiqueta-equipe cor-{{ item.equipe_cor }}">{{ item.equipe }}</span>{% elif item.visibilidade == "pessoal" %}Só você{% else %}Todo mundo{% endif %}</dd>
 
     </dl>
   </div>

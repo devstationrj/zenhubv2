@@ -4,6 +4,34 @@
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
 
+### Agenda pessoal, da equipe e conjunta (22/10/2026, Codex)
+
+- Pedido confirmado: o mesmo compromisso conjunto aparece para uma ou mais equipes escolhidas.
+  Três modos separados de Mês/Semana/Lista, filtros na URL, seletor de equipe atribuída e
+  seleção múltipla na conjunta. Escolher calendário não amplia o acesso a itens internos.
+- Migração **0024_agenda_conjunta** cria `core_agendaequipe`, sem alterar eventos existentes.
+  Evento e equipes são gravados na mesma transação; não há cópias por equipe. Criação sem modo
+  começa pessoal; `todos` permanece para legado. Criador é preservado ao editar.
+- Formulário escolhe equipes, prefaz seleção conforme modo e mostra só os campos pertinentes;
+  etiquetas identificam compartilhamentos. Filtros/retorno acompanham navegação e SSE.
+- Mídias da agenda e SSE individual respeitam alcance; retirada limpa títulos antigos do sino,
+  revoga imagens e recarrega sessões abertas. Sino avisa união das equipes mais criador,
+  exclui autor e não duplica. SSE global não transporta títulos.
+- Encontrado e corrigido: multipart perdia contexto do autor ao concluir leitura. Agora
+  `AsyncResource.bind` preserva notificações/histórico também nos formulários do navegador.
+  Caixas múltiplas deixaram de ter labels aninhados, corrigindo clique em equipes.
+- QA dedicado: `scripts/verificar-agenda-conjunta.mjs`, Chrome isolado e contas fictícias,
+  cria/edita pelo formulário real, chega à outra equipe via SSE, filtra com mouse e revoga
+  detalhe já aberto. Desktop 1440, celulares 390/360, dois temas; **24 capturas** sem overflow
+  ou exceções JS. Imagens: `%TEMP%\central-agenda-visual-ra27ie\imagens`.
+- Validação de PostgreSQL usa pg-mem; teste de rollback é exclusivo do SQLite porque o
+  simulador não desfaz transações. Nenhuma validação alegada em PostgreSQL real/produção.
+- Suíte final: **536 testes SQLite passaram**; no recorte PostgreSQL simulado, **48 passaram**
+  e **1 foi pulado** (rollback). Dez testes dedicados em `test/agenda-conjunta.test.js`.
+- Migração 0024 aplicada localmente, integridade OK e contagens preservadas: 5 contas,
+  5 pessoas, 2 equipes, 6 vínculos, 1 quadro, 6 cartões, 11 mensagens e 15 eventos de agenda.
+  Backup: `C:\Users\guilh\Documents\central-zen-backups\db-antes-agenda-conjunta-2026-10-22T18-42-14-056Z.sqlite3`.
+
 ## Estado: as três etapas do operacional novo estão prontas
 
 Tudo testado (suíte inteira passa no SQLite; os arquivos novos passam no pg-mem), commitado e no git.

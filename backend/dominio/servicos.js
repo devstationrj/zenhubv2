@@ -50,7 +50,9 @@ export function criarServicos({ banco, hub }) {
 
     const autor = autorAtual();
     const nomes = NA_FRASE[chave];
-    if (!acao || !autor || !nomes) return hub.publicarVarios(assuntos);
+    // Agenda e Visão geral têm assinantes de vários alcances. O título vai
+    // somente pelo sino dos destinatários; aqui basta invalidar a leitura.
+    if (chave === "itemagenda" || !acao || !autor || !nomes) return hub.publicarVarios(assuntos);
     const nome = String(acao.nome ?? "").trim();
     const oQue = nome ? `${nomes[0]} “${cortar(nome)}”` : nomes[1];
     const texto = `${autor.nome || autor.username} ${acao.verbo} ${oQue}${acao.complemento ? ` ${acao.complemento}` : ""}`;

@@ -15,6 +15,7 @@ import { montarAtribuicoes } from "../banco/sql.js";
 import { MODELOS } from "./modelos.js";
 import { agoraParaBanco } from "./tempo.js";
 import { iniciarEsteiraDoProjeto } from "./projetos.js";
+import { definirEquipesDoItem, equipesDoItem } from "./agenda.js";
 
 const colunaDe = (nome, campo) => campo.coluna ?? nome;
 
@@ -48,7 +49,9 @@ export function hidratar(chave, linha) {
 
 export async function obter(banco, chave, id) {
   const modelo = modeloDe(chave);
-  return hidratar(chave, await banco.um(`SELECT * FROM ${modelo.tabela} WHERE id = ?`, [id]));
+  const registro = hidratar(chave, await banco.um(`SELECT * FROM ${modelo.tabela} WHERE id = ?`, [id]));
+  if (registro && chave === "itemagenda") registro.equipes = (await equipesDoItem(banco, id)).map((e) => e.id);
+  return registro;
 }
 
 export async function existe(banco, chave, id) {
@@ -70,6 +73,14 @@ export async function inserir(banco, chave, valores) {
     const id = await tx.inserir(modelo.tabela, dados);
     await iniciarEsteiraDoProjeto(tx, id);
     return id;
+    };
+    return banco.transacao ? banco.transacao(criar) : criar(banco);
+  }
+  if (chave === "itemagenda") {
+    const criar = async (tx) => {
+      const id = await tx.inserir(modelo.tabela, dados);
+      await definirEquipesDoItem(tx, id, dados.visibilidade, valores.equipes);
+      return id;
     };
     return banco.transacao ? banco.transacao(criar) : criar(banco);
   }
@@ -101,7 +112,16 @@ export async function atualizar(banco, chave, id, valores, { versao = null } = {
     parametros.push(versao);
   }
 
-  const { alterados } = await banco.executar(sql, parametros);
+  const gravar = async (tx) => {
+    const r = await tx.executar(sql, parametros);
+    if (r.alterados === 1 && chave === "itemagenda" && ("visibilidade" in valores || "equipes" in valores)) {
+      const visibilidade = valores.visibilidade ?? (await tx.um("SELECT visibilidade FROM core_itemagenda WHERE id = ?", [id])).visibilidade;
+      const equipes = valores.equipes ?? (await equipesDoItem(tx, id)).map((e) => e.id);
+      await definirEquipesDoItem(tx, id, visibilidade, equipes);
+    }
+    return r;
+  };
+  const { alterados } = chave === "itemagenda" && banco.transacao ? await banco.transacao(gravar) : await gravar(banco);
   if (alterados === 1) return { ok: true, versao: agora };
   return (await existe(banco, chave, id)) ? { ok: false, conflito: true } : { ok: false, inexistente: true };
 }

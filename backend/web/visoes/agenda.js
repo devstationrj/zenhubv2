@@ -11,6 +11,9 @@ import {
 } from "../../dominio/consultas.js";
 import { TIPOS_AGENDA, rotuloDe } from "../../dominio/modelos.js";
 import { pessoaDoUsuario } from "../../dominio/pessoas.js";
+import { contextoDaAgenda } from "../../dominio/agenda.js";
+import * as repositorio from "../../dominio/repositorio.js";
+import { DEFINICOES } from "../definicoes.js";
 import { dataValida } from "../../dominio/tempo.js";
 import { ROTAS, url } from "../rotas.js";
 import { exigirEdicao, exigirLogin } from "../seguranca.js";
@@ -45,8 +48,11 @@ export function registrarAgenda(app, ctx) {
     comImagem: true,
     pastaImagem: "agenda",
     presenca: "agenda",
-    // Quem cria ou altera o item passa a ser o responsavel por ele.
-    automaticos: async (req) => ({ responsavel: await pessoaDoUsuario(banco, servicos, req.usuario) }),
+    // Editar um compromisso compartilhado preserva seu criador e seu acesso.
+    automaticos: async (req) => {
+      const atual = req.params.pk ? await repositorio.obter(banco, "itemagenda", idDe(req.params.pk)) : null;
+      return { responsavel: atual?.responsavel_id ?? await pessoaDoUsuario(banco, servicos, req.usuario) };
+    },
     podeMexer: (req, instancia) => itemVisivel(req, instancia.id),
     tituloNovo: "Novo item na agenda",
     subtituloNovo: "gravação, live, publicação, reunião ou entrega",
@@ -77,7 +83,9 @@ export function registrarAgenda(app, ctx) {
    */
   app.get(ROTAS.agenda, exigirLogin, async (req, res) => {
     const hoje = hojeDaEmpresa(config);
-    const alcance = alcanceDaAgenda(req.usuario);
+    const contexto = await contextoDaAgenda(banco, req.usuario, req.query);
+    if (!contexto) return naoEncontrado(res);
+    const alcance = contexto.alcance;
     const pedida = String(req.query.ver ?? "");
     const ver = VISOES.includes(pedida) ? pedida : (req.query.semana !== undefined ? "semana" : "mes");
 
@@ -117,17 +125,44 @@ export function registrarAgenda(app, ctx) {
       };
     }
 
+    const sufixo = contexto.contexto ? `&${contexto.contexto}` : "";
+    for (const chave of ["anterior", "proximo", "voltar"]) if (dados[chave]) dados[chave] += sufixo;
+    const periodo = new URLSearchParams();
+    periodo.set("ver", ver);
+    if (ver === "mes" && req.query.mes) periodo.set("mes", dados.mes);
+    if (ver === "semana") periodo.set("semana", String(dados.deslocamento));
     return paginaOuBloco(req, res, {
       pagina: "paginas/agenda.html",
       blocos: { principal: bloco },
-      dados: { aba: "agenda", titulo: "Agenda", ver, hoje, ...dados },
+      dados: { aba: "agenda", titulo: "Agenda", ver, hoje, ...dados, agenda_contexto: contexto, agenda_sufixo: sufixo,
+        agenda_periodo: periodo.toString(), agenda_selecionadas: contexto.equipes.filter((e) => contexto.selecionadas.includes(e.id)),
+        agenda_destino: contexto.contexto ? `?next=${encodeURIComponent(url("agenda") + dados.voltar)}` : "" },
     });
   });
 
   // "nova" tem que ser registrada ANTES de "/agenda/:pk/": senao "nova" seria
   // lido como se fosse o numero de um item.
-  app.route(ROTAS.criar_item_agenda).get(exigirEdicao, fluxoDeCriacao(ctx, ficha)).post(exigirEdicao, fluxoDeCriacao(ctx, ficha));
-  app.route(ROTAS.editar_item_agenda).get(exigirEdicao, fluxoDeEdicao(ctx, ficha)).post(exigirEdicao, fluxoDeEdicao(ctx, ficha));
+  const formulario = (editar) => async (req, res) => {
+    const instancia = editar ? await repositorio.obter(banco, "itemagenda", idDe(req.params.pk)) : null;
+    if (editar && (!instancia || !(await itemVisivel(req, instancia.id)))) return naoEncontrado(res);
+    const contexto = await contextoDaAgenda(banco, req.usuario, req.query);
+    if (!contexto) return naoEncontrado(res);
+    const equipes = await banco.consultar("SELECT id, nome FROM core_equipe ORDER BY nome");
+    const definicao = { ...DEFINICOES.itemagenda, campos: DEFINICOES.itemagenda.campos.map((c) => {
+      if (c.nome === "equipes") return { ...c, opcoes: equipes.map((e) => [e.id, e.nome, { iniciais: e.nome.slice(0, 2).toUpperCase() }]) };
+      if (c.nome === "visibilidade") return { ...c, padrao: "pessoal", opcoesOcultas: instancia?.visibilidade === "todos" ? [] : ["todos"] };
+      return c;
+    }) };
+    const iniciais = { ...ficha.iniciais(req) };
+    if (req.query.modo) {
+      iniciais.visibilidade = contexto.modo;
+      if (contexto.modo === "equipe") iniciais.equipe = contexto.selecionadas[0] ?? "";
+      if (contexto.modo === "conjunta") iniciais.equipes = contexto.selecionadas;
+    }
+    return (editar ? fluxoDeEdicao : fluxoDeCriacao)(ctx, { ...ficha, definicao, iniciais: () => iniciais })(req, res);
+  };
+  app.route(ROTAS.criar_item_agenda).get(exigirEdicao, formulario(false)).post(exigirEdicao, formulario(false));
+  app.route(ROTAS.editar_item_agenda).get(exigirEdicao, formulario(true)).post(exigirEdicao, formulario(true));
   app.route(ROTAS.excluir_item_agenda).get(exigirEdicao, fluxoDeExclusao(ctx, ficha)).post(exigirEdicao, fluxoDeExclusao(ctx, ficha));
 
   // A tela do item: capa grande, imagens e descricao. Abrir e leitura — a
@@ -150,6 +185,7 @@ export function registrarAgenda(app, ctx) {
         imagens: rotasDasImagens(IMAGENS_DO_ITEM, item.id),
         // Voltar para o mes do item, nao para o de hoje.
         mes_do_item: item.data.slice(0, 7),
+        voltar_agenda: destinoSeguro(req, `${url("agenda")}?ver=mes&mes=${item.data.slice(0, 7)}`),
       },
     });
   });

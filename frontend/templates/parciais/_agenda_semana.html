@@ -15,17 +15,18 @@
       <article class="slot cartao-trello cartao-clicavel" data-cartao="{{ item.id }}"
         {% if pode_editar %}data-arrastar data-mover="{{ url('mover_item_agenda', item.id) }}" data-de="{{ item.data }}"{% endif %}>
         {% if item.imagem %}
-          <a class="card-capa" href="{{ url('item_agenda_detalhe', item.id) }}" tabindex="-1" aria-hidden="true">
+          <a class="card-capa" href="{{ url('item_agenda_detalhe', item.id) }}{{ agenda_destino }}" tabindex="-1" aria-hidden="true">
             <img src="/media/{{ item.imagem }}" alt="" loading="lazy" decoding="async" draggable="false">
           </a>
         {% endif %}
         <div class="cartao-etiquetas">
           <span class="etiqueta tipo-{{ item.tipo }}">{{ item.tipo_rotulo }}</span>
           {% if item.canal %}<span class="etiqueta etiqueta-canal">{{ item.canal_rotulo }}</span>{% endif %}
+          {% if item.visibilidade == "conjunta" %}<span class="etiqueta etiqueta-conjunta">Conjunta</span>{% for e in item.equipes_compartilhadas %}<span class="etiqueta etiqueta-equipe cor-{{ e.cor }}">{{ e.nome }}</span>{% endfor %}{% endif %}
           {% if item.equipe %}<span class="etiqueta etiqueta-equipe cor-{{ item.equipe_cor }}" title="Só a equipe {{ item.equipe }} vê">{{ item.equipe }}</span>
           {% elif item.visibilidade == "pessoal" %}<span class="etiqueta etiqueta-pessoal" title="Só você vê">só você</span>{% endif %}
         </div>
-        <a class="t abrir-cartao" href="{{ url('item_agenda_detalhe', item.id) }}">{{ item.titulo }}</a>
+        <a class="t abrir-cartao" href="{{ url('item_agenda_detalhe', item.id) }}{{ agenda_destino }}">{{ item.titulo }}</a>
         <div class="cartao-selos">
           <span class="selo-data" title="Horário">
             <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -50,7 +51,7 @@
     {% else %}
       <div class="dia-vazio">Nenhum compromisso.</div>
     {% endfor %}
-    {% if pode_editar %}{{ acao("adicionar", "Adicionar um cartão", url("criar_item_agenda") ~ "?data=" ~ dia.data ~ "&next=" ~ ((url("agenda") ~ "?ver=semana&semana=" ~ deslocamento) | urlencode), { base: "add" }) }}{% endif %}
+    {% if pode_editar %}{{ acao("adicionar", "Adicionar um cartão", url("criar_item_agenda") ~ "?data=" ~ dia.data ~ "&next=" ~ ((url("agenda") ~ voltar) | urlencode) ~ agenda_sufixo, { base: "add" }) }}{% endif %}
   </div>
 </section>
 {% endfor %}

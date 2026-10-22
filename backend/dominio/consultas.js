@@ -10,7 +10,8 @@
 import {
   CANAIS, STATUS_INFLUENCIADOR, STATUS_PROJETO, TIPOS_AGENDA, TIPOS_ARQUIVO, VISIBILIDADES_AGENDA, rotuloDe,
 } from "./modelos.js";
-import { podeAdministrar } from "./permissoes.js";
+import { filtroDaAgenda, equipesDoItem } from "./agenda.js";
+export { alcanceDaAgenda } from "./agenda.js";
 import { dataValida, inicioDaSemana, minutosDesde, primeiroDoMes, somarDias } from "./tempo.js";
 
 // ------------------------------------------------------------------ decoracao
@@ -28,28 +29,8 @@ function decorarItem(linha) {
 
 // ------------------------------------------------------------ quem ve o que
 //
-// Um item da agenda e de todo mundo (o padrao), de uma equipe ou so de quem criou.
-// Quem olha ve: os de todos; os pessoais em que e o responsavel; os das equipes de
-// que a pessoa dele faz parte. Quem administra (e o superusuario) ve os de toda
-// equipe — mas nao os pessoais dos outros: esses sao o caderno de cada um.
-
-/** O alcance de uma conta na agenda: { pessoa, todasAsEquipes }. */
-export function alcanceDaAgenda(usuario) {
-  return { pessoa: usuario?.responsavel?.id ?? 0, todasAsEquipes: podeAdministrar(usuario) };
-}
-
-/** O pedaco de WHERE (com a tabela `i`) e os parametros que ele usa. */
-function filtroDaAgenda(alcance) {
-  const { pessoa, todasAsEquipes } = alcance ?? { pessoa: 0, todasAsEquipes: true };
-  const daEquipe = todasAsEquipes
-    ? "i.visibilidade = 'equipe'"
-    : "(i.visibilidade = 'equipe' AND i.equipe_id IN (SELECT equipe_id FROM core_equipemembro WHERE pessoa_id = ?))";
-  return {
-    sql: `(i.visibilidade = 'todos' OR (i.visibilidade = 'pessoal' AND i.responsavel_id = ?) OR ${daEquipe})`,
-    parametros: todasAsEquipes ? [pessoa] : [pessoa, pessoa],
-  };
-}
-
+// O alcance e a seleção de calendários são definidos em agenda.js e também
+// protegem detalhes, ações e mídias. Administrar não abre itens pessoais alheios.
 const ITEM_COM_NOMES = `
   SELECT i.*, r.nome AS responsavel, an.anexos, e.nome AS equipe, e.cor AS equipe_cor
     FROM core_itemagenda i
@@ -60,7 +41,7 @@ const ITEM_COM_NOMES = `
 /** Os itens visiveis entre duas datas (inclusive), na ordem do calendario. */
 async function itensEntre(banco, inicio, fim, alcance) {
   const f = filtroDaAgenda(alcance);
-  return (
+  const itens = (
     await banco.consultar(
       `${ITEM_COM_NOMES}
         WHERE i.data >= ? AND i.data <= ? AND ${f.sql}
@@ -68,6 +49,12 @@ async function itensEntre(banco, inicio, fim, alcance) {
       [inicio, fim, ...f.parametros],
     )
   ).map(decorarItem);
+  const ids = itens.filter((i) => i.visibilidade === "conjunta").map((i) => i.id);
+  if (ids.length) {
+    const equipes = await banco.consultar(`SELECT a.item_id, e.id, e.nome, e.cor FROM core_agendaequipe a JOIN core_equipe e ON e.id = a.equipe_id WHERE a.item_id IN (${ids.map(() => "?").join(",")}) ORDER BY e.nome`, ids);
+    for (const item of itens) item.equipes_compartilhadas = equipes.filter((e) => e.item_id === item.id);
+  }
+  return itens;
 }
 
 /** "Matheus Passos" -> "MP", "Thais" -> "TH": a bolinha do responsavel no cartao. */
@@ -202,7 +189,7 @@ export async function listaDaAgenda(banco, hoje, alcance = null) {
 export async function detalheDoItem(banco, id, alcance = null) {
   const f = filtroDaAgenda(alcance);
   const linha = await banco.um(`${ITEM_COM_NOMES} WHERE i.id = ? AND ${f.sql}`, [id, ...f.parametros]);
-  return linha ? decorarItem(linha) : null;
+  return linha ? { ...decorarItem(linha), equipes_compartilhadas: await equipesDoItem(banco, id) } : null;
 }
 
 /** As imagens do item, a capa marcada. */

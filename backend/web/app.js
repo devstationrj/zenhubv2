@@ -11,6 +11,7 @@ import { abasDaConta, abasLiberadas, veAba } from "../dominio/configuracao.js";
 import { abasDoCaminho, primeiroDestino } from "./acesso-abas.js";
 import { criarServicos } from "../dominio/servicos.js";
 import { acessoPeloCartao } from "../dominio/quadros.js";
+import { alcanceDaAgenda, detalheDoItem } from "../dominio/consultas.js";
 import { registrarUso, secaoVisitada } from "../dominio/visao-pessoal.js";
 import { podeAdministrar, podeEditar, nivelDe } from "../dominio/permissoes.js";
 import { ROTAS, caminhoSeguro } from "./rotas.js";
@@ -166,12 +167,21 @@ export function criarApp(deps) {
     const raiz = path.resolve(config.pastaMidia);
     const normalizado = path.relative(raiz, path.resolve(raiz, relativo)).split(path.sep).join("/");
     if (!abasDoCaminho(`/media/${normalizado}`).every(req.veAba)) return res.status(404).end();
+    if (normalizado.toLowerCase().startsWith("agenda/")) {
+      const donos = await banco.consultar("SELECT item_id AS id FROM core_anexoagenda WHERE arquivo = ? UNION SELECT id FROM core_itemagenda WHERE imagem = ?", [normalizado, normalizado]);
+      let autorizado = false;
+      for (const dono of donos) if (await detalheDoItem(banco, dono.id, alcanceDaAgenda(req.usuario))) { autorizado = true; break; }
+      if (!autorizado) return res.status(404).end();
+      // Uma mudança de compartilhamento vale também para links já conhecidos.
+      res.set("Cache-Control", "private, no-store");
+    }
     let anexo;
     if (normalizado.toLowerCase().startsWith("trello/")) {
       anexo = await banco.um("SELECT cartao_id, nome, nome_download, tipo FROM core_cartaolink WHERE arquivo = ? AND estado = 'pronto'", [normalizado]);
       if (!anexo || !(await acessoPeloCartao(banco, req.usuario, anexo.cartao_id))) return res.status(404).end();
     }
-    res.set({ "Cache-Control": "private, max-age=86400", "Content-Disposition": "inline" });
+    res.set("Cache-Control", normalizado.toLowerCase().startsWith("agenda/") ? "private, no-store" : "private, max-age=86400");
+    res.set("Content-Disposition", "inline");
     if (anexo?.tipo === "arquivo") res.attachment(anexo.nome_download || nomeParaMostrar(anexo.nome));
     res.sendFile(relativo, { root: path.resolve(config.pastaMidia), dotfiles: "deny" }, (erro) => {
       if (erro && !res.headersSent) res.status(404).type("text/plain").send("Não encontrado.");

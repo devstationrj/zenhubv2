@@ -102,6 +102,7 @@ export const VISIBILIDADES_AGENDA = [
   ["todos", "Todo mundo"],
   ["equipe", "Só uma equipe"],
   ["pessoal", "Só eu"],
+  ["conjunta", "Conjunta · equipes escolhidas"],
 ];
 
 // A esteira de producao (22/10/2026): o que e cada trabalho e em que pe esta a aprovacao.
@@ -203,7 +204,7 @@ export const MODELOS = {
     },
     assuntos: ["equipe", "administracao"],
     aoExcluir: [],
-    cascata: [["core_equipemembro", "equipe_id"]],
+    cascata: [["core_agendaequipe", "equipe_id"], ["core_equipemembro", "equipe_id"]],
   },
 
   // A esteira: as etapas (Zen Fluxo) e os trabalhos que andam por elas.
@@ -381,7 +382,7 @@ export const MODELOS = {
     // A tela do item tambem se atualiza sozinha: assunto "itemagenda:<id>".
     assuntoDoRegistro: "itemagenda",
     aoExcluir: [],
-    cascata: [["core_anexoagenda", "item_id"]],
+    cascata: [["core_agendaequipe", "item_id"], ["core_anexoagenda", "item_id"]],
   },
 
   metrica: {

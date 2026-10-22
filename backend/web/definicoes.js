@@ -117,9 +117,10 @@ export const DEFINICOES = {
       { nome: "canal" },
       {
         nome: "visibilidade", rotulo: "quem vê",
-        ajuda: "Todo mundo que entra no painel, só os membros de uma equipe sua, ou só você.",
+        ajuda: "Pessoal fica com você. Da equipe usa uma equipe sua. Conjunta compartilha o mesmo compromisso com as equipes escolhidas.",
       },
       { nome: "equipe", opcoesPara: equipesParaEscolher, ajuda: "Só vale com “Só uma equipe”." },
+      { nome: "equipes", tipo: "multipla", numerico: true, branco: true, opcoes: [], rotulo: "equipes da agenda conjunta", ajuda: "Escolha uma ou mais equipes. Todas acompanham o mesmo compromisso, sem duplicar.", grupoAgenda: "conjunta" },
       {
         nome: "imagem", rotulo: "imagem de capa", somenteNovo: true,
         ajuda: "Opcional. Outras imagens se anexam depois, no próprio item.",
@@ -129,12 +130,16 @@ export const DEFINICOES = {
     vazio: { equipe: "escolha a equipe" },
     // "Só uma equipe" pede a equipe; nas outras escolhas a equipe nao faz sentido e sai.
     async validar(form) {
-      if (form.erros.visibilidade || form.erros.equipe) return;
+      if (form.erros.visibilidade || form.erros.equipe || form.erros.equipes) return;
       if (form.valores.visibilidade === "equipe") {
         if (!form.valores.equipe) form.erros.equipe = ["Escolha a equipe que vê este item."];
       } else {
         form.valores.equipe = null;
       }
+      if (form.valores.visibilidade === "conjunta") {
+        if (!form.valores.equipes?.length) form.erros.equipes = ["Escolha ao menos uma equipe para compartilhar este compromisso."];
+        else if (form.valores.equipes.length > 100) form.erros.equipes = ["Escolha até 100 equipes por compromisso."];
+      } else form.valores.equipes = [];
     },
   },
 

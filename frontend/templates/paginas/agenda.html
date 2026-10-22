@@ -9,9 +9,44 @@
   os pessoais dela (consultas.js, alcanceDaAgenda).
 #}
 {% block conteudo %}
+<section class="agenda-escopo" aria-label="Calendários">
+  <div class="agenda-escopo-topo">
+    <nav class="segmento agenda-modos" aria-label="Modo da agenda">
+      <a href="?{{ agenda_periodo }}&amp;modo=pessoal" {% if agenda_contexto.modo == "pessoal" %}aria-current="true"{% endif %}><span aria-hidden="true">◉</span> Pessoal</a>
+      <a href="?{{ agenda_periodo }}&amp;modo=equipe" {% if agenda_contexto.modo == "equipe" %}aria-current="true"{% endif %}><span aria-hidden="true">◈</span> Da equipe</a>
+      <a href="?{{ agenda_periodo }}&amp;modo=conjunta" {% if agenda_contexto.modo == "conjunta" %}aria-current="true"{% endif %}><span aria-hidden="true">▦</span> Conjunta</a>
+    </nav>
+    {% if agenda_contexto.modo != "pessoal" %}
+    <form method="get" class="agenda-filtro-equipes">
+      <input type="hidden" name="modo" value="{{ agenda_contexto.modo }}"><input type="hidden" name="ver" value="{{ ver }}">
+      {% if ver == "mes" %}<input type="hidden" name="mes" value="{{ mes }}">{% elif ver == "semana" %}<input type="hidden" name="semana" value="{{ deslocamento }}">{% endif %}
+      {% if agenda_contexto.modo == "equipe" %}
+        <label for="agenda-equipe">Sua equipe</label>
+        <select id="agenda-equipe" name="equipes" {% if not agenda_contexto.minhas.length %}disabled{% endif %}>
+          {% for e in agenda_contexto.minhas %}<option value="{{ e.id }}" {% if e.id in agenda_contexto.selecionadas %}selected{% endif %}>{{ e.nome }}</option>{% else %}<option>Sem equipe atribuída</option>{% endfor %}
+        </select>
+      {% else %}
+        <details class="agenda-escolher-equipes">
+          <summary>{% if agenda_selecionadas.length %}{{ agenda_selecionadas.length }} {% if agenda_selecionadas.length == 1 %}equipe selecionada{% else %}equipes selecionadas{% endif %}{% else %}Escolher equipes{% endif %}</summary>
+          <div class="agenda-opcoes-equipes">
+            <p>Selecione os calendários que quer reunir.</p>
+            {% for e in agenda_contexto.equipes %}<label><input type="checkbox" name="equipes" value="{{ e.id }}" {% if e.id in agenda_contexto.selecionadas %}checked{% endif %}><span class="ponto-equipe cor-{{ e.cor }}"></span>{{ e.nome }}</label>{% else %}<p>Nenhuma equipe cadastrada.</p>{% endfor %}
+            <small>Sem seleção, mostra todos os compromissos que você pode ver.</small>
+          </div>
+        </details>
+      {% endif %}
+      <button class="btn tiny" type="submit">Aplicar</button>
+    </form>
+    {% endif %}
+  </div>
+  <p>{% if agenda_contexto.modo == "pessoal" %}Seu espaço para organizar compromissos particulares. Só você tem acesso.
+  {% elif agenda_contexto.modo == "equipe" %}O calendário da sua equipe, incluindo os compromissos conjuntos compartilhados com ela.
+  {% else %}Seus compromissos e os das equipes escolhidas em um só calendário. Seus itens pessoais continuam privados.{% endif %}</p>
+  {% if agenda_selecionadas.length %}<div class="agenda-equipes-ativas">{% for e in agenda_selecionadas %}<span class="etiqueta etiqueta-equipe cor-{{ e.cor }}">{{ e.nome }}</span>{% endfor %}</div>{% endif %}
+</section>
 <div class="agenda-barra">
   {% if ver != "lista" %}
-    <a class="btn tiny" href="{% if ver == 'semana' %}?ver=semana&amp;semana=0{% else %}?ver=mes{% endif %}">Hoje</a>
+    <a class="btn tiny" href="{% if ver == 'semana' %}?ver=semana&amp;semana=0{% else %}?ver=mes{% endif %}{{ agenda_sufixo }}">Hoje</a>
     <nav class="agenda-setas" aria-label="Mudar o período">
       <a class="btn tiny ghost" href="{{ anterior }}" aria-label="{% if ver == 'semana' %}Semana anterior{% else %}Mês anterior{% endif %}" title="{% if ver == 'semana' %}Semana anterior{% else %}Mês anterior{% endif %}">&lsaquo;</a>
       <a class="btn tiny ghost" href="{{ proximo }}" aria-label="{% if ver == 'semana' %}Próxima semana{% else %}Próximo mês{% endif %}" title="{% if ver == 'semana' %}Próxima semana{% else %}Próximo mês{% endif %}">&rsaquo;</a>
@@ -20,13 +55,13 @@
   <h2 class="agenda-periodo">{{ rotulo_periodo }}</h2>
   <div class="spacer"></div>
   <nav class="segmento" aria-label="Como ver a agenda">
-    <a href="?ver=mes" {% if ver == "mes" %}aria-current="true"{% endif %}>Mês</a>
-    <a href="?ver=semana" {% if ver == "semana" %}aria-current="true"{% endif %}>Semana</a>
-    <a href="?ver=lista" {% if ver == "lista" %}aria-current="true"{% endif %}>Lista</a>
+    <a href="?ver=mes{{ agenda_sufixo }}" {% if ver == "mes" %}aria-current="true"{% endif %}>Mês</a>
+    <a href="?ver=semana{{ agenda_sufixo }}" {% if ver == "semana" %}aria-current="true"{% endif %}>Semana</a>
+    <a href="?ver=lista{{ agenda_sufixo }}" {% if ver == "lista" %}aria-current="true"{% endif %}>Lista</a>
   </nav>
-  {% if pode_editar %}{{ acao("adicionar", "Novo item", url("criar_item_agenda") ~ "?next=" ~ ((url("agenda") ~ voltar) | urlencode), { classe: "tiny" }) }}{% endif %}
+  {% if pode_editar %}{{ acao("adicionar", "Novo item", url("criar_item_agenda") ~ "?next=" ~ ((url("agenda") ~ voltar) | urlencode) ~ agenda_sufixo, { classe: "tiny" }) }}{% endif %}
 </div>
-<p class="agenda-dica">{% if pode_editar %}Clique num cartão para ver as imagens e os detalhes; arraste para mudar de dia.{% else %}Clique num cartão para ver as imagens e os detalhes.{% endif %}</p>
+<p class="agenda-dica">{% if pode_editar and ver != "lista" %}Clique num cartão para ver as imagens e os detalhes; arraste para mudar de dia.{% else %}Clique num cartão para ver as imagens e os detalhes.{% endif %}</p>
 
 {#
   data-vivo faz este bloco se atualizar sozinho quando alguém muda a agenda: o

@@ -184,6 +184,7 @@ export class Formulario {
         passo: d.passo ?? (d.tipo === "decimal" ? "0.01" : null),
         opcoes: [],
         arquivoAtual: null,
+        grupoAgenda: d.grupoAgenda ?? (this.definicao.modelo === "itemagenda" && d.nome === "equipe" ? "equipe" : null),
       };
 
       if (widget === "select") {
@@ -194,7 +195,7 @@ export class Formulario {
         const vazio = this.definicao.vazio?.[d.nome] ?? "---------";
         campo.opcoes = [
           ...(temVazio ? [{ valor: ID_VAZIO, rotulo: vazio }] : []),
-          ...lista,
+          ...lista.filter((o) => !(d.opcoesOcultas || []).includes(o.valor)),
         ].map((o) => ({ ...o, selecionada: String(o.valor) === String(valor ?? "") }));
       }
 

@@ -125,6 +125,7 @@ export async function salvarEquipe(banco, valores, equipe = null) {
 export async function excluirEquipe(banco, id) {
   return banco.transacao(async (tx) => {
     await tx.executar("DELETE FROM core_equipeaba WHERE equipe_id = ?", [id]);
+    await tx.executar("DELETE FROM core_agendaequipe WHERE equipe_id = ?", [id]);
     await tx.executar("DELETE FROM core_equipemembro WHERE equipe_id = ?", [id]);
     const r = await tx.executar("DELETE FROM core_equipe WHERE id = ?", [id]);
     return r.alterados > 0;

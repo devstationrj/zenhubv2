@@ -7,6 +7,7 @@
 import { agoraParaBanco } from "../dominio/tempo.js";
 import { separarEsteirasExistentes } from "../dominio/projetos.js";
 import {
+  ddlAgendaConjunta,
   ddlAbasPorEquipe,
   ddlMidiasTrello,
   ddlOrganizacaoDosQuadros,
@@ -214,6 +215,11 @@ export const MIGRACOES = [
     id: "0023_abas_por_equipe",
     descricao: "Liberação de abas por equipe, preservando o padrão atual até personalizar.",
     async aplicar(tx) { await tx.executarDdl(ddlAbasPorEquipe(tx.dialeto)); },
+  },
+  {
+    id: "0024_agenda_conjunta",
+    descricao: "Compromissos únicos compartilhados com equipes escolhidas.",
+    async aplicar(tx) { await tx.executarDdl(ddlAgendaConjunta()); },
   },
 ];
 

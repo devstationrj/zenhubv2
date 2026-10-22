@@ -35,6 +35,15 @@ export function ddlAbasPorEquipe(dialeto) {
     atualizado_em ${t.dataHora} NOT NULL, PRIMARY KEY (equipe_id, aba))`];
 }
 
+/** Um compromisso compartilhado entre equipes, sem duplicar o evento (0024). */
+export function ddlAgendaConjunta() {
+  return [`CREATE TABLE core_agendaequipe (
+    item_id integer NOT NULL REFERENCES core_itemagenda (id) ON DELETE CASCADE,
+    equipe_id integer NOT NULL REFERENCES core_equipe (id) ON DELETE CASCADE,
+    PRIMARY KEY (item_id, equipe_id))`,
+  "CREATE INDEX idx_agendaequipe_equipe ON core_agendaequipe (equipe_id, item_id)"];
+}
+
 /** Arquivos locais e retomada dos anexos do Trello (0022). */
 export function ddlMidiasTrello() {
   return [

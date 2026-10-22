@@ -6,7 +6,8 @@
   Uso:  {% from "parciais/_campo.html" import campo %}  ...  {{ campo(c) }}
 #}
 {% macro campo(c) %}
-<label class="field {% if c.largo %}wide{% endif %} {% if c.erros | length %}com-erro{% endif %}" for="{{ c.id }}">
+{% set tag = "div" if c.widget == "caixas" else "label" %}
+<{{ tag }} class="field {% if c.largo %}wide{% endif %} {% if c.erros | length %}com-erro{% endif %}" {% if tag == "label" %}for="{{ c.id }}"{% endif %} {% if c.grupoAgenda %}data-agenda-campo="{{ c.grupoAgenda }}"{% endif %}>
   <span id="{{ c.id }}_rotulo">{{ c.rotulo }}{% if c.obrigatorio %} <i class="obrigatorio" title="obrigatório">*</i>{% endif %}</span>
 
   {% if c.widget == "textarea" %}
@@ -57,5 +58,5 @@
 
   {% if c.ajuda %}<small class="form-ajuda">{{ c.ajuda }}</small>{% endif %}
   {% for erro in c.erros %}<small class="form-erro">{{ erro }}</small>{% endfor %}
-</label>
+</{{ tag }}>
 {% endmacro %}
