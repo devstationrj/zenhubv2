@@ -47,7 +47,9 @@
   <p class="aviso-leitura">Este quadro foi compartilhado com você só para ver.</p>
 {% endif %}
 
+<p class="quadro-dica-mouse">{% if pode_mexer %}Arraste os cartões para organizar. {% endif %}Para navegar para os lados, segure e puxe o fundo do quadro.</p>
 <div class="board quadro-pessoal" data-quadro="lista" data-ordem
+     data-navegar-quadro
      data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="quadro:{{ quadro.id }}">
   {% include "parciais/_quadro.html" %}
 </div>

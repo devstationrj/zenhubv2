@@ -53,6 +53,11 @@
 .pagina-quadro .topbar{max-width:none;flex:none;padding:16px 20px 14px}
 .pagina-quadro .content{max-width:none;flex:1 1 0;min-height:0;padding:0;gap:0}
 .quadro-cenario{display:flex;flex-direction:column;flex:1 1 0;min-height:0;overflow:hidden;background-color:var(--q-bg,#163651);background-image:var(--quadro-capa,none);background-size:cover;background-position:center}
+.quadro-dica-mouse{display:none}
+@media(hover:hover) and (pointer:fine){.quadro-dica-mouse{display:block;flex:none;margin:0;padding:6px 16px;color:var(--ink-2);background:color-mix(in srgb,var(--surface) 94%,transparent);font-size:12px}}
+[data-navegar-quadro]{cursor:grab}
+body.navegando-quadro,body.navegando-quadro *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
+.quadro-navegando{scroll-snap-type:none!important;scroll-behavior:auto!important}
 .quadro-topo{flex:none;padding:12px 16px;gap:8px;background:color-mix(in srgb,var(--surface) 94%,transparent);border-bottom:1px solid var(--line)}
 .quadro-topo>.btn,.quadro-topo>.acao-raiz{flex:none}
 .quadro-nome-compacto{display:none}

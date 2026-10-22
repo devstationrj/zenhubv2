@@ -238,12 +238,41 @@ try {
   await navegar("/demandas/");
   assert.equal(await evaluate(`(() => { const i=document.querySelector('[data-busca-quadros]');i.value='influenciadores';i.dispatchEvent(new Event('input',{bubbles:true}));return document.querySelectorAll('[data-quadro-nome]:not([hidden])').length })()`), 1);
   await navegar(`/demandas/${quadro}/`);
-  const pontos = await evaluate(`(() => { const a=document.querySelector('[data-cartao="${destaque}"]').getBoundingClientRect(); const b=document.querySelector('[data-soltar-em="${listas[1]}"]').getBoundingClientRect();return {a:{x:a.x+80,y:a.y+a.height/2},b:{x:b.x+100,y:b.y+70}} })()`);
+  const pontos = await evaluate(`(() => { const a=document.querySelector('[data-cartao="${destaque}"] .abrir-cartao').getBoundingClientRect(); const b=document.querySelector('[data-soltar-em="${listas[1]}"]').getBoundingClientRect();return {a:{x:a.x+30,y:a.y+a.height/2},b:{x:b.x+100,y:b.y+70}} })()`);
   await call("Input.dispatchMouseEvent", { type: "mouseMoved", ...pontos.a });
   await call("Input.dispatchMouseEvent", { type: "mousePressed", button: "left", clickCount: 1, ...pontos.a });
   for (let i = 1; i <= 12; i++) await call("Input.dispatchMouseEvent", { type: "mouseMoved", button: "left", buttons: 1, x: pontos.a.x+(pontos.b.x-pontos.a.x)*i/12, y: pontos.a.y+(pontos.b.y-pontos.a.y)*i/12 });
   await call("Input.dispatchMouseEvent", { type: "mouseReleased", button: "left", clickCount: 1, ...pontos.b });
   await esperar(async () => (await app.banco.um("SELECT lista_id FROM core_cartao WHERE id = ?", [destaque])).lista_id === listas[1], "Arrastar nao gravou a nova lista");
+  // Cancelar o gesto nao navega para o detalhe nem grava uma movimentacao.
+  for (const cancelar of ["Escape", "blur", "sem-botao"]) {
+    await esperar(() => evaluate("!document.body.classList.contains('arrastando-cartao')"), "Arraste anterior nao encerrou");
+    const p=await evaluate(`(() => {const c=document.querySelector('[data-cartao="${destaque}"]');c.scrollIntoView({block:'nearest'});const a=c.querySelector('.abrir-cartao').getBoundingClientRect();const b=document.querySelector('[data-soltar-em="${listas[0]}"]').getBoundingClientRect();return {a:{x:a.left+20,y:a.top+a.height/2},b:{x:b.left+100,y:b.top+80}};})()`);
+    await call("Input.dispatchMouseEvent",{type:"mousePressed",button:"left",clickCount:1,...p.a});
+    await call("Input.dispatchMouseEvent",{type:"mouseMoved",button:"left",buttons:1,...p.b});
+    assert.ok(await evaluate("document.body.classList.contains('arrastando-cartao')"),`Nao iniciou arraste: ${cancelar}`);
+    if(cancelar==="Escape") await call("Input.dispatchKeyEvent",{type:"keyDown",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
+    else if(cancelar==="blur") await evaluate("window.dispatchEvent(new Event('blur'))");
+    else await call("Input.dispatchMouseEvent",{type:"mouseMoved",buttons:0,...p.b});
+    await call("Input.dispatchMouseEvent",{type:"mouseReleased",button:"left",clickCount:1,...p.b});
+    await esperar(() => evaluate("!document.body.classList.contains('arrastando-cartao')&&!document.querySelector('.cartao-fantasma')"),`Nao cancelou: ${cancelar}`);
+    assert.equal((await app.banco.um("SELECT lista_id FROM core_cartao WHERE id = ?",[destaque])).lista_id,listas[1]);
+    assert.equal(await evaluate("location.pathname"),`/demandas/${quadro}/`);
+  }
+  await call("Emulation.setDeviceMetricsOverride",{width:1024,height:800,deviceScaleFactor:1,mobile:false});
+  await navegar(`/demandas/${quadro}/`);
+  const antesDeNavegar=await app.banco.consultar("SELECT id,lista_id,posicao FROM core_cartao ORDER BY id");
+  const fundo=await evaluate("(() => {const q=document.querySelector('[data-navegar-quadro]');const r=q.getBoundingClientRect();return {x:r.left+300,y:r.top+5};})()");
+  await call("Input.dispatchMouseEvent",{type:"mousePressed",button:"left",clickCount:1,...fundo});
+  await call("Input.dispatchMouseEvent",{type:"mouseMoved",button:"left",buttons:1,x:fundo.x-180,y:fundo.y});
+  assert.ok(await evaluate("document.body.classList.contains('navegando-quadro')&&document.querySelector('[data-navegar-quadro]').scrollLeft>50"),"O fundo nao navegou com o mouse");
+  await call("Input.dispatchMouseEvent",{type:"mouseReleased",button:"left",clickCount:1,x:fundo.x-180,y:fundo.y});
+  assert.ok(await evaluate("!document.body.classList.contains('navegando-quadro')&&!document.querySelector('[data-navegar-quadro]').hasAttribute('data-segurar')"));
+  assert.deepEqual(await app.banco.consultar("SELECT id,lista_id,posicao FROM core_cartao ORDER BY id"),antesDeNavegar,"Navegar nao deve alterar os cartoes");
+  const abrir=await evaluate(`(() => {const a=document.querySelector('[data-cartao="${destaque}"] .abrir-cartao');a.scrollIntoView({block:'nearest'});const r=a.getBoundingClientRect();return {x:r.left+20,y:r.top+r.height/2};})()`);
+  await call("Input.dispatchMouseEvent",{type:"mousePressed",button:"left",clickCount:1,...abrir});
+  await call("Input.dispatchMouseEvent",{type:"mouseReleased",button:"left",clickCount:1,...abrir});
+  await esperar(() => evaluate(`location.pathname==='/demandas/cartoes/${destaque}/'`),"Clique simples deve continuar abrindo o cartao");
   // Uma demanda chega enquanto a pagina do destinatario ja esta aberta.
   const nMatsui = app.navegador(); await nMatsui.entrar("matsui");
   for (const [name, value] of nMatsui.cookies) await call("Network.setCookie", { name, value, url: app.base, httpOnly: true });

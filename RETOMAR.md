@@ -109,6 +109,19 @@ pg-mem. Migrações até `0014`.
 
 ## Próximos passos prováveis
 
+### Arrastar com o mouse nas Demandas (22/10/2026, Codex)
+
+- Arraste dos cartões captura o ponteiro e funciona pelo título. Esc, perda de foco/captura ou
+  retornar sem o botão apertado cancelam o movimento; clique simples abre o detalhe. Gatilho pendente é
+  limpo e referência removida pelo SSE não inicia arraste em elemento desconectado.
+- Fundo do quadro pode ser puxado para navegar lateralmente, inclusive por quem só lê.
+  `data-navegar-quadro` + `demandas.js` não enviam alterações; cartões e controles são excluídos
+  do gesto. Touch mantém a rolagem nativa e os cartões por pressão. Dica visível para mouse.
+- QA exercita o arraste pelo título, cancelamento por Esc/foco/botão, navegação pelo fundo sem
+  alterar o banco e clique simples após os gestos. Sem alteração de schema ou permissões.
+- Validação: **43 testes de Quadros, Demandas e Esteira** passaram, além de **99 capturas** e
+  dos gestos reais no Chrome. Sem erros de JavaScript ou overflow horizontal de página.
+
 ### Compartilhar quadro com a equipe atribuída (22/10/2026, Codex)
 
 - Em **Compartilhar quadro → Compartilhar com minha equipe**, o dono escolhe uma das equipes

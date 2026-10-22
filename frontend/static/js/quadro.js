@@ -146,6 +146,7 @@
 
   function comecar(cartao, x, y, pointerId) {
     var quadro = cartao.closest("[data-quadro]");
+    if (!quadro || !cartao.isConnected) return;
     var r = cartao.getBoundingClientRect();
     pararAnimacao(cartao);
 
@@ -173,6 +174,9 @@
       angulo: 0, giro: 0, vx: 0, escala: 1, inicio: performance.now(),
       coluna: null, quadroFrame: 0,
     };
+    var selecao = window.getSelection();
+    if (selecao) selecao.removeAllRanges();
+    try { quadro.setPointerCapture(pointerId); } catch (e) { /* ponteiro ja encerrado */ }
     marcarColuna(cartao.closest("[data-soltar-em]"));
     arrasto.quadroFrame = window.requestAnimationFrame(passo);
   }
@@ -180,6 +184,11 @@
   /* ------------------------------------------------ carregar */
 
   document.addEventListener("pointermove", function (evento) {
+    if (evento.pointerType === "mouse" && !(evento.buttons & 1)) {
+      if (engatilhado && evento.pointerId === engatilhado.id) limparGatilho();
+      if (arrasto && evento.pointerId === arrasto.pointerId) soltar(true);
+      return;
+    }
     if (engatilhado && evento.pointerId === engatilhado.id) {
       var dx = evento.clientX - engatilhado.x;
       var dy = evento.clientY - engatilhado.y;
@@ -192,6 +201,8 @@
       }
     }
     if (!arrasto || evento.pointerId !== arrasto.pointerId) return;
+    if (arrasto.soltando) return;
+    evento.preventDefault();
     arrasto.x = evento.clientX;
     arrasto.y = evento.clientY;
     procurarLugar();
@@ -317,8 +328,22 @@
     }
     if (arrasto && evento.pointerId === arrasto.pointerId) soltar(true);
   });
+  document.addEventListener("lostpointercapture", function (evento) {
+    if (arrasto && evento.pointerId === arrasto.pointerId && !arrasto.soltando) soltar(true);
+  });
+  function limparGatilho() {
+    if (!engatilhado) return;
+    window.clearTimeout(engatilhado.timer);
+    engatilhado = null;
+  }
+  window.addEventListener("blur", function () {
+    limparGatilho();
+    if (arrasto) soltar(true);
+  });
   document.addEventListener("keydown", function (evento) {
-    if (arrasto && evento.key === "Escape") soltar(true);
+    if (evento.key !== "Escape") return;
+    limparGatilho();
+    if (arrasto) soltar(true);
   });
 
   // Soltar não é clicar: o clique que vem junto não abre o cartão.
@@ -331,7 +356,9 @@
 
   function soltar(desistiu) {
     var a = arrasto;
+    if (!a || a.soltando) return;
     a.soltando = true;
+    if (a.quadro.hasPointerCapture(a.pointerId)) a.quadro.releasePointerCapture(a.pointerId);
     window.cancelAnimationFrame(a.quadroFrame);
     engolirClique = true;
     window.setTimeout(function () { engolirClique = false; }, 0);

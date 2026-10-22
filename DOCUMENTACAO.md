@@ -565,6 +565,15 @@ se ele ainda for o atual: senão responde 409 e a tela volta o cartão. No celul
 preciso segurar o cartão um instante antes de arrastar. Sem JavaScript, o cartão abre o
 detalhe e continua mudando de dia ou de lista pelo formulário.
 
+**Mouse nas Demandas** (22/10/2026): o cartão pode ser pego também pelo título, com cursor de
+arraste. O quadro captura o ponteiro durante o gesto; Esc, perda de foco/captura ou movimento
+sem o botão esquerdo cancelam e devolvem o cartão, sem POST. Um clique simples continua abrindo
+o detalhe. Referência de cartão removida por SSE antes do início não arma um arraste inválido.
+Além dos cartões, `demandas.js` permite puxar o fundo (`data-navegar-quadro`) para navegar
+horizontalmente. Funciona também para leitores, não altera dados e ignora cartões, links,
+formulários e botões. No toque continua valendo a rolagem nativa e a pressão para pegar cartões.
+Durante o gesto a atualização do bloco fica segurada; a rolagem e o SSE são liberados ao soltar.
+
 ## Estrutura
 
 ```
