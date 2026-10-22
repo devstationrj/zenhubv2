@@ -8,14 +8,14 @@
 <div class="sectionhead centro"><p>Objetivos, responsáveis e próximos prazos em um só lugar. Os arquivos de cada projeto ficam na aba <a href="{{ url('arquivos') }}">Arquivos</a>.</p><div class="spacer"></div>{% if pode_editar %}{{ acao("adicionar", "Projeto", url("criar_cadastro", "projeto"), { classe: "primary", dica: "Novo projeto" }) }}{% endif %}</div>
 <div class="projects">
 {% for p in projetos %}
-<article class="proj cor-{{ p.cor }} borda-{{ p.borda }} fonte-{{ p.fonte }} {% if pode_editar %}cartao-clicavel{% endif %}">
+<article class="proj cor-{{ p.cor }} borda-{{ p.borda }} fonte-{{ p.fonte }} cartao-clicavel">
   {% if p.capa %}
     <img class="proj-capa" src="/media/{{ p.capa }}" alt="" loading="lazy">
   {% else %}
     <div class="proj-capa proj-capa-vazia" aria-hidden="true"><span>{{ p.nome | truncate(1, true, "") | upper }}</span></div>
   {% endif %}
   <div class="proj-corpo">
-    <div class="registro-cabecalho"><h3>{{ p.nome }}</h3><span class="pill {% if p.status == 'concluido' %}ok{% elif p.status == 'pausado' %}warn{% else %}accent{% endif %}">{{ p.status_rotulo }}</span></div>
+    <div class="registro-cabecalho"><h3><a class="abrir-cartao" href="{{ url('projeto',p.id) }}">{{ p.nome }}</a></h3><span class="pill {% if p.status == 'concluido' %}ok{% elif p.status == 'pausado' %}warn{% else %}accent{% endif %}">{{ p.status_rotulo }}</span></div>
     <p>{{ p.descricao or "Descrição ainda não informada." }}</p>
     <dl class="cartao-ficha">
       <div><dt>Responsável</dt><dd>{% if p.responsavel %}<span class="avatar proj-avatar" aria-hidden="true">{{ p.responsavel_iniciais }}</span>{{ p.responsavel }}{% else %}A definir{% endif %}</dd></div>
@@ -24,7 +24,7 @@
       <div><dt>Arquivos</dt><dd>{% if p.n_arquivos %}<a href="{{ url('arquivos') }}">{{ p.n_arquivos }}</a>{% else %}nenhum{% endif %}</dd></div>
     </dl>
     <div class="bar"><i style="width:{{ p.progresso }}%"></i></div>
-    <footer class="cartao-rodape">{% if pode_editar %}{{ acao("editar", "Editar projeto", url("editar_cadastro", "projeto", p.id) ~ "?next=" ~ (caminho_completo | urlencode), { classe: "tiny editar-cartao" }) }}{% endif %}{% if p.pasta %}<a class="btn tiny ghost" href="{{ p.pasta }}" target="_blank" rel="noopener">Abrir pasta</a>{% endif %}</footer>
+    <footer class="cartao-rodape"><a class="btn tiny" href="{{ url('projeto',p.id) }}">Abrir esteira · {{ p.n_trabalhos }}</a>{% if pode_editar %}{{ acao("editar", "Editar projeto", url("editar_cadastro", "projeto", p.id) ~ "?next=" ~ (caminho_completo | urlencode), { classe: "tiny editar-cartao" }) }}{% endif %}{% if p.pasta %}<a class="btn tiny ghost" href="{{ p.pasta }}" target="_blank" rel="noopener">Abrir pasta</a>{% endif %}</footer>
   </div>
 </article>
 {% else %}<div class="empty">Nenhum projeto cadastrado ainda.</div>{% endfor %}

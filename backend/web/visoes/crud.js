@@ -58,7 +58,7 @@ function planoDaImagem(ficha, form, req) {
 
 export function fluxoDeCriacao(ctx, ficha) {
   const { banco, config, servicos } = ctx;
-  const definicao = DEFINICOES[ficha.definicao];
+  const definicao = typeof ficha.definicao === "object" ? ficha.definicao : DEFINICOES[ficha.definicao];
 
   return async (req, res) => {
     const enviado = req.method === "POST";
@@ -107,7 +107,7 @@ export function fluxoDeCriacao(ctx, ficha) {
 
 export function fluxoDeEdicao(ctx, ficha) {
   const { banco, config, servicos } = ctx;
-  const definicao = DEFINICOES[ficha.definicao];
+  const definicao = typeof ficha.definicao === "object" ? ficha.definicao : DEFINICOES[ficha.definicao];
 
   return async (req, res) => {
     const id = idDe(req.params.pk);

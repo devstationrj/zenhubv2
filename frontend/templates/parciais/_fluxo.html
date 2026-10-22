@@ -12,7 +12,7 @@
       {% if e.equipe %}<span class="etiqueta etiqueta-equipe cor-{{ e.equipe_cor }}">{{ e.equipe }}</span> recebe{% else %}<span class="apagado">ninguém em especial recebe</span>{% endif %}
     </div>
     <div class="fluxo-numeros">
-      <a href="{{ url('pauta') }}?etapa={{ e.id }}"><b>{{ e.total }}</b> {% if e.total == 1 %}trabalho{% else %}trabalhos{% endif %}</a>
+      <a href="{{ url('projeto_pauta',e.projeto_id) }}?etapa={{ e.id }}"><b>{{ e.total }}</b> {% if e.total == 1 %}trabalho{% else %}trabalhos{% endif %}</a>
       {% if e.atrasados %}<span class="pill crit">{{ e.atrasados }} atrasado{% if e.atrasados != 1 %}s{% endif %}</span>{% endif %}
     </div>
     {% if pode_administrar %}

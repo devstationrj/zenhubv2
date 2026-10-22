@@ -306,7 +306,31 @@ para listas que dependem de quem preenche; "Só uma equipe" exige a equipe, e as
 apagam (`validar` da definição). A Visão geral mostra só o que a conta vê (agenda de hoje, os
 próximos sete dias, "suas equipes" no título) — o primeiro passo da Visão geral por pessoa.
 
-**A esteira de produção: Esteira, Pauta e Zen Fluxo são três visões de um objeto só**
+**A esteira agora pertence ao projeto** (22/10/2026, migração `0020_esteiras_por_projeto`).
+`/projetos/:id/` abre o kanban do projeto; `/projetos/:id/pauta/` mostra a lista e
+`/projetos/:id/fluxo/` personaliza as etapas. As três entradas independentes saíram do menu;
+`/esteira/`, `/pauta/` e `/fluxo/` redirecionam para Projetos (ou para o projeto informado).
+Não há mais chaves de liberação dessas abas na Administração. Projetos e seus trabalhos são
+públicos para contas autenticadas; as permissões de edição por grupo/equipe continuam iguais.
+
+Cada `core_etapa` pertence a um `projeto_id`, com nome único **no projeto**. Criar projeto pelo
+repositório cria seis etapas em transação. Nome, cor, descrição, equipe que recebe, ordem e etapa
+final são independentes; administrar etapas exige Administração. Arraste e formulário recusam
+etapas de outro projeto; o projeto do trabalho é fixado pelo contexto no servidor. Excluir etapa
+realoca seus trabalhos somente dentro da própria esteira e preserva a última etapa de cada projeto.
+Os contadores e o progresso são calculados por projeto; havendo trabalhos, o progresso do card
+é a proporção de entregues. Sem trabalhos, continua valendo o progresso manual anterior.
+
+A migração copia as etapas antigas para cada projeto existente e remapeia os trabalhos sem
+alterar seus ids, títulos, descrições, responsáveis ou aprovações. Os sem projeto ficam em
+**Operação geral**, criada somente quando necessária. As linhas antigas sem `projeto_id` são
+modelos legados internos e não aparecem como esteira de trabalho no sistema. No SQLite, etapas
+e trabalhos são reconstruídos na mesma transação para retirar a unicidade global do nome;
+PostgreSQL altera a restrição. Há índices por projeto. Links antigos para trabalhos continuam
+válidos. A exclusão de projeto confirma explicitamente a remoção de seus trabalhos e etapas;
+arquivos vinculados são mantidos sem projeto. Nenhum outro projeto é afetado.
+
+**Modelo original da produção (mantido abaixo como histórico)**
 (22/10/2026, migração `0012`, com o Runrun.it de referência — `docs/referencia-runrun.md`). As
 **etapas** (`core_etapa`: nome, cor, descrição, `entregue` = fim da esteira, `equipe_id` = quem
 recebe o trabalho naquele passo; nascem seis, `ETAPAS_INICIAIS` em `migracoes.js`) e os

@@ -31,8 +31,8 @@
 {% if trabalho %}
 <section class="metricas-secao" data-fonte="{% if frentes.esteira.mostrar %}tudo {% endif %}esteira" data-ordem="{{ ordem.esteira }}" data-area="esteira">
   <header class="metricas-titulo">
-    <span class="visao-selo">{{ icone("esteira") }}</span><h2>Esteira <small>do pedido à publicação</small></h2>
-    {{ ver_mais(url('esteira'), "abrir a esteira") }}
+    <span class="visao-selo">{{ icone("esteira") }}</span><h2>Produção dos projetos <small>do pedido à publicação</small></h2>
+    {{ ver_mais(url('projetos'), "abrir os projetos") }}
   </header>
 
   <div class="kpis">

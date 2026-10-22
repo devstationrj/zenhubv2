@@ -6,6 +6,7 @@ import { after, before, describe, test } from "node:test";
 
 import { liberarAba } from "../backend/dominio/configuracao.js";
 import * as equipes from "../backend/dominio/equipes.js";
+import * as repo from "../backend/dominio/repositorio.js";
 import * as notificacoes from "../backend/dominio/notificacoes.js";
 import { hojeNoFuso } from "../backend/dominio/tempo.js";
 import { abrirEventos, subir } from "./apoio-web.js";
@@ -98,7 +99,8 @@ describe("quem recebe o que", () => {
 
   test("esteira: trabalho no meu nome, chegada na etapa da minha equipe e aprovacao", async () => {
     const pessoaDoCaio = (await app.banco.um("SELECT id FROM core_responsavel WHERE nome = 'Caio Reis'")).id;
-    const etapas = await app.banco.consultar("SELECT id, nome FROM core_etapa ORDER BY posicao");
+    const projeto = await repo.inserir(app.banco,"projeto",{nome:"Campanha",status:"andamento"});
+    const etapas = await app.banco.consultar("SELECT id, nome FROM core_etapa WHERE projeto_id = ? ORDER BY posicao",[projeto]);
     // A etapa Revisao e do Design.
     await app.banco.executar("UPDATE core_etapa SET equipe_id = ? WHERE id = ?", [design.id, etapas[3].id]);
 

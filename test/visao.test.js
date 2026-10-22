@@ -38,7 +38,7 @@ describe("visao geral", () => {
   test("o seletor lista as frentes; sem escolha abre em Tudo, e valor estranho tambem", async () => {
     const t = (await leitor.get("/")).texto;
     const itens = [...t.matchAll(/class="seletor-fonte[^"]*" href="\?ver=([a-z]+)"/g)].map((m) => m[1]);
-    assert.deepEqual(itens, ["tudo", "demandas", "vendas", "anuncios", "agenda"]);
+    assert.deepEqual(itens, ["tudo", "esteira", "demandas", "vendas", "anuncios", "agenda"]);
     assert.equal(ativa(t), "tudo");
     assert.equal(ativa((await leitor.get("/?ver=vendas")).texto), "vendas");
     assert.equal(ativa((await leitor.get("/?ver=%3Cscript%3E")).texto), "tudo");

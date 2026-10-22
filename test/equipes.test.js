@@ -40,8 +40,8 @@ describe("abas em desenvolvimento", () => {
   test("nascem escondidas: quem nao e superusuario recebe 404 e nem ve no menu", async () => {
     const liberadas = await abasLiberadas(app.banco);
     assert.deepEqual(Object.values(liberadas), Object.values(liberadas).map(() => false));
-    assert.ok("conexoes" in liberadas && "perfis" in liberadas && "esteira" in liberadas && "chat" in liberadas);
-    for (const caminho of ["/conexoes/", "/perfis/", "/cadastro/perfil/novo/", "/esteira/", "/pauta/", "/fluxo/", "/mural/", "/chat/"]) {
+    assert.ok("conexoes" in liberadas && "perfis" in liberadas && "chat" in liberadas);
+    for (const caminho of ["/conexoes/", "/perfis/", "/cadastro/perfil/novo/", "/mural/", "/chat/"]) {
       assert.equal((await editor.get(caminho)).status, 404, caminho);
       assert.equal((await admin.get(caminho)).status, 404, caminho);
     }
@@ -56,7 +56,7 @@ describe("abas em desenvolvimento", () => {
     assert.match(menu, /class="aba" href="\/conexoes\/"[^>]*>[^<]*(<svg[\s\S]*?<\/svg>)?\s*<span>Conexões<\/span><i class="aba-dev"/);
     assert.equal((await dono.get("/conexoes/")).status, 200);
     assert.equal((await dono.get("/perfis/")).status, 200);
-    for (const caminho of ["/esteira/", "/pauta/", "/fluxo/", "/mural/"]) assert.equal((await dono.get(caminho)).status, 200, caminho);
+    for (const caminho of ["/mural/"]) assert.equal((await dono.get(caminho)).status, 200, caminho);
     assert.equal((await dono.get("/chat/")).status, 302, "o chat abre a conversa geral");
 
     // O administrador comum nem ve o bloco, e a rota recusa.

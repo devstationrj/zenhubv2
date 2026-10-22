@@ -19,6 +19,7 @@ let admin;
 let leitor;
 let design;
 let etapas;
+let projeto;
 
 const html = (t) => t.replace(/\s+/g, " ");
 const porTitulo = (titulo) => app.banco.um("SELECT * FROM core_trabalho WHERE titulo = ?", [titulo]);
@@ -34,7 +35,8 @@ before(async () => {
   await app.criarConta("leitor", "Diretoria");
   const pessoa = async (nome) => (await app.banco.um("SELECT id FROM core_responsavel WHERE nome = ?", [nome])).id;
   design = await equipes.salvarEquipe(app.banco, { nome: "Design", cor: "rosa", descricao: "", lider: await pessoa("Ana Lima"), membros: [] });
-  etapas = await esteira.etapas(app.banco, hoje);
+  projeto = await repo.inserir(app.banco,"projeto",{nome:"Projeto de teste",status:"andamento"});
+  etapas = await esteira.etapas(app.banco, hoje, projeto);
   [ana, caio, admin, leitor] = await Promise.all(["ana", "caio", "admin", "leitor"].map(async (u) => {
     const n = app.navegador();
     await n.entrar(u);
@@ -52,21 +54,21 @@ describe("etapas", () => {
   });
 
   test("o Zen Fluxo mostra as etapas; so quem administra cria, move e apaga", async () => {
-    const t = (await ana.get("/fluxo/")).texto;
+    const t = (await ana.get(`/projetos/${projeto}/fluxo/`)).texto;
     assert.match(t, /class="fluxo-no cor-azul/);
     assert.ok(!t.includes("/fluxo/etapas/nova/"), "editor nao ve o botao");
-    assert.equal((await ana.get("/fluxo/etapas/nova/")).status, 403);
+    assert.equal((await ana.get(`/fluxo/etapas/nova/?projeto=${projeto}`)).status, 403);
 
-    await admin.get("/fluxo/etapas/nova/");
-    const r = await admin.post("/fluxo/etapas/nova/", { nome: "Agendado", cor: "ciano", descricao: "", equipe: String(design.id), entregue: "" });
+    await admin.get(`/fluxo/etapas/nova/?projeto=${projeto}`);
+    const r = await admin.post(`/fluxo/etapas/nova/?projeto=${projeto}`, { nome: "Agendado", cor: "ciano", descricao: "", equipe: String(design.id), entregue: "" });
     assert.equal(r.status, 302);
-    let lista = await esteira.etapas(app.banco, hoje);
+    let lista = await esteira.etapas(app.banco, hoje, projeto);
     assert.equal(lista[6].nome, "Agendado", "entra no fim");
     assert.equal(lista[6].equipe, "Design");
 
-    await admin.get("/fluxo/");
+    await admin.get(`/projetos/${projeto}/fluxo/`);
     await admin.post(`/fluxo/etapas/${lista[6].id}/mover/`, { direcao: "esquerda" });
-    lista = await esteira.etapas(app.banco, hoje);
+    lista = await esteira.etapas(app.banco, hoje, projeto);
     assert.deepEqual(lista.slice(5).map((e) => e.nome), ["Agendado", "Publicado"]);
 
     // Apagar leva os trabalhos para a vizinha.
@@ -75,7 +77,7 @@ describe("etapas", () => {
     assert.equal((await admin.post(`/fluxo/etapas/${lista[5].id}/excluir/`)).status, 302);
     assert.equal((await app.banco.um("SELECT etapa_id FROM core_trabalho WHERE id = ?", [dentro])).etapa_id, lista[4].id);
     await app.banco.executar("DELETE FROM core_trabalho WHERE id = ?", [dentro]);
-    assert.equal((await esteira.etapas(app.banco, hoje)).length, 6);
+    assert.equal((await esteira.etapas(app.banco, hoje, projeto)).length, 6);
   });
 });
 
@@ -92,12 +94,12 @@ describe("trabalhos", () => {
     assert.equal(t.urgente, 1);
     assert.equal(t.criado_por_id, (await app.banco.um("SELECT id FROM auth_user WHERE username = 'ana'")).id);
 
-    const quadro = html((await caio.get("/esteira/")).texto);
+    const quadro = html((await caio.get(`/projetos/${projeto}/`)).texto);
     assert.match(quadro, new RegExp(`data-cartao="${t.id}" data-arrastar data-mover="/esteira/${t.id}/mover/" data-de="${etapas[1].id}"`), "sem equipe, qualquer editor arrasta");
     assert.match(quadro, /class="trab-bandeira"/);
     assert.match(quadro, /selo-caixa tipo">Carrossel/);
-    assert.match((await caio.get("/pauta/")).texto, /Carrossel seguro residencial/);
-    assert.match((await caio.get("/fluxo/")).texto, /<b>1<\/b> trabalho/);
+    assert.match((await caio.get(`/projetos/${projeto}/pauta/`)).texto, /Carrossel seguro residencial/);
+    assert.match((await caio.get(`/projetos/${projeto}/fluxo/`)).texto, /<b>1<\/b> trabalho/);
     const detalhe = (await leitor.get(`/esteira/${t.id}/`)).texto;
     assert.match(detalhe, /class="cor-roxo atual"/);
     assert.ok(!detalhe.includes("/editar/"), "a Diretoria so le");
@@ -105,8 +107,8 @@ describe("trabalhos", () => {
 
   test("arrastar entre etapas e dentro da etapa; 409 se alguem ja moveu", async () => {
     const t = await porTitulo("Carrossel seguro residencial");
-    const outro = await repo.inserir(app.banco, "trabalho", { titulo: "Outro", etapa: etapas[2].id, tipo: "post", posicao: 0 });
-    await ana.get("/esteira/");
+    const outro = await repo.inserir(app.banco, "trabalho", { titulo: "Outro", etapa: etapas[2].id, tipo: "post", projeto, posicao: 0 });
+    await ana.get(`/projetos/${projeto}/`);
     assert.equal((await ana.post(`/esteira/${t.id}/mover/`, { etapa: etapas[2].id, de: etapas[1].id, antes: outro }, fundo)).status, 204);
     const ordem = (await app.banco.consultar("SELECT id FROM core_trabalho WHERE etapa_id = ? ORDER BY posicao, id", [etapas[2].id])).map((l) => l.id);
     assert.deepEqual(ordem, [t.id, outro], "entrou antes do outro");
@@ -128,7 +130,7 @@ describe("trabalhos", () => {
     const t = await porTitulo("Arte do Design");
     assert.equal(t.equipe_id, design.id);
 
-    const deCaio = html((await caio.get("/esteira/")).texto);
+    const deCaio = html((await caio.get(`/projetos/${projeto}/`)).texto);
     assert.match(deCaio, new RegExp(`data-cartao="${t.id}"(?! data-arrastar)`), "Caio ve, mas nao arrasta");
     assert.equal((await caio.get(`/esteira/${t.id}/editar/`)).status, 404, "editar: como se nao existisse");
     assert.equal((await caio.post(`/esteira/${t.id}/mover/`, { etapa: etapas[1].id, de: etapas[0].id }, fundo)).status, 403);
@@ -137,29 +139,29 @@ describe("trabalhos", () => {
 
     assert.equal((await admin.post(`/esteira/${t.id}/aprovacao/`, { valor: "aprovado" }, fundo)).status, 204);
     assert.equal((await porTitulo("Arte do Design")).aprovacao, "aprovado");
-    assert.match((await ana.get("/esteira/")).texto, /class="trab-aprovacao aprovado">Aprovado</);
+    assert.match((await ana.get(`/projetos/${projeto}/`)).texto, /class="trab-aprovacao aprovado">Aprovado</);
     assert.equal((await ana.post(`/esteira/${t.id}/aprovacao/`, { valor: "lixo" }, fundo)).status, 409);
     assert.equal((await ana.get(`/esteira/${t.id}/editar/`)).status, 200, "Ana e do Design");
   });
 
   test("pauta: filtros por equipe, etapa e 'minhas'; atrasado em vermelho; entregues no fim", async () => {
-    const atrasado = await repo.inserir(app.banco, "trabalho", { titulo: "Atrasadissimo", etapa: etapas[0].id, tipo: "video", prazo: somarDias(hoje, -2) });
-    const entregue = await repo.inserir(app.banco, "trabalho", { titulo: "Ja publicado", etapa: etapas[5].id, tipo: "post", prazo: somarDias(hoje, -10) });
-    const t = html((await ana.get("/pauta/")).texto);
+    const atrasado = await repo.inserir(app.banco, "trabalho", { titulo: "Atrasadissimo", etapa: etapas[0].id, tipo: "video", projeto, prazo: somarDias(hoje, -2) });
+    const entregue = await repo.inserir(app.banco, "trabalho", { titulo: "Ja publicado", etapa: etapas[5].id, tipo: "post", projeto, prazo: somarDias(hoje, -10) });
+    const t = html((await ana.get(`/projetos/${projeto}/pauta/`)).texto);
     assert.match(t, /class="atrasado">[\s\S]*Atrasadissimo[\s\S]*\(2d atrás\)/);
     assert.ok(t.indexOf("Ja publicado") > t.indexOf("Atrasadissimo"), "entregue no fim, mesmo com prazo mais antigo");
 
-    assert.ok(!(await ana.get(`/pauta/?equipe=${design.id}`)).texto.includes("Atrasadissimo"));
-    assert.match((await ana.get(`/pauta/?equipe=${design.id}`)).texto, /Arte do Design/);
-    assert.match((await ana.get(`/pauta/?etapa=${etapas[5].id}`)).texto, /Ja publicado/);
-    assert.ok(!(await ana.get(`/pauta/?etapa=${etapas[5].id}`)).texto.includes("Atrasadissimo"));
-    const minhas = (await ana.get("/pauta/?so=minhas")).texto;
+    assert.ok(!(await ana.get(`/projetos/${projeto}/pauta/?equipe=${design.id}`)).texto.includes("Atrasadissimo"));
+    assert.match((await ana.get(`/projetos/${projeto}/pauta/?equipe=${design.id}`)).texto, /Arte do Design/);
+    assert.match((await ana.get(`/projetos/${projeto}/pauta/?etapa=${etapas[5].id}`)).texto, /Ja publicado/);
+    assert.ok(!(await ana.get(`/projetos/${projeto}/pauta/?etapa=${etapas[5].id}`)).texto.includes("Atrasadissimo"));
+    const minhas = (await ana.get(`/projetos/${projeto}/pauta/?so=minhas`)).texto;
     assert.match(minhas, /Arte do Design/);
     assert.ok(!minhas.includes("Atrasadissimo"));
-    assert.ok(!(await ana.get("/pauta/?so=abertos")).texto.includes("Ja publicado"));
-    assert.equal((await ana.get("/pauta/?equipe=lixo&etapa=%00")).status, 200);
+    assert.ok(!(await ana.get(`/projetos/${projeto}/pauta/?so=abertos`)).texto.includes("Ja publicado"));
+    assert.equal((await ana.get(`/projetos/${projeto}/pauta/?equipe=lixo&etapa=%00`)).status, 200);
 
-    const fluxo = (await ana.get("/fluxo/")).texto;
+    const fluxo = (await ana.get(`/projetos/${projeto}/fluxo/`)).texto;
     assert.match(fluxo, /1 atrasado/);
     await app.banco.executar("DELETE FROM core_trabalho WHERE id IN (?, ?)", [atrasado, entregue]);
   });

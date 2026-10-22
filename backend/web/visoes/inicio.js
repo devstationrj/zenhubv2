@@ -19,7 +19,7 @@ import { formatarInteiro, montarNumeros } from "./numeros.js";
 // escolha (?ver=) so decide quais secoes aparecem.
 const SECOES = [
   { chave: "tudo", nome: "Tudo", resumo: "a central inteira" },
-  { chave: "esteira", nome: "Esteira", resumo: "o que está em produção", aba: "esteira" },
+  { chave: "esteira", nome: "Projetos", resumo: "as esteiras dos projetos" },
   { chave: "demandas", nome: "Demandas", resumo: "os prazos dos seus quadros" },
   { chave: "vendas", nome: "Vendas", resumo: "funil do RD Station CRM" },
   { chave: "anuncios", nome: "Anúncios", resumo: "leads, investimento e custo" },

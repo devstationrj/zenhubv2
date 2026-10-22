@@ -39,7 +39,7 @@
   {% if atalhos | length %}
   <nav class="visao-atalhos" aria-label="Seus atalhos">
     {% for s in atalhos %}
-    <a class="visao-atalho area-{{ s.chave }}" href="{% if s.chave == 'vendas' %}{{ url('metricas') }}?fonte=rd_crm{% elif s.chave == 'anuncios' %}{{ url('metricas') }}?fonte=meta_ads{% else %}{{ url(s.chave) }}{% endif %}">
+    <a class="visao-atalho area-{{ s.chave }}" href="{% if s.chave == 'vendas' %}{{ url('metricas') }}?fonte=rd_crm{% elif s.chave == 'anuncios' %}{{ url('metricas') }}?fonte=meta_ads{% elif s.chave == 'esteira' %}{{ url('projetos') }}{% else %}{{ url(s.chave) }}{% endif %}">
       <span class="visao-selo">{{ icone(s.chave) }}</span><span><b>{{ s.nome }}</b><small>{{ s.motivo }}</small></span>{{ icone("seta") }}
     </a>
     {% endfor %}

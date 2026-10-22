@@ -3,7 +3,7 @@
 {# A tela de um trabalho da esteira: ficha, descrição, aprovação e a trilha das etapas. #}
 {% block conteudo %}
 <div class="detalhe-acoes">
-  <a class="btn tiny ghost" href="{{ url('esteira') }}">&larr; Voltar à esteira</a>
+  <a class="btn tiny ghost" href="{{ url('projeto',t.projeto_id) if t.projeto_id else url('projetos') }}">&larr; Voltar à esteira</a>
   <div class="spacer"></div>
   {% if t.pode_mexer %}
     {{ acao("editar", "Editar", url("editar_trabalho", t.id) ~ "?next=" ~ (caminho | urlencode), { classe: "tiny" }) }}

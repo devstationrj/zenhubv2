@@ -12,10 +12,10 @@
     </div>
     {% if pode_mexer %}
       <div class="lista-adicionar">
-        {{ acao("adicionar", "Adicionar trabalho", url("criar_trabalho") ~ "?etapa=" ~ e.id ~ "&next=" ~ (caminho_completo | urlencode), { base: "add", dica: "Novo trabalho em " ~ e.nome }) }}
+        {{ acao("adicionar", "Adicionar trabalho", url("criar_trabalho") ~ "?projeto=" ~ e.projeto_id ~ "&etapa=" ~ e.id ~ "&next=" ~ (caminho_completo | urlencode), { base: "add", dica: "Novo trabalho em " ~ e.nome }) }}
       </div>
     {% endif %}
   </div>
 {% else %}
-  <div class="empty">A esteira ainda não tem etapas. Crie a primeira no <a href="{{ url('fluxo') }}">Zen Fluxo</a>.</div>
+  <div class="empty">A esteira ainda não tem etapas. Crie a primeira em <a href="{{ url('projeto_fluxo',projeto.id) }}">Etapas do projeto</a>.</div>
 {% endfor %}

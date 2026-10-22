@@ -94,11 +94,7 @@ export async function visaoGeral(banco, hoje, alcance = null) {
   // Os proximos sete dias, depois de hoje: o que vem pela frente para esta pessoa.
   const proximos = (await itensEntre(banco, somarDias(hoje, 1), somarDias(hoje, 7), alcance)).slice(0, 8);
 
-  const projetos = await banco.consultar(
-    `SELECT p.*, r.nome AS responsavel FROM core_projeto p
-       LEFT JOIN core_responsavel r ON r.id = p.responsavel_id
-      WHERE p.status = 'andamento' ORDER BY (p.prazo IS NULL), p.prazo, p.nome LIMIT 5`,
-  );
+  const projetosEmAndamento = (await projetos(banco)).filter(p => p.status === "andamento").slice(0,5);
 
   return {
     projetos_ativos: await contar("SELECT COUNT(*) AS n FROM core_projeto WHERE status = 'andamento'"),
@@ -110,7 +106,7 @@ export async function visaoGeral(banco, hoje, alcance = null) {
     ),
     hoje_agenda,
     proximos,
-    projetos,
+    projetos: projetosEmAndamento,
   };
 }
 
@@ -232,13 +228,15 @@ async function anexosDe(banco, tabela, coluna, dono) {
 export async function projetos(banco) {
   return (
     await banco.consultar(
-      `SELECT p.*, r.nome AS responsavel, COALESCE(a.n, 0) AS n_arquivos FROM core_projeto p
+      `SELECT p.*, r.nome AS responsavel, COALESCE(a.n, 0) AS n_arquivos, COALESCE(t.total,0) AS n_trabalhos, COALESCE(t.entregues,0) AS n_entregues FROM core_projeto p
          LEFT JOIN core_responsavel r ON r.id = p.responsavel_id
          LEFT JOIN (SELECT projeto_id, COUNT(*) AS n FROM core_arquivo GROUP BY projeto_id) a ON a.projeto_id = p.id
+         LEFT JOIN (SELECT t.projeto_id, COUNT(*) AS total, SUM(CASE WHEN e.entregue = 1 THEN 1 ELSE 0 END) AS entregues
+                      FROM core_trabalho t JOIN core_etapa e ON e.id = t.etapa_id GROUP BY t.projeto_id) t ON t.projeto_id = p.id
         ORDER BY CASE p.status WHEN 'andamento' THEN 0 WHEN 'planejamento' THEN 1 WHEN 'pausado' THEN 2 ELSE 3 END,
                  (p.prazo IS NULL), p.prazo, p.nome`,
     )
-  ).map((p) => ({ ...p, status_rotulo: rotuloDe(STATUS_PROJETO, p.status), responsavel_iniciais: iniciais(p.responsavel) }));
+  ).map((p) => ({ ...p, progresso: Number(p.n_trabalhos) ? Math.round(Number(p.n_entregues) / Number(p.n_trabalhos) * 100) : p.progresso, status_rotulo: rotuloDe(STATUS_PROJETO, p.status), responsavel_iniciais: iniciais(p.responsavel) }));
 }
 
 /** Os arquivos, agrupados por projeto (os sem projeto por ultimo), e os tipos para o filtro. */

@@ -196,7 +196,7 @@ describe("agenda", () => {
   test("REGRESSAO: projeto ordena por andamento, nao pelo texto", async () => {
     const ps = [];
     for (const s of ["concluido", "pausado", "planejamento"]) ps.push(await repo.inserir(app.banco, "projeto", { nome: `Proj ${s}`, status: s }));
-    const lista = [...(await editor.get("/projetos/")).texto.matchAll(/<h3>(Campanha de Natal|Proj \w+)<\/h3>/g)].map((m) => m[1]);
+    const lista = [...(await editor.get("/projetos/")).texto.matchAll(/<h3><a[^>]*>(Campanha de Natal|Proj \w+)<\/a><\/h3>/g)].map((m) => m[1]);
     assert.deepEqual(lista, ["Campanha de Natal", "Proj planejamento", "Proj pausado", "Proj concluido"]);
     for (const id of ps) await app.banco.executar("DELETE FROM core_projeto WHERE id = ?", [id]);
   });

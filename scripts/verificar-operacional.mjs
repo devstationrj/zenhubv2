@@ -55,10 +55,10 @@ try {
   await navegador.entrar("ana");
   const hoje = hojeNoFuso(app.config.fuso);
   const pessoaAna = (await app.banco.um("SELECT id FROM core_responsavel WHERE usuario_id = ?", [ana])).id;
-  const etapa = await inserir(app.banco, "etapa", { nome: "Em produção", cor: "ciano" });
-  await inserir(app.banco, "trabalho", { titulo: "Novo episódio do Zen Cast", tipo: "video", descricao: "Revisar a edição e preparar os cortes para as redes.", etapa, responsavel: pessoaAna, criado_por: ana, prazo: somarDias(hoje, 1) });
+  const projetoZen = await inserir(app.banco, "projeto", { nome: "Zen Cast", descricao: "Conversas que aproximam pessoas e transformam ideias em novos projetos.", status: "andamento", cor: "ciano", progresso: 35, responsavel: pessoaAna, prazo: somarDias(hoje, 15) });
+  const etapasZen = await app.banco.consultar("SELECT id FROM core_etapa WHERE projeto_id = ? ORDER BY posicao",[projetoZen]);
+  const trabalhoZen = await inserir(app.banco, "trabalho", { titulo: "Novo episódio do Zen Cast", tipo: "video", descricao: "Revisar a edição e preparar os cortes para as redes.", projeto: projetoZen, etapa: etapasZen[0].id, responsavel: pessoaAna, criado_por: ana, prazo: somarDias(hoje, 1) });
   await inserir(app.banco, "aviso", { titulo: "Nossa próxima campanha", texto: "O briefing está pronto para revisão. Compartilhe suas ideias com a equipe pelo chat.", criado_por: ana, fixado: true });
-  await inserir(app.banco, "projeto", { nome: "Zen Cast", descricao: "Conversas que aproximam pessoas e transformam ideias em novos projetos.", status: "andamento", cor: "ciano", progresso: 35, responsavel: pessoaAna, prazo: somarDias(hoje, 15) });
   await inserir(app.banco, "influenciador", { nome: "Igor", handle: "@igor", status: "ativo", rede: "instagram", entregas_mes: 4, seguidores: 18500 });
   for (const [titulo, data, hora, tipo] of [["Gravação com Wellerson", hoje, "12:00", "gravacao"], ["Alinhamento da campanha", hoje, "14:00", "reuniao"], ["Vídeo tutorial · Tag", somarDias(hoje, 1), "09:00", "gravacao"]]) {
     await navegador.get("/agenda/nova/");
@@ -106,7 +106,7 @@ try {
   const resultados = [];
   for (const [width, height, tema] of [[1680,1000,"noite"], [1440,900,"dia"], [390,844,"noite"], [360,740,"dia"], [844,390,"noite"]]) {
     await call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 900 });
-    for (const [nome, rota] of [["visao", "/"], ["agenda", "/agenda/?ver=semana"], ["esteira", "/esteira/"], ["mural", "/mural/"], ["projetos", "/projetos/"], ["equipe", "/equipe/"], ["influenciadores", "/influenciadores/"], ["metricas", "/metricas/"], ["quadros", "/demandas/"], ["kanban", `/demandas/${quadro}/`], ["cartao", `/demandas/cartoes/${destaque}/`], ["perfil", "/contas/perfil/"], ["trello", "/demandas/importar/trello/"]]) {
+    for (const [nome, rota] of [["visao", "/"], ["agenda", "/agenda/?ver=semana"], ["projeto", `/projetos/${projetoZen}/`], ["projeto-pauta", `/projetos/${projetoZen}/pauta/`], ["projeto-etapas", `/projetos/${projetoZen}/fluxo/`], ["mural", "/mural/"], ["projetos", "/projetos/"], ["equipe", "/equipe/"], ["influenciadores", "/influenciadores/"], ["metricas", "/metricas/"], ["quadros", "/demandas/"], ["kanban", `/demandas/${quadro}/`], ["cartao", `/demandas/cartoes/${destaque}/`], ["perfil", "/contas/perfil/"], ["trello", "/demandas/importar/trello/"]]) {
       await navegar(rota);
       await evaluate(`document.querySelector('[data-tema-botao="${tema}"]').click()`);
       await evaluate("new Promise(r => setTimeout(r, 350))");
@@ -142,6 +142,13 @@ try {
   await navegar("/");
   await evaluate("document.querySelector('.visao-preferencia').open=true;document.querySelector('#visao-prioridade').value='agenda';document.querySelector('.visao-preferencia form').requestSubmit()");
   await esperar(() => evaluate("document.readyState==='complete' && document.querySelector('#visao-prioridade')?.value==='agenda' && document.querySelector('.metricas-secao[data-area=agenda]')?.dataset.ordem==='0'"), "Preferencia da Visao geral nao persistiu");
+  await navegar(`/projetos/${projetoZen}/`);
+  const pontosProjeto = await evaluate(`(() => { const a=document.querySelector('[data-cartao="${trabalhoZen}"]').getBoundingClientRect(); const b=document.querySelector('[data-soltar-em="${etapasZen[1].id}"]').getBoundingClientRect();return {a:{x:a.x+80,y:a.y+a.height/2},b:{x:b.x+100,y:b.y+70}} })()`);
+  await call("Input.dispatchMouseEvent", { type: "mouseMoved", ...pontosProjeto.a });
+  await call("Input.dispatchMouseEvent", { type: "mousePressed", button: "left", clickCount: 1, ...pontosProjeto.a });
+  for (let i = 1; i <= 12; i++) await call("Input.dispatchMouseEvent", { type: "mouseMoved", button: "left", buttons: 1, x: pontosProjeto.a.x+(pontosProjeto.b.x-pontosProjeto.a.x)*i/12, y: pontosProjeto.a.y+(pontosProjeto.b.y-pontosProjeto.a.y)*i/12 });
+  await call("Input.dispatchMouseEvent", { type: "mouseReleased", button: "left", clickCount: 1, ...pontosProjeto.b });
+  await esperar(async () => (await app.banco.um("SELECT etapa_id FROM core_trabalho WHERE id = ?", [trabalhoZen])).etapa_id === etapasZen[1].id, "Arrastar no projeto nao gravou a etapa");
   await navegar("/demandas/");
   assert.equal(await evaluate(`(() => { const i=document.querySelector('[data-busca-quadros]');i.value='influenciadores';i.dispatchEvent(new Event('input',{bubbles:true}));return document.querySelectorAll('[data-quadro-nome]:not([hidden])').length })()`), 1);
   await navegar(`/demandas/${quadro}/`);
@@ -162,6 +169,10 @@ try {
   const maisUm = await g.criarCartao({ titulo: "Entrega recebida no seu resumo", tipo: "demanda", lista: listas[0] }, { id: ana });
   await gravarChat.enviar({ id: ana, username: "Ana" }, { id: conversa, tipo: "direta" }, "Veja tambem no seu resumo", { tipo: "cartao", ref_id: maisUm });
   await esperar(() => evaluate("document.querySelector('.metricas-secao[data-area=demandas]').textContent.includes('Entrega recebida no seu resumo')"), "Visao geral nao recebeu a demanda por SSE");
+  await navegar(`/projetos/${projetoZen}/`);
+  await navegador.get(`/projetos/${projetoZen}/`);
+  assert.equal((await navegador.post(`/esteira/novo/?projeto=${projetoZen}`,{titulo:"Entrega ao vivo no projeto",tipo:"post",etapa:etapasZen[0].id,prioridade:"media",equipe:"",responsavel:"",aprovacao:"",descricao:"",prazo:""})).status,302);
+  await esperar(() => evaluate("document.body.textContent.includes('Entrega ao vivo no projeto')"), "Projeto nao recebeu trabalho por SSE");
   assert.deepEqual(erros, []);
   console.log(JSON.stringify({ imagens, resultados, verificacoes: ["Seletor da Visao geral", "Preferencia pessoal persistida", "Visao geral e demandas atualizadas por SSE", "Busca de quadros", "Arrastar entre listas", "Cinco combinacoes de tela e tema, incluindo celular na horizontal", "Sem erros de JavaScript"] }, null, 2));
   await cdp("Browser.close");

@@ -49,9 +49,6 @@
         {{ item("visao", "visao_geral", "Visão geral") }}
         {{ item("agenda", "agenda", "Agenda") }}
         {{ item("demandas", "demandas", "Demandas") }}
-        {% if ve_aba("esteira") %}{{ item("esteira", "esteira", "Esteira", not abas_liberadas.esteira) }}{% endif %}
-        {% if ve_aba("pauta") %}{{ item("pauta", "pauta", "Pauta", not abas_liberadas.pauta) }}{% endif %}
-        {% if ve_aba("fluxo") %}{{ item("fluxo", "fluxo", "Zen Fluxo", not abas_liberadas.fluxo) }}{% endif %}
       </div>
     </div>
     <div class="aba-grupo" role="group" aria-label="Conteúdo">

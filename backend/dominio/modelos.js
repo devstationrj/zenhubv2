@@ -211,7 +211,8 @@ export const MODELOS = {
     tabela: "core_etapa",
     singular: "etapa",
     campos: {
-      nome: texto("nome", 60, { unico: true, mensagemUnico: "Já existe uma etapa com este nome." }),
+      nome: texto("nome", 60),
+      projeto: relacao("projeto", "projeto", "projeto", { sistema: true }),
       descricao: longo("o que acontece nesta etapa", { max: 300 }),
       cor: escolha("cor", CORES_EQUIPE, { padrao: "azul" }),
       equipe: relacao("equipe", "equipe que recebe o trabalho", "equipe"),
@@ -219,7 +220,7 @@ export const MODELOS = {
       posicao: inteiro("posição", INT, { sistema: true }),
       atualizado_em: auto("atualizado_em"),
     },
-    assuntos: ["esteira", "pauta", "fluxo"],
+    assuntos: ["esteira", "pauta", "fluxo", "projetos", "visao"],
     aoExcluir: [],
   },
 
@@ -243,7 +244,7 @@ export const MODELOS = {
       criado_em: auto("criado_em"),
       atualizado_em: auto("atualizado_em"),
     },
-    assuntos: ["esteira", "pauta", "fluxo", "visao"],
+    assuntos: ["esteira", "pauta", "fluxo", "projetos", "visao"],
     assuntoDoRegistro: "trabalho",
     aoExcluir: [],
   },
@@ -273,7 +274,7 @@ export const MODELOS = {
       status: escolha("status", STATUS_PROJETO, { padrao: "planejamento" }),
       responsavel: relacao("responsavel", "responsável", "responsavel"),
       prazo: data("prazo"),
-      progresso: inteiro("progresso (%)", 100),
+      progresso: inteiro("progresso (%)", 100, { ajuda: "Usado enquanto o projeto não tem trabalhos. Depois, o avanço é calculado pelas entregas da esteira." }),
       pasta: texto("link da pasta", 200, { branco: true, url: true }),
       descricao: longo("descrição"),
       capa: texto("imagem de capa", 100, { branco: true, imagem: true }),
@@ -287,6 +288,7 @@ export const MODELOS = {
     aoExcluir: [
       ["core_arquivo", "projeto_id"],
     ],
+    cascata: [["core_trabalho", "projeto_id"], ["core_etapa", "projeto_id"]],
   },
 
   // ------------------------------------------- os quadros (aba Demandas)

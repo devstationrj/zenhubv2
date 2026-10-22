@@ -61,6 +61,9 @@ export const ROTAS = {
   excluir_cadastro: "/cadastro/:tipo/:pk/excluir/",
 
   projetos: "/projetos/",
+  projeto: "/projetos/:pk/",
+  projeto_pauta: "/projetos/:pk/pauta/",
+  projeto_fluxo: "/projetos/:pk/fluxo/",
   arquivos: "/arquivos/",
   // As abas do operacional novo (22/10/2026), em construcao: nascem escondidas
   // (dominio/configuracao.js) e cada uma ganha a tela na sua etapa.

@@ -46,7 +46,7 @@ export const CADASTROS = {
     aba: "projetos",
     imagemPropria: { campo: "capa", pasta: "projetos" },
     texto: (o) => o.nome,
-    descreve: (o) => rotuloDe(STATUS_PROJETO, o.status),
+    descreve: (o) => `${rotuloDe(STATUS_PROJETO, o.status)}. Excluir remove também todos os trabalhos e etapas da esteira deste projeto. Os arquivos vinculados são mantidos sem projeto.`,
   },
   // Arquivos tem aba propria (22/10/2026), separada dos projetos.
   arquivo: {

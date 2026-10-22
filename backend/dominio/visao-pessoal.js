@@ -12,7 +12,7 @@ const ORDEM = {
 export function secaoVisitada(aba, fonte) {
   if (["demandas", "agenda", "esteira", "mural"].includes(aba)) return aba;
   if (["pauta", "fluxo"].includes(aba)) return "esteira";
-  if (aba === "projetos") return "agenda";
+  if (aba === "projetos") return "esteira";
   if (aba === "metricas" && fonte === "rd_crm") return "vendas";
   if (aba === "metricas" && ["meta_ads", "google_ads"].includes(fonte)) return "anuncios";
   return null;

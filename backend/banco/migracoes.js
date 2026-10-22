@@ -5,8 +5,10 @@
 // nova no fim da lista; nunca edite uma que ja foi aplicada em algum lugar.
 
 import { agoraParaBanco } from "../dominio/tempo.js";
+import { separarEsteirasExistentes } from "../dominio/projetos.js";
 import {
   ddlVisaoPessoal,
+  ddlEsteirasPorProjeto,
   ddlDemandasCompletas,
   ddlAgendaCompartilhada, ddlAnexos, ddlAnexosDaAgenda, ddlBase, ddlBiografiaDaEquipe, ddlCapasDeProjeto, ddlChatRicoENotificacoes, ddlConversasApagaveis, ddlEquipes,
   ddlCapaDeInfluenciador, ddlEsteira, ddlFotoDaEquipe, ddlGruposDoChat, ddlMuralEChat, ddlPedidosDeAcesso, ddlQuadros,
@@ -185,6 +187,14 @@ export const MIGRACOES = [
     descricao: "Preferencia da Visao geral e uso agregado das areas por conta.",
     async aplicar(tx) {
       await tx.executarDdl(ddlVisaoPessoal(tx.dialeto));
+    },
+  },
+  {
+    id: "0020_esteiras_por_projeto",
+    descricao: "Cada projeto com suas etapas e sua esteira; preserva os trabalhos existentes.",
+    async aplicar(tx) {
+      await tx.executarDdl(ddlEsteirasPorProjeto(tx.dialeto));
+      await separarEsteirasExistentes(tx);
     },
   },
 ];

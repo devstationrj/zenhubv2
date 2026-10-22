@@ -163,7 +163,7 @@ export const DEFINICOES = {
       { nome: "nome", placeholder: "Ex.: Revisão" },
       { nome: "descricao", linhas: 3, placeholder: "O que acontece com o trabalho nesta etapa." },
       { nome: "cor" },
-      { nome: "equipe", ajuda: "Quem recebe o trabalho quando ele chega aqui. Aparece no Zen Fluxo." },
+      { nome: "equipe", ajuda: "Quem recebe o trabalho quando ele chega aqui. Aparece nas etapas do projeto." },
       { nome: "entregue", ajuda: "Marque na etapa final: os cartões nela ficam apagados e saem dos prazos." },
     ],
     vazio: { equipe: "ninguém em especial" },

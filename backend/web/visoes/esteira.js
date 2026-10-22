@@ -1,17 +1,15 @@
-// A esteira de producao: Esteira (kanban por etapa), Pauta (a lista) e Zen Fluxo
-// (as etapas em sequencia, com a equipe que recebe em cada passo). Ler e gravar
-// moram em dominio/esteira.js; aqui ficam as telas e as rotas.
-//
-// Sao abas em desenvolvimento (exigirAba): quem nao as ve recebe 404. Quem pode
-// mexer num trabalho e a regra por equipe (podeMexerNoTrabalho): 403 para quem
-// nao pode. Etapas sao de quem administra.
+// A esteira mora em cada projeto: kanban, pauta e personalizacao das etapas.
+// Os enderecos antigos das listas redirecionam para Projetos. Os ids e links
+// de trabalhos continuam validos. A permissao por equipe e mantida; so quem
+// administra cria, reordena ou exclui etapas.
 
 import * as esteira from "../../dominio/esteira.js";
 import { contaDaPessoa, contasDaEquipe, notificar } from "../../dominio/notificacoes.js";
 import { TIPOS_TRABALHO, rotuloDe } from "../../dominio/modelos.js";
 import * as repositorio from "../../dominio/repositorio.js";
+import { DEFINICOES } from "../definicoes.js";
 import { ROTAS, url } from "../rotas.js";
-import { ehChamadaDeFundo, exigirAba, exigirAdministracao, exigirEdicao } from "../seguranca.js";
+import { ehChamadaDeFundo, exigirAdministracao, exigirEdicao, exigirLogin } from "../seguranca.js";
 import { formatarData } from "../templates.js";
 import { fluxoDeCriacao, fluxoDeEdicao, fluxoDeExclusao } from "./crud.js";
 import { destinoSeguro, hojeDaEmpresa, idDe, naoEncontrado, paginaOuBloco } from "./comum.js";
@@ -91,28 +89,79 @@ export function registrarEsteira(app, ctx) {
 
   // --------------------------------------------------------------- esteira
 
-  app.get(ROTAS.esteira, exigirAba("esteira"), async (req, res) => {
+  async function paginaDoProjeto(req, res, ver) {
+    const id = idDe(req.params.pk);
+    const projeto = id ? await repositorio.obter(banco, "projeto", id) : null;
+    if (!projeto) return naoEncontrado(res);
     const a = await alcance(req);
     const extra = await filtros(req, a);
+    extra.filtros.projeto = id;
+    const colunas = await esteira.quadroDaEsteira(banco, hoje(), extra.filtros, a);
+    const todas = await esteira.etapas(banco, hoje(), id);
     return paginaOuBloco(req, res, {
-      pagina: "paginas/esteira.html",
-      blocos: { principal: "parciais/_esteira.html" },
-      dados: {
-        aba: "esteira",
-        titulo: "Esteira",
-        subtitulo: "o trabalho andando de etapa em etapa, do pedido à publicação",
-        etapas: await esteira.quadroDaEsteira(banco, hoje(), extra.filtros, a),
-        pode_mexer: a.editar,
-        ...extra,
-      },
+      pagina: "paginas/projeto.html",
+      blocos: { principal: ver === "pauta" ? "parciais/_pauta.html" : ver === "fluxo" ? "parciais/_fluxo.html" : "parciais/_esteira.html", resumo: "parciais/_projeto_resumo.html" },
+      dados: { aba: "projetos", titulo: projeto.nome, subtitulo: projeto.descricao || "Etapas, entregas e próximos passos deste projeto.", projeto, ver,
+        etapas: ver === "esteira" ? colunas : todas,
+        trabalhos: ver === "pauta" ? await esteira.pauta(banco, hoje(), extra.filtros, a) : [],
+        total: todas.reduce((n,e) => n+e.total,0), abertas: todas.filter(e=>!e.entregue).reduce((n,e)=>n+e.total,0),
+        entregues: todas.filter(e=>e.entregue).reduce((n,e)=>n+e.total,0), atrasadas: todas.reduce((n,e)=>n+e.atrasados,0),
+        pode_mexer: a.editar, ...extra },
     });
-  });
+  }
+  app.get(ROTAS.projeto, exigirLogin, (req,res) => paginaDoProjeto(req,res,"esteira"));
+  app.get(ROTAS.projeto_pauta, exigirLogin, (req,res) => paginaDoProjeto(req,res,"pauta"));
+  app.get(ROTAS.projeto_fluxo, exigirLogin, (req,res) => paginaDoProjeto(req,res,"fluxo"));
+  for (const [rota, destino] of [[ROTAS.esteira,"projeto"],[ROTAS.pauta,"projeto_pauta"],[ROTAS.fluxo,"projeto_fluxo"]]) {
+    app.get(rota, exigirLogin, async (req,res) => {
+      const id = idDe(req.query.projeto);
+      return res.redirect(303, id && await repositorio.existe(banco,"projeto",id) ? url(destino,id) : url("projetos"));
+    });
+  }
 
-  app.route(ROTAS.criar_trabalho).all(exigirAba("esteira"), exigirEdicao, fluxoDeCriacao(ctx, ficha));
-  app.route(ROTAS.editar_trabalho).all(exigirAba("esteira"), exigirEdicao, fluxoDeEdicao(ctx, ficha));
-  app.route(ROTAS.excluir_trabalho).all(exigirAba("esteira"), exigirEdicao, fluxoDeExclusao(ctx, ficha));
+  async function formularioDoProjeto(req, res, fluxo, tipo) {
+    const instancia = idDe(req.params.pk) ? await repositorio.obter(banco,tipo,idDe(req.params.pk)) : null;
+    if (req.params.pk && !instancia) return naoEncontrado(res);
+    const e = tipo === "trabalho" ? await banco.um("SELECT projeto_id FROM core_etapa WHERE id = ?", [idDe(req.body?.etapa ?? req.query.etapa) ?? instancia?.etapa_id ?? 0]) : instancia;
+    const projetoId = instancia?.projeto_id ?? idDe(req.query.projeto) ?? idDe(req.body?.projeto) ?? e?.projeto_id;
+    const projeto = projetoId ? await repositorio.obter(banco,"projeto",projetoId) : null;
+    if (projetoId && !projeto) return naoEncontrado(res);
+    if (!projeto) return req.method === "GET" ? res.redirect(303,url("projetos")) : res.status(400).send("Escolha o projeto e uma etapa dele.");
+    const original = DEFINICOES[tipo];
+    const definicao = {
+      ...original,
+      campos: original.campos.filter(c => c.nome !== "projeto").map(c => c.nome === "etapa" ? {
+        ...c,
+        opcoesPara: async () => (await esteira.etapas(banco, hoje(), projetoId)).map(e => ({ valor: e.id, rotulo: e.nome })),
+      } : c),
+      async validar(form) {
+        if (original.validar) await original.validar(form);
+        if (tipo === "etapa" && form.valores.nome) {
+          const existente = await banco.um(
+            "SELECT id FROM core_etapa WHERE nome = ? AND projeto_id = ? AND id <> ?",
+            [form.valores.nome, projetoId, instancia?.id ?? 0],
+          );
+          if (existente) form.erros.nome = ["Já existe uma etapa com este nome neste projeto."];
+        }
+      },
+    };
+    const base = tipo === "trabalho" ? ficha : fichaDaEtapa;
+    const destino = url(tipo === "etapa" ? "projeto_fluxo" : "projeto", projetoId);
+    return fluxo(ctx, {
+      ...base, aba: "projetos", volta: "projetos", definicao,
+      automaticos: () => ({ projeto: projetoId }),
+      subtituloNovo: projeto.nome,
+      destinoDepoisDeCriar: () => destino,
+      ...(tipo === "etapa" ? { destinoDepoisDeEditar: () => destino, voltarDaExclusao: () => destino } : {}),
+      destinoDepoisDeExcluir: () => destino,
+    })(req, res);
+  }
 
-  app.get(ROTAS.trabalho_detalhe, exigirAba("esteira"), async (req, res) => {
+  app.route(ROTAS.criar_trabalho).all(exigirLogin, exigirEdicao, (req,res)=>formularioDoProjeto(req,res,fluxoDeCriacao,"trabalho"));
+  app.route(ROTAS.editar_trabalho).all(exigirLogin, exigirEdicao, (req,res)=>formularioDoProjeto(req,res,fluxoDeEdicao,"trabalho"));
+  app.route(ROTAS.excluir_trabalho).all(exigirLogin, exigirEdicao, (req,res)=>formularioDoProjeto(req,res,fluxoDeExclusao,"trabalho"));
+
+  app.get(ROTAS.trabalho_detalhe, exigirLogin, async (req, res) => {
     const id = idDe(req.params.pk);
     const a = await alcance(req);
     const t = id ? await esteira.detalheDoTrabalho(banco, id, hoje(), a) : null;
@@ -121,17 +170,18 @@ export function registrarEsteira(app, ctx) {
       pagina: "paginas/trabalho_detalhe.html",
       blocos: { principal: "parciais/_trabalho.html" },
       dados: {
-        aba: "esteira",
+        aba: "projetos",
+        projeto: t.projeto_id ? await repositorio.obter(banco,"projeto",t.projeto_id) : null,
         titulo: t.titulo,
         subtitulo: `${t.tipo_rotulo} · ${t.etapa}${t.prazo ? ` · prazo ${formatarData(t.prazo, "d/m", config.fuso)}` : ""}`,
         t,
-        etapas: await esteira.etapas(banco, hoje()),
+        etapas: await esteira.etapas(banco, hoje(), t.etapa_projeto_id),
       },
     });
   });
 
   /** Arrastar: outra etapa e/ou outra posicao. */
-  app.post(ROTAS.mover_trabalho, exigirAba("esteira"), exigirEdicao, async (req, res) => {
+  app.post(ROTAS.mover_trabalho, exigirLogin, exigirEdicao, async (req, res) => {
     const id = idDe(req.params.pk);
     const t = id ? await repositorio.obter(banco, "trabalho", id) : null;
     if (!t) return naoEncontrado(res);
@@ -141,11 +191,11 @@ export function registrarEsteira(app, ctx) {
     const de = idDe(req.body.de) ?? t.etapa_id;
     const moveu = await gravar.moverTrabalho(id, de, para, idDe(req.body.antes));
     if (moveu && para !== de) await avisarEquipeDaEtapa(req, id, t.titulo, para);
-    return respostaDeMover(req, res, moveu, destinoSeguro(req, url("esteira")));
+    return respostaDeMover(req, res, moveu, destinoSeguro(req, t.projeto_id ? url("projeto",t.projeto_id) : url("projetos")));
   });
 
   /** Aprovar, reprovar, pendente ou tirar (valor=""). */
-  app.post(ROTAS.aprovar_trabalho, exigirAba("esteira"), exigirEdicao, async (req, res) => {
+  app.post(ROTAS.aprovar_trabalho, exigirLogin, exigirEdicao, async (req, res) => {
     const id = idDe(req.params.pk);
     const t = id ? await repositorio.obter(banco, "trabalho", id) : null;
     if (!t) return naoEncontrado(res);
@@ -161,42 +211,6 @@ export function registrarEsteira(app, ctx) {
     return res.redirect(destinoSeguro(req, url("trabalho_detalhe", id)));
   });
 
-  // ----------------------------------------------------------------- pauta
-
-  app.get(ROTAS.pauta, exigirAba("pauta"), async (req, res) => {
-    const a = await alcance(req);
-    const extra = await filtros(req, a);
-    const lista = await esteira.pauta(banco, hoje(), extra.filtros, a);
-    return paginaOuBloco(req, res, {
-      pagina: "paginas/pauta.html",
-      blocos: { principal: "parciais/_pauta.html" },
-      dados: {
-        aba: "pauta",
-        titulo: "Pauta",
-        subtitulo: `${lista.length} ${lista.length === 1 ? "trabalho" : "trabalhos"} · do prazo mais perto ao mais longe`,
-        trabalhos: lista,
-        etapas: await esteira.etapas(banco, hoje()),
-        pode_mexer: a.editar,
-        ...extra,
-      },
-    });
-  });
-
-  // ------------------------------------------------------------- zen fluxo
-
-  app.get(ROTAS.fluxo, exigirAba("fluxo"), async (req, res) =>
-    paginaOuBloco(req, res, {
-      pagina: "paginas/fluxo.html",
-      blocos: { principal: "parciais/_fluxo.html" },
-      dados: {
-        aba: "fluxo",
-        titulo: "Zen Fluxo",
-        subtitulo: "as etapas em sequência e quem recebe o trabalho em cada passo",
-        etapas: await esteira.etapas(banco, hoje()),
-        total: Number((await banco.um("SELECT COUNT(*) AS n FROM core_trabalho")).n),
-      },
-    }));
-
   const fichaDaEtapa = {
     chave: "etapa",
     definicao: "etapa",
@@ -205,7 +219,7 @@ export function registrarEsteira(app, ctx) {
     artigo: "a",
     volta: "fluxo",
     tituloNovo: "Nova etapa",
-    subtituloNovo: "entra no fim da esteira; mova depois pelo Zen Fluxo",
+    subtituloNovo: "Entra no fim da esteira deste projeto; ajuste a ordem na aba Etapas.",
     texto: (o) => o.nome,
     descreve: (o) => o.descricao || "",
     urlExcluir: (id) => url("excluir_etapa", id),
@@ -214,11 +228,11 @@ export function registrarEsteira(app, ctx) {
       await gravar.acomodarEtapa(id);
     },
   };
-  app.route(ROTAS.criar_etapa).all(exigirAba("fluxo"), exigirAdministracao, fluxoDeCriacao(ctx, fichaDaEtapa));
-  app.route(ROTAS.editar_etapa).all(exigirAba("fluxo"), exigirAdministracao, fluxoDeEdicao(ctx, fichaDaEtapa));
+  app.route(ROTAS.criar_etapa).all(exigirLogin, exigirAdministracao, (req,res)=>formularioDoProjeto(req,res,fluxoDeCriacao,"etapa"));
+  app.route(ROTAS.editar_etapa).all(exigirLogin, exigirAdministracao, (req,res)=>formularioDoProjeto(req,res,fluxoDeEdicao,"etapa"));
 
   // Apagar uma etapa leva os trabalhos dela para a vizinha: tela propria, nao a generica.
-  app.route(ROTAS.excluir_etapa).all(exigirAba("fluxo"), exigirAdministracao, async (req, res) => {
+  app.route(ROTAS.excluir_etapa).all(exigirLogin, exigirAdministracao, async (req, res) => {
     const id = idDe(req.params.pk);
     const etapa = id ? await esteira.etapaPorId(banco, id, hoje()) : null;
     if (!etapa) return naoEncontrado(res);
@@ -226,25 +240,26 @@ export function registrarEsteira(app, ctx) {
     if (req.method === "POST") {
       if (!vizinha) return naoEncontrado(res, "A última etapa da esteira não pode ser apagada.");
       await gravar.excluirEtapa(id);
-      return res.redirect(url("fluxo"));
+      return res.redirect(etapa.projeto_id ? url("projeto_fluxo",etapa.projeto_id) : url("projetos"));
     }
     return res.renderizar("paginas/confirmar_exclusao.html", {
-      aba: "fluxo",
+      aba: "projetos",
       titulo: "Excluir etapa",
       subtitulo: "confirme antes — não dá para desfazer",
       objeto_texto: etapa.nome,
       descricao: vizinha
         ? (etapa.total ? `${etapa.total} ${etapa.total === 1 ? "trabalho vai" : "trabalhos vão"} para a etapa ${vizinha.nome}` : "a etapa está vazia")
         : "é a última etapa: não pode ser apagada",
-      voltar_para: url("fluxo"),
+      voltar_para: etapa.projeto_id ? url("projeto_fluxo",etapa.projeto_id) : url("projetos"),
     });
   });
 
-  app.post(ROTAS.mover_etapa, exigirAba("fluxo"), exigirAdministracao, async (req, res) => {
+  app.post(ROTAS.mover_etapa, exigirLogin, exigirAdministracao, async (req, res) => {
     const id = idDe(req.params.pk);
     if (!id || !(await repositorio.existe(banco, "etapa", id))) return naoEncontrado(res);
     await gravar.moverEtapa(id, String(req.body.direcao ?? ""));
-    return res.redirect(url("fluxo"));
+    const etapa = await banco.um("SELECT projeto_id FROM core_etapa WHERE id = ?",[id]);
+    return res.redirect(etapa?.projeto_id ? url("projeto_fluxo",etapa.projeto_id) : url("projetos"));
   });
 
 }

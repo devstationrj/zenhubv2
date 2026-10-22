@@ -26,6 +26,33 @@ function tipos(dialeto) {
   };
 }
 
+/** Etapas com nomes unicos dentro do projeto, sem a unicidade global antiga. */
+export function ddlEsteirasPorProjeto(dialeto) {
+  if (dialeto !== "sqlite") return [
+    "ALTER TABLE core_etapa ADD COLUMN projeto_id integer NULL REFERENCES core_projeto (id) ON DELETE CASCADE",
+    "ALTER TABLE core_etapa DROP CONSTRAINT core_etapa_nome_key",
+    "ALTER TABLE core_etapa ADD CONSTRAINT etapa_nome_no_projeto UNIQUE (projeto_id, nome)",
+    "CREATE INDEX idx_etapa_projeto ON core_etapa (projeto_id, posicao)",
+    "CREATE INDEX idx_trabalho_projeto ON core_trabalho (projeto_id, etapa_id, posicao)",
+  ];
+  // SQLite exige reconstruir a tabela para retirar UNIQUE(nome). A unica
+  // referencia real a ela e core_trabalho, reconstruida na mesma transacao.
+  const etapa = `CREATE TABLE core_etapa_0020 (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, nome varchar(60) NOT NULL,
+    descricao text NOT NULL, cor varchar(20) NOT NULL, posicao integer NOT NULL DEFAULT 0,
+    entregue bool NOT NULL DEFAULT 0, equipe_id integer NULL REFERENCES core_equipe(id) ON DELETE SET NULL,
+    atualizado_em datetime NOT NULL, projeto_id integer NULL REFERENCES core_projeto(id) ON DELETE CASCADE,
+    UNIQUE(projeto_id, nome))`;
+  const trabalho = ddlEsteira(dialeto)[1].replace("core_trabalho", "core_trabalho_0020").replace("REFERENCES core_etapa", "REFERENCES core_etapa_0020");
+  return [etapa, trabalho,
+    "INSERT INTO core_etapa_0020 (id,nome,descricao,cor,posicao,entregue,equipe_id,atualizado_em) SELECT id,nome,descricao,cor,posicao,entregue,equipe_id,atualizado_em FROM core_etapa",
+    "INSERT INTO core_trabalho_0020 SELECT * FROM core_trabalho",
+    "DROP TABLE core_trabalho", "DROP TABLE core_etapa",
+    "ALTER TABLE core_etapa_0020 RENAME TO core_etapa", "ALTER TABLE core_trabalho_0020 RENAME TO core_trabalho",
+    ...ddlEsteira(dialeto).slice(2), "CREATE INDEX idx_etapa_projeto ON core_etapa (projeto_id, posicao)",
+    "CREATE INDEX idx_trabalho_projeto ON core_trabalho (projeto_id, etapa_id, posicao)"];
+}
+
 /** Preferencia da pagina inicial e contadores agregados por area, sem historico de URLs. */
 export function ddlVisaoPessoal(dialeto) {
   const t = tipos(dialeto);

@@ -18,7 +18,7 @@ import { APROVACOES, CORES_EQUIPE, PRIORIDADES, TIPOS_TRABALHO, rotuloDe } from 
 import { podeAdministrar, podeEditar } from "./permissoes.js";
 import { agoraParaBanco, diferencaDias } from "./tempo.js";
 
-export const ASSUNTOS = ["esteira", "pauta", "fluxo", "visao"];
+export const ASSUNTOS = ["esteira", "pauta", "fluxo", "visao", "projetos"];
 
 // ------------------------------------------------------------------ alcance
 
@@ -39,7 +39,7 @@ export function podeMexerNoTrabalho(alcance, trabalho) {
 // ---------------------------------------------------------------- leitura
 
 const TRABALHO_COM_NOMES = `
-  SELECT t.*, e.nome AS etapa, e.cor AS etapa_cor, e.posicao AS etapa_posicao, e.entregue AS etapa_entregue,
+  SELECT t.*, e.nome AS etapa, e.cor AS etapa_cor, e.posicao AS etapa_posicao, e.entregue AS etapa_entregue, e.projeto_id AS etapa_projeto_id,
          q.nome AS equipe, q.cor AS equipe_cor, r.nome AS responsavel, p.nome AS projeto,
          u.username AS criado_por_username, cr.nome AS criado_por_nome
     FROM core_trabalho t
@@ -50,7 +50,8 @@ const TRABALHO_COM_NOMES = `
     LEFT JOIN auth_user u ON u.id = t.criado_por_id
     LEFT JOIN core_responsavel cr ON cr.usuario_id = t.criado_por_id`;
 
-function decorarTrabalho(t, hoje, nEtapas, alcance = null) {
+function decorarTrabalho(t, hoje, mapa, alcance = null) {
+  const { total: nEtapas = 1, indice = 0 } = mapa.get(t.etapa_id) ?? {};
   const entregue = Boolean(t.etapa_entregue);
   const dias = t.prazo ? diferencaDias(hoje, t.prazo) : null;
   return {
@@ -64,7 +65,7 @@ function decorarTrabalho(t, hoje, nEtapas, alcance = null) {
     atrasado: !entregue && dias !== null && dias < 0,
     em_risco: !entregue && dias !== null && dias >= 0 && dias <= 2,
     // A linha de progresso na borda de baixo: quanto da esteira ja andou.
-    progresso: nEtapas > 1 ? Math.round((Number(t.etapa_posicao) / (nEtapas - 1)) * 100) : 100,
+    progresso: entregue ? 100 : nEtapas > 1 ? Math.round((indice / (nEtapas - 1)) * 100) : 100,
     responsavel_iniciais: iniciaisDe(t.responsavel),
     criado_por: t.criado_por_nome || t.criado_por_username || "",
     pode_mexer: alcance ? podeMexerNoTrabalho(alcance, t) : false,
@@ -78,7 +79,7 @@ const decorarEtapa = (e) => ({
 });
 
 /** As etapas na ordem, com a equipe que recebe e quantos trabalhos (e atrasados) cada uma tem. */
-export async function etapas(banco, hoje) {
+export async function etapas(banco, hoje, projetoId = null) {
   const linhas = await banco.consultar(
     `SELECT e.*, q.nome AS equipe, q.cor AS equipe_cor,
             COALESCE(n.total, 0) AS total, COALESCE(n.atrasados, 0) AS atrasados
@@ -87,8 +88,8 @@ export async function etapas(banco, hoje) {
        LEFT JOIN (SELECT etapa_id, COUNT(*) AS total,
                          SUM(CASE WHEN prazo IS NOT NULL AND prazo < ? THEN 1 ELSE 0 END) AS atrasados
                     FROM core_trabalho GROUP BY etapa_id) n ON n.etapa_id = e.id
-      ORDER BY e.posicao, e.id`,
-    [hoje],
+      WHERE ${projetoId ? "e.projeto_id = ?" : "e.projeto_id IS NULL"} ORDER BY e.posicao, e.id`,
+    projetoId ? [hoje, projetoId] : [hoje],
   );
   return linhas.map((e, i) => ({
     ...decorarEtapa(e), total: Number(e.total), atrasados: e.entregue ? 0 : Number(e.atrasados),
@@ -128,17 +129,26 @@ function ondeDosFiltros(f) {
 }
 
 /** Os trabalhos que passam nos filtros, decorados, na ordem da esteira. */
+async function mapaDasEtapas(banco) {
+  const lista = await banco.consultar("SELECT id, projeto_id FROM core_etapa ORDER BY posicao, id");
+  const grupos = new Map();
+  for (const e of lista) { const chave = e.projeto_id ?? 0; if (!grupos.has(chave)) grupos.set(chave, []); grupos.get(chave).push(e); }
+  const mapa = new Map();
+  for (const grupo of grupos.values()) grupo.forEach((e, indice) => mapa.set(e.id, { total: grupo.length, indice }));
+  return mapa;
+}
+
 async function trabalhos(banco, hoje, filtros, alcance, ordem) {
-  const nEtapas = Number((await banco.um("SELECT COUNT(*) AS n FROM core_etapa")).n);
+  const mapa = await mapaDasEtapas(banco);
   const { sql, parametros } = ondeDosFiltros(filtros);
   const linhas = await banco.consultar(`${TRABALHO_COM_NOMES} ${sql} ORDER BY ${ordem}`, parametros);
-  return linhas.map((t) => decorarTrabalho(t, hoje, nEtapas, alcance));
+  return linhas.map((t) => decorarTrabalho(t, hoje, mapa, alcance));
 }
 
 /** A Esteira: cada etapa com os seus trabalhos (na ordem que o time deixou). */
 export async function quadroDaEsteira(banco, hoje, filtros, alcance) {
   const lista = await trabalhos(banco, hoje, filtros, alcance, "e.posicao, t.posicao, t.id");
-  const colunas = await etapas(banco, hoje);
+  const colunas = await etapas(banco, hoje, filtros.projeto);
   return colunas.map((e) => ({ ...e, trabalhos: lista.filter((t) => t.etapa_id === e.id) }));
 }
 
@@ -152,14 +162,15 @@ export async function pauta(banco, hoje, filtros, alcance) {
 
 /** Um trabalho com os nomes, ou null. */
 export async function detalheDoTrabalho(banco, id, hoje, alcance = null) {
-  const nEtapas = Number((await banco.um("SELECT COUNT(*) AS n FROM core_etapa")).n);
+  const mapa = await mapaDasEtapas(banco);
   const linha = await banco.um(`${TRABALHO_COM_NOMES} WHERE t.id = ?`, [id]);
-  return linha ? decorarTrabalho(linha, hoje, nEtapas, alcance) : null;
+  return linha ? decorarTrabalho(linha, hoje, mapa, alcance) : null;
 }
 
 /** Uma etapa pelo id, ou null. */
 export async function etapaPorId(banco, id, hoje) {
-  return (await etapas(banco, hoje)).find((e) => e.id === id) ?? null;
+  const e = await banco.um("SELECT projeto_id FROM core_etapa WHERE id = ?", [id]);
+  return e ? (await etapas(banco, hoje, e.projeto_id)).find((e) => e.id === id) ?? null : null;
 }
 
 /** O que a Visao geral mostra da esteira para esta conta: o que e dela e das equipes dela, por prazo. */
@@ -206,12 +217,13 @@ export function criarGravacoesDaEsteira({ banco, hub }) {
      */
     async moverTrabalho(id, de, paraEtapa, antes = null) {
       const r = await banco.transacao(async (tx) => {
-        const t = await tx.um("SELECT etapa_id, titulo FROM core_trabalho WHERE id = ?", [id]);
+        const t = await tx.um("SELECT etapa_id, titulo, projeto_id FROM core_trabalho WHERE id = ?", [id]);
         if (!t || t.etapa_id !== de) return null;
-        const etapa = await tx.um("SELECT id, nome FROM core_etapa WHERE id = ?", [paraEtapa]);
-        if (!etapa) return null;
+        const etapa = await tx.um("SELECT id, nome, projeto_id FROM core_etapa WHERE id = ?", [paraEtapa]);
+        if (!etapa || etapa.projeto_id !== t.projeto_id) return null;
         const ordem = (await tx.consultar("SELECT id FROM core_trabalho WHERE etapa_id = ? AND id <> ? ORDER BY posicao, id", [paraEtapa, id])).map((l) => l.id);
         const i = antes ? ordem.indexOf(antes) : -1;
+        if (antes && i < 0) return null;
         ordem.splice(i < 0 ? ordem.length : i, 0, id);
         if (paraEtapa !== de) await tx.executar("UPDATE core_trabalho SET etapa_id = ?, atualizado_em = ? WHERE id = ?", [paraEtapa, agoraParaBanco(), id]);
         for (const [posicao, tid] of ordem.entries()) await tx.executar("UPDATE core_trabalho SET posicao = ? WHERE id = ?", [posicao, tid]);
@@ -235,14 +247,17 @@ export function criarGravacoesDaEsteira({ banco, hub }) {
 
     /** Depois de criar uma etapa pelo formulario: vai para o fim da fila. */
     async acomodarEtapa(id) {
-      const r = await banco.um("SELECT MAX(posicao) AS p FROM core_etapa WHERE id <> ?", [id]);
+      const e = await banco.um("SELECT projeto_id FROM core_etapa WHERE id = ?", [id]);
+      const r = await banco.um(`SELECT MAX(posicao) AS p FROM core_etapa WHERE id <> ? AND ${e.projeto_id ? "projeto_id = ?" : "projeto_id IS NULL"}`, e.projeto_id ? [id, e.projeto_id] : [id]);
       await banco.executar("UPDATE core_etapa SET posicao = ? WHERE id = ?", [r?.p === null || r?.p === undefined ? 0 : Number(r.p) + 1, id]);
     },
 
     /** Uma casa para a esquerda ou para a direita. */
     async moverEtapa(id, direcao) {
       await banco.transacao(async (tx) => {
-        const ordem = (await tx.consultar("SELECT id FROM core_etapa ORDER BY posicao, id")).map((l) => l.id);
+        const e = await tx.um("SELECT projeto_id FROM core_etapa WHERE id = ?", [id]);
+        if (!e) return;
+        const ordem = (await etapas(tx, "9999-12-31", e.projeto_id)).map((l) => l.id);
         const i = ordem.indexOf(id);
         const j = direcao === "esquerda" ? i - 1 : i + 1;
         if (i < 0 || j < 0 || j >= ordem.length) return;
@@ -258,11 +273,13 @@ export function criarGravacoesDaEsteira({ banco, hub }) {
      */
     async excluirEtapa(id) {
       const r = await banco.transacao(async (tx) => {
-        const ordem = (await tx.consultar("SELECT id, nome FROM core_etapa ORDER BY posicao, id"));
+        const e = await tx.um("SELECT projeto_id FROM core_etapa WHERE id = ?", [id]);
+        if (!e) return null;
+        const ordem = await etapas(tx, "9999-12-31", e.projeto_id);
         const i = ordem.findIndex((e) => e.id === id);
         if (i < 0 || ordem.length < 2) return null;
         const destino = ordem[i > 0 ? i - 1 : i + 1];
-        await tx.executar("UPDATE core_trabalho SET etapa_id = ? WHERE etapa_id = ?", [destino.id, id]);
+        await tx.executar("UPDATE core_trabalho SET etapa_id = ?, atualizado_em = ? WHERE etapa_id = ?", [destino.id, agoraParaBanco(), id]);
         await tx.executar("DELETE FROM core_etapa WHERE id = ?", [id]);
         for (const [posicao, e] of ordem.filter((e) => e.id !== id).entries()) await tx.executar("UPDATE core_etapa SET posicao = ? WHERE id = ?", [posicao, e.id]);
         return { apagada: ordem[i], destino };
@@ -277,7 +294,9 @@ export function criarGravacoesDaEsteira({ banco, hub }) {
 
 /** Para onde iriam os trabalhos se a etapa fosse apagada (a tela de confirmar). */
 export async function vizinhaDe(banco, id) {
-  const ordem = await banco.consultar("SELECT id, nome FROM core_etapa ORDER BY posicao, id");
+  const e = await banco.um("SELECT projeto_id FROM core_etapa WHERE id = ?", [id]);
+  if (!e) return null;
+  const ordem = await etapas(banco, "9999-12-31", e.projeto_id);
   const i = ordem.findIndex((e) => e.id === id);
   if (i < 0 || ordem.length < 2) return null;
   return ordem[i > 0 ? i - 1 : i + 1];

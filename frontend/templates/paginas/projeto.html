@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "parciais/_acoes.html" import acao with context %}
+{% block classe_da_pagina %}pagina-projeto{% if ver == 'esteira' %} projeto-kanban{% endif %}{% endblock %}
+{% block conteudo %}
+<div class="projeto-contexto cor-{{ projeto.cor }}">
+  <a class="btn tiny ghost" href="{{ url('projetos') }}">← Projetos</a>
+  <span class="pill pill-eq">Esteira de {{ projeto.nome }}</span>
+  <div class="spacer"></div>
+  {% if pode_editar %}{{ acao("editar", "Personalizar projeto", url('editar_cadastro','projeto',projeto.id) ~ '?next=' ~ (caminho_completo | urlencode), {classe:'tiny ghost'}) }}{% endif %}
+</div>
+<div class="projeto-resumo" data-vivo data-vivo-url="{{ url_do_bloco('resumo') }}" data-vivo-assunto="esteira projetos fluxo">{% include "parciais/_projeto_resumo.html" %}</div>
+<div class="projeto-barra">
+  <nav class="projeto-abas" aria-label="Visualização do projeto">
+    <a href="{{ url('projeto',projeto.id) }}" {% if ver == 'esteira' %}aria-current="page"{% endif %}>Esteira</a>
+    <a href="{{ url('projeto_pauta',projeto.id) }}" {% if ver == 'pauta' %}aria-current="page"{% endif %}>Pauta</a>
+    <a href="{{ url('projeto_fluxo',projeto.id) }}" {% if ver == 'fluxo' %}aria-current="page"{% endif %}>Etapas</a>
+  </nav>
+  <div class="spacer"></div>
+  {% if ver == 'fluxo' %}{% if pode_administrar %}{{ acao('adicionar','Nova etapa',url('criar_etapa') ~ '?projeto=' ~ projeto.id ~ '&next=' ~ (caminho_completo | urlencode),{classe:'tiny primary'}) }}{% endif %}
+  {% elif pode_mexer %}{{ acao('adicionar','Novo trabalho',url('criar_trabalho') ~ '?projeto=' ~ projeto.id ~ '&next=' ~ (caminho_completo | urlencode),{classe:'tiny primary'}) }}{% endif %}
+</div>
+{% if ver != 'fluxo' %}{% set com_etapa = ver == 'pauta' %}{% include "parciais/_esteira_filtros.html" %}{% endif %}
+<div class="{% if ver == 'esteira' %}board esteira{% elif ver == 'pauta' %}pauta{% else %}fluxo-vivo{% endif %}" {% if ver == 'esteira' %}data-quadro="etapa" data-ordem{% endif %} data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="esteira projetos pauta fluxo">
+  {% if ver == 'esteira' %}{% include "parciais/_esteira.html" %}{% elif ver == 'pauta' %}{% include "parciais/_pauta.html" %}{% else %}{% include "parciais/_fluxo.html" %}{% endif %}
+</div>
+{% endblock %}

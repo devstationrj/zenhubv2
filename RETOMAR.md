@@ -109,6 +109,27 @@ pg-mem. Migrações até `0014`.
 
 ## Próximos passos prováveis
 
+### Esteiras dentro dos Projetos (22/10/2026, Codex)
+
+- Pedido final: retirar a Esteira independente. Menu agora entra por **Projetos**; cada card abre
+  `/projetos/:id/`, com **Esteira / Pauta / Etapas** próprias. As antigas listas redirecionam.
+- Migração **0020_esteiras_por_projeto**: `core_etapa.projeto_id`, unicidade por projeto e índices;
+  preserva ids/conteúdo dos trabalhos antigos e remapeia etapas. Trabalhos sem projeto passam
+  para **Operação geral**. Modelos antigos sem projeto não são mostrados na interface.
+- Projeto novo recebe seis etapas na transação de criação. Arraste e formulários recusam etapas
+  de outro projeto; edição por equipe e leitura da Diretoria preservadas. Etapas continuam sendo
+  administradas por Administração. A exclusão de projeto confirma o efeito sobre sua esteira.
+- Lista de projetos mostra quantidade de trabalhos e progresso pelas entregas; a Visão geral e
+  os atalhos passam por Projetos. Removidas as três páginas independentes e suas flags no menu.
+- Testes novos em `test/projetos-esteira.test.js`: isolamento, migração com dados, permissões,
+  arraste entre projetos recusado, nomes por projeto, ordem/exclusão locais e referências SQLite.
+- Validação: **462 testes SQLite**, **22 testes PostgreSQL simulado** e **76 capturas** (15 telas ×
+  5 tamanhos/temas, mais personalização). QA exercita também arraste e recebimento por SSE no projeto.
+- **0020 aplicada no SQLite local**, após cópia consistente em
+  `%TEMP%/central-zen-antes-projetos-1792684408681.sqlite3`. Contas, quadros, listas, cartões e
+  trabalhos preservados; todos os campos dos trabalhos, exceto os vínculos remapeados, conferidos
+  por id. `foreign_key_check` sem erros e trabalhos com etapa/projeto correspondentes.
+
 ### Visão geral pessoal e identidade dos cartões (22/10/2026, Codex)
 
 - Ajuste posterior de fluidez: hover de 100 ms sem animação de sombra; deslocamento 160 ms,

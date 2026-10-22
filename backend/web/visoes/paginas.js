@@ -241,6 +241,7 @@ export function registrarPaginas(app, ctx) {
     descreve: cadastro.descreve,
     urlExcluir: (id) => url("excluir_cadastro", tipo, id),
     voltarDaExclusao: (id) => url("editar_cadastro", tipo, id),
+    ...(tipo === "projeto" ? { destinoDepoisDeCriar: (id) => url("projeto",id), destinoDepoisDeEditar: (id) => url("projeto",id) } : {}),
   });
 
   const deCadastro = (fluxo) => (req, res, next) => {

@@ -14,6 +14,7 @@
 import { montarAtribuicoes } from "../banco/sql.js";
 import { MODELOS } from "./modelos.js";
 import { agoraParaBanco } from "./tempo.js";
+import { iniciarEsteiraDoProjeto } from "./projetos.js";
 
 const colunaDe = (nome, campo) => campo.coluna ?? nome;
 
@@ -63,6 +64,14 @@ export async function inserir(banco, chave, valores) {
     const coluna = colunaDe(nome, campo);
     if (campo.automatico) dados[coluna] = agora;
     else dados[coluna] = paraBanco(campo, nome in valores ? valores[nome] : valorPadrao(campo));
+  }
+  if (chave === "projeto") {
+    const criar = async (tx) => {
+    const id = await tx.inserir(modelo.tabela, dados);
+    await iniciarEsteiraDoProjeto(tx, id);
+    return id;
+    };
+    return banco.transacao ? banco.transacao(criar) : criar(banco);
   }
   return banco.inserir(modelo.tabela, dados);
 }

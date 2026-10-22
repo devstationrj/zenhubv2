@@ -10,9 +10,6 @@ import { agoraParaBanco } from "./tempo.js";
 
 /** As abas que podem ficar escondidas: chave da aba -> rotulo. */
 export const ABAS_OCULTAVEIS = [
-  ["esteira", "Esteira"],
-  ["pauta", "Pauta"],
-  ["fluxo", "Zen Fluxo"],
   ["mural", "Mural"],
   ["chat", "Chat"],
   ["conexoes", "Conexões"],
@@ -40,6 +37,9 @@ export async function abasLiberadas(banco) {
 }
 
 export async function liberarAba(banco, aba, visivel) {
+  // Chaves antigas sao aceitas por ferramentas de manutencao; a esteira agora
+  // pertence a Projetos e nao e mais uma aba que possa ser escondida sozinha.
+  if (["esteira", "pauta", "fluxo"].includes(aba)) return;
   if (!ABAS_OCULTAVEIS.some(([a]) => a === aba)) throw new Error(`aba desconhecida: ${aba}`);
   await gravarConfiguracao(banco, chaveDaAba(aba), visivel ? "1" : "0");
 }
