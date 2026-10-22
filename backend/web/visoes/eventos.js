@@ -9,6 +9,7 @@ import * as chat from "../../dominio/chat.js";
 import { ehAssuntoDeNotificacao } from "../../dominio/notificacoes.js";
 import { ehAssuntoDeQuadro, podeAcompanhar } from "../../dominio/quadros.js";
 import { ROTAS } from "../rotas.js";
+import { abaDoAssunto } from "../acesso-abas.js";
 import { exigirLogin } from "../seguranca.js";
 
 const ASSUNTO = /^[a-z0-9_:-]{1,40}$/;
@@ -25,6 +26,9 @@ export function registrarEventos(app, ctx) {
     // para quem esta no quadro: o aviso leva o titulo do cartao na frase.
     const assuntos = [];
     for (const a of pedidos) {
+      const aba = abaDoAssunto(a);
+      if (aba && !req.veAba(aba)) continue;
+      if (a === "online" && !req.veAba("equipe") && !req.veAba("chat")) continue;
       // O sino (notificacoes:<conta>) so para a propria conta.
       if (ehAssuntoDeNotificacao(a)) { if (a === `notificacoes:${req.usuario.id}`) assuntos.push(a); }
       else if (chat.ehAssuntoDeConversa(a)) { if (await chat.podeAcompanhar(ctx.banco, req.usuario, a)) assuntos.push(a); }
@@ -34,7 +38,8 @@ export function registrarEventos(app, ctx) {
     // So quem edita "consta" como editando: quem so le nunca aparece no aviso
     // de ninguem, e nao da para inventar presenca de mentira.
     const pedido = String(req.query.editando ?? "");
-    const editando = REGISTRO.test(pedido) && podeEditar(req.usuario) ? pedido : null;
+    const abaEditando = abaDoAssunto(pedido);
+    const editando = REGISTRO.test(pedido) && podeEditar(req.usuario) && (!abaEditando || req.veAba(abaEditando)) ? pedido : null;
 
     ctx.hub.abrir({ req, res, usuario: req.usuario, sessao: req.sessao, assuntos, editando });
 

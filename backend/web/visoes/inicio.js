@@ -19,11 +19,11 @@ import { formatarInteiro, montarNumeros } from "./numeros.js";
 // escolha (?ver=) so decide quais secoes aparecem.
 const SECOES = [
   { chave: "tudo", nome: "Tudo", resumo: "a central inteira" },
-  { chave: "esteira", nome: "Projetos", resumo: "as esteiras dos projetos" },
-  { chave: "demandas", nome: "Demandas", resumo: "os prazos dos seus quadros" },
-  { chave: "vendas", nome: "Vendas", resumo: "funil do RD Station CRM" },
-  { chave: "anuncios", nome: "Anúncios", resumo: "leads, investimento e custo" },
-  { chave: "agenda", nome: "Agenda e projetos", resumo: "sua agenda e o que está em andamento" },
+  { chave: "esteira", nome: "Projetos", resumo: "as esteiras dos projetos", aba: "projetos" },
+  { chave: "demandas", nome: "Demandas", resumo: "os prazos dos seus quadros", aba: "demandas" },
+  { chave: "vendas", nome: "Vendas", resumo: "funil do RD Station CRM", aba: "metricas" },
+  { chave: "anuncios", nome: "Anúncios", resumo: "leads, investimento e custo", aba: "metricas" },
+  { chave: "agenda", nome: "Agenda e projetos", resumo: "sua agenda e o que está em andamento", aba: "agenda" },
   { chave: "mural", nome: "Mural", resumo: "os últimos avisos", aba: "mural" },
 ];
 
@@ -45,12 +45,15 @@ export function registrarInicio(app, ctx) {
 
   app.get(ROTAS.visao_geral, exigirLogin, async (req, res) => {
     const hoje = hojeDaEmpresa(config);
-    const numeros = await montarNumeros({ banco, config, env, funil });
+    const numeros = req.veAba("metricas") ? await montarNumeros({ banco, config, env, funil }) : { funil: { ligado: false }, canais: { tem: false } };
     // A agenda e a de quem esta olhando: so o que essa conta ve (consultas.js).
     const visao = await visaoGeral(banco, hoje, alcanceDaAgenda(req.usuario));
+    if (!req.veAba("agenda")) { visao.hoje_agenda = []; visao.proximos = []; visao.publicacoes_semana = 0; }
+    if (!req.veAba("projetos")) { visao.projetos = []; visao.projetos_ativos = 0; }
     const minhas_equipes = req.usuario.responsavel?.id ? await equipesDaPessoa(banco, req.usuario.responsavel.id) : [];
     // As demandas sao as dos quadros de quem esta olhando — cada um ve as suas.
-    const demandas = await demandasNaVisao(banco, req.usuario, hoje, config.fuso);
+    const demandas = req.veAba("demandas") ? await demandasNaVisao(banco, req.usuario, hoje, config.fuso)
+      : { abertas: 0, atrasadas: 0, vencem_logo: 0, n_quadros: 0, recentes: [], atencao: [], por_semana: [] };
     const criadas = montanha(
       demandas.por_semana.map((s) => ({
         rotulo: `semana de ${formatarData(s.inicio, "d/m", config.fuso)}`,

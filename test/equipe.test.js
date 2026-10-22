@@ -7,6 +7,7 @@ import path from "node:path";
 import { after, before, describe, test } from "node:test";
 
 import { subir } from "./apoio-web.js";
+import { equipePorId, salvarEquipe } from "../backend/dominio/equipes.js";
 
 // Um PNG de 1x1 pixel de verdade.
 const PNG = Buffer.from(
@@ -19,6 +20,13 @@ let app;
 let pasta;
 let editor;
 let leitor;
+let time;
+async function atualizarTime(lider = null) {
+  const atual = time ? await equipePorId(app.banco, time) : null;
+  const pessoas = await app.banco.consultar("SELECT id FROM core_responsavel");
+  const r = await salvarEquipe(app.banco, { nome: "Marketing", cor: "azul", membros: pessoas.map((p) => p.id), lider: lider ?? atual?.lider?.id ?? null }, atual);
+  time = r.id;
+}
 
 const pessoa = (nome) => app.banco.um("SELECT * FROM core_responsavel WHERE nome = ?", [nome]);
 
@@ -29,14 +37,17 @@ async function salvar(quem, caminho, campos, foto = null) {
   form.set("_csrf", quem.csrf);
   for (const [k, v] of Object.entries(campos)) form.set(k, v);
   if (foto) form.set("foto", new Blob([foto], { type: "image/png" }), "retrato.png");
-  return quem.pedir(caminho, { metodo: "POST", corpo: form });
+  const r = await quem.pedir(caminho, { metodo: "POST", corpo: form });
+  if (r.status === 302) await atualizarTime();
+  return r;
 }
 
 before(async () => {
   pasta = mkdtempSync(path.join(os.tmpdir(), "central-equipe-"));
   app = await subir({ config: { pastaMidia: pasta } });
-  await app.criarConta("editor", "Marketing");
-  await app.criarConta("leitor", "Diretoria");
+  await app.criarConta("editor", "Marketing", { pessoa: "Editor" });
+  await app.criarConta("leitor", "Diretoria", { pessoa: "Leitor" });
+  await atualizarTime();
   editor = app.navegador();
   await editor.entrar("editor");
   leitor = app.navegador();
@@ -52,7 +63,7 @@ describe("foto da pessoa", () => {
     assert.equal((await salvar(editor, "/cadastro/responsavel/novo/", { nome: "Thais", area: "Design", ativo: "on" })).status, 302);
     assert.equal((await pessoa("Thais")).foto, "");
     const t = (await leitor.get("/equipe/")).texto;
-    assert.match(t, /<span class="pessoa-foto sem-foto" aria-hidden="true">TH<\/span>/);
+    assert.match(t, /<span class="org-foto medio sem-foto" aria-hidden="true">TH<\/span>/);
   });
 
   test("a foto enviada ao criar vai para media/equipe e aparece no cartao — tambem para a Diretoria", async () => {
@@ -61,7 +72,7 @@ describe("foto da pessoa", () => {
     assert.match(foto, /^equipe\/\d{4}\/\d{2}\/[0-9a-f-]{36}\.png$/);
     assert.ok(existsSync(path.join(pasta, foto)));
     const t = (await leitor.get("/equipe/")).texto;
-    assert.ok(t.includes(`<img class="pessoa-foto" src="/media/${foto}" alt="Foto de Matsui"`));
+    assert.ok(t.includes(`<img class="org-foto medio" src="/media/${foto}"`));
     assert.equal((await leitor.get(`/media/${foto}`)).status, 200);
   });
 
@@ -118,25 +129,26 @@ describe("foto da pessoa", () => {
 });
 
 describe("o lugar do lider", () => {
-  const topo = (t) => t.slice(t.indexOf('<div class="equipe-lider">'), t.indexOf('<div class="registros equipe-pessoas">'));
+  const topo = (t) => t.slice(t.indexOf('<div class="minha-equipe-raiz">'), t.indexOf('<div class="minha-equipe-ligacao"'));
 
   test("sem lider marcado, o topo guarda o lugar", async () => {
     const t = (await leitor.get("/equipe/")).texto;
-    assert.match(topo(t), /class="pessoa-vaga"/);
-    assert.match(topo(t), /Líder da equipe/);
-    assert.ok(!topo(t).includes("pessoa-cartao"));
+    assert.match(topo(t), /class="minha-equipe-vaga"/);
+    assert.match(topo(t), /Líder ainda não definido/);
   });
 
-  test("marcar 'líder da equipe' leva a pessoa para o topo e a tira da fileira de baixo", async () => {
+  test("liderança da equipe usa a atribuição do organograma, independente da marca antiga na pessoa", async () => {
     const p = await pessoa("Thais");
     const r = await salvar(editor, `/cadastro/responsavel/${p.id}/editar/`, { nome: "Thais", area: "Design", ativo: "on", lider: "on" });
     assert.equal(r.status, 302);
     assert.equal((await pessoa("Thais")).lider, 1);
+    assert.match(topo((await leitor.get("/equipe/")).texto), /minha-equipe-vaga/);
+    await atualizarTime(p.id);
 
     const t = (await leitor.get("/equipe/")).texto;
-    assert.match(topo(t), /<h3>Thais<\/h3>/);
-    assert.ok(!topo(t).includes("pessoa-vaga"));
+    assert.match(topo(t), /<b>Thais<\/b>/);
+    assert.ok(!topo(t).includes("minha-equipe-vaga"));
     assert.ok(!topo(t).includes("Matsui"));
-    assert.equal(t.split("<h3>Thais</h3>").length - 1, 1, "aparece uma vez so");
+    assert.equal(t.split("<b>Thais</b>").length - 1, 1, "aparece uma vez so");
   });
 });

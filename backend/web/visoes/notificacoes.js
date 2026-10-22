@@ -12,8 +12,8 @@ export function registrarNotificacoes(app, ctx) {
 
   app.get(ROTAS.notificacoes, exigirLogin, async (req, res) => {
     const [lista, nao_lidas, chat_nao_lidas] = await Promise.all([
-      notificacoes.listar(banco, req.usuario.id, { limite: req.query.parcial === "sino" ? 8 : 100 }),
-      notificacoes.naoLidas(banco, req.usuario.id),
+      req.veAba("agenda") ? notificacoes.listar(banco, req.usuario.id, { limite: req.query.parcial === "sino" ? 8 : 100 }) : [],
+      req.veAba("agenda") ? notificacoes.naoLidas(banco, req.usuario.id) : 0,
       req.veAba("chat") ? mensagensNaoLidas(banco, req.usuario) : 0,
     ]);
     return paginaOuBloco(req, res, {
@@ -38,6 +38,7 @@ export function registrarNotificacoes(app, ctx) {
   });
 
   app.get(ROTAS.abrir_notificacao, exigirLogin, async (req, res) => {
+    if (!req.veAba("agenda")) return naoEncontrado(res);
     const id = idDe(req.params.pk);
     const link = id ? await notificacoes.abrir(banco, hub, req.usuario.id, id) : null;
     if (link === null) return naoEncontrado(res);

@@ -88,7 +88,8 @@ describe("as telas mostram os dados", () => {
         assert.equal((await editor.get(href.replaceAll("&amp;", "&"))).status, 200, href);
       }
     }
-    assert.ok(total >= 9, `achou so ${total} links de editar`);
+    assert.ok(total >= 6, `achou so ${total} links de editar`);
+    assert.doesNotMatch((await editor.get("/equipe/")).texto, /href="\/cadastro\/responsavel\/\d+\/editar\//, "Equipe agora mostra o próprio organograma; gestão fica na Administração");
   });
 
   test("visao geral: numeros, atencao e agenda de hoje", async () => {
@@ -140,7 +141,7 @@ describe("blocos", () => {
   // atualizacao de fundo, apontava para /vivo/canais/ (o pedaco de HTML cru).
   test("REGRESSAO: o next dos links de editar nunca leva o ?parcial=", async () => {
     // (o quadro de demandas e a agenda nao tem mais link de editar no cartao: e no detalhe)
-    for (const caminho of ["/projetos/", "/arquivos/", "/equipe/", "/influenciadores/"]) {
+    for (const caminho of ["/projetos/", "/arquivos/", "/influenciadores/"]) {
       const { texto } = await editor.get(`${caminho}${caminho.includes("?") ? "&" : "?"}parcial=principal`);
       const nexts = [...texto.matchAll(/[?&]next=([^"&]+)/g)].map((m) => decodeURIComponent(m[1]));
       assert.ok(nexts.length > 0, `sem links de editar em ${caminho}`);

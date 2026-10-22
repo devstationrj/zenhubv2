@@ -28,7 +28,7 @@
       <span class="visao-compromisso-texto"><small>NA SUA AGENDA · {{ proximo_compromisso.data | data("d/m") }}</small><b>{{ proximo_compromisso.titulo }}</b><span>{{ proximo_compromisso.hora | hora("H:i") or "Sem horário" }} · {{ proximo_compromisso.tipo_rotulo }}</span></span>
       {{ icone("seta") }}
     </a>
-    {% else %}
+    {% elif ve_aba('demandas') %}
     <a class="visao-compromisso area-demandas" href="{{ url('demandas') }}">
       <span class="visao-selo">{{ icone("demandas") }}</span>
       <span class="visao-compromisso-texto"><small>SUAS IDEIAS EM MOVIMENTO</small><b>{% if demandas.abertas %}{{ demandas.abertas }} demanda{% if demandas.abertas != 1 %}s{% endif %} em aberto{% else %}Dê espaço ao próximo projeto{% endif %}</b><span>Organize, acompanhe e compartilhe seus quadros.</span></span>
@@ -45,7 +45,7 @@
     {% endfor %}
   </nav>
   {% endif %}
-  {% if not tem_atividade %}
+  {% if not tem_atividade and ve_aba('demandas') %}
   <div class="visao-comecar"><span class="visao-selo area-demandas">{{ icone("demandas") }}</span><div><h3>Seu próximo passo começa aqui</h3><p>Crie um quadro pessoal ou compartilhe uma demanda pelo chat. Sua rotina aparece aqui conforme você usa a Central.</p></div>{{ acao("adicionar", "Criar meu primeiro quadro", url('criar_quadro'), { classe: "primary" }) }}</div>
   {% endif %}
 </section>

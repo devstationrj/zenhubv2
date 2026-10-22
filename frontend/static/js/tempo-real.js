@@ -217,6 +217,10 @@
     if (chaveEditando) endereco += "&editando=" + encodeURIComponent(chaveEditando);
 
     var fonte = new EventSource(endereco);
+    fonte.addEventListener("permissoes", function () {
+      fonte.close();
+      window.location.reload();
+    });
     var jaAbriu = false;
 
     fonte.addEventListener("open", function () {

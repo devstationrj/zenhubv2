@@ -8,11 +8,12 @@
 // conta de SUPERUSUARIO so e mexida por superusuario. Sem ela, um administrador
 // comum trocaria a senha da conta de socorro e passaria a ser o dono de tudo.
 
-import { ABAS_OCULTAVEIS, abasLiberadas, liberarAba } from "../../dominio/configuracao.js";
+import { ABAS_OCULTAVEIS, abasLiberadas, liberarAba, acessosDaEquipe, salvarAbasDaEquipe } from "../../dominio/configuracao.js";
 import * as contas from "../../dominio/contas.js";
 import * as equipes from "../../dominio/equipes.js";
 import { NIVEIS, nivelDe, podeMexerNaConta } from "../../dominio/permissoes.js";
 import { pessoasEContas } from "../../dominio/consultas.js";
+import { contasDaEquipe, todasAsContas } from "../../dominio/notificacoes.js";
 import { aceitarPedidoDeAcesso, salvarPessoaComConta } from "../../dominio/pessoas.js";
 import { DEFINICAO_TROCAR_SENHA, definicaoDeEquipe, definicaoDePessoa } from "../definicoes.js";
 import { Formulario } from "../formulario.js";
@@ -92,7 +93,9 @@ export function registrarAdministracao(app, ctx) {
     });
 
     if (enviado && (await form.validar())) {
+      const contasAntes = equipe ? await contasDaEquipe(banco, equipe.id) : [];
       const r = await equipes.salvarEquipe(banco, form.valores, equipe);
+      hub.recarregarContas([...new Set([...contasAntes, ...await contasDaEquipe(banco, r.id)])], { exceto: req.usuario.id });
       anotar(req, `${equipe ? "editou" : "criou"} a equipe "${form.valores.nome}" (${r.membros.length} pessoa(s))`);
       hub.publicarVarios(["equipe", "administracao"]);
       return res.redirect(url("administracao"));
@@ -113,6 +116,30 @@ export function registrarAdministracao(app, ctx) {
     .get(exigirAdministracao, (req, res) => formularioDeEquipe(req, res, null))
     .post(exigirAdministracao, (req, res) => formularioDeEquipe(req, res, null));
 
+  app.route(ROTAS.abas_equipe).get(exigirAdministracao, abasDaEquipe).post(exigirAdministracao, abasDaEquipe);
+  async function abasDaEquipe(req, res) {
+    if (!req.usuario.is_superuser) return res.status(403).renderizar("erros/403.html", { titulo: "Sem permissão", mensagem: "Só o superusuário define as abas de cada equipe." });
+    const id = idDe(req.params.pk);
+    let dados = id && await acessosDaEquipe(banco, id), erro = "";
+    if (!dados) return naoEncontrado(res);
+    if (req.method === "POST") {
+      const permitidas = req.body.abas === undefined ? [] : [].concat(req.body.abas);
+      const r = await salvarAbasDaEquipe(banco, id, permitidas, String(req.body.versao ?? ""), req.body.acao === "restaurar");
+      if (r.inexistente) return naoEncontrado(res);
+      if (r.ok) {
+        anotar(req, `${req.body.acao === "restaurar" ? "restaurou o padrão das" : "definiu as"} abas da equipe "${dados.equipe.nome}"`);
+        hub.recarregarContas(await contasDaEquipe(banco, id), { exceto: req.usuario.id });
+        hub.publicar("administracao");
+        return res.redirect(303, `${url("abas_equipe", id)}?salvo=1`);
+      }
+      erro = r.conflito ? "Os acessos mudaram em outra tela. Confira a configuração atual e salve novamente." : "Há uma aba inválida na seleção.";
+      res.status(r.conflito ? 409 : 400);
+      dados = await acessosDaEquipe(banco, id);
+    }
+    return res.renderizar("paginas/abas_equipe.html", { aba: "administracao", titulo: "Abas por equipe", subtitulo: dados.equipe.nome,
+      ...dados, erro, salvo: req.query.salvo === "1", equipes_opcoes: (await equipes.listarEquipes(banco)).map((e) => ({ id: e.id, nome: e.nome })) });
+  }
+
   const editarEquipe = async (req, res) => {
     const equipe = await equipeDaRota(req);
     if (!equipe) return naoEncontrado(res, "Esta equipe não existe.");
@@ -124,7 +151,9 @@ export function registrarAdministracao(app, ctx) {
     const equipe = await equipeDaRota(req);
     if (!equipe) return naoEncontrado(res, "Esta equipe não existe.");
     if (req.method === "POST") {
+      const afetadas = await contasDaEquipe(banco, equipe.id);
       await equipes.excluirEquipe(banco, equipe.id);
+      hub.recarregarContas(afetadas, { exceto: req.usuario.id });
       anotar(req, `apagou a equipe "${equipe.nome}"`);
       hub.publicarVarios(["equipe", "administracao"]);
       return res.redirect(url("administracao"));
@@ -153,6 +182,7 @@ export function registrarAdministracao(app, ctx) {
     if (!ABAS_OCULTAVEIS.some(([a]) => a === aba)) return naoEncontrado(res, "Esta aba não existe.");
     const visivel = req.body.visivel === "1";
     await liberarAba(banco, aba, visivel);
+    hub.recarregarContas(await todasAsContas(banco), { exceto: req.usuario.id });
     anotar(req, `${visivel ? "liberou" : "escondeu"} a aba "${aba}"`);
     hub.publicar("administracao");
     return res.redirect(url("administracao"));
@@ -216,6 +246,7 @@ export function registrarAdministracao(app, ctx) {
 
     if (enviado && (await form.validar())) {
       const r = await salvarPessoaComConta(banco, form.valores, pessoa);
+      hub.recarregarContas([pessoa.usuario_id, r.contaId].filter(Boolean), { exceto: req.usuario.id });
       if (r.contaDesligada) await derrubarAcesso(r.contaDesligada);
       anotar(req, r.contaDesligada
         ? `tirou o acesso de "${pessoa.nome}"`

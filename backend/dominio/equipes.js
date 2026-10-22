@@ -124,8 +124,23 @@ export async function salvarEquipe(banco, valores, equipe = null) {
 
 export async function excluirEquipe(banco, id) {
   return banco.transacao(async (tx) => {
+    await tx.executar("DELETE FROM core_equipeaba WHERE equipe_id = ?", [id]);
     await tx.executar("DELETE FROM core_equipemembro WHERE equipe_id = ?", [id]);
     const r = await tx.executar("DELETE FROM core_equipe WHERE id = ?", [id]);
     return r.alterados > 0;
   });
+}
+
+/** Organograma da própria equipe; não aceita IDs de equipes às quais a conta não pertence. */
+export async function organogramaDaConta(banco, usuarioId, selecionada = null) {
+  const minhas = await banco.consultar(`SELECT e.id, e.nome, e.cor FROM core_equipe e JOIN core_equipemembro m ON m.equipe_id = e.id
+    JOIN core_responsavel r ON r.id = m.pessoa_id WHERE r.usuario_id = ? ORDER BY e.nome`, [usuarioId]);
+  const id = selecionada ?? minhas[0]?.id;
+  if (selecionada !== null && !minhas.some((e) => e.id === selecionada)) return null;
+  if (!id) return { minhas, equipe: null };
+  const equipe = await banco.um("SELECT * FROM core_equipe WHERE id = ?", [id]);
+  const pessoas = (await banco.consultar(`SELECT r.id, r.nome, r.area, r.bio, r.foto, r.ativo, r.usuario_id, u.is_active AS conta_ativa
+    FROM core_equipemembro m JOIN core_responsavel r ON r.id = m.pessoa_id LEFT JOIN auth_user u ON u.id = r.usuario_id
+    WHERE m.equipe_id = ? ORDER BY r.nome`, [id])).map((p) => ({ ...p, ativo: Boolean(p.ativo), iniciais: iniciaisDe(p.nome) }));
+  return { minhas, equipe: { ...equipe, lider: pessoas.find((p) => p.id === equipe.lider_id) ?? null, membros: pessoas.filter((p) => p.id !== equipe.lider_id), total: pessoas.length } };
 }

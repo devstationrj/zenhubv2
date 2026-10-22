@@ -9,6 +9,7 @@ import { after, before, describe, test } from "node:test";
 
 import { ASSUNTO_ONLINE, Hub } from "../backend/tempo-real/hub.js";
 import { subir } from "./apoio-web.js";
+import { salvarEquipe } from "../backend/dominio/equipes.js";
 
 function conexaoFalsa() {
   const req = new EventEmitter();
@@ -88,7 +89,7 @@ describe("na tela Equipe", () => {
   let editor;
   let contaDaAna;
   const cartao = (t, nome) => {
-    const i = t.lastIndexOf("<article", t.indexOf(`<h3>${nome}</h3>`));
+    const i = t.lastIndexOf("<article", t.indexOf(`<b>${nome}</b>`));
     return t.slice(i, t.indexOf("</article>", i));
   };
   const tela = async () => (await leitor.get("/equipe/?parcial=principal")).texto;
@@ -99,8 +100,9 @@ describe("na tela Equipe", () => {
     await app.criarConta("bloqueada", "Marketing", { pessoa: "Bia" });
     await app.banco.executar("UPDATE auth_user SET is_active = 0 WHERE username = 'bloqueada'");
     await app.banco.inserir("core_responsavel", { nome: "Caio", area: "", ativo: 1, atualizado_em: "2026-01-01 00:00:00.000000" });
-    await app.criarConta("leitor", "Diretoria");
-    await app.criarConta("editor", "Marketing");
+    await app.criarConta("leitor", "Diretoria", { pessoa: "Leitor" });
+    await app.criarConta("editor", "Marketing", { pessoa: "Editor" });
+    await salvarEquipe(app.banco, { nome: "Marketing", cor: "azul", membros: (await app.banco.consultar("SELECT id FROM core_responsavel")).map((p) => p.id) });
     leitor = app.navegador();
     await leitor.entrar("leitor");
     editor = app.navegador();
@@ -110,18 +112,18 @@ describe("na tela Equipe", () => {
 
   test("offline, online e sem acesso aparecem com a palavra certa — e quem nao esta online fica marcado", async () => {
     let t = await tela();
-    assert.match(cartao(t, "Ana"), /esta-offline/);
-    assert.match(cartao(t, "Ana"), />Offline<\/p>/);
-    assert.match(cartao(t, "Caio"), /esta-sem-acesso/, "sem conta");
-    assert.match(cartao(t, "Caio"), />Sem acesso ao painel<\/p>/);
-    assert.match(cartao(t, "Bia"), /esta-sem-acesso/, "conta bloqueada nao entra, entao nao fica 'offline'");
+    assert.match(cartao(t, "Ana"), /equipe-presenca offline/);
+    assert.match(cartao(t, "Ana"), />Offline<\/small>/);
+    assert.match(cartao(t, "Caio"), /equipe-presenca sem-acesso/, "sem conta");
+    assert.match(cartao(t, "Caio"), />Sem acesso ao painel<\/small>/);
+    assert.match(cartao(t, "Bia"), /equipe-presenca sem-acesso/, "conta bloqueada nao entra, entao nao fica 'offline'");
 
     const c = conexaoFalsa();
     app.hub.abrir({ ...c, usuario: { id: contaDaAna, nome: "Ana" }, assuntos: [], editando: null });
     t = await tela();
-    assert.match(cartao(t, "Ana"), /esta-online/);
-    assert.match(cartao(t, "Ana"), />Online<\/p>/);
-    assert.ok(!cartao(t, "Caio").includes("esta-online"));
+    assert.match(cartao(t, "Ana"), /equipe-presenca online/);
+    assert.match(cartao(t, "Ana"), />Online<\/small>/);
+    assert.ok(!cartao(t, "Caio").includes("equipe-presenca online"));
     c.req.emit("close");
   });
 

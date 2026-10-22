@@ -66,7 +66,7 @@
       </div>
       {# Todo mundo tem os próprios quadros (até quem só lê o resto do painel): o
          atalho fica nas telas de operação, onde faz sentido, não em todas. #}
-      {% if aba == "visao" or aba == "demandas" or aba == "agenda" %}
+      {% if ve_aba('demandas') and (aba == "visao" or aba == "demandas" or aba == "agenda") %}
         {{ acao("adicionar", "Nova demanda", url("criar_cartao") ~ "?next=" ~ (caminho_completo | urlencode), { classe: "primary", rotulo_aria: "Nova demanda" }) }}
       {% endif %}
       <button class="tema-alternar" type="button" data-tema-alternar aria-label="Ativar modo noite" title="Ativar modo noite">

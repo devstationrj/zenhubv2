@@ -26,6 +26,15 @@ function tipos(dialeto) {
   };
 }
 
+/** Acesso às seções por equipe, sem alterar o nível da conta (0023). */
+export function ddlAbasPorEquipe(dialeto) {
+  const t = tipos(dialeto);
+  return [`CREATE TABLE core_equipeaba (
+    equipe_id integer NOT NULL REFERENCES core_equipe (id) ON DELETE CASCADE,
+    aba varchar(24) NOT NULL, liberada smallint NOT NULL,
+    atualizado_em ${t.dataHora} NOT NULL, PRIMARY KEY (equipe_id, aba))`];
+}
+
 /** Arquivos locais e retomada dos anexos do Trello (0022). */
 export function ddlMidiasTrello() {
   return [

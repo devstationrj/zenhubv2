@@ -354,13 +354,49 @@ campo **`multipla`** (caixas com avatar, widget `caixas` em `_campo.html`), que 
 para isto — um campo repetido vira lista também no multipart (`uploads.js`). A equipe é a unidade
 do que vem depois (agenda compartilhada, chat, quadros por equipe).
 
+**Equipe mostra o organograma da própria equipe** (22/10/2026): `/equipe/` consulta os vínculos
+da conta e exibe nome/cor/descrição da equipe, líder atribuído àquela equipe e seus membros,
+com foto, área, biografia e presença. Quem participa de várias equipes troca pelo seletor
+`?equipe=<id>`; IDs alheios ou inválidos retornam 404. Sem vínculo, aparece a orientação para
+pedir atribuição à Administração. A marca antiga `core_responsavel.lider` não escolhe o líder
+do organograma: vale `core_equipe.lider_id`. O organograma completo da empresa continua na
+Administração. `organogramaDaConta` em `dominio/equipes.js` faz a consulta sem expor equipes
+alheias; o bloco segue SSE `equipe online` e os dois temas/mobile.
+
+**Abas por equipe** (migração `0023_abas_por_equipe`): o superusuário abre Administração →
+Abas por equipe → Configurar abas, ou o atalho no cartão da equipe. Cada equipe tem uma tela
+em `/administracao/equipes/<id>/abas/`, com as 13 abas agrupadas como na navegação. Marcar
+libera; desmarcar bloqueia a seção. Regras ficam em `core_equipeaba` e são relidas a cada
+pedido pelos vínculos atuais da conta. Pessoas em várias equipes acessam a união das
+liberações: basta uma equipe permitir. Contas sem equipe e equipes ainda não personalizadas
+seguem o padrão existente, preservando acessos na migração. Salvar personaliza todas as abas;
+Restaurar padrão remove a personalização sem apagar equipe, pessoas ou dados.
+
+Liberação não altera nível nem convida a quadros privados. Administração exige também nível
+de administrador; somente superusuário muda a política das abas e ele nunca perde acesso.
+Perfil próprio, senha e saída permanecem disponíveis, mesmo com todas as abas bloqueadas.
+Se Visão geral estiver bloqueada, `/` redireciona à primeira aba permitida ou ao perfil.
+CSRF e versão da configuração protegem o POST; edição simultânea retorna 409 e mostra o
+estado atual, sem sobrescrever uma decisão anterior.
+
+O bloqueio acontece antes dos uploads/ações em `web/acesso-abas.js`/`app.js`, cobrindo páginas,
+formulários genéricos, aliases das esteiras e mídias por módulo. Visão geral, sino, seletor e
+referências automáticas no chat omitem informações dos módulos proibidos. Assuntos/presenças
+SSE também são filtrados; mudar permissões, padrão global ou composição das equipes sinaliza
+`permissoes` e encerra conexões antigas, para recarregar menu/acesso sem deslogar. Dados e
+convites permanecem guardados e voltam a funcionar se a aba for liberada.
+`node scripts/verificar-abas-equipes.mjs` valida formulário real, duas sessões, revogação por
+SSE, organogramas separados, restauração e mobile nos dois temas, com dados fictícios.
+
 **Abas em desenvolvimento** (22/10/2026): Conexões e Corporativo nascem **escondidas** de todo
-mundo, menos do superusuário, que as vê com a marca `dev` no menu. Liberar para todos (ou
-esconder de novo) é a seção "Abas em desenvolvimento" da Administração, só para ele; a escolha
+mundo, menos do superusuário, que as vê com a marca `dev` no menu. A seção
+"Abas em desenvolvimento" da Administração altera o **padrão inicial**, só pelo superusuário; a escolha
 fica em `core_configuracao` (`dominio/configuracao.js`, `ABAS_OCULTAVEIS`). A regra é da rota
 (`exigirAba` em `seguranca.js`): quem não vê recebe **404**, como se a tela não existisse — o
 menu só acompanha (`ve_aba` e `abas_liberadas` em `res.locals`). O cadastro da aba escondida
-(`/cadastro/perfil/...`) some junto. Aba nova em desenvolvimento = uma linha em `ABAS_OCULTAVEIS`.
+(`/cadastro/perfil/...`) some junto. Desde a 0023, regras explícitas por equipe prevalecem sobre
+esse padrão; uma equipe pode receber Corporativo sem liberar para as outras. Aba nova em
+desenvolvimento = uma linha em `ABAS_OCULTAVEIS` e no catálogo `ABAS_DO_PAINEL`.
 
 **Projetos e Arquivos são abas separadas** (22/10/2026, migração `0010`). O cartão do projeto
 tem a própria cara: capa em paisagem (`core_projeto.capa`, `media/projetos/`, via `imagemPropria`),
@@ -837,7 +873,8 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   A página mostra saudação, agenda e atalhos relevantes, com `data-ordem` (sem estilos inline).
   Os alcances continuam sendo os de cada área: agenda da conta, quadros próprios/compartilhados,
   cartões recebidos no chat, trabalhos visíveis, mural da conta e projetos públicos da Central.
-  Esteira e Mural só entram para quem vê essas abas. Escolher uma prioridade não libera abas.
+  Cada seção só entra para quem vê a aba correspondente; escolher uma prioridade não libera
+  abas. Com Métricas bloqueadas, a inicial não consulta o CRM nem revela seus números.
 - **A Visão geral junta tudo** (as demandas dos quadros de quem olha, vendas do CRM, anúncios, agenda e projetos) com
   o mesmo seletor (`?ver=`) e as mesmas peças das Métricas; os números integrados das duas
   telas saem de `backend/web/visoes/numeros.js`. Abri-la pede o funil do CRM (só contagens),

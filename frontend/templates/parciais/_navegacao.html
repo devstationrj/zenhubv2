@@ -30,7 +30,9 @@
 </svg>
 {% endmacro %}
 {% macro item(chave, rota, rotulo, dev=false) %}
-<a class="aba" href="{{ url(rota) }}" title="{{ rotulo }}" {% if aba == chave %}aria-current="page"{% endif %}>{{ icone(chave) }}<span>{{ rotulo }}</span>{% if dev %}<i class="aba-dev" title="Em desenvolvimento: só você vê. Libere na Administração.">dev</i>{% endif %}</a>
+{% if ve_aba(chave) %}
+<a class="aba" href="{{ url(rota) }}" title="{{ rotulo }}" {% if aba == chave %}aria-current="page"{% endif %}>{{ icone(chave) }}<span>{{ rotulo }}</span>{% if dev and usuario.is_superuser %}<i class="aba-dev" title="Padrão restrito. Configure o acesso por equipe na Administração.">dev</i>{% endif %}</a>
+{% endif %}
 {% endmacro %}
 <aside class="navtopo">
   <a class="navtopo-marca" href="{{ url('visao_geral') }}" title="Central Zen">
@@ -43,7 +45,7 @@
   <div class="navtopo-menu" id="menu-principal">
   <div class="menu-topo"><b>Menu</b><button class="menu-fechar" type="button" data-menu-fechar aria-label="Fechar o menu">×</button></div>
   <nav class="navtopo-abas" aria-label="Seções do painel">
-    <div class="aba-grupo" role="group" aria-label="Operação">
+    {% if ve_aba('visao') or ve_aba('agenda') or ve_aba('demandas') %}<div class="aba-grupo" role="group" aria-label="Operação">
       <span class="aba-grupo-nome" aria-hidden="true">Operação</span>
       <div class="aba-grupo-itens">
         {{ item("visao", "visao_geral", "Visão geral") }}
@@ -51,14 +53,14 @@
         {{ item("demandas", "demandas", "Demandas") }}
       </div>
     </div>
-    <div class="aba-grupo" role="group" aria-label="Conteúdo">
+    {% endif %}{% if ve_aba('projetos') or ve_aba('arquivos') %}<div class="aba-grupo" role="group" aria-label="Conteúdo">
       <span class="aba-grupo-nome" aria-hidden="true">Conteúdo</span>
       <div class="aba-grupo-itens">
         {{ item("projetos", "projetos", "Projetos") }}
         {{ item("arquivos", "arquivos", "Arquivos") }}
       </div>
     </div>
-    {% if ve_aba("mural") or ve_aba("chat") %}
+    {% endif %}{% if ve_aba("mural") or ve_aba("chat") %}
     <div class="aba-grupo" role="group" aria-label="Comunicação">
       <span class="aba-grupo-nome" aria-hidden="true">Comunicação</span>
       <div class="aba-grupo-itens">
@@ -67,7 +69,7 @@
       </div>
     </div>
     {% endif %}
-    <div class="aba-grupo" role="group" aria-label="Audiência">
+    {% if ve_aba('metricas') or ve_aba('influenciadores') or ve_aba('perfis') %}<div class="aba-grupo" role="group" aria-label="Audiência">
       <span class="aba-grupo-nome" aria-hidden="true">Audiência</span>
       <div class="aba-grupo-itens">
         {{ item("metricas", "metricas", "Métricas") }}
@@ -75,7 +77,7 @@
         {% if ve_aba("perfis") %}{{ item("perfis", "perfis", "Corporativo", not abas_liberadas.perfis) }}{% endif %}
       </div>
     </div>
-    <div class="aba-grupo" role="group" aria-label="Sistema">
+    {% endif %}{% if ve_aba('equipe') or ve_aba('administracao') or ve_aba('conexoes') %}<div class="aba-grupo" role="group" aria-label="Sistema">
       <span class="aba-grupo-nome" aria-hidden="true">Sistema</span>
       <div class="aba-grupo-itens">
         {{ item("equipe", "equipe", "Equipe") }}
@@ -83,6 +85,7 @@
         {% if ve_aba("conexoes") %}{{ item("conexoes", "conexoes", "Conexões", not abas_liberadas.conexoes) }}{% endif %}
       </div>
     </div>
+    {% endif %}
   </nav>
   <div class="navtopo-conta">
     <div class="conta-quem">

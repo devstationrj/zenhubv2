@@ -1,12 +1,28 @@
-// Configuracao do painel inteiro: chave -> valor em core_configuracao (22/10/2026).
-//
-// Hoje guarda uma coisa so: quais abas em desenvolvimento ja aparecem para todo
-// mundo. Conexoes e Corporativo nascem escondidas — so o superusuario as ve, com
-// a marca "em desenvolvimento" — e quem administra libera na Administracao quando
-// a tela estiver pronta. A regra e conferida na rota (404 para quem nao pode ver,
-// como se a tela nao existisse), nao so no menu.
+// Padrão global em core_configuracao e personalização das abas em core_equipeaba.
+// Sem configuração por equipe, mantém o painel existente. O superusuário conserva
+// o acesso; liberação de seção nunca concede nível de administrador ou edição.
 
 import { agoraParaBanco } from "./tempo.js";
+import { createHash } from "node:crypto";
+import { podeAdministrar } from "./permissoes.js";
+
+/** Mesmos grupos e destinos da navegação; regras de edição continuam no nível da conta. */
+export const ABAS_DO_PAINEL = [
+  { aba: "visao", rotulo: "Visão geral", grupo: "Operação", rota: "/" },
+  { aba: "agenda", rotulo: "Agenda", grupo: "Operação", rota: "/agenda/" },
+  { aba: "demandas", rotulo: "Demandas", grupo: "Operação", rota: "/demandas/" },
+  { aba: "projetos", rotulo: "Projetos", grupo: "Conteúdo", rota: "/projetos/" },
+  { aba: "arquivos", rotulo: "Arquivos", grupo: "Conteúdo", rota: "/arquivos/" },
+  { aba: "mural", rotulo: "Mural", grupo: "Comunicação", rota: "/mural/" },
+  { aba: "chat", rotulo: "Chat", grupo: "Comunicação", rota: "/chat/" },
+  { aba: "metricas", rotulo: "Métricas", grupo: "Audiência", rota: "/metricas/" },
+  { aba: "influenciadores", rotulo: "Influenciadores", grupo: "Audiência", rota: "/influenciadores/" },
+  { aba: "perfis", rotulo: "Corporativo", grupo: "Audiência", rota: "/perfis/" },
+  { aba: "equipe", rotulo: "Equipe", grupo: "Sistema", rota: "/equipe/" },
+  { aba: "administracao", rotulo: "Administração", grupo: "Sistema", rota: "/administracao/" },
+  { aba: "conexoes", rotulo: "Conexões", grupo: "Sistema", rota: "/conexoes/" },
+];
+export const abaPrincipal = (aba) => ["esteira", "pauta", "fluxo"].includes(aba) ? "projetos" : aba;
 
 /** As abas que podem ficar escondidas: chave da aba -> rotulo. */
 export const ABAS_OCULTAVEIS = [
@@ -44,10 +60,53 @@ export async function liberarAba(banco, aba, visivel) {
   await gravarConfiguracao(banco, chaveDaAba(aba), visivel ? "1" : "0");
 }
 
-/** Esta conta ve esta aba? O superusuario sempre; os outros, so depois de liberada. */
+/** Acesso efetivo da conta, com os aliases antigos das esteiras dentro de Projetos. */
 export function veAba(usuario, aba, liberadas) {
   if (!usuario) return false;
-  if (!ABAS_OCULTAVEIS.some(([a]) => a === aba)) return true;
   if (usuario.is_superuser) return true;
+  aba = abaPrincipal(aba);
+  if (aba === "administracao" && !podeAdministrar(usuario)) return false;
+  if (Object.hasOwn(liberadas ?? {}, aba)) return Boolean(liberadas[aba]);
+  if (!ABAS_OCULTAVEIS.some(([a]) => a === aba)) return true;
   return Boolean(liberadas?.[aba]);
+}
+
+const padraoDasAbas = (globais) => Object.fromEntries(ABAS_DO_PAINEL.map(({ aba }) => [aba, ABAS_OCULTAVEIS.some(([a]) => a === aba) ? Boolean(globais[aba]) : true]));
+
+/** Várias equipes: basta uma liberar. Sem personalização, conserva o padrão global. */
+export async function abasDaConta(banco, usuario, globais) {
+  const padrao = padraoDasAbas(globais);
+  if (!usuario || usuario.is_superuser) return padrao;
+  const equipes = await banco.consultar(`SELECT m.equipe_id FROM core_equipemembro m JOIN core_responsavel r ON r.id = m.pessoa_id WHERE r.usuario_id = ?`, [usuario.id]);
+  if (!equipes.length) return padrao;
+  const ids = equipes.map((e) => e.equipe_id);
+  const regras = await banco.consultar(`SELECT equipe_id, aba, liberada FROM core_equipeaba WHERE equipe_id IN (${ids.map(() => "?").join(",")})`, ids);
+  return Object.fromEntries(ABAS_DO_PAINEL.map(({ aba }) => [aba, ids.some((id) => {
+    const regra = regras.find((r) => r.equipe_id === id && r.aba === aba);
+    return regra ? Boolean(regra.liberada) : padrao[aba];
+  })]));
+}
+
+export async function acessosDaEquipe(banco, equipeId) {
+  const equipe = await banco.um("SELECT id, nome, cor FROM core_equipe WHERE id = ?", [equipeId]);
+  if (!equipe) return null;
+  const regras = await banco.consultar("SELECT aba, liberada, atualizado_em FROM core_equipeaba WHERE equipe_id = ? ORDER BY aba", [equipeId]);
+  const padrao = padraoDasAbas(await abasLiberadas(banco));
+  const abas = ABAS_DO_PAINEL.map((a) => ({ ...a, liberada: regras.some((r) => r.aba === a.aba) ? Boolean(regras.find((r) => r.aba === a.aba).liberada) : padrao[a.aba] }));
+  const versao = createHash("sha256").update(JSON.stringify([regras, padrao])).digest("hex");
+  return { equipe, abas, versao, personalizada: regras.length > 0 };
+}
+
+/** Snapshot completo e bloqueio do registro da equipe: duas telas não sobrescrevem uma à outra. */
+export async function salvarAbasDaEquipe(banco, equipeId, permitidas, versao, restaurar = false) {
+  if (!Array.isArray(permitidas) || permitidas.some((aba) => !ABAS_DO_PAINEL.some((a) => a.aba === aba))) return { invalido: true };
+  return banco.transacao(async (tx) => {
+    await tx.executar("UPDATE core_equipe SET atualizado_em = atualizado_em WHERE id = ?", [equipeId]);
+    const atual = await acessosDaEquipe(tx, equipeId);
+    if (!atual) return { inexistente: true };
+    if (atual.versao !== versao) return { conflito: true };
+    await tx.executar("DELETE FROM core_equipeaba WHERE equipe_id = ?", [equipeId]);
+    if (!restaurar) for (const { aba } of ABAS_DO_PAINEL) await tx.inserir("core_equipeaba", { equipe_id: equipeId, aba, liberada: Number(permitidas.includes(aba)), atualizado_em: agoraParaBanco() }, { retorno: null });
+    return { ok: true };
+  });
 }

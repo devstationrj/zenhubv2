@@ -162,6 +162,16 @@ export class Hub {
   }
 
   /** Um assunto mudou: avisa quem esta olhando. `dados` viaja junto (opcional). */
+  recarregarContas(ids, { exceto = null } = {}) {
+    const contas = new Set(ids);
+    for (const c of this.#conexoes.values()) {
+      if (contas.has(c.usuario.id) && c.usuario.id !== exceto) {
+        this.#enviar(c, "permissoes", {});
+        this.#remover(c, { fechar: true });
+      }
+    }
+  }
+
   publicar(assunto, dados = {}) {
     for (const c of this.#conexoes.values()) {
       if (c.assuntos.has(assunto)) this.#enviar(c, "mudou", { assunto, ...dados });

@@ -114,6 +114,7 @@
         </ul>
 
         <footer class="org-acoes">
+          {% if usuario.is_superuser %}<a class="btn tiny" href="{{ url('abas_equipe', e.id) }}">Abas da equipe</a>{% endif %}
           {{ acao("editar", "Editar", url("editar_equipe", e.id), { classe: "tiny ghost", rotulo_aria: "Editar a equipe " ~ e.nome }) }}
           {{ acao("excluir", "Excluir", url("excluir_equipe", e.id), { classe: "tiny ghost", confirmar: "Excluir a equipe “" ~ e.nome ~ "”?", texto: "Ninguém é apagado: só a equipe deixa de existir." }) }}
         </footer>
@@ -136,6 +137,7 @@
 </section>
 
 {# ------------------------------------------------------- pessoas e contas #}
+{% if usuario.is_superuser %}<section class="panel" id="acessos-equipes"><header><h2>Abas por equipe</h2></header><div class="body"><p class="tip">Defina as abas que cada equipe pode abrir. A regra vale para o menu, os links diretos e a Visão geral. Seu acesso de superusuário continua completo.</p><div class="acessos-equipes">{% for e in equipes %}<a class="acesso-equipe cor-{{ e.cor }}" href="{{ url('abas_equipe', e.id) }}"><span><b>{{ e.nome }}</b><small>{{ e.total }} pessoa{{ e.total | pluralize }}</small></span><span>Configurar abas &rarr;</span></a>{% else %}<p class="empty">Crie uma equipe e atribua seus membros para configurar as abas.</p>{% endfor %}</div></div></section>{% endif %}
 <div class="sectionhead centro">
   <h2>Pessoas e acessos</h2>
   <p>Quem faz parte do time, quem entra no painel e com que permissão.</p>
@@ -247,7 +249,7 @@
 {% if abas | length %}
 <section class="panel">
   <header><h2>Abas em desenvolvimento</h2>
-    <span class="hint">só você as vê até liberar; liberada, aparece para todo mundo</span>
+    <span class="hint">padrão para contas sem equipe e equipes ainda não personalizadas</span>
   </header>
   <div class="body">
     <ul class="abas-dev">
@@ -255,12 +257,12 @@
         <li>
           <div>
             <div class="rowmain">{{ a.rotulo }}</div>
-            <div class="rowsub">{% if a.liberada %}visível para toda a equipe{% else %}escondida: só o superusuário abre{% endif %}</div>
+            <div class="rowsub">{% if a.liberada %}liberada no padrão do painel{% else %}bloqueada no padrão; equipes podem ser liberadas acima{% endif %}</div>
           </div>
           <form method="post" action="{{ url('liberar_aba', a.aba) }}" class="acao-inline">
             <input type="hidden" name="_csrf" value="{{ csrf }}">
             <input type="hidden" name="visivel" value="{% if a.liberada %}0{% else %}1{% endif %}">
-            <button class="btn tiny {% if not a.liberada %}primary{% endif %}" type="submit">{% if a.liberada %}Esconder{% else %}Liberar para todos{% endif %}</button>
+            <button class="btn tiny {% if not a.liberada %}primary{% endif %}" type="submit">{% if a.liberada %}Esconder{% else %}Liberar no padrão{% endif %}</button>
           </form>
         </li>
       {% endfor %}

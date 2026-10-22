@@ -119,7 +119,10 @@ export function registrarChat(app, ctx) {
         secoes,
         arquivados,
         atual,
-        mensagens: atual ? await chat.mensagens(banco, atual.id, req.usuario) : [],
+        mensagens: atual ? (await chat.mensagens(banco, atual.id, req.usuario)).map((m) => {
+          const aba = m.tipo === "trabalho" ? "projetos" : ["cartao", "quadro", "lista"].includes(m.tipo) ? "demandas" : null;
+          return aba && !req.veAba(aba) ? { ...m, ref: null, ref_bloqueada: true } : m;
+        }) : [],
       },
     });
   }
@@ -295,7 +298,10 @@ export function registrarChat(app, ctx) {
 
   /** O que da para compartilhar (o seletor do botao "compartilhar"): JSON. */
   app.get(ROTAS.compartilhaveis, exigirAba("chat"), async (req, res) => {
-    return res.json(await chat.compartilhaveis(banco, req.usuario, { busca: String(req.query.q ?? "").slice(0, 60) }));
+    const itens = await chat.compartilhaveis(banco, req.usuario, { busca: String(req.query.q ?? "").slice(0, 60) });
+    if (!req.veAba("demandas")) { itens.quadros = []; itens.listas = []; itens.cartoes = []; }
+    if (!req.veAba("projetos")) itens.trabalhos = [];
+    return res.json(itens);
   });
 
   app.post(ROTAS.reagir_mensagem, exigirAba("chat"), async (req, res) => {
@@ -384,6 +390,7 @@ export function registrarChat(app, ctx) {
     const conversa = await conversaDe(req, res);
     if (!conversa) return;
     const tipo = req.body.tipo || "cartao";
+    if (!req.veAba(tipo === "trabalho" ? "projetos" : "demandas")) return naoEncontrado(res);
     if (!["cartao", "trabalho", "quadro", "lista"].includes(tipo)) return res.status(400).end();
     const ref = idDe(req.body.ref);
     let pode = false;

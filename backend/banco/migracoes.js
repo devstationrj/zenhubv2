@@ -7,6 +7,7 @@
 import { agoraParaBanco } from "../dominio/tempo.js";
 import { separarEsteirasExistentes } from "../dominio/projetos.js";
 import {
+  ddlAbasPorEquipe,
   ddlMidiasTrello,
   ddlOrganizacaoDosQuadros,
   ddlVisaoPessoal,
@@ -208,6 +209,11 @@ export const MIGRACOES = [
     id: "0022_midias_trello",
     descricao: "Cópias locais, capas e retomada dos arquivos trazidos do Trello.",
     async aplicar(tx) { await tx.executarDdl(ddlMidiasTrello()); },
+  },
+  {
+    id: "0023_abas_por_equipe",
+    descricao: "Liberação de abas por equipe, preservando o padrão atual até personalizar.",
+    async aplicar(tx) { await tx.executarDdl(ddlAbasPorEquipe(tx.dialeto)); },
   },
 ];
 

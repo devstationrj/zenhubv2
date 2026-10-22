@@ -142,6 +142,7 @@ export const ROTAS = {
   // Equipes (setores com lider e membros) e as abas em desenvolvimento.
   criar_equipe: "/administracao/equipes/nova/",
   editar_equipe: "/administracao/equipes/:pk/editar/",
+  abas_equipe: "/administracao/equipes/:pk/abas/",
   excluir_equipe: "/administracao/equipes/:pk/excluir/",
   liberar_aba: "/administracao/abas/:aba/",
 

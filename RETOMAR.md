@@ -109,6 +109,31 @@ pg-mem. Migrações até `0014`.
 
 ## Próximos passos prováveis
 
+### Painel e organograma por equipe (22/10/2026, Codex)
+
+- Pedido confirmado: **Equipe mostra o organograma da própria equipe**, com líder específico,
+  membros, cor/descrição, fotos, bio e presença. Se várias, há seletor; equipe alheia por query
+  retorna 404. Sem vínculo, orienta atribuir pela Administração. Empresa inteira fica no admin.
+- Migração **0023_abas_por_equipe**, tabela `core_equipeaba`: superusuário configura as 13 abas
+  em Administração → Abas por equipe, incluindo Corporativo. Páginas agrupadas como o menu,
+  POST com CSRF/versão, conflito 409 e restaurar padrão sem excluir dados.
+- Sem personalização, preserva o padrão atual. Várias equipes usam união de permissões.
+  Sem equipe segue padrão global. Não concede edição/Administração/convites privados.
+  Superusuário conserva tudo, conta sempre acessa perfil/senha/saída. Raiz bloqueada redireciona
+  à primeira seção permitida ou perfil. Padrão global de abas em desenvolvimento continua
+  disponível, com texto atualizado para distinguir das regras explícitas por equipe.
+- Bloqueio central de rotas/ações/uploads/aliases/mídias; Visão geral, sino, seletor e referências
+  do chat ocultam dados proibidos. SSE filtra módulos; mudança de abas ou membros sinaliza
+  `permissoes`, fecha conexões antigas e recarrega menus sem deslogar. Arquivos, convites e
+  trabalho são mantidos. Controles por equipe são exclusivos do superusuário.
+- QA: `node scripts/verificar-abas-equipes.mjs` usa duas sessões reais no Chrome isolado:
+  salvar, revogar página já aberta, atualizar menu, escolher equipe pelo celular, restaurar
+  padrão e 17 capturas em cinco tamanhos/temas, sem vazamento entre organogramas ou erros JS.
+- Migração 0023 aplicada no SQLite local com integridade OK; contagens de contas, pessoas,
+  equipes, vínculos, quadros, cartões e mensagens preservadas. Backup:
+  `C:\Users\guilh\Documents\central-zen-backups\db-antes-abas-equipes-2026-10-22T18-24-41-719Z.sqlite3`.
+- Validação: **526 testes SQLite**, **37 PostgreSQL simulado**, **17 capturas** de QA dedicado.
+
 ### Fotos, capas e mídias do Trello (22/10/2026, Codex)
 
 - Importar JSON com uploads agora encaminha à transferência dos arquivos. O quadro mantém

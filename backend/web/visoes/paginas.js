@@ -3,6 +3,7 @@
 
 import * as consultas from "../../dominio/consultas.js";
 import * as repositorio from "../../dominio/repositorio.js";
+import { organogramaDaConta } from "../../dominio/equipes.js";
 import { primeiroDoMes } from "../../dominio/tempo.js";
 import { estado, INTEGRACOES, temColetaAutomatica } from "../../integracoes/registro.js";
 import { avisosDaColeta, CANAL_DA_INTEGRACAO } from "../../integracoes/servico.js";
@@ -11,7 +12,7 @@ import { ROTAS, url } from "../rotas.js";
 import { exigirAba, exigirEdicao, exigirLogin } from "../seguranca.js";
 import { formatarData } from "../templates.js";
 import { fluxoDeCriacao, fluxoDeEdicao, fluxoDeExclusao } from "./crud.js";
-import { hojeDaEmpresa, naoEncontrado, paginaOuBloco } from "./comum.js";
+import { hojeDaEmpresa, idDe, naoEncontrado, paginaOuBloco } from "./comum.js";
 import { montarConversas, montarMarketing, montarNumeros, montarYoutube } from "./numeros.js";
 
 export function registrarPaginas(app, ctx) {
@@ -181,17 +182,23 @@ export function registrarPaginas(app, ctx) {
   }));
 
   app.get(ROTAS.equipe, exigirLogin, async (req, res) => {
-    const { lideres, ativas, inativas } = await consultas.equipe(banco);
+    const selecionada = req.query.equipe === undefined ? null : idDe(req.query.equipe);
+    if (req.query.equipe !== undefined && !selecionada) return naoEncontrado(res);
+    const dados = await organogramaDaConta(banco, req.usuario.id, selecionada);
+    if (!dados) return naoEncontrado(res);
+    if (dados.equipe) {
+      const todos = comEstado([dados.equipe.lider, ...dados.equipe.membros].filter(Boolean));
+      dados.equipe.lider = todos.find((p) => p.id === dados.equipe.lider_id) ?? null;
+      dados.equipe.membros = todos.filter((p) => p.id !== dados.equipe.lider_id);
+    }
     return paginaOuBloco(req, res, {
       pagina: "paginas/equipe.html",
       blocos: { principal: "parciais/_equipe.html" },
       dados: {
         aba: "equipe",
         titulo: "Equipe",
-        subtitulo: "quem faz parte do time, quem está online e quem lidera",
-        lideres: comEstado(lideres),
-        ativas: comEstado(ativas),
-        inativas,
+        subtitulo: dados.equipe ? `seu time · ${dados.equipe.nome}` : "seu time e quem lidera",
+        ...dados,
       },
     });
   });

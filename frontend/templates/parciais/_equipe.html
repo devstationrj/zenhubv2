@@ -1,15 +1,15 @@
-
-{# O topo, no meio, é de quem lidera. Enquanto ninguém foi marcado, o lugar fica guardado. #}
-<div class="equipe-lider">
-  {% for p in lideres %}{% include "parciais/_pessoa_cartao.html" %}{% else %}
-    <div class="pessoa-vaga">
-      <span class="pessoa-foto sem-foto" aria-hidden="true">?</span>
-      <b>Líder da equipe</b>
-      <small>{% if pode_editar %}Ainda não definido. Marque “líder da equipe” ao editar a pessoa e ela vem para cá.{% else %}Ainda não definido.{% endif %}</small>
-    </div>
-  {% endfor %}
-</div>
-
-<div class="registros equipe-pessoas">{% for p in ativas %}{% include "parciais/_pessoa_cartao.html" %}{% else %}{% if not lideres | length %}<div class="empty">Nenhuma pessoa cadastrada.</div>{% endif %}{% endfor %}</div>
-{% if inativas | length %}<div class="sectionhead"><h2>Fora da equipe</h2><p>Histórico preservado na agenda e nos projetos.</p></div><div class="registros equipe-pessoas">{% for p in inativas %}{% include "parciais/_pessoa_cartao.html" %}{% endfor %}</div>{% endif %}
-<p class="tip">Esta tela organiza quem executa o trabalho. As contas e permissões de acesso são gerenciadas {% if pode_administrar %}<a href="{{ url('administracao') }}">na Administração</a>{% else %}por quem administra o painel{% endif %}.</p>
+{% macro pessoa(p, lider=false) %}<article class="minha-equipe-pessoa {% if lider %}minha-equipe-lider{% endif %} {% if not p.ativo %}inativa{% endif %}">
+  {% if p.foto %}<img class="org-foto medio" src="/media/{{ p.foto }}" alt="" loading="lazy">{% else %}<span class="org-foto medio sem-foto" aria-hidden="true">{{ p.iniciais }}</span>{% endif %}
+  <div><b>{{ p.nome }}</b><span>{% if lider %}Líder da equipe{% elif p.area %}{{ p.area }}{% else %}Membro da equipe{% endif %}</span>{% if lider and p.area %}<small>{{ p.area }}</small>{% endif %}<small class="equipe-presenca {{ p.estado }}">{% if not p.ativo %}Inativo{% elif p.estado == 'online' %}Online{% elif p.estado == 'offline' %}Offline{% else %}Sem acesso ao painel{% endif %}</small></div>
+  {% if p.usuario_id == usuario.id %}<span class="pill">Você</span>{% endif %}
+  {% if p.bio %}<p class="pessoa-bio">{{ p.bio }}</p>{% endif %}
+</article>{% endmacro %}
+{% if minhas | length > 1 %}<nav class="minhas-equipes-seletor" aria-label="Suas equipes">{% for e in minhas %}<a class="btn {% if e.id == equipe.id %}primary{% endif %}" href="{{ url('equipe') }}?equipe={{ e.id }}" {% if e.id == equipe.id %}aria-current="page"{% endif %}>{{ e.nome }}</a>{% endfor %}</nav>{% endif %}
+{% if equipe %}
+<section class="minha-equipe cor-{{ equipe.cor }}" aria-label="Organograma de {{ equipe.nome }}">
+  <header class="minha-equipe-cabecalho"><div><span class="minha-equipe-identidade">Minha equipe</span><h2>{{ equipe.nome }}</h2>{% if equipe.descricao %}<p>{{ equipe.descricao }}</p>{% endif %}</div><span class="pill">{{ equipe.total }} pessoa{{ equipe.total | pluralize }}</span></header>
+  <div class="minha-equipe-raiz">{% if equipe.lider %}{{ pessoa(equipe.lider, true) }}{% else %}<div class="minha-equipe-vaga"><b>Líder ainda não definido</b><span>A liderança é definida na Administração.</span></div>{% endif %}</div>
+  {% if equipe.membros | length %}<div class="minha-equipe-ligacao" aria-hidden="true"></div><div class="minha-equipe-membros">{% for p in equipe.membros %}{{ pessoa(p) }}{% endfor %}</div>{% else %}<p class="empty">A equipe ainda não tem outros membros.</p>{% endif %}
+</section>
+{% else %}<section class="panel"><header><h2>Você ainda não está em uma equipe</h2></header><div class="body"><p>Quando sua conta for atribuída a uma equipe, o líder e os membros aparecerão aqui.</p>{% if pode_administrar and ve_aba('administracao') %}<a class="btn primary" href="{{ url('administracao') }}">Gerenciar equipes</a>{% else %}<p class="tip">Peça a quem administra o painel para vincular sua conta.</p>{% endif %}</div></section>{% endif %}
+{% if pode_administrar and ve_aba('administracao') %}<p class="tip">Para gerenciar todas as equipes, pessoas e acessos, abra a <a href="{{ url('administracao') }}">Administração</a>.</p>{% endif %}

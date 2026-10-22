@@ -7,7 +7,8 @@ import path from "node:path";
 
 import express from "express";
 
-import { abasLiberadas, veAba } from "../dominio/configuracao.js";
+import { abasDaConta, abasLiberadas, veAba } from "../dominio/configuracao.js";
+import { abasDoCaminho, primeiroDestino } from "./acesso-abas.js";
 import { criarServicos } from "../dominio/servicos.js";
 import { acessoPeloCartao } from "../dominio/quadros.js";
 import { registrarUso, secaoVisitada } from "../dominio/visao-pessoal.js";
@@ -105,7 +106,8 @@ export function criarApp(deps) {
     try {
       const liberadas = req.usuario ? await abasLiberadas(banco) : {};
       res.locals.abas_liberadas = liberadas;
-      res.locals.ve_aba = (aba) => veAba(req.usuario, aba, liberadas);
+      const efetivas = req.usuario ? await abasDaConta(banco, req.usuario, liberadas) : {};
+      res.locals.ve_aba = (aba) => veAba(req.usuario, aba, efetivas);
       req.veAba = res.locals.ve_aba;
     } catch (erro) {
       return next(erro);
@@ -114,7 +116,7 @@ export function criarApp(deps) {
     try {
       if (req.usuario && !req.query.parcial) {
         const [agenda, chat] = await Promise.all([
-          notificacoes.naoLidas(banco, req.usuario.id),
+          req.veAba("agenda") ? notificacoes.naoLidas(banco, req.usuario.id) : 0,
           req.veAba("chat") ? mensagensNaoLidas(banco, req.usuario) : 0,
         ]);
         res.locals.sino_nao_lidas = agenda + (chat > 0 ? 1 : 0);
@@ -143,6 +145,13 @@ export function criarApp(deps) {
     next();
   });
 
+  app.use((req, res, next) => {
+    if (/^\/administracao(?:\/|$)/i.test(req.path) && req.usuario && !podeAdministrar(req.usuario)) return next(); // preserva o 403 de nível
+    if (!req.usuario || abasDoCaminho(req.path).every(req.veAba)) return next();
+    if (req.path === "/" && req.method === "GET" && !req.query.parcial) return res.redirect(primeiroDestino(req.veAba));
+    return res.status(404).renderizar("erros/404.html", { titulo: "Não encontrado", mensagem: "Esta página não está disponível para sua equipe." });
+  });
+
   app.use(lerCorpo({ pastaMidia: config.pastaMidia }));
   // Para onde voltar depois de salvar: so endereco deste site (nunca o ?next= cru).
   app.use((req, res, next) => {
@@ -156,8 +165,9 @@ export function criarApp(deps) {
     const relativo = [].concat(req.params.path).join("/");
     const raiz = path.resolve(config.pastaMidia);
     const normalizado = path.relative(raiz, path.resolve(raiz, relativo)).split(path.sep).join("/");
+    if (!abasDoCaminho(`/media/${normalizado}`).every(req.veAba)) return res.status(404).end();
     let anexo;
-    if (normalizado.startsWith("trello/")) {
+    if (normalizado.toLowerCase().startsWith("trello/")) {
       anexo = await banco.um("SELECT cartao_id, nome, nome_download, tipo FROM core_cartaolink WHERE arquivo = ? AND estado = 'pronto'", [normalizado]);
       if (!anexo || !(await acessoPeloCartao(banco, req.usuario, anexo.cartao_id))) return res.status(404).end();
     }
