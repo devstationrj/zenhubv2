@@ -11,7 +11,12 @@
 {% block conteudo %}
 
 <div class="detalhe-acoes">
+  {% if recebido_no_chat %}
+  <a class="btn tiny ghost" href="{{ url('demandas') }}">&larr; Voltar às demandas</a>
+  <span class="pill">Recebida pelo chat · só leitura</span>
+  {% else %}
   <a class="btn tiny ghost" href="{{ url('quadro', quadro.id) }}">&larr; Voltar ao quadro</a>
+  {% endif %}
   <div class="spacer"></div>
   {% if pode_mexer %}
     {{ acao("editar", "Editar", url("editar_cartao", cartao.id) ~ "?next=" ~ (caminho | urlencode), { classe: "tiny" }) }}

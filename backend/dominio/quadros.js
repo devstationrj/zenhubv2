@@ -15,6 +15,7 @@
 import { randomUUID } from "node:crypto";
 
 import { autorAtual } from "./autor.js";
+import { avisarDemandasRecebidas, CARTOES_RECEBIDOS_NO_CHAT, destinatariosDeDemandas } from "./demandas-chat.js";
 import { CORES_ANOTACAO, LISTAS_INICIAIS, PRIORIDADES, TIPOS_CARTAO, rotuloDe } from "./modelos.js";
 import { papelNoQuadro, podeEditarNoQuadro, podeGerirQuadro } from "./permissoes.js";
 import * as repositorio from "./repositorio.js";
@@ -72,7 +73,13 @@ export async function acessoPeloCartao(banco, usuario, cartaoId) {
   const cartao = cartaoId ? await banco.um("SELECT * FROM core_cartao WHERE id = ?", [cartaoId]) : null;
   if (!cartao) return null;
   const acesso = await acessoPelaLista(banco, usuario, cartao.lista_id);
-  return acesso ? { ...acesso, cartao } : null;
+  if (acesso) return { ...acesso, cartao };
+  if (!usuario) return null;
+  const recebido = await banco.um(`SELECT id FROM core_cartao WHERE id = ? AND id IN (${CARTOES_RECEBIDOS_NO_CHAT})`, [cartaoId, usuario.id, usuario.id]);
+  if (!recebido) return null;
+  const lista = await banco.um("SELECT * FROM core_lista WHERE id = ?", [cartao.lista_id]);
+  const quadro = await banco.um("SELECT * FROM core_quadro WHERE id = ?", [lista.quadro_id]);
+  return { cartao, lista, quadro, papel: "leitor", pode_editar: false, pode_gerir: false, recebido_no_chat: true };
 }
 
 /** O assunto de tempo real e desta conta? (eventos.js pergunta antes de abrir o canal) */
@@ -234,6 +241,18 @@ export async function detalheDoCartao(banco, id, hoje) {
   return linha ? decorarCartao(linha, hoje) : null;
 }
 
+/** O mesmo cartao, uma vez so, mesmo quando foi enviado em varias mensagens. */
+export async function demandasRecebidasNoChat(banco, usuario, hoje) {
+  const linhas = await banco.consultar(
+    `${CARTAO_COM_NOMES.replace("SELECT c.*,", "SELECT c.*, q.nome AS quadro_nome, l.nome AS lista_nome,")}
+       JOIN core_lista l ON l.id = c.lista_id JOIN core_quadro q ON q.id = l.quadro_id
+      WHERE c.id IN (${CARTOES_RECEBIDOS_NO_CHAT})
+      ORDER BY c.concluida, c.atualizado_em DESC, c.id DESC`,
+    [usuario.id, usuario.id],
+  );
+  return linhas.map((c) => decorarCartao(c, hoje));
+}
+
 /** As imagens do cartao, na ordem em que chegaram; a capa vem marcada. */
 export async function anexosDoCartao(banco, cartao) {
   const linhas = await banco.consultar(
@@ -248,12 +267,12 @@ export async function anexosDoCartao(banco, cartao) {
 }
 
 /**
- * A parte das Demandas na Visao geral: so dos quadros desta conta (os dela e os
- * compartilhados com ela) — nunca o quadro de outra pessoa.
+ * Demandas na Visao geral: os quadros desta conta e os cartoes recebidos
+ * individualmente pelo chat, sem incluir os outros cartoes de um quadro privado.
  */
 export async function demandasNaVisao(banco, usuario, hoje, fuso, semanas = 8) {
-  const daConta = `JOIN core_lista l ON l.id = c.lista_id JOIN core_quadro q ON q.id = l.quadro_id WHERE ${QUADROS_DA_CONTA}`;
-  const ids = [usuario.id, usuario.id];
+  const daConta = `JOIN core_lista l ON l.id = c.lista_id JOIN core_quadro q ON q.id = l.quadro_id WHERE (${QUADROS_DA_CONTA} OR c.id IN (${CARTOES_RECEBIDOS_NO_CHAT}))`;
+  const ids = [usuario.id, usuario.id, usuario.id, usuario.id];
   const contar = async (filtro, extra = []) =>
     Number((await banco.um(`SELECT COUNT(*) AS n FROM core_cartao c ${daConta} AND ${filtro}`, [...ids, ...extra])).n);
   const comQuadro = CARTAO_COM_NOMES.replace("SELECT c.*,", "SELECT c.*, q.nome AS quadro_nome, q.id AS quadro_id, l.nome AS lista_nome,");
@@ -285,7 +304,7 @@ export async function demandasNaVisao(banco, usuario, hoje, fuso, semanas = 8) {
     atrasadas: await contar(`${abertas} AND c.prazo < ?`, [hoje]),
     vencem_logo: await contar(`${abertas} AND c.prazo >= ? AND c.prazo <= ?`, [hoje, somarDias(hoje, 3)]),
     anotacoes: await contar("c.tipo = 'anotacao'"),
-    n_quadros: Number((await banco.um(`SELECT COUNT(*) AS n FROM core_quadro q WHERE ${QUADROS_DA_CONTA}`, ids)).n),
+    n_quadros: Number((await banco.um(`SELECT COUNT(*) AS n FROM core_quadro q WHERE ${QUADROS_DA_CONTA}`, [usuario.id, usuario.id])).n),
     atencao,
     recentes,
     por_semana: porSemana,
@@ -309,9 +328,12 @@ export function criarGravacoesDosQuadros({ banco, hub }) {
    * Avisa quem acompanha o quadro. `frase` (opcional) vira o aviso no cantinho
    * da tela dos OUTROS ("Ana moveu “X” para Feito"); quem fez nao e avisado.
    */
-  async function avisar(quadroId, { cartaoId = null, frase = null, contas = null } = {}) {
+  async function avisar(quadroId, { cartaoId = null, frase = null, contas = null, recebidas = null } = {}) {
+    avisarDemandasRecebidas(hub, recebidas ?? await destinatariosDeDemandas(banco, { quadroId }));
     const assuntos = [`quadro:${quadroId}`];
-    if (cartaoId) assuntos.push(`cartao:${cartaoId}`);
+    // Uma aba antiga pode continuar assinando o cartao depois de a mensagem
+    // ser apagada. O sinal nao leva dados; a releitura confere o acesso atual.
+    if (cartaoId) hub.publicar(`cartao:${cartaoId}`);
     for (const id of contas ?? (await contasDoQuadro(quadroId))) assuntos.push(`meus-quadros:${id}`);
     const autor = autorAtual();
     if (!frase || !autor) return hub.publicarVarios(assuntos);
@@ -375,6 +397,7 @@ export function criarGravacoesDosQuadros({ banco, hub }) {
     /** Apaga o quadro inteiro. Devolve os arquivos de imagem, para a rota apagar do disco. */
     async excluirQuadro(id) {
       const contas = await contasDoQuadro(id);
+      const recebidas = await destinatariosDeDemandas(banco, { quadroId: id });
       const arquivos = await imagensDe("l.quadro_id = ?", [id]);
       await banco.transacao(async (tx) => {
         await apagarCartoes(tx, "l.quadro_id = ?", [id]);
@@ -382,7 +405,7 @@ export function criarGravacoesDosQuadros({ banco, hub }) {
         await tx.executar("DELETE FROM core_quadromembro WHERE quadro_id = ?", [id]);
         await tx.executar("DELETE FROM core_quadro WHERE id = ?", [id]);
       });
-      await avisar(id, { contas });
+      await avisar(id, { contas, recebidas });
       return arquivos;
     },
 
@@ -442,13 +465,14 @@ export function criarGravacoesDosQuadros({ banco, hub }) {
     /** Apaga a lista com os cartoes dela. Devolve os arquivos de imagem. */
     async excluirLista(id) {
       const quadroId = await quadroDaLista(id);
+      const recebidas = await destinatariosDeDemandas(banco, { listaId: id });
       const lista = await banco.um("SELECT nome FROM core_lista WHERE id = ?", [id]);
       const arquivos = await imagensDe("l.id = ?", [id]);
       await banco.transacao(async (tx) => {
         await apagarCartoes(tx, "l.id = ?", [id]);
         await tx.executar("DELETE FROM core_lista WHERE id = ?", [id]);
       });
-      if (quadroId) await avisar(quadroId, { frase: `apagou a lista ${aspas(lista?.nome)}` });
+      if (quadroId) await avisar(quadroId, { recebidas, frase: `apagou a lista ${aspas(lista?.nome)}` });
       return arquivos;
     },
 
@@ -529,9 +553,10 @@ export function criarGravacoesDosQuadros({ banco, hub }) {
     async excluirCartao(id) {
       const cartao = await banco.um("SELECT lista_id, titulo FROM core_cartao WHERE id = ?", [id]);
       if (!cartao) return [];
+      const recebidas = await destinatariosDeDemandas(banco, { cartaoId: id });
       const arquivos = await imagensDe("c.id = ?", [id]);
       await banco.transacao(async (tx) => apagarCartoes(tx, "c.id = ?", [id]));
-      await avisar(await quadroDaLista(cartao.lista_id), { cartaoId: id, frase: `apagou ${aspas(cartao.titulo)}` });
+      await avisar(await quadroDaLista(cartao.lista_id), { cartaoId: id, recebidas, frase: `apagou ${aspas(cartao.titulo)}` });
       return arquivos;
     },
   };

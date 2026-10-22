@@ -36,3 +36,21 @@
     <div class="quadros-grade">{% for q in compartilhados %}{{ bloco(q) }}{% endfor %}</div>
   </section>
 {% endif %}
+
+{% if recebidas_chat | length %}
+  <section class="quadros-secao">
+    <h2 class="quadros-titulo">Recebidas pelo chat</h2>
+    <div class="quadros-grade">
+      {% for c in recebidas_chat %}
+        <a class="quadro-bloco compartilhado" href="{{ url('cartao_detalhe', c.id) }}">
+          <b>{{ c.titulo }}</b>
+          <span class="quadro-bloco-quem">{{ c.quadro_nome }} · {{ c.lista_nome }}</span>
+          <span class="quadro-bloco-numeros">
+            {% if c.concluida %}<span class="pill ok">Concluída</span>{% else %}<span>Em aberto</span>{% endif %}
+            {% if c.prazo %}<span class="{% if c.atrasada %}pill crit{% endif %}">Prazo {{ c.prazo | data("d/m/Y") }}</span>{% endif %}
+          </span>
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}

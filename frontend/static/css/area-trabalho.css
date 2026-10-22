@@ -938,7 +938,15 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
    No computador, lado a lado; no celular, duas telas (static/js/chat.js
    troca com a classe .mostrar-lista; sem conversa aberta é .so-lista).
    ===================================================================== */
-.chat{position:relative; display:grid; grid-template-columns:340px minmax(0,1fr); height:calc(100vh - 200px); min-height:460px; border:1px solid var(--line); border-radius:var(--r); overflow:hidden; background:var(--surface)}
+/* O chat usa a folha inteira, inclusive em monitores largos e janelas baixas.
+   A altura vem do flex, sem descontar uma medida fixa de cabecalho. */
+.pagina-chat .app{height:100vh; height:100dvh; min-height:0}
+.pagina-chat .palco{min-height:0}
+.pagina-chat main.folha{min-height:0; overflow:hidden}
+.pagina-chat .topbar{flex:none; max-width:none; padding:14px 20px 12px}
+.pagina-chat .content{flex:1 1 0; min-height:0; max-width:none; padding:0; gap:0}
+.pagina-chat .form-erro-geral{flex:none; margin:0 16px 12px}
+.chat{position:relative; flex:1 1 0; min-height:0; display:grid; grid-template-columns:clamp(280px, 23vw, 340px) minmax(0,1fr); border-top:1px solid var(--line); overflow:hidden; background:var(--surface)}
 .chat-lista{display:flex; flex-direction:column; min-height:0; overflow-y:auto; border-right:1px solid var(--line); background:var(--surface-3)}
 .chat-lista-vivo{display:flex; flex-direction:column; gap:12px; padding:12px 10px; min-width:0}
 .chat-lista{overflow-x:hidden}
@@ -1003,7 +1011,10 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
 
 @media(max-width:900px){
   /* Duas telas: só a lista (sem conversa, ou com .mostrar-lista) ou só a conversa. */
-  .chat{grid-template-columns:1fr; height:calc(100vh - 150px); min-height:420px; border-radius:var(--r-sm)}
+  .pagina-chat .palco{flex:1 1 0}
+  .pagina-chat .barra-topo{flex:none}
+  .pagina-chat .topbar{padding:10px 16px}
+  .chat{grid-template-columns:1fr}
   .chat-lista{display:none; border-right:0}
   .chat.so-lista .chat-lista,.chat.mostrar-lista .chat-lista{display:flex}
   .chat.mostrar-lista .chat-conversa{display:none}
@@ -1078,6 +1089,7 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
 [data-seletor="figurinhas"] .chat-grade button{height:56px; font-size:36px}
 .chat-seletor input[type=search]{min-height:34px; padding:0 10px; font-size:13px; margin-bottom:6px}
 .chat-compartilhaveis{display:flex; flex-direction:column; gap:2px}
+.chat-compartilhar-ajuda{margin:2px 4px 8px; color:var(--muted); font-size:12px; line-height:1.4}
 .chat-compartilhavel{display:flex; flex-direction:column; align-items:flex-start; gap:1px; width:100%; padding:8px 10px; border:0; border-radius:8px; background:transparent; color:var(--ink); font:inherit; text-align:left; cursor:pointer}
 .chat-compartilhavel:hover{background:var(--surface-2)}
 .chat-compartilhavel b{font-size:13.5px; font-weight:500}

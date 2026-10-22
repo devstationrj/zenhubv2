@@ -12,6 +12,7 @@
 import { randomUUID } from "node:crypto";
 
 import { autorAtual } from "./autor.js";
+import { avisarDemandasRecebidas, destinatariosDeDemandas } from "./demandas-chat.js";
 import { equipesDaPessoa, iniciaisDe } from "./equipes.js";
 import * as grupos from "./grupos.js";
 import { contasDaEquipe, notificar } from "./notificacoes.js";
@@ -314,7 +315,8 @@ export async function mensagens(banco, conversaId, usuario, { limite = 200 } = {
     [usuario.id, ...ids],
   );
 
-  // As demandas e os trabalhos compartilhados (so o titulo e o essencial, sem abrir o acesso).
+  // As demandas e os trabalhos compartilhados; a demanda na direta tambem
+  // concede leitura do cartao original ao destinatario (nunca do quadro todo).
   const refs = (tipo) => linhas.filter((m) => m.tipo === tipo && m.ref_id).map((m) => m.ref_id);
   const cartaoIds = [...new Set(refs("cartao"))];
   const trabalhoIds = [...new Set(refs("trabalho"))];
@@ -474,6 +476,10 @@ export function criarGravacoesDoChat({ banco, hub }) {
       hub.publicar(assuntoDa(conversa.id), { novidade: { id: randomUUID(), por: usuario.id, texto: `${nome}: ${resumo}` } });
       hub.publicar(ASSUNTO_LISTA);
 
+      if (tipo === "cartao" && conversa.tipo === "direta") {
+        avisarDemandasRecebidas(hub, await destinatariosDeDemandas(banco, { cartaoId: extra.ref_id }), extra.ref_id);
+      }
+
       // Quem foi mencionado com @ recebe o sino (ate na geral) — so quem esta na conversa.
       let mencionados = [];
       if (notificar && texto.includes("@")) {
@@ -509,13 +515,15 @@ export function criarGravacoesDoChat({ banco, hub }) {
 
     /** Apaga a mensagem (o autor, ou quem administra). Devolve o arquivo a apagar do disco ("" se nao havia), ou null. */
     async apagar(usuario, mensagemId) {
-      const m = await banco.um("SELECT conversa_id, usuario_id, arquivo FROM core_mensagem WHERE id = ?", [mensagemId]);
+      const m = await banco.um("SELECT conversa_id, usuario_id, arquivo, tipo, ref_id FROM core_mensagem WHERE id = ?", [mensagemId]);
       if (!m) return null;
       if (m.usuario_id !== usuario.id && !podeAdministrar(usuario)) return null;
+      const recebidas = m.tipo === "cartao" && m.ref_id ? await destinatariosDeDemandas(banco, { cartaoId: m.ref_id }) : [];
       await banco.executar("DELETE FROM core_reacao WHERE mensagem_id = ?", [mensagemId]);
       await banco.executar("DELETE FROM core_mensagem WHERE id = ?", [mensagemId]);
       hub.publicar(assuntoDa(m.conversa_id));
       hub.publicar(ASSUNTO_LISTA);
+      avisarDemandasRecebidas(hub, recebidas, m.tipo === "cartao" ? m.ref_id : null);
       return m.arquivo ?? "";
     },
 

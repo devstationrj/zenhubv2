@@ -302,11 +302,26 @@ documentos pela extensão numa lista fechada — nada que o navegador execute). 
 envio inteiro. **Só começa a gravar depois de ver o token de CSRF** (o `_csrf` vem antes dos
 arquivos no formulário, ou o cabeçalho). Cada anexo vira uma mensagem; a legenda vai com o
 primeiro. **Compartilhar**: o seletor (`/chat/compartilhaveis/`, JSON) lista as demandas abertas
-dos quadros da conta e os trabalhos abertos; a rota confere que o cartão é de um quadro da conta
-(quem recebe vê o título; abrir a demanda continua exigindo estar no quadro). Apagar é do autor ou
+dos quadros da conta e os trabalhos abertos; a rota confere que o cartão é de um quadro da conta.
+Nas conversas **individuais**, a mensagem também concede ao destinatário **leitura apenas do
+cartão enviado**, que aparece automaticamente em Demandas → **Recebidas pelo chat** e nos
+números da Visão geral. O quadro e os outros cartões continuam privados. Quem já edita o quadro
+mantém esse acesso. O vínculo é a própria mensagem (`dominio/demandas-chat.js`), sem cópias do
+cartão nem migração: envios antigos também passam a funcionar e reenvios não duplicam a demanda.
+Limpar a conversa só para mim preserva o vínculo; apagar a última mensagem que compartilha o
+cartão o retira. Na geral, nas equipes e nos grupos, abrir continua exigindo acesso ao quadro.
+Envio, alteração do original e exclusão atualizam `meus-quadros:<destinatário>` por SSE; esses
+sinais não levam frases de outros cartões do quadro. Apagar é do autor ou
 de quem administra (o anexo sai do disco). `static/js/chat.js`: emojis no texto, figurinhas,
 clipe/arrastar/colar com barra de progresso (XHR), barra rápida de reações, apagar. Na lista, a
 prévia da última mensagem diz o que é o anexo (`previaDe`).
+
+**Chat expandido** (22/10/2026): `.pagina-chat` ocupa a altura útil da janela (`100dvh`, com
+fallback `100vh`) e toda a largura da folha, sem o limite de 1560px nem margens internas. A lista
+e as mensagens rolam dentro dos seus painéis; o cabeçalho e o campo de envio ficam visíveis,
+inclusive em janelas baixas. A estrutura usa flex, sem subtrair uma altura fixa do cabeçalho.
+No celular permanecem as duas telas, com “Conversas” para voltar. Conferido em Chrome headless
+de 390×480 a 2560×1440; regressões do recebimento e do acesso em `test/demandas-chat.test.js`.
 
 **O balão e o sino no topo** (22/10/2026): em toda tela logada, ao lado do seletor de tema
 (`base.html`, `static/js/topo.js`): o balão do chat (só para quem vê a aba) e o sino. Cada um abre

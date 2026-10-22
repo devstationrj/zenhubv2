@@ -7,6 +7,8 @@
 // no quadro (permissoes.js): por isso as rotas daqui so exigem login e conferem
 // o quadro uma a uma. Quem nao esta no quadro recebe "nao encontrado" — nem a
 // existencia do quadro vaza; quem so ve recebe "sem permissao" ao tentar mexer.
+// Um cartao recebido na conversa individual tambem abre para leitura, sem
+// autorizar o acesso ao restante do quadro (dominio/demandas-chat.js).
 
 import { CORES_ANOTACAO } from "../../dominio/modelos.js";
 import * as quadros from "../../dominio/quadros.js";
@@ -83,6 +85,7 @@ export function registrarDemandas(app, ctx) {
         titulo: "Demandas",
         subtitulo: "seus quadros de demandas e anotações, e os que compartilharam com você",
         ...(await quadros.quadrosDaConta(banco, req.usuario, hoje())),
+        recebidas_chat: await quadros.demandasRecebidasNoChat(banco, req.usuario, hoje()),
       },
     }));
 
@@ -174,6 +177,7 @@ export function registrarDemandas(app, ctx) {
         subtitulo: `${cartao.tipo_rotulo.toLowerCase()} · ${acesso.quadro.nome} · ${cartao.lista_nome}`,
         cartao,
         quadro: acesso.quadro,
+        recebido_no_chat: acesso.recebido_no_chat ?? false,
         quadro_compartilhado: Boolean(await banco.um("SELECT 1 AS sim FROM core_quadromembro WHERE quadro_id = ?", [acesso.quadro.id])),
         pode_mexer: acesso.pode_editar,
         anexos: await quadros.anexosDoCartao(banco, cartao),

@@ -108,6 +108,26 @@ pg-mem. Migrações até `0014`.
 
 ## Próximos passos prováveis
 
+### Correções do chat (22/10/2026, Codex)
+
+- Chat ampliado para toda a folha, sem largura máxima nem a caixa interna com altura fixa.
+  A lista e as mensagens têm rolagem própria; campo de envio sempre visível. Conferido em seis
+  tamanhos no Chrome headless, de celular a monitor de 2560px, sem overflow da página.
+- Demandas enviadas em **conversas individuais** aparecem automaticamente em Demandas →
+  **Recebidas pelo chat**, com leitura do cartão original e sem abrir o quadro inteiro. Permissões
+  já existentes do quadro são mantidas. Também entram na Visão geral, sem duplicar reenvios.
+- Vínculo calculado pela mensagem (`dominio/demandas-chat.js`), sem migração ou cópia: vale para
+  envios antigos. Limpar a conversa para si preserva a demanda; apagar a última mensagem de
+  compartilhamento retira o acesso. Geral/equipes/grupos mantêm a regra anterior.
+- Atualização por SSE ao receber, alterar e excluir cartão/lista/quadro; sinais do destinatário
+  não revelam títulos privados. Oito testes novos em `test/demandas-chat.test.js`.
+- Suíte SQLite: **438 testes passaram**; PostgreSQL simulado: **43 testes passaram** nas áreas
+  alteradas. Recebimento automático também conferido no navegador com Demandas já aberta.
+  PostgreSQL real: configuração local recusou a
+  autenticação; não houve alteração de credenciais nem de banco de produção.
+
+### Evoluções anteriores
+
 - Receber prints das referências (morrow.to, cody.chop-chop.org/chat) e ajustar o desenho do chat.
 - Responder a uma mensagem (citação) e fixar mensagem na conversa.
 - Liberar as abas novas para a equipe e acompanhar o uso real no Render (memória e disco).
