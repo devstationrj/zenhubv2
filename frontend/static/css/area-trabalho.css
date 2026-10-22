@@ -718,7 +718,7 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
 .org-no.org-vazio{background:transparent; color:var(--ink); border:1px dashed var(--line-strong)}
 .org-no-texto{display:flex; flex-direction:column; min-width:0}
 .org-no-texto b{font-size:15px; font-weight:600; line-height:1.25; overflow-wrap:anywhere}
-.org-no-texto small{font-size:12.5px; color:var(--destaque-muted); margin-top:2px}
+.org-no-texto small{font-size:12.5px; color:var(--destaque-muted); margin-top:2px; overflow-wrap:anywhere}
 .org-equipe .org-no-texto small,.org-sem-equipe .org-no-texto small{color:var(--muted)}
 .org-foto{flex:none; border-radius:50%; object-fit:cover; object-position:center top; background:var(--surface-3); display:grid; place-items:center; font-weight:600; color:var(--ink-2); user-select:none}
 .org-foto.grande{width:56px; height:56px; font-size:18px}
@@ -746,7 +746,11 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
 .org-membros li{display:inline-flex; align-items:center; gap:7px; padding:3px 10px 3px 3px; border:1px solid var(--line); border-radius:var(--r-pill); font-size:12.5px; color:var(--ink-2); background:var(--surface); max-width:100%}
 .org-membros li span{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .org-membros .org-sem-membros{border:0; padding:0; color:var(--faint); font-size:12.5px}
-.org-acoes{display:flex; gap:4px; margin-top:auto; padding-top:8px; border-top:1px solid var(--line-soft)}
+.org-acoes{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch; gap:8px; margin-top:auto; padding-top:12px; border-top:1px solid var(--line-soft)}
+.org-acoes>.org-acesso-abas{grid-column:1/-1}
+.org-acoes>.acao-raiz{display:flex; min-width:0}
+.org-acoes .btn{width:100%; min-width:0; min-height:36px; justify-content:center; padding:6px 8px; white-space:normal; overflow-wrap:anywhere}
+.org-acoes .acao-rotulo{min-width:0}
 .org-vazia{flex:0 1 520px; text-align:center}
 .org-sem-equipe{display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:22px; padding:10px 14px; border:1px dashed var(--line-strong); border-radius:var(--r); max-width:100%}
 .org-sem-equipe-rotulo{font-size:12.5px; font-weight:500; color:var(--muted); white-space:nowrap}
@@ -755,6 +759,7 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
   .org-ramo{display:none}
   .org-equipe{flex-basis:100%}
   .org-no{min-width:0; width:100%}
+  .org-acoes .btn{min-height:44px}
 }
 
 /* As caixas de escolha múltipla (os membros de uma equipe, no formulário). */

@@ -25,6 +25,7 @@ try {
   await salvarAbasDaEquipe(app.banco, corporativo, ["visao", "equipe", "perfis"], (await acessosDaEquipe(app.banco, corporativo)).versao);
   const privado = await inserir(app.banco, "responsavel", { nome: "SEGREDO FINANCEIRO", ativo: true });
   await salvarEquipe(app.banco, { nome: "Financeiro", cor: "roxo", membros: [privado] });
+  await salvarEquipe(app.banco, { nome: "Equipe sem integrantes", cor: "laranja", membros: [] });
   const nAdmin = app.navegador(); await nAdmin.entrar("dono"); const nAna = app.navegador(); await nAna.entrar("ana");
   chrome = spawn(process.env.CHROME_BIN || "C:/Program Files/Google/Chrome/Application/chrome.exe", ["--headless=new", "--disable-gpu", "--no-first-run", "--remote-debugging-port=0", `--user-data-dir=${path.join(pasta, "chrome")}`, "about:blank"], { windowsHide: true, stdio: ["ignore", "ignore", "pipe"] });
   const endereco = await new Promise((resolve, reject) => { let t = ""; chrome.stderr.on("data", (d) => { t += d; const m = /DevTools listening on (ws:\/\/\S+)/.exec(t); if (m) resolve(m[1]); }); chrome.once("error", reject); setTimeout(() => reject(new Error("Chrome não iniciou")), 15000).unref(); });
@@ -41,7 +42,13 @@ try {
     for (const [name, value] of n.cookies) await call("Network.setCookie", { name, value, url: app.base, httpOnly: true });
     const ev = async (expression) => { const r = await call("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
     async function esperar(e) { for (let i = 0; i < 100; i++) { if (await ev(e)) return; await new Promise((r) => setTimeout(r, 100)); } throw new Error(`Condição não alcançada: ${e}`); }
-    const ir = async (rota) => { await call("Page.navigate", { url: app.base + rota }); await esperar(`location.pathname === ${JSON.stringify(rota.split("?")[0])} && document.readyState === 'complete'`); await ev("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))"); };
+    const ir = async (rota) => {
+      // A mesma rota com outra query/tema também precisa carregar o documento novo.
+      await ev("window.__qaDocumentoAnterior = true");
+      await call("Page.navigate", { url: app.base + rota });
+      await esperar(`location.href === ${JSON.stringify(app.base + rota)} && !window.__qaDocumentoAnterior && document.readyState === 'complete'`);
+      await ev("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))");
+    };
     async function clicar(s) { await ev(`document.querySelector(${JSON.stringify(s)}).scrollIntoView({block:'center'})`); await ev("new Promise(r=>requestAnimationFrame(r))"); const p = await ev(`(() => {const r=document.querySelector(${JSON.stringify(s)}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`); for (const type of ["mousePressed", "mouseReleased"]) await call("Input.dispatchMouseEvent", { type, button: "left", clickCount: 1, ...p }); }
     const captura = async (nome) => writeFile(path.join(imagens, nome + ".png"), Buffer.from((await call("Page.captureScreenshot", { format: "png" })).data, "base64"));
     return { call, ev, esperar, ir, clicar, captura };
@@ -59,6 +66,17 @@ try {
   assert.equal(await ana.ev("!!document.querySelector('.navtopo-abas a[href=\"/metricas/\"]')"), false, "SSE atualiza o menu da sessão aberta");
   await admin.captura("acessos-salvos-desktop");
   for (const [width, height, tema] of [[1440,1000,"noite"],[1440,1000,"dia"],[390,844,"noite"],[360,740,"dia"],[844,390,"noite"]]) {
+    await admin.call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 900 });
+    await admin.ir("/administracao/"); await admin.ev(`localStorage.setItem('central-zen:tema',${JSON.stringify(tema)})`); await admin.ir("/administracao/");
+    await admin.esperar("document.querySelectorAll('.org-acoes .acao-icone').length >= 2");
+    assert.ok(await admin.ev(`document.documentElement.scrollWidth<=${width}+1`), `Administração ${width} tem overflow`);
+    assert.ok(await admin.ev(`Array.from(document.querySelectorAll('.org-acoes .btn')).every(botao => {
+      const b=botao.getBoundingClientRect(), c=botao.closest('.org-equipe').getBoundingClientRect();
+      return b.left>=c.left && b.right<=c.right && b.top>=c.top && b.bottom<=c.bottom && b.height>=${width <= 700 ? 44 : 36}-1;
+    })`), `Ações devem caber no cartão em ${width}, depois do React`);
+    assert.ok(await admin.ev("Array.from(document.querySelectorAll('.org-equipe')).some(e => e.textContent.includes('Equipe sem integrantes') && e.textContent.includes('Nenhuma pessoa atribuída ainda.') && !e.textContent.includes('Só o líder por enquanto.'))"));
+    await admin.ev("document.querySelector('.organograma').scrollIntoView({block:'start'})");
+    await admin.captura(`organograma-admin-${width}-${tema}`);
     for (const [nome, n, caminho] of [["permissoes", admin, rota], ["minha-equipe", ana, `/equipe/?equipe=${marketing}`], ["corporativo", ana, `/equipe/?equipe=${corporativo}`]]) {
       await n.call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 900 });
       await n.ir(caminho); await n.ev(`localStorage.setItem('central-zen:tema',${JSON.stringify(tema)})`); await n.ir(caminho);
@@ -70,7 +88,8 @@ try {
   }
   await ana.call("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await ana.ir(`/equipe/?equipe=${marketing}`); await ana.clicar(`.minhas-equipes-seletor a[href="/equipe/?equipe=${corporativo}"]`);
-  await ana.esperar(`location.search.includes('equipe=${corporativo}') && !!document.querySelector('[aria-label="Organograma de Corporativo"]')`);
+  try { await ana.esperar(`location.search.includes('equipe=${corporativo}') && !!document.querySelector('[aria-label="Organograma de Corporativo"]')`); }
+  catch (erro) { await ana.captura("erro-trocar-equipe"); console.log(JSON.stringify({ imagens, diagnostico: await ana.ev(`({url:location.href,texto:document.querySelector('main')?.textContent,nav:document.querySelector('.minhas-equipes-seletor')?.outerHTML})`) })); throw erro; }
   await ana.captura("trocar-equipe-mobile");
   // Restaurar o padrão pelo formulário mantém as pessoas e volta a liberar Métricas.
   await admin.call("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
@@ -78,5 +97,5 @@ try {
   await ana.ir("/metricas/"); assert.equal(await ana.ev("document.title.includes('Métricas')"), true);
   assert.equal((await equipePorId(app.banco, marketing)).total, 6);
   assert.deepEqual(erros, []);
-  console.log(JSON.stringify({ imagens, verificacoes: ["Salvar abas pelo formulário real", "Revogar sessão aberta via SSE sem deslogar", "Menu e URL bloqueados", "Corporativo liberado por equipe", "Organogramas isolados", "Trocar equipe no celular", "Restaurar padrão preserva pessoas", "17 capturas em cinco tamanhos/temas sem overflow ou erros JS"] }));
+  console.log(JSON.stringify({ imagens, verificacoes: ["Salvar abas pelo formulário real", "Revogar sessão aberta via SSE sem deslogar", "Menu e URL bloqueados", "Corporativo liberado por equipe", "Organogramas isolados", "Trocar equipe no celular", "Restaurar padrão preserva pessoas", "Ações do organograma contidas nos cartões após React", "Equipe vazia sem mensagem de liderança incorreta", "22 capturas em cinco tamanhos/temas sem overflow ou erros JS"] }));
 } finally { ws?.close(); chrome?.kill(); await app.encerrar(); }

@@ -109,12 +109,12 @@
               <span>{{ m.nome }}</span>
             </li>
           {% else %}
-            <li class="org-sem-membros">Só o líder por enquanto.</li>
+            <li class="org-sem-membros">{% if e.lider %}Só o líder por enquanto.{% else %}Nenhuma pessoa atribuída ainda.{% endif %}</li>
           {% endfor %}
         </ul>
 
         <footer class="org-acoes">
-          {% if usuario.is_superuser %}<a class="btn tiny" href="{{ url('abas_equipe', e.id) }}">Abas da equipe</a>{% endif %}
+          {% if usuario.is_superuser %}<a class="btn tiny org-acesso-abas" href="{{ url('abas_equipe', e.id) }}">Abas da equipe</a>{% endif %}
           {{ acao("editar", "Editar", url("editar_equipe", e.id), { classe: "tiny ghost", rotulo_aria: "Editar a equipe " ~ e.nome }) }}
           {{ acao("excluir", "Excluir", url("excluir_equipe", e.id), { classe: "tiny ghost", confirmar: "Excluir a equipe “" ~ e.nome ~ "”?", texto: "Ninguém é apagado: só a equipe deixa de existir." }) }}
         </footer>

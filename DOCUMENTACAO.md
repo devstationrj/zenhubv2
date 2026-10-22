@@ -354,6 +354,12 @@ campo **`multipla`** (caixas com avatar, widget `caixas` em `_campo.html`), que 
 para isto — um campo repetido vira lista também no multipart (`uploads.js`). A equipe é a unidade
 do que vem depois (agenda compartilhada, chat, quadros por equipe).
 
+Os rodapés dos cartões do organograma usam uma grade: **Abas da equipe** ocupa a primeira
+linha; **Editar** e **Excluir** dividem a segunda, inclusive após a montagem dos ícones React.
+Os botões ficam dentro do cartão e têm altura mínima de 44 px no celular. Equipe sem membros
+nem líder informa “Nenhuma pessoa atribuída ainda.”; “Só o líder por enquanto.” vale apenas
+quando existe líder atribuído.
+
 **Equipe mostra o organograma da própria equipe** (22/10/2026): `/equipe/` consulta os vínculos
 da conta e exibe nome/cor/descrição da equipe, líder atribuído àquela equipe e seus membros,
 com foto, área, biografia e presença. Quem participa de várias equipes troca pelo seletor

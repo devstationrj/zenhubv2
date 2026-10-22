@@ -4,6 +4,19 @@
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
 
+### Formatação dos cartões do organograma (22/10/2026, Codex)
+
+- Corrigido rodapé da Administração que ultrapassava os cartões: Abas da equipe em uma
+  linha e Editar/Excluir em duas colunas abaixo, antes/depois da montagem React. Texto longo
+  quebra dentro do cartão; botões no celular têm pelo menos 44 px de altura.
+- Equipe vazia sem líder não mostra mais “Só o líder por enquanto.”.
+- Verificação de Equipes e Abas por equipe: **22 testes passaram**. QA visual ampliado no
+  script existente `scripts/verificar-abas-equipes.mjs`, conferindo contenção dos botões,
+  altura, equipes vazias e versões desktop/mobile nos dois temas.
+- QA final passou com **22 capturas**, incluindo cinco do organograma da Administração,
+  nos tamanhos 1440/390/360/844 e temas dia/noite. Imagens em
+  `%TEMP%\central-abas-visual-y13XJq\imagens`. Sem overflow de página ou exceções JS.
+
 ### Agenda pessoal, da equipe e conjunta (22/10/2026, Codex)
 
 - Pedido confirmado: o mesmo compromisso conjunto aparece para uma ou mais equipes escolhidas.
