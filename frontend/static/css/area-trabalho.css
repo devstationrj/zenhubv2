@@ -830,8 +830,52 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
 .registros.arquivos{grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr))}
 .arquivo-card{display:flex; flex-direction:column; background:var(--surface); border:1px solid var(--line); border-radius:var(--r); overflow:hidden; min-width:0}
 .arquivo-capa{display:block; width:100%; aspect-ratio:16/9; object-fit:cover; background:var(--surface-3)}
-/* A capa do influenciador (22/10/2026): foto ou print do perfil, no topo do cartão. */
-.influ-capa{display:block; width:calc(100% + 44px); margin:-20px -22px 0; aspect-ratio:16/9; object-fit:cover; object-position:center top; background:var(--surface-3); border-radius:var(--r) var(--r) 0 0}
+/* Influenciadores: retrato inteiro, números destacados e datas alinhadas. */
+.registros.influenciadores-grade{grid-template-columns:repeat(auto-fill,minmax(min(360px,100%),1fr)); gap:20px; align-items:stretch}
+.registro-card.influ-cartao{padding:20px; gap:20px; box-shadow:none}
+.influ-total{font-size:13px; color:var(--muted); margin:0}
+.influ-identidade{display:grid; grid-template-columns:108px minmax(0,1fr); gap:18px; align-items:center}
+.influ-retrato,.influ-sem-foto{position:relative; width:108px; height:136px; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:var(--surface-3)}
+.influ-retrato{display:block; text-decoration:none}
+.influ-capa{display:block; width:100%; height:100%; object-fit:contain; object-position:center}
+.influ-retrato>span{position:absolute; bottom:0; left:0; right:0; padding:5px 4px; background:rgba(0,0,0,.72); color:#fff; font-size:10px; line-height:1.4; text-align:center}
+.influ-sem-foto{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; background:var(--area-soft); color:var(--area)}
+.influ-sem-foto>span{font-size:30px; font-weight:600; line-height:1}
+.influ-sem-foto>small{font-size:10px; color:var(--muted)}
+.influ-perfil{min-width:0; display:flex; flex-direction:column; gap:9px}
+.influ-etiquetas{display:flex; align-items:center; flex-wrap:wrap; gap:7px}
+.influ-rede{font-size:11.5px; color:var(--muted)}
+.registro-card.influ-cartao h3{font-size:19px; line-height:1.35; margin:0; overflow-wrap:anywhere}
+.influ-handle{font-size:13px; color:var(--muted); margin:0; overflow-wrap:anywhere; line-height:1.5}
+.influ-numeros{display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:16px; padding:16px; margin:0; background:var(--surface-2); border:1px solid var(--line-soft); border-radius:10px}
+.influ-numeros>div{min-width:0; display:flex; flex-direction:column; gap:5px}
+.influ-numeros>div+div{border-left:1px solid var(--line); padding-left:16px}
+.influ-numeros dt{font-size:11.5px; color:var(--muted); line-height:1.5}
+.influ-numeros dd{font-size:26px; line-height:1.2; font-weight:600; letter-spacing:-.04em; color:var(--ink); margin:0; font-variant-numeric:tabular-nums; overflow-wrap:anywhere}
+.influ-datas{display:flex; flex-direction:column; gap:14px; margin:0}
+.influ-datas>div{display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 14px}
+.influ-datas dt{display:flex; align-items:center; gap:8px; color:var(--muted); font-size:12px; line-height:1.5}
+.influ-datas dt svg{fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; flex:none}
+.influ-datas dd{font-size:13px; font-weight:500; margin:0; font-variant-numeric:tabular-nums}
+.influ-nao-definido{color:var(--muted); font-weight:400}
+.influ-observacoes{border-top:1px solid var(--line-soft); padding-top:14px; font-size:12px; color:var(--muted)}
+.influ-observacoes summary{cursor:pointer; color:var(--ink-2); width:fit-content; padding:2px 0}
+.influ-observacoes p{margin:10px 0 0; line-height:1.8; white-space:pre-line; overflow-wrap:anywhere}
+.influ-cartao .cartao-rodape{margin-top:auto}
+.influ-cartao .cartao-rodape>.acao-raiz{display:flex; width:100%; min-width:0}
+.influ-cartao .cartao-rodape .btn{width:100%; min-width:0; min-height:38px}
+@media(max-width:600px){
+  .registros.influenciadores-grade{gap:16px}
+  .registro-card.influ-cartao{padding:18px; gap:18px}
+  .influ-identidade{grid-template-columns:92px minmax(0,1fr); gap:14px}
+  .influ-retrato,.influ-sem-foto{width:92px; height:124px}
+  .registro-card.influ-cartao h3{font-size:18px}
+  .influ-numeros{padding:14px; gap:12px}
+  .influ-numeros>div+div{padding-left:12px}
+  .influ-numeros dd{font-size:25px}
+  .influ-observacoes summary{min-height:36px; display:list-item}
+  .influ-cartao .cartao-rodape .btn{min-height:44px}
+}
 .arquivo-icone{display:flex; align-items:center; justify-content:center; background:var(--surface-2); color:var(--muted)}
 .arquivo-icone svg{width:44px; height:44px}
 .tipo-pasta .arquivo-icone{color:#c2600e; background:#fff0e0}

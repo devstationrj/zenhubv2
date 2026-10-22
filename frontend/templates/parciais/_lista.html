@@ -1,20 +1,27 @@
 {% from "parciais/_acoes.html" import acao with context %}
-<div class="sectionhead centro"><div class="spacer"></div>{% if pode_editar %}{{ acao("adicionar", rotulo_novo or "Novo", url("criar_cadastro", modelo), { classe: "primary" }) }}{% endif %}</div>
-<div class="registros">
+<div class="sectionhead centro">{% if modelo == 'influenciador' %}<p class="influ-total">{{ objetos | length }} {% if objetos | length == 1 %}parceiro cadastrado{% else %}parceiros cadastrados{% endif %}</p>{% endif %}<div class="spacer"></div>{% if pode_editar %}{{ acao("adicionar", rotulo_novo or "Novo", url("criar_cadastro", modelo), { classe: "primary" }) }}{% endif %}</div>
+<div class="registros {% if modelo == 'influenciador' %}influenciadores-grade{% endif %}">
 {% for o in objetos %}
-<article class="registro-card {% if pode_editar %}cartao-clicavel{% endif %}">
+<article class="registro-card {% if modelo == 'influenciador' %}influ-cartao{% elif pode_editar %}cartao-clicavel{% endif %}">
   {% if modelo == 'influenciador' %}
-    {% if o.capa %}<img class="influ-capa" src="/media/{{ o.capa }}" alt="" loading="lazy">{% endif %}
-    <div class="registro-cabecalho"><h3>{{ o.nome }}</h3><span class="pill {% if o.status == 'ativo' %}ok{% elif o.status == 'encerrado' %}crit{% else %}warn{% endif %}">{{ o.status_rotulo }}</span></div>
-    <p class="cartao-descricao">{{ o.handle or "Perfil não informado" }}</p>
-    <dl class="cartao-ficha">
-      <div><dt>Rede</dt><dd>{{ o.rede_rotulo or "A definir" }}</dd></div>
-      <div><dt>Seguidores</dt><dd>{{ o.seguidores }}</dd></div>
-      <div><dt>Entregas por mês</dt><dd>{{ o.entregas_mes }}</dd></div>
-      <div><dt>Próxima entrega</dt><dd>{{ o.proxima_entrega | data("d/m/Y") or "A definir" }}</dd></div>
-      <div><dt>Contrato até</dt><dd>{{ o.contrato_ate | data("d/m/Y") or "Não informado" }}</dd></div>
+    <div class="influ-identidade">
+      {% if o.capa %}<a class="influ-retrato" href="/media/{{ o.capa }}" target="_blank" rel="noopener" data-previa data-previa-nome="{{ o.nome }}" aria-label="Ampliar foto de {{ o.nome }}"><img class="influ-capa" src="/media/{{ o.capa }}" alt="Foto de {{ o.nome }}" loading="lazy" decoding="async"><span>Ampliar foto</span></a>
+      {% else %}<div class="influ-sem-foto" aria-label="{{ o.nome }}, sem foto"><span>{{ o.nome | truncate(2, true, "") | upper }}</span><small>Sem foto</small></div>{% endif %}
+      <div class="influ-perfil">
+        <div class="influ-etiquetas"><span class="pill {% if o.status == 'ativo' %}ok{% elif o.status == 'encerrado' %}crit{% else %}warn{% endif %}">{{ o.status_rotulo }}</span><span class="influ-rede">{{ o.rede_rotulo or "Rede a definir" }}</span></div>
+        <h3>{{ o.nome }}</h3>
+        <p class="influ-handle">{{ o.handle or "Perfil não informado" }}</p>
+      </div>
+    </div>
+    <dl class="influ-numeros">
+      <div><dt>Seguidores</dt><dd>{{ o.seguidores | floatformat(0) }}</dd></div>
+      <div><dt>Entregas por mês</dt><dd>{{ o.entregas_mes | floatformat(0) }}</dd></div>
     </dl>
-    {% if o.observacoes %}<p class="cartao-descricao">{{ o.observacoes | truncatechars(220) }}</p>{% endif %}
+    <dl class="influ-datas">
+      <div><dt><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>Próxima entrega</dt><dd>{% if o.proxima_entrega %}<time datetime="{{ o.proxima_entrega }}">{{ o.proxima_entrega | data("d/m/Y") }}</time>{% else %}<span class="influ-nao-definido">A definir</span>{% endif %}</dd></div>
+      <div><dt><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5"/></svg>Contrato até</dt><dd>{% if o.contrato_ate %}<time datetime="{{ o.contrato_ate }}">{{ o.contrato_ate | data("d/m/Y") }}</time>{% else %}<span class="influ-nao-definido">Não informado</span>{% endif %}</dd></div>
+    </dl>
+    {% if o.observacoes %}<details class="influ-observacoes"><summary>Observações</summary><p>{{ o.observacoes }}</p></details>{% endif %}
   {% else %}
     <div class="registro-cabecalho"><h3>{{ o.nome }}</h3>{% if o.aderencia !== null %}<span class="pill {% if o.aderencia >= 100 %}ok{% elif o.aderencia >= 50 %}warn{% else %}crit{% endif %}">{{ o.aderencia }}% da meta</span>{% endif %}</div>
     <p class="cartao-descricao">{{ o.cargo }} {{ o.handle }}</p>

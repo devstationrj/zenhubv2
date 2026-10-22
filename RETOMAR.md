@@ -4,6 +4,21 @@
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
 
+### Melhor visualização de influenciadores (22/10/2026, Codex)
+
+- Retrato inteiro ao lado da identidade, sem a faixa horizontal que cortava o rosto.
+  Clicar amplia na galeria existente; sem foto há iniciais. Nome, handle, rede e status
+  agrupados; seguidores/entregas destacados com separador brasileiro; datas em linhas.
+- Observações completas expansíveis sem abrir edição. Edição pelo botão explícito;
+  Diretoria vê fotos/observações sem ganhar edição. Contagem de parceiros e rodapés alinhados.
+- Mudanças em `_lista.html`, CSS e carregamento de `previa.js` na aba. Dados e formulários
+  preservados, sem migração; Corporativo mantém seu visual.
+- **32 testes passaram** (telas e capas). QA dedicado em
+  `scripts/verificar-influenciadores.mjs`: retratos, perfil sem foto, nomes longos, contagem
+  grande, editor/leitor, observações, ampliação no celular e após atualização por SSE.
+- QA final: **13 capturas** nos dois temas e tamanhos 1440/390/360/844, sem overflow de
+  página ou exceções JavaScript. Capturas: `%TEMP%\central-influ-visual-egRDOf\imagens`.
+
 ### Administrar fotos de perfil dos usuários (22/10/2026, Codex)
 
 - Administração → Pessoas e acessos → **Foto** abre `/administracao/:pk/foto/`, módulo

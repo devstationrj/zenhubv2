@@ -351,6 +351,15 @@ o leitor de multipart (`CAMPOS_DE_ARQUIVO` em `web/uploads.js`) só aceitava os 
 `foto`, e descartava `capa` em silêncio — agora aceita os três. `test/influenciador-capa.test.js`
 cobre os três cadastros. (Demandas e agenda já pediam a imagem ao criar.)
 
+**Visualização de influenciadores** (22/10/2026): cartões próprios em `_lista.html`, com
+retrato inteiro (`object-fit:contain`) ao lado de nome, perfil, rede e status. Foto abre a
+galeria existente em tela cheia, inclusive para Diretoria; sem foto, aparecem iniciais.
+Seguidores e entregas por mês têm destaque e separador brasileiro; próxima entrega e contrato
+ficam em linhas alinhadas. Observações completas abrem por `<details>`, com HTML escapado.
+Só o botão explícito leva à edição, para expandir observações/fotos sem navegar ao formulário.
+Os cartões têm rodapés alinhados na mesma linha da grade, respeitam os temas e o celular.
+O bloco continua vivo por SSE, e o visual de Corporativo permanece separado. Sem migração.
+
 **Equipes** (22/10/2026, migração `0009`, tomando o Runrun.it de referência — ver
 `docs/referencia-runrun.md`): um setor ou grupo de trabalho (`core_equipe`: nome, cor, descrição,
 líder) com membros em `core_equipemembro`. Membro é **pessoa** (`core_responsavel`), não conta:
