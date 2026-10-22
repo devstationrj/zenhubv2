@@ -1,17 +1,16 @@
 /* Central de Marketing — Zen Seguros
    O visual do painel (21/10/2026, "livro-razão"): dois temas sobre a mesma
-   estrutura, escolhidos pelo seletor no fim da barra lateral (static/js/tema.js
+   estrutura, escolhidos pelo botão de sol e lua no topo (static/js/tema.js
    põe data-tema="dia" ou "noite" no <html>).
 
-   DIA (o padrão): o claro do Legency Media e do Trafft — fundo #f2f2f2,
+   DIA (o padrão): o claro do Legency Media e do Trafft — fundo #efeeeb,
    cartões brancos com borda de 1px e sem sombra, o azul elétrico só no botão
    principal e na linha do gráfico, e um cartão preto com os números grandes
    (a "cara" da tela). Uma grotesca só (DM Sans), títulos em 18-28px, rótulos
    em caixa baixa num cinza legível, com as cores da marca.
 
-   NOITE: o mesmo desenho sobre o preto, com o céu de estrelas do login atrás
-   da área de trabalho (referência: Vexel). Superfícies opacas um passo acima
-   do fundo, sem vidro e sem brilho.
+   NOITE: o mesmo desenho sobre #202020, conforme a referência do usuário.
+   Superfícies opacas um passo acima do fundo, sem vidro e sem brilho.
 
    Toda cor sai de um token: cor fixa no CSS quebra um dos temas. Este arquivo
    é a base: tokens, tipografia, controles e as peças que todas as telas usam.
@@ -21,7 +20,7 @@
   /* ---- DIA ----
      superfícies: cinza-claro, branco, e um passo entre eles — separadas por
      uma linha de 1px ou por um passo de tom, nunca por sombra */
-  --ground:#f2f2f2;          /* o fundo da área de trabalho e da barra lateral */
+  --ground:#efeeeb;          /* o cinza quente da referência do modo dia */
   --surface:#ffffff;         /* painéis, listas, cartões */
   --surface-2:#f7f7f7;       /* campos, trilhos, cabeçalhos de tabela */
   --surface-3:#e9e9e9;       /* item ativo do menu, colunas dos quadros */
@@ -97,19 +96,19 @@
 
 :root[data-tema="noite"]{
   /* ---- NOITE ----
-     preto neutro e passos de cinza; o canvas das estrelas fica entre o fundo e a tela */
-  --ground:#000000;
-  --surface:#111111;
-  --surface-2:#181818;
-  --surface-3:#222222;
-  --surface-4:#2c2c2c;
-  --white:#111111;
-  --card:#161616;
-  --flutuante:#161616;
-  --line:#1f1f1f;
-  --line-soft:#1a1a1a;
-  --line-strong:#3a3a3a;
-  --line-hover:#4c4c4c;
+     cinza neutro e superfícies um passo acima do fundo */
+  --ground:#202020;
+  --surface:#272727;
+  --surface-2:#2b2b2b;
+  --surface-3:#323232;
+  --surface-4:#3b3b3b;
+  --white:#272727;
+  --card:#292929;
+  --flutuante:#272727;
+  --line:#3a3a3a;
+  --line-soft:#333333;
+  --line-strong:#505050;
+  --line-hover:#686868;
   --line-accent:rgba(59,123,255,.6);
   --ink:#ffffff;
   --ink-2:#d4d4d4;
@@ -124,8 +123,8 @@
   --estrela-forte:var(--accent);
   --estrela-fraca:var(--accent-soft);
   --destaque-bg:#ffffff; --destaque-ink:#000000; --destaque-muted:#5f6368; --destaque-line:#e6e6e6; --destaque-crit:#c4242a;
-  --app-bg:transparent;      /* o céu aparece atrás */
-  --nav-bg:transparent;
+  --app-bg:var(--ground);
+  --nav-bg:var(--ground);
   --marca-filtro:none;
   --marca-filtro-capa:brightness(0) opacity(.92);
   --ok:#3fc07a; --ok-soft:#172a1d; --ok-ink:#3fc07a;
@@ -262,10 +261,10 @@ a:hover{text-decoration-color:var(--accent)}
 .trilha-atual{color:var(--ink); font-weight:500; overflow:hidden; text-overflow:ellipsis}
 .barra-topo .pill{flex:none}
 .barra-topo .tema-seletor{margin:0 0 0 2px}
-/* A folha: branca, com borda fina e cantos de 16px; a tela inteira mora nela. */
+/* A folha acompanha o fundo do tema; os cartões destacam suas superfícies. */
 main.folha{
   flex:1 1 auto; min-width:0; display:flex; flex-direction:column;
-  margin:0 8px 8px 0; background:var(--surface); border:1px solid var(--line); border-radius:16px;
+  margin:0 8px 8px 0; background:var(--ground); border:1px solid var(--line); border-radius:16px;
   min-height:calc(100vh - var(--barra-topo) - 8px);
 }
 /* O cabeçalho da página, já dentro da folha: o título a 24px e a frase do dia embaixo. */
@@ -596,6 +595,13 @@ body.sem-ceu #ceu{display:none !important}
 .tema-seletor button:hover{color:var(--ink)}
 .tema-seletor button[aria-pressed="true"]{background:var(--seletor-luz); color:var(--ink)}
 .tema-seletor button:focus-visible{outline-offset:-2px}
+/* Um unico controle, com o icone do tema que sera ativado. */
+.tema-alternar{flex:none; display:grid; place-items:center; width:38px; height:38px; padding:8px; border:1px solid var(--line-strong); border-radius:var(--r-btn); background:var(--surface); color:var(--ink-2); cursor:pointer; transition:background-color .1s ease,color .1s ease}
+.tema-alternar:hover{background:var(--surface-3); color:var(--ink)}
+.tema-alternar svg{width:20px; height:20px; grid-area:1/1}
+.tema-alternar .tema-sol{display:none}
+:root[data-tema="noite"] .tema-alternar .tema-lua{display:none}
+:root[data-tema="noite"] .tema-alternar .tema-sol{display:block}
 
 /* =====================================================================
    LOGIN — a mesma casa do painel: a folha branca sobre o fundo, dividida

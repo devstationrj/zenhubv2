@@ -4,13 +4,13 @@
  * Este arquivo carrega no <head>, sem defer e ANTES das folhas de estilo:
  * ele põe data-tema="noite" ou "dia" no <html> antes do navegador pintar,
  * para a página não piscar de uma cor para a outra. Por isso só mexe no
- * <html> na largada; os botões do seletor (na barra lateral) só existem
- * depois, e são ligados por delegação.
+ * <html> na largada; o botão com sol e lua no topo só existe depois e é
+ * ligado por delegação.
  *
  *   - "dia" é o padrão: o claro, cartões brancos sobre cinza;
- *   - "noite" é o preto, com o céu de estrelas atrás da área de trabalho;
- *   - "auto" escolhe pela hora (como o Halcyon faz): Dia das 6h às 18h,
- *     Noite fora disso, conferindo a cada minuto.
+ *   - "noite" usa o fundo cinza-escuro da referência;
+ *   - "auto" mantém compatibilidade com escolhas antigas: Dia das 6h às 18h,
+ *     Noite fora disso. O botão passa a salvar uma escolha explícita.
  *
  * A escolha fica no navegador de cada pessoa (localStorage). O céu
  * (estrelas.js) escuta "tema:mudou" para parar ou voltar a desenhar.
@@ -50,6 +50,12 @@
       var b = botoes[i];
       b.setAttribute("aria-pressed", b.getAttribute("data-tema-botao") === escolha ? "true" : "false");
     }
+    var alternadores = document.querySelectorAll("[data-tema-alternar]");
+    var rotulo = raiz.getAttribute("data-tema") === "noite" ? "Ativar modo dia" : "Ativar modo noite";
+    for (var j = 0; j < alternadores.length; j++) {
+      alternadores[j].setAttribute("aria-label", rotulo);
+      alternadores[j].setAttribute("title", rotulo);
+    }
   }
 
   function aplicar() {
@@ -75,6 +81,13 @@
 
   document.addEventListener("click", function (ev) {
     var alvo = ev.target;
+    var alternar = alvo && alvo.closest ? alvo.closest("[data-tema-alternar]") : null;
+    if (alternar) {
+      escolha = raiz.getAttribute("data-tema") === "noite" ? "dia" : "noite";
+      guardar(escolha);
+      aplicar();
+      return;
+    }
     var botao = alvo && alvo.closest ? alvo.closest("[data-tema-botao]") : null;
     if (!botao) return;
     escolha = botao.getAttribute("data-tema-botao");

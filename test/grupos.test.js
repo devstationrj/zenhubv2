@@ -92,7 +92,7 @@ describe("criar e quem entra", () => {
 });
 
 describe("acesso, lista, mensagens e sino", () => {
-  test("so membro (ou quem administra) entra; o grupo aparece na lista dos membros; a mensagem avisa os membros", async () => {
+  test("so membro (ou quem administra) entra; o grupo aparece na lista e a mensagem atualiza a contagem", async () => {
     const g = (await app.banco.um("SELECT id FROM core_conversa WHERE nome = 'Campanha de Natal'")).id;
     assert.ok(await chat.acessoAConversa(app.banco, conta("ana"), g, hoje));
     assert.ok(await chat.acessoAConversa(app.banco, conta("caio"), g, hoje), "pelo Video");
@@ -105,7 +105,8 @@ describe("acesso, lista, mensagens e sino", () => {
     const conversa = await chat.acessoAConversa(app.banco, conta("ana"), g, hoje);
     assert.ok(await gravar.enviar(conta("ana"), conversa, "Bora fechar a campanha"));
     const sinoDoCaio = await app.banco.consultar("SELECT texto FROM core_notificacao WHERE usuario_id = ?", [contas.caio]);
-    assert.match(sinoDoCaio.at(-1).texto, /^Ana Lima em Campanha de Natal: Bora fechar/);
+    assert.equal(sinoDoCaio.length, 0, "mensagens ficam no chat, sem notificar individualmente");
+    assert.equal((await chat.conversasDaConta(app.banco, conta("caio"), { hoje })).find((c) => c.id === g).nao_lidas, 1);
     assert.equal((await app.banco.consultar("SELECT id FROM core_notificacao WHERE usuario_id = ?", [contas.dani])).length, 0, "quem nao esta no grupo nao e avisado");
     assert.deepEqual((await chat.mencionaveisDaConversa(app.banco, g)).map((c) => c.nome).sort(), ["Ana Lima", "Bia Costa", "Caio Reis"]);
   });

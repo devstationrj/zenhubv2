@@ -32,6 +32,19 @@
     if (!topo) return;
     var n = Number(topo.getAttribute("data-contador-valor")) || 0;
     var antes = g.ultimo === undefined ? n : g.ultimo;
+    if (g.raiz.getAttribute("data-gaveta") === "sino") {
+      var agenda = Number(topo.getAttribute("data-agenda-nao-lidas")) || 0;
+      var chat = Number(topo.getAttribute("data-chat-nao-lidas")) || 0;
+      var novaAgenda = g.agenda !== undefined && agenda > g.agenda;
+      var novoChat = g.chat !== undefined && chat > g.chat;
+      if (novaAgenda || novoChat) {
+        var agora = Date.now();
+        if (agora - ultimoSom > 1500) { tocar(novaAgenda ? "notificacao" : "mensagem"); ultimoSom = agora; }
+        avisoDoNavegador(novaAgenda ? "A agenda compartilhada foi atualizada." : chat + (chat === 1 ? " mensagem não lida no chat." : " mensagens não lidas no chat."));
+      }
+      g.agenda = agenda;
+      g.chat = chat;
+    }
     g.ultimo = n;
     g.contador.textContent = n > 99 ? "99+" : String(n);
     g.contador.hidden = n === 0;

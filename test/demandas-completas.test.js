@@ -117,7 +117,7 @@ test("checklist e comentarios validam acesso, ids de outro cartao e autoria; his
   assert.match(t, /Conversa da demanda/);
   assert.match(t, /&lt;script&gt;texto tratado/);
   assert.match(t, /Histórico de atividades/);
-  assert.ok(await app.banco.um("SELECT id FROM core_notificacao WHERE usuario_id = ? AND tipo = 'comentario'", [contas.ana]));
+  assert.equal(await app.banco.um("SELECT id FROM core_notificacao WHERE usuario_id = ? AND tipo = 'comentario'", [contas.ana]), undefined, "comentarios ficam na demanda; o sino acompanha a agenda");
   const comentario = await app.banco.um("SELECT id FROM core_cartaocomentario WHERE cartao_id = ?", [c.cartao]);
   await compartilhar(c.cartao, contas.caio);
   await caio.get(`/demandas/cartoes/${c.cartao}/`);

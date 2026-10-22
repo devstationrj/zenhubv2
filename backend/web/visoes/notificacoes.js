@@ -2,6 +2,7 @@
 // atalhos "abrir" (marca como lida e leva ao link) e "ler todas".
 
 import * as notificacoes from "../../dominio/notificacoes.js";
+import { mensagensNaoLidas } from "../../dominio/chat.js";
 import { caminhoSeguro, ROTAS, url } from "../rotas.js";
 import { ehChamadaDeFundo, exigirLogin } from "../seguranca.js";
 import { idDe, naoEncontrado, paginaOuBloco } from "./comum.js";
@@ -10,17 +11,22 @@ export function registrarNotificacoes(app, ctx) {
   const { banco, hub } = ctx;
 
   app.get(ROTAS.notificacoes, exigirLogin, async (req, res) => {
-    const lista = await notificacoes.listar(banco, req.usuario.id, { limite: req.query.parcial === "sino" ? 8 : 100 });
-    const nao_lidas = lista.filter((n) => !n.lida).length;
+    const [lista, nao_lidas, chat_nao_lidas] = await Promise.all([
+      notificacoes.listar(banco, req.usuario.id, { limite: req.query.parcial === "sino" ? 8 : 100 }),
+      notificacoes.naoLidas(banco, req.usuario.id),
+      req.veAba("chat") ? mensagensNaoLidas(banco, req.usuario) : 0,
+    ]);
     return paginaOuBloco(req, res, {
       pagina: "paginas/notificacoes.html",
       blocos: { principal: "parciais/_notificacoes.html", sino: "parciais/_sino.html" },
       dados: {
         aba: "notificacoes",
         titulo: "Notificações",
-        subtitulo: nao_lidas ? `${nao_lidas} ${nao_lidas === 1 ? "nova" : "novas"}` : "nada novo por enquanto",
+        subtitulo: nao_lidas ? `${nao_lidas} ${nao_lidas === 1 ? "alteração nova" : "alterações novas"} na agenda` : chat_nao_lidas ? `${chat_nao_lidas} ${chat_nao_lidas === 1 ? "mensagem não lida" : "mensagens não lidas"} no chat` : "nada novo por enquanto",
         notificacoes: lista,
         nao_lidas,
+        chat_nao_lidas,
+        total_notificacoes: nao_lidas + (chat_nao_lidas > 0 ? 1 : 0),
       },
     });
   });

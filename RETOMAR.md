@@ -33,8 +33,8 @@ equipe ou pessoais; Visão geral já filtrada por conta.
   em fluxo para o disco), demandas e trabalhos compartilhados como cartão, reações, apagar;
   duas telas no celular; Enter envia.
 - **Balão do chat e sino no topo** de toda tela, com gavetas vivas e contadores; página
-  `/notificacoes/`. Quem gera notificação: mensagem a dois/equipe, trabalho no seu nome, chegada
-  na etapa da sua equipe, aprovação, mural, agenda da equipe.
+  `/notificacoes/`. Pedido mais recente: **somente alterações da agenda compartilhada**, mais
+  **um resumo de mensagens não lidas no chat**. Mensagens/menções não geram linhas individuais.
 - Referências visuais pedidas (morrow.to e cody.chop-chop.org/chat) **não abriram** daqui
   (sem resposta / DNS); o visual seguiu o do painel. Se o usuário mandar prints, ajustar.
 
@@ -108,6 +108,28 @@ pg-mem. Migrações até `0014`.
   pessoa duplicada. Conferir em Administração → organograma e Equipe.
 
 ## Próximos passos prováveis
+
+### Notificações da agenda e temas (22/10/2026, Codex)
+
+- Sino e página mostram somente criação/edição, reagendamento e exclusão da agenda compartilhada.
+  Itens de equipe avisam seus membros; itens de todos avisam as demais contas ativas; pessoais
+  não notificam. Autor excluído, falhas/conflitos sem aviso e exclusão com link para a agenda.
+- A geração saiu das telas para `servicos.js` + `notificarAgenda`; restringir o alcance retira
+  títulos dos avisos de quem perdeu acesso. A retirada é avisada sem expor o novo conteúdo.
+- Chat no sino é **uma linha com o total não lido**, sem nomes, prévias ou anexos. Contagem usa
+  o mesmo acesso e as mesmas marcas de leitura do chat, sem criar conversas. Ler em outra aba
+  atualiza sino e balão por SSE; marcar avisos como lidos preserva as mensagens não lidas.
+- Removida a geração de notificações individuais de mensagens, menções, trabalhos/aprovação,
+  mural, comentários e atribuições. Linhas antigas desses tipos preservadas no banco, fora
+  da leitura/abertura/contador. Não há migração de banco nesta rodada.
+- Temas conforme as referências: **Noite `#202020`**, **Dia `#efeeeb`**; folha/topo/menu acompanham
+  o fundo e cartões mantêm superfícies distintas. Estrelas só no login. Um botão de **sol/lua**
+  alterna o tema no topo, com rótulo acessível e escolha persistida. Valores Auto antigos ainda
+  são lidos, mas o botão salva a escolha explícita.
+- Regressão: **465 testes SQLite** e **22 testes PostgreSQL simulado** passaram; build atualizado.
+  QA com **86 capturas** (16 telas × 5 tamanhos/temas, 5 gavetas e personalização) confere fundos,
+  botão pelo teclado, persistência, gaveta no celular e atualização por SSE. Exercita também
+  chegada de mensagens/agenda, ler todos os avisos e leitura do chat em outra aba.
 
 ### Esteiras dentro dos Projetos (22/10/2026, Codex)
 
@@ -214,8 +236,6 @@ pg-mem. Migrações até `0014`.
 - Imagens nos trabalhos da esteira (reaproveitar `visoes/imagens.js`, como a agenda).
 - Comentários no trabalho (hoje a conversa é no Chat da equipe).
 - Quadros das Demandas compartilhados com uma equipe inteira (o Runrun faz isso).
-- Notificação de mensagem nova fora da tela de Chat (hoje só o toast de quem está na conversa e o
-  contador na lista).
 - Visão geral: blocos arrastáveis/escondíveis por pessoa (o "dashboard" do Runrun).
 
 ## Como conferir rápido

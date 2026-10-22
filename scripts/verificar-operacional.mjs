@@ -51,6 +51,7 @@ try {
   const gravarChat = chat.criarGravacoesDoChat({ banco: app.banco, hub: app.hub });
   const conversa = await gravarChat.abrirDireta({ id: ana }, matsui);
   await gravarChat.enviar({ id: ana, username: "Ana" }, { id: conversa, tipo: "direta" }, "Vamos revisar esta entrega juntos.", { tipo: "cartao", ref_id: destaque, ref_edicao: true });
+  await gravarChat.enviar({ id: matsui, username: "Matsui" }, { id: conversa, tipo: "direta" }, "Mensagem privada que fica apenas na conversa.");
   const navegador = app.navegador();
   await navegador.entrar("ana");
   const hoje = hojeNoFuso(app.config.fuso);
@@ -64,6 +65,9 @@ try {
     await navegador.get("/agenda/nova/");
     assert.equal((await navegador.post("/agenda/nova/", { titulo, data, hora, tipo, canal: "", visibilidade: "todos", observacoes: "" })).status, 302);
   }
+  const origemAgenda = app.navegador(); await origemAgenda.entrar("matsui");
+  await origemAgenda.get("/agenda/nova/");
+  assert.equal((await origemAgenda.post("/agenda/nova/", { titulo: "Reunião da equipe atualizada", data: hoje, hora: "16:00", tipo: "reuniao", canal: "", visibilidade: "todos", observacoes: "" })).status, 302);
   await app.banco.executar("UPDATE core_cartao SET prazo = ? WHERE id = ?", [somarDias(hoje, -1), destaque]);
   const bin = process.env.CHROME_BIN || (process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "google-chrome");
   chrome = spawn(bin, ["--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--remote-debugging-port=0", `--user-data-dir=${path.join(pasta, "chrome")}`, "about:blank"], { windowsHide: true, stdio: ["ignore", "ignore", "pipe"] });
@@ -106,10 +110,13 @@ try {
   const resultados = [];
   for (const [width, height, tema] of [[1680,1000,"noite"], [1440,900,"dia"], [390,844,"noite"], [360,740,"dia"], [844,390,"noite"]]) {
     await call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 900 });
-    for (const [nome, rota] of [["visao", "/"], ["agenda", "/agenda/?ver=semana"], ["projeto", `/projetos/${projetoZen}/`], ["projeto-pauta", `/projetos/${projetoZen}/pauta/`], ["projeto-etapas", `/projetos/${projetoZen}/fluxo/`], ["mural", "/mural/"], ["projetos", "/projetos/"], ["equipe", "/equipe/"], ["influenciadores", "/influenciadores/"], ["metricas", "/metricas/"], ["quadros", "/demandas/"], ["kanban", `/demandas/${quadro}/`], ["cartao", `/demandas/cartoes/${destaque}/`], ["perfil", "/contas/perfil/"], ["trello", "/demandas/importar/trello/"]]) {
+    for (const [nome, rota] of [["visao", "/"], ["agenda", "/agenda/?ver=semana"], ["projeto", `/projetos/${projetoZen}/`], ["projeto-pauta", `/projetos/${projetoZen}/pauta/`], ["projeto-etapas", `/projetos/${projetoZen}/fluxo/`], ["mural", "/mural/"], ["projetos", "/projetos/"], ["equipe", "/equipe/"], ["influenciadores", "/influenciadores/"], ["metricas", "/metricas/"], ["quadros", "/demandas/"], ["kanban", `/demandas/${quadro}/`], ["cartao", `/demandas/cartoes/${destaque}/`], ["perfil", "/contas/perfil/"], ["trello", "/demandas/importar/trello/"], ["notificacoes", "/notificacoes/"]]) {
       await navegar(rota);
-      await evaluate(`document.querySelector('[data-tema-botao="${tema}"]').click()`);
+      await evaluate(`if (document.documentElement.dataset.tema !== ${JSON.stringify(tema)}) document.querySelector('[data-tema-alternar]').click()`);
       await evaluate("new Promise(r => setTimeout(r, 350))");
+      const fundo = tema === "noite" ? "rgb(32, 32, 32)" : "rgb(239, 238, 235)";
+      assert.deepEqual(await evaluate("[getComputedStyle(document.body).backgroundColor,getComputedStyle(document.querySelector('main.folha')).backgroundColor]"), [fundo, fundo]);
+      assert.equal(await evaluate("document.querySelector('[data-tema-alternar]').getAttribute('aria-label')"), tema === "noite" ? "Ativar modo dia" : "Ativar modo noite");
       const medidas = await evaluate(`({largura:innerWidth,documento:document.documentElement.scrollWidth,altura:innerHeight,alturaDocumento:document.documentElement.scrollHeight,quadro:document.querySelector('.board')?.getBoundingClientRect().toJSON()})`);
       if (medidas.documento > width + 1) {
         const img = await call("Page.captureScreenshot", { format: "png" });
@@ -124,6 +131,16 @@ try {
       const img = await call("Page.captureScreenshot", { format: "png" });
       await writeFile(path.join(imagens, `${nome}-${width}-${tema}.png`), Buffer.from(img.data, "base64"));
       resultados.push({ tela: nome, width, height, tema, ...medidas });
+      if (nome === "notificacoes") {
+        await evaluate("document.querySelector('[data-gaveta=sino] [data-gaveta-abrir]').click()");
+        await esperar(() => evaluate("document.querySelector('[data-gaveta=sino] [data-resumo-chat]') !== null"), "Resumo do chat nao apareceu no sino");
+        assert.equal(await evaluate("document.querySelectorAll('[data-gaveta=sino] [data-resumo-chat]').length"), 1);
+        assert.ok(await evaluate("!document.querySelector('[data-gaveta=sino]').textContent.includes('Mensagem privada')"));
+        assert.ok(await evaluate("(() => { const r=document.querySelector('[data-gaveta=sino] .topo-painel').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight;})()"));
+        await evaluate("new Promise(r => setTimeout(r, 300))");
+        const img = await call("Page.captureScreenshot", { format: "png" });
+        await writeFile(path.join(imagens, `sino-${width}-${tema}.png`), Buffer.from(img.data, "base64"));
+      }
       if (nome === "visao") {
         await evaluate("document.querySelector('.seletor-fonte[data-fonte=agenda]').click()");
         assert.equal(await evaluate("document.querySelector('[data-metricas-palco]').dataset.fonteAtiva"), "agenda");
@@ -139,7 +156,29 @@ try {
     }
   }
   await call("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await call("Page.bringToFront");
+  await evaluate("document.querySelector('[data-tema-alternar]').focus()");
+  assert.equal(await evaluate("document.activeElement.hasAttribute('data-tema-alternar')"), true);
+  await call("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", text: "\r", windowsVirtualKeyCode: 13 });
+  await call("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+  assert.equal(await evaluate("document.documentElement.dataset.tema"), "dia");
   await navegar("/");
+  assert.equal(await evaluate("document.documentElement.dataset.tema"), "dia", "Tema deve persistir ao navegar");
+  await evaluate("document.querySelector('[data-gaveta=sino] [data-gaveta-abrir]').click()");
+  await esperar(() => evaluate("document.querySelector('[data-gaveta=sino] [data-resumo-chat]')?.dataset.resumoChat==='1'"), "Resumo inicial incorreto");
+  for (const texto of ["Primeira mensagem privada", "Segunda mensagem privada"]) await gravarChat.enviar({ id: matsui, username: "Matsui" }, { id: conversa, tipo: "direta" }, texto);
+  await esperar(() => evaluate("document.querySelector('[data-gaveta=sino] [data-resumo-chat]')?.dataset.resumoChat==='3'"), "Contagem do chat nao atualizou por SSE");
+  assert.equal(await evaluate("document.querySelectorAll('[data-gaveta=sino] .tipo-chat').length"), 1);
+  assert.ok(await evaluate("!document.querySelector('[data-gaveta=sino]').textContent.includes('mensagem privada')"));
+  await origemAgenda.get("/agenda/nova/");
+  assert.equal((await origemAgenda.post("/agenda/nova/", { titulo: "Aviso da agenda ao vivo", data: hoje, hora: "17:00", tipo: "reuniao", canal: "", visibilidade: "todos", observacoes: "" })).status, 302);
+  await esperar(() => evaluate("document.querySelector('[data-gaveta=sino]').textContent.includes('Aviso da agenda ao vivo')"), "Agenda nao atualizou por SSE");
+  await evaluate("document.querySelector('[data-gaveta=sino] [data-ler-todas]').requestSubmit()");
+  await esperar(() => evaluate("document.querySelector('[data-gaveta=sino] [data-contador-valor]')?.dataset.agendaNaoLidas==='0'"), "Marcar avisos como lidos nao atualizou");
+  assert.equal(await evaluate("document.querySelector('[data-gaveta=sino] [data-resumo-chat]').dataset.resumoChat"), "3");
+  await navegador.get(`/chat/${conversa}/`);
+  await esperar(() => evaluate("!document.querySelector('[data-gaveta=sino] [data-resumo-chat]')&&document.querySelector('[data-gaveta=sino] [data-contador]').hidden"), "Ler o chat em outra aba nao limpou o sino");
+  await evaluate("document.querySelector('[data-gaveta=sino] [data-gaveta-abrir]').click()");
   await evaluate("document.querySelector('.visao-preferencia').open=true;document.querySelector('#visao-prioridade').value='agenda';document.querySelector('.visao-preferencia form').requestSubmit()");
   await esperar(() => evaluate("document.readyState==='complete' && document.querySelector('#visao-prioridade')?.value==='agenda' && document.querySelector('.metricas-secao[data-area=agenda]')?.dataset.ordem==='0'"), "Preferencia da Visao geral nao persistiu");
   await navegar(`/projetos/${projetoZen}/`);
@@ -174,7 +213,7 @@ try {
   assert.equal((await navegador.post(`/esteira/novo/?projeto=${projetoZen}`,{titulo:"Entrega ao vivo no projeto",tipo:"post",etapa:etapasZen[0].id,prioridade:"media",equipe:"",responsavel:"",aprovacao:"",descricao:"",prazo:""})).status,302);
   await esperar(() => evaluate("document.body.textContent.includes('Entrega ao vivo no projeto')"), "Projeto nao recebeu trabalho por SSE");
   assert.deepEqual(erros, []);
-  console.log(JSON.stringify({ imagens, resultados, verificacoes: ["Seletor da Visao geral", "Preferencia pessoal persistida", "Visao geral e demandas atualizadas por SSE", "Busca de quadros", "Arrastar entre listas", "Cinco combinacoes de tela e tema, incluindo celular na horizontal", "Sem erros de JavaScript"] }, null, 2));
+  console.log(JSON.stringify({ imagens, resultados, verificacoes: ["Temas com fundos da referencia e botao pelo teclado", "Escolha do tema persistida", "Sino com agenda e um resumo do chat por SSE", "Ler avisos preserva o chat; ler chat em outra aba atualiza o sino", "Seletor da Visao geral", "Preferencia pessoal persistida", "Visao geral e demandas atualizadas por SSE", "Busca de quadros", "Arrastar entre listas", "Cinco combinacoes de tela e tema, incluindo celular na horizontal", "Sem erros de JavaScript"] }, null, 2));
   await cdp("Browser.close");
 } finally {
   if (ws?.readyState === 1) ws.close();

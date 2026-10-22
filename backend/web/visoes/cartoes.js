@@ -1,6 +1,5 @@
 import * as chat from "../../dominio/chat.js";
 import { contasDoCartao, registrarAtividade } from "../../dominio/cartoes.js";
-import { notificar } from "../../dominio/notificacoes.js";
 import * as quadros from "../../dominio/quadros.js";
 import { agoraParaBanco } from "../../dominio/tempo.js";
 import { ROTAS, url } from "../rotas.js";
@@ -29,8 +28,6 @@ export function registrarColaboracao(app, { banco, hub }, { gravar, confere }) {
       await registrarAtividade(tx, a.cartao.id, "adicionou um comentário");
     });
     await avisar(a);
-    const contas = await contasDoCartao(banco, a.cartao.id);
-    await notificar(banco, hub, contas.map((c) => c.id), { tipo: "comentario", texto: `${req.usuario.nome} comentou em “${a.cartao.titulo}”`, link: url("cartao_detalhe", a.cartao.id) }, { exceto: req.usuario.id });
     return voltar(req, res, a.cartao.id);
   });
 
@@ -98,7 +95,6 @@ export function registrarColaboracao(app, { banco, hub }, { gravar, confere }) {
     await banco.executar("UPDATE core_cartao SET responsavel_id = ?, atualizado_em = ? WHERE id = ?", [id, agoraParaBanco(), a.cartao.id]);
     await registrarAtividade(banco, a.cartao.id, "atualizou o responsável");
     await avisar(a);
-    if (id) await notificar(banco, hub, [id], { tipo: "demanda", texto: `${req.usuario.nome} atribuiu a você “${a.cartao.titulo}”`, link: url("cartao_detalhe", a.cartao.id) }, { exceto: req.usuario.id });
     return voltar(req, res, a.cartao.id);
   });
 

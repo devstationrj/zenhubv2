@@ -1,0 +1,8 @@
+{% if chat_nao_lidas %}
+<li class="notif nova tipo-chat" data-resumo-chat="{{ chat_nao_lidas }}">
+  <a href="{{ url('chat') }}">
+    <span class="notif-icone" aria-hidden="true">💬</span>
+    <span class="notif-texto"><span>{{ chat_nao_lidas }} {{ "mensagem não lida" if chat_nao_lidas == 1 else "mensagens não lidas" }} no chat</span><small>Abrir conversas</small></span>
+  </a>
+</li>
+{% endif %}

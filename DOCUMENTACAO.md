@@ -146,7 +146,7 @@ da página completa. Listas e cartões podem ser arquivados e restaurados; arqui
 contagens e aparecem pelo filtro próprio. Nenhuma informação anterior é apagada pela migração.
 
 **Colaboração no cartão** (`dominio/cartoes.js`, `visoes/cartoes.js`): checklists agrupados,
-comentários com autor/data e notificação, responsável limitado a contas que já acessam o cartão,
+comentários com autor/data e atualização em tempo real, responsável limitado a contas que já acessam o cartão,
 histórico de criação, edição, movimentação e conclusão. Ler não autoriza gravar: todas as rotas
 conferem o cartão e a permissão; um item de checklist/comentário de outro cartão não é aceito.
 Excluir comentário exige ser o autor ou o dono do quadro. Contadores e pessoas do kanban são
@@ -417,19 +417,29 @@ de 390×480 a 2560×1440; regressões do recebimento e do acesso em `test/demand
 uma gaveta que é um bloco vivo (`/chat/balao/?parcial=balao`, `/notificacoes/?parcial=sino`); o
 número no botão sai de `data-contador-valor` do bloco, então o tempo real o atualiza com a gaveta
 fechada (assuntos `chat` e `notificacoes:<conta>`). O sino inicial vem do servidor
-(`sino_nao_lidas` em `app.js`, uma contagem por página). **Notificações** (`core_notificacao`,
-`dominio/notificacoes.js`): `notificar(banco, hub, contas, {tipo, texto, link}, {exceto})` — quem
-fez nunca é avisado. Quem gera: mensagem a dois e de equipe (a geral não), trabalho posto no seu
-nome, trabalho que chegou na etapa da sua equipe, aprovação do seu trabalho, aviso no mural (empresa
-ou equipe), item da agenda para a sua equipe. Abrir (`/notificacoes/<id>/abrir/`) marca lida e leva
+(`sino_nao_lidas` em `app.js`). **Notificações** (`core_notificacao`, `dominio/notificacoes.js`):
+desde o pedido de 22/10/2026, guardam **somente alterações na agenda compartilhada**. Criação,
+edição, reagendamento por arraste e exclusão passam por `servicos.js` e `notificarAgenda`.
+Agenda de equipe avisa seus membros; agenda de todos avisa as outras contas ativas; itens pessoais
+não notificam. O autor fica de fora, e falhas/conflitos não geram avisos. Restringir o alcance
+remove títulos dos avisos de quem perdeu o acesso; a retirada avisa sem revelar o novo conteúdo.
+Exclusões levam à agenda, em vez de um detalhe que já não existe. Abrir (`/notificacoes/<id>/abrir/`) marca lida e leva
 ao link; "ler todas" é POST; a página `/notificacoes/` lista as últimas 100. `visoes/eventos.js` só
 deixa acompanhar `notificacoes:<id>` a própria conta.
+
+O chat aparece no sino como **um único resumo da quantidade de mensagens não lidas**, sem
+autores, textos ou anexos. `mensagensNaoLidas` reaproveita as regras de acesso/leitura do chat,
+sem consultar prévias nem criar conversas. O contador do sino soma avisos não lidos e um resumo
+quando há mensagens; o balão mantém a contagem de mensagens. `chat` atualiza a chegada/exclusão;
+`notificacoes:<conta>` também atualiza ao ler em outra aba. Marcar os avisos como lidos preserva
+a leitura do chat. Tipos antigos (mensagem, menção, trabalho, aprovação, mural, comentário e
+atribuição) ficam preservados no banco, fora da lista, da abertura e do contador; não são mais gerados.
+O contador considera todos os avisos, mesmo que a gaveta mostre só os oito primeiros.
 
 **Menção com @, som e aviso do navegador** (22/10/2026). `@Nome Sobrenome` ou `@login` no texto
 (`contasMencionaveis`, `mencionadosEm`, `htmlDaMensagem` em `dominio/chat.js`; o texto da mensagem
 vai para o template já em HTML seguro, `texto_html`, com `<mark class="mencao">`). Quem é
-mencionado recebe notificação `mencao` em qualquer conversa em que entre — até na geral — e não
-recebe a de "mensagem" em dobro; quem não entra na conversa não é avisado. O seletor do campo
+mencionado vê o destaque no próprio chat; menções não criam notificações separadas. O seletor do campo
 (`chat.js`, lista de `/chat/contatos/` com quem está online) abre ao digitar `@`. **Som**: o
 `tempo-real.js` dispara `vivo:mudou` para cada aviso; o `topo.js` toca (Web Audio, sem arquivo) um
 som para cada coisa — "mensagem" (duas notas) quando chega mensagem de outra pessoa, "notificação"
@@ -597,15 +607,17 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   `frontend/static/css/painel.css` (tokens, controles, peças comuns) e
   `frontend/static/css/area-trabalho.css` (o que é de uma tela só) são o visual, e **toda cor
   sai de um token**: cor fixa no CSS quebra um dos temas.
-  - **Dia (padrão):** fundo `#f2f2f2`, cartões brancos com borda de 1px e sem sombra, o azul
+  - **Dia (padrão):** fundo `#efeeeb`, conforme a referência do usuário, cartões brancos com borda de 1px e sem sombra, o azul
     elétrico (`--accent`, `#0004f6`) só no botão principal (que leva o quadrado com a seta, do
     Legency), no foco e na linha do gráfico; a régua de números (`.kpis`) é o cartão preto
     (`--destaque-*`); uma grotesca só (DM Sans), título a 28px, rótulos em caixa baixa.
     Regras de tela de app: sem vidro, brilho, gradiente, mono, caixa alta espaçada ou
     numeração de seção; o login é página, não app, e mantém o céu e o degradê.
-  - **Noite:** o mesmo desenho sobre o preto neutro, superfícies opacas um passo acima, e o céu
-    de estrelas do login atrás da área de trabalho. É o bloco `:root[data-tema="noite"]`.
-  - **Auto** escolhe pela hora (Dia das 6h às 18h). O seletor fica no fim da barra lateral;
+  - **Noite:** fundo `#202020`, conforme a referência, com superfícies opacas um passo acima.
+    A folha, a barra lateral e o topo acompanham o fundo; estrelas ficam apenas no login.
+    É o bloco `:root[data-tema="noite"]`.
+  - **Botão com sol e lua no topo** alterna Dia/Noite, com rótulo acessível e escolha persistida.
+    **Auto** continua sendo lido para compatibilidade com escolhas antigas (Dia das 6h às 18h).
     `frontend/static/js/tema.js` carrega no `<head>`, sem defer e antes do CSS, para a página
     não piscar, e guarda a escolha no navegador (`central-zen:tema`).
   O **esqueleto** é "moldura e folha" (*tinted frame, white sheet*, o arranjo mais comum entre
@@ -613,7 +625,7 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   seções em grupos com ícone SVG inline, a conta embaixo) e a **barra do topo** (`.barra-topo`, 48px,
   no `base.html`: a trilha "Central de Marketing / tela", a ação principal com o quadrado da seta e o
   seletor de tema) formam um L na cor do fundo, sem linha entre elas; a tela vive numa **folha**
-  branca (`main.folha`, borda de 1px, cantos de 16px, 8px afastada da direita e de baixo) que começa
+  na cor do fundo (`main.folha`, borda de 1px, cantos de 16px, 8px afastada da direita e de baixo) que começa
   com o título a 24px e a frase do dia. As abas ficam na barra lateral porque são dez destinos:
   navegação no topo só cabe bem com cinco ou menos. No celular a moldura some, a folha é a tela
   e a barra lateral vira a gaveta do botão de menu.
@@ -627,8 +639,8 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   do contêiner (causa corrigida: o deslocamento é só do texto, e a lista tem `overflow-x:hidden`
   como cerca). O Chrome headless das fotos não desenha barras: confira no navegador.
 - **O céu de estrelas** (`frontend/static/js/estrelas.js`, canvas) só existe no tema Noite:
-  denso no login (`data-ceu="forte"`) e discreto atrás da área de trabalho (`data-ceu="discreto"`,
-  no `base.html`). No tema Dia ele some e para de desenhar. Respeita `prefers-reduced-motion` e
+  apenas no login (`data-ceu="forte"`). A área de trabalho mantém o fundo sólido pedido pelo usuário.
+  No tema Dia ele some e para de desenhar. Respeita `prefers-reduced-motion` e
   pausa com a aba em segundo plano.
 - **O login é a mesma casa do painel** (refeito em 21/10/2026, `contas/entrar.html`): a folha
   branca sobre o fundo, dividida em dois. À esquerda o cartão preto (`.login-capa`) com a marca e a

@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 
 import { autorAtual } from "./autor.js";
 import { MODELOS } from "./modelos.js";
+import { notificarAgenda } from "./notificacoes.js";
 import * as repositorio from "./repositorio.js";
 import { agoraParaBanco } from "./tempo.js";
 
@@ -63,6 +64,7 @@ export function criarServicos({ banco, hub }) {
       try {
         const id = await repositorio.inserir(banco, chave, valores);
         avisar(chave, id, { verbo: "criou", nome: nomeDe(valores) });
+        if (chave === "itemagenda") await notificarAgenda(banco, hub, { depois: await repositorio.obter(banco, chave, id), autor: autorAtual(), acao: "adicionou" });
         return { ok: true, id };
       } catch (erro) {
         if (repositorio.ehViolacaoDeUnico(erro)) return { ok: false, unico: true };
@@ -73,8 +75,10 @@ export function criarServicos({ banco, hub }) {
     /** { ok: true, versao } | { ok: false, conflito|inexistente|unico: true } */
     async atualizar(chave, id, valores, opcoes) {
       try {
+        const antes = chave === "itemagenda" ? await repositorio.obter(banco, chave, id) : null;
         const r = await repositorio.atualizar(banco, chave, id, valores, opcoes);
         if (r.ok) avisar(chave, id, { verbo: "alterou", nome: nomeDe(valores) });
+        if (r.ok && antes) await notificarAgenda(banco, hub, { antes, depois: await repositorio.obter(banco, chave, id), autor: autorAtual() });
         return r;
       } catch (erro) {
         if (repositorio.ehViolacaoDeUnico(erro)) return { ok: false, unico: true };
@@ -83,8 +87,10 @@ export function criarServicos({ banco, hub }) {
     },
 
     async excluir(chave, id) {
+      const antes = chave === "itemagenda" ? await repositorio.obter(banco, chave, id) : null;
       const apagou = await repositorio.excluir(banco, chave, id);
       if (apagou) avisar(chave, id, { verbo: "excluiu" });
+      if (apagou && antes) await notificarAgenda(banco, hub, { antes, autor: autorAtual(), acao: "excluiu" });
       return apagou;
     },
 
@@ -147,6 +153,7 @@ export function criarServicos({ banco, hub }) {
      * nao andam dois dias.
      */
     async moverItemAgenda(id, de, para) {
+      const antes = await repositorio.obter(banco, "itemagenda", id);
       const r = await banco.executar(
         "UPDATE core_itemagenda SET data = ?, atualizado_em = ? WHERE id = ? AND data = ?",
         [para, agoraParaBanco(), id, de],
@@ -155,6 +162,7 @@ export function criarServicos({ banco, hub }) {
         const item = await banco.um("SELECT titulo FROM core_itemagenda WHERE id = ?", [id]);
         const [ano, mes, dia] = String(para).split("-");
         avisar("itemagenda", id, { verbo: "passou", nome: item?.titulo, complemento: `para ${dia}/${mes}/${ano}` });
+        await notificarAgenda(banco, hub, { antes, depois: { ...antes, data: para }, autor: autorAtual(), acao: "reagendou" });
       }
       return r.alterados === 1;
     },

@@ -27,6 +27,7 @@ import { registrarMural } from "./visoes/mural.js";
 import { registrarChat } from "./visoes/chat.js";
 import { registrarNotificacoes } from "./visoes/notificacoes.js";
 import * as notificacoes from "../dominio/notificacoes.js";
+import { mensagensNaoLidas } from "../dominio/chat.js";
 import { registrarEventos } from "./visoes/eventos.js";
 import { registrarInicio } from "./visoes/inicio.js";
 import { registrarPaginas } from "./visoes/paginas.js";
@@ -110,7 +111,13 @@ export function criarApp(deps) {
     }
     // O sino do topo: quantas notificacoes nao lidas (o balao do chat vem pelo bloco vivo).
     try {
-      res.locals.sino_nao_lidas = req.usuario && !req.query.parcial ? await notificacoes.naoLidas(banco, req.usuario.id) : 0;
+      if (req.usuario && !req.query.parcial) {
+        const [agenda, chat] = await Promise.all([
+          notificacoes.naoLidas(banco, req.usuario.id),
+          req.veAba("chat") ? mensagensNaoLidas(banco, req.usuario) : 0,
+        ]);
+        res.locals.sino_nao_lidas = agenda + (chat > 0 ? 1 : 0);
+      } else res.locals.sino_nao_lidas = 0;
     } catch (erro) {
       return next(erro);
     }

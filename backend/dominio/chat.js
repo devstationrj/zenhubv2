@@ -15,7 +15,7 @@ import { autorAtual } from "./autor.js";
 import { avisarDemandasRecebidas, CARTOES_RECEBIDOS_NO_CHAT, destinatariosDeDemandas } from "./demandas-chat.js";
 import { equipesDaPessoa, iniciaisDe } from "./equipes.js";
 import * as grupos from "./grupos.js";
-import { contasDaEquipe, notificar } from "./notificacoes.js";
+import { assuntoDe as assuntoDoSino } from "./notificacoes.js";
 import { podeAdministrar } from "./permissoes.js";
 import { acessoPeloCartao, nomeDaConta } from "./quadros.js";
 import { agoraParaBanco } from "./tempo.js";
@@ -88,8 +88,8 @@ function previaDe(m) {
   return m.texto || rotulo || "";
 }
 
-export async function conversasDaConta(banco, usuario, { hoje = hojePadrao(), arquivados = false } = {}) {
-  await garantirConversasDasEquipes(banco, usuario);
+export async function conversasDaConta(banco, usuario, { hoje = hojePadrao(), arquivados = false, soContagem = false } = {}) {
+  if (!soContagem) await garantirConversasDasEquipes(banco, usuario);
   const minhas = await equipesDe(banco, usuario);
   // Os grupos ativos de que a pessoa e membro (ou todos, para quem administra);
   // com `arquivados`, so os encerrados — e so eles.
@@ -111,6 +111,14 @@ export async function conversasDaConta(banco, usuario, { hoje = hojePadrao(), ar
   const marcas = ids.length ? ids.map(() => "?").join(",") : "0";
   // So o que veio depois de "apagar a conversa" (apagado_em) conta para esta pessoa.
   const aindaVale = "(m.apagado_em IS NULL OR x.criado_em > m.apagado_em)";
+  const naoLidas = await banco.consultar(
+    `SELECT x.conversa_id, COUNT(*) AS n FROM core_mensagem x
+       LEFT JOIN core_conversamembro m ON m.conversa_id = x.conversa_id AND m.usuario_id = ?
+      WHERE x.conversa_id IN (${marcas}) AND x.usuario_id <> ? AND (m.lido_em IS NULL OR x.criado_em > m.lido_em) AND ${aindaVale}
+      GROUP BY x.conversa_id`,
+    [usuario.id, ...ids, usuario.id],
+  );
+  if (soContagem) return naoLidas.reduce((total, linha) => total + Number(linha.n), 0);
   const ultimasIds = (await banco.consultar(
     `SELECT x.conversa_id, MAX(x.id) AS id FROM core_mensagem x
        LEFT JOIN core_conversamembro m ON m.conversa_id = x.conversa_id AND m.usuario_id = ?
@@ -120,13 +128,6 @@ export async function conversasDaConta(banco, usuario, { hoje = hojePadrao(), ar
   const ultimas = ultimasIds.length
     ? await banco.consultar(`SELECT id, conversa_id, texto, criado_em, usuario_id, tipo, nome_arquivo FROM core_mensagem WHERE id IN (${ultimasIds.map(() => "?").join(",")})`, ultimasIds)
     : [];
-  const naoLidas = await banco.consultar(
-    `SELECT x.conversa_id, COUNT(*) AS n FROM core_mensagem x
-       LEFT JOIN core_conversamembro m ON m.conversa_id = x.conversa_id AND m.usuario_id = ?
-      WHERE x.conversa_id IN (${marcas}) AND x.usuario_id <> ? AND (m.lido_em IS NULL OR x.criado_em > m.lido_em) AND ${aindaVale}
-      GROUP BY x.conversa_id`,
-    [usuario.id, ...ids, usuario.id],
-  );
   const linhas = conversas
     .map((c) => {
       const ult = ultimas.find((u) => u.conversa_id === c.id);
@@ -167,6 +168,9 @@ export async function conversasDaConta(banco, usuario, { hoje = hojePadrao(), ar
   });
 }
 
+/** Total de mensagens nao lidas, com o mesmo acesso e as mesmas marcas do chat. */
+export const mensagensNaoLidas = (banco, usuario) => conversasDaConta(banco, usuario, { soContagem: true });
+
 /** As contas com quem esta pode conversar a dois (ativas, menos ela mesma). */
 export async function contasParaConversar(banco, usuario) {
   const linhas = await banco.consultar(
@@ -204,7 +208,7 @@ export function tamanhoLegivel(bytes) {
 // ---------------------------------------------------------------- mencoes
 //
 // "@Nome Sobrenome" (o nome da pessoa) ou "@usuario" no texto. Quem e mencionado
-// recebe uma notificacao — tambem na conversa geral, que de resto nao avisa.
+// aparece marcado no texto; o sino mostra apenas a contagem de nao lidas.
 
 /** As contas ativas com os nomes pelos quais podem ser mencionadas (o nome da pessoa e o login). */
 export async function contasMencionaveis(banco) {
@@ -435,12 +439,13 @@ export function criarGravacoesDoChat({ banco, hub }) {
       const agora = agoraParaBanco();
       const r = await banco.executar("UPDATE core_conversamembro SET lido_em = ? WHERE conversa_id = ? AND usuario_id = ?", [agora, conversaId, usuario.id]);
       if (!r.alterados) await banco.inserir("core_conversamembro", { conversa_id: conversaId, usuario_id: usuario.id, lido_em: agora }, { retorno: null });
+      hub.publicar(assuntoDoSino(usuario.id));
     },
 
     /**
      * Manda uma mensagem. `extra` = { tipo, arquivo, nome_arquivo, tamanho, ref_id }
      * (sem extra, e texto). Devolve o id, ou null se nao serve. Quem esta na
-     * conversa (a dois ou da equipe) recebe uma notificacao; a geral so acende o balao.
+     * conversa recebe a mensagem em tempo real e atualiza sua contagem de nao lidas.
      */
     async enviar(usuario, conversa, textoBruto, extra = {}) {
       if (conversa.encerrado) return null; // grupo encerrado: so leitura
@@ -475,23 +480,7 @@ export function criarGravacoesDoChat({ banco, hub }) {
         avisarDemandasRecebidas(hub, await destinatariosDeDemandas(banco, { cartaoId: extra.ref_id }), extra.ref_id);
       }
 
-      // Quem foi mencionado com @ recebe o sino (ate na geral) — so quem esta na conversa.
-      let mencionados = [];
-      if (notificar && texto.includes("@")) {
-        mencionados = mencionadosEm(texto, await mencionaveisDaConversa(banco, conversa.id)).filter((id) => id !== usuario.id);
-        const onde = conversa.tipo === "geral" ? " na geral" : conversa.tipo === "equipe" ? ` em ${conversa.nome}` : "";
-        if (mencionados.length) await notificar(banco, hub, mencionados, { tipo: "mencao", texto: `${nome} mencionou você${onde}: ${resumo}`, link: `/chat/${conversa.id}/` }, { exceto: usuario.id });
-      }
-      // O sino: na conversa a dois, a outra pessoa; na da equipe, os membros (quem ja foi
-      // mencionado nao recebe duas vezes). A geral nao avisa.
-      if (notificar && conversa.tipo !== "geral") {
-        const contas = conversa.tipo === "direta"
-          ? (await banco.consultar("SELECT usuario_id FROM core_conversamembro WHERE conversa_id = ?", [conversa.id])).map((l) => l.usuario_id)
-          : conversa.tipo === "grupo" ? await grupos.contasDoGrupo(banco, conversa.id)
-          : await contasDaEquipe(banco, conversa.equipe_id);
-        const onde = conversa.tipo !== "direta" ? ` em ${conversa.nome || conversa.equipe || "equipe"}` : "";
-        await notificar(banco, hub, contas.filter((c) => !mencionados.includes(c)), { tipo: "mensagem", texto: `${nome}${onde}: ${resumo}`, link: `/chat/${conversa.id}/` }, { exceto: usuario.id });
-      }
+      // O sino mostra apenas a contagem viva; mensagens e mencoes ficam no chat.
       return id;
     },
 

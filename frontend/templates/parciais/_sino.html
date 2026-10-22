@@ -1,20 +1,21 @@
 {# A gaveta do sino: as últimas notificações, as não lidas em destaque. data-contador-valor alimenta o número do botão. #}
-<div class="topo-painel-topo" data-contador-valor="{{ nao_lidas }}">
+<div class="topo-painel-topo" data-contador-valor="{{ total_notificacoes }}" data-agenda-nao-lidas="{{ nao_lidas }}" data-chat-nao-lidas="{{ chat_nao_lidas }}">
   <b>Notificações</b>
   {% if nao_lidas %}
     <form method="post" action="{{ url('ler_notificacoes') }}" data-ler-todas><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ caminho_completo }}"><button class="btn tiny ghost" type="submit">Marcar todas como lidas</button></form>
   {% endif %}
 </div>
 <ul class="notif-lista">
+  {% include "parciais/_notificacao_chat.html" %}
   {% for n in notificacoes %}
     <li class="notif {% if not n.lida %}nova{% endif %} tipo-{{ n.tipo }}">
       <a href="{{ url('abrir_notificacao', n.id) }}">
-        <span class="notif-icone" aria-hidden="true">{% if n.tipo == "mensagem" %}💬{% elif n.tipo == "mencao" %}@{% elif n.tipo == "trabalho" %}🎯{% elif n.tipo == "aprovacao" %}✅{% elif n.tipo == "mural" %}📣{% elif n.tipo == "agenda" %}📅{% else %}🔔{% endif %}</span>
+        <span class="notif-icone" aria-hidden="true">📅</span>
         <span class="notif-texto"><span>{{ n.texto }}</span><small>{{ n.criado_em | data("d/m H:i") }}</small></span>
       </a>
     </li>
   {% else %}
-    <li class="empty">Nada por aqui ainda.</li>
+    {% if not chat_nao_lidas %}<li class="empty">Nenhuma alteração na agenda por enquanto.</li>{% endif %}
   {% endfor %}
 </ul>
 {# As preferências de som e de aviso do navegador ficam no navegador de cada um (topo.js). #}

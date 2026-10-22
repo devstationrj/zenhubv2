@@ -20,11 +20,9 @@
   {# CSS próprio de uma tela só (hoje, o Tailwind da Visão geral): vem depois, para valer sobre o do painel. #}
   {% block estilos %}{% endblock %}
 </head>
-{# data-ceu="discreto": na área de trabalho o céu é o fundo, não o assunto, e só existe no tema Noite. #}
-<body class="area-trabalho {% block classe_da_pagina %}{% endblock %}" data-ceu="discreto" data-area="{{ aba }}">
+<body class="area-trabalho {% block classe_da_pagina %}{% endblock %}" data-area="{{ aba }}">
 
 {% if usuario %}
-<canvas id="ceu" aria-hidden="true"></canvas>
 {#
   O esqueleto (21/10/2026, "moldura e folha"): a barra lateral e a
   barra do topo formam um L na cor do fundo, sem linha entre elas; a tela vive numa
@@ -53,7 +51,7 @@
           <span class="topo-contador" data-contador hidden>0</span>
         </button>
         <div class="topo-painel" hidden>
-          <div class="topo-painel-corpo" data-vivo data-vivo-url="{{ url('balao_do_chat') }}?parcial=balao" data-vivo-assunto="chat" data-gaveta-bloco><div class="empty">Carregando…</div></div>
+          <div class="topo-painel-corpo" data-vivo data-vivo-url="{{ url('balao_do_chat') }}?parcial=balao" data-vivo-assunto="chat notificacoes:{{ usuario.id }}" data-gaveta-bloco><div class="empty">Carregando…</div></div>
         </div>
       </div>
       {% endif %}
@@ -63,7 +61,7 @@
           <span class="topo-contador" data-contador {% if not sino_nao_lidas %}hidden{% endif %}>{{ sino_nao_lidas }}</span>
         </button>
         <div class="topo-painel" hidden>
-          <div class="topo-painel-corpo" data-vivo data-vivo-url="{{ url('notificacoes') }}?parcial=sino" data-vivo-assunto="notificacoes:{{ usuario.id }}" data-gaveta-bloco><div class="empty">Carregando…</div></div>
+          <div class="topo-painel-corpo" data-vivo data-vivo-url="{{ url('notificacoes') }}?parcial=sino" data-vivo-assunto="notificacoes:{{ usuario.id }}{% if ve_aba('chat') %} chat{% endif %}" data-gaveta-bloco><div class="empty">Carregando…</div></div>
         </div>
       </div>
       {# Todo mundo tem os próprios quadros (até quem só lê o resto do painel): o
@@ -71,12 +69,10 @@
       {% if aba == "visao" or aba == "demandas" or aba == "agenda" %}
         {{ acao("adicionar", "Nova demanda", url("criar_cartao") ~ "?next=" ~ (caminho_completo | urlencode), { classe: "primary", rotulo_aria: "Nova demanda" }) }}
       {% endif %}
-      {# Dia, Noite ou Auto (pela hora): static/js/tema.js guarda a escolha no navegador e marca o botão. #}
-      <div class="tema-seletor" role="group" aria-label="Tema da tela">
-        <button type="button" data-tema-botao="auto" aria-pressed="false" title="Dia das 6h às 18h, Noite fora disso">Auto</button>
-        <button type="button" data-tema-botao="dia" aria-pressed="false" title="Claro">Dia</button>
-        <button type="button" data-tema-botao="noite" aria-pressed="false" title="Escuro, com o céu de estrelas">Noite</button>
-      </div>
+      <button class="tema-alternar" type="button" data-tema-alternar aria-label="Ativar modo noite" title="Ativar modo noite">
+        <svg class="tema-lua" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.9 13a9 9 0 1 1-9.9-9.9A7 7 0 0 0 20.9 13Z"/></svg>
+        <svg class="tema-sol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
     </header>
   <main class="folha">
     <header class="topbar">
@@ -104,8 +100,7 @@
 
 <script src="{{ estatico('js/cartoes.js') }}" defer></script>
 <script src="{{ estatico('js/paginas.js') }}" defer></script>
-{% if usuario %}<script src="{{ estatico('js/estrelas.js') }}" defer></script>
-<script src="{{ estatico('js/tempo-real.js') }}" defer></script>
+{% if usuario %}<script src="{{ estatico('js/tempo-real.js') }}" defer></script>
 {# Os botões de adicionar, editar e excluir (frontend/react/acoes.jsx). #}
 <script src="{{ estatico('js/acoes-react.js') }}" defer></script>{% endif %}
 {% if aba == "metricas" or aba == "visao" %}
