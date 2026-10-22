@@ -60,6 +60,26 @@ describe("chat", () => {
     assert.equal((await caio.post(`/chat/${doDesign.id}/enviar/`, { texto: "oi" }, fundo)).status, 404);
   });
 
+  test("conversa de equipe com histórico abre página e blocos, sem mencionar pessoas de fora", async () => {
+    await ana.get("/chat/");
+    const conversa = await app.banco.um("SELECT id FROM core_conversa WHERE equipe_id = ?", [design.id]);
+    await ana.get(`/chat/${conversa.id}/`);
+    assert.equal((await ana.post(`/chat/${conversa.id}/enviar/`, { texto: "Bom dia, @Ana Lima! @Caio Reis é de outra equipe." }, fundo)).status, 204);
+    for (const quem of [ana, admin]) {
+      for (const sufixo of ["", "?parcial=mensagens", "?parcial=lista"]) {
+        const r = await quem.get(`/chat/${conversa.id}/${sufixo}`);
+        assert.equal(r.status, 200, `conversa preenchida ${sufixo || "página inteira"}`);
+        if (sufixo !== "?parcial=lista") {
+          assert.match(r.texto, /Bom dia, <mark class="mencao">@Ana Lima<\/mark>/);
+          assert.doesNotMatch(r.texto, /<mark class="mencao">@Caio Reis<\/mark>/);
+        }
+      }
+    }
+    assert.equal((await caio.get(`/chat/${conversa.id}/`)).status, 404);
+    assert.equal((await caio.get(`/chat/${conversa.id}/?parcial=mensagens`)).status, 404);
+    assert.deepEqual((await chat.mencionaveisDaConversa(app.banco, conversa.id)).map((c) => c.id), [contas.ana]);
+  });
+
   test("mandar mensagem: 204 por fetch, aparece para os outros, e o contador de nao lidas sobe e zera ao abrir", async () => {
     await ana.get("/chat/1/");
     assert.equal((await ana.post("/chat/1/enviar/", { texto: "Bom dia, time!\n\nReunião às 10h." }, fundo)).status, 204);

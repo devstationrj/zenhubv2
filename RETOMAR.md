@@ -4,6 +4,17 @@
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
 
+### Erro ao abrir o chat do Marketing (22/10/2026, Codex)
+
+- Reproduzido o 500 com uma conversa de equipe que já tinha mensagem. `mensagens` chama
+  `mencionaveisDaConversa`, que usava `contasDaEquipe` sem importar. Conversas vazias não
+  alcançavam esse trecho, por isso o problema passava despercebido.
+- Corrigida a importação em `backend/dominio/chat.js`. Mensagens e permissões preservadas;
+  sem migração ou edição do histórico. Teste novo falhou com 500 antes e passou após corrigir.
+- Regressão cobre página inteira, blocos de mensagens/lista, membro, administrador, menções
+  restritas à equipe e 404 para pessoa externa. **55 testes SQLite e 6 pg-mem passaram**
+  nas áreas de chat, grupos, compartilhamento, demandas recebidas e notificações.
+
 ### Formatação dos cartões do organograma (22/10/2026, Codex)
 
 - Corrigido rodapé da Administração que ultrapassava os cartões: Abas da equipe em uma

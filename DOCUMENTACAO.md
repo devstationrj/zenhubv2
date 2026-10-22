@@ -532,6 +532,14 @@ lista de todo mundo); `visoes/eventos.js` só deixa acompanhar `conversa:<id>` q
 (`chat.podeAcompanhar`). Um bloco pedido com `?parcial=` **não** marca como lido. Tudo em
 `dominio/chat.js` e `visoes/chat.js`.
 
+**Correção do chat de equipe com histórico** (22/10/2026): `mencionaveisDaConversa`
+consulta `contasDaEquipe` para limitar as menções aos membros ativos da equipe. Essa função
+precisa ser importada de `notificacoes.js`; sem a importação, uma conversa vazia abria, mas
+qualquer mensagem existente causava `ReferenceError` e resposta 500 ao montar o histórico.
+O teste de regressão em `test/chat.test.js` cobre a página e os blocos vivos preenchidos,
+acesso de membro/administrador, menções e recusa de pessoas externas. Não requer migração
+nem alteração nas mensagens existentes.
+
 **Chat rico** (22/10/2026, migração `0014`): a mensagem tem **tipo** (`texto`, `figurinha` = um
 emoji grande, `imagem`, `video`, `arquivo`, `cartao` = uma demanda dos quadros, `trabalho` = um
 trabalho da esteira; `TIPOS_DE_MENSAGEM` em `dominio/chat.js`), anexo (`arquivo`, `nome_arquivo`,

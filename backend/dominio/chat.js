@@ -15,7 +15,7 @@ import { autorAtual } from "./autor.js";
 import { avisarDemandasRecebidas, CARTOES_RECEBIDOS_NO_CHAT, destinatariosDeDemandas } from "./demandas-chat.js";
 import { equipesDaPessoa, iniciaisDe } from "./equipes.js";
 import * as grupos from "./grupos.js";
-import { assuntoDe as assuntoDoSino } from "./notificacoes.js";
+import { assuntoDe as assuntoDoSino, contasDaEquipe } from "./notificacoes.js";
 import { podeAdministrar } from "./permissoes.js";
 import { acessoAoQuadro, acessoPelaLista, acessoPeloCartao, nomeDaConta } from "./quadros.js";
 import { agoraParaBanco } from "./tempo.js";
