@@ -226,9 +226,8 @@ export async function salvarPessoaComConta(banco, valores, pessoa = null) {
       contaId = null;
     }
 
-    // `foto` fica de fora de proposito: o arquivo so vai para o disco no caminho
-    // do crud (imagemPropria), e duplicar aquilo aqui seria uma segunda gravacao
-    // de imagem para manter. A foto se poe no "Editar pessoa" da Equipe.
+    // A foto tem fluxo próprio no perfil e na Administração (foto-pessoa.js),
+    // com validação do arquivo e limpeza do disco. Editar pessoa/acesso a conserva.
     const dados = {
       nome: valores.nome, area: valores.area, ativo: valores.ativo,
       lider: valores.lider ?? false, usuario: contaId,

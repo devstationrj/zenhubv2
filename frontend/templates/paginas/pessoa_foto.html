@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block classe_da_pagina %}pagina-formulario{% endblock %}
+{% block conteudo %}
+<form method="post" enctype="multipart/form-data" class="form-pagina">
+  <input type="hidden" name="_csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ versao }}">
+  {% if erros | length %}<div class="form-erro-geral" role="alert">{% for erro in erros %}<p>{{ erro }}</p>{% endfor %}</div>{% endif %}
+  <section class="panel">
+    <div class="body pessoa-foto-editor">
+      <div class="pessoa-foto-previa">
+        {% if pessoa.foto %}<img class="perfil-retrato" src="/media/{{ pessoa.foto }}" alt="Foto atual de {{ pessoa.nome }}" data-perfil-retrato>{% else %}<div class="perfil-retrato perfil-iniciais" data-perfil-retrato>{{ iniciais }}</div>{% endif %}
+        <b>{{ pessoa.nome }}</b><small>{{ pessoa.area or "Pessoa da equipe" }}</small>
+      </div>
+      <div class="pessoa-foto-controles">
+        <label class="field" for="foto-pessoa"><span>Foto do perfil</span><input type="file" id="foto-pessoa" name="foto" accept="image/png,image/jpeg,image/webp,image/gif" data-perfil-foto aria-describedby="foto-ajuda"></label>
+        <p class="form-ajuda" id="foto-ajuda">PNG, JPEG, WebP ou GIF. Até 8 MB. A imagem será usada no perfil, no chat e nos organogramas.</p>
+        {% if pessoa.foto %}<label class="perfil-remover"><input type="checkbox" name="remover_foto" value="1"> Remover foto atual</label>{% endif %}
+      </div>
+    </div>
+  </section>
+  <div class="form-acoes"><button class="btn primary" type="submit">Salvar foto</button><a class="btn" href="{{ url('administracao') }}">Cancelar</a></div>
+</form>
+{% endblock %}

@@ -134,6 +134,7 @@ export const ROTAS = {
   administracao: "/administracao/",
   criar_pessoa: "/administracao/nova/",
   editar_pessoa: "/administracao/:pk/editar/",
+  foto_pessoa: "/administracao/:pk/foto/",
   trocar_senha: "/administracao/:pk/senha/",
   alternar_acesso: "/administracao/:pk/acesso/",
   // Pedidos de acesso (quem pediu pela tela de entrar): aceitar vira pessoa + conta.

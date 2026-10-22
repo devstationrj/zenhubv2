@@ -223,6 +223,18 @@ pessoa ganha uma no primeiro salvamento. Campos de permissão, liderança, ativa
 vinculada não são aceitos pela edição de perfil. Foto usa a validação e o armazenamento
 existentes; substituir/remover apaga a anterior, e conflito de versão não deixa upload órfão.
 
+**Foto de outras pessoas pela Administração** (22/10/2026): em Pessoas e acessos, a ação
+**Foto** abre `/administracao/<pessoa>/foto/` (`visoes/foto-pessoa.js`), com imagem atual,
+prévia do arquivo escolhido, substituição e remoção. Aceita PNG/JPEG/GIF/WebP até 8 MB,
+validado pelo conteúdo; atualiza somente `core_responsavel.foto`, sem reenviar login, nível,
+senha ou outros dados de perfil. Pessoas sem conta também podem ter foto.
+
+A rota exige Administração e aplica `podeMexerNaConta`: administrador comum não muda foto
+de superusuário. POST exige CSRF e versão do perfil; conflito retorna 409, conserva a foto
+atual e apaga eventual arquivo provisório. Troca/remove limpa o arquivo anterior somente
+depois da gravação. SSE invalida equipe, chat, online, visão e administração. A foto é a
+mesma usada pelo perfil próprio, pelos avatares e pelos organogramas. Não há migração.
+
 **Importação do Trello** (`/demandas/importar/trello/`): um JSON completo de quadro por vez,
 até 10 MB. Primeiro valida e mostra contagens; somente a confirmação cria o quadro, numa
 transação. O token da prévia é vinculado à conta, expira em 30 minutos e é protegido por CSRF.

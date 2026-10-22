@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { subir } from "../test/apoio-web.js";
 import { equipePorId, salvarEquipe } from "../backend/dominio/equipes.js";
 import { acessosDaEquipe, salvarAbasDaEquipe } from "../backend/dominio/configuracao.js";
@@ -55,6 +56,22 @@ try {
   }
   const admin = await navegador(nAdmin), ana = await navegador(nAna);
   for (const n of [admin, ana]) await n.call("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
+  const rotaFoto = `/administracao/${ids.ana}/foto/`;
+  await admin.ir("/administracao/");
+  await admin.clicar(`a[href="${rotaFoto}"]`);
+  await admin.esperar(`location.pathname===${JSON.stringify(rotaFoto)} && document.readyState==='complete'`);
+  const { root } = await admin.call("DOM.getDocument");
+  const { nodeId } = await admin.call("DOM.querySelector", { nodeId: root.nodeId, selector: '[name="foto"]' });
+  await admin.call("DOM.setFileInputFiles", { nodeId, files: [fileURLToPath(new URL("../backend/banco/equipe/fotos/thais.jpg", import.meta.url))] });
+  await admin.esperar("document.querySelector('img[data-perfil-retrato]')?.src.startsWith('data:image/')");
+  await admin.captura("foto-usuario-previa-desktop");
+  await admin.clicar('.form-acoes button[type="submit"]');
+  await admin.esperar("location.search.includes('foto=salva') && document.readyState==='complete'");
+  const fotoSalva = (await app.banco.um("SELECT foto FROM core_responsavel WHERE id = ?", [ids.ana])).foto;
+  assert.ok(fotoSalva.startsWith("equipe/"));
+  await ana.ir("/contas/perfil/");
+  await ana.esperar(`document.querySelector('img[data-perfil-retrato]')?.getAttribute('src')===${JSON.stringify('/media/' + fotoSalva)} && document.querySelector('img[data-perfil-retrato]').naturalWidth>0`);
+  await ana.captura("foto-recebida-no-perfil");
   await ana.ir("/metricas/"); await ana.esperar("!!document.querySelector('.navtopo-abas a[href=\"/metricas/\"]')");
   const rota = `/administracao/equipes/${marketing}/abas/`;
   await admin.ir(rota);
@@ -77,7 +94,7 @@ try {
     assert.ok(await admin.ev("Array.from(document.querySelectorAll('.org-equipe')).some(e => e.textContent.includes('Equipe sem integrantes') && e.textContent.includes('Nenhuma pessoa atribuída ainda.') && !e.textContent.includes('Só o líder por enquanto.'))"));
     await admin.ev("document.querySelector('.organograma').scrollIntoView({block:'start'})");
     await admin.captura(`organograma-admin-${width}-${tema}`);
-    for (const [nome, n, caminho] of [["permissoes", admin, rota], ["minha-equipe", ana, `/equipe/?equipe=${marketing}`], ["corporativo", ana, `/equipe/?equipe=${corporativo}`]]) {
+    for (const [nome, n, caminho] of [["permissoes", admin, rota], ["foto-usuario", admin, rotaFoto], ["minha-equipe", ana, `/equipe/?equipe=${marketing}`], ["corporativo", ana, `/equipe/?equipe=${corporativo}`]]) {
       await n.call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 900 });
       await n.ir(caminho); await n.ev(`localStorage.setItem('central-zen:tema',${JSON.stringify(tema)})`); await n.ir(caminho);
       await n.ev("new Promise(r=>setTimeout(r,200))");
@@ -97,5 +114,5 @@ try {
   await ana.ir("/metricas/"); assert.equal(await ana.ev("document.title.includes('Métricas')"), true);
   assert.equal((await equipePorId(app.banco, marketing)).total, 6);
   assert.deepEqual(erros, []);
-  console.log(JSON.stringify({ imagens, verificacoes: ["Salvar abas pelo formulário real", "Revogar sessão aberta via SSE sem deslogar", "Menu e URL bloqueados", "Corporativo liberado por equipe", "Organogramas isolados", "Trocar equipe no celular", "Restaurar padrão preserva pessoas", "Ações do organograma contidas nos cartões após React", "Equipe vazia sem mensagem de liderança incorreta", "22 capturas em cinco tamanhos/temas sem overflow ou erros JS"] }));
+  console.log(JSON.stringify({ imagens, verificacoes: ["Salvar foto de outra pessoa pelo formulário real", "Prévia e foto recebida no perfil da conta", "Salvar abas pelo formulário real", "Revogar sessão aberta via SSE sem deslogar", "Menu e URL bloqueados", "Corporativo liberado por equipe", "Organogramas isolados", "Trocar equipe no celular", "Restaurar padrão preserva pessoas", "Ações do organograma contidas nos cartões após React", "Equipe vazia sem mensagem de liderança incorreta", "29 capturas em cinco tamanhos/temas sem overflow ou erros JS"] }));
 } finally { ws?.close(); chrome?.kill(); await app.encerrar(); }

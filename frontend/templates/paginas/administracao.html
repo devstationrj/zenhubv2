@@ -16,6 +16,7 @@
 {% endmacro %}
 
 {% block conteudo %}
+{% if foto_atualizada %}<div class="perfil-sucesso" role="status">Foto de perfil atualizada.</div>{% endif %}
 
 {# Quem pediu acesso pela tela de entrar: aceitar vira pessoa + conta, recusar apaga. #}
 {% if pedidos | length %}
@@ -190,6 +191,7 @@
             <td class="acoes-tabela">
               <div class="acts">
               {% if l.pode_mexer %}
+                <a class="btn tiny ghost" href="{{ url('foto_pessoa', l.pessoa.id) }}" aria-label="Editar foto de {{ l.pessoa.nome }}">Foto</a>
                 {{ acao("editar", "Editar", url("editar_pessoa", l.pessoa.id), { classe: "tiny ghost", rotulo_aria: "Editar " ~ l.pessoa.nome }) }}
                 {% if l.conta %}
                   {{ acao("editar", "Senha", url("trocar_senha", l.pessoa.id), { classe: "tiny ghost", dica: "Trocar a senha de " ~ l.pessoa.nome }) }}

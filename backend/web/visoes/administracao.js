@@ -20,11 +20,13 @@ import { Formulario } from "../formulario.js";
 import { ROTAS, url } from "../rotas.js";
 import { exigirAdministracao } from "../seguranca.js";
 import { idDe, naoEncontrado } from "./comum.js";
+import { registrarFotoDePessoa } from "./foto-pessoa.js";
 
 const MENSAGEM_DE_SUPERUSUARIO = "Só um superusuário mexe na conta de outro superusuário.";
 
 export function registrarAdministracao(app, ctx) {
   const { banco, hub } = ctx;
+  registrarFotoDePessoa(app, ctx);
   // Quem mexeu em conta de quem: fica no log do servidor, para se saber depois.
   const anotar = (req, texto) => ctx.registrar.log(`[administracao] ${req.usuario.username} (${req.ip}) ${texto}`);
 
@@ -59,6 +61,7 @@ export function registrarAdministracao(app, ctx) {
     return res.renderizar("paginas/administracao.html", {
       aba: "administracao",
       titulo: "Administração",
+      foto_atualizada: req.query.foto === "salva",
       subtitulo: "pessoas da equipe, contas de acesso e níveis",
       linhas,
       soltas,

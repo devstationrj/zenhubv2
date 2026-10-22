@@ -4,6 +4,23 @@
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
 
+### Administrar fotos de perfil dos usuários (22/10/2026, Codex)
+
+- Administração → Pessoas e acessos → **Foto** abre `/administracao/:pk/foto/`, módulo
+  `backend/web/visoes/foto-pessoa.js`. Prévia, troca e remoção da mesma foto usada no perfil,
+  chat e organogramas, com versão mobile e dois temas. Aceita PNG/JPEG/GIF/WebP até 8 MB.
+- Somente Administração; `podeMexerNaConta` protege superusuários. Altera só foto e versão,
+  preservando conta, nível e demais dados. Pessoas sem conta também recebem foto.
+- CSRF, validação do conteúdo, versão otimista/409, limpeza do upload provisório em falha
+  ou conflito, remoção da foto anterior após sucesso e atualização dos componentes por SSE.
+  Não precisa de migração; nenhum perfil real foi alterado durante a implementação.
+- **31 testes SQLite e 31 pg-mem passaram**, incluindo sete testes dedicados de foto,
+  além de Administração e perfil próprio. Upload/troca/remoção, limites, permissões, CSRF,
+  edição simultânea e conservação de dados/arquivos conferidos.
+- Chrome isolado: envio real pela Administração, prévia e imagem no perfil de outra conta;
+  **29 capturas** em cinco tamanhos/temas, sem overflow ou exceções JS, no script
+  `scripts/verificar-abas-equipes.mjs`. Capturas: `%TEMP%\central-abas-visual-5VXOrx\imagens`.
+
 ### Erro ao abrir o chat do Marketing (22/10/2026, Codex)
 
 - Reproduzido o 500 com uma conversa de equipe que já tinha mensagem. `mensagens` chama

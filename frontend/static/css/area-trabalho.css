@@ -754,12 +754,23 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
 .org-vazia{flex:0 1 520px; text-align:center}
 .org-sem-equipe{display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:22px; padding:10px 14px; border:1px dashed var(--line-strong); border-radius:var(--r); max-width:100%}
 .org-sem-equipe-rotulo{font-size:12.5px; font-weight:500; color:var(--muted); white-space:nowrap}
+.pessoa-foto-editor{display:flex; align-items:center; gap:28px}
+.pessoa-foto-previa{display:flex; flex-direction:column; align-items:center; text-align:center; flex:0 0 160px; min-width:0; gap:5px}
+.pessoa-foto-previa .perfil-retrato{margin-bottom:10px}
+.pessoa-foto-previa b{font-size:15px; overflow-wrap:anywhere; max-width:100%}
+.pessoa-foto-previa small{font-size:12px; color:var(--muted); overflow-wrap:anywhere; max-width:100%}
+.pessoa-foto-controles{display:flex; flex-direction:column; gap:14px; flex:1; min-width:0}
+.pessoa-foto-controles input[type=file]{width:100%; max-width:100%; font-size:12px}
+.pessoa-foto-controles .form-ajuda{margin:0; line-height:1.7}
 @media(max-width:700px){
   .org-equipes::before{display:none}
   .org-ramo{display:none}
   .org-equipe{flex-basis:100%}
   .org-no{min-width:0; width:100%}
   .org-acoes .btn{min-height:44px}
+  .pessoa-foto-editor{flex-direction:column; align-items:stretch; gap:24px}
+  .pessoa-foto-previa{flex-basis:auto}
+  .pessoa-foto-controles .perfil-remover{min-height:44px}
 }
 
 /* As caixas de escolha múltipla (os membros de uma equipe, no formulário). */
