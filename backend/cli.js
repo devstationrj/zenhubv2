@@ -6,6 +6,7 @@
 //   node backend/cli.js criar-superusuario [--usuario guilherme] [--pessoa "Guilherme"]
 //   node backend/cli.js ligar-conta <usuario> "<nome da pessoa>"   (unifica a pessoa duplicada)
 //   node backend/cli.js transferir-conta <de> <para> [--sim]   (passa tudo para outra conta e apaga a primeira)
+//   node backend/cli.js renomear-conta <login atual> <login novo>
 //   node backend/cli.js trocar-senha <usuario>
 //   node backend/cli.js coletar [--apenas meta_ads,youtube] [--forcar]
 //   node backend/cli.js exportar-equipe      (escreve backend/banco/equipe/: pessoas, fotos, lider)
@@ -170,6 +171,20 @@ const COMANDOS = {
     const { relato } = await transferirConta(banco, { de, para });
     for (const linha of relato) console.log(`- ${linha}`);
     console.log(`Pronto. Entre com "${para}".`);
+  },
+
+  // Troca o login de uma conta (a pessoa tambem faz isso clicando no proprio nome).
+  //   node backend/cli.js renomear-conta Gui guilherme
+  async "renomear-conta"({ banco, argumentos }) {
+    await migrar(banco);
+    const de = (argumentos[0] ?? (await perguntar("Login atual: "))).trim();
+    const para = (argumentos[1] ?? (await perguntar("Login novo: "))).trim();
+    if (!de || !para) throw new Error("Use: node backend/cli.js renomear-conta <login atual> <login novo>");
+    const conta = await contas.buscarPorUsername(banco, de);
+    if (!conta) throw new Error(`Nao existe conta chamada "${de}".`);
+    if (await contas.loginEmUso(banco, para, conta.id)) throw new Error(`Ja existe outra conta chamada "${para}".`);
+    await contas.definirUsername(banco, conta.id, para);
+    console.log(`Conta "${de}" agora se chama "${para}". A senha e a mesma.`);
   },
 
   async "trocar-senha"({ banco, argumentos }) {

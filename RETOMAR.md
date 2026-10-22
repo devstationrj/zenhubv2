@@ -94,11 +94,17 @@ pg-mem. Migrações até `0014`.
 - **Capas e sons** (migração 0017): capa no influenciador; a capa do projeto e do arquivo passou a
   ser aceita pelo upload (antes o campo `capa` era descartado); três sons distintos (mensagem,
   notificação, enviada).
-- **`transferir-conta <de> <para>`**: passa tudo de uma conta para outra e apaga a primeira — o
-  pedido de trocar o superusuário "Guilherme" pela conta "Gui". **Ainda não foi rodado em lugar
-  nenhum**: a conta "Gui" não existia no banco local. No Render (e no local), primeiro criar a
-  conta "Gui" na Administração (ou `criar-superusuario --usuario Gui --pessoa "Guilherme"`), depois
-  `node backend/cli.js migrar` e `node backend/cli.js transferir-conta Guilherme Gui`.
+- **Contas** (pedido de 22/10/2026): uma conta só, `guilherme`, superusuário (desenvolvedor e
+  administrador), ligada à pessoa "Guilherme" que está na equipe de Marketing. Para isso a regra
+  mudou: **o superusuário agora pode estar numa equipe** (`pessoasElegiveis` em `dominio/equipes.js`).
+  No local já está feito (a conta "Guilherme" virou "guilherme"; senha igual). CLI novo:
+  `transferir-conta <de> <para>` (junta duas contas, apaga a primeira) e `renomear-conta`.
+  **No Render ainda falta rodar** (Shell do serviço):
+  `node backend/cli.js migrar`; se lá existirem as duas contas ("Gui" e "Guilherme"/"guilherme"),
+  `node backend/cli.js transferir-conta <a que sai> <a que fica>` — a que fica é a ligada à pessoa
+  da equipe de Marketing; depois `node backend/cli.js renomear-conta <a que fica> guilherme` se o
+  login não for esse; por fim `node backend/cli.js ligar-conta guilherme "Guilherme"` se ainda houver
+  pessoa duplicada. Conferir em Administração → organograma e Equipe.
 
 ## Próximos passos prováveis
 
@@ -120,7 +126,7 @@ pg-mem. Migrações até `0014`.
 ```
 npm test                       # suíte inteira (SQLite)
 TESTE_BANCO=pg npm test        # pg-mem
-npm run dev                    # http://127.0.0.1:8000 (usuário Guilherme, banco db.sqlite3 local)
+npm run dev                    # http://127.0.0.1:8000 (usuário guilherme, banco db.sqlite3 local)
 ```
 O `db.sqlite3` local já tem trabalhos, avisos e mensagens de exemplo (semeados à mão nesta sessão).
 Fotos de tela: havia um `fotos.mjs` no scratchpad (Chrome headless por CDP, porta 8010);

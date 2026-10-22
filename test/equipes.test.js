@@ -79,10 +79,10 @@ describe("abas em desenvolvimento", () => {
 });
 
 describe("equipes", () => {
-  test("criar: lider entra como membro, superusuario fica de fora, e o organograma mostra tudo", async () => {
+  test("criar: lider entra como membro, o superusuario tambem pode entrar (desde 22/10/2026), e o organograma mostra tudo", async () => {
     const tela = html((await admin.get("/administracao/equipes/nova/")).texto);
     assert.match(tela, /name="membros" value="[0-9]+"/);
-    assert.ok(!tela.includes(">Guilherme<"), "superusuario nao e opcao de membro");
+    assert.ok(tela.includes(">Guilherme<"), "a pessoa do superusuario e opcao de membro");
     assert.ok(!tela.includes("Saiu da Empresa"), "quem saiu nao e opcao");
 
     const r = await admin.post("/administracao/equipes/nova/", {
@@ -90,11 +90,11 @@ describe("equipes", () => {
       descricao: "Grava e edita.",
     });
     assert.equal(r.status, 302, r.texto);
-    // Pelo formulario o superusuario nem e opcao (acima); por dentro, a gravacao tambem o ignora.
-    const sem = await equipes.salvarEquipe(app.banco, { nome: "Temporária", cor: "cinza", membros: [pessoas.gui, pessoas.fora], lider: pessoas.gui });
-    assert.deepEqual(sem.membros, []);
-    assert.equal(sem.lider, null);
-    await equipes.excluirEquipe(app.banco, sem.id);
+    // O superusuario entra (e pode liderar); quem saiu da empresa continua de fora.
+    const com = await equipes.salvarEquipe(app.banco, { nome: "Temporária", cor: "cinza", membros: [pessoas.gui, pessoas.fora], lider: pessoas.gui });
+    assert.deepEqual(com.membros, [pessoas.gui]);
+    assert.equal(com.lider, pessoas.gui);
+    await equipes.excluirEquipe(app.banco, com.id);
     const [equipe] = await equipes.listarEquipes(app.banco);
     assert.equal(equipe.nome, "Audiovisual");
     assert.equal(equipe.lider.nome, "Erick Lima");

@@ -5,8 +5,9 @@
 // organograma da Administracao desenha isso. Membro e PESSOA (core_responsavel),
 // nao conta: quem nao entra no painel tambem faz parte de um setor.
 //
-// Quem e superusuario nao entra em equipe nenhuma: e a conta de administracao e
-// desenvolvimento, e aparece sozinha na raiz do organograma.
+// Quem e superusuario aparece na raiz do organograma (administracao e desenvolvimento)
+// e, desde 22/10/2026, TAMBEM pode estar numa equipe: a conta de quem administra e a
+// mesma pessoa que trabalha no Marketing (antes ficava de fora de toda equipe).
 
 import * as repositorio from "./repositorio.js";
 import { CORES_EQUIPE, rotuloDe } from "./modelos.js";
@@ -25,14 +26,12 @@ const decorarPessoa = (p) => ({
 });
 
 /**
- * Quem pode estar numa equipe: pessoas ativas cuja conta nao e de superusuario.
+ * Quem pode estar numa equipe: as pessoas ativas (inclusive a do superusuario).
  * `incluir` = ids que entram mesmo inativos (quem ja esta na equipe em edicao).
  */
 export async function pessoasElegiveis(banco, { incluir = [] } = {}) {
   const linhas = await banco.consultar(
-    `SELECT r.id, r.nome, r.area, r.foto, r.ativo, r.usuario_id
-       FROM core_responsavel r LEFT JOIN auth_user u ON u.id = r.usuario_id
-      WHERE COALESCE(u.is_superuser, 0) = 0 ORDER BY r.nome`,
+    "SELECT r.id, r.nome, r.area, r.foto, r.ativo, r.usuario_id FROM core_responsavel r ORDER BY r.nome",
   );
   const fixas = new Set(incluir);
   return linhas.filter((p) => p.ativo || fixas.has(p.id)).map(decorarPessoa);
@@ -94,8 +93,8 @@ export async function equipesDaPessoa(banco, pessoaId) {
 
 /**
  * Grava a equipe e os membros numa transacao so. `valores` = { nome, cor, descricao,
- * lider, membros: [ids] }. O lider entra nos membros sozinho; quem e superusuario
- * fica de fora mesmo que venha na lista.
+ * lider, membros: [ids] }. O lider entra nos membros sozinho; quem esta inativo e de
+ * fora nao entra.
  */
 export async function salvarEquipe(banco, valores, equipe = null) {
   // Quem ja esta na equipe continua elegivel mesmo inativo (nao some ao editar);

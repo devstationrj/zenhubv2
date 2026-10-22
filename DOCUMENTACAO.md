@@ -100,7 +100,7 @@ diz linha a linha o que mudou; rodar de novo não faz mal. **Trocar a conta de a
 grupos, a pessoa da equipe, quadros, conversas, mensagens, reações, trabalhos, avisos e
 notificações — e apaga a primeira; onde as duas apareciam juntas (o mesmo quadro, a mesma
 conversa) fica a linha de quem recebe. Pede para digitar o login que sai (ou `--sim`). A conta
-que recebe precisa existir antes. O **responsável** de um item da agenda não é
+que recebe precisa existir antes. `renomear-conta <atual> <novo>` troca só o login. O **responsável** de um item da agenda não é
 campo de formulário: é quem salva (`pessoaDoUsuario` em `backend/dominio/pessoas.js`). Conta
 sem pessoa na equipe ganha uma na primeira vez que salva. 21 Live e novelinhas saíram da
 central em 29/09/2026 (migração `0004`). Cada pessoa troca a própria senha (pede a
@@ -195,12 +195,13 @@ cobre os três cadastros. (Demandas e agenda já pediam a imagem ao criar.)
 `docs/referencia-runrun.md`): um setor ou grupo de trabalho (`core_equipe`: nome, cor, descrição,
 líder) com membros em `core_equipemembro`. Membro é **pessoa** (`core_responsavel`), não conta:
 quem não entra no painel também faz parte de um setor. Uma pessoa pode estar em várias equipes;
-cada equipe tem um líder, que entra como membro sozinho. **Quem é superusuário não entra em
-equipe nenhuma**: é a conta de administração e desenvolvimento, e aparece sozinha na raiz do
+cada equipe tem um líder, que entra como membro sozinho. Quem é superusuário aparece na raiz do
 **organograma** da Administração (`.organograma`, só CSS, sem SVG), com as equipes no nível de
-baixo, cada uma na própria cor (`CORES_EQUIPE`, tokens `--eq-*` por tema). Ler e gravar ficam em
+baixo, cada uma na própria cor (`CORES_EQUIPE`, tokens `--eq-*` por tema) — e, **desde
+22/10/2026, também pode estar numa equipe** (a conta de administração é a mesma pessoa que trabalha
+no Marketing; antes ficava de fora de toda equipe). Ler e gravar ficam em
 `backend/dominio/equipes.js` (`salvarEquipe` grava equipe e membros numa transação e ignora
-inativos de fora e superusuários); as rotas em `visoes/administracao.js`; o formulário usa o
+inativos de fora); as rotas em `visoes/administracao.js`; o formulário usa o
 campo **`multipla`** (caixas com avatar, widget `caixas` em `_campo.html`), que o motor ganhou
 para isto — um campo repetido vira lista também no multipart (`uploads.js`). A equipe é a unidade
 do que vem depois (agenda compartilhada, chat, quadros por equipe).
