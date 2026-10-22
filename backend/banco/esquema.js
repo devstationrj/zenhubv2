@@ -563,3 +563,12 @@ export function ddlEquipes(dialeto) {
        atualizado_em ${t.dataHora} ${nn})`,
   ];
 }
+
+/**
+ * Capa do influenciador (migracao 0017): uma foto ou print do perfil, guardada na
+ * propria linha, em media/influenciadores/ — como a capa do projeto e do arquivo.
+ */
+export function ddlCapaDeInfluenciador(dialeto) {
+  const t = tipos(dialeto);
+  return [`ALTER TABLE core_influenciador ADD COLUMN capa ${t.texto(100)} NOT NULL DEFAULT ''`];
+}

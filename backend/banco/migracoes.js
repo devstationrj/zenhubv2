@@ -7,7 +7,7 @@
 import { agoraParaBanco } from "../dominio/tempo.js";
 import {
   ddlAgendaCompartilhada, ddlAnexos, ddlAnexosDaAgenda, ddlBase, ddlBiografiaDaEquipe, ddlCapasDeProjeto, ddlChatRicoENotificacoes, ddlConversasApagaveis, ddlEquipes,
-  ddlEsteira, ddlFotoDaEquipe, ddlGruposDoChat, ddlMuralEChat, ddlPedidosDeAcesso, ddlQuadros,
+  ddlCapaDeInfluenciador, ddlEsteira, ddlFotoDaEquipe, ddlGruposDoChat, ddlMuralEChat, ddlPedidosDeAcesso, ddlQuadros,
 } from "./esquema.js";
 
 // Os tres niveis de acesso. Sao dados do sistema, nao cadastro do dia a dia:
@@ -162,6 +162,13 @@ export const MIGRACOES = [
     descricao: "Grupos no chat: membros por pessoa, grupos entre equipes (acompanham quem entra e sai), encerramento e chat temporário.",
     async aplicar(tx) {
       await tx.executarDdl(ddlGruposDoChat(tx.dialeto));
+    },
+  },
+  {
+    id: "0017_capa_de_influenciador",
+    descricao: "Capa (foto ou print do perfil) no cadastro de influenciador.",
+    async aplicar(tx) {
+      await tx.executarDdl(ddlCapaDeInfluenciador(tx.dialeto));
     },
   },
 ];

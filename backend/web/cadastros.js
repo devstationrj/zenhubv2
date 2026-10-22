@@ -69,6 +69,7 @@ export const CADASTROS = {
     artigo: "o",
     volta: "influenciadores",
     aba: "influenciadores",
+    imagemPropria: { campo: "capa", pasta: "influenciadores" },
     texto: (o) => o.nome,
     descreve: (o) => rotuloDe(STATUS_INFLUENCIADOR, o.status),
   },

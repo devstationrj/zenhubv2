@@ -95,28 +95,39 @@
   var avisosLigados = guardado(CHAVE_AVISOS, false) && window.Notification && Notification.permission === "granted";
   var contextoAudio = null;
 
-  function plim() {
+  // Tres sons curtos, sintetizados (sem arquivo): "mensagem" (duas notas subindo),
+  // "notificacao" (tres notas, de sino) e "enviada" (um "pop" seco ao mandar).
+  var SONS = {
+    mensagem: { tipo: "sine", volume: 0.12, notas: [[880, 0, 0.22], [1174.66, 0.09, 0.22]] },
+    notificacao: { tipo: "triangle", volume: 0.1, notas: [[1046.5, 0, 0.18], [1318.5, 0.11, 0.18], [1568, 0.22, 0.3]] },
+    enviada: { tipo: "sine", volume: 0.07, notas: [[660, 0, 0.07], [990, 0.04, 0.1]] },
+  };
+  function tocar(nome) {
     if (!somLigado) return;
+    var som = SONS[nome] || SONS.mensagem;
     try {
       var AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       contextoAudio = contextoAudio || new AC();
       if (contextoAudio.state === "suspended") contextoAudio.resume();
       var agora = contextoAudio.currentTime;
-      [[880, 0], [1174.66, 0.09]].forEach(function (nota) {
+      som.notas.forEach(function (nota) {
         var osc = contextoAudio.createOscillator();
         var ganho = contextoAudio.createGain();
-        osc.type = "sine";
+        osc.type = som.tipo;
         osc.frequency.value = nota[0];
         ganho.gain.setValueAtTime(0.0001, agora + nota[1]);
-        ganho.gain.exponentialRampToValueAtTime(0.12, agora + nota[1] + 0.01);
-        ganho.gain.exponentialRampToValueAtTime(0.0001, agora + nota[1] + 0.22);
+        ganho.gain.exponentialRampToValueAtTime(som.volume, agora + nota[1] + 0.01);
+        ganho.gain.exponentialRampToValueAtTime(0.0001, agora + nota[1] + nota[2]);
         osc.connect(ganho).connect(contextoAudio.destination);
         osc.start(agora + nota[1]);
-        osc.stop(agora + nota[1] + 0.25);
+        osc.stop(agora + nota[1] + nota[2] + 0.03);
       });
     } catch (e) { /* navegador sem audio */ }
   }
+  function plim() { tocar("mensagem"); }
+  // O chat (chat.js) toca o "enviada" por aqui, para respeitar a mesma escolha de som.
+  window.centralZenSom = tocar;
   function avisoDoNavegador(texto) {
     if (!avisosLigados || document.visibilityState === "visible") return;
     try {
@@ -132,7 +143,7 @@
     var conversa = /^conversa:/.test(d.assunto);
     if (!meuSino && !conversa) return;
     var agora = Date.now();
-    if (agora - ultimoSom > 1500) { plim(); ultimoSom = agora; }
+    if (agora - ultimoSom > 1500) { tocar(meuSino ? "notificacao" : "mensagem"); ultimoSom = agora; }
     if (meuSino) avisoDoNavegador(d.novidade.texto);
   });
 

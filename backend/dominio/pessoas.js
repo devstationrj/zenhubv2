@@ -17,6 +17,121 @@ const ONDE_A_PESSOA_APARECE = [
   ["core_equipemembro", "pessoa_id", "equipes de que faz parte"],
 ];
 
+// Onde uma CONTA (auth_user) aparece pelo painel afora (para passar tudo de uma conta a
+// outra). A quarta coluna e a chave que nao pode repetir por conta (quadro, conversa,
+// mensagem): a linha repetida da conta que sai e removida antes.
+const ONDE_A_CONTA_APARECE = [
+  ["core_quadro", "dono_id", "quadros", null],
+  ["core_quadromembro", "usuario_id", "quadros compartilhados", "quadro_id"],
+  ["core_cartao", "criado_por_id", "cartões criados", null],
+  ["core_anexocartao", "usuario_id", "imagens de cartão", null],
+  ["core_anexoagenda", "usuario_id", "imagens da agenda", null],
+  ["core_trabalho", "criado_por_id", "trabalhos criados", null],
+  ["core_aviso", "criado_por_id", "avisos do mural", null],
+  ["core_conversa", "criado_por_id", "grupos criados", null],
+  ["core_conversamembro", "usuario_id", "conversas", "conversa_id"],
+  ["core_mensagem", "usuario_id", "mensagens", null],
+  ["core_reacao", "usuario_id", "reações", "mensagem_id"],
+  ["core_notificacao", "usuario_id", "notificações", null],
+];
+
+/**
+ * Passa TUDO de uma conta para outra e apaga a primeira: o nivel (superusuario e
+ * grupos), a pessoa da equipe, quadros, conversas, mensagens, trabalhos, avisos e
+ * notificacoes. Numa transacao. A conta que recebe nunca perde o que ja tinha; onde as
+ * duas apareciam juntas (o mesmo quadro, a mesma conversa), fica a linha dela. Serve
+ * para trocar a conta de administracao sem perder o historico.
+ *   node backend/cli.js transferir-conta <de> <para>
+ */
+export async function transferirConta(banco, { de, para }) {
+  const origem = await contas.buscarPorUsername(banco, de);
+  if (!origem) throw new Error(`Não existe conta chamada "${de}".`);
+  const destino = await contas.buscarPorUsername(banco, para);
+  if (!destino) throw new Error(`Não existe conta chamada "${para}". Crie-a primeiro (na Administração, ou com criar-superusuario).`);
+  if (origem.id === destino.id) throw new Error("As duas contas são a mesma.");
+
+  return banco.transacao(async (tx) => {
+    const relato = [];
+    // 1. O nivel: superusuario e grupos (a uniao dos dois).
+    if (origem.is_superuser && !destino.is_superuser) {
+      await tx.executar("UPDATE auth_user SET is_superuser = 1, is_staff = 1 WHERE id = ?", [destino.id]);
+      relato.push(`"${destino.username}" virou superusuário`);
+    }
+    const grupos = await tx.consultar(
+      "SELECT group_id FROM auth_user_groups WHERE user_id = ? AND group_id NOT IN (SELECT group_id FROM auth_user_groups WHERE user_id = ?)",
+      [origem.id, destino.id],
+    );
+    for (const g of grupos) await tx.inserir("auth_user_groups", { user_id: destino.id, group_id: g.group_id }, { retorno: null });
+    if (grupos.length) relato.push(`${grupos.length} nível(is) de acesso copiado(s)`);
+    if (!destino.is_active) {
+      await tx.executar("UPDATE auth_user SET is_active = 1 WHERE id = ?", [destino.id]);
+      relato.push(`"${destino.username}" estava bloqueada e foi liberada`);
+    }
+
+    // 2. A pessoa da equipe: a de destino fica; a de origem passa o que tem para ela e sai.
+    const pessoaDe = await tx.um("SELECT * FROM core_responsavel WHERE usuario_id = ?", [origem.id]);
+    const pessoaPara = await tx.um("SELECT * FROM core_responsavel WHERE usuario_id = ?", [destino.id]);
+    if (pessoaDe && !pessoaPara) {
+      await tx.executar("UPDATE core_responsavel SET usuario_id = NULL WHERE id = ?", [pessoaDe.id]);
+      await tx.executar("UPDATE core_responsavel SET usuario_id = ? WHERE id = ?", [destino.id, pessoaDe.id]);
+      relato.push(`pessoa "${pessoaDe.nome}" passou a ser de "${destino.username}"`);
+    } else if (pessoaDe && pessoaPara) {
+      for (const [tabela, coluna, rotulo] of ONDE_A_PESSOA_APARECE) {
+        if (tabela === "core_equipemembro") {
+          await tx.executar(
+            "DELETE FROM core_equipemembro WHERE pessoa_id = ? AND equipe_id IN (SELECT equipe_id FROM core_equipemembro WHERE pessoa_id = ?)",
+            [pessoaDe.id, pessoaPara.id],
+          );
+        }
+        const r = await tx.executar(`UPDATE ${tabela} SET ${coluna} = ? WHERE ${coluna} = ?`, [pessoaPara.id, pessoaDe.id]);
+        if (r.alterados) relato.push(`${r.alterados} ${rotulo}: de "${pessoaDe.nome}" para "${pessoaPara.nome}"`);
+      }
+      await tx.executar("UPDATE core_responsavel SET usuario_id = NULL WHERE id = ?", [pessoaDe.id]);
+      await tx.executar("DELETE FROM core_responsavel WHERE id = ?", [pessoaDe.id]);
+      relato.push(`pessoa "${pessoaDe.nome}" (id ${pessoaDe.id}) apagada; fica "${pessoaPara.nome}"`);
+    }
+
+    // 3. Tudo o que e da conta.
+    for (const [tabela, coluna, rotulo, chave] of ONDE_A_CONTA_APARECE) {
+      if (chave) {
+        let repetidas;
+        if (tabela === "core_reacao") {
+          // Em duas etapas (o pg-mem nao resolve subconsulta correlacionada): acha as
+          // reacoes da origem que a destino ja tem (mesma mensagem, mesmo emoji) e apaga.
+          const minhas = await tx.consultar("SELECT id, mensagem_id, emoji FROM core_reacao WHERE usuario_id = ?", [origem.id]);
+          const dela = await tx.consultar("SELECT mensagem_id, emoji FROM core_reacao WHERE usuario_id = ?", [destino.id]);
+          const chaves = new Set(dela.map((r) => `${r.mensagem_id}:${r.emoji}`));
+          const ids = minhas.filter((r) => chaves.has(`${r.mensagem_id}:${r.emoji}`)).map((r) => r.id);
+          repetidas = { alterados: 0 };
+          for (const id of ids) repetidas.alterados += (await tx.executar("DELETE FROM core_reacao WHERE id = ?", [id])).alterados;
+        } else {
+          repetidas = await tx.executar(
+            `DELETE FROM ${tabela} WHERE ${coluna} = ? AND ${chave} IN (SELECT ${chave} FROM ${tabela} WHERE ${coluna} = ?)`,
+            [origem.id, destino.id],
+          );
+        }
+        if (repetidas.alterados) relato.push(`${repetidas.alterados} ${rotulo} em comum: ficou a linha de "${destino.username}"`);
+      }
+      const r = await tx.executar(`UPDATE ${tabela} SET ${coluna} = ? WHERE ${coluna} = ?`, [destino.id, origem.id]);
+      if (r.alterados) relato.push(`${r.alterados} ${rotulo}: de "${origem.username}" para "${destino.username}"`);
+    }
+
+    // Dona do quadro nao e "membro" dele: a linha que sobrou de uma ter compartilhado com a outra sai.
+    const donaEMembro = await tx.executar(
+      "DELETE FROM core_quadromembro WHERE usuario_id = ? AND quadro_id IN (SELECT id FROM core_quadro WHERE dono_id = ?)",
+      [destino.id, destino.id],
+    );
+    if (donaEMembro.alterados) relato.push(`${donaEMembro.alterados} quadro(s) que uma compartilhava com a outra: agora são só de "${destino.username}"`);
+
+    // 4. A conta de origem sai (as sessoes dela caem junto).
+    await tx.executar("DELETE FROM sessoes WHERE usuario_id = ?", [origem.id]);
+    await tx.executar("DELETE FROM auth_user_groups WHERE user_id = ?", [origem.id]);
+    await tx.executar("DELETE FROM auth_user WHERE id = ?", [origem.id]);
+    relato.push(`conta "${origem.username}" (id ${origem.id}) apagada`);
+    return { relato, deId: origem.id, paraId: destino.id };
+  });
+}
+
 /**
  * Liga uma conta a uma pessoa da equipe que ja existe (22/10/2026). Se a conta estava
  * ligada a OUTRA pessoa (a duplicata que `pessoaDoUsuario` cria sozinha, "Nome (login)"),

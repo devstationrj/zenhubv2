@@ -21,8 +21,10 @@ import express from "express";
 
 export const TAMANHO_MAXIMO_DA_ARTE = 8 * 1024 * 1024;
 export const IMAGENS_POR_ENVIO = 10;
-// "imagem" e a arte do cartao e do item da agenda; "foto", a da pessoa da equipe.
-const CAMPOS_DE_ARQUIVO = ["imagem", "foto"];
+// "imagem" e a arte do cartao e do item da agenda; "foto", a da pessoa da equipe;
+// "capa", a do projeto, do arquivo e do influenciador (sem ela aqui o campo era ignorado
+// em silencio, por isso a capa "nao pegava" — corrigido em 22/10/2026).
+const CAMPOS_DE_ARQUIVO = ["imagem", "foto", "capa"];
 
 const ASSINATURAS = [
   { ext: "png", confere: (b) => b.length > 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) },

@@ -692,6 +692,7 @@
       .then(function (r) {
         if (r.status === 401) { window.location.reload(); return; }
         if (!r.ok) throw new Error(String(r.status));
+        if (window.centralZenSom) window.centralZenSom("enviada");
         conferir();
         window.setTimeout(function () {
           if (provisoria && provisoria.parentNode) {

@@ -94,7 +94,13 @@ caso do "Guilherme (Guilherme)" em produção, 22/10/2026), `node backend/cli.js
 de verdade, passa para ela tudo o que apontava para a duplicata (agenda, projetos, trabalhos,
 liderança e vínculos de equipe, sem repetir vínculo) e apaga a duplicata, numa transação, **sem
 nunca desligar a conta**; mensagens, conversas, quadros e avisos são da conta e não mudam. A saída
-diz linha a linha o que mudou; rodar de novo não faz mal. O **responsável** de um item da agenda não é
+diz linha a linha o que mudou; rodar de novo não faz mal. **Trocar a conta de administração**
+(22/10/2026): `node backend/cli.js transferir-conta <de> <para>` (`transferirConta` em
+`dominio/pessoas.js`) passa **tudo** de uma conta para outra numa transação — superusuário e
+grupos, a pessoa da equipe, quadros, conversas, mensagens, reações, trabalhos, avisos e
+notificações — e apaga a primeira; onde as duas apareciam juntas (o mesmo quadro, a mesma
+conversa) fica a linha de quem recebe. Pede para digitar o login que sai (ou `--sim`). A conta
+que recebe precisa existir antes. O **responsável** de um item da agenda não é
 campo de formulário: é quem salva (`pessoaDoUsuario` em `backend/dominio/pessoas.js`). Conta
 sem pessoa na equipe ganha uma na primeira vez que salva. 21 Live e novelinhas saíram da
 central em 29/09/2026 (migração `0004`). Cada pessoa troca a própria senha (pede a
@@ -177,6 +183,13 @@ até 400 caracteres), editada no formulário e mostrada no cartão.
 `node backend/cli.js importar-equipe` (`backend/banco/equipe.js`) acha cada pessoa pelo nome,
 atualiza área/líder/biografia, só põe foto em quem não tem, liga a conta pelo nome de usuário se
 ela existir lá e deixa um líder só. Mudou a equipe em desenvolvimento? Exporte de novo e suba.
+
+**Capas pelo formulário** (22/10/2026, migração `0017`): o influenciador ganhou capa
+(`core_influenciador.capa`, `media/influenciadores/`, no topo do cartão da lista) do mesmo jeito do
+projeto e do arquivo (`imagemPropria`). E a causa de a capa do projeto e do arquivo "não pegar":
+o leitor de multipart (`CAMPOS_DE_ARQUIVO` em `web/uploads.js`) só aceitava os campos `imagem` e
+`foto`, e descartava `capa` em silêncio — agora aceita os três. `test/influenciador-capa.test.js`
+cobre os três cadastros. (Demandas e agenda já pediam a imagem ao criar.)
 
 **Equipes** (22/10/2026, migração `0009`, tomando o Runrun.it de referência — ver
 `docs/referencia-runrun.md`): um setor ou grupo de trabalho (`core_equipe`: nome, cor, descrição,
@@ -313,8 +326,10 @@ vai para o template já em HTML seguro, `texto_html`, com `<mark class="mencao">
 mencionado recebe notificação `mencao` em qualquer conversa em que entre — até na geral — e não
 recebe a de "mensagem" em dobro; quem não entra na conversa não é avisado. O seletor do campo
 (`chat.js`, lista de `/chat/contatos/` com quem está online) abre ao digitar `@`. **Som**: o
-`tempo-real.js` dispara `vivo:mudou` para cada aviso; o `topo.js` toca um "plim" (Web Audio, sem
-arquivo) quando chega notificação ou mensagem de outra pessoa, e, com a aba escondida, mostra o
+`tempo-real.js` dispara `vivo:mudou` para cada aviso; o `topo.js` toca (Web Audio, sem arquivo) um
+som para cada coisa — "mensagem" (duas notas) quando chega mensagem de outra pessoa, "notificação"
+(três notas de sino) quando chega notificação, e "enviada" (um pop curto, `window.centralZenSom`,
+chamado pelo `chat.js`) ao mandar uma mensagem — e, com a aba escondida, mostra o
 aviso do navegador se a pessoa permitiu. As duas escolhas ficam no navegador (`central-zen:som`,
 ligado por padrão; `central-zen:avisos`, pede permissão ao ligar) e se trocam na gaveta do sino.
 Um bloco com `data-vivo-silencio` (a conversa aberta) não gera o toast dos assuntos dele. A lista

@@ -784,6 +784,8 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
 .registros.arquivos{grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr))}
 .arquivo-card{display:flex; flex-direction:column; background:var(--surface); border:1px solid var(--line); border-radius:var(--r); overflow:hidden; min-width:0}
 .arquivo-capa{display:block; width:100%; aspect-ratio:16/9; object-fit:cover; background:var(--surface-3)}
+/* A capa do influenciador (22/10/2026): foto ou print do perfil, no topo do cartão. */
+.influ-capa{display:block; width:calc(100% + 44px); margin:-20px -22px 0; aspect-ratio:16/9; object-fit:cover; object-position:center top; background:var(--surface-3); border-radius:var(--r) var(--r) 0 0}
 .arquivo-icone{display:flex; align-items:center; justify-content:center; background:var(--surface-2); color:var(--muted)}
 .arquivo-icone svg{width:44px; height:44px}
 .tipo-pasta .arquivo-icone{color:#c2600e; background:#fff0e0}

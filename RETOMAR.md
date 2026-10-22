@@ -91,6 +91,15 @@ pg-mem. Migrações até `0014`.
   encerra em, menu ⋯ com membros, adicionar/remover, renomear, encerrar, sair; Arquivados). Prints
   do desktop e do celular conferidos. Ver DOCUMENTACAO.md, "O chat é da empresa inteira".
 
+- **Capas e sons** (migração 0017): capa no influenciador; a capa do projeto e do arquivo passou a
+  ser aceita pelo upload (antes o campo `capa` era descartado); três sons distintos (mensagem,
+  notificação, enviada).
+- **`transferir-conta <de> <para>`**: passa tudo de uma conta para outra e apaga a primeira — o
+  pedido de trocar o superusuário "Guilherme" pela conta "Gui". **Ainda não foi rodado em lugar
+  nenhum**: a conta "Gui" não existia no banco local. No Render (e no local), primeiro criar a
+  conta "Gui" na Administração (ou `criar-superusuario --usuario Gui --pessoa "Guilherme"`), depois
+  `node backend/cli.js migrar` e `node backend/cli.js transferir-conta Guilherme Gui`.
+
 ## Próximos passos prováveis
 
 - Receber prints das referências (morrow.to, cody.chop-chop.org/chat) e ajustar o desenho do chat.

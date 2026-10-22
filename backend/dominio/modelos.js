@@ -401,6 +401,7 @@ export const MODELOS = {
       entregas_mes: inteiro("entregas por mês", SMALLINT),
       proxima_entrega: data("próxima entrega"),
       observacoes: longo("observações"),
+      capa: texto("imagem", 100, { branco: true, imagem: true }),
       atualizado_em: auto("atualizado_em"),
     },
     assuntos: ["influenciadores"],

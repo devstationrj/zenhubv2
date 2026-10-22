@@ -4,6 +4,7 @@
 {% for o in objetos %}
 <article class="registro-card {% if pode_editar %}cartao-clicavel{% endif %}">
   {% if modelo == 'influenciador' %}
+    {% if o.capa %}<img class="influ-capa" src="/media/{{ o.capa }}" alt="" loading="lazy">{% endif %}
     <div class="registro-cabecalho"><h3>{{ o.nome }}</h3><span class="pill {% if o.status == 'ativo' %}ok{% elif o.status == 'encerrado' %}crit{% else %}warn{% endif %}">{{ o.status_rotulo }}</span></div>
     <p class="cartao-descricao">{{ o.handle or "Perfil não informado" }}</p>
     <dl class="cartao-ficha">

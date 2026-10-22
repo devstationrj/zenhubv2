@@ -5,6 +5,7 @@
 //   node backend/cli.js popular-inicial [--semanas 8]
 //   node backend/cli.js criar-superusuario [--usuario guilherme] [--pessoa "Guilherme"]
 //   node backend/cli.js ligar-conta <usuario> "<nome da pessoa>"   (unifica a pessoa duplicada)
+//   node backend/cli.js transferir-conta <de> <para> [--sim]   (passa tudo para outra conta e apaga a primeira)
 //   node backend/cli.js trocar-senha <usuario>
 //   node backend/cli.js coletar [--apenas meta_ads,youtube] [--forcar]
 //   node backend/cli.js exportar-equipe      (escreve backend/banco/equipe/: pessoas, fotos, lider)
@@ -26,7 +27,7 @@ import { migrar } from "./banco/migracoes.js";
 import { popularInicial } from "./banco/semente.js";
 import { carregarEnv, montarConfig } from "./config.js";
 import * as contas from "./dominio/contas.js";
-import { ligarContaAPessoa } from "./dominio/pessoas.js";
+import { ligarContaAPessoa, transferirConta } from "./dominio/pessoas.js";
 import { validarSenha } from "./dominio/senhas.js";
 import { autorizarGoogleAds } from "./integracoes/autorizar_google.js";
 import { autorizarRdMarketing } from "./integracoes/autorizar_rd.js";
@@ -150,6 +151,25 @@ const COMANDOS = {
     const { relato } = await ligarContaAPessoa(banco, { username, nomeDaPessoa });
     for (const linha of relato) console.log(`- ${linha}`);
     console.log("Pronto. Mensagens, conversas, quadros e avisos são da conta, que é a mesma: nada mudou neles.");
+  },
+
+  // Passa tudo de uma conta para outra (nivel, pessoa da equipe, quadros, conversas,
+  // mensagens, trabalhos, avisos, notificacoes) e apaga a primeira: para trocar a conta
+  // de administracao sem perder o historico. Pede para digitar o login que sai (ou --sim).
+  //   node backend/cli.js transferir-conta Guilherme Gui
+  async "transferir-conta"({ banco, argumentos }) {
+    await migrar(banco);
+    const nomes = argumentos.filter((a) => a !== "--sim");
+    const de = (nomes[0] ?? (await perguntar("Conta que sai: "))).trim();
+    const para = (nomes[1] ?? (await perguntar("Conta que recebe tudo: "))).trim();
+    if (!de || !para) throw new Error("Use: node backend/cli.js transferir-conta <de> <para>");
+    if (!argumentos.includes("--sim")) {
+      const confirmou = (await perguntar(`Isso apaga a conta "${de}" depois de passar tudo para "${para}". Digite "${de}" para confirmar: `)).trim();
+      if (confirmou !== de) throw new Error("Cancelado: a confirmação não bateu.");
+    }
+    const { relato } = await transferirConta(banco, { de, para });
+    for (const linha of relato) console.log(`- ${linha}`);
+    console.log(`Pronto. Entre com "${para}".`);
   },
 
   async "trocar-senha"({ banco, argumentos }) {

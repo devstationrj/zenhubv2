@@ -195,6 +195,7 @@ export const DEFINICOES = {
       { nome: "entregas_mes" },
       { nome: "proxima_entrega" },
       { nome: "observacoes", linhas: 4 },
+      { nome: "capa", ajuda: "Opcional. A foto ou um print do perfil, para reconhecer de longe." },
     ],
   },
 
