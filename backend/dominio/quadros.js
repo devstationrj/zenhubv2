@@ -500,17 +500,37 @@ export function criarGravacoesDosQuadros({ banco, hub }) {
       return r;
     },
 
-    /** Troca a lista de lugar com a vizinha ("esquerda" | "direita"). */
-    async moverLista(id, direcao) {
+    /** Menu: troca com a vizinha. Arraste: insere antes de outra lista (null = fim). */
+    async moverLista(id, destino) {
       const quadroId = await quadroDaLista(id);
       if (!quadroId) return false;
       const moveu = await banco.transacao(async (tx) => {
-        const ordem = (await tx.consultar("SELECT id FROM core_lista WHERE quadro_id = ? ORDER BY posicao, id", [quadroId])).map((l) => l.id);
+        // Serializa dois movimentos do mesmo quadro tambem no PostgreSQL.
+        await tx.executar("UPDATE core_quadro SET id = id WHERE id = ?", [quadroId]);
+        const listas = await tx.consultar("SELECT id, arquivada FROM core_lista WHERE quadro_id = ? ORDER BY posicao, id", [quadroId]);
+        const arraste = destino !== null && typeof destino === "object";
+        const visiveis = arraste && !destino.incluirArquivadas ? listas.filter((l) => !l.arquivada) : listas;
+        const ordem = visiveis.map((l) => l.id);
         const i = ordem.indexOf(id);
-        const j = direcao === "esquerda" ? i - 1 : direcao === "direita" ? i + 1 : -1;
-        if (i < 0 || j < 0 || j >= ordem.length) return false;
-        [ordem[i], ordem[j]] = [ordem[j], ordem[i]];
-        for (const [posicao, listaId] of ordem.entries()) {
+        if (i < 0) return false;
+        if (arraste) {
+          // A tela manda a ordem que viu. Mudanca concorrente pede uma releitura,
+          // sem gravar uma ordem antiga por cima da nova ou aceitar lista alheia.
+          if (!Array.isArray(destino.ordem) || destino.ordem.length !== ordem.length ||
+              !ordem.every((listaId, p) => listaId === destino.ordem[p])) return false;
+          if (destino.antes !== null && (!ordem.includes(destino.antes) || destino.antes === id)) return false;
+          ordem.splice(i, 1);
+          ordem.splice(destino.antes === null ? ordem.length : ordem.indexOf(destino.antes), 0, id);
+        } else {
+          const j = destino === "esquerda" ? i - 1 : destino === "direita" ? i + 1 : -1;
+          if (j < 0 || j >= ordem.length) return false;
+          [ordem[i], ordem[j]] = [ordem[j], ordem[i]];
+        }
+        // As arquivadas que nao estavam na tela conservam seus lugares.
+        let p = 0;
+        const nova = listas.map((l) => visiveis.includes(l) ? ordem[p++] : l.id);
+        if (nova.every((listaId, posicao) => listaId === listas[posicao].id)) return true;
+        for (const [posicao, listaId] of nova.entries()) {
           await tx.executar("UPDATE core_lista SET posicao = ? WHERE id = ?", [posicao, listaId]);
         }
         return true;

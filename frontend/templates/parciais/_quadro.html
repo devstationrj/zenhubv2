@@ -12,8 +12,8 @@
   Sem JavaScript, o cartão muda de lista pelo formulário de editar.
 #}
 {% for l in listas %}
-  <div class="col lista cor-{{ l.cor }}">
-    <header>
+  <div class="col lista cor-{{ l.cor }}" data-lista="{{ l.id }}">
+    <header {% if pode_mexer %}data-mover-lista="{{ url('mover_lista', l.id) }}" title="Arraste para mover esta lista. O menu também permite mudar de lugar."{% endif %}>
       <h3>{{ l.nome }}</h3>
       <span class="count">{{ l.cartoes | length }}</span>
       {% if pode_mexer %}

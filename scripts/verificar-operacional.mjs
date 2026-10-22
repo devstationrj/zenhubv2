@@ -1,5 +1,6 @@
 // QA visual reproduzivel, com dados ficticios e banco em memoria.
 // node scripts/verificar-operacional.mjs (CHROME_BIN pode indicar outro Chrome).
+// --gestos reduz as capturas para repetir os testes de mouse mais rapidamente.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
@@ -14,6 +15,7 @@ import { hojeNoFuso, somarDias } from "../backend/dominio/tempo.js";
 import { inserir } from "../backend/dominio/repositorio.js";
 
 const pasta = await mkdtemp(path.join(os.tmpdir(), "central-operacional-visual-"));
+const somenteGestos = process.argv.includes("--gestos");
 const imagens = path.join(pasta, "imagens");
 await mkdir(imagens);
 const app = await subir({ config: { pastaMidia: path.join(pasta, "media") } });
@@ -142,9 +144,10 @@ try {
   assert.deepEqual(await medirCeu(),ceuParado,"Movimento reduzido deve manter as estrelas paradas");
   await call("Emulation.setEmulatedMedia",{features:[]});
   for (const [name, value] of navegador.cookies) await call("Network.setCookie", { name, value, url: app.base, httpOnly: true });
-  for (const [width, height, tema] of [[1680,1000,"noite"], [1440,900,"dia"], [390,844,"noite"], [360,740,"dia"], [844,390,"noite"]]) {
+  for (const [width, height, tema] of (somenteGestos ? [[1024,800,"noite"]] : [[1680,1000,"noite"], [1440,900,"dia"], [390,844,"noite"], [360,740,"dia"], [844,390,"noite"]])) {
     await call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 900 });
     for (const [nome, rota] of [["visao", "/"], ["agenda", "/agenda/?ver=semana"], ["projeto", `/projetos/${projetoZen}/`], ["projeto-pauta", `/projetos/${projetoZen}/pauta/`], ["projeto-etapas", `/projetos/${projetoZen}/fluxo/`], ["mural", "/mural/"], ["projetos", "/projetos/"], ["equipe", "/equipe/"], ["influenciadores", "/influenciadores/"], ["metricas", "/metricas/"], ["quadros", "/demandas/"], ["kanban", `/demandas/${quadro}/`], ["cartao", `/demandas/cartoes/${destaque}/`], ["perfil", "/contas/perfil/"], ["trello", "/demandas/importar/trello/"], ["notificacoes", "/notificacoes/"], ["compartilhar", `/demandas/${quadroEquipe}/compartilhar/`]]) {
+      if (somenteGestos && nome !== "kanban") continue;
       await navegar(rota);
       await evaluate(`if (document.documentElement.dataset.tema !== ${JSON.stringify(tema)}) document.querySelector('[data-tema-alternar]').click()`);
       await evaluate("new Promise(r => setTimeout(r, 350))");
@@ -269,6 +272,77 @@ try {
   await call("Input.dispatchMouseEvent",{type:"mouseReleased",button:"left",clickCount:1,x:fundo.x-180,y:fundo.y});
   assert.ok(await evaluate("!document.body.classList.contains('navegando-quadro')&&!document.querySelector('[data-navegar-quadro]').hasAttribute('data-segurar')"));
   assert.deepEqual(await app.banco.consultar("SELECT id,lista_id,posicao FROM core_cartao ORDER BY id"),antesDeNavegar,"Navegar nao deve alterar os cartoes");
+  // Cabecalho reorganiza a lista inteira e nao aciona a navegacao pelo fundo.
+  await call("Emulation.setDeviceMetricsOverride",{width:1440,height:900,deviceScaleFactor:1,mobile:false});
+  await navegar(`/demandas/${quadro}/`);
+  const ordemListas = async () => (await app.banco.consultar("SELECT id FROM core_lista WHERE quadro_id = ? ORDER BY posicao,id",[quadro])).map(l=>l.id);
+  const iniciarLista = async (de, para) => {
+    const p=await evaluate(`(() => {const q=document.querySelector('[data-navegar-quadro]');q.scrollLeft=0;const a=q.querySelector('[data-lista="${de}"]>header').getBoundingClientRect();const b=q.querySelector('[data-lista="${para}"]>header').getBoundingClientRect();return {a:{x:a.left+30,y:a.top+a.height/2},b:{x:b.left+100,y:b.top+b.height/2}};})()`);
+    await call("Input.dispatchMouseEvent",{type:"mousePressed",button:"left",clickCount:1,...p.a});
+    for(let i=1;i<=8;i++) await call("Input.dispatchMouseEvent",{type:"mouseMoved",button:"left",buttons:1,x:p.a.x+(p.b.x-p.a.x)*i/8,y:p.b.y});
+    assert.ok(await evaluate("document.body.classList.contains('arrastando-lista')&&!document.body.classList.contains('navegando-quadro')"),"Cabecalho deve arrastar a lista sem puxar o fundo");
+    return p.b;
+  };
+  const fimLista=await iniciarLista(listas[0],listas[1]);
+  assert.equal(await evaluate("getComputedStyle(document.querySelector('.lista-vaga')).borderTopStyle"),"dashed","Vaga da lista deve ficar destacada");
+  await writeFile(path.join(imagens,"lista-durante-arraste.png"),Buffer.from((await call("Page.captureScreenshot",{format:"png"})).data,"base64"));
+  await call("Input.dispatchMouseEvent",{type:"mouseReleased",button:"left",clickCount:1,...fimLista});
+  const ordemNova=[listas[1],listas[0],...listas.slice(2)];
+  await esperar(async () => JSON.stringify(await ordemListas())===JSON.stringify(ordemNova),"Ordem das colunas nao foi salva");
+  await esperar(() => evaluate("!document.querySelector('[data-navegar-quadro]').hasAttribute('data-segurar')"),"Lista nao liberou o SSE");
+  await navegar(`/demandas/${quadro}/`);
+  assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('[data-lista]')).map(l=>Number(l.dataset.lista))"),ordemNova,"Recarregar deve preservar a ordem");
+  for(const cancelar of ["Escape","blur","sem-botao","fora","captura"]) {
+    let fim=await iniciarLista(listas[1],listas[0]);
+    if(cancelar==="Escape") await call("Input.dispatchKeyEvent",{type:"keyDown",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
+    else if(cancelar==="blur") await evaluate("window.dispatchEvent(new Event('blur'))");
+    else if(cancelar==="sem-botao") await call("Input.dispatchMouseEvent",{type:"mouseMoved",buttons:0,...fim});
+    else if(cancelar==="captura") await evaluate("(() => {const q=document.querySelector('[data-navegar-quadro]');q.releasePointerCapture(1);})()");
+    else { fim={x:5,y:60};await call("Input.dispatchMouseEvent",{type:"mouseMoved",button:"left",buttons:1,...fim}); }
+    await call("Input.dispatchMouseEvent",{type:"mouseReleased",button:"left",clickCount:1,...fim});
+    await esperar(() => evaluate("!document.querySelector('.lista-fantasma')&&!document.body.classList.contains('arrastando-lista')&&!document.querySelector('[data-navegar-quadro]').hasAttribute('data-segurar')"),`Lista nao cancelou: ${cancelar}`);
+    assert.deepEqual(await ordemListas(),ordemNova);
+    assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('[data-lista]')).map(l=>Number(l.dataset.lista))"),ordemNova);
+  }
+  for(const erro of ["conflito","rede"]) {
+    await evaluate(`window.fetchOriginal=window.fetch;window.fetch=(url,opcoes)=>String(url).includes('/listas/')?${erro==="conflito"?"Promise.resolve(new Response('',{status:409}))":"Promise.reject(new TypeError('Failed to fetch'))"}:window.fetchOriginal(url,opcoes)`);
+    const fim=await iniciarLista(listas[1],listas[0]);
+    await call("Input.dispatchMouseEvent",{type:"mouseReleased",button:"left",clickCount:1,...fim});
+    await esperar(() => evaluate("!document.querySelector('[data-navegar-quadro]').hasAttribute('data-segurar')&&!!document.querySelector('.toast')"),`Falha nao recuperou a lista: ${erro}`);
+    await evaluate("window.fetch=window.fetchOriginal;document.querySelectorAll('.toast').forEach(t=>t.remove())");
+    assert.deepEqual(await ordemListas(),ordemNova);
+    assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('[data-lista]')).map(l=>Number(l.dataset.lista))"),ordemNova);
+  }
+  // Enquanto salva, outro gesto nao pode liberar o mesmo bloco nem disputar o arraste.
+  await evaluate("window.fetchOriginal=window.fetch;window.fetch=(url,opcoes)=>String(url).includes('/listas/')?new Promise(r=>window.terminarLista=()=>r(new Response('',{status:409}))):window.fetchOriginal(url,opcoes)");
+  const aguardando=await iniciarLista(listas[1],listas[0]);
+  await call("Input.dispatchMouseEvent",{type:"mouseReleased",button:"left",clickCount:1,...aguardando});
+  const pCartao=await evaluate(`(() => {const r=document.querySelector('[data-cartao="${destaque}"] .abrir-cartao').getBoundingClientRect();return {x:r.left+20,y:r.top+r.height/2};})()`);
+  await call("Input.dispatchMouseEvent",{type:"mousePressed",button:"left",clickCount:1,...pCartao});
+  const pausa=await evaluate("(() => {const r=document.querySelector('[data-navegar-quadro]').getBoundingClientRect();return {x:r.left+100,y:r.top+4};})()");
+  await call("Input.dispatchMouseEvent",{type:"mouseMoved",button:"left",buttons:1,...pausa});
+  assert.ok(await evaluate("!document.body.classList.contains('arrastando-cartao')&&document.querySelector('[data-navegar-quadro]').hasAttribute('data-segurar')"),"Novo gesto nao pode liberar a gravacao pendente");
+  await call("Input.dispatchMouseEvent",{type:"mouseReleased",button:"left",clickCount:1,...pausa});
+  await evaluate("window.terminarLista();window.fetch=window.fetchOriginal");
+  await esperar(() => evaluate("!document.querySelector('[data-navegar-quadro]').hasAttribute('data-segurar')"),"Gravacao pendente nao encerrou");
+  // A borda permite levar uma coluna ate o final, mesmo fora da largura inicial.
+  await call("Emulation.setDeviceMetricsOverride",{width:1024,height:800,deviceScaleFactor:1,mobile:false});
+  await navegar(`/demandas/${quadro}/`);
+  await iniciarLista(listas[1],listas[0]);
+  const pontoBorda=await evaluate("(() => {const r=document.querySelector('[data-navegar-quadro]').getBoundingClientRect();return {x:r.right-12,y:r.top+35};})()");
+  await call("Input.dispatchMouseEvent",{type:"mouseMoved",button:"left",buttons:1,...pontoBorda});
+  try {
+    await esperar(() => evaluate("(() => {const q=document.querySelector('[data-navegar-quadro]');return q.scrollLeft>100&&q.scrollLeft>=q.scrollWidth-q.clientWidth-2;})()"),"Borda nao rolou o quadro durante o arraste");
+  } catch(erro) {
+    console.log(JSON.stringify({pontoBorda,estado:await evaluate("(() => {const q=document.querySelector('[data-navegar-quadro]');return {scroll:q.scrollLeft,max:q.scrollWidth-q.clientWidth,rect:q.getBoundingClientRect().toJSON(),classe:document.body.className,ordem:Array.from(q.children).map(e=>e.dataset.lista),fantasma:document.querySelector('.lista-fantasma')?.style.transform};})()") }));
+    throw erro;
+  }
+  await call("Input.dispatchMouseEvent",{type:"mouseReleased",button:"left",clickCount:1,...pontoBorda});
+  await esperar(async () => (await ordemListas()).at(-1)===listas[1],"Arrastar pela borda nao levou a coluna ao fim");
+  assert.deepEqual(await app.banco.consultar("SELECT id,lista_id,posicao FROM core_cartao ORDER BY id"),antesDeNavegar,"Ordenar listas nao altera os cartoes");
+  await evaluate("document.querySelector('.lista-menu>summary').click()");
+  assert.ok(await evaluate("document.querySelector('.lista-menu').open&&!document.body.classList.contains('arrastando-lista')"),"Menu continua abrindo");
+  await evaluate("document.querySelector('.lista-menu').open=false");
   const abrir=await evaluate(`(() => {const a=document.querySelector('[data-cartao="${destaque}"] .abrir-cartao');a.scrollIntoView({block:'nearest'});const r=a.getBoundingClientRect();return {x:r.left+20,y:r.top+r.height/2};})()`);
   await call("Input.dispatchMouseEvent",{type:"mousePressed",button:"left",clickCount:1,...abrir});
   await call("Input.dispatchMouseEvent",{type:"mouseReleased",button:"left",clickCount:1,...abrir});
@@ -276,6 +350,17 @@ try {
   // Uma demanda chega enquanto a pagina do destinatario ja esta aberta.
   const nMatsui = app.navegador(); await nMatsui.entrar("matsui");
   for (const [name, value] of nMatsui.cookies) await call("Network.setCookie", { name, value, url: app.base, httpOnly: true });
+  await navegar(`/demandas/${quadro}/`);
+  assert.ok(await g.moverLista(listas[0],{antes:null,ordem:await ordemListas(),incluirArquivadas:false}));
+  const ordemAoVivo=await ordemListas();
+  await esperar(() => evaluate(`JSON.stringify(Array.from(document.querySelectorAll('[data-lista]')).map(l=>Number(l.dataset.lista)))===${JSON.stringify(JSON.stringify(ordemAoVivo))}`),"Ordem das listas nao chegou por SSE");
+  await navegar(`/demandas/${quadroEquipe}/`);
+  assert.equal(await evaluate("document.querySelectorAll('[data-mover-lista]').length"),0,"Leitor nao recebe cabecalhos para mover");
+  const fundoLeitor=await evaluate("(() => {const r=document.querySelector('[data-navegar-quadro]').getBoundingClientRect();return {x:r.left+300,y:r.top+5};})()");
+  await call("Input.dispatchMouseEvent",{type:"mousePressed",button:"left",clickCount:1,...fundoLeitor});
+  await call("Input.dispatchMouseEvent",{type:"mouseMoved",button:"left",buttons:1,x:fundoLeitor.x-150,y:fundoLeitor.y});
+  assert.ok(await evaluate("document.body.classList.contains('navegando-quadro')&&document.querySelector('[data-navegar-quadro]').scrollLeft>0"),"Leitor deve conseguir puxar o fundo");
+  await call("Input.dispatchMouseEvent",{type:"mouseReleased",button:"left",clickCount:1,x:fundoLeitor.x-150,y:fundoLeitor.y});
   await navegar("/demandas/");
   const novo = await g.criarCartao({ titulo: "Chegou com a tela aberta", tipo: "demanda", lista: listas[0] }, { id: ana });
   await gravarChat.enviar({ id: ana, username: "Ana" }, { id: conversa, tipo: "direta" }, "Mais uma entrega", { tipo: "cartao", ref_id: novo, ref_edicao: true });
@@ -289,7 +374,7 @@ try {
   assert.equal((await navegador.post(`/esteira/novo/?projeto=${projetoZen}`,{titulo:"Entrega ao vivo no projeto",tipo:"post",etapa:etapasZen[0].id,prioridade:"media",equipe:"",responsavel:"",aprovacao:"",descricao:"",prazo:""})).status,302);
   await esperar(() => evaluate("document.body.textContent.includes('Entrega ao vivo no projeto')"), "Projeto nao recebeu trabalho por SSE");
   assert.deepEqual(erros, []);
-  console.log(JSON.stringify({ imagens, resultados, verificacoes: ["Estrelas no login e pedido de acesso nos dois temas", "Movimento reduzido preserva estrelas paradas", "Botoes sem quadrado com seta e login centralizado", "Temas com fundos da referencia e botao pelo teclado", "Escolha do tema persistida", "Sino com agenda e um resumo do chat por SSE", "Ler avisos preserva o chat; ler chat em outra aba atualiza o sino", "Seletor da Visao geral", "Preferencia pessoal persistida", "Visao geral e demandas atualizadas por SSE", "Busca de quadros", "Arrastar entre listas", "Cinco combinacoes de tela e tema, incluindo celular na horizontal", "Sem erros de JavaScript"] }, null, 2));
+  console.log(JSON.stringify({ imagens, resultados, verificacoes: ["Estrelas no login e pedido de acesso nos dois temas", "Movimento reduzido preserva estrelas paradas", "Botoes sem quadrado com seta e login centralizado", "Temas com fundos da referencia e botao pelo teclado", "Escolha do tema persistida", "Sino com agenda e um resumo do chat por SSE", "Ler avisos preserva o chat; ler chat em outra aba atualiza o sino", "Preferencia pessoal persistida", "Visao geral e demandas atualizadas por SSE", "Busca de quadros", "Cartoes entre listas e etapas do projeto", "Colunas pelo cabecalho: persistencia, cancelamentos, falhas e rolagem nas bordas", "Ordem das colunas atualizada por SSE", "Fundo navegavel para editores e leitores", somenteGestos ? "Capturas reduzidas para repetir os gestos" : "Cinco combinacoes de tela e tema, incluindo celular na horizontal", "Sem erros de JavaScript"] }, null, 2));
   await cdp("Browser.close");
 } finally {
   if (ws?.readyState === 1) ws.close();

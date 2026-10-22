@@ -116,6 +116,7 @@
     if (evento.target.closest("button, input, select, textarea, label, form")) return null;
     var cartao = evento.target.closest("[data-arrastar]");
     if (!cartao || !cartao.closest("[data-quadro]") || !cartao.closest("[data-soltar-em]")) return null;
+    if (cartao.closest("[data-quadro]").hasAttribute("data-segurar")) return null;
     return cartao;
   }
 

@@ -574,6 +574,18 @@ horizontalmente. Funciona também para leitores, não altera dados e ignora cart
 formulários e botões. No toque continua valendo a rolagem nativa e a pressão para pegar cartões.
 Durante o gesto a atualização do bloco fica segurada; a rolagem e o SSE são liberados ao soltar.
 
+**Arrastar listas/colunas**: pegue pelo cabeçalho e leve para a posição desejada. A coluna
+inteira acompanha o mouse, a vaga indica onde vai ficar e as bordas rolam o quadro. Esc,
+perda de foco/captura, botão solto ou soltar fora do quadro cancelam sem gravar. O fundo
+continua sendo navegação, sem disputar o gesto com o cabeçalho. No toque, os menus
+“Para a esquerda/direita” e a rolagem nativa seguem disponíveis, inclusive sem JavaScript.
+Só dono/editor recebem `data-mover-lista`. A mesma rota `mover_lista` aceita o formulário
+anterior ou `antes`, `ordem` (IDs visíveis antes do gesto) e `arquivadas` (0/1), com CSRF.
+`moverLista` serializa os movimentos por quadro, confere a ordem na transação e responde
+409 se estiver desatualizada ou se o destino não pertencer às listas exibidas. As arquivadas
+ocultas preservam suas posições; cartões e permissões não mudam. O bloco fica segurado
+até a resposta, depois confirma a ordem por SSE. Falha devolve a coluna e mostra aviso.
+
 ## Estrutura
 
 ```

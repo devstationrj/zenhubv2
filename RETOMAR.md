@@ -109,6 +109,23 @@ pg-mem. Migrações até `0014`.
 
 ## Próximos passos prováveis
 
+### Arrastar listas/colunas nas Demandas (22/10/2026, Codex)
+
+- Resposta do usuário **“2 e 3”**: mover listas/colunas e puxar o fundo para navegar.
+  Navegação já existia; o cabeçalho agora move a coluna inteira, com vaga e rolagem nas bordas.
+- `demandas.js` separa os gestos. Esc, foco/captura, botão solto e soltar fora cancelam.
+  Toque mantém rolagem nativa e menus esquerda/direita; leitores só navegam pelo fundo.
+- `moverLista` mantém o menu e aceita posição via `antes` + ordem anterior das listas visíveis.
+  Validação na transação, bloqueio por quadro e resposta 409 para conflito/destino inválido.
+  Arquivadas ocultas conservam seus lugares; cartões não mudam. Sem migração de schema.
+- SSE fica segurado até salvar, atualiza os outros participantes e reconcilia a posição.
+  Falhas devolvem a coluna com aviso. Arraste de cartão não começa em bloco já segurado.
+- Testes dedicados cobrem persistência, acesso, CSRF, conflito, campos inválidos, arquivadas e SSE.
+- Validação: **479 testes SQLite** e **32 PostgreSQL simulado** passaram. QA completo gerou
+  **100 capturas**, com desktop/mobile nos dois temas; testes reais no Chrome incluem ordem
+  persistida, SSE, cancelamentos, falha de rede, gravação pendente e rolagem pela borda até o fim.
+  `node scripts/verificar-operacional.mjs --gestos` permite repetir os gestos com menos capturas.
+
 ### Arrastar com o mouse nas Demandas (22/10/2026, Codex)
 
 - Arraste dos cartões captura o ponteiro e funciona pelo título. Esc, perda de foco/captura ou

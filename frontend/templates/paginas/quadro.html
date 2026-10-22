@@ -5,8 +5,9 @@
 {#
   Um quadro, no jeito do Trello: listas lado a lado, cartões de demanda e de
   anotação, e uma lista nova no fim. Quem edita arrasta os cartões de uma lista
-  para outra e muda a ordem dentro da lista (static/js/quadro.js); quem só vê
-  abre os cartões e lê. Tudo se atualiza sozinho pelo assunto "quadro:<id>".
+  para outra e muda a ordem dentro da lista (static/js/quadro.js). O cabecalho
+  move a lista inteira (demandas.js). Quem só vê abre os cartões e navega pelo
+  fundo. Tudo se atualiza sozinho pelo assunto "quadro:<id>".
 #}
 <div class="quadro-cenario quadro-cor-{{ quadro.cor }}" {% if quadro.capa %}style="--quadro-capa:url('/media/{{ quadro.capa }}')"{% endif %}>
 <div class="quadro-topo">
@@ -47,9 +48,10 @@
   <p class="aviso-leitura">Este quadro foi compartilhado com você só para ver.</p>
 {% endif %}
 
-<p class="quadro-dica-mouse">{% if pode_mexer %}Arraste os cartões para organizar. {% endif %}Para navegar para os lados, segure e puxe o fundo do quadro.</p>
+<p class="quadro-dica-mouse">{% if pode_mexer %}Arraste os cartões ou o cabeçalho das listas para organizar. {% endif %}Para navegar para os lados, segure e puxe o fundo do quadro.</p>
 <div class="board quadro-pessoal" data-quadro="lista" data-ordem
      data-navegar-quadro
+     data-listas-arquivadas="{% if filtros.estado == 'arquivados' %}1{% else %}0{% endif %}"
      data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="quadro:{{ quadro.id }}">
   {% include "parciais/_quadro.html" %}
 </div>

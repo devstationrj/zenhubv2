@@ -359,8 +359,16 @@ export function registrarDemandas(app, ctx) {
     const id = idDe(req.params.pk);
     const acesso = id ? await quadros.acessoPelaLista(banco, req.usuario, id) : null;
     if (!confere(req, res, acesso, "editar")) return;
-    await gravar.moverLista(id, String(req.body.direcao ?? ""));
-    return res.redirect(url("quadro", acesso.quadro.id));
+    let destino = String(req.body.direcao ?? "");
+    if (Object.hasOwn(req.body, "antes")) {
+      const antes = req.body.antes === "" ? null : idDe(req.body.antes);
+      const ordem = typeof req.body.ordem === "string" ? req.body.ordem.split(",").map(idDe) : [];
+      if ((req.body.antes !== "" && antes === null) || !ordem.length || ordem.some((id) => id === null) ||
+          !["0", "1"].includes(req.body.arquivadas)) return res.status(400).end();
+      destino = { antes, ordem, incluirArquivadas: req.body.arquivadas === "1" };
+    }
+    const moveu = await gravar.moverLista(id, destino);
+    return respostaDeMover(req, res, moveu, url("quadro", acesso.quadro.id));
   });
 
   // ------------------------------------------------------------- um quadro
