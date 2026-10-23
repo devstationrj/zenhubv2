@@ -4,6 +4,24 @@
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
 
+### Marca apenas Central Zen (23/10/2026, Codex)
+
+- Login HTML e React, pedido de acesso e rodapés mostram apenas **Central Zen** como
+  marca. Removido o subtítulo que associava o produto ao departamento Marketing.
+- README, contexto da documentação, metadados do pacote, descrição do serviço de
+  instalação e comentários dos assets adotam o mesmo nome. Exemplo de cargo do
+  perfil também ficou independente da equipe Marketing.
+- A carga inicial passa a criar o projeto “Central Zen”; reutiliza o projeto com
+  nome legado se já existir, sem duplicar ou alterar seus dados e arquivos.
+- Nomes de equipes existentes, grupo interno `Marketing` (nível Editor) e integração
+  RD Station Marketing permanecem: são dados/permissões/produto externo, não a marca.
+- Build e auditoria passaram; **79 testes selecionados passaram** (acesso, pedidos,
+  perfil, telas e builds React/Tailwind). Carga inicial conferida em SQLite e pg-mem:
+  novo nome, repetição sem duplicatas e conservação dos dados/vínculos do nome legado.
+- QA em Chrome isolado: **oito capturas**, entrada e pedido de acesso em 1440/390,
+  dois temas, React carregado, estrelas mantidas e nenhum overflow/erro JavaScript.
+  Capturas: `%TEMP%\central-marca-visual-OsSPFV\imagens`.
+
 ### Auditoria de uso do código, com prioridade no backend (23/10/2026, Codex)
 
 - Relatório completo em `docs/auditoria-codigo.md`. Grafo real: 90 módulos do backend,

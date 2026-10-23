@@ -27,7 +27,6 @@ function Login({ acao, csrf, proximo, erro, usuarioInicial, senhaInicial }) {
     <>
       <div className="login-marca">
         <b>Central Zen</b>
-        <span>Marketing</span>
       </div>
 
       {erro && <div className="login-erro" role="alert">{erro}</div>}

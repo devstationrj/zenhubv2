@@ -1,6 +1,6 @@
-# Central Zen — painel de marketing
+# Central Zen
 
-Painel operacional do marketing: agenda semanal, quadros de demandas e anotações (de cada conta, compartilháveis), projetos e
+Central das equipes: agenda semanal, quadros de demandas e anotações (de cada conta, compartilháveis), projetos e
 arquivos, métricas por canal, influenciadores e perfis dos diretores.
 Tudo **em tempo real**: quando alguém muda algo, a tela dos outros muda na hora.
 

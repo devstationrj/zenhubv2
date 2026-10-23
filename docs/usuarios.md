@@ -10,10 +10,10 @@ saber se a pessoa está online.
 
 | Pessoa | Usuário | Nível | Situação |
 |---|---|---|---|
-| Matheus Passos (líder) | `matheus` | Editor (Marketing) | criada agora |
-| Erichris | `erichris` | Editor (Marketing) | criada agora |
-| Matsui | `matsui` | Editor (Marketing) | criada agora |
-| Thais | `thais` | Editor (Marketing) | criada agora |
+| Matheus Passos (líder) | `matheus` | Editor | criada agora |
+| Erichris | `erichris` | Editor | criada agora |
+| Matsui | `matsui` | Editor | criada agora |
+| Thais | `thais` | Editor | criada agora |
 | Guilherme | `Guilherme` | Superusuário | já existia, não mexi |
 
 - **Senhas iniciais**: estão em `docs/senhas-iniciais.local.md`, que fica **fora do git**.

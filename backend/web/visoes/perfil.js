@@ -8,7 +8,7 @@ const DEFINICAO = {
   modelo: "responsavel",
   campos: [
     { nome: "nome", placeholder: "Como você quer aparecer na Central" },
-    { nome: "area", rotulo: "cargo ou área", placeholder: "Ex.: Marketing · Conteúdo" },
+    { nome: "area", rotulo: "cargo ou área", placeholder: "Ex.: Financeiro · Analista" },
     { nome: "email", tipo: "texto", email: true, branco: true, max: 254, rotulo: "e-mail de contato" },
     { nome: "bio", rotulo: "sobre você", linhas: 4, placeholder: "Conte um pouco sobre seu trabalho. Até 400 caracteres." },
   ],

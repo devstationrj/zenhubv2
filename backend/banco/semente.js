@@ -23,7 +23,7 @@ const ROTINA = [
 
 // [nome, status, responsavel, progresso, descricao]
 const PROJETOS = [
-  ["Central de Marketing", "andamento", "Guilherme", 30,
+  ["Central Zen", "andamento", "Guilherme", 30,
     "Reunir agenda, demandas, projetos, metricas e parceiros em um lugar so."],
   ["Trafego pago — cotacao de seguro", "andamento", null, 40,
     "Campanhas de Meta e Google voltadas para pedido de cotacao."],
@@ -38,10 +38,10 @@ const PROJETOS = [
 // [nome, tipo, projeto, observacoes]
 const ARQUIVOS = [
   ["Brutos de video", "pasta", "Podcast", "Material de gravacao, separado por data."],
-  ["Artes finais", "pasta", "Central de Marketing", "Pecas aprovadas, prontas para publicar."],
+  ["Artes finais", "pasta", "Central Zen", "Pecas aprovadas, prontas para publicar."],
   ["Planilha de trafego pago", "planilha", "Trafego pago — cotacao de seguro", "Base manual ate a API do Meta entrar."],
   ["Contratos de influenciadores", "pasta", "Influenciadores", ""],
-  ["Identidade visual", "pasta", "Central de Marketing", "Logos, fontes e paleta da marca."],
+  ["Identidade visual", "pasta", "Central Zen", "Logos, fontes e paleta da marca."],
 ];
 
 /**
@@ -58,6 +58,15 @@ export async function popularInicial(banco, { semanas = 4, fuso, escrever = () =
 
   const projetos = {};
   for (const [nome, status, responsavel, progresso, descricao] of PROJETOS) {
+    if (nome === "Central Zen") {
+      // O projeto semeado antes da mudança de marca pode conter trabalho real.
+      // Reutilizá-lo conserva os dados e a idempotência da carga inicial.
+      const existente = await banco.um(
+        "SELECT id FROM core_projeto WHERE nome IN (?, ?) ORDER BY CASE WHEN nome = ? THEN 0 ELSE 1 END, id LIMIT 1",
+        [nome, "Central de Marketing", nome],
+      );
+      if (existente) { projetos[nome] = existente.id; continue; }
+    }
     const { id, criado } = await inserirSeNaoExiste(banco, "projeto", { nome }, {
       status, responsavel: pessoas[responsavel] ?? null, progresso, descricao,
     });

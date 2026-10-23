@@ -1,4 +1,4 @@
-/* Central de Marketing — a camada de passar o mouse dos gráficos de montanha.
+/* Central Zen — a camada de passar o mouse dos gráficos de montanha.
 
    Cada <figure data-montanha> traz os pontos já calculados pelo servidor
    ([x, y, rótulo, valor] no espaço do viewBox). Aqui só se mostra:

@@ -1,4 +1,4 @@
-/* Central de Marketing — o seletor animado das Métricas (integrações) e da
+/* Central Zen — o seletor animado das Métricas (integrações) e da
    Visão geral (frentes). O nome do parâmetro da URL vem de data-parametro.
 
    Cada item é um link (?fonte=...) que funciona sozinho. Aqui a troca passa a

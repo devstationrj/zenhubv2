@@ -1,12 +1,11 @@
-# Central Zen — painel de marketing
+# Central Zen
 
-Painel operacional do setor de marketing de uma corretora de seguros brasileira.
-Substitui uma lista manuscrita de demandas e planilhas soltas.
+Sistema de trabalho da Zen: demandas, agenda, projetos, arquivos e comunicação das equipes.
+Reúne a operação e as informações compartilhadas em um só lugar.
 
 ## Contexto do negócio
 
-O time de marketing da Zen Seguros trabalha com estas frentes, e cada uma virou
-uma parte do painel:
+As equipes da Zen usam a Central para organizar o trabalho e acompanhar estas frentes:
 
 | Frente | Onde está |
 |---|---|
@@ -730,6 +729,13 @@ nome aparecer ao passar o mouse) e abre de novo. A escolha fica no navegador
 (`central-zen:nav`) e `tema.js` a restaura antes de pintar, como faz com o tema. No celular a
 gaveta abre pela esquerda e a seta não existe.
 
+Desde 23/10/2026, a identificação do sistema usa apenas **Central Zen**, também no login
+(HTML e React), pedido de acesso, rodapés, metadados e instalação. A marca representa
+todas as equipes. O nome Marketing permanece quando identifica uma equipe, o grupo
+interno do nível Editor ou o produto RD Station Marketing. A carga inicial cria o
+projeto “Central Zen”; instalações com o projeto de nome legado o reutilizam, sem
+renomear conteúdo existente ou duplicar seus vínculos.
+
 **Quem está online** aparece no cartão da Equipe: ponto verde e "Online" para a conta que tem
 alguma tela do painel aberta; "Offline" (tem conta, não está) e "Sem acesso ao painel" (sem
 conta ou bloqueada) ficam com o cartão meio transparente. Sai da conexão de tempo real
@@ -858,7 +864,7 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   O **esqueleto** é "moldura e folha" (*tinted frame, white sheet*, o arranjo mais comum entre
   os painéis de referência): a **barra lateral** (`parciais/_navegacao.html`, 228px, marca em cima, as
   seções em grupos com ícone SVG inline, a conta embaixo) e a **barra do topo** (`.barra-topo`, 48px,
-  no `base.html`: a trilha "Central de Marketing / tela", a ação principal e o
+  no `base.html`: a trilha "Central Zen / tela", a ação principal e o
   seletor de tema) formam um L na cor do fundo, sem linha entre elas; a tela vive numa **folha**
   na cor do fundo (`main.folha`, borda de 1px, cantos de 16px, 8px afastada da direita e de baixo) que começa
   com o título a 24px e a frase do dia. As abas ficam na barra lateral porque são dez destinos:

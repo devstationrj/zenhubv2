@@ -1,4 +1,4 @@
-// Os grupos do chat (22/10/2026): a comunicacao da empresa inteira, nao so do Marketing.
+// Os grupos do chat (22/10/2026): a comunicacao de todas as equipes da Central Zen.
 //
 // Um grupo (core_conversa.tipo = "grupo") tem nome, quem criou, quando nasceu e, se
 // for temporario, a data em que encerra sozinho (encerra_em). Os MEMBROS sao pessoas

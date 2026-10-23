@@ -1,4 +1,4 @@
-/* Central de Marketing — tempo real.
+/* Central Zen — tempo real.
 
    Como funciona:
      1. A pagina abre UMA conexao com o servidor (/eventos/) dizendo quais
