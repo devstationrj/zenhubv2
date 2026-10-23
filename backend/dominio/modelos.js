@@ -67,13 +67,13 @@ export const CORES_EQUIPE = [
 
 // O cartao do projeto e personalizado (22/10/2026): cor (as mesmas das equipes),
 // borda e a fonte do titulo. Sao classes de CSS, nao valores livres.
-export const BORDAS_PROJETO = [
+const BORDAS_PROJETO = [
   ["fina", "Fina"],
   ["grossa", "Grossa, na cor"],
   ["nenhuma", "Sem borda"],
 ];
 
-export const FONTES_TITULO = [
+const FONTES_TITULO = [
   ["padrao", "Padrão (DM Sans)"],
   ["destaque", "Destaque (caixa alta, pesada)"],
   ["serifa", "Serifa (editorial)"],

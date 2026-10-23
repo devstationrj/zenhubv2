@@ -22,7 +22,7 @@ const NOME_DE_SEGREDO = /TOKEN|SECRET|KEY/;
 const TAMANHO_MINIMO_DO_SEGREDO = 8;
 
 /** Todas as variaveis obrigatorias estao preenchidas? */
-export function configurada(fonte, env) {
+function configurada(fonte, env) {
   return fonte.variaveis.every((nome) => Boolean(env[nome]));
 }
 

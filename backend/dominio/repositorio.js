@@ -38,7 +38,7 @@ function paraBanco(campo, valor) {
 }
 
 /** Linha do banco -> objeto da aplicacao (booleano de verdade, nao 0/1). */
-export function hidratar(chave, linha) {
+function hidratar(chave, linha) {
   if (!linha) return undefined;
   const resultado = { ...linha };
   for (const [nome, campo] of Object.entries(modeloDe(chave).campos)) {

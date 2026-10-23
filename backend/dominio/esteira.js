@@ -18,7 +18,7 @@ import { APROVACOES, CORES_EQUIPE, PRIORIDADES, TIPOS_TRABALHO, rotuloDe } from 
 import { podeAdministrar, podeEditar } from "./permissoes.js";
 import { agoraParaBanco, diferencaDias } from "./tempo.js";
 
-export const ASSUNTOS = ["esteira", "pauta", "fluxo", "visao", "projetos"];
+const ASSUNTOS = ["esteira", "pauta", "fluxo", "visao", "projetos"];
 
 // ------------------------------------------------------------------ alcance
 

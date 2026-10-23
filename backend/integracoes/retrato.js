@@ -15,8 +15,8 @@
 
 import { primeiroDoMes, somarDias } from "../dominio/tempo.js";
 
-export const VALIDADE_MINUTOS = 5;
-export const PISO_SEGUNDOS = 30;
+const VALIDADE_MINUTOS = 5;
+const PISO_SEGUNDOS = 30;
 
 /**
  * @param {object}   p

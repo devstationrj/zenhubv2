@@ -12,7 +12,7 @@ import {
 } from "./modelos.js";
 import { filtroDaAgenda, equipesDoItem } from "./agenda.js";
 export { alcanceDaAgenda } from "./agenda.js";
-import { dataValida, inicioDaSemana, minutosDesde, primeiroDoMes, somarDias } from "./tempo.js";
+import { dataValida, inicioDaSemana, minutosDesde, somarDias } from "./tempo.js";
 
 // ------------------------------------------------------------------ decoracao
 
@@ -100,7 +100,7 @@ export async function visaoGeral(banco, hoje, alcance = null) {
 // --------------------------------------------------------------------- agenda
 
 /** "?semana=" chegou como texto qualquer: so numero razoavel vale (10 anos para cada lado). */
-export function deslocamentoDeSemana(bruto) {
+function deslocamentoDeSemana(bruto) {
   const t = String(bruto ?? "").trim();
   if (!/^-?\d{1,4}$/.test(t)) return 0;
   const n = Number(t);
@@ -126,7 +126,7 @@ export async function semanaDaAgenda(banco, hoje, deslocamentoBruto, alcance = n
 }
 
 /** "?mes=" chegou como texto qualquer: so "AAAA-MM" razoavel vale; senao, o mes de hoje. */
-export function mesPedido(bruto, hoje) {
+function mesPedido(bruto, hoje) {
   const t = String(bruto ?? "").trim();
   if (/^\d{4}-\d{2}$/.test(t) && dataValida(`${t}-01`)) {
     const ano = Number(t.slice(0, 4));
@@ -136,7 +136,7 @@ export function mesPedido(bruto, hoje) {
 }
 
 /** Soma meses a um "AAAA-MM". */
-export function somarMeses(mes, n) {
+function somarMeses(mes, n) {
   const [ano, m] = mes.split("-").map(Number);
   const d = new Date(Date.UTC(ano, m - 1 + n, 1));
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
@@ -257,10 +257,6 @@ export async function arquivos(banco, { tipo = "" } = {}) {
   };
 }
 
-export async function projetosEArquivos(banco) {
-  return { projetos: await projetos(banco), arquivos: (await arquivos(banco)).grupos.flatMap((g) => g.arquivos) };
-}
-
 // --------------------------------------------------------------------- canais
 
 /** Um cartao por canal: o mes mais recente e a variacao de leads contra o anterior. */
@@ -337,32 +333,6 @@ export async function perfis(banco) {
     // Quanto da meta semanal foi cumprido, em %. null quando nao ha meta.
     aderencia: p.meta_semanal ? Math.round((p.posts_semana / p.meta_semanal) * 100) : null,
   }));
-}
-
-// --------------------------------------------------------------------- equipe
-
-/** Quem pode ser responsavel por um item da agenda ou projeto. Quem sai e desativado, nao apagado. */
-export async function equipe(banco) {
-  // Contagens em tabelas derivadas (uma passada em cada tabela), nao em subselects
-  // correlacionados (uma consulta por pessoa).
-  const pessoas = (
-    await banco.consultar(
-      `SELECT r.*, COALESCE(i.n, 0) AS n_agenda, COALESCE(p.n, 0) AS n_projetos, u.is_active AS conta_ativa
-         FROM core_responsavel r
-         LEFT JOIN auth_user u ON u.id = r.usuario_id
-         LEFT JOIN (SELECT responsavel_id, COUNT(*) AS n FROM core_projeto GROUP BY responsavel_id) p ON p.responsavel_id = r.id
-         LEFT JOIN (SELECT responsavel_id, COUNT(*) AS n FROM core_itemagenda GROUP BY responsavel_id) i ON i.responsavel_id = r.id
-        ORDER BY r.nome`,
-    )
-  ).map((p) => ({
-    ...p, ativo: Boolean(p.ativo), lider: Boolean(p.lider), conta_ativa: Boolean(p.conta_ativa), iniciais: iniciais(p.nome),
-  }));
-  // Quem lidera fica sozinho no topo da tela; os demais, na fileira de baixo.
-  return {
-    lideres: pessoas.filter((p) => p.ativo && p.lider),
-    ativas: pessoas.filter((p) => p.ativo && !p.lider),
-    inativas: pessoas.filter((p) => !p.ativo),
-  };
 }
 
 // -------------------------------------------------------------- administracao

@@ -4,7 +4,7 @@ import path from "node:path";
 import { tipoDoAnexo } from "../arquivos.js";
 import { baixarArquivo } from "./http.js";
 
-export const LIMITE_ARQUIVO_TRELLO = 250 * 1024 * 1024;
+const LIMITE_ARQUIVO_TRELLO = 250 * 1024 * 1024;
 const RESERVA_DISCO = 64 * 1024 * 1024;
 export const idTrello = (v) => typeof v === "string" && /^[a-f\d]{24}$/i.test(v);
 

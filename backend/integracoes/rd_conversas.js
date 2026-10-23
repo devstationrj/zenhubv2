@@ -30,7 +30,7 @@ const API = "https://api.tallos.com.br";
 const MAX_ATENDENTES = 80;
 const EQUIPE_VALE_MINUTOS = 60;
 
-export const estaLigado = temTodas(VARIAVEIS);
+const estaLigado = temTodas(VARIAVEIS);
 
 const pedir = (env, caminho, params = {}) => {
   const busca = new URLSearchParams(params).toString();
@@ -55,7 +55,7 @@ const nota = (n) => (Number.isFinite(Number(n)) && Number(n) > 0 ? Math.round(Nu
  * Quem atende e em que setor: [{ id, nome, setores: [{ chave, nome }] }].
  * Uma chamada para a lista e uma por atendente (a lista nao traz o setor).
  */
-export async function lerEquipe(env) {
+async function lerEquipe(env) {
   const r = await pedir(env, "/v2/employees");
   const todos = (r.employees ?? []).filter((e) => e?.id);
   const equipe = [];

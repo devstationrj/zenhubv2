@@ -23,7 +23,7 @@ import {
 export const GRUPOS = ["Administracao", "Marketing", "Diretoria"];
 
 /** As etapas com que a esteira nasce (migracao 0012): [nome, cor, descricao, entregue]. */
-export const ETAPAS_INICIAIS = [
+const ETAPAS_INICIAIS = [
   ["Pedido", "azul", "O que chegou e ainda não começou.", false],
   ["Roteiro", "roxo", "Texto, pauta e referências sendo escritos.", false],
   ["Produção", "laranja", "Gravação, arte ou edição em andamento.", false],

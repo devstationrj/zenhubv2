@@ -10,7 +10,7 @@ const texto = (v, max = 200) => String(v ?? "").replace(/\0/g, "").slice(0, max)
 const cor = (v) => ({ green: "verde", yellow: "amarelo", orange: "laranja", red: "rosa", purple: "roxo", blue: "azul", sky: "ciano", lime: "verde", pink: "rosa", black: "cinza" })[String(v ?? "").split("_")[0]] || "azul";
 const ordenar = (a) => [...a].sort((x, y) => (Number(x.pos) || 0) - (Number(y.pos) || 0));
 const dataValida = (s) => typeof s === "string" && Number.isFinite(Date.parse(s)) ? new Date(s) : null;
-export function linkSeguro(v) {
+function linkSeguro(v) {
   try { const u = new URL(v); return u.protocol === "https:" && !u.username && !u.password ? u.href : ""; } catch { return ""; }
 }
 

@@ -1,5 +1,5 @@
 // As telas de consulta (projetos, canais, influenciadores...) e as rotas
-// genericas de cadastro dos sete modelos simples.
+// genericas de cadastro dos cinco modelos simples.
 
 import * as consultas from "../../dominio/consultas.js";
 import * as repositorio from "../../dominio/repositorio.js";
@@ -10,7 +10,6 @@ import { avisosDaColeta, CANAL_DA_INTEGRACAO } from "../../integracoes/servico.j
 import { CADASTROS, cadastroDe } from "../cadastros.js";
 import { ROTAS, url } from "../rotas.js";
 import { exigirAba, exigirEdicao, exigirLogin } from "../seguranca.js";
-import { formatarData } from "../templates.js";
 import { fluxoDeCriacao, fluxoDeEdicao, fluxoDeExclusao } from "./crud.js";
 import { hojeDaEmpresa, idDe, naoEncontrado, paginaOuBloco } from "./comum.js";
 import { montarConversas, montarMarketing, montarNumeros, montarYoutube } from "./numeros.js";
@@ -44,11 +43,6 @@ export function registrarPaginas(app, ctx) {
         ...(await consultas.arquivos(banco, { tipo: String(req.query.tipo ?? "") })),
       },
     }));
-
-  // ----------------------------------------- o operacional novo, em construcao
-  //
-  // Esteira, Pauta, Zen Fluxo, Mural e Chat ja existem como abas (escondidas ate
-  // serem liberadas na Administracao); cada uma ganha a tela na sua etapa.
 
   // ---------------------------------------------------------------- canais
   //

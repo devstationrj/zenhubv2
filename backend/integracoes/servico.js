@@ -18,8 +18,8 @@ import { coletar as buscarNasApis } from "./coleta.js";
 import { FONTES } from "./fontes/index.js";
 import { INTEGRACOES } from "./registro.js";
 
-export const VALIDADE_MINUTOS = 5;
-export const PISO_SEGUNDOS = 30;
+const VALIDADE_MINUTOS = 5;
+const PISO_SEGUNDOS = 30;
 
 /** Qual integracao alimenta qual canal de Metrica. */
 export const CANAL_DA_INTEGRACAO = {

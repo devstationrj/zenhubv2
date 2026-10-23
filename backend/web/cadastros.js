@@ -1,8 +1,8 @@
 // Registro dos cadastros simples do painel.
 //
-// Sete modelos precisam da mesma coisa: uma tela de criar, uma de editar e uma
-// de confirmar exclusao. Escrever vinte e uma rotas quase iguais seria vinte e
-// um lugares para o mesmo erro aparecer. Entao as rotas sao tres, genericas, e o
+// Cinco modelos precisam da mesma coisa: uma tela de criar, uma de editar e uma
+// de confirmar exclusao. Escrever quinze rotas quase iguais seria quinze
+// lugares para o mesmo erro aparecer. Entao as rotas sao tres, genericas, e o
 // que muda de um cadastro para o outro mora aqui.
 //
 // Para somar um cadastro novo: descreva o modelo em dominio/modelos.js, o

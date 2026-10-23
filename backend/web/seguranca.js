@@ -75,7 +75,7 @@ export function cabecalhosDeSeguranca(config) {
 
 // -------------------------------------------------------------------- cookies
 
-export function lerCookies(cabecalho) {
+function lerCookies(cabecalho) {
   const cookies = Object.create(null);
   for (const parte of String(cabecalho ?? "").split(";")) {
     const i = parte.indexOf("=");
@@ -92,7 +92,7 @@ export function lerCookies(cabecalho) {
 }
 
 /** __Host- obriga Secure, Path=/ e sem Domain: o navegador recusa o cookie se algo falhar. */
-export const nomeDoCookie = (config) => (config.producao ? "__Host-sessao" : "sessao");
+const nomeDoCookie = (config) => (config.producao ? "__Host-sessao" : "sessao");
 
 function gravarCookie(res, config, valor, segundos) {
   const partes = [

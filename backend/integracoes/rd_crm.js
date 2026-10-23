@@ -30,7 +30,7 @@ const POR_PAGINA = 200;
 const MAX_PAGINAS = 30;
 const SEM_ORIGEM = "Sem origem";
 
-export const estaLigado = temTodas(VARIAVEIS);
+const estaLigado = temTodas(VARIAVEIS);
 
 const url = (env, caminho, params = {}) =>
   `${API}/${caminho}?${new URLSearchParams({ token: env.RD_CRM_TOKEN, ...params })}`;

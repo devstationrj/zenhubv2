@@ -1,6 +1,10 @@
 // Ferramentas dos testes de tela: sobe o painel de verdade (banco em memoria,
 // porta livre) e um "navegador" que guarda cookies e cuida do token de CSRF.
 
+import { mkdtemp, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+
 import pg from "pg";
 import { newDb } from "pg-mem";
 
@@ -17,6 +21,15 @@ const fetchReal = globalThis.fetch;
 export const SENHA = "Senha-Forte-2026!";
 
 const silencioso = { log() {}, warn() {}, error() {} };
+
+async function limparMidiaProvisoria(pasta) {
+  // Só a pasta criada por este helper; nunca a media/ real ou um override do teste.
+  const absoluto = path.resolve(pasta);
+  if (path.dirname(absoluto) !== path.resolve(os.tmpdir()) || !path.basename(absoluto).startsWith("central-web-test-")) {
+    throw new Error("Pasta de mídia de teste fora do diretório temporário esperado.");
+  }
+  await rm(absoluto, { recursive: true, force: true });
+}
 
 /**
  * @returns {Promise<object>} { base, banco, central, hub, coleta, criarConta, navegador, encerrar }
@@ -39,8 +52,19 @@ export async function subir({ env = {}, config: extraConfig = {}, limiteDeLogin 
     : process.env.TESTE_BANCO === "pg"
       ? new BancoPostgres(new (newDb().adapters.createPg().Pool)())
       : new BancoSqlite(":memory:");
+  const midiaProvisoria = Object.hasOwn(extraConfig, "pastaMidia") ? null
+    : await mkdtemp(path.join(os.tmpdir(), "central-web-test-"));
+  if (midiaProvisoria) config.pastaMidia = midiaProvisoria;
   // (o iniciar() ja migra — migrar duas vezes so incomoda o pg-mem)
-  const central = await iniciar({ config, banco, env, registrar: silencioso, agendar: false, limiteDeLogin });
+  let central;
+  try {
+    central = await iniciar({ config, banco, env, registrar: silencioso, agendar: false, limiteDeLogin });
+  } catch (erro) {
+    await banco.fechar();
+    if (esquema) await comCliente((c) => c.query(`DROP SCHEMA ${esquema} CASCADE`));
+    if (midiaProvisoria) await limparMidiaProvisoria(midiaProvisoria);
+    throw erro;
+  }
   const base = `http://127.0.0.1:${central.porta}`;
 
   async function criarConta(username, grupo, extra = {}) {
@@ -59,8 +83,12 @@ export async function subir({ env = {}, config: extraConfig = {}, limiteDeLogin 
     base, banco, central, config, hub: central.hub, coleta: central.coleta, criarConta,
     navegador: () => new Navegador(base),
     encerrar: async () => {
-      await central.encerrar();
-      if (esquema) await comCliente((c) => c.query(`DROP SCHEMA ${esquema} CASCADE`));
+      try {
+        await central.encerrar();
+        if (esquema) await comCliente((c) => c.query(`DROP SCHEMA ${esquema} CASCADE`));
+      } finally {
+        if (midiaProvisoria) await limparMidiaProvisoria(midiaProvisoria);
+      }
     },
   };
 }

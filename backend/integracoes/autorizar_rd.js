@@ -18,7 +18,7 @@ import { pedirJson } from "./http.js";
 
 const AUTORIZAR = "https://api.rd.services/auth/dialog";
 const TROCAR = "https://api.rd.services/auth/token?token_by=code";
-export const PORTA = 8765;
+const PORTA = 8765;
 export const ENDERECO_DE_RETORNO = `http://localhost:${PORTA}/rd`;
 
 export async function autorizarRdMarketing(env) {

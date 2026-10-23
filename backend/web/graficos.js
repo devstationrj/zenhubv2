@@ -10,8 +10,8 @@
 // baixo (a "montanha"); linhas de grade finas e discretas; o eixo comeca no
 // zero, para a altura da montanha dizer a verdade.
 
-export const LARGURA = 640;
-export const ALTURA = 220;
+const LARGURA = 640;
+const ALTURA = 220;
 const MARGEM = { topo: 14, direita: 14, baixo: 26, esquerda: 44 };
 
 // Passos "redondos" entre duas linhas de grade (vezes uma potencia de 10).
@@ -23,7 +23,7 @@ const PASSOS = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
  * Passo inteiro de proposito: os graficos contam coisas (leads, negociacoes,
  * visualizacoes) e reais sem centavos — "2,5 leads" na grade nao existe.
  */
-export function topoRedondo(maximo) {
+function topoRedondo(maximo) {
   if (!(maximo > 0)) return 4;
   const bruto = maximo / 4;
   const ordem = 10 ** Math.floor(Math.log10(bruto));

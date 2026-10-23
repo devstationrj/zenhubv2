@@ -331,9 +331,10 @@ o tenha abre a imagem). O cartão carrega a imagem original (não há miniatura 
 guardada na própria linha (`core_responsavel.foto`, arquivo em `media/equipe/`): entra, troca e
 sai pelo formulário de pessoa (`imagemPropria` em `backend/web/cadastros.js`, tratada em
 `visoes/crud.js`), com as mesmas regras de upload das artes; trocar ou excluir apaga o arquivo
-antigo do disco. O cartão é um retângulo de canto vivo, sem sombra nem selo: o retrato inteiro
-em 3:4 e, embaixo, só o nome e a área (sem foto, entram as iniciais). É a exceção ao canto
-arredondado do resto do painel, de propósito. A marca antiga `core_responsavel.lider` pertence
+antigo do disco. A visualização atual é o organograma da própria equipe, com foto ou iniciais,
+nome, área, biografia e presença. O cartão isolado de retrato 3:4 da primeira versão foi
+retirado na auditoria de 23/10/2026, pois já não era carregado por nenhuma tela.
+A marca antiga `core_responsavel.lider` pertence
 ao organograma anterior: a liderança atual é atribuída em cada setor, por `core_equipe.lider_id`,
 na Administração. Cada pessoa tem também uma **biografia** curta (migração `0006`,
 até 400 caracteres), editada no formulário e mostrada no cartão.
@@ -633,7 +634,7 @@ atribuição) ficam preservados no banco, fora da lista, da abertura e do contad
 O contador considera todos os avisos, mesmo que a gaveta mostre só os oito primeiros.
 
 **Menção com @, som e aviso do navegador** (22/10/2026). `@Nome Sobrenome` ou `@login` no texto
-(`contasMencionaveis`, `mencionadosEm`, `htmlDaMensagem` em `dominio/chat.js`; o texto da mensagem
+(`contasMencionaveis` e `htmlDaMensagem` em `dominio/chat.js`; o texto da mensagem
 vai para o template já em HTML seguro, `texto_html`, com `<mark class="mencao">`). Quem é
 mencionado vê o destaque no próprio chat; menções não criam notificações separadas. O seletor do campo
 (`chat.js`, lista de `/chat/contatos/` com quem está online) abre ao digitar `@`. **Som**: o
@@ -771,6 +772,18 @@ anterior ou `antes`, `ordem` (IDs visíveis antes do gesto) e `arquivadas` (0/1)
 409 se estiver desatualizada ou se o destino não pertencer às listas exibidas. As arquivadas
 ocultas preservam suas posições; cartões e permissões não mudam. O bloco fica segurado
 até a resposta, depois confirma a ordem por SSE. Falha devolve a coluna e mostra aviso.
+
+## Auditoria de uso do código
+
+Revisão de 23/10/2026 em `docs/auditoria-codigo.md`: mapeamento dos 90 módulos do backend,
+servidor, CLI, templates, assets e build; limpeza de funções/exports sem uso e da tela
+antiga de Equipe. `npm run auditar` repete o lint, a análise do Knip e o grafo de recursos,
+sem abrir banco ou integrações. Verificações e testes devem rodar em sequência.
+
+Os apps de `test/apoio-web.js` usam mídia temporária própria e limpam somente essa pasta,
+evitando que testes de upload acumulem arquivos na `media/` real. Pastas passadas
+explicitamente continuam sob responsabilidade do teste. Banco, mídias existentes e
+ambientes antigos foram preservados; as pendências locais estão no relatório.
 
 ## Estrutura
 

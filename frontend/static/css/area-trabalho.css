@@ -488,46 +488,8 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
 .yt-videos tbody th a:hover{text-decoration:underline; text-decoration-color:var(--yt-vermelho)}
 .yt-videos tbody th small{display:block; margin-top:2px; font-size:11.5px; font-weight:400; color:var(--yt-apagado)}
 
-/* =====================================================================
-   EQUIPE — quem lidera no topo, no meio; os demais numa fileira abaixo.
-   Cartão de retrato 3:4, nome e área embaixo.
-   ===================================================================== */
-.equipe-lider{display:flex; flex-wrap:wrap; justify-content:center; gap:28px}
-.equipe-pessoas{display:flex; flex-wrap:wrap; justify-content:center; gap:24px; margin-top:12px}
-.equipe-pessoas>.pessoa-cartao{flex:0 1 250px}
-.equipe-lider>.pessoa-cartao{flex:0 1 300px}
-.equipe-pessoas>.empty{flex:1 1 100%}
-.pessoa-cartao{padding:0; gap:0; overflow:hidden; text-align:center; border-radius:var(--r)}
-.pessoa-corpo{display:flex; flex-direction:column; align-items:center; gap:5px; padding:18px 18px 20px; width:100%; min-width:0; flex:1 1 auto}
-.pessoa-cartao h3{font-size:17px; font-weight:600; line-height:1.3}
-.pessoa-area{margin:0; font-size:12.5px; font-weight:500; color:var(--muted)}
-.pessoa-foto{display:block; width:100%; aspect-ratio:3/4; object-fit:cover; object-position:center top; background:var(--surface-3)}
-.pessoa-foto.sem-foto{display:flex; align-items:center; justify-content:center; font-size:46px; font-weight:600; letter-spacing:.04em; color:var(--faint); user-select:none}
-.pessoa-estado{display:flex; align-items:center; gap:7px; margin:6px 0 0; font-size:12px; font-weight:500; color:var(--muted)}
-.pessoa-estado i{flex:0 0 8px; height:8px; border-radius:50%; border:1.5px solid var(--line-strong)}
-.esta-online .pessoa-estado{color:var(--ok)}
-.esta-online .pessoa-estado i{border-color:#2fb574; background:#2fb574; box-shadow:0 0 0 3px #2fb57433}
-.pessoa-cartao:is(.esta-offline,.esta-sem-acesso) .pessoa-foto{filter:grayscale(.6); opacity:.85; transition:filter .2s, opacity .2s}
-.pessoa-cartao:is(.esta-offline,.esta-sem-acesso):is(:hover,:focus-within) .pessoa-foto{filter:none; opacity:1}
+/* Biografia no organograma atual da equipe. */
 .pessoa-bio{margin:10px 0 0; font-size:12.5px; line-height:1.6; color:var(--ink-2); white-space:pre-line; overflow-wrap:anywhere}
-.pessoa-selo{font-size:12px; font-weight:600; color:var(--accent-ink); margin-bottom:2px}
-.equipe-lider .pessoa-cartao h3{font-size:21px}
-.equipe-lider .pessoa-foto.sem-foto{font-size:60px}
-.pessoa-cartao .cartao-ficha{width:100%; margin-top:14px; padding-top:14px; border-top:1px solid var(--line-soft)}
-.equipe-pessoas .cartao-ficha{display:none}
-.pessoa-editar{margin-top:10px; font-size:12.5px; font-weight:500; color:var(--faint); text-decoration:none}
-.pessoa-cartao:hover .pessoa-editar,.pessoa-editar:hover{color:var(--accent)}
-.pessoa-vaga{flex:0 1 300px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; min-height:300px; padding:24px; text-align:center; border:1px dashed var(--line-strong); border-radius:var(--r); color:var(--ink-2); background:var(--surface)}
-.pessoa-vaga b{font-size:18px; font-weight:600; color:var(--ink)}
-.pessoa-vaga small{font-size:12px; line-height:1.6; color:var(--muted); max-width:30ch}
-.pessoa-vaga .pessoa-foto.sem-foto{width:110px; aspect-ratio:3/4; font-size:38px; background:transparent; color:var(--accent); border:1px dashed var(--line-strong); border-radius:8px; margin-bottom:6px}
-@media(max-width:600px){
-  .equipe-pessoas{gap:14px}
-  .equipe-pessoas>.pessoa-cartao{flex-basis:calc(50% - 7px)}
-  .equipe-lider>.pessoa-cartao,.pessoa-vaga{flex-basis:100%}
-  .pessoa-corpo{padding:14px 12px 16px}
-  .equipe-pessoas .pessoa-cartao h3{font-size:15px}
-}
 
 /* =====================================================================
    SELETOR DE INTEGRAÇÕES (Métricas e Visão geral) — um controle segmentado.

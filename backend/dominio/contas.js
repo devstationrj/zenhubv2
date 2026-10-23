@@ -162,7 +162,7 @@ function assinar(id, segredo) {
 }
 
 /** Devolve o identificador se a assinatura do cookie confere; senao null. */
-export function lerCookie(valor, segredo) {
+function lerCookie(valor, segredo) {
   if (typeof valor !== "string") return null;
   const ponto = valor.lastIndexOf(".");
   if (ponto <= 0) return null;

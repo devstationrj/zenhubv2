@@ -17,8 +17,8 @@ import { createWriteStream } from "node:fs";
 import { mkdir, rename, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { conferirImagem, tipoDoAnexo } from "../arquivos.js";
-export { conferirImagem, tipoDoAnexo } from "../arquivos.js";
+import { tipoDoAnexo } from "../arquivos.js";
+export { conferirImagem } from "../arquivos.js";
 
 import busboy from "busboy";
 import express from "express";
@@ -72,10 +72,10 @@ export function nomeParaMostrar(nome) {
 // formulario manda antes dos arquivos, ou o cabecalho): sem isso, um link
 // malicioso aberto por quem esta logado encheria o disco.
 
-export const LIMITES_DO_CHAT = { imagem: 8 * 1024 * 1024, video: 40 * 1024 * 1024, arquivo: 20 * 1024 * 1024 };
-export const ANEXOS_POR_ENVIO = 5;
+const LIMITES_DO_CHAT = { imagem: 8 * 1024 * 1024, video: 40 * 1024 * 1024, arquivo: 20 * 1024 * 1024 };
+const ANEXOS_POR_ENVIO = 5;
 const MAIOR_LIMITE = Math.max(...Object.values(LIMITES_DO_CHAT));
-export function lerAnexosParaODisco(pastaMidia) {
+function lerAnexosParaODisco(pastaMidia) {
   return async function lerAnexos(req, res, next) {
     const corpo = Object.create(null);
     const anexos = [];

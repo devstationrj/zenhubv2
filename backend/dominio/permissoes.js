@@ -19,9 +19,9 @@
 //
 // As telas escondem botao por conveniencia; quem garante a regra e a rota.
 
-export const GRUPO_ADMIN = "Administracao";
-export const GRUPO_MARKETING = "Marketing";
-export const GRUPO_DIRETORIA = "Diretoria";
+const GRUPO_ADMIN = "Administracao";
+const GRUPO_MARKETING = "Marketing";
+const GRUPO_DIRETORIA = "Diretoria";
 
 /** Do mais poderoso para o menos. A tela usa isto para listar. */
 export const NIVEIS = [

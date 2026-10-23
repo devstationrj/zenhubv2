@@ -1,8 +1,36 @@
 # Retomar daqui — Central Zen
 
-Última sessão: 22/10/2026 (branch `separa-backend-frontend`, Render em https://central-1xxk.onrender.com).
+Última sessão: 23/10/2026 (branch `separa-backend-frontend`, Render em https://central-1xxk.onrender.com).
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
+
+### Auditoria de uso do código, com prioridade no backend (23/10/2026, Codex)
+
+- Relatório completo em `docs/auditoria-codigo.md`. Grafo real: 90 módulos do backend,
+  86 no servidor e 46 no CLI; nenhum arquivo de backend órfão. Conferidos também
+  build, ferramentas, testes, 80 templates e 26 arquivos estáticos.
+- Retiradas seis funções mortas: `mencionadosEm`, `contaParaAcesso`, `lerConfiguracao`,
+  `projetosEArquivos`, `consultas.equipe` e `limparVelhas`. 51 exports sem consumidor
+  externo removidos (45 declarações continuam internas, cinco eram funções mortas,
+  uma reexportação redundante); três imports sem uso também saíram.
+- Removidos `_pessoa_cartao.html` e CSS exclusivo da tela antiga; organograma atual
+  e biografia preservados. Comentários e documentação atualizados. Sem migração,
+  mudança de permissões ou remoção dos redirecionamentos antigos.
+- `npm run auditar` roda ESLint + Knip + `scripts/auditar-recursos.mjs`: imports,
+  exports, dependências, grafo do servidor/CLI, templates, assets e nomes de rotas
+  literais. Configurações `eslint.config.js` e `knip.config.js`; ferramentas só em dev.
+- Encontrado e corrigido acúmulo de uploads dos testes em `media/`: `subir()` agora
+  cria pasta temporária por app, limpa somente essa pasta e preserva overrides.
+  Duas suítes finais não acrescentaram arquivos na mídia real (71 antes/depois).
+- **546 testes SQLite passaram; 545 pg-mem passaram e um rollback foi pulado** por
+  limitação conhecida do simulador. Auditoria passou; testes existentes conferem os
+  builds. Verificações negativas do auditor e isolamento/limpeza de uploads passaram.
+- Leitura do SQLite local identificou `chat/2026/10/exemplo.pdf` sem arquivo e 63
+  arquivos sem correspondência nas colunas de mídia. Nada foi apagado do banco/mídias;
+  restaurar PDF exige original/backup. `.venv/` e `.next/` não são usados, mas ficaram.
+- `npm audit --omit=dev`: zero avisos; versões de produção preservadas. Auditoria
+  completa: quatro avisos altos na cadeia de build Tailwind/watcher/micromatch/braces,
+  sem correção compatível indicada nesta consulta; não aplicar `--force` sem rever.
 
 ### Definir líderes dos setores como administrador (22/10/2026, Codex)
 

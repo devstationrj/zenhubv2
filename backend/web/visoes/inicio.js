@@ -27,7 +27,7 @@ const SECOES = [
   { chave: "mural", nome: "Mural", resumo: "os últimos avisos", aba: "mural" },
 ];
 
-export function perfilDe(usuario) {
+function perfilDe(usuario) {
   if (podeAdministrar(usuario)) return "administracao";
   return podeEditar(usuario) ? "marketing" : "diretoria";
 }

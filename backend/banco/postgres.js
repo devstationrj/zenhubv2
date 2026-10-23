@@ -35,7 +35,7 @@ const dois = (n) => String(n).padStart(2, "0");
  * Usa o tipo da coluna que o proprio resultado informa: um Date sozinho nao diz
  * se era DATE ou TIMESTAMP.
  */
-export function normalizarLinhas(resultado) {
+function normalizarLinhas(resultado) {
   const rows = resultado.rows ?? [];
   const tipoPorColuna = new Map((resultado.fields ?? []).map((f) => [f.name, f.dataTypeID]));
 

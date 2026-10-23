@@ -74,9 +74,14 @@ central-zen/
 | `npm run popular` | equipe, projetos, pastas e rotina da semana (pode repetir sem medo) |
 | `npm run coletar` | busca os números nas plataformas agora |
 | `node backend/cli.js trello` | confere a chave do Trello (mostra os cards) |
-| `npm run build` | refaz o JavaScript da tela de entrar (React) depois de mexer em `frontend/react/` |
+| `npm run build` | refaz os pacotes React e o CSS Tailwind a partir das fontes em `frontend/` |
 | `npm test` | roda todos os testes, sem internet |
 | `npm run test:pg` | roda os mesmos testes num PostgreSQL de verdade (endereço no `.env.teste`) |
+| `npm run lint` | confere nomes inexistentes, imports/variáveis sem uso e erros estáticos no backend e scripts do navegador |
+| `npm run auditar` | confere o lint, arquivos/exports/dependências sem uso e a ligação do backend com templates, rotas e assets |
+
+A auditoria só lê código e não abre o banco nem as chaves de integração. Veja o escopo,
+as correções e as pendências da revisão em [docs/auditoria-codigo.md](docs/auditoria-codigo.md).
 
 ---
 

@@ -64,7 +64,7 @@ export const ROTAS = {
   capa_imagem_cartao: "/demandas/cartoes/:pk/imagens/:anexo/capa/",
   excluir_imagem_cartao: "/demandas/cartoes/:pk/imagens/:anexo/excluir/",
 
-  // Tres rotas servem os sete cadastros simples. :tipo e a chave de cadastros.js.
+  // Tres rotas servem os cinco cadastros simples. :tipo e a chave de cadastros.js.
   criar_cadastro: "/cadastro/:tipo/novo/",
   editar_cadastro: "/cadastro/:tipo/:pk/editar/",
   excluir_cadastro: "/cadastro/:tipo/:pk/excluir/",
@@ -74,10 +74,9 @@ export const ROTAS = {
   projeto_pauta: "/projetos/:pk/pauta/",
   projeto_fluxo: "/projetos/:pk/fluxo/",
   arquivos: "/arquivos/",
-  // As abas do operacional novo (22/10/2026), em construcao: nascem escondidas
-  // (dominio/configuracao.js) e cada uma ganha a tela na sua etapa.
-  // A esteira de producao (visoes/esteira.js): Esteira (kanban), Pauta (lista) e
-  // Zen Fluxo (as etapas). "novo" vem antes de "/esteira/:pk/".
+  // A esteira funciona dentro de Projetos (visoes/esteira.js): kanban, pauta e
+  // etapas. As tres listas antigas redirecionam para Projetos; links de
+  // trabalhos e acoes continuam validos. "novo" vem antes de "/esteira/:pk/".
   esteira: "/esteira/",
   pauta: "/pauta/",
   fluxo: "/fluxo/",

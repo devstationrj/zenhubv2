@@ -25,10 +25,10 @@ const API = "https://www.googleapis.com/youtube/v3";
 // Teto de videos lidos por busca (10 paginas de 50). Canal maior que isso fica
 // com os totais do canal certos e o "mes a mes" so dos 500 mais novos.
 const MAX_PAGINAS = 10;
-export const VARIAVEIS = ["YOUTUBE_API_KEY", "YOUTUBE_CHANNEL_ID"];
+const VARIAVEIS = ["YOUTUBE_API_KEY", "YOUTUBE_CHANNEL_ID"];
 const MESES = 12;
 
-export const estaLigado = temTodas(VARIAVEIS);
+const estaLigado = temTodas(VARIAVEIS);
 
 /**
  * Como perguntar pelo canal: { id: "UC..." } ou { forHandle: "@nome" }.

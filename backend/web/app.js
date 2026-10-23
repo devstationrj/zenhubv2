@@ -208,7 +208,7 @@ export function criarApp(deps) {
 
   // Erro inesperado: a pessoa ve uma mensagem calma; o detalhe vai para o log,
   // nunca para a tela.
-  // eslint-disable-next-line no-unused-vars
+  // Express identifica o tratador de erros pelos quatro argumentos.
   app.use((erro, req, res, _next) => {
     if (erro.type === "entity.too.large") return res.status(413).type("text/plain").send("Envio grande demais.");
     if (erro.status && erro.status < 500) return res.status(erro.status).type("text/plain").send("Pedido inválido.");

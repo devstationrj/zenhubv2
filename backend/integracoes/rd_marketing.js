@@ -31,7 +31,7 @@ const API = "https://api.rd.services";
 // Quantos ativos e campanhas a tela mostra (os de mais conversao/envio primeiro).
 const NA_LISTA = 8;
 
-export const estaLigado = temTodas(VARIAVEIS);
+const estaLigado = temTodas(VARIAVEIS);
 
 /** Troca o refresh token por um access token: { token, expiraEm } (ms). */
 export async function pedirAcesso(env, agora = Date.now()) {

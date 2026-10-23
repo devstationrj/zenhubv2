@@ -1,6 +1,6 @@
 import { podeAdministrar } from "./permissoes.js";
 
-export const MODOS_AGENDA = ["pessoal", "equipe", "conjunta"];
+const MODOS_AGENDA = ["pessoal", "equipe", "conjunta"];
 export function alcanceDaAgenda(usuario) {
   return { pessoa: usuario?.responsavel?.id ?? 0, todasAsEquipes: podeAdministrar(usuario) };
 }

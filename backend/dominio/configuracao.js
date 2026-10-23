@@ -34,12 +34,7 @@ export const ABAS_OCULTAVEIS = [
 
 const chaveDaAba = (aba) => `aba_${aba}_visivel`;
 
-export async function lerConfiguracao(banco, chave, padrao = "") {
-  const linha = await banco.um("SELECT valor FROM core_configuracao WHERE chave = ?", [chave]);
-  return linha ? String(linha.valor) : padrao;
-}
-
-export async function gravarConfiguracao(banco, chave, valor) {
+async function gravarConfiguracao(banco, chave, valor) {
   const agora = agoraParaBanco();
   const r = await banco.executar("UPDATE core_configuracao SET valor = ?, atualizado_em = ? WHERE chave = ?", [String(valor), agora, chave]);
   if (!r.alterados) await banco.inserir("core_configuracao", { chave, valor: String(valor), atualizado_em: agora }, { retorno: null });

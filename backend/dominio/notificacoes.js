@@ -53,12 +53,6 @@ export async function abrir(banco, hub, usuarioId, id) {
   return n.link || "/";
 }
 
-/** Apaga as lidas com mais de `dias` dias (chamado de vez em quando, para a tabela nao crescer sem fim). */
-export async function limparVelhas(banco, dias = 60) {
-  const corte = new Date(Date.now() - dias * 86_400_000).toISOString().replace("T", " ").slice(0, 19);
-  await banco.executar("DELETE FROM core_notificacao WHERE lida = 1 AND criado_em < ?", [corte]);
-}
-
 // ------------------------------------------------------------ destinatarios
 
 /** As contas ativas das pessoas de uma equipe. */

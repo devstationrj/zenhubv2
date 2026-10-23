@@ -3,7 +3,7 @@
 const IDENTIFICADOR = /^[a-z_][a-z0-9_]*$/;
 
 /** Nome de tabela/coluna vem do codigo, nunca do usuario — e mesmo assim confere. */
-export function identificador(nome) {
+function identificador(nome) {
   if (!IDENTIFICADOR.test(nome)) throw new Error(`identificador SQL invalido: ${nome}`);
   return nome;
 }

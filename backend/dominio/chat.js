@@ -190,15 +190,15 @@ export async function contasParaConversar(banco, usuario) {
 //   imagem | video | arquivo   um anexo em media/chat/ (arquivo, nome_arquivo, tamanho);
 //   cartao | trabalho          uma demanda dos quadros ou um trabalho da esteira (ref_id).
 
-export const TIPOS_DE_MENSAGEM = ["texto", "figurinha", "imagem", "video", "arquivo", "cartao", "trabalho", "quadro", "lista"];
+const TIPOS_DE_MENSAGEM = ["texto", "figurinha", "imagem", "video", "arquivo", "cartao", "trabalho", "quadro", "lista"];
 
 /** Um emoji so (uma figurinha e uma reacao sao isso). */
-export function ehEmoji(texto) {
+function ehEmoji(texto) {
   const t = String(texto ?? "").trim();
   return t.length > 0 && t.length <= 16 && /^(\p{Extended_Pictographic}|\p{Emoji_Presentation})(️|‍\p{Extended_Pictographic}|\p{Emoji_Modifier})*$/u.test(t);
 }
 
-export function tamanhoLegivel(bytes) {
+function tamanhoLegivel(bytes) {
   const n = Number(bytes) || 0;
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
@@ -211,7 +211,7 @@ export function tamanhoLegivel(bytes) {
 // aparece marcado no texto; o sino mostra apenas a contagem de nao lidas.
 
 /** As contas ativas com os nomes pelos quais podem ser mencionadas (o nome da pessoa e o login). */
-export async function contasMencionaveis(banco) {
+async function contasMencionaveis(banco) {
   const linhas = await banco.consultar(
     `SELECT u.id, u.username, u.first_name, u.last_name, r.nome AS pessoa
        FROM auth_user u LEFT JOIN core_responsavel r ON r.usuario_id = u.id WHERE u.is_active = 1`,
@@ -247,7 +247,7 @@ const SEGMENTADOR = typeof Intl !== "undefined" && Intl.Segmenter ? new Intl.Seg
  * Quantos emojis a mensagem tem, se ela e SO emoji (ate 3, como no WhatsApp e no
  * iMessage, que mostram grande e sem balao). Fora isso, 0.
  */
-export function soEmojis(texto) {
+function soEmojis(texto) {
   const t = String(texto ?? "").trim();
   if (!t || t.length > 60 || !SEGMENTADOR) return 0;
   let n = 0;
@@ -263,20 +263,10 @@ const escaparRegex = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const ANTES = "(^|[^\\p{L}\\p{N}_])";
 const DEPOIS = "(?![\\p{L}\\p{N}_])";
 
-/** Os ids das contas mencionadas no texto (cada uma uma vez). */
-export function mencionadosEm(texto, contas) {
-  const t = String(texto ?? "");
-  const ids = new Set();
-  for (const c of contas) {
-    if (c.nomes.some((n) => new RegExp(`${ANTES}@${escaparRegex(n)}${DEPOIS}`, "iu").test(t))) ids.add(c.id);
-  }
-  return [...ids];
-}
-
 const escaparHtml = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 /** O texto da mensagem em HTML seguro: paragrafos, quebras e as mencoes marcadas. */
-export function htmlDaMensagem(texto, contas) {
+function htmlDaMensagem(texto, contas) {
   let html = escaparHtml(String(texto ?? "").replace(/\r\n?/g, "\n"));
   const nomes = contas.flatMap((c) => c.nomes).map((n) => escaparHtml(n)).sort((a, b) => b.length - a.length);
   if (nomes.length) {
@@ -284,14 +274,6 @@ export function htmlDaMensagem(texto, contas) {
     html = html.replace(re, '$1<mark class="mencao">@$2</mark>');
   }
   return html.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean).map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("");
-}
-
-/** O bastante de uma conta para acessoAConversa decidir (grupos e pessoa). */
-async function contaParaAcesso(banco, id) {
-  const grupos = (await banco.consultar("SELECT g.name FROM auth_user_groups ug JOIN auth_group g ON g.id = ug.group_id WHERE ug.user_id = ?", [id])).map((g) => g.name);
-  const u = await banco.um("SELECT is_superuser FROM auth_user WHERE id = ?", [id]);
-  const pessoa = await banco.um("SELECT id FROM core_responsavel WHERE usuario_id = ?", [id]);
-  return { id, grupos, is_superuser: Boolean(u?.is_superuser), responsavel: pessoa ? { id: pessoa.id } : null };
 }
 
 /** As mensagens de uma conversa (as ultimas `limite`), com quem mandou, os anexos, as referencias e as reacoes. */
