@@ -10,7 +10,9 @@
 
    Tres coisas moram aqui:
      - blocos:   qualquer elemento com data-vivo, data-vivo-url e
-                 data-vivo-assunto se atualiza sozinho;
+                 data-vivo-assunto se atualiza sozinho; um elemento com
+                 data-vivo-ouvir so ESCUTA esses assuntos (o aviso e o evento
+                 vivo:mudou chegam, mas nada e recarregado);
      - presenca: a tela de edicao mostra "fulano tambem esta com esta tela
                  aberta" — e o aviso some no instante em que ele fecha a aba;
      - canais:   o botao "Atualizar agora" e os avisos da busca nas plataformas.
@@ -207,6 +209,13 @@
       if (assuntos.indexOf(a) < 0) assuntos.push(a);
     });
   });
+  // Os assuntos so de escuta (data-vivo-ouvir): o aviso "Fulano: texto" de
+  // mensagem nova em qualquer conversa minha (chat:<conta>), sem recarregar bloco.
+  Array.prototype.forEach.call(document.querySelectorAll("[data-vivo-ouvir]"), function (el) {
+    (el.getAttribute("data-vivo-ouvir") || "").split(/\s+/).filter(Boolean).forEach(function (a) {
+      if (assuntos.indexOf(a) < 0) assuntos.push(a);
+    });
+  });
   var avisoDePresenca = document.querySelector("[data-presenca]");
   var chaveEditando = avisoDePresenca ? avisoDePresenca.getAttribute("data-presenca-chave") : null;
 
@@ -284,12 +293,15 @@
   // Um bloco com data-vivo-silencio nao quer o aviso dos assuntos dele (a conversa
   // aberta do chat ja mostra a mensagem chegando).
   var silenciados = Array.prototype.map.call(document.querySelectorAll("[data-vivo-silencio]"), function (el) {
-    return (el.getAttribute("data-vivo-assunto") || "").split(/s+/);
+    return (el.getAttribute("data-vivo-assunto") || "").split(/\s+/);
   }).reduce(function (a, b) { return a.concat(b); }, []);
 
   function mostrarNovidade(novidade, assunto) {
     if (!novidade.texto || String(novidade.por) === meuId) return;
     if (assunto && silenciados.indexOf(assunto) >= 0) return;
+    // A novidade pode pedir silencio por outro assunto (a mensagem que chega pelo
+    // canal da conta, mas cuja conversa ja esta aberta nesta tela).
+    if (novidade.silencio && silenciados.indexOf(novidade.silencio) >= 0) return;
     if (novidadesVistas.indexOf(novidade.id) >= 0) return;
     novidadesVistas.push(novidade.id);
     if (novidadesVistas.length > 50) novidadesVistas.shift();

@@ -67,6 +67,8 @@
   --live:#c4242a; --live-soft:#ffedea;
   --hoje-bg:#e9eaff; --hoje-line:#9fa9ff;      /* o dia de hoje na agenda */
   --rolagem:rgba(20,27,45,.22); --rolagem-forte:rgba(20,27,45,.42);   /* a barra de rolagem */
+  /* o chat (26/10/2026): o fundo azul da conversa e o balão de quem fala comigo */
+  --chat-fundo:#dbe7f8; --chat-balao:#ffffff; --chat-balao-ink:var(--ink); --chat-dia:rgba(255,255,255,.75);
   /* a caixinha de valor, o aviso e o toast: invertidos */
   --dica-bg:#0b1230; --dica-ink:#ffffff; --dica-muted:#c5c9d6;
   --veu:rgba(11,18,48,.45);                    /* o fundo por trás de menu e janela */
@@ -132,6 +134,7 @@
   --crit:#e5566f; --crit-soft:#2c1a20; --crit-ink:#e5566f;
   --live:#e5566f; --live-soft:#2c1a20;
   --hoje-bg:rgba(59,123,255,.12); --hoje-line:rgba(59,123,255,.4);
+  --chat-fundo:#15213a; --chat-balao:#2a3350; --chat-balao-ink:var(--ink); --chat-dia:rgba(255,255,255,.08);
   --rolagem:rgba(255,255,255,.22); --rolagem-forte:rgba(255,255,255,.42);
   --dica-bg:#ffffff; --dica-ink:#000000; --dica-muted:#5f6368;
   --veu:rgba(0,0,0,.65);

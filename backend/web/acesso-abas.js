@@ -24,7 +24,7 @@ export function primeiroDestino(ve) {
 /** Assuntos podem carregar frases privadas. Só a sinalização de configuração é universal. */
 export function abaDoAssunto(assunto) {
   if (/^(?:quadro|cartao|lista|meus-quadros):/.test(assunto)) return "demandas";
-  if (/^(?:conversa):/.test(assunto) || assunto === "chat") return "chat";
+  if (/^(?:conversa|chat):/.test(assunto) || assunto === "chat") return "chat";
   const chave = assunto.split(":")[0];
   return ({ canais: "metricas", metricas: "metricas", youtube: "metricas", rd_crm: "metricas", rd_conversas: "metricas", rd_marketing: "metricas", agenda: "agenda", itemagenda: "agenda", projetos: "projetos", projeto: "projetos", esteira: "projetos", pauta: "projetos", fluxo: "projetos", trabalho: "projetos", etapa: "projetos", arquivos: "arquivos", arquivo: "arquivos", influenciadores: "influenciadores", influenciador: "influenciadores", perfis: "perfis", perfil: "perfis", equipe: "equipe", responsavel: "equipe", mural: "mural", aviso: "mural", administracao: "administracao", visao: "visao" })[chave] || null;
 }

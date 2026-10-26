@@ -106,6 +106,8 @@ export const ROTAS = {
   // Grupos (dominio/grupos.js): as rotas fixas vem antes de "/chat/:pk/".
   criar_grupo: "/chat/grupos/novo/",
   arquivados: "/chat/arquivados/",
+  perfil_no_chat: "/chat/pessoas/:conta/",
+  fixar_conversa: "/chat/:pk/fixar/",
   conversa: "/chat/:pk/",
   membros_do_grupo: "/chat/:pk/membros/",
   adicionar_membros_do_grupo: "/chat/:pk/membros/adicionar/",

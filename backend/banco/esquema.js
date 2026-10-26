@@ -35,6 +35,12 @@ export function ddlAbasPorEquipe(dialeto) {
     atualizado_em ${t.dataHora} NOT NULL, PRIMARY KEY (equipe_id, aba))`];
 }
 
+/** Conversas fixadas no topo da lista, por conta (0025), como no WhatsApp. */
+export function ddlChatFixadas(dialeto) {
+  const t = tipos(dialeto);
+  return [`ALTER TABLE core_conversamembro ADD COLUMN fixada_em ${t.dataHora} NULL`];
+}
+
 /** Um compromisso compartilhado entre equipes, sem duplicar o evento (0024). */
 export function ddlAgendaConjunta() {
   return [`CREATE TABLE core_agendaequipe (

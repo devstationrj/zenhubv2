@@ -15,7 +15,8 @@
 {% if erro_chat %}<div class="form-erro-geral" role="alert"><p>{{ erro_chat }}</p></div>{% endif %}
 <div class="chat {% if not atual %}so-lista{% endif %}" data-chat {% if atual %}data-conversa="{{ atual.id }}"{% endif %}>
   <aside class="chat-lista" data-chat-lista aria-label="Conversas">
-    <div class="chat-lista-vivo" data-vivo data-vivo-url="{{ url_do_bloco('lista') }}" data-vivo-assunto="chat">
+    {# "chat:<conta>" (só escuta) traz o aviso "Fulano: texto" de mensagem nova em qualquer conversa minha: som e toast, sem recarregar a lista duas vezes. #}
+    <div class="chat-lista-vivo" data-vivo data-vivo-url="{{ url_do_bloco('lista') }}" data-vivo-assunto="chat" data-vivo-ouvir="chat:{{ usuario.id }}">
       {% include "parciais/_chat_lista.html" %}
     </div>
   </aside>
@@ -23,12 +24,18 @@
     {% if atual %}
       <header class="chat-topo">
         <button class="chat-voltar" type="button" data-chat-abrir-lista aria-label="Ver as conversas" title="Conversas"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>Conversas</span></button>
+        {# Clicar na foto ou no nome abre o perfil (a dois), os membros (grupo) ou a equipe. #}
+        {% set topo_link = url('perfil_no_chat', atual.outro_id) if (atual.tipo == "direta" and atual.outro_id) else (url('membros_do_grupo', atual.id) if atual.tipo == "grupo" else (url('equipe') ~ "?equipe=" ~ atual.equipe_id if atual.tipo == "equipe" else "")) %}
+        {% if topo_link %}<a class="chat-topo-quem" href="{{ topo_link }}" title="{% if atual.tipo == 'direta' %}Ver perfil{% elif atual.tipo == 'grupo' %}Ver membros{% else %}Ver equipe{% endif %}">{% else %}<span class="chat-topo-quem">{% endif %}
         {% if atual.foto %}<img class="avatar avatar-foto" src="/media/{{ atual.foto }}" alt="" width="32" height="32">{% else %}<span class="avatar {% if atual.equipe_cor %}cor-{{ atual.equipe_cor }} avatar-eq{% endif %}">{{ atual.iniciais }}</span>{% endif %}
         <div class="chat-topo-texto"><b>{{ atual.nome }}</b><small>{% if atual.tipo == "direta" %}<i class="chat-online {% if atual.online %}on{% endif %}"></i> {% endif %}{{ atual.subtitulo }}</small></div>
+        {% if topo_link %}</a>{% else %}</span>{% endif %}
         <span class="spacer"></span>
         <details class="chat-item-menu chat-topo-menu" data-chat-menu>
           <summary aria-label="Opções da conversa" title="Opções">⋯</summary>
           <div class="chat-item-menu-itens">
+            <form method="post" action="{{ url('fixar_conversa', atual.id) }}" data-chat-fixar><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="chat-menu-link" type="submit">{% if atual.fixada %}Desafixar{% else %}Fixar no topo{% endif %}</button></form>
+            {% if atual.tipo == "direta" and atual.outro_id %}<a class="chat-menu-link" href="{{ url('perfil_no_chat', atual.outro_id) }}">Ver perfil</a>{% endif %}
             {% if atual.tipo == "grupo" %}
               <a class="chat-menu-link" href="{{ url('membros_do_grupo', atual.id) }}">Ver membros ({{ atual.membros | length }})</a>
               {% if atual.pode_gerir %}

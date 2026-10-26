@@ -8,6 +8,7 @@ import { agoraParaBanco } from "../dominio/tempo.js";
 import { separarEsteirasExistentes } from "../dominio/projetos.js";
 import {
   ddlAgendaConjunta,
+  ddlChatFixadas,
   ddlAbasPorEquipe,
   ddlMidiasTrello,
   ddlOrganizacaoDosQuadros,
@@ -220,6 +221,11 @@ export const MIGRACOES = [
     id: "0024_agenda_conjunta",
     descricao: "Compromissos únicos compartilhados com equipes escolhidas.",
     async aplicar(tx) { await tx.executarDdl(ddlAgendaConjunta()); },
+  },
+  {
+    id: "0025_chat_fixadas",
+    descricao: "Conversas fixadas no topo do chat, por conta.",
+    async aplicar(tx) { await tx.executarDdl(ddlChatFixadas(tx.dialeto)); },
   },
 ];
 

@@ -1,8 +1,27 @@
 # Retomar daqui — Central Zen
 
-Última sessão: 23/10/2026 (branch `separa-backend-frontend`, Render em https://central-1xxk.onrender.com).
+Última sessão: 26/10/2026 (branch `separa-backend-frontend`, Render em https://central-1xxk.onrender.com).
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
+
+### Chat no jeito do WhatsApp (26/10/2026, Claude)
+
+- Referência: `WilliamDosSantos/App-de-Chat-com-React.js` (clone de WhatsApp com Firebase). Só a
+  mecânica foi aproveitada; Firebase/Google e os componentes React não servem (LGPD, permissões).
+- Lista só com conversas começadas: **Fixadas** + **Conversas**, mais recente primeiro; mensagem nova
+  sobe, pisca e rola ao topo; etiqueta **nova** para quem nunca abriu; toast + som em qualquer conversa
+  (`chat:<conta>`, `data-vivo-ouvir`). Busca abre o diretório escondido: "marketing" acha a equipe e
+  cada pessoa dela. Menu ⋯: fixar/desafixar, ver perfil, apagar/limpar. Perfil da pessoa em
+  `/chat/pessoas/<conta>/` com foto ampliável. Fundo azul da conversa nos dois temas.
+- Migração **0025_chat_fixadas** (`core_conversamembro.fixada_em`), aplicada no SQLite local.
+  Backup: `C:\Users\guilh\Documents\central-zen-backups\db-antes-chat-fixadas-*.sqlite3`.
+  **No Render**: rodar `node backend/cli.js migrar` (ou deixar o `iniciar.js` aplicar ao subir).
+- Corrigido de passagem: `vivo:depois` não borbulha (o ouvinte da busca ficava no `aside` e nunca
+  disparava; agora fica no bloco vivo) e `split(/s+/)` em `tempo-real.js`.
+- **549 testes SQLite passaram**; auditoria limpa; QA `scripts/verificar-chat-whatsapp.mjs` com
+  **14 capturas** (1440/390, dia/noite), sem overflow nem erros de JavaScript.
+- **Pendente de aprovação do usuário antes do commit** (regra: mostrar o que mudou antes do git).
+  `AGENTS.md` já estava fora do git antes desta rodada.
 
 ### Marca apenas Central Zen (23/10/2026, Codex)
 

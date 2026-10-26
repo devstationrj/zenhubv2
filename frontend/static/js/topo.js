@@ -153,7 +153,7 @@
     var d = evento.detail || {};
     if (!d.novidade || d.minha) return;
     var meuSino = /^notificacoes:/.test(d.assunto);
-    var conversa = /^conversa:/.test(d.assunto);
+    var conversa = /^conversa:/.test(d.assunto) || /^chat:\d+$/.test(d.assunto);
     if (!meuSino && !conversa) return;
     var agora = Date.now();
     if (agora - ultimoSom > 1500) { tocar(meuSino ? "notificacao" : "mensagem"); ultimoSom = agora; }

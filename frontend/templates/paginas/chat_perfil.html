@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{#
+  O perfil de uma pessoa, aberto pelo chat (26/10/2026, como no WhatsApp): a foto
+  grande (clicar abre em tela cheia, previa.js), nome, cargo, se está online,
+  biografia, e-mail, equipes e o botão de conversar. Só leitura: cada um edita o
+  próprio em "Meu perfil".
+#}
+{% block classe_da_pagina %}pagina-perfil pagina-chat-perfil{% endblock %}
+{% block conteudo %}
+<div class="perfil-layout chat-perfil">
+  <aside class="perfil-identidade">
+    {% if perfil.foto %}
+      <a class="chat-perfil-foto" href="/media/{{ perfil.foto }}" target="_blank" rel="noopener" data-previa data-previa-nome="{{ perfil.nome }}" aria-label="Ampliar foto de {{ perfil.nome }}"><img class="perfil-retrato" src="/media/{{ perfil.foto }}" alt="Foto de {{ perfil.nome }}"><span>Ampliar</span></a>
+    {% else %}
+      <div class="perfil-retrato perfil-iniciais">{{ perfil.iniciais }}</div>
+    {% endif %}
+    <h2>{{ perfil.nome }}</h2>
+    <p>{{ perfil.area or "sem cargo informado" }}</p>
+    <span class="chat-perfil-presenca"><i class="chat-online {% if online %}on{% endif %}"></i> {% if online %}online{% else %}{{ visto or "offline" }}{% endif %}</span>
+  </aside>
+  <section class="perfil-form chat-perfil-ficha">
+    <header><h2>Sobre</h2><p>O que {{ perfil.nome }} escreveu no próprio perfil.</p></header>
+    {% if perfil.bio %}<p class="chat-perfil-bio">{{ perfil.bio }}</p>{% else %}<p class="empty">Sem biografia ainda.</p>{% endif %}
+    <dl class="chat-perfil-dados">
+      <div><dt>E-mail</dt><dd>{% if perfil.email %}<a href="mailto:{{ perfil.email }}">{{ perfil.email }}</a>{% else %}—{% endif %}</dd></div>
+      <div><dt>Equipes</dt><dd>{% for e in perfil.equipes %}<span class="etiqueta etiqueta-equipe cor-{{ e.cor }}">{{ e.nome }}</span> {% else %}sem equipe{% endfor %}</dd></div>
+    </dl>
+    <footer>
+      <a class="btn ghost" href="{{ voltar_para }}">Voltar</a>
+      {% if conversa %}
+        <a class="btn primary" href="{{ url('conversa', conversa.id) }}">Abrir conversa</a>
+      {% else %}
+        <form method="post" action="{{ url('conversar_com', perfil.id) }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn primary" type="submit">Conversar</button></form>
+      {% endif %}
+    </footer>
+  </section>
+</div>
+{% endblock %}

@@ -23,6 +23,10 @@ import { agoraParaBanco } from "./tempo.js";
 export const ASSUNTO_LISTA = "chat";
 export const assuntoDa = (conversaId) => `conversa:${conversaId}`;
 export const ehAssuntoDeConversa = (assunto) => /^conversa:\d+$/.test(assunto);
+// "chat:<conta>": o aviso de mensagem nova de CADA conta (a frase "Fulano: texto"),
+// em qualquer conversa dela — so a propria conta acompanha (visoes/eventos.js).
+export const assuntoDaConta = (contaId) => `chat:${contaId}`;
+export const ehAssuntoDaConta = (assunto) => /^chat:\d+$/.test(assunto);
 
 const MAX_TEXTO = 2000;
 // "Hoje" para saber se um grupo temporario ja encerrou (encerra_em e so data).
@@ -99,7 +103,7 @@ export async function conversasDaConta(banco, usuario, { hoje = hojePadrao(), ar
   // Em passos simples, sem subconsulta correlacionada (o pg-mem nao a entende):
   // as conversas, depois a ultima mensagem de cada uma, depois as nao lidas.
   const conversas = await banco.consultar(
-    `SELECT c.*, q.cor AS equipe_cor, m.lido_em, m.apagado_em
+    `SELECT c.*, q.cor AS equipe_cor, m.lido_em, m.apagado_em, m.fixada_em
        FROM core_conversa c
        LEFT JOIN core_equipe q ON q.id = c.equipe_id
        LEFT JOIN core_conversamembro m ON m.conversa_id = c.id AND m.usuario_id = ?
@@ -136,12 +140,14 @@ export async function conversasDaConta(banco, usuario, { hoje = hojePadrao(), ar
         ultima_texto: ult ? previaDe(ult) : null, ultima_em: ult?.criado_em ?? null, ultima_de: ult?.usuario_id ?? null,
         nao_lidas: Number(naoLidas.find((n) => n.conversa_id === c.id)?.n ?? 0),
         apagada: Boolean(c.apagado_em),
+        fixada: Boolean(c.fixada_em),
       };
     })
     // A conversa a dois apagada some da lista ate chegar mensagem nova (como no WhatsApp).
     .filter((c) => !(c.tipo === "direta" && c.apagado_em && !c.ultima_em))
-    // A ordem e a da conversa mais recente, como no WhatsApp; sem mensagem, a mais nova criada.
-    .sort((a, b) => String(b.ultima_em ?? b.atualizado_em).localeCompare(String(a.ultima_em ?? a.atualizado_em)) || b.id - a.id);
+    // As fixadas primeiro; depois a ordem e a da conversa mais recente, como no
+    // WhatsApp; sem mensagem, a mais nova criada.
+    .sort((a, b) => Number(b.fixada) - Number(a.fixada) || String(b.ultima_em ?? b.atualizado_em).localeCompare(String(a.ultima_em ?? a.atualizado_em)) || b.id - a.id);
   // Na direta, o nome da conversa e o nome da outra pessoa.
   const diretas = linhas.filter((c) => c.tipo === "direta").map((c) => c.id);
   const outros = diretas.length
@@ -163,9 +169,28 @@ export async function conversasDaConta(banco, usuario, { hoje = hojePadrao(), ar
       foto: outro?.foto ?? "",
       outro_id: outro?.id ?? null,
       nao_lidas: Number(c.nao_lidas ?? 0),
+      // "Nova": alguem procurou esta conta (a dois) ou a pos num grupo, e ela nunca
+      // abriu a conversa. A geral e as equipes nao contam: estao la desde sempre.
+      nova: (c.tipo === "direta" || c.tipo === "grupo") && !c.lido_em && Number(c.nao_lidas ?? 0) > 0,
       ultima: c.ultima_texto ? { texto: String(c.ultima_texto).replace(/\s+/g, " ").slice(0, 80), em: c.ultima_em, minha: c.ultima_de === usuario.id } : null,
     };
   });
+}
+
+/**
+ * O perfil de uma conta, para quem conversa com ela (foto, nome, area, biografia,
+ * e-mail de contato e equipes) — so contas ativas. Nada de senha, nivel ou login.
+ */
+export async function perfilDaConta(banco, contaId) {
+  const l = await banco.um(
+    `SELECT u.id, u.username, u.first_name, u.last_name, u.email, r.id AS pessoa_id, r.nome AS pessoa, r.foto, r.area, r.bio
+       FROM auth_user u LEFT JOIN core_responsavel r ON r.usuario_id = u.id WHERE u.id = ? AND u.is_active = 1`,
+    [contaId],
+  );
+  if (!l) return null;
+  const equipes = l.pessoa_id ? await equipesDaPessoa(banco, l.pessoa_id) : [];
+  const nome = nomeDaConta(l);
+  return { id: l.id, nome, iniciais: iniciaisDe(nome), foto: l.foto ?? "", area: l.area ?? "", bio: l.bio ?? "", email: l.email ?? "", equipes };
 }
 
 /** Total de mensagens nao lidas, com o mesmo acesso e as mesmas marcas do chat. */
@@ -429,6 +454,17 @@ export function criarGravacoesDoChat({ banco, hub }) {
       hub.publicar(assuntoDa(conversaId));
     },
 
+    /** Fixa (ou solta) a conversa no topo da lista — so para esta conta. Devolve se ficou fixada. */
+    async fixar(usuario, conversaId) {
+      const membro = await banco.um("SELECT id, fixada_em FROM core_conversamembro WHERE conversa_id = ? AND usuario_id = ?", [conversaId, usuario.id]);
+      const fixada = !membro?.fixada_em;
+      const quando = fixada ? agoraParaBanco() : null;
+      if (membro) await banco.executar("UPDATE core_conversamembro SET fixada_em = ? WHERE id = ?", [quando, membro.id]);
+      else await banco.inserir("core_conversamembro", { conversa_id: conversaId, usuario_id: usuario.id, lido_em: null, fixada_em: quando }, { retorno: null });
+      hub.publicar(ASSUNTO_LISTA);
+      return fixada;
+    },
+
     /** Esta conta leu a conversa ate agora. */
     async marcarLida(usuario, conversaId) {
       const agora = agoraParaBanco();
@@ -486,7 +522,13 @@ export function criarGravacoesDoChat({ banco, hub }) {
         figurinha: texto, imagem: "📷 foto", video: "🎬 vídeo", arquivo: `📎 ${extra.nome_arquivo || "arquivo"}`,
         cartao: "📌 compartilhou um cartão", trabalho: "📌 compartilhou um trabalho", quadro: "▦ compartilhou um quadro", lista: "▤ compartilhou uma lista",
       }[tipo];
-      hub.publicar(assuntoDa(conversa.id), { novidade: { id: randomUUID(), por: usuario.id, texto: `${nome}: ${resumo}` } });
+      // A mesma novidade (mesmo id) vai para quem esta na conversa e para o canal de
+      // cada destinatario: a tela nao a mostra duas vezes, e quem esta com a conversa
+      // aberta (que silencia "conversa:<id>") nao a ve como aviso.
+      const novidade = { id: randomUUID(), por: usuario.id, texto: `${nome}: ${resumo}`, silencio: assuntoDa(conversa.id), conversa: conversa.id };
+      hub.publicar(assuntoDa(conversa.id), { novidade });
+      const destinatarios = (await mencionaveisDaConversa(banco, conversa.id)).filter((c) => c.id !== usuario.id);
+      hub.publicarVarios(destinatarios.map((c) => assuntoDaConta(c.id)), { novidade });
       hub.publicar(ASSUNTO_LISTA);
 
       if (tipo === "cartao" && conversa.tipo === "direta") {

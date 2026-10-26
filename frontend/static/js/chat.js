@@ -163,26 +163,39 @@
     }
   });
 
-  /* ------------------------------------- a busca (conversa ou pessoa) */
-  // Filtra a lista inteira pelo nome; secao ou subgrupo que ficar vazio some junto.
+  /* ------------------------- a busca (conversa, equipe ou pessoa) */
+  // Sem termo, a lista mostra so as conversas que ja comecaram (Fixadas e
+  // Conversas). Com termo, abre o DIRETORIO (Equipes, Grupos e Pessoas por equipe)
+  // e filtra pelo nome ou pela equipe: "marketing" acha a conversa da equipe e
+  // cada pessoa dela. Secao ou subgrupo que ficar vazio some junto.
   var buscaAtual = "";
+  function normalizar(t) {
+    return String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  }
   function filtrar() {
-    var termo = buscaAtual.trim().toLowerCase();
-    var linhas = raiz.querySelectorAll("[data-chat-conversas] [data-nome]");
+    var termo = normalizar(buscaAtual).trim();
+    var diretorio = raiz.querySelector("[data-chat-diretorio]");
+    if (lista) lista.classList.toggle("buscando", Boolean(termo));
+    if (diretorio) diretorio.hidden = !termo;
+    if (!termo) {
+      var vazioSem = raiz.querySelector(".chat-sem-contato");
+      if (vazioSem) vazioSem.hidden = true;
+      return;
+    }
     var algum = false;
-    Array.prototype.forEach.call(linhas, function (f) {
-      var bate = !termo || f.getAttribute("data-nome").indexOf(termo) >= 0;
+    Array.prototype.forEach.call(raiz.querySelectorAll("[data-chat-diretorio] [data-nome]"), function (f) {
+      var bate = normalizar(f.getAttribute("data-nome")).indexOf(termo) >= 0 || normalizar(f.getAttribute("data-busca")).indexOf(termo) >= 0;
       f.hidden = !bate;
       if (bate) algum = true;
     });
-    Array.prototype.forEach.call(raiz.querySelectorAll("[data-subgrupo]"), function (g) {
-      g.hidden = Boolean(termo) && !g.querySelector("[data-nome]:not([hidden])");
+    Array.prototype.forEach.call(raiz.querySelectorAll("[data-chat-diretorio] [data-subgrupo]"), function (g) {
+      g.hidden = !g.querySelector("[data-nome]:not([hidden])");
     });
-    Array.prototype.forEach.call(raiz.querySelectorAll(".chat-secao"), function (s) {
-      s.hidden = Boolean(termo) && !s.querySelector("[data-nome]:not([hidden])");
+    Array.prototype.forEach.call(raiz.querySelectorAll("[data-chat-diretorio] .chat-secao"), function (s) {
+      s.hidden = !s.querySelector("[data-nome]:not([hidden])");
     });
     var vazio = raiz.querySelector(".chat-sem-contato");
-    if (vazio) vazio.hidden = algum || !termo;
+    if (vazio) vazio.hidden = algum;
   }
   raiz.addEventListener("input", function (evento) {
     if (evento.target instanceof HTMLInputElement && evento.target.hasAttribute("data-chat-busca")) {
@@ -190,14 +203,61 @@
       filtrar();
     }
   });
-  if (lista) {
-    lista.addEventListener("vivo:depois", function () {
+  // Esc limpa a busca e volta as conversas.
+  raiz.addEventListener("keydown", function (evento) {
+    var campo = evento.target;
+    if (evento.key === "Escape" && campo instanceof HTMLInputElement && campo.hasAttribute("data-chat-busca") && campo.value) {
+      evento.preventDefault();
+      campo.value = ""; buscaAtual = ""; filtrar();
+    }
+  });
+
+  /* -------------------- o que chegou na lista: sobe e avisa */
+  // O bloco da lista e trocado inteiro pelo tempo real. Guardamos quantas nao lidas
+  // cada conversa tinha: a que ganhou mensagem nova ja vem no topo (o servidor
+  // ordena) e pisca; a lista volta ao comeco para ela aparecer.
+  var novasVistas = null; // id da conversa -> nao lidas
+  function lerNovas() {
+    var mapa = {};
+    Array.prototype.forEach.call(raiz.querySelectorAll("[data-chat-conversas] > .chat-secao [data-conversa-item]"), function (el) {
+      mapa[el.getAttribute("data-conversa-item")] = Number(el.getAttribute("data-novas") || 0);
+    });
+    return mapa;
+  }
+  // (vivo:depois nao borbulha: o ouvinte vai no proprio bloco vivo da lista.)
+  if (blocoLista) {
+    novasVistas = lerNovas();
+    blocoLista.addEventListener("vivo:depois", function () {
       var campo = raiz.querySelector("[data-chat-busca]");
       if (campo && buscaAtual) campo.value = buscaAtual;
       filtrar();
+      var agora = lerNovas();
+      var subiu = false;
+      Object.keys(agora).forEach(function (id) {
+        if (agora[id] > (novasVistas[id] || 0)) {
+          var linha = raiz.querySelector("[data-chat-conversas] > .chat-secao [data-conversa-item=\"" + id + "\"]");
+          if (linha) linha.classList.add("chegou");
+          subiu = true;
+        }
+      });
+      novasVistas = agora;
+      if (subiu && !buscaAtual && lista) lista.scrollTo({ top: 0, behavior: "smooth" });
     });
-
   }
+
+  /* ------------------------------------------ fixar no topo (menu ⋯) */
+  raiz.addEventListener("submit", function (evento) {
+    var f = evento.target;
+    if (!(f instanceof HTMLFormElement) || !f.hasAttribute("data-chat-fixar")) return;
+    evento.preventDefault();
+    var menu = f.closest("[data-chat-menu]");
+    if (menu) menu.open = false;
+    post(f.getAttribute("action"), new URLSearchParams()).then(function (r) {
+      if (r.status === 401) { window.location.reload(); return; }
+      if (!r.ok) { avisar("Não deu para fixar a conversa."); return; }
+      if (blocoLista) blocoLista.dispatchEvent(new CustomEvent("vivo:conferir", { bubbles: true }));
+    }).catch(function () { avisar("Sem conexão. Tente de novo."); });
+  });
 
   /* ------------------------------------------- reagir e apagar (delegacao) */
   var barraRapida = null;

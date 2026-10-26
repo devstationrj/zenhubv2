@@ -69,10 +69,13 @@ export function registrarChat(app, ctx) {
   }
 
   /**
-   * A tela do chat. O painel esquerdo e uma lista so, em secoes fixas: Equipes (as
-   * minhas), Grupos (a geral e os ativos de que faco parte) e Pessoas (todas as da
-   * empresa, por equipe; quem nao tem conversa ainda abre uma ao clicar). Com
-   * `arquivados`, a lista sao so os grupos encerrados.
+   * A tela do chat (26/10/2026, no jeito do WhatsApp). O painel esquerdo mostra so as
+   * conversas que ja comecaram (tem mensagem) — as fixadas primeiro, depois a mais
+   * recente — e a conversa aberta. A busca abre o DIRETORIO, que fica escondido
+   * ate alguem digitar: Equipes (as minhas), Grupos (a geral e os ativos de que
+   * faco parte) e Pessoas (todas as da empresa, por equipe; quem nao tem conversa
+   * ainda abre uma ao clicar). Buscar "marketing" acha a equipe e cada pessoa
+   * dela. Com `arquivados`, a lista sao so os grupos encerrados.
    */
   async function tela(req, res, conversa, { arquivados = false } = {}) {
     const dia = hoje();
@@ -81,13 +84,20 @@ export function registrarChat(app, ctx) {
     // So a pagina inteira marca como lida: um bloco pedido pelo tempo real nao e leitura.
     if (aberta && !req.query.parcial) await gravar.marcarLida(req.usuario, aberta.id);
     for (const c of lista) c.online = c.outro_id ? hub.estaOnline(c.outro_id) : null;
-    const zerar = (c) => ({ ...c, nao_lidas: aberta && c.id === aberta.id ? 0 : c.nao_lidas });
+    const zerar = (c) => ({ ...c, nao_lidas: aberta && c.id === aberta.id ? 0 : c.nao_lidas, nova: aberta && c.id === aberta.id ? false : c.nova });
 
     let secoes;
+    let diretorio = [];
     if (arquivados) {
       const encerrados = await chat.conversasDaConta(banco, req.usuario, { hoje: dia, arquivados: true });
       secoes = [{ chave: "arquivados", nome: "Arquivados", conversas: encerrados.map(zerar), grupos_de_pessoas: [] }];
     } else {
+      // A conversa aberta conta como comecada, mesmo sem mensagem (senao sumiria da lista ao abrir).
+      const comecou = (c) => Boolean(c.ultima_em) || (aberta && c.id === aberta.id);
+      secoes = [
+        { chave: "fixadas", nome: "Fixadas", conversas: lista.filter((c) => c.fixada).map(zerar), grupos_de_pessoas: [] },
+        { chave: "conversas", nome: "Conversas", conversas: lista.filter((c) => !c.fixada && comecou(c)).map(zerar), grupos_de_pessoas: [] },
+      ];
       const pessoas = await pessoasDaEmpresa(req);
       // Pessoas por equipe (a primeira equipe de cada uma; sem equipe no fim), com a conversa a dois se ja houver.
       const porEquipe = new Map();
@@ -95,12 +105,12 @@ export function registrarChat(app, ctx) {
         const c = lista.find((x) => x.tipo === "direta" && x.outro_id === p.id) ?? null;
         const chave = p.equipes[0]?.nome ?? "";
         if (!porEquipe.has(chave)) porEquipe.set(chave, { equipe: chave, cor: p.equipes[0]?.cor ?? "", pessoas: [] });
-        porEquipe.get(chave).pessoas.push({ ...p, conversa: c ? zerar(c) : null });
+        porEquipe.get(chave).pessoas.push({ ...p, busca: p.equipes.map((e) => e.nome).join(" "), conversa: c ? zerar(c) : null });
       }
       const gruposDePessoas = [...porEquipe.values()]
         .sort((a, b) => (a.equipe === "" ? 1 : b.equipe === "" ? -1 : a.equipe.localeCompare(b.equipe)))
-        .map((g) => ({ ...g, pessoas: g.pessoas.sort((a, b) => String(b.conversa?.ultima_em ?? "").localeCompare(String(a.conversa?.ultima_em ?? "")) || a.nome.localeCompare(b.nome)) }));
-      secoes = [
+        .map((g) => ({ ...g, pessoas: g.pessoas.sort((a, b) => a.nome.localeCompare(b.nome)) }));
+      diretorio = [
         { chave: "equipes", nome: "Equipes", conversas: lista.filter((c) => c.tipo === "equipe").map(zerar), grupos_de_pessoas: [] },
         { chave: "grupos", nome: "Grupos", conversas: lista.filter((c) => c.tipo === "geral" || c.tipo === "grupo").map(zerar), grupos_de_pessoas: [] },
         { chave: "pessoas", nome: "Pessoas", conversas: [], grupos_de_pessoas: gruposDePessoas },
@@ -117,6 +127,7 @@ export function registrarChat(app, ctx) {
         erro_chat: req.query.erro ? String(req.query.erro).slice(0, 200) : null,
         subtitulo: atual ? atual.subtitulo : arquivados ? "os grupos encerrados — o histórico fica" : "a comunicação da empresa inteira",
         secoes,
+        diretorio,
         arquivados,
         atual,
         mensagens: atual ? (await chat.mensagens(banco, atual.id, req.usuario)).map((m) => {
@@ -195,6 +206,34 @@ export function registrarChat(app, ctx) {
   });
 
   app.get(ROTAS.arquivados, exigirAba("chat"), (req, res) => tela(req, res, null, { arquivados: true }));
+
+  /**
+   * O perfil de uma pessoa, visto pelo chat (como no WhatsApp): foto grande (abre em
+   * tela cheia), nome, cargo, biografia, e-mail, equipes, se esta online, e o botao
+   * de conversar. Qualquer conta logada ve o de outra conta ativa; a propria abre
+   * "Meu perfil".
+   */
+  app.get(ROTAS.perfil_no_chat, exigirAba("chat"), async (req, res) => {
+    const id = idDe(req.params.conta);
+    if (id === req.usuario.id) return res.redirect(url("perfil_proprio"));
+    const perfil = id ? await chat.perfilDaConta(banco, id) : null;
+    if (!perfil) return naoEncontrado(res);
+    const conversa = (await chat.conversasDaConta(banco, req.usuario, { hoje: hoje() })).find((c) => c.tipo === "direta" && c.outro_id === id) ?? null;
+    return res.renderizar("paginas/chat_perfil.html", {
+      aba: "chat", titulo: perfil.nome, subtitulo: perfil.area || "perfil",
+      perfil, online: hub.estaOnline(id), visto: vistoPorUltimo(id), conversa,
+      voltar_para: conversa ? url("conversa", conversa.id) : url("chat"),
+    });
+  });
+
+  /** Fixar (ou soltar) a conversa no topo da lista — so para esta conta. */
+  app.post(ROTAS.fixar_conversa, exigirAba("chat"), async (req, res) => {
+    const conversa = await conversaDe(req, res);
+    if (!conversa) return;
+    const fixada = await gravar.fixar(req.usuario, conversa.id);
+    if (ehChamadaDeFundo(req)) return res.status(200).json({ ok: true, fixada });
+    return res.redirect(url("conversa", conversa.id));
+  });
 
   /** Os membros do grupo (com a equipe de cada um); quem gerencia adiciona e tira. */
   app.get(ROTAS.membros_do_grupo, exigirAba("chat"), async (req, res) => {

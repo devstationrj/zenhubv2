@@ -717,6 +717,33 @@ Grupo encerrado abre só para ler: sem campo de escrever, com a faixa "Grupo enc
 dos grupos se chamam `*_do_grupo` porque `remover_membro` já era dos quadros das Demandas.
 `test/chat-tela.test.js` cobre a tela; `test/chat-conversas.test.js`, a lista.
 
+**O chat no jeito do WhatsApp** (26/10/2026, migração `0025_chat_fixadas`; referência estudada:
+o clone de WhatsApp em React + Firebase em `WilliamDosSantos/App-de-Chat-com-React.js` — só a mecânica
+e o visual foram aproveitados; Firebase, login Google e os componentes não servem aqui). A lista
+mostra **só as conversas que já começaram** (têm mensagem), em duas seções: **Fixadas** e
+**Conversas**, a mais recente primeiro; a conversa que recebe mensagem sobe para o topo, pisca
+(`.chegou`) e a lista rola ao início. **Fixar no topo / Desafixar** fica no menu ⋯ (da lista e da
+conversa aberta): `core_conversamembro.fixada_em`, por conta, rota `POST /chat/<id>/fixar/`
+(`gravar.fixar`, JSON pelo fetch, redirect sem JavaScript). A conversa a dois ou o grupo que a conta
+**nunca abriu** e já tem mensagem leva a etiqueta **nova** (`nova` em `conversasDaConta`; a geral e as
+equipes não contam). O **diretório** (Equipes, Grupos e Pessoas por equipe, como antes) fica escondido
+em `data-chat-diretorio` e só aparece enquanto se busca: cada pessoa leva `data-busca` com os nomes das
+equipes, então buscar "marketing" acha a conversa da equipe **e** cada pessoa dela; a busca ignora
+acentos e Esc a limpa. **Perfil da pessoa** (`/chat/pessoas/<conta>/`, `chat_perfil.html`,
+`chat.perfilDaConta`): foto grande (abre em tela cheia pelo `previa.js`), nome, cargo, online/visto,
+biografia, e-mail, equipes e "Conversar"/"Abrir conversa"; só contas ativas (404 para o resto), o
+próprio leva a Meu perfil. Clicar na foto/nome no topo da conversa abre o perfil (a dois), os membros
+(grupo) ou a equipe. **Aviso de mensagem nova em qualquer conversa**: `enviar` publica a mesma novidade
+(mesmo id) em `conversa:<id>` e no canal de cada destinatário, `chat:<conta>` (`assuntoDaConta`;
+`visoes/eventos.js` só deixa a própria conta acompanhá-lo). A página do chat o escuta por
+**`data-vivo-ouvir`** (novo no `tempo-real.js`: assunto só de escuta — toast, som e `vivo:mudou`, sem
+recarregar bloco); a novidade leva `silencio: "conversa:<id>"`, e a conversa já aberta (que silencia
+esse assunto) não vira toast. **Fundo azul** da conversa: tokens `--chat-fundo`, `--chat-balao`,
+`--chat-balao-ink` e `--chat-dia` no `painel.css` (Dia `#dbe7f8`, Noite `#15213a`); o balão de quem
+fala comigo é branco (ou um passo acima do fundo, à noite), o meu continua no `--accent`.
+`node scripts/verificar-chat-whatsapp.mjs` (banco temporário + Chrome headless) confere tudo isso nos
+dois temas e no celular, inclusive o aviso e a subida da conversa por SSE.
+
 Com isso, **todas as abas do operacional novo têm tela**; o que decide quem as vê continua sendo
 "Abas em desenvolvimento" na Administração (`ABAS_OCULTAVEIS`).
 

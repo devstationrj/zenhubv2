@@ -34,6 +34,8 @@ export function registrarEventos(app, ctx) {
       // O sino (notificacoes:<conta>) so para a propria conta.
       if (ehAssuntoDeNotificacao(a)) { if (a === `notificacoes:${req.usuario.id}`) assuntos.push(a); }
       else if (chat.ehAssuntoDeConversa(a)) { if (await chat.podeAcompanhar(ctx.banco, req.usuario, a)) assuntos.push(a); }
+      // Os avisos de mensagem nova (chat:<conta>) so para a propria conta.
+      else if (chat.ehAssuntoDaConta(a)) { if (a === chat.assuntoDaConta(req.usuario.id)) assuntos.push(a); }
       else if (!ehAssuntoDeQuadro(a) || (await podeAcompanhar(ctx.banco, req.usuario, a))) assuntos.push(a);
     }
 

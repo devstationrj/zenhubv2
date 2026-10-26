@@ -18,7 +18,10 @@ let design;
 let direta;
 const fundo = { cabecalhos: { "X-Requested-With": "fetch" } };
 const html = (t) => t.replace(/\s+/g, " ");
-const nomes = (t) => [...t.matchAll(/data-conversa-item="\d+"[\s\S]*?<b>([^<]+)<\/b>/g)].map((m) => m[1]);
+// Os nomes das conversas que a lista MOSTRA (antes do diretorio escondido da busca).
+const nomes = (t) => [...t.split("data-chat-diretorio")[0].matchAll(/data-conversa-item="\d+"[\s\S]*?<b>([^<]+)<\/b>/g)].map((m) => m[1]);
+// Os nomes do diretorio (o que a busca acha: Equipes, Grupos e Pessoas).
+const diretorio = (t) => [...(t.split("data-chat-diretorio")[1] ?? "").matchAll(/data-(?:conversa|pessoa)-item="\d+"[\s\S]*?<b>([^<]+)<\/b>/g)].map((m) => m[1]);
 
 before(async () => {
   app = await subir();
@@ -40,12 +43,14 @@ before(async () => {
 after(() => app.encerrar());
 
 describe("a lista", () => {
-  test("uma lista so, em secoes: Equipes, Grupos (a geral) e Pessoas; a mais recente primeiro; /chat/ abre a mais recente", async () => {
+  test("a lista mostra so o que ja comecou, a mais recente primeiro; o diretorio (Equipes, Grupos, Pessoas) fica escondido para a busca; /chat/ abre a mais recente", async () => {
     await ana.post("/chat/1/enviar/", { texto: "na geral" }, fundo);
     await ana.post(`/chat/${direta}/enviar/`, { texto: "a dois" }, fundo);
     const lista = (await ana.get("/chat/1/?parcial=lista")).texto;
-    assert.match(lista, /data-secao="equipes"[\s\S]*data-secao="grupos"[\s\S]*data-secao="pessoas"/, "as tres secoes, nessa ordem");
-    assert.deepEqual(nomes(lista), ["Design", "Geral", "Caio Reis"], "Design em Equipes, Geral em Grupos, Caio em Pessoas");
+    assert.deepEqual(nomes(lista), ["Caio Reis", "Geral"], "so as conversas com mensagem, a mais recente primeiro (Design, sem mensagem, nao aparece)");
+    assert.match(lista, /<div class="chat-diretorio" data-chat-diretorio hidden>[\s\S]*data-secao="equipes"[\s\S]*data-secao="grupos"[\s\S]*data-secao="pessoas"/, "o diretorio escondido, nessa ordem");
+    assert.deepEqual(diretorio(lista), ["Design", "Geral", "Caio Reis"], "Design em Equipes, Geral em Grupos, Caio em Pessoas");
+    assert.match(lista, /data-conversa-item="\d+" data-nome="caio reis" data-busca="design"/, "a pessoa e achada tambem pelo nome da equipe");
     assert.equal((await ana.get("/chat/")).local, `/chat/${direta}/`);
     const doDesign = (await app.banco.um("SELECT id FROM core_conversa WHERE equipe_id = ?", [design.id])).id;
     await caio.get(`/chat/${doDesign}/`);
@@ -56,12 +61,54 @@ describe("a lista", () => {
   test("Pessoas agrupa por equipe e inclui quem ainda nao tem conversa; a busca e uma so", async () => {
     await app.criarConta("dani", "Diretoria", { pessoa: "Dani Rocha" });
     const lista = (await ana.get("/chat/1/?parcial=lista")).texto.replace(/\s+/g, " ");
+    assert.ok(!nomes(lista).includes("Dani Rocha"), "sem conversa, a Dani nao esta na lista — so no diretorio");
     assert.match(lista, /data-secao="pessoas"[\s\S]*chat-subgrupo-nome[^>]*><i[^>]*><\/i>Design[\s\S]*Caio Reis/, "o Caio sob a equipe Design");
     assert.match(lista, /Sem equipe[\s\S]*data-pessoa-item="\d+" data-nome="dani rocha"/, "a Dani, sem equipe e sem conversa, aparece para abrir uma");
-    assert.match(lista, /placeholder="Buscar conversa ou pessoa…"/);
+    assert.match(lista, /placeholder="Buscar conversa, equipe ou pessoa…"/);
     assert.match(lista, /href="\/chat\/grupos\/novo\/"/);
     assert.match(lista, /href="\/chat\/arquivados\/"/);
     assert.ok(!lista.includes("Conversar com alguém"));
+  });
+});
+
+describe("fixar, 'nova' e o perfil (26/10/2026)", () => {
+  test("fixar sobe a conversa para Fixadas, so para mim; fixar de novo solta", async () => {
+    const r = await ana.post("/chat/1/fixar/", {}, fundo);
+    assert.equal(r.status, 200);
+    assert.deepEqual(JSON.parse(r.texto), { ok: true, fixada: true });
+    const lista = (await ana.get("/chat/1/?parcial=lista")).texto;
+    assert.match(lista, /data-secao="fixadas"[\s\S]*data-nome="geral"[\s\S]*chat-fixada[\s\S]*data-secao="conversas"/, "a Geral em Fixadas, com o alfinete");
+    assert.deepEqual(nomes(lista), ["Geral", "Design", "Caio Reis"], "a fixada primeiro; o resto pela mais recente");
+    assert.match(lista, /Desafixar/);
+    assert.ok(!(await caio.get("/chat/1/?parcial=lista")).texto.includes('data-secao="fixadas"'), "para o Caio nada mudou");
+    assert.deepEqual(JSON.parse((await ana.post("/chat/1/fixar/", {}, fundo)).texto), { ok: true, fixada: false });
+    assert.ok(!(await ana.get("/chat/1/?parcial=lista")).texto.includes('data-secao="fixadas"'), "soltou");
+  });
+
+  test("quem recebe mensagem numa conversa que nunca abriu ve a etiqueta 'nova'; abrir a tira", async () => {
+    await app.criarConta("edu", "Marketing", { pessoa: "Edu Prado" });
+    const edu = app.navegador();
+    await edu.entrar("edu");
+    const nova = Number(/\/chat\/(\d+)\//.exec((await ana.post(`/chat/com/${(await app.banco.um("SELECT id FROM auth_user WHERE username = 'edu'")).id}/`)).local)[1]);
+    await ana.post(`/chat/${nova}/enviar/`, { texto: "oi Edu" }, fundo);
+    const lista = (await edu.get("/chat/1/?parcial=lista")).texto;
+    assert.match(lista, /data-conversa-item="\d+" data-nome="ana lima"[^>]*data-novas="1"[\s\S]*?chat-item [^"]*com-novas nova[\s\S]*?chat-etiqueta-nova">nova</, "nova, no topo, com 1 nao lida");
+    assert.equal(nomes(lista)[0], "Ana Lima", "a conversa com mensagem nova vem primeiro");
+    await edu.get(`/chat/${nova}/`);
+    const depois = (await edu.get(`/chat/${nova}/?parcial=lista`)).texto.split("data-chat-diretorio")[0];
+    assert.ok(!depois.includes("chat-etiqueta-nova"), "abriu: deixou de ser nova");
+  });
+
+  test("o perfil da pessoa: foto, cargo, biografia, e-mail e equipes; so contas ativas; o meu vai para Meu perfil", async () => {
+    await app.banco.executar("UPDATE core_responsavel SET area = 'Design · Pleno', bio = 'Faço as artes.' WHERE nome = 'Caio Reis'");
+    const pagina = (await ana.get(`/chat/pessoas/${contas.caio}/`)).texto.replace(/\s+/g, " ");
+    assert.match(pagina, /Caio Reis[\s\S]*Design · Pleno[\s\S]*Faço as artes\.[\s\S]*etiqueta-equipe cor-rosa">Design/);
+    assert.match(pagina, new RegExp(`href="/chat/${direta}/">Abrir conversa`), "ja tem conversa: abre");
+    assert.equal((await ana.get(`/chat/pessoas/${contas.ana}/`)).local, "/contas/perfil/");
+    assert.equal((await ana.get("/chat/pessoas/999/")).status, 404);
+    await app.banco.executar("UPDATE auth_user SET is_active = 0 WHERE id = ?", [contas.caio]);
+    assert.equal((await ana.get(`/chat/pessoas/${contas.caio}/`)).status, 404, "conta bloqueada nao tem perfil");
+    await app.banco.executar("UPDATE auth_user SET is_active = 1 WHERE id = ?", [contas.caio]);
   });
 });
 
