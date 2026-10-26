@@ -227,10 +227,10 @@ describe("os cartoes", () => {
     assert.equal((await um("SELECT concluida FROM core_cartao WHERE id = ?", [nota])).concluida, 0);
   });
 
-  test("o cartao novo entra no fim da lista", async () => {
+  test("o cartao novo entra no TOPO da lista (26/10/2026); os outros descem", async () => {
     await novoCartao(ana, feito, { titulo: "Primeiro" });
     await novoCartao(ana, feito, { titulo: "Segundo" });
-    assert.deepEqual(await ordemDa(feito), ["Primeiro", "Segundo"]);
+    assert.deepEqual(await ordemDa(feito), ["Segundo", "Primeiro"]);
   });
 
   test("concluir marca e desmarca, e a demanda concluida sai das abertas da Visao geral", async () => {
@@ -266,9 +266,10 @@ describe("arrastar", () => {
   let b;
   let c;
   before(async () => {
-    a = await novoCartao(ana, fazendo, { titulo: "A" });
-    b = await novoCartao(ana, fazendo, { titulo: "B" });
+    // Criados de tras para a frente: o cartao novo entra no topo, entao a ordem fica A, B, C.
     c = await novoCartao(ana, fazendo, { titulo: "C" });
+    b = await novoCartao(ana, fazendo, { titulo: "B" });
+    a = await novoCartao(ana, fazendo, { titulo: "A" });
   });
   const mover = (id, corpo) => ana.post(`/demandas/cartoes/${id}/mover/`, corpo, fetch);
 

@@ -111,7 +111,12 @@ try {
       assert.ok(await evaluate("document.querySelector('[data-chat-diretorio]').hidden"), "o diretorio comeca escondido");
       assert.ok(await evaluate("!!document.querySelector('[data-secao=\"fixadas\"] [data-nome=\"geral\"] .chat-fixada')"), "a Geral fixada com alfinete");
       assert.ok(await evaluate("!!document.querySelector('[data-secao=\"conversas\"] .chat-item.nova .chat-etiqueta-nova')"), "a conversa nova com etiqueta");
-      if (width < 900) await evaluate("document.querySelector('[data-chat-abrir-lista]').click()");
+      if (width < 900) {
+        await foto(`${++n}-conversa-${width}-${tema}`);
+        const alturaConversa = await evaluate("document.querySelector('.chat').getBoundingClientRect().height / window.innerHeight");
+        assert.ok(alturaConversa > 0.8, `no celular o chat ocupa a tela toda (${Math.round(alturaConversa * 100)}%)`);
+        await evaluate("document.querySelector('[data-chat-abrir-lista]').click()");
+      }
       await foto(`${++n}-lista-${width}-${tema}`); // a lista: fixadas + conversas
       // A busca: "marketing" acha a equipe e cada pessoa dela (Ana e a propria; Matsui e Thais aparecem).
       await evaluate(`(() => { const b = document.querySelector('[data-chat-busca]'); b.value = 'marketing'; b.dispatchEvent(new Event('input', { bubbles: true })); })()`);

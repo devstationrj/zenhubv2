@@ -1069,7 +1069,11 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
   /* Duas telas: só a lista (sem conversa, ou com .mostrar-lista) ou só a conversa. */
   .pagina-chat .palco{flex:1 1 0}
   .pagina-chat .barra-topo{flex:none}
-  .pagina-chat .topbar{padding:10px 16px}
+  /* O chat e a tela toda no celular (26/10/2026): sem o titulo "Chat" nem respiro —
+     a lista e a conversa ja dizem onde se esta. A barra do topo (menu, sino) fica. */
+  .pagina-chat .topbar{display:none}
+  .pagina-chat .content{padding:0}
+  .chat{border-top:0}
   .chat{grid-template-columns:1fr}
   .chat-lista{display:none; border-right:0}
   .chat.so-lista .chat-lista,.chat.mostrar-lista .chat-lista{display:flex}

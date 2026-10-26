@@ -628,14 +628,12 @@ export function criarGravacoesDosQuadros({ banco, hub }) {
     // ------------------------------------------------------------- cartao
 
     /** O cartao novo entra no fim da lista. `valores` ja vem validado (com `lista`). */
+    /** Cria o cartao NO TOPO da lista (26/10/2026): os outros descem um lugar. */
     async criarCartao(valores, usuario) {
-      const id = await banco.transacao(async (tx) =>
-        repositorio.inserir(tx, "cartao", {
-          ...valores,
-          criado_por: usuario.id,
-          imagem: "",
-          posicao: await proximaPosicao(tx, "core_cartao", "lista_id", valores.lista),
-        }));
+      const id = await banco.transacao(async (tx) => {
+        await tx.executar("UPDATE core_cartao SET posicao = posicao + 1 WHERE lista_id = ?", [valores.lista]);
+        return repositorio.inserir(tx, "cartao", { ...valores, criado_por: usuario.id, imagem: "", posicao: 0 });
+      });
       const tipo = valores.tipo === "anotacao" ? "a anotação" : "a demanda";
       await registrarAtividade(banco, id, "criou o cartão", usuario.id);
       await avisar(await quadroDaLista(valores.lista), { cartaoId: id, frase: `criou ${tipo} ${aspas(valores.titulo)}` });
