@@ -1,5 +1,6 @@
 import * as chat from "../../dominio/chat.js";
 import { contasDoCartao, registrarAtividade } from "../../dominio/cartoes.js";
+import { notificarDemanda } from "../../dominio/notificacoes.js";
 import * as quadros from "../../dominio/quadros.js";
 import { agoraParaBanco } from "../../dominio/tempo.js";
 import { ROTAS, url } from "../rotas.js";
@@ -28,6 +29,7 @@ export function registrarColaboracao(app, { banco, hub }, { gravar, confere }) {
       await registrarAtividade(tx, a.cartao.id, "adicionou um comentário");
     });
     await avisar(a);
+    await notificarDemanda(banco, hub, { cartaoId: a.cartao.id, autor: req.usuario, frase: `comentou em “${a.cartao.titulo}”: ${texto.length > 80 ? `${texto.slice(0, 79)}…` : texto}` });
     return voltar(req, res, a.cartao.id);
   });
 
@@ -95,6 +97,8 @@ export function registrarColaboracao(app, { banco, hub }, { gravar, confere }) {
     await banco.executar("UPDATE core_cartao SET responsavel_id = ?, atualizado_em = ? WHERE id = ?", [id, agoraParaBanco(), a.cartao.id]);
     await registrarAtividade(banco, a.cartao.id, "atualizou o responsável");
     await avisar(a);
+    // So o novo responsavel e avisado: "Ana atribuiu “X” a você".
+    if (id) await notificarDemanda(banco, hub, { cartaoId: a.cartao.id, autor: req.usuario, frase: `atribuiu “${a.cartao.titulo}” a você`, contas: [id] });
     return voltar(req, res, a.cartao.id);
   });
 

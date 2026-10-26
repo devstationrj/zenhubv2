@@ -2,7 +2,7 @@ import { podeAdministrar } from "./permissoes.js";
 
 const MODOS_AGENDA = ["pessoal", "equipe", "conjunta"];
 export function alcanceDaAgenda(usuario) {
-  return { pessoa: usuario?.responsavel?.id ?? 0, todasAsEquipes: podeAdministrar(usuario) };
+  return { pessoa: usuario?.responsavel?.id ?? 0, todasAsEquipes: podeAdministrar(usuario), conta: usuario?.id ?? 0 };
 }
 
 export function filtroDaAgenda(alcance) {

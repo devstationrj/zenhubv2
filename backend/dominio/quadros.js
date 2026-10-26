@@ -18,6 +18,7 @@ import { autorAtual } from "./autor.js";
 import { enriquecerCartoes, registrarAtividade } from "./cartoes.js";
 import { avisarDemandasRecebidas, CARTOES_RECEBIDOS_NO_CHAT, destinatariosDeDemandas } from "./demandas-chat.js";
 import { CORES_ANOTACAO, LISTAS_INICIAIS, PRIORIDADES, TIPOS_CARTAO, rotuloDe } from "./modelos.js";
+import { notificarDemanda } from "./notificacoes.js";
 import { papelNoQuadro, podeEditarNoQuadro, podeGerirQuadro } from "./permissoes.js";
 import * as repositorio from "./repositorio.js";
 import { agoraParaBanco, bancoParaDate, diferencaDias, hojeNoFuso, inicioDaSemana, instanteParaBanco, somarDias } from "./tempo.js";
@@ -637,12 +638,14 @@ export function criarGravacoesDosQuadros({ banco, hub }) {
       const tipo = valores.tipo === "anotacao" ? "a anotação" : "a demanda";
       await registrarAtividade(banco, id, "criou o cartão", usuario.id);
       await avisar(await quadroDaLista(valores.lista), { cartaoId: id, frase: `criou ${tipo} ${aspas(valores.titulo)}` });
+      // O sino (e o celular) de quem acompanha: o dono do quadro, se foi outra pessoa que criou.
+      if (valores.tipo !== "separador") await notificarDemanda(banco, hub, { cartaoId: id, autor: autorAtual() ?? usuario, frase: `criou ${tipo} ${aspas(valores.titulo)}` });
       return id;
     },
 
     /** Salva o formulario do cartao (com a trava da versao). Mudou de lista: vai para o fim da nova. */
     async atualizarCartao(id, valores, versao) {
-      const antes = await banco.um("SELECT lista_id FROM core_cartao WHERE id = ?", [id]);
+      const antes = await banco.um("SELECT lista_id, prazo FROM core_cartao WHERE id = ?", [id]);
       const extra = {};
       if (antes && valores.lista && Number(valores.lista) !== antes.lista_id) {
         extra.posicao = await proximaPosicao(banco, "core_cartao", "lista_id", valores.lista);
@@ -651,6 +654,13 @@ export function criarGravacoesDosQuadros({ banco, hub }) {
       if (r.ok) {
         await registrarAtividade(banco, id, "atualizou as informações do cartão");
         await avisar(await quadroDaLista(valores.lista ?? antes?.lista_id), { cartaoId: id, frase: `alterou ${aspas(valores.titulo)}` });
+        // Mudou o prazo: quem acompanha fica sabendo (as outras edicoes nao avisam).
+        const prazoNovo = valores.prazo ? String(valores.prazo).slice(0, 10) : "";
+        const prazoAntigo = antes?.prazo ? String(antes.prazo).slice(0, 10) : "";
+        if (prazoNovo !== prazoAntigo) {
+          const [a, m, d] = prazoNovo.split("-");
+          await notificarDemanda(banco, hub, { cartaoId: id, autor: autorAtual(), frase: prazoNovo ? `mudou o prazo de ${aspas(valores.titulo)} para ${d}/${m}/${a}` : `tirou o prazo de ${aspas(valores.titulo)}` });
+        }
       }
       return r;
     },
@@ -688,17 +698,31 @@ export function criarGravacoesDosQuadros({ banco, hub }) {
       return true;
     },
 
-    /** Marca (ou desmarca) a demanda como concluida. */
-    async alternarConcluida(id) {
+    /**
+     * Marca (ou desmarca) a demanda como concluida. Ao concluir, com `mover` (o
+     * padrao), ela vai direto para o topo da lista "Feito" do quadro (26/10/2026)
+     * — a lista com esse nome, ou a ultima. Reabrir nao a tira de la.
+     */
+    async alternarConcluida(id, { mover = true } = {}) {
       const cartao = await banco.um("SELECT lista_id, titulo, concluida FROM core_cartao WHERE id = ? AND tipo = 'demanda'", [id]);
       if (!cartao) return false;
       const agora = cartao.concluida ? 0 : 1;
       await banco.executar("UPDATE core_cartao SET concluida = ?, atualizado_em = ? WHERE id = ?", [agora, agoraParaBanco(), id]);
       await registrarAtividade(banco, id, agora ? "concluiu a demanda" : "reabriu a demanda");
+      if (agora && mover) {
+        const quadroId = await quadroDaLista(cartao.lista_id);
+        const listas = await banco.consultar("SELECT id, nome FROM core_lista WHERE quadro_id = ? AND arquivada = 0 ORDER BY posicao, id", [quadroId]);
+        const feito = listas.find((l) => /^feito[s]?$|^conclu[ií]d[ao]s?$|^done$/i.test(String(l.nome).trim())) ?? listas.at(-1);
+        if (feito && feito.id !== cartao.lista_id) {
+          const primeiro = await banco.um("SELECT id FROM core_cartao WHERE lista_id = ? ORDER BY posicao, id LIMIT 1", [feito.id]);
+          await this.moverCartao(id, cartao.lista_id, feito.id, primeiro?.id ?? null);
+        }
+      }
       await avisar(await quadroDaLista(cartao.lista_id), {
         cartaoId: id,
         frase: `${agora ? "concluiu" : "reabriu"} ${aspas(cartao.titulo)}`,
       });
+      await notificarDemanda(banco, hub, { cartaoId: id, autor: autorAtual(), frase: `${agora ? "concluiu" : "reabriu"} ${aspas(cartao.titulo)}` });
       return true;
     },
 

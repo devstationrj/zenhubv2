@@ -29,6 +29,7 @@ import { registrarEsteira } from "./visoes/esteira.js";
 import { registrarMural } from "./visoes/mural.js";
 import { registrarChat } from "./visoes/chat.js";
 import { registrarNotificacoes } from "./visoes/notificacoes.js";
+import { registrarPush } from "./visoes/push.js";
 import * as notificacoes from "../dominio/notificacoes.js";
 import { mensagensNaoLidas } from "../dominio/chat.js";
 import { registrarEventos } from "./visoes/eventos.js";
@@ -117,7 +118,7 @@ export function criarApp(deps) {
     try {
       if (req.usuario && !req.query.parcial) {
         const [agenda, chat] = await Promise.all([
-          req.veAba("agenda") ? notificacoes.naoLidas(banco, req.usuario.id) : 0,
+          notificacoes.naoLidas(banco, req.usuario.id, { tipos: notificacoes.TIPOS_NO_SINO.filter((t) => req.veAba(t === "demanda" ? "demandas" : "agenda")) }),
           req.veAba("chat") ? mensagensNaoLidas(banco, req.usuario) : 0,
         ]);
         res.locals.sino_nao_lidas = agenda + (chat > 0 ? 1 : 0);
@@ -198,6 +199,7 @@ export function criarApp(deps) {
   registrarMural(app, ctx);
   registrarChat(app, ctx);
   registrarNotificacoes(app, ctx);
+  registrarPush(app, ctx);
   registrarPaginas(app, ctx);
   registrarAdministracao(app, ctx);
 

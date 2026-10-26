@@ -4,11 +4,13 @@
 import { abrirBanco } from "./banco/index.js";
 import { migrar } from "./banco/migracoes.js";
 import { limparSessoesExpiradas } from "./dominio/contas.js";
+import { definirPush } from "./dominio/push.js";
 import { hojeNoFuso } from "./dominio/tempo.js";
 import { iniciarAgendador } from "./integracoes/agendador.js";
 import { criarPainelDasConversas } from "./integracoes/rd_conversas.js";
 import { criarPainelDoMarketing } from "./integracoes/rd_marketing.js";
 import { criarFunilDoCrm } from "./integracoes/rd_crm.js";
+import { criarPush } from "./integracoes/push.js";
 import { criarServicoDeColeta } from "./integracoes/servico.js";
 import { criarPainelDoYoutube } from "./integracoes/youtube_canal.js";
 import { Hub } from "./tempo-real/hub.js";
@@ -56,8 +58,12 @@ export async function iniciar({
     env, hoje: () => hojeNoFuso(config.fuso), registrar, publicar: (assunto) => avisar(assunto),
   });
   const agendador = agendar ? iniciarAgendador({ servico: coleta, hub, fuso: config.fuso, registrar }) : null;
+  // Os avisos no celular (Web Push): o sino e o chat o usam pelo dominio/push.js.
+  const push = criarPush({ env, banco, registrar });
+  definirPush(push);
+  if (!push.ativo) registrar.log("[push] sem VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY: avisos no celular desligados (gere com: node backend/cli.js gerar-chaves-push)");
 
-  const app = criarApp({ config, banco, hub, coleta, funil, youtube, conversas, marketing, env, registrar, limiteDeLogin });
+  const app = criarApp({ config, banco, hub, coleta, funil, youtube, conversas, marketing, push, env, registrar, limiteDeLogin });
   const servidor = await new Promise((ok, falhou) => {
     const s = app.listen(config.porta, config.host, () => ok(s));
     s.once("error", falhou);
@@ -82,5 +88,5 @@ export async function iniciar({
     await banco.fechar();
   }
 
-  return { app, servidor, banco, hub, coleta, funil, youtube, conversas, marketing, encerrar, porta: servidor.address().port };
+  return { app, servidor, banco, hub, coleta, funil, youtube, conversas, marketing, push, encerrar, porta: servidor.address().port };
 }

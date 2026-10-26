@@ -16,6 +16,8 @@ export default {
     // O esbuild recebe estes caminhos como dados em PACOTES.
     "frontend/react/login.jsx", "frontend/react/acoes.jsx",
     "scripts/*.mjs", "test/**/*.test.js",
+    // O service worker e servido por caminho (/sw.js, visoes/push.js), nao por template.
+    "frontend/static/js/sw.js",
   ],
   project: ["backend/**/*.js", "frontend/**/*.{js,jsx,mjs}", "scripts/**/*.mjs", "test/**/*.js"],
   ignore: ["frontend/static/js/*-react.js"], // Pacotes gerados, conferidos pelos testes de build.

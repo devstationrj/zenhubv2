@@ -11,9 +11,10 @@
     </header>
     <div class="lista-itens">
       {% for item in dia.itens %}
-        <a class="lista-item cartao-clicavel {% if item.visibilidade == 'equipe' %}cor-{{ item.equipe_cor }}{% endif %}" href="{{ url('item_agenda_detalhe', item.id) }}{{ agenda_destino }}">
-          <time>{{ item.hora | hora("H:i") or "—" }}</time>
+        <a class="lista-item cartao-clicavel {% if item.visibilidade == 'equipe' %}cor-{{ item.equipe_cor }}{% endif %}" href="{% if item.demanda %}{{ url('cartao_detalhe', item.cartao_id) }}{% else %}{{ url('item_agenda_detalhe', item.id) }}{{ agenda_destino }}{% endif %}">
+          <time>{% if item.demanda %}prazo{% else %}{{ item.hora | hora("H:i") or "—" }}{% endif %}</time>
           <span class="etiqueta tipo-{{ item.tipo }}">{{ item.tipo_rotulo }}</span>
+          {% if item.demanda %}<span class="etiqueta etiqueta-quadro">{{ item.quadro }}</span>{% endif %}
           <b>{{ item.titulo }}</b>
           <span class="lista-quem">
             {% if item.visibilidade == "conjunta" %}<span class="etiqueta etiqueta-conjunta">Conjunta</span>{% for e in item.equipes_compartilhadas %}<span class="etiqueta etiqueta-equipe cor-{{ e.cor }}">{{ e.nome }}</span>{% endfor %}{% endif %}

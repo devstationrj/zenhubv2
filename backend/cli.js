@@ -14,6 +14,7 @@
 //   node backend/cli.js trello
 //   node backend/cli.js google-ads-token
 //   node backend/cli.js rd-marketing-token
+//   node backend/cli.js gerar-chaves-push      (as chaves VAPID dos avisos no celular)
 //
 // A senha nunca vai na linha de comando (ficaria no historico do terminal):
 // e sempre perguntada, sem aparecer na tela.
@@ -32,6 +33,7 @@ import { ligarContaAPessoa, transferirConta } from "./dominio/pessoas.js";
 import { validarSenha } from "./dominio/senhas.js";
 import { autorizarGoogleAds } from "./integracoes/autorizar_google.js";
 import { autorizarRdMarketing } from "./integracoes/autorizar_rd.js";
+import { gerarChaves } from "./integracoes/push.js";
 import { criarServicoDeColeta } from "./integracoes/servico.js";
 import { listarCards } from "./integracoes/trello.js";
 
@@ -244,6 +246,17 @@ const COMANDOS = {
     console.log("\nPronto. Copie a linha abaixo para o seu .env:\n");
     console.log(`GOOGLE_ADS_REFRESH_TOKEN=${token}\n`);
     console.log("Guarde como senha: quem tem este token entra na conta de anuncios.");
+  }, { semBanco: true }),
+
+  // As chaves dos avisos no celular (Web Push): uma vez por instalacao. Trocar as
+  // chaves invalida os aparelhos ja inscritos (cada um precisa ligar de novo).
+  ["gerar-chaves-push"]: Object.assign(async function () {
+    const chaves = gerarChaves();
+    console.log("\nCopie as tres linhas abaixo para o seu .env (no Render, em Environment):\n");
+    console.log(`VAPID_PUBLIC_KEY=${chaves.publicKey}`);
+    console.log(`VAPID_PRIVATE_KEY=${chaves.privateKey}`);
+    console.log("VAPID_SUBJECT=mailto:seu-email@exemplo.com\n");
+    console.log("Guarde a chave privada como senha. Reinicie o servidor depois de colar.");
   }, { semBanco: true }),
 
   // A mesma coisa para o RD Station Marketing: uma vez, e o token nao expira.

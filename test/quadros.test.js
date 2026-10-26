@@ -233,6 +233,20 @@ describe("os cartoes", () => {
     assert.deepEqual(await ordemDa(feito), ["Segundo", "Primeiro"]);
   });
 
+  test("concluir leva a demanda para o topo de Feito; reabrir a deixa la", async () => {
+    const id = await novoCartao(ana, aFazer, { titulo: "Vai para Feito" });
+    const pagina = (await ana.get(`/demandas/cartoes/${id}/`)).texto;
+    assert.match(pagina, /✓ Concluir → Feito/, "o botao no topo do cartao");
+    assert.equal((await ana.post(`/demandas/cartoes/${id}/concluir/`, {}, fetch)).status, 204);
+    const depois = await um("SELECT lista_id, concluida FROM core_cartao WHERE id = ?", [id]);
+    assert.equal(depois.lista_id, feito, "foi para a lista Feito");
+    assert.equal(depois.concluida, 1);
+    assert.equal((await ordemDa(feito))[0], "Vai para Feito", "no topo da lista");
+    assert.match((await ana.get(`/demandas/cartoes/${id}/`)).texto, /↩ Reabrir/);
+    assert.equal((await ana.post(`/demandas/cartoes/${id}/concluir/`, {}, fetch)).status, 204);
+    assert.equal((await um("SELECT lista_id FROM core_cartao WHERE id = ?", [id])).lista_id, feito, "reabrir nao move");
+  });
+
   test("concluir marca e desmarca, e a demanda concluida sai das abertas da Visao geral", async () => {
     const id = await novoCartao(ana, aFazer, { titulo: "Para concluir", prazo: hoje });
     const abertas = async () => Number(/Demandas abertas<\/div><div class="v">(\d+)</.exec((await ana.get("/")).texto.replace(/\s+/g, " "))[1]);

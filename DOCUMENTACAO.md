@@ -619,6 +619,46 @@ Exclusões levam à agenda, em vez de um detalhe que já não existe. Abrir (`/n
 ao link; "ler todas" é POST; a página `/notificacoes/` lista as últimas 100. `visoes/eventos.js` só
 deixa acompanhar `notificacoes:<id>` a própria conta.
 
+**As demandas no sino e os avisos no celular** (26/10/2026, migração `0026_push_e_demandas_no_sino`).
+O sino passou a guardar também o tipo `demanda` (`TIPOS_NO_SINO` em `dominio/notificacoes.js`):
+`notificarDemanda` avisa **quem acompanha a demanda** — o dono do quadro, o responsável do cartão e
+quem já comentou nele (`contasQueAcompanhamADemanda`), nunca o quadro inteiro nem quem fez — quando
+alguém **cria** a demanda (`criarCartao`), **comenta** (`comentar_cartao`), **conclui/reabre**
+(`alternarConcluida`) ou **muda o prazo** (`atualizarCartao`, só se o prazo mudou); **atribuir**
+avisa só o novo responsável ("atribuiu “X” a você"). Mover de lista e as outras edições não avisam.
+O link leva ao cartão; o ícone é 📋. Cada tipo do sino só aparece para quem vê a aba dele
+(`tiposVisiveis` em `visoes/notificacoes.js`: `demanda` → Demandas, `agenda` → Agenda).
+
+**Web Push** (`integracoes/push.js`, `dominio/push.js`, `visoes/push.js`, `static/js/sw.js`): avisa
+o aparelho **com a Central fechada**. Precisa das chaves VAPID no `.env` (`VAPID_PUBLIC_KEY`,
+`VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`; `node backend/cli.js gerar-chaves-push` gera; no Render vão em
+Environment) e de HTTPS. Sem chaves nada quebra: o botão da gaveta do sino diz que está desligado.
+Cada pessoa liga por aparelho em **📱 Avisar neste aparelho** (`topo.js`): registra o service worker
+em `/sw.js` (servido pela rota, escopo `/`, sem cache), pede permissão e grava a inscrição em
+`core_pushinscricao` (`POST /push/inscrever/`, até 10 aparelhos por conta; `/push/sair/` solta).
+**Toda notificação do sino** (`notificar`) e **toda mensagem do chat** (`enviar`, para os
+destinatários da conversa) viram push, em *fire-and-forget* (`enviarPush`: a gravação não espera a
+entrega). O service worker **não mostra** o aviso se a Central já está aberta e visível naquele
+aparelho (a tela já avisou); clicar abre o link. Endereço cancelado pelo navegador (404/410) é
+apagado. Não há cookie novo: a inscrição é do navegador, ligada à conta logada. No iPhone só funciona
+com a Central adicionada à tela inicial (limitação da Apple). Os testes trocam `push.transportar`
+por uma função que só anota (`test/push-e-demandas.test.js`).
+
+**Concluir → Feito** (26/10/2026): o botão no topo do cartão (`cartao_detalhe.html`) e o círculo do
+kanban chamam `alternarConcluida(id, { mover })`: ao concluir, a demanda vai para o **topo da lista
+"Feito"** do quadro (a lista com esse nome — ou "Concluído", "Done" —, senão a última), pelo mesmo
+`moverCartao` do arraste; reabrir não a move. Quem só recebeu o cartão pelo chat conclui no lugar
+(`mover: false`), porque não move cartões do quadro.
+
+**As demandas com prazo aparecem na agenda** (`demandasEntre` em `consultas.js`): no mês, na semana e
+na lista, como itens de leitura (`tipo-demanda`, borda tracejada, etiqueta com o quadro) que abrem o
+cartão e **não se arrastam** — não viram compromisso, não duplicam e somem sozinhos quando o prazo
+muda ou a demanda é concluída/arquivada. Entram as demandas dos quadros da conta (dona ou convidada),
+das listas e dos cartões recebidos pelo chat (`alcanceDaAgenda` ganhou `conta`). No modo **equipe**
+ficam de fora; a Visão geral também não as mistura (continua com a seção própria de demandas).
+Cuidado com o pg-mem: `prazo IS NOT NULL AND prazo >= ?` devolve vazio no simulador; `prazo >= ?`
+sozinho basta.
+
 A leitura de formulários multipart mantém o contexto assíncrono da sessão (`AsyncResource.bind`
 em `uploads.js`): envios pelo navegador, inclusive com arquivo, preservam o autor nas
 notificações/histórico, assim como envios urlencoded.

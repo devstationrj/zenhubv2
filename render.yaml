@@ -62,6 +62,12 @@ services:
           property: connectionString
 
       # Integracoes: cole no painel do Render (Environment). Vazio = integracao pulada.
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        sync: false
       - key: META_ADS_TOKEN
         sync: false
       - key: META_ADS_ACCOUNT_ID

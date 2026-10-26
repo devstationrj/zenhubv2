@@ -160,7 +160,85 @@
     if (meuSino) avisoDoNavegador(d.novidade.texto);
   });
 
+  /* ------------------------------------------- avisos no celular (push) */
+  // "Avisar neste aparelho": registra o service worker (/sw.js), pede permissao e
+  // guarda no servidor o endereco de entrega deste navegador. A partir dai os
+  // avisos do sino e as mensagens do chat chegam com a Central fechada. Ligar e
+  // desligar e por aparelho (a inscricao vive no navegador, nao na conta).
+  function pushSuportado() {
+    return Boolean(window.isSecureContext && "serviceWorker" in navigator && window.PushManager && window.Notification);
+  }
+  function chaveParaBytes(base64) {
+    var preenchida = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
+    var bruta = window.atob(preenchida.replace(/-/g, "+").replace(/_/g, "/"));
+    var bytes = new Uint8Array(bruta.length);
+    for (var i = 0; i < bruta.length; i++) bytes[i] = bruta.charCodeAt(i);
+    return bytes;
+  }
+  function postarForm(url, campos) {
+    var corpo = new URLSearchParams();
+    Object.keys(campos).forEach(function (k) { corpo.set(k, campos[k]); });
+    return fetch(url, {
+      method: "POST", credentials: "same-origin",
+      headers: { "X-Requested-With": "fetch", "X-CSRF-Token": csrf(), "Content-Type": "application/x-www-form-urlencoded" },
+      body: corpo.toString(),
+    });
+  }
+  function inscricaoAtual(botao) {
+    if (!pushSuportado()) return Promise.resolve(null);
+    return navigator.serviceWorker.getRegistration(botao.getAttribute("data-push-sw")).then(function (r) {
+      return r ? r.pushManager.getSubscription() : null;
+    }).catch(function () { return null; });
+  }
+  var pushOcupado = false;
+  function marcarPush(raiz) {
+    var botao = raiz.querySelector("[data-push]");
+    if (!botao) return;
+    var ativo = botao.getAttribute("data-push-ativo") === "1";
+    if (!ativo) { botao.textContent = "📱 Avisos no celular desligados no servidor"; botao.disabled = true; botao.title = "Falta configurar as chaves (gerar-chaves-push no servidor)."; return; }
+    if (!pushSuportado()) { botao.textContent = "📱 Avisos no celular indisponíveis aqui"; botao.disabled = true; botao.title = "Este navegador não recebe avisos com o site fechado. No iPhone, adicione a Central à tela inicial."; return; }
+    if (window.Notification && Notification.permission === "denied") { botao.textContent = "📱 Avisos bloqueados neste aparelho"; botao.disabled = true; botao.title = "Libere as notificações do site nas configurações do navegador."; return; }
+    botao.disabled = pushOcupado;
+    inscricaoAtual(botao).then(function (s) {
+      var ligado = Boolean(s);
+      botao.setAttribute("aria-pressed", ligado ? "true" : "false");
+      botao.textContent = ligado ? "📱 Avisando neste aparelho" : "📱 Avisar neste aparelho";
+      botao.title = ligado ? "Clique para parar de avisar neste aparelho." : "Receber avisos de demandas, agenda e chat mesmo com a Central fechada.";
+    });
+  }
+  function alternarPush(raiz) {
+    var botao = raiz.querySelector("[data-push]");
+    if (!botao || pushOcupado || botao.disabled) return;
+    pushOcupado = true; botao.disabled = true; botao.textContent = "📱 Um instante…";
+    var fim = function () { pushOcupado = false; marcarPush(raiz); };
+    inscricaoAtual(botao).then(function (atual) {
+      if (atual) {
+        return postarForm(botao.getAttribute("data-push-sair"), { endpoint: atual.endpoint })
+          .then(function () { return atual.unsubscribe(); });
+      }
+      return navigator.serviceWorker.register(botao.getAttribute("data-push-sw"), { scope: "/" })
+        .then(function () { return navigator.serviceWorker.ready; })
+        .then(function (registro) {
+          return Notification.requestPermission().then(function (p) {
+            if (p !== "granted") throw new Error("sem permissão");
+            return fetch(botao.getAttribute("data-push-chave"), { credentials: "same-origin", headers: { "X-Requested-With": "fetch" } })
+              .then(function (r) { return r.json(); })
+              .then(function (d) {
+                if (!d.chave) throw new Error("sem chave");
+                return registro.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chaveParaBytes(d.chave) });
+              });
+          });
+        })
+        .then(function (s) {
+          var j = s.toJSON();
+          return postarForm(botao.getAttribute("data-push-inscrever"), { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth })
+            .then(function (r) { if (!r.ok) { s.unsubscribe(); throw new Error("servidor recusou"); } });
+        });
+    }).then(fim, fim);
+  }
+
   function marcarPreferencias(raiz) {
+    marcarPush(raiz);
     var som = raiz.querySelector("[data-som]");
     var avisos = raiz.querySelector("[data-avisos]");
     if (som) { som.setAttribute("aria-pressed", somLigado ? "true" : "false"); som.textContent = somLigado ? "🔔 Som ligado" : "🔕 Som desligado"; }
@@ -176,7 +254,9 @@
     g.bloco.addEventListener("click", function (evento) {
       var alvo = evento.target instanceof Element ? evento.target : null;
       if (!alvo) return;
-      if (alvo.closest("[data-som]")) {
+      if (alvo.closest("[data-push]")) {
+        alternarPush(g.bloco);
+      } else if (alvo.closest("[data-som]")) {
         somLigado = !somLigado;
         guardar(CHAVE_SOM, somLigado);
         if (somLigado) plim();

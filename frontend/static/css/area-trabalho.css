@@ -90,6 +90,8 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
 .etiqueta.tipo-reuniao{background:#cce0ff; color:#09326c}
 .etiqueta.tipo-edicao{background:#c6edfb; color:#164555}
 .etiqueta.tipo-entrega{background:#f8e6a0; color:#533f04}
+.etiqueta.tipo-demanda{background:var(--accent-soft); color:var(--accent-ink)}
+.etiqueta.etiqueta-quadro{background:var(--surface-3); color:var(--muted)}
 .etiqueta.etiqueta-canal{background:#dfd8fd; color:#352c63}
 .etiqueta.etiqueta-alta{background:#ffd5d2; color:#5d1f1a}
 .etiqueta.etiqueta-feita{background:#baf3db; color:#164b35}
@@ -180,6 +182,8 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
 .cartao-mini .mini-selo{flex:none; color:var(--faint)}
 .cartao-mini.tipo-gravacao{--tipo:#e8893a}.cartao-mini.tipo-live{--tipo:#e5534b}.cartao-mini.tipo-publicacao{--tipo:#2fa36e}
 .cartao-mini.tipo-reuniao{--tipo:#3b7bff}.cartao-mini.tipo-edicao{--tipo:#2aa0bd}.cartao-mini.tipo-entrega{--tipo:#d4a017}
+.cartao-mini.tipo-demanda{--tipo:var(--accent); border-style:dashed}
+.cartao-demanda-agenda{border-style:dashed}
 /* Item de uma equipe: a cor da equipe toma o cartão. */
 .cartao-mini[class*="cor-"]{background:var(--eq-soft); border-color:transparent}
 .cartao-mini[class*="cor-"] .t,.cartao-mini[class*="cor-"] time{color:var(--eq)}

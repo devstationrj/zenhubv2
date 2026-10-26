@@ -12,6 +12,7 @@ import {
 } from "./modelos.js";
 import { filtroDaAgenda, equipesDoItem } from "./agenda.js";
 export { alcanceDaAgenda } from "./agenda.js";
+import { CARTOES_RECEBIDOS_NO_CHAT } from "./demandas-chat.js";
 import { dataValida, inicioDaSemana, minutosDesde, somarDias } from "./tempo.js";
 
 // ------------------------------------------------------------------ decoracao
@@ -55,6 +56,44 @@ async function itensEntre(banco, inicio, fim, alcance) {
     for (const item of itens) item.equipes_compartilhadas = equipes.filter((e) => e.item_id === item.id);
   }
   return itens;
+}
+
+/**
+ * As demandas com prazo entre as datas, como itens de leitura da agenda (26/10/2026):
+ * as dos quadros da conta (dona ou convidada), das listas e dos cartoes recebidos
+ * pelo chat — abertas e nao arquivadas. Nao viram compromisso: abrem o cartao e
+ * somem sozinhas quando o prazo muda. No modo "equipe" (o calendario de um setor)
+ * ficam de fora: la so entra o que e da equipe.
+ */
+async function demandasEntre(banco, inicio, fim, alcance) {
+  const conta = alcance?.conta;
+  if (!conta || alcance?.modo === "equipe") return [];
+  const linhas = await banco.consultar(
+    `SELECT c.id, c.titulo, c.prazo, c.prioridade, c.concluida, l.nome AS lista, q.nome AS quadro, q.cor AS quadro_cor, r.nome AS responsavel
+       FROM core_cartao c JOIN core_lista l ON l.id = c.lista_id JOIN core_quadro q ON q.id = l.quadro_id
+       LEFT JOIN core_quadromembro m ON m.quadro_id = q.id AND m.usuario_id = ?
+       LEFT JOIN core_responsavel r ON r.usuario_id = c.responsavel_id
+      WHERE c.tipo = 'demanda' AND c.arquivado = 0 AND l.arquivada = 0 AND c.concluida = 0
+        AND c.prazo >= ? AND c.prazo <= ?
+        AND (q.dono_id = ? OR m.id IS NOT NULL OR c.id IN (${CARTOES_RECEBIDOS_NO_CHAT}) OR l.id IN (SELECT lista_id FROM core_listamembro WHERE usuario_id = ?))
+      ORDER BY c.prazo, q.nome, c.posicao, c.id`,
+    [conta, inicio, fim, conta, conta, conta, conta],
+  );
+  return linhas.map((c) => ({
+    id: `demanda-${c.id}`, demanda: true, cartao_id: c.id,
+    titulo: c.titulo, data: String(c.prazo).slice(0, 10), hora: null, tipo: "demanda", tipo_rotulo: "Demanda",
+    canal: "", canal_rotulo: "", visibilidade: "demanda", visibilidade_rotulo: "demanda", observacoes: "", imagem: "", anexos: 0,
+    quadro: c.quadro, lista: c.lista, quadro_cor: c.quadro_cor, prioridade: c.prioridade,
+    responsavel: c.responsavel ?? "", responsavel_iniciais: iniciais(c.responsavel),
+    equipe: null, equipe_cor: "", equipes_compartilhadas: [],
+  }));
+}
+
+/** Os itens da agenda e as demandas com prazo, juntos, na ordem do calendario. */
+async function itensEDemandasEntre(banco, inicio, fim, alcance) {
+  const [itens, demandas] = await Promise.all([itensEntre(banco, inicio, fim, alcance), demandasEntre(banco, inicio, fim, alcance)]);
+  if (!demandas.length) return itens;
+  return [...itens, ...demandas].sort((a, b) => a.data.localeCompare(b.data) || Number(a.demanda) - Number(b.demanda) || (a.hora === null) - (b.hora === null) || String(a.hora ?? "").localeCompare(String(b.hora ?? "")));
 }
 
 /** "Matheus Passos" -> "MP", "Thais" -> "TH": a bolinha do responsavel no cartao. */
@@ -111,7 +150,7 @@ export async function semanaDaAgenda(banco, hoje, deslocamentoBruto, alcance = n
   const deslocamento = deslocamentoDeSemana(deslocamentoBruto);
   const inicio = somarDias(inicioDaSemana(hoje), deslocamento * 7);
   const fim = somarDias(inicio, 6);
-  const itens = await itensEntre(banco, inicio, fim, alcance);
+  const itens = await itensEDemandasEntre(banco, inicio, fim, alcance);
 
   const dias = Array.from({ length: 7 }, (_, i) => {
     const data = somarDias(inicio, i);
@@ -153,7 +192,7 @@ export async function mesDaAgenda(banco, hoje, mesBruto, alcance = null) {
   const ultimo = somarDias(`${somarMeses(mes, 1)}-01`, -1);
   const inicio = inicioDaSemana(primeiro);
   const fim = somarDias(inicioDaSemana(ultimo), 6);
-  const itens = await itensEntre(banco, inicio, fim, alcance);
+  const itens = await itensEDemandasEntre(banco, inicio, fim, alcance);
 
   const semanas = [];
   for (let data = inicio; data <= fim; data = somarDias(data, 7)) {
@@ -175,7 +214,7 @@ export async function mesDaAgenda(banco, hoje, mesBruto, alcance = null) {
 /** A lista: o que vem pela frente (de hoje em diante, ate 90 dias), agrupado por dia. */
 export async function listaDaAgenda(banco, hoje, alcance = null) {
   const fim = somarDias(hoje, 90);
-  const itens = await itensEntre(banco, hoje, fim, alcance);
+  const itens = await itensEDemandasEntre(banco, hoje, fim, alcance);
   const dias = [];
   for (const item of itens) {
     let d = dias[dias.length - 1];

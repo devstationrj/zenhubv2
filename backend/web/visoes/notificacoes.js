@@ -10,10 +10,13 @@ import { idDe, naoEncontrado, paginaOuBloco } from "./comum.js";
 export function registrarNotificacoes(app, ctx) {
   const { banco, hub } = ctx;
 
+  // Cada tipo do sino so aparece para quem ve a aba dele (agenda; demanda -> Demandas).
+  const tiposVisiveis = (req) => notificacoes.TIPOS_NO_SINO.filter((t) => req.veAba(t === "demanda" ? "demandas" : "agenda"));
   app.get(ROTAS.notificacoes, exigirLogin, async (req, res) => {
+    const tipos = tiposVisiveis(req);
     const [lista, nao_lidas, chat_nao_lidas] = await Promise.all([
-      req.veAba("agenda") ? notificacoes.listar(banco, req.usuario.id, { limite: req.query.parcial === "sino" ? 8 : 100 }) : [],
-      req.veAba("agenda") ? notificacoes.naoLidas(banco, req.usuario.id) : 0,
+      tipos.length ? notificacoes.listar(banco, req.usuario.id, { limite: req.query.parcial === "sino" ? 8 : 100, tipos }) : [],
+      tipos.length ? notificacoes.naoLidas(banco, req.usuario.id, { tipos }) : 0,
       req.veAba("chat") ? mensagensNaoLidas(banco, req.usuario) : 0,
     ]);
     return paginaOuBloco(req, res, {
@@ -22,11 +25,12 @@ export function registrarNotificacoes(app, ctx) {
       dados: {
         aba: "notificacoes",
         titulo: "Notificações",
-        subtitulo: nao_lidas ? `${nao_lidas} ${nao_lidas === 1 ? "alteração nova" : "alterações novas"} na agenda` : chat_nao_lidas ? `${chat_nao_lidas} ${chat_nao_lidas === 1 ? "mensagem não lida" : "mensagens não lidas"} no chat` : "nada novo por enquanto",
+        subtitulo: nao_lidas ? `${nao_lidas} ${nao_lidas === 1 ? "aviso novo" : "avisos novos"} da agenda e das demandas` : chat_nao_lidas ? `${chat_nao_lidas} ${chat_nao_lidas === 1 ? "mensagem não lida" : "mensagens não lidas"} no chat` : "nada novo por enquanto",
         notificacoes: lista,
         nao_lidas,
         chat_nao_lidas,
         total_notificacoes: nao_lidas + (chat_nao_lidas > 0 ? 1 : 0),
+        push_ativo: Boolean(ctx.push?.ativo),
       },
     });
   });
@@ -38,9 +42,10 @@ export function registrarNotificacoes(app, ctx) {
   });
 
   app.get(ROTAS.abrir_notificacao, exigirLogin, async (req, res) => {
-    if (!req.veAba("agenda")) return naoEncontrado(res);
+    const tipos = tiposVisiveis(req);
+    if (!tipos.length) return naoEncontrado(res);
     const id = idDe(req.params.pk);
-    const link = id ? await notificacoes.abrir(banco, hub, req.usuario.id, id) : null;
+    const link = id ? await notificacoes.abrir(banco, hub, req.usuario.id, id, { tipos }) : null;
     if (link === null) return naoEncontrado(res);
     return res.redirect(caminhoSeguro(link, url("notificacoes")));
   });

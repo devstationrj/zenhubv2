@@ -20,6 +20,15 @@
   <a class="btn tiny ghost" href="{{ url('quadro', quadro.id) }}">&larr; Voltar ao quadro</a>
   {% endif %}
   <div class="spacer"></div>
+  {% if pode_mexer and cartao.demanda %}
+    {# Concluir leva a demanda direto para a lista Feito (26/10/2026); reabrir a deixa onde está. #}
+    <form method="post" action="{{ url('concluir_cartao', cartao.id) }}" class="cartao-concluir-topo">
+      <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ caminho }}">
+      <button class="btn tiny {% if not cartao.concluida %}primary{% endif %}" type="submit" title="{% if cartao.concluida %}Reabrir a demanda{% else %}Marcar como concluída e levar para Feito{% endif %}">
+        {% if cartao.concluida %}↩ Reabrir{% else %}✓ Concluir → Feito{% endif %}
+      </button>
+    </form>
+  {% endif %}
   {% if pode_mexer %}
     {{ acao("editar", "Editar", url("editar_cartao", cartao.id) ~ "?next=" ~ (caminho | urlencode), { classe: "tiny" }) }}
     {% if pode_excluir %}{{ acao("excluir", "Excluir", url("excluir_cartao", cartao.id), {

@@ -123,6 +123,12 @@ export const ROTAS = {
   // O sino (visoes/notificacoes.js): a pagina, o bloco do topo e os atalhos.
   notificacoes: "/notificacoes/",
   ler_notificacoes: "/notificacoes/ler-todas/",
+  // Avisos no celular (visoes/push.js): a chave publica, inscrever/soltar este aparelho.
+  push_chave: "/push/chave/",
+  push_inscrever: "/push/inscrever/",
+  push_sair: "/push/sair/",
+  // O service worker precisa morar na raiz para valer para o site inteiro.
+  service_worker: "/sw.js",
   abrir_notificacao: "/notificacoes/:pk/abrir/",
   balao_do_chat: "/chat/balao/",
   canais: "/canais/",

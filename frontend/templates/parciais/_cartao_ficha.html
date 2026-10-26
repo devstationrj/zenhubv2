@@ -43,14 +43,7 @@
 <details class="cartao-enviar"><summary>Compartilhar no chat</summary><form method="post" action="{{ url('enviar_cartao_chat', cartao.id) }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><label><span>Enviar para</span><select name="conta" required><option value="">Escolha uma pessoa</option>{% for p in contatos_chat %}<option value="{{ p.id }}">{{ p.nome }}</option>{% endfor %}</select></label><label><span>Permissão na demanda</span><select name="papel"><option value="leitor">Pode visualizar</option>{% if pode_mexer %}<option value="editor">Pode editar e colaborar</option>{% endif %}</select></label><label><span>Mensagem (opcional)</span><textarea name="texto" rows="2" maxlength="2000" placeholder="Uma orientação para quem recebe…"></textarea></label><p class="cartao-ajuda">A demanda aparece na conta da pessoa. A permissão vale para este cartão.</p><button class="btn tiny primary" type="submit">Enviar demanda</button></form></details>
 {% endif %}
 
-{% if pode_mexer and cartao.demanda %}
-  <form method="post" action="{{ url('concluir_cartao', cartao.id) }}">
-    <input type="hidden" name="_csrf" value="{{ csrf }}">
-    <button class="btn {% if not cartao.concluida %}primary{% endif %}" type="submit" style="width:100%;justify-content:center">
-      {% if cartao.concluida %}Reabrir a demanda{% else %}Marcar como concluída{% endif %}
-    </button>
-  </form>
-{% endif %}
+{# O botão de concluir subiu para o topo da ficha (macro concluir_demanda). #}
 {% if pode_excluir %}<form method="post" action="{{ url('arquivar_cartao', cartao.id) }}" class="cartao-arquivar"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="arquivado" value="{% if cartao.arquivado %}0{% else %}1{% endif %}"><button class="btn ghost" type="submit">{% if cartao.arquivado %}Restaurar cartão{% else %}Arquivar cartão{% endif %}</button></form>{% endif %}
 {% if cartao.origem_url %}<a class="btn ghost" href="{{ cartao.origem_url }}" target="_blank" rel="noopener noreferrer">Abrir origem no Trello ↗</a>{% endif %}
 

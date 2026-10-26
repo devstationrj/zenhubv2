@@ -24,7 +24,8 @@
     "busboy": "^1.6.0",
     "express": "^5.1.0",
     "nunjucks": "^3.2.4",
-    "pg": "^8.13.0"
+    "pg": "^8.13.0",
+    "web-push": "^3.6.7"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.3.3",

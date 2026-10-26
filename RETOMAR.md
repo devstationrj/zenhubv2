@@ -4,6 +4,24 @@
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
 
+### Demandas no sino, avisos no celular e prazos na agenda (26/10/2026, Claude)
+
+- Sino: `demanda` (criar, comentar, concluir/reabrir, mudar prazo → dono + responsável + quem
+  comentou; atribuir → só o novo responsável). Mover e outras edições não avisam.
+- **Web Push** (`web-push` em produção, migração **0026_push_e_demandas_no_sino**): botão
+  "📱 Avisar neste aparelho" na gaveta do sino, `/sw.js`, `core_pushinscricao`. Todo aviso do
+  sino e toda mensagem do chat vão ao celular com a Central fechada; aberta e visível, não.
+- Agenda: demandas com prazo no mês/semana/lista, só leitura, abrem o cartão; fora no modo equipe.
+- **Concluir → Feito**: botão no topo do cartão; concluir leva a demanda ao topo da lista "Feito"
+  (ou a última lista) do quadro (`alternarConcluida`, `{ mover }`); reabrir não move; quem recebeu
+  o cartão pelo chat conclui no lugar.
+- **Chaves VAPID**: geradas e coladas no `.env` local (fora do git). **No Render falta**: rodar
+  `node backend/cli.js gerar-chaves-push` (ou copiar as do `.env`), colar `VAPID_PUBLIC_KEY`,
+  `VAPID_PRIVATE_KEY` e `VAPID_SUBJECT` em Environment e reiniciar; a migração roda sozinha.
+- Backup local: `C:\Users\guilh\Documents\central-zen-backups\db-antes-push-*.sqlite3`.
+- **555 testes SQLite**; os 6 novos também em pg-mem; auditoria limpa (o auditor passou a seguir
+  `sendFile(path.join(pastaEstatica, ...))`).
+
 ### Chat no jeito do WhatsApp (26/10/2026, Claude)
 
 - Referência: `WilliamDosSantos/App-de-Chat-com-React.js` (clone de WhatsApp com Firebase). Só a

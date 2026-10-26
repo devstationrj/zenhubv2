@@ -306,7 +306,8 @@ export function registrarDemandas(app, ctx) {
     const id = idDe(req.params.pk);
     const acesso = id ? await quadros.acessoPeloCartao(banco, req.usuario, id) : null;
     if (!confere(req, res, acesso, "editar")) return;
-    const ok = await gravar.alternarConcluida(id);
+    // Quem so recebeu o cartao pelo chat nao move cartoes do quadro: conclui no lugar.
+    const ok = await gravar.alternarConcluida(id, { mover: !acesso.recebido_no_chat });
     if (req.get("X-Requested-With") === "fetch") return res.status(ok ? 204 : 409).end();
     return res.redirect(deOndeVeio(req, url(acesso.recebido_no_chat ? "cartao_detalhe" : "quadro", acesso.recebido_no_chat ? id : acesso.quadro.id)));
   });

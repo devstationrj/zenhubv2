@@ -17,6 +17,7 @@ import { equipesDaPessoa, iniciaisDe } from "./equipes.js";
 import * as grupos from "./grupos.js";
 import { assuntoDe as assuntoDoSino, contasDaEquipe } from "./notificacoes.js";
 import { podeAdministrar } from "./permissoes.js";
+import { enviarPush } from "./push.js";
 import { acessoAoQuadro, acessoPelaLista, acessoPeloCartao, nomeDaConta } from "./quadros.js";
 import { agoraParaBanco } from "./tempo.js";
 
@@ -530,6 +531,9 @@ export function criarGravacoesDoChat({ banco, hub }) {
       const destinatarios = (await mencionaveisDaConversa(banco, conversa.id)).filter((c) => c.id !== usuario.id);
       hub.publicarVarios(destinatarios.map((c) => assuntoDaConta(c.id)), { novidade });
       hub.publicar(ASSUNTO_LISTA);
+      // O celular de quem nao esta com a Central aberta (o service worker confere isso la).
+      const tituloDoPush = conversa.tipo === "direta" ? nome : `${nome} · ${conversa.nome || "Geral"}`;
+      enviarPush(destinatarios.map((c) => c.id), { titulo: tituloDoPush, texto: resumo, link: `/chat/${conversa.id}/`, tag: `conversa:${conversa.id}` });
 
       if (tipo === "cartao" && conversa.tipo === "direta") {
         avisarDemandasRecebidas(hub, await destinatariosDeDemandas(banco, { cartaoId: extra.ref_id }), extra.ref_id);

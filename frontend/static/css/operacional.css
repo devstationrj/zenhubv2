@@ -232,3 +232,5 @@ body.arrastando-lista,body.arrastando-lista *{cursor:grabbing!important;user-sel
   .pagina-quadro .quadro-pessoas{margin-right:0}
 }
 @media(prefers-reduced-motion:reduce){.quadro-bloco.quadro-resumo{transition:none}}
+.cartao-concluir-topo{display:inline-flex;margin:0}
+.cartao-concluir-topo .btn{white-space:nowrap}

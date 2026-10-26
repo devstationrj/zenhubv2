@@ -35,6 +35,26 @@ export function ddlAbasPorEquipe(dialeto) {
     atualizado_em ${t.dataHora} NOT NULL, PRIMARY KEY (equipe_id, aba))`];
 }
 
+/**
+ * Inscricoes de push (0026): o endereco que o navegador de cada aparelho gera para
+ * receber avisos com o site fechado (Web Push). Uma conta pode ter varios aparelhos.
+ */
+export function ddlPushInscricoes(dialeto) {
+  const t = tipos(dialeto);
+  const nn = "NOT NULL";
+  return [
+    `CREATE TABLE core_pushinscricao (
+       id ${t.pk},
+       usuario_id ${t.inteiro} ${nn} REFERENCES auth_user (id) ON DELETE CASCADE,
+       endpoint ${t.texto(1000)} ${nn} UNIQUE,
+       p256dh ${t.texto(200)} ${nn},
+       auth ${t.texto(100)} ${nn},
+       aparelho ${t.texto(200)} ${nn} DEFAULT '',
+       criada_em ${t.dataHora} ${nn})`,
+    "CREATE INDEX idx_pushinscricao_usuario ON core_pushinscricao (usuario_id)",
+  ];
+}
+
 /** Conversas fixadas no topo da lista, por conta (0025), como no WhatsApp. */
 export function ddlChatFixadas(dialeto) {
   const t = tipos(dialeto);

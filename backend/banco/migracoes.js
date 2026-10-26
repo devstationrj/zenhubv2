@@ -9,6 +9,7 @@ import { separarEsteirasExistentes } from "../dominio/projetos.js";
 import {
   ddlAgendaConjunta,
   ddlChatFixadas,
+  ddlPushInscricoes,
   ddlAbasPorEquipe,
   ddlMidiasTrello,
   ddlOrganizacaoDosQuadros,
@@ -226,6 +227,11 @@ export const MIGRACOES = [
     id: "0025_chat_fixadas",
     descricao: "Conversas fixadas no topo do chat, por conta.",
     async aplicar(tx) { await tx.executarDdl(ddlChatFixadas(tx.dialeto)); },
+  },
+  {
+    id: "0026_push_e_demandas_no_sino",
+    descricao: "Avisos no celular (Web Push) e as demandas no sino.",
+    async aplicar(tx) { await tx.executarDdl(ddlPushInscricoes(tx.dialeto)); },
   },
 ];
 
