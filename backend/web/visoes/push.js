@@ -29,6 +29,13 @@ export function registrarPush(app, ctx) {
     return res.status(204).end();
   });
 
+  // O manifesto do aplicativo: e o que torna a Central instalavel na tela inicial do
+  // celular (no iPhone, condicao para os avisos chegarem). Publico, como o sw.js.
+  app.get(ROTAS.manifesto, (req, res) => {
+    res.set({ "Content-Type": "application/manifest+json; charset=utf-8", "Cache-Control": "no-cache" });
+    res.sendFile(path.join(config.pastaEstatica, "manifest.webmanifest"));
+  });
+
   // O service worker vive em /sw.js (escopo "/"): sem cache longo, para uma versao
   // nova valer no proximo carregamento.
   app.get(ROTAS.service_worker, (req, res) => {

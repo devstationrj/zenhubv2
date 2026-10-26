@@ -94,6 +94,11 @@ describe("os avisos no celular (Web Push)", () => {
     assert.equal((await bia.post("/push/inscrever/", { endpoint: "https://push.exemplo.com/bia-celular", p256dh: "p256", auth: "auth" }, fundo)).status, 200);
     assert.equal((await bia.post("/push/inscrever/", { endpoint: "http://inseguro", p256dh: "p", auth: "a" }, fundo)).status, 422);
     assert.equal((await app.banco.um("SELECT COUNT(*) AS n FROM core_pushinscricao WHERE usuario_id = ?", [contas.bia])).n, 1);
+    const manifesto = await bia.get("/manifest.webmanifest");
+    assert.equal(manifesto.status, 200);
+    assert.match(manifesto.cabecalhos.get("content-type"), /manifest\+json/);
+    assert.equal(JSON.parse(manifesto.texto).display, "standalone");
+    assert.match((await bia.get("/")).texto, /<link rel="manifest" href="\/manifest\.webmanifest">[\s\S]*apple-mobile-web-app-capable/);
     const sw = await bia.get("/sw.js");
     assert.equal(sw.status, 200);
     assert.match(sw.cabecalhos.get("content-type"), /javascript/);

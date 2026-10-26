@@ -210,31 +210,50 @@
     var botao = raiz.querySelector("[data-push]");
     if (!botao || pushOcupado || botao.disabled) return;
     pushOcupado = true; botao.disabled = true; botao.textContent = "📱 Um instante…";
+    var aviso = raiz.querySelector("[data-push-aviso]");
+    var dizer = function (texto) { if (aviso) { aviso.textContent = texto; aviso.hidden = !texto; } };
     var fim = function () { pushOcupado = false; marcarPush(raiz); };
+    var falhou = function (erro) {
+      // O motivo fica visivel embaixo do botao: e o que a pessoa manda para quem der suporte.
+      dizer("Não deu para ligar: " + (erro && erro.message ? erro.message : String(erro)));
+      fim();
+    };
+    dizer("");
+    // Ja estava ligado: desliga.
     inscricaoAtual(botao).then(function (atual) {
       if (atual) {
         return postarForm(botao.getAttribute("data-push-sair"), { endpoint: atual.endpoint })
-          .then(function () { return atual.unsubscribe(); });
+          .then(function () { return atual.unsubscribe(); })
+          .then(fim, falhou);
       }
-      return navigator.serviceWorker.register(botao.getAttribute("data-push-sw"), { scope: "/" })
+      // Ligar. A permissao e pedida PRIMEIRO, ainda dentro do toque: o iPhone descarta
+      // o pedido se ele vier depois de qualquer espera (registrar o service worker, por
+      // exemplo) — sem erro nenhum, o pedido simplesmente nao aparece.
+      var permissao = window.Notification.permission === "granted" ? Promise.resolve("granted") : window.Notification.requestPermission();
+      return Promise.resolve(permissao).then(function (p) {
+        if (p !== "granted") throw new Error(p === "denied" ? "permissão negada neste aparelho (libere em Ajustes › Notificações)" : "permissão não concedida");
+        return navigator.serviceWorker.register(botao.getAttribute("data-push-sw"), { scope: "/" });
+      })
         .then(function () { return navigator.serviceWorker.ready; })
         .then(function (registro) {
-          return Notification.requestPermission().then(function (p) {
-            if (p !== "granted") throw new Error("sem permissão");
-            return fetch(botao.getAttribute("data-push-chave"), { credentials: "same-origin", headers: { "X-Requested-With": "fetch" } })
-              .then(function (r) { return r.json(); })
-              .then(function (d) {
-                if (!d.chave) throw new Error("sem chave");
-                return registro.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chaveParaBytes(d.chave) });
-              });
-          });
+          return fetch(botao.getAttribute("data-push-chave"), { credentials: "same-origin", headers: { "X-Requested-With": "fetch" } })
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+              if (!d.chave) throw new Error("o servidor está sem as chaves de push");
+              return registro.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chaveParaBytes(d.chave) });
+            });
         })
         .then(function (s) {
           var j = s.toJSON();
           return postarForm(botao.getAttribute("data-push-inscrever"), { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth })
-            .then(function (r) { if (!r.ok) { s.unsubscribe(); throw new Error("servidor recusou"); } });
-        });
-    }).then(fim, fim);
+            .then(function (r) {
+              if (!r.ok) { s.unsubscribe(); throw new Error("o servidor recusou a inscrição (" + r.status + ")"); }
+              return r.json();
+            })
+            .then(function (d) { dizer("Ligado. Esta conta recebe em " + d.aparelhos + (d.aparelhos === 1 ? " aparelho." : " aparelhos.")); });
+        })
+        .then(fim, falhou);
+    }, falhou);
   }
 
   function marcarPreferencias(raiz) {

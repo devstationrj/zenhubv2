@@ -47,6 +47,11 @@ for (const [arquivo, texto] of fontes) {
   }
 }
 
+// O manifesto do aplicativo aponta os ícones por "src": "/static/...".
+for (const arquivo of assets.filter((f) => f.endsWith(".webmanifest"))) {
+  for (const m of readFileSync(path.join(raiz, arquivo), "utf8").matchAll(/"src"\s*:\s*"\/static\/([^"]+)"/g)) apontar(arquivo, pastaEstatica + m[1]);
+}
+
 // O caso atual usa estatico(); imports/URLs locais em CSS também são seguidos.
 for (const arquivo of assets.filter((f) => f.endsWith(".css"))) {
   const texto = readFileSync(path.join(raiz, arquivo), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");

@@ -5,6 +5,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf }}">
+  {# Instalável na tela inicial (26/10/2026): é o que o iPhone exige para entregar os avisos (Web Push). #}
+  <link rel="manifest" href="{{ url('manifesto') }}">
+  <meta name="theme-color" content="#101114">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Central Zen">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="{{ estatico('img/icone-180.png') }}">
+  <link rel="icon" type="image/png" sizes="192x192" href="{{ estatico('img/icone-192.png') }}">
   {% if usuario %}<meta name="usuario-id" content="{{ usuario.id }}">{% endif %}
   <title>{{ titulo }} — Central Zen</title>
   {# O tema (Dia, Noite ou Auto) entra antes do CSS, sem defer, para a página não piscar. #}

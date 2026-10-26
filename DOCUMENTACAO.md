@@ -641,7 +641,10 @@ destinatários da conversa) viram push, em *fire-and-forget* (`enviarPush`: a gr
 entrega). O service worker **não mostra** o aviso se a Central já está aberta e visível naquele
 aparelho (a tela já avisou); clicar abre o link. Endereço cancelado pelo navegador (404/410) é
 apagado. Não há cookie novo: a inscrição é do navegador, ligada à conta logada. No iPhone só funciona
-com a Central adicionada à tela inicial (limitação da Apple). Os testes trocam `push.transportar`
+com a Central adicionada à tela inicial (limitação da Apple) — por isso o site tem
+`manifest.webmanifest` (`display: standalone`, ícones `img/icone-*.png`, rota pública
+`/manifest.webmanifest`) e as metas `apple-mobile-web-app-*` no `base.html`; e o pedido de permissão
+é a primeira coisa do toque no botão, porque o iOS descarta um pedido feito depois de uma espera. Os testes trocam `push.transportar`
 por uma função que só anota (`test/push-e-demandas.test.js`).
 
 **Concluir → Feito** (26/10/2026): o botão no topo do cartão (`cartao_detalhe.html`) e o círculo do

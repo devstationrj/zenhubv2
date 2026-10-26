@@ -129,6 +129,7 @@ export const ROTAS = {
   push_sair: "/push/sair/",
   // O service worker precisa morar na raiz para valer para o site inteiro.
   service_worker: "/sw.js",
+  manifesto: "/manifest.webmanifest",
   abrir_notificacao: "/notificacoes/:pk/abrir/",
   balao_do_chat: "/chat/balao/",
   canais: "/canais/",

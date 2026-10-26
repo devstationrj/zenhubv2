@@ -15,6 +15,12 @@ Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMEN
 - **Concluir → Feito**: botão no topo do cartão; concluir leva a demanda ao topo da lista "Feito"
   (ou a última lista) do quadro (`alternarConcluida`, `{ mover }`); reabrir não move; quem recebeu
   o cartão pelo chat conclui no lugar.
+- **iPhone** (26/10, à noite): o site ganhou `manifest.webmanifest` (rota `/manifest.webmanifest`),
+  ícones quadrados (`img/icone-180/192/512.png`) e as metas `apple-mobile-web-app-*` no `base.html`
+  — sem isso, "Adicionar à Tela de Início" criava só um atalho do Safari, e a Apple não entrega
+  push nesse modo. O pedido de permissão passou a ser a PRIMEIRA coisa do toque (o iOS descarta
+  o pedido se vier depois de uma espera), e a falha aparece escrita embaixo do botão.
+  Quem já tinha adicionado o atalho precisa removê-lo e adicionar de novo.
 - **Chaves VAPID**: geradas e coladas no `.env` local (fora do git). **No Render falta**: rodar
   `node backend/cli.js gerar-chaves-push` (ou copiar as do `.env`), colar `VAPID_PUBLIC_KEY`,
   `VAPID_PRIVATE_KEY` e `VAPID_SUBJECT` em Environment e reiniciar; a migração roda sozinha.
