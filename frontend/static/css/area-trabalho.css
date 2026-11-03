@@ -973,26 +973,131 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
 .aprovacao-botoes form{display:inline}
 
 /* =====================================================================
-   MURAL (22/10/2026): avisos para toda a empresa ou para uma equipe.
+   MURAL (03/11/2026, no modelo do portal do g1): o enquadramento com o destaque
+   à esquerda, os importantes à direita e a esteira passando em cima de tudo.
+   Fundo claro, títulos na cor de destaque, chamadas com bolinha. Toda cor sai de um token.
    ===================================================================== */
-.mural{display:flex; flex-direction:column; gap:12px; max-width:860px}
-.aviso{display:flex; flex-direction:column; gap:8px; padding:16px 20px 18px; background:var(--surface); border:1px solid var(--line); border-left:4px solid var(--eq, var(--line-strong)); border-radius:var(--r)}
-.aviso.fixado{background:var(--card); border-color:var(--line-accent); border-left-color:var(--eq, var(--accent))}
+.mural{display:flex; flex-direction:column; gap:18px}
+.mural-contagem{margin:0; color:var(--muted); font-size:13px}
+.mural-vazio{padding:28px 18px}
+.portal{display:grid; grid-template-columns:minmax(0,1.55fr) minmax(0,1fr); gap:24px; align-items:start}
+.portal-esquerda{display:flex; flex-direction:column; gap:18px; min-width:0}
+.portal-direita{display:flex; flex-direction:column; gap:14px; min-width:0; border-left:1px solid var(--line); padding-left:24px}
+
+/* entrada em cascata, controlada pelo React (.entrou) */
+.portal-principal,.portal-importante{opacity:0; transform:translateY(12px); transition:opacity .45s ease, transform .45s cubic-bezier(.2,.8,.2,1), border-color .2s ease; transition-delay:calc(var(--i, 0) * 90ms)}
+.portal-principal.entrou,.portal-importante.entrou{opacity:1; transform:none}
+
+/* o destaque */
+.portal-principal{display:flex; flex-direction:column; gap:0; border-radius:var(--r); overflow:hidden; background:var(--surface); border:1px solid var(--line); color:var(--ink); text-decoration:none; outline-offset:-3px}
+.portal-principal:hover{border-color:var(--line-hover)}
+.portal-capa{display:block; width:100%; aspect-ratio:16/8; object-fit:cover; background:var(--surface-3); transition:transform .6s cubic-bezier(.2,.8,.2,1)}
+.portal-principal:hover .portal-capa{transform:scale(1.02)}
+.portal-principal-texto{display:flex; flex-direction:column; gap:10px; padding:20px 24px 22px}
+.portal-principal:not(.com-capa) .portal-principal-texto{padding:28px 28px 30px; border-top:5px solid var(--accent)}
+.portal-selo{align-self:flex-start; display:inline-flex; align-items:center; gap:6px; padding:3px 9px; border-radius:4px; background:var(--surface-3); color:var(--ink-2); font-size:11px; font-weight:700; letter-spacing:.03em; text-transform:uppercase}
+.portal-selo.fixado{background:var(--accent); color:var(--on-accent)}
+.portal-pulso{width:7px; height:7px; border-radius:50%; background:currentColor; animation:portal-pulsa 1.4s ease-in-out infinite}
+@keyframes portal-pulsa{0%,100%{opacity:1; transform:scale(1)}50%{opacity:.35; transform:scale(.7)}}
+.portal-principal h2{margin:0; color:var(--accent); font-size:clamp(26px, 2.5vw, 36px); line-height:1.12; font-weight:700; overflow-wrap:anywhere; transition:color .2s ease}
+.portal-principal:hover h2{color:var(--accent-2)}
+.portal-chamadas{margin:2px 0 0; padding:0; list-style:none; display:flex; flex-direction:column; gap:6px}
+.portal-chamadas li{position:relative; padding-left:14px; font-size:14.5px; line-height:1.4; color:var(--ink); font-weight:500}
+.portal-chamadas li::before{content:""; position:absolute; left:0; top:.5em; width:6px; height:6px; border-radius:50%; background:var(--accent)}
+.portal-autor{display:inline-flex; align-items:center; gap:6px; margin-top:4px; font-size:12px; color:var(--muted)}
+.portal-autor .avatar{width:20px; height:20px; font-size:9px}
+.portal-autor .avatar-foto{object-fit:cover; object-position:center top; border-radius:50%}
+
+/* os importantes: foto em cima, título e chamadas */
+.portal-importante{display:flex; flex-direction:column; gap:10px; color:var(--ink); text-decoration:none; padding-bottom:14px; border-bottom:1px solid var(--line); outline-offset:3px; border-radius:var(--r-sm)}
+.portal-importante:last-child{border-bottom:0; padding-bottom:0}
+.portal-importante-foto{display:block; width:100%; aspect-ratio:16/8; object-fit:cover; border-radius:var(--r-sm); background:var(--surface-3); transition:transform .45s cubic-bezier(.2,.8,.2,1), filter .3s ease}
+.portal-importante:hover .portal-importante-foto{transform:scale(1.02); filter:brightness(1.04)}
+.sem-capa{display:flex; align-items:center; justify-content:center; background:var(--accent-soft); color:var(--accent-ink)}
+.sem-capa b{font-size:40px; font-weight:700; opacity:.7}
+.portal-importante-texto{display:flex; flex-direction:column; gap:6px}
+.portal-importante h3{margin:0; color:var(--accent); font-size:18px; line-height:1.25; font-weight:700; overflow-wrap:anywhere; transition:color .2s ease}
+.portal-importante:hover h3{color:var(--accent-2)}
+.portal-importante .portal-chamadas li{font-size:13.5px; font-weight:400; color:var(--ink-2)}
+
+/* a esteira: os cartões passam sozinhos em cima de tudo e param com o mouse em cima */
+.esteira{position:relative; overflow:hidden; padding:4px 0 8px; margin-bottom:6px; -webkit-mask-image:linear-gradient(to right, transparent, #000 5%, #000 95%, transparent); mask-image:linear-gradient(to right, transparent, #000 5%, #000 95%, transparent)}
+.esteira-trilho{display:flex; gap:12px; width:max-content; will-change:transform}
+.esteira.andando .esteira-trilho{animation:esteira-anda var(--duracao, 40s) linear infinite}
+.esteira.parada .esteira-trilho{animation-play-state:paused}
+@keyframes esteira-anda{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.esteira:not(.andando){overflow-x:auto; padding-bottom:12px; -webkit-mask-image:none; mask-image:none}
+.esteira-cartao{flex:0 0 250px; display:flex; align-items:center; gap:12px; padding:10px 12px 10px 10px; border-radius:12px; background:var(--card); border:1px solid var(--line); color:var(--ink); text-decoration:none; min-width:0; transition:transform .25s ease, border-color .25s ease, box-shadow .25s ease}
+.esteira-cartao:hover,.esteira-cartao:focus-visible{transform:translateY(-2px); border-color:var(--line-hover); box-shadow:0 10px 24px rgba(20,27,45,.1)}
+.esteira-foto{flex:none; width:64px; height:64px; border-radius:8px; object-fit:cover; background:var(--surface-3)}
+.esteira-foto.sem-capa b{font-size:22px}
+.esteira-texto{display:flex; flex-direction:column; gap:3px; min-width:0}
+.esteira-texto b{font-size:13.5px; font-weight:600; line-height:1.3; color:var(--accent); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere}
+.esteira-texto small{font-size:11.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+
+/* ajustar o enquadramento de uma imagem (paginas/ajustar_imagem.html) */
+.ajuste-imagem{display:grid; grid-template-columns:minmax(0,1fr) 220px; gap:22px; align-items:start; max-width:1100px}
+.ajuste-palco{display:flex; flex-direction:column; gap:10px; min-width:0}
+.ajuste-recorte{position:relative; overflow:hidden; border-radius:var(--r); background:var(--surface-3); border:1px solid var(--line); touch-action:none; user-select:none}
+.ajuste-recorte.paisagem{aspect-ratio:16/8}
+.ajuste-recorte.quadrado{aspect-ratio:1}
+.ajuste-recorte.redondo{aspect-ratio:1; border-radius:50%}
+.ajuste-recorte.mini{width:100%}
+.ajuste-recorte img{display:block; width:100%; height:100%; object-fit:cover; pointer-events:none}
+.ajuste-recorte[data-ajuste-recorte]{cursor:grab; outline-offset:3px}
+.ajuste-recorte.arrastando{cursor:grabbing}
+.ajuste-mira{position:absolute; left:var(--mira-x, 50%); top:var(--mira-y, 50%); width:22px; height:22px; margin:-11px 0 0 -11px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 0 2px rgba(0,0,0,.45), inset 0 0 0 2px rgba(0,0,0,.25); pointer-events:none}
+.ajuste-dica{margin:0; color:var(--muted); font-size:13px}
+.ajuste-previas{display:flex; flex-direction:column; gap:14px}
+.ajuste-previas figure{margin:0; display:flex; flex-direction:column; gap:6px}
+.ajuste-previas figcaption{font-size:12px; color:var(--muted)}
+.ajuste-controles{grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:14px 22px; align-items:center; padding:14px 16px; background:var(--surface); border:1px solid var(--line); border-radius:var(--r)}
+.ajuste-controles label{display:inline-flex; align-items:center; gap:8px; font-size:13.5px}
+.ajuste-controles input[type=number]{width:72px}
+.ajuste-zoom{flex:1 1 260px}
+.ajuste-zoom input[type=range]{flex:1 1 auto; accent-color:var(--accent)}
+.ajuste-zoom output{min-width:44px; font-variant-numeric:tabular-nums; color:var(--ink-2)}
+.ajuste-acoes{display:flex; gap:8px; align-items:center; width:100%}
+@media(max-width:900px){
+  .ajuste-imagem{grid-template-columns:1fr}
+  .ajuste-previas{flex-direction:row}
+  .ajuste-previas figure{flex:1 1 0}
+}
+
+/* a folha de um aviso aberto */
+.aviso-etiquetas{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+.aviso-pino{display:inline-flex; align-items:center; gap:4px; color:var(--accent); font-size:11.5px; font-weight:600}
 .aviso-topo{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
 .aviso-topo .avatar{width:32px; height:32px; font-size:12px}
 .aviso-topo .avatar-foto{object-fit:cover; object-position:center top; border-radius:50%}
 .aviso-quem{display:flex; flex-direction:column; line-height:1.3; min-width:0; flex:1 1 auto}
-.aviso-quem b{font-size:13.5px; font-weight:600}
+.aviso-quem b{font-size:13px; font-weight:600}
 .aviso-quem small{font-size:12px; color:var(--muted)}
-.aviso-quem .etiqueta{background:var(--eq-soft); color:var(--eq); vertical-align:middle}
-.aviso-pino{display:inline-flex; color:var(--accent)}
-.aviso-acoes{display:flex; gap:4px; align-items:center; margin-left:auto}
-.aviso-acoes form{display:inline}
-.aviso h3{font-size:17px; font-weight:600; margin:2px 0 0; overflow-wrap:anywhere}
-.aviso-texto{font-size:14px; line-height:1.65; color:var(--ink-2)}
+.aviso-texto{font-size:15px; line-height:1.7; color:var(--ink-2)}
 .aviso-texto p{margin:0 0 8px}
 .aviso-texto p:last-child{margin-bottom:0}
-.mural>.empty{padding:28px 18px}
+.aviso-folha{max-width:860px; background:var(--surface); border:1px solid var(--line); border-top:4px solid var(--accent); border-radius:var(--r); overflow:hidden}
+.aviso-folha-capa{display:block; width:100%; max-height:460px; object-fit:cover; background:var(--surface-3)}
+.aviso-folha-corpo{display:flex; flex-direction:column; gap:12px; padding:22px 26px 26px}
+.aviso-folha h2{margin:0; font-size:26px; line-height:1.2; font-weight:700; overflow-wrap:anywhere}
+
+@media(max-width:900px){
+  .portal{grid-template-columns:1fr; gap:18px}
+  .portal-direita{border-left:0; padding-left:0; border-top:1px solid var(--line); padding-top:16px}
+  .portal-principal-texto{padding:16px}
+  .portal-principal:not(.com-capa) .portal-principal-texto{padding:20px 16px 22px}
+  .portal-principal h2{font-size:24px}
+  .portal-importante{flex-direction:row; align-items:flex-start; gap:12px}
+  .portal-importante-foto{width:120px; aspect-ratio:1; flex:none}
+  .portal-importante h3{font-size:16px}
+  .portal-importante .portal-chamadas{display:none}
+  .esteira-cartao{flex-basis:220px}
+  .aviso-folha-corpo{padding:16px}
+  .aviso-folha h2{font-size:22px}
+}
+  .aviso-folha-corpo{padding:16px}
+  .aviso-folha h2{font-size:22px}
+}
 
 /* =====================================================================
    CHAT (22/10/2026): a lista de conversas e a conversa aberta.

@@ -739,3 +739,20 @@ export function ddlCapaDeInfluenciador(dialeto) {
   const t = tipos(dialeto);
   return [`ALTER TABLE core_influenciador ADD COLUMN capa ${t.texto(100)} NOT NULL DEFAULT ''`];
 }
+
+/** O enquadramento das imagens personalizadas (03/11/2026): foco e zoom por arquivo de media/. */
+export function ddlAjusteDeImagem(dialeto) {
+  const t = tipos(dialeto);
+  return [`CREATE TABLE IF NOT EXISTS core_ajusteimagem (
+       arquivo ${t.texto(200)} PRIMARY KEY,
+       foco_x smallint NOT NULL DEFAULT 50,
+       foco_y smallint NOT NULL DEFAULT 50,
+       zoom smallint NOT NULL DEFAULT 100,
+       atualizado_em ${t.dataHora} NOT NULL)`];
+}
+
+/** O Mural em carrossel (03/11/2026): o aviso ganha uma imagem de capa. */
+export function ddlMuralCarrossel(dialeto) {
+  const t = tipos(dialeto);
+  return [`ALTER TABLE core_aviso ADD COLUMN capa ${t.texto(100)} NOT NULL DEFAULT ''`];
+}

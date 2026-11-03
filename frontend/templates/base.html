@@ -29,7 +29,7 @@
   {# CSS próprio de uma tela só (hoje, o Tailwind da Visão geral): vem depois, para valer sobre o do painel. #}
   {% block estilos %}{% endblock %}
 </head>
-<body class="area-trabalho {% block classe_da_pagina %}{% endblock %}" data-area="{{ aba }}">
+<body class="area-trabalho {% block classe_da_pagina %}{% endblock %}" data-area="{{ aba }}"{% if ajustes_imagens and ajustes_imagens != "{}" %} data-ajustes="{{ ajustes_imagens }}"{% endif %}>
 
 {% if usuario %}
 {#
@@ -111,7 +111,10 @@
 <script src="{{ estatico('js/paginas.js') }}" defer></script>
 {% if usuario %}<script src="{{ estatico('js/tempo-real.js') }}" defer></script>
 {# Os botões de adicionar, editar e excluir (frontend/react/acoes.jsx). #}
-<script src="{{ estatico('js/acoes-react.js') }}" defer></script>{% endif %}
+<script src="{{ estatico('js/acoes-react.js') }}" defer></script>
+{# O enquadramento das imagens personalizadas (foco e zoom por arquivo, data-ajustes no body). #}
+<script src="{{ estatico('js/enquadramento.js') }}" defer></script>{% endif %}
+{% if arquivo and ajuste %}<script src="{{ estatico('js/ajuste-imagem.js') }}" defer></script>{% endif %}
 {% if aba == "metricas" or aba == "visao" %}
 <script src="{{ estatico('js/graficos.js') }}" defer></script>
 <script src="{{ estatico('js/metricas.js') }}" defer></script>
@@ -124,6 +127,8 @@
 {% if aba == "chat" %}<script src="{{ estatico('js/chat.js') }}" defer></script><script src="{{ estatico('js/grupo.js') }}" defer></script>{% endif %}
 {% if aba == "agenda" %}<script src="{{ estatico('js/agenda.js') }}" defer></script>{% endif %}
 {% if aba == "influenciadores" %}<script src="{{ estatico('js/previa.js') }}" defer></script>{% endif %}
+{# O mosaico e a esteira do Mural (frontend/react/mural.jsx). #}
+{% if aba == "mural" %}<script src="{{ estatico('js/mural-react.js') }}" defer></script>{% endif %}
 {% if usuario %}<script src="{{ estatico('js/topo.js') }}" defer></script>{% endif %}
 <script src="{{ estatico('js/perfil.js') }}" defer></script>
 </body>

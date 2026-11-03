@@ -1,14 +1,26 @@
-// O Mural: avisos para toda a empresa ou para uma equipe. Ler mora em
-// dominio/mural.js; gravar passa por servicos (o aviso e um cadastro comum).
-// E uma aba em desenvolvimento (exigirAba). Escrever e de quem edita; mexer num
-// aviso e de quem o escreveu ou de quem administra (404 para os outros).
+// O Mural: os avisos da empresa inteira, no enquadramento do portal do g1
+// (03/11/2026): o destaque grande à esquerda, três importantes à direita e a
+// esteira passando embaixo do destaque. Ler mora em dominio/mural.js; gravar passa
+// por servicos (o aviso é um cadastro comum); o movimento é da ilha React
+// frontend/react/mural.jsx.
+//
+// É a aba da empresa inteira: toda conta logada entra. Publicar é de quem faz
+// parte do Corporativo (vê essa aba) ou administra; mexer num aviso é de quem o
+// escreveu ou de quem administra (404 para os outros).
 
 import * as mural from "../../dominio/mural.js";
 import { ROTAS, url } from "../rotas.js";
-import { exigirAba, exigirAdministracao, exigirEdicao } from "../seguranca.js";
+import { exigirAba, exigirAdministracao, exigirLogin } from "../seguranca.js";
 import { formatarData } from "../templates.js";
 import { fluxoDeCriacao, fluxoDeEdicao, fluxoDeExclusao } from "./crud.js";
 import { idDe, naoEncontrado, paginaOuBloco } from "./comum.js";
+
+/** Quem não publica recebe 403 — a tela existe, só não é dele. */
+const exigirPublicacao = (req, res, next) => {
+  if (!req.usuario) return exigirLogin(req, res, next);
+  if (mural.podePublicarNoMural(req.usuario, req.veAba)) return next();
+  return res.status(403).renderizar("erros/403.html", { titulo: "Sem permissão", mensagem: "Só quem faz parte do Corporativo publica no Mural." });
+};
 
 export function registrarMural(app, ctx) {
   const { banco, hub } = ctx;
@@ -20,53 +32,71 @@ export function registrarMural(app, ctx) {
     singular: "aviso",
     artigo: "o",
     volta: "mural",
+    imagemPropria: { campo: "capa", pasta: "mural" },
     tituloNovo: "Novo aviso no mural",
-    subtituloNovo: "para toda a empresa ou para uma equipe sua",
-    // Quem edita um aviso precisa ve-lo E ser o autor (ou administrar).
-    podeMexer: async (req, instancia) => mural.podeMexerNoAviso(req.usuario, instancia) && Boolean(await mural.avisoPorId(banco, req.usuario, instancia.id)),
+    subtituloNovo: "para a empresa inteira",
+    podeMexer: async (req, instancia) => mural.podeMexerNoAviso(req.usuario, instancia),
     texto: (o) => o.titulo,
     descreve: (o, fuso) => `publicado em ${formatarData(o.criado_em, "d/m/Y", fuso)}`,
     urlExcluir: (id) => url("excluir_aviso", id),
     voltarDaExclusao: () => url("mural"),
+    destinoDepoisDeEditar: (id) => url("ver_aviso", id),
+    arquivos: async (id) => {
+      const a = await banco.um("SELECT capa FROM core_aviso WHERE id = ?", [id]);
+      return a?.capa ? [a.capa] : [];
+    },
     async aoCriar({ id, req }) {
       await banco.executar("UPDATE core_aviso SET criado_por_id = ? WHERE id = ?", [req.usuario.id, id]);
     },
   };
 
+  const dadosComuns = (req) => ({
+    aba: "mural",
+    pode_publicar: mural.podePublicarNoMural(req.usuario, req.veAba),
+  });
+
   app.get(ROTAS.mural, exigirAba("mural"), async (req, res) => {
-    const pedido = String(req.query.equipe ?? "");
-    const equipe = pedido === "empresa" ? "empresa" : idDe(pedido);
-    const minhas = await mural.equipesDoMural(banco, req.usuario);
-    const equipes = await banco.consultar(
-      minhas === null ? "SELECT id, nome, cor FROM core_equipe ORDER BY nome"
-        : `SELECT id, nome, cor FROM core_equipe WHERE id IN (${minhas.length ? minhas.map(() => "?").join(",") : "0"}) ORDER BY nome`,
-      minhas ?? [],
-    );
-    const lista = await mural.avisos(banco, req.usuario, { equipe });
+    const lista = await mural.avisos(banco, req.usuario);
     return paginaOuBloco(req, res, {
       pagina: "paginas/mural.html",
       blocos: { principal: "parciais/_mural.html" },
       dados: {
-        aba: "mural",
+        ...dadosComuns(req),
         titulo: "Mural",
-        subtitulo: "avisos para toda a empresa e para as suas equipes",
-        avisos: lista,
-        equipes_filtro: equipes,
-        filtro: pedido,
+        subtitulo: "o que a empresa inteira precisa saber",
+        total: lista.length,
+        palco: mural.dadosDoPalco(lista, (id) => url("ver_aviso", id)),
       },
     });
   });
 
-  app.route(ROTAS.criar_aviso).all(exigirAba("mural"), exigirEdicao, fluxoDeCriacao(ctx, ficha));
-  app.route(ROTAS.editar_aviso).all(exigirAba("mural"), exigirEdicao, fluxoDeEdicao(ctx, ficha));
-  app.route(ROTAS.excluir_aviso).all(exigirAba("mural"), exigirEdicao, fluxoDeExclusao(ctx, ficha));
+  // "novo" antes de ":pk": senão /mural/novo/ cairia no detalhe.
+  app.route(ROTAS.criar_aviso).all(exigirAba("mural"), exigirPublicacao, fluxoDeCriacao(ctx, ficha));
+
+  app.get(ROTAS.ver_aviso, exigirAba("mural"), async (req, res) => {
+    const id = idDe(req.params.pk);
+    const aviso = id ? await mural.avisoPorId(banco, req.usuario, id) : null;
+    if (!aviso) return naoEncontrado(res);
+    return paginaOuBloco(req, res, {
+      pagina: "paginas/aviso_detalhe.html",
+      blocos: { principal: "parciais/_aviso_detalhe.html" },
+      dados: {
+        ...dadosComuns(req),
+        titulo: aviso.titulo,
+        subtitulo: "aviso para toda a empresa",
+        aviso,
+      },
+    });
+  });
+
+  app.route(ROTAS.editar_aviso).all(exigirAba("mural"), exigirPublicacao, fluxoDeEdicao(ctx, ficha));
+  app.route(ROTAS.excluir_aviso).all(exigirAba("mural"), exigirPublicacao, fluxoDeExclusao(ctx, ficha));
 
   app.post(ROTAS.fixar_aviso, exigirAba("mural"), exigirAdministracao, async (req, res) => {
     const id = idDe(req.params.pk);
     const r = id ? await mural.alternarFixado(banco, id) : null;
     if (r === null) return naoEncontrado(res);
     hub.publicarVarios(["mural", "visao"]);
-    return res.redirect(url("mural"));
+    return res.redirect(url("ver_aviso", id));
   });
-
 }

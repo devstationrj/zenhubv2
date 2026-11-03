@@ -41,10 +41,12 @@ describe("abas em desenvolvimento", () => {
     const liberadas = await abasLiberadas(app.banco);
     assert.deepEqual(Object.values(liberadas), Object.values(liberadas).map(() => false));
     assert.ok("conexoes" in liberadas && "perfis" in liberadas && "chat" in liberadas);
-    for (const caminho of ["/conexoes/", "/perfis/", "/cadastro/perfil/novo/", "/mural/", "/chat/"]) {
+    for (const caminho of ["/conexoes/", "/perfis/", "/cadastro/perfil/novo/", "/chat/"]) {
       assert.equal((await editor.get(caminho)).status, 404, caminho);
       assert.equal((await admin.get(caminho)).status, 404, caminho);
     }
+    // O Mural e da empresa inteira (03/11/2026): nao se esconde de ninguem.
+    assert.equal((await editor.get("/mural/")).status, 200);
     // (a Visao geral tem um link "onde ligar" para as Conexoes no texto; o que importa e o menu)
     const menu = (await editor.get("/")).texto;
     assert.ok(!/class="aba" href="\/conexoes\/"/.test(menu), "sem Conexoes no menu");

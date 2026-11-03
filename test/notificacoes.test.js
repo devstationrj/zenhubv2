@@ -23,7 +23,8 @@ async function editar(item, dados = {}) {
 }
 before(async () => {
   app = await subir(); hoje = hojeNoFuso(app.config.fuso);
-  for (const aba of ["chat", "mural"]) await liberarAba(app.banco, aba, true);
+  // O Mural e de todos; publicar nele pede o Corporativo (perfis).
+  for (const aba of ["chat", "perfis"]) await liberarAba(app.banco, aba, true);
   contas = {};
   for (const [login, pessoa] of [["ana", "Ana Lima"], ["bia", "Bia Costa"], ["caio", "Caio Reis"]]) contas[login] = await app.criarConta(login, "Marketing", { pessoa });
   const pessoa = async (login) => (await app.banco.um("SELECT id FROM core_responsavel WHERE usuario_id = ?", [contas[login]])).id;

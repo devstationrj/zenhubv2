@@ -1,8 +1,46 @@
 # Retomar daqui — Central Zen
 
-Última sessão: 26/10/2026 (branch `separa-backend-frontend`, Render em https://central-1xxk.onrender.com).
+Última sessão: 03/11/2026 (branch `separa-backend-frontend`, Render em https://central-1xxk.onrender.com).
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
+
+### Mural: o portal da empresa inteira (03/11/2026, Claude) — primeira versão, refeita duas vezes
+
+- Pedido final: o Mural é da empresa inteira, **sem escolher equipe**; no estilo do portal do g1,
+  com o enquadramento do desenho do usuário (retângulo grande à esquerda e três à direita) e o
+  carrossel **em cima**, passando todos os avisos (ajuste pedido depois da primeira tela); publica quem faz parte do Corporativo; aparece para todos.
+  As duas tentativas anteriores (carrossel de slides; mosaico com texto sobre a foto) foram
+  recusadas e substituídas. Animações em **React** (`frontend/react/mural.jsx`).
+- **Divisão automática** (sem "tipo" no formulário): fixado (ou o mais novo) = destaque; os três
+  seguintes = importantes; a esteira passa todos. Cada linha do texto vira uma chamada com bolinha.
+  Ações ficam na folha do aviso (`/mural/<id>/`).
+- **Premissa assumida** (confirmar): "faz parte do Corporativo" = quem vê a aba Corporativo
+  (`perfis`) pela configuração das equipes, mais Administração e superusuário.
+- Migração **0027_mural_carrossel** (`core_aviso.capa`), aplicada no SQLite local com backup em
+  `C:\Users\guilh\Documents\central-zen-backups\db-antes-mural-carrossel-2026-11-03T15-57-33.sqlite3`
+  (integridade OK; os 3 avisos locais, dois deles de equipe, agora aparecem para todos).
+  **No Render**: roda sozinha ao subir; `static/js/mural-react.js` vai no git.
+- O Mural saiu de `ABAS_OCULTAVEIS` (`ABAS_DE_TODOS` em `configuracao.js`); a raiz com tudo
+  bloqueado cai nele. Bloco CSS "MURAL" em `area-trabalho.css`.
+- Testes atualizados pela regra nova: mural, equipes, notificacoes, visao, visao-pessoal,
+  abas-equipes, banco; `react.test.js` confere o pacote novo. Suíte SQLite inteira e pg-mem nos
+  arquivos alterados; auditoria limpa. QA `node scripts/verificar-mural.mjs`: **13 capturas**.
+- Também nesta sessão: `backend/integracoes/trello-arquivos.js` reorganizado (sem mudança de
+  comportamento) depois de uma cópia duplicada de `idTrello` quebrar o módulo.
+- **Pendente de aprovação do usuário antes do commit** (regra: mostrar o que mudou antes do git).
+- **Ajustar o enquadramento das imagens** (pedido no meio da rodada): migração
+  **0028_ajuste_de_imagem** (`core_ajusteimagem`, por caminho do arquivo), tela
+  `/imagens/ajustar/` com arraste, régua de zoom e três prévias; link "ajustar o enquadramento" em
+  todo formulário com imagem própria e "Ajustar a capa" na folha do aviso; `enquadramento.js`
+  aplica em toda tela pelo `data-ajustes` do body (com clip-path para o zoom não vazar). Aplicada
+  no SQLite local (o `npm run dev` aplicou ao reiniciar; backup em
+  `C:\Users\guilh\Documents\central-zen-backups\db-antes-ajuste-imagem-2026-11-03T18-44-17.sqlite3`).
+  Fora desta versão: galerias dos cartões/agenda e a capa do quadro.
+- Validação final da rodada: **558 testes SQLite** (suíte sozinha), pg-mem nos arquivos
+  alterados, auditoria limpa, QA do Mural com **17 capturas** (inclui a tela de ajuste).
+- Ideias para a versão 2: um "tipo" opcional (atenção / importante) para forçar a posição, campo de
+  chamada próprio, vídeo na capa, reações/comentários no aviso, avisar no sino quando sai um
+  destaque, o destaque na Visão geral; levar o enquadramento às galerias e à capa do quadro.
 
 ### Demandas no sino, avisos no celular e prazos na agenda (26/10/2026, Claude)
 

@@ -72,7 +72,7 @@ test("navegacao registra uso; blocos vivos, erros, anonimos e a propria inicial 
 
 test("personalizacao exige login e CSRF, valida a area liberada e so altera a propria conta", async () => {
   assert.equal((await navegador.post("/visao/preferencia/", { prioridade: "agenda" }, { comCsrf: false })).status, 403);
-  assert.equal((await navegador.post("/visao/preferencia/", { prioridade: "mural" })).status, 400);
+  assert.equal((await navegador.post("/visao/preferencia/", { prioridade: "chat" })).status, 400);
   assert.equal((await navegador.post("/visao/preferencia/", { prioridade: "tudo" })).status, 400);
   const r = await navegador.post("/visao/preferencia/", { prioridade: "agenda", usuario_id: bia });
   assert.equal(r.status, 303);

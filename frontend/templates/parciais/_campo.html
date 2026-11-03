@@ -39,7 +39,7 @@
 
   {% elif c.widget == "arquivo" %}
     {% if c.arquivoAtual %}
-      <small class="form-ajuda">Imagem atual: <a href="/media/{{ c.arquivoAtual }}" target="_blank" rel="noopener">abrir</a></small>
+      <small class="form-ajuda">Imagem atual: <a href="/media/{{ c.arquivoAtual }}" target="_blank" rel="noopener">abrir</a> · <a href="{{ url('ajustar_imagem') }}?arquivo={{ c.arquivoAtual | urlencode }}&amp;next={{ caminho_completo | urlencode }}">ajustar o enquadramento</a></small>
     {% endif %}
     <input type="file" name="{{ c.nome }}" id="{{ c.id }}" accept="{{ c.aceita }}">
     {% if c.arquivoAtual %}

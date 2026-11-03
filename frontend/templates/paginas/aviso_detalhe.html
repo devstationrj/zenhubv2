@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "parciais/_acoes.html" import acao with context %}
+{# A tela de um aviso do Mural: capa grande, texto inteiro e a ficha de quem publicou. #}
+{% block conteudo %}
+<div class="detalhe-acoes">
+  <a class="btn tiny ghost" href="{{ url('mural') }}">&larr; Voltar ao mural</a>
+  <div class="spacer"></div>
+  {% if aviso.pode_mexer %}
+    {% if pode_administrar %}
+      <form method="post" action="{{ url('fixar_aviso', aviso.id) }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn tiny ghost" type="submit">{% if aviso.fixado %}Desafixar{% else %}Fixar{% endif %}</button></form>
+    {% endif %}
+    {% if aviso.capa %}<a class="btn tiny ghost" href="{{ url('ajustar_imagem') }}?arquivo={{ aviso.capa | urlencode }}&amp;next={{ caminho | urlencode }}">Ajustar a capa</a>{% endif %}
+    {{ acao("editar", "Editar", url("editar_aviso", aviso.id) ~ "?next=" ~ (caminho | urlencode), { classe: "tiny" }) }}
+    {{ acao("excluir", "Excluir", url("excluir_aviso", aviso.id), { classe: "tiny ghost", confirmar: "Excluir o aviso “" ~ aviso.titulo ~ "”?", texto: "O aviso some do mural de todo mundo. Não dá para desfazer." }) }}
+  {% endif %}
+</div>
+<div class="vivo-solto" data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="mural">
+  {% include "parciais/_aviso_detalhe.html" %}
+</div>
+{% endblock %}

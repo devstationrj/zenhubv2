@@ -1,0 +1,19 @@
+{# O bloco vivo de um aviso: capa, texto e autor. O detalhe acompanha o assunto "mural". #}
+<article class="aviso-folha {% if aviso.equipe_cor %}cor-{{ aviso.equipe_cor }}{% endif %}">
+  {% if aviso.capa %}<img class="aviso-folha-capa" src="/media/{{ aviso.capa }}" alt="">{% endif %}
+  <div class="aviso-folha-corpo">
+    <div class="aviso-etiquetas">
+      {% if aviso.equipe %}<span class="etiqueta etiqueta-equipe">{{ aviso.equipe }}</span>{% else %}<span class="etiqueta">Toda a empresa</span>{% endif %}
+      {% if aviso.fixado %}<span class="aviso-pino"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M15 3l6 6-4 1-3 3 1 5-2 2-4-4-5 5-1-1 5-5-4-4 2-2 5 1 3-3z" fill="currentColor"/></svg> fixado</span>{% endif %}
+    </div>
+    <h2>{{ aviso.titulo }}</h2>
+    <div class="aviso-topo">
+      {% if aviso.autor_foto %}<img class="avatar avatar-foto" src="/media/{{ aviso.autor_foto }}" alt="" width="32" height="32">{% else %}<span class="avatar">{{ aviso.autor_iniciais or "?" }}</span>{% endif %}
+      <div class="aviso-quem">
+        <b>{{ aviso.autor or "alguém" }}</b>
+        <small>{{ aviso.criado_em | data("d/m/Y H:i") }}{% if aviso.atualizado_em and aviso.atualizado_em != aviso.criado_em %} · editado em {{ aviso.atualizado_em | data("d/m/Y H:i") }}{% endif %}</small>
+      </div>
+    </div>
+    <div class="aviso-texto detalhe-texto">{{ aviso.texto | linebreaks }}</div>
+  </div>
+</article>

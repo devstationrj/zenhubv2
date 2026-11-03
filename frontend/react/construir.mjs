@@ -14,6 +14,7 @@ const SAIDA = path.join(AQUI, "..", "static", "js");
 export const PACOTES = [
   { fonte: path.join(AQUI, "login.jsx"), saida: path.join(SAIDA, "login-react.js") },
   { fonte: path.join(AQUI, "acoes.jsx"), saida: path.join(SAIDA, "acoes-react.js") },
+  { fonte: path.join(AQUI, "mural.jsx"), saida: path.join(SAIDA, "mural-react.js") },
 ];
 
 /** As mesmas opções para gravar o arquivo e para o teste conferir se ele está em dia. */

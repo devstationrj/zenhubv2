@@ -17,7 +17,7 @@ import {
   ddlEsteirasPorProjeto,
   ddlDemandasCompletas,
   ddlAgendaCompartilhada, ddlAnexos, ddlAnexosDaAgenda, ddlBase, ddlBiografiaDaEquipe, ddlCapasDeProjeto, ddlChatRicoENotificacoes, ddlConversasApagaveis, ddlEquipes,
-  ddlCapaDeInfluenciador, ddlEsteira, ddlFotoDaEquipe, ddlGruposDoChat, ddlMuralEChat, ddlPedidosDeAcesso, ddlQuadros,
+  ddlAjusteDeImagem, ddlCapaDeInfluenciador, ddlEsteira, ddlMuralCarrossel, ddlFotoDaEquipe, ddlGruposDoChat, ddlMuralEChat, ddlPedidosDeAcesso, ddlQuadros,
 } from "./esquema.js";
 
 // Os tres niveis de acesso. Sao dados do sistema, nao cadastro do dia a dia:
@@ -232,6 +232,16 @@ export const MIGRACOES = [
     id: "0026_push_e_demandas_no_sino",
     descricao: "Avisos no celular (Web Push) e as demandas no sino.",
     async aplicar(tx) { await tx.executarDdl(ddlPushInscricoes(tx.dialeto)); },
+  },
+  {
+    id: "0027_mural_carrossel",
+    descricao: "O Mural em carrossel: o aviso ganha imagem de capa.",
+    async aplicar(tx) { await tx.executarDdl(ddlMuralCarrossel(tx.dialeto)); },
+  },
+  {
+    id: "0028_ajuste_de_imagem",
+    descricao: "O enquadramento (foco e zoom) das imagens personalizadas, por arquivo.",
+    async aplicar(tx) { await tx.executarDdl(ddlAjusteDeImagem(tx.dialeto)); },
   },
 ];
 

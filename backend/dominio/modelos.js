@@ -257,6 +257,7 @@ export const MODELOS = {
     campos: {
       titulo: texto("título", 160),
       texto: longo("aviso", { branco: false }),
+      capa: texto("imagem de capa", 100, { branco: true, imagem: true }),
       equipe: relacao("equipe", "para quem", "equipe"),
       fixado: { tipo: "booleano", rotulo: "fixado no topo", padrao: false },
       criado_por: relacao("criado_por", "criado por", "usuario", { sistema: true }),

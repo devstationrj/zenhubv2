@@ -26,13 +26,18 @@ export const abaPrincipal = (aba) => ["esteira", "pauta", "fluxo"].includes(aba)
 
 /** As abas que podem ficar escondidas: chave da aba -> rotulo. */
 export const ABAS_OCULTAVEIS = [
-  ["mural", "Mural"],
   ["chat", "Chat"],
   ["conexoes", "Conexões"],
   ["perfis", "Corporativo"],
 ];
 
 const chaveDaAba = (aba) => `aba_${aba}_visivel`;
+
+/**
+ * O Mural é da empresa inteira (03/11/2026): toda conta logada o vê, qualquer que
+ * seja o nível ou a configuração das equipes. Nenhuma regra o esconde.
+ */
+const ABAS_DE_TODOS = new Set(["mural"]);
 
 async function gravarConfiguracao(banco, chave, valor) {
   const agora = agoraParaBanco();
@@ -50,7 +55,7 @@ export async function abasLiberadas(banco) {
 export async function liberarAba(banco, aba, visivel) {
   // Chaves antigas sao aceitas por ferramentas de manutencao; a esteira agora
   // pertence a Projetos e nao e mais uma aba que possa ser escondida sozinha.
-  if (["esteira", "pauta", "fluxo"].includes(aba)) return;
+  if (["esteira", "pauta", "fluxo"].includes(aba) || ABAS_DE_TODOS.has(aba)) return;
   if (!ABAS_OCULTAVEIS.some(([a]) => a === aba)) throw new Error(`aba desconhecida: ${aba}`);
   await gravarConfiguracao(banco, chaveDaAba(aba), visivel ? "1" : "0");
 }
@@ -60,6 +65,7 @@ export function veAba(usuario, aba, liberadas) {
   if (!usuario) return false;
   if (usuario.is_superuser) return true;
   aba = abaPrincipal(aba);
+  if (ABAS_DE_TODOS.has(aba)) return true;
   if (aba === "administracao" && !podeAdministrar(usuario)) return false;
   if (Object.hasOwn(liberadas ?? {}, aba)) return Boolean(liberadas[aba]);
   if (!ABAS_OCULTAVEIS.some(([a]) => a === aba)) return true;
@@ -76,7 +82,7 @@ export async function abasDaConta(banco, usuario, globais) {
   if (!equipes.length) return padrao;
   const ids = equipes.map((e) => e.equipe_id);
   const regras = await banco.consultar(`SELECT equipe_id, aba, liberada FROM core_equipeaba WHERE equipe_id IN (${ids.map(() => "?").join(",")})`, ids);
-  return Object.fromEntries(ABAS_DO_PAINEL.map(({ aba }) => [aba, ids.some((id) => {
+  return Object.fromEntries(ABAS_DO_PAINEL.map(({ aba }) => [aba, ABAS_DE_TODOS.has(aba) || ids.some((id) => {
     const regra = regras.find((r) => r.equipe_id === id && r.aba === aba);
     return regra ? Boolean(regra.liberada) : padrao[aba];
   })]));
@@ -87,7 +93,11 @@ export async function acessosDaEquipe(banco, equipeId) {
   if (!equipe) return null;
   const regras = await banco.consultar("SELECT aba, liberada, atualizado_em FROM core_equipeaba WHERE equipe_id = ? ORDER BY aba", [equipeId]);
   const padrao = padraoDasAbas(await abasLiberadas(banco));
-  const abas = ABAS_DO_PAINEL.map((a) => ({ ...a, liberada: regras.some((r) => r.aba === a.aba) ? Boolean(regras.find((r) => r.aba === a.aba).liberada) : padrao[a.aba] }));
+  const abas = ABAS_DO_PAINEL.map((a) => ({
+    ...a,
+    de_todos: ABAS_DE_TODOS.has(a.aba),
+    liberada: ABAS_DE_TODOS.has(a.aba) || (regras.some((r) => r.aba === a.aba) ? Boolean(regras.find((r) => r.aba === a.aba).liberada) : padrao[a.aba]),
+  }));
   const versao = createHash("sha256").update(JSON.stringify([regras, padrao])).digest("hex");
   return { equipe, abas, versao, personalizada: regras.length > 0 };
 }
@@ -101,7 +111,7 @@ export async function salvarAbasDaEquipe(banco, equipeId, permitidas, versao, re
     if (!atual) return { inexistente: true };
     if (atual.versao !== versao) return { conflito: true };
     await tx.executar("DELETE FROM core_equipeaba WHERE equipe_id = ?", [equipeId]);
-    if (!restaurar) for (const { aba } of ABAS_DO_PAINEL) await tx.inserir("core_equipeaba", { equipe_id: equipeId, aba, liberada: Number(permitidas.includes(aba)), atualizado_em: agoraParaBanco() }, { retorno: null });
+    if (!restaurar) for (const { aba } of ABAS_DO_PAINEL) await tx.inserir("core_equipeaba", { equipe_id: equipeId, aba, liberada: Number(ABAS_DE_TODOS.has(aba) || permitidas.includes(aba)), atualizado_em: agoraParaBanco() }, { retorno: null });
     return { ok: true };
   });
 }

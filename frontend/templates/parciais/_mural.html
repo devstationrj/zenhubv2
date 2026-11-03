@@ -1,26 +1,62 @@
-{% from "parciais/_acoes.html" import acao with context %}
-{% for a in avisos %}
-  <article class="aviso {% if a.fixado %}fixado{% endif %} {% if a.equipe_cor %}cor-{{ a.equipe_cor }}{% endif %}">
-    <header class="aviso-topo">
-      {% if a.autor_foto %}<img class="avatar avatar-foto" src="/media/{{ a.autor_foto }}" alt="" width="32" height="32">{% else %}<span class="avatar">{{ a.autor_iniciais or "?" }}</span>{% endif %}
-      <div class="aviso-quem">
-        <b>{{ a.autor or "alguém" }}</b>
-        <small>{{ a.criado_em | data("d/m/Y H:i") }} · {% if a.equipe %}para <span class="etiqueta etiqueta-equipe">{{ a.equipe }}</span>{% else %}para toda a empresa{% endif %}</small>
-      </div>
-      {% if a.fixado %}<span class="aviso-pino" title="Fixado no topo"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M15 3l6 6-4 1-3 3 1 5-2 2-4-4-5 5-1-1 5-5-4-4 2-2 5 1 3-3z" fill="currentColor"/></svg></span>{% endif %}
-      {% if a.pode_mexer %}
-        <div class="aviso-acoes">
-          {% if pode_administrar %}
-            <form method="post" action="{{ url('fixar_aviso', a.id) }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn tiny ghost" type="submit">{% if a.fixado %}Desafixar{% else %}Fixar{% endif %}</button></form>
-          {% endif %}
-          {{ acao("editar", "Editar", url("editar_aviso", a.id) ~ "?next=" ~ (caminho_completo | urlencode), { classe: "tiny ghost", rotulo_aria: "Editar o aviso " ~ a.titulo }) }}
-          {{ acao("excluir", "Excluir", url("excluir_aviso", a.id), { classe: "tiny ghost", confirmar: "Excluir o aviso “" ~ a.titulo ~ "”?", texto: "O aviso some do mural de todo mundo. Não dá para desfazer." }) }}
+{#
+  O bloco vivo do Mural (03/11/2026, no modelo do portal do g1). O enquadramento
+  (palco, de dadosDoPalco): em cima a ESTEIRA com todos os avisos passando; embaixo, à
+  esquerda o DESTAQUE (o fixado, ou o mais novo) e à direita os três IMPORTANTES.
+  O servidor manda tudo pronto; a ilha React (frontend/react/mural.jsx) assume o palco
+  pelo data-mural-react e põe o movimento. O tempo real troca o bloco inteiro.
+#}
+{% macro foto_ou_inicial(a, classe) %}
+  {% if a.capa %}<img class="{{ classe }}" src="/media/{{ a.capa }}" alt="" loading="lazy">{% else %}<span class="{{ classe }} sem-capa" aria-hidden="true"><b>{{ (a.titulo | first) | upper }}</b></span>{% endif %}
+{% endmacro %}
+{% macro chamadas(linhas) %}
+  {% if linhas | length %}<ul class="portal-chamadas">{% for l in linhas %}<li>{{ l }}</li>{% endfor %}</ul>{% endif %}
+{% endmacro %}
+{% macro autor(a) %}
+  <small class="portal-autor">{% if a.autor_foto %}<img class="avatar avatar-foto" src="/media/{{ a.autor_foto }}" alt="" width="20" height="20">{% else %}<span class="avatar">{{ a.autor_iniciais or "?" }}</span>{% endif %}{{ a.autor or "alguém" }}{% if a.autor_area %} · {{ a.autor_area }}{% endif %} · {{ a.criado_em | data("d/m") }}</small>
+{% endmacro %}
+
+{% if palco.principal %}
+<div class="mural-palco" data-mural-react data-mural-dados="{{ palco | dump }}">
+  {% if palco.esteira | length %}
+  <section class="esteira" aria-label="Mais avisos">
+    <div class="esteira-trilho">
+      {% for a in palco.esteira %}
+        <a class="esteira-cartao" href="{{ a.link }}">
+          {{ foto_ou_inicial(a, "esteira-foto") }}
+          <span class="esteira-texto"><b>{{ a.titulo }}</b><small>{{ a.autor or "alguém" }} · {{ a.criado_em | data("d/m") }}</small></span>
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+  <div class="portal">
+    <div class="portal-esquerda">
+      <a class="portal-principal {% if palco.principal.capa %}com-capa{% endif %} entrou" href="{{ palco.principal.link }}">
+        {% if palco.principal.capa %}<img class="portal-capa" src="/media/{{ palco.principal.capa }}" alt="" loading="eager">{% endif %}
+        <div class="portal-principal-texto">
+          <span class="portal-selo {% if palco.principal.fixado %}fixado{% endif %}">{% if palco.principal.fixado %}<i class="portal-pulso" aria-hidden="true"></i>Fixado{% else %}Destaque{% endif %}</span>
+          <h2>{{ palco.principal.titulo }}</h2>
+          {{ chamadas(palco.principal.linhas) }}
+          {{ autor(palco.principal) }}
         </div>
-      {% endif %}
-    </header>
-    <h3>{{ a.titulo }}</h3>
-    <div class="aviso-texto">{{ a.texto | linebreaks }}</div>
-  </article>
+      </a>
+    </div>
+    {% if palco.importantes | length %}
+    <div class="portal-direita">
+      {% for a in palco.importantes %}
+        <a class="portal-importante entrou" href="{{ a.link }}">
+          {{ foto_ou_inicial(a, "portal-importante-foto") }}
+          <div class="portal-importante-texto">
+            <h3>{{ a.titulo }}</h3>
+            {{ chamadas(a.linhas.slice(0, 2)) }}
+            {{ autor(a) }}
+          </div>
+        </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>
 {% else %}
-  <div class="empty">Nenhum aviso por aqui ainda.{% if pode_editar %} Escreva o primeiro.{% endif %}</div>
-{% endfor %}
+<div class="empty mural-vazio">Nenhum aviso por aqui ainda.{% if pode_publicar %} Escreva o primeiro: ele vira o destaque.{% endif %}</div>
+{% endif %}

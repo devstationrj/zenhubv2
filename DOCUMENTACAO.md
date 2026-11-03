@@ -537,10 +537,77 @@ trabalho (`/esteira/:id/`), que mostra também a trilha das etapas. Assuntos de 
 
 **Mural** (22/10/2026, migração `0013`): avisos (`core_aviso`: título, texto, `equipe_id` nulo =
 toda a empresa, `fixado`, quem criou) em `dominio/mural.js` e `visoes/mural.js`. Todo mundo vê os de
-toda a empresa; os de uma equipe só os membros dela (quem administra vê os de toda equipe). Quem
-edita escreve (o campo `equipe` só oferece as equipes da pessoa); mexer num aviso é do autor ou de
-quem administra (404 para os outros); **fixar** no topo é só de quem administra (o campo nem
-aparece para os demais, `somenteQuem`). Filtro `?equipe=<id>|empresa`. Assuntos: `mural`, `visao`.
+toda a empresa; os de uma equipe só os membros dela (quem administra vê os de toda equipe). Mexer
+num aviso é do autor ou de quem administra (404 para os outros); **fixar** no topo é só de quem
+administra (o campo nem aparece para os demais, `somenteQuem`). Filtro `?equipe=<id>|empresa`.
+Assuntos: `mural`, `visao`.
+
+**O Mural é o portal da empresa inteira** (03/11/2026, migração `0027_mural_carrossel`; referência:
+a capa do g1 e o desenho do usuário — o carrossel em cima, um retângulo grande à esquerda e três à
+direita). Quatro decisões. (1) **Toda conta logada vê o Mural**, seja qual for o nível ou
+a configuração das abas por equipe — ele saiu de `ABAS_OCULTAVEIS` e entrou em `ABAS_DE_TODOS`
+(`configuracao.js`): `veAba` sempre responde sim, `abasDaConta` o força liberado, a tela Abas por
+equipe o mostra marcado e travado, e a chave antiga `aba_mural_visivel` é ignorada; quando tudo o
+mais está bloqueado, a raiz cai no Mural. (2) **Todo aviso é para a empresa inteira**: o formulário
+não oferece equipe (a coluna `equipe_id` ficou no banco por histórico e a leitura a ignora — avisos
+antigos de equipe passaram a ser de todos), e não há filtro na tela. (3) **Publica quem faz parte do
+Corporativo** — quem vê essa aba (`perfis`), pela configuração das equipes — e quem administra
+(`podePublicarNoMural`, usada pelo `exigirPublicacao` das rotas de criar, editar e excluir); o nível
+de edição não entra: a Diretoria que está no Corporativo publica, o Marketing que não está, não
+(403). (4) O aviso ganhou **capa** (`core_aviso.capa`, `media/mural/`, via `imagemPropria`; excluir
+apaga o arquivo).
+
+**O enquadramento se divide sozinho** (`dadosDoPalco` em `dominio/mural.js`), sem ninguém escolher
+"tipo": a fila é fixados primeiro e depois do mais novo ao mais velho; o primeiro é o **destaque**
+(`.portal-principal`, grande à esquerda: a capa em cima se houver, o selo FIXADO que pulsa ou
+"Destaque", o título grande na cor de destaque e as **chamadas** — cada linha do texto vira uma, com
+bolinha, como no g1); os três seguintes são os **importantes** (`.portal-importante`, empilhados à
+direita: foto ou a inicial num bloco claro, título e até duas chamadas); e **todos** os avisos (até 30) passam na
+**esteira** (`.esteira`, em cima de tudo, na largura toda: cartões com miniatura, título e autor, da direita para
+a esquerda sem parar — a lista repetida até encher e duplicada, o trilho andando metade do próprio
+comprimento em loop, duração medida pela largura; para com o mouse em cima ou foco dentro; com
+`prefers-reduced-motion` fica parada e rola à mão). Fundo claro e títulos em `--accent`, no visual
+do portal; nenhuma cor fixa. As ações (fixar, editar, excluir) ficam na **folha do aviso**
+(`/mural/<id>/`, `aviso_detalhe.html`), e fixar volta para ela.
+
+**O palco é uma ilha React** (`frontend/react/mural.jsx` → `static/js/mural-react.js`, no
+`PACOTES` do `construir.mjs` e no `knip.config.js`; `npm run build` depois de mexer;
+`test/react.test.js` acusa pacote velho), a terceira do painel, pedida para as animações. O
+servidor continua mandando o palco pronto em `_mural.html` (sem JavaScript tudo aparece e cada
+cartão é um link); o React assume o `data-mural-react` com os dados em `data-mural-dados` (JSON
+escapado no atributo — só o que a tela mostra, sem o texto inteiro) e põe o movimento: entrada em
+cascata, foto que cresce no hover, a esteira andando e parando, o pulso do fixado. O tempo real
+troca o bloco inteiro: o palco é desmontado em `vivo:antes` e montado de novo em `vivo:depois`.
+`node scripts/verificar-mural.mjs` sobe banco temporário e Chrome headless: gera as capas como PNG
+de verdade, confere o enquadramento montado pelo React, a esteira andando e parando com o mouse, a
+folha, o formulário sem equipe, o SSE remontando o palco, o movimento reduzido e 17 capturas nos
+dois temas e no celular.
+
+**Ajustar o enquadramento das imagens personalizadas** (03/11/2026, migração
+`0028_ajuste_de_imagem`). Onde uma arte enviada aparece recortada (a capa do aviso no destaque,
+nos importantes e na esteira; a capa do projeto, do arquivo e do influenciador; a foto da pessoa nos
+avatares), a pessoa escolhe o **foco** (o ponto da imagem que fica no centro do recorte, em % da
+largura e da altura) e a **aproximação** (zoom de 100 a 250 %). Fica em `core_ajusteimagem`, **por
+caminho do arquivo** em `media/` (`dominio/ajuste-imagem.js`): assim vale para toda imagem
+personalizada sem mexer em cada tabela — o arquivo tem nome UUID e nunca é reaproveitado, então a
+linha de um arquivo apagado só fica órfã. O centro sem zoom apaga a linha. A tela é
+`/imagens/ajustar/?arquivo=<caminho>&next=<volta>` (`visoes/ajuste-imagem.js`,
+`paginas/ajustar_imagem.html`, `static/js/ajuste-imagem.js`): a imagem no recorte em paisagem com a
+mira no foco — arrasta-se a imagem (o foco anda com o ponteiro), clica-se para pôr o foco ali ou usam-se
+as setas do teclado —, a régua de aproximação e três prévias (capa, miniatura, avatar); sem JavaScript
+os campos numéricos continuam valendo. Chega-se por **ajustar o enquadramento**, ao lado de "Imagem
+atual" em todo formulário com imagem própria (`_campo.html`), e por **Ajustar a capa** na folha do
+aviso. Quem ajusta: quem edita o trabalho; nas capas do Mural (`mural/...`), também quem publica nele.
+Só caminhos válidos de `media/` que existem no disco (404 para o resto); `next` passa por
+`caminhoSeguro`. **Quem aplica é `static/js/enquadramento.js`**, carregado em toda tela logada: o
+`app.js` põe o mapa de todos os ajustes no `<body data-ajustes>` (só em páginas inteiras, nunca em
+blocos `?parcial=`), e o script dá a cada `<img src="/media/...">` do mapa o `object-position` do foco
+e, com zoom, um `transform: scale` com origem no foco **mais um `clip-path: inset`** calculado para a
+imagem não vazar da própria caixa nem cobrir o título embaixo; um `MutationObserver` cuida dos blocos
+que o tempo real troca, e salvar um ajuste publica os assuntos das telas com imagens. As imagens dos
+cartões das Demandas e da agenda (galerias) e a capa do quadro ficam de fora nesta versão.
+`test/ajuste-imagem.test.js` cobre domínio, permissões, CSRF, caminhos e o mapa no body; o QA do
+Mural confere o foco e o zoom aplicados no destaque e o arraste na tela de ajuste.
 
 **Chat** (22/10/2026, migração `0013`): três tipos de conversa em `core_conversa` — a **geral**
 (uma só, nasce na migração), a de **equipe** (uma por equipe, criada na primeira vez que alguém da
@@ -962,7 +1029,8 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   (carrega `tema.js`); usa as fontes e os tokens comuns, com fundo fixo para o céu. Sem degradê, sem vidro,
   sem brilho.
 - **Sem framework de frontend nas telas do painel.** Templates e CSS; JavaScript só onde
-  paga o custo. **A exceção é a caixa de entrar, que é React** (desde 01/10/2026): o fonte é `frontend/react/login.jsx` e `npm run build` gera
+  paga o custo. **As exceções são três ilhas React**: a caixa de entrar, os botões de ação e o
+  palco do Mural (mosaico e esteira, 03/11/2026). **A caixa de entrar é React** (desde 01/10/2026): o fonte é `frontend/react/login.jsx` e `npm run build` gera
   `frontend/static/js/login-react.js`, que **vai para o git** — o servidor não precisa de
   React nem de esbuild (são `devDependencies`). O template continua mandando o formulário
   pronto: sem JavaScript ele funciona igual, e o envio segue sendo um POST comum. Mexeu no

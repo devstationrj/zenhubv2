@@ -1,18 +1,16 @@
 {% extends "base.html" %}
 {% from "parciais/_acoes.html" import acao with context %}
 {#
-  O Mural (22/10/2026): avisos para toda a empresa ou para uma equipe, os
-  fixados no topo. Só aparece o que esta conta vê (dominio/mural.js).
+  O Mural (03/11/2026, no modelo do portal do g1): os avisos da empresa inteira num
+  enquadramento só — o destaque à esquerda, três importantes à direita e a esteira
+  passando embaixo do destaque. Toda conta logada vê; publica quem faz parte do
+  Corporativo ou administra (pode_publicar). Não há filtro: todo aviso é de todos.
 #}
 {% block conteudo %}
 <div class="sectionhead">
-  <nav class="segmento" aria-label="De quem ver os avisos">
-    <a href="?" {% if not filtro %}aria-current="true"{% endif %}>Tudo</a>
-    <a href="?equipe=empresa" {% if filtro == "empresa" %}aria-current="true"{% endif %}>Toda a empresa</a>
-    {% for e in equipes_filtro %}<a href="?equipe={{ e.id }}" {% if filtro == (e.id | string) %}aria-current="true"{% endif %}>{{ e.nome }}</a>{% endfor %}
-  </nav>
+  <p class="mural-contagem">{{ total }} {% if total == 1 %}aviso{% else %}avisos{% endif %} para a empresa inteira</p>
   <div class="spacer"></div>
-  {% if pode_editar %}{{ acao("adicionar", "Novo aviso", url("criar_aviso") ~ "?next=" ~ (caminho_completo | urlencode), { classe: "tiny" }) }}{% endif %}
+  {% if pode_publicar %}{{ acao("adicionar", "Novo aviso", url("criar_aviso") ~ "?next=" ~ (caminho_completo | urlencode), { classe: "tiny" }) }}{% endif %}
 </div>
 <div class="mural" data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="mural">
   {% include "parciais/_mural.html" %}

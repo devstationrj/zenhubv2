@@ -30,6 +30,8 @@ import { registrarMural } from "./visoes/mural.js";
 import { registrarChat } from "./visoes/chat.js";
 import { registrarNotificacoes } from "./visoes/notificacoes.js";
 import { registrarPush } from "./visoes/push.js";
+import { registrarAjusteDeImagem } from "./visoes/ajuste-imagem.js";
+import { todos as ajustesDeImagem } from "../dominio/ajuste-imagem.js";
 import * as notificacoes from "../dominio/notificacoes.js";
 import { mensagensNaoLidas } from "../dominio/chat.js";
 import { registrarEventos } from "./visoes/eventos.js";
@@ -111,6 +113,13 @@ export function criarApp(deps) {
       const efetivas = req.usuario ? await abasDaConta(banco, req.usuario, liberadas) : {};
       res.locals.ve_aba = (aba) => veAba(req.usuario, aba, efetivas);
       req.veAba = res.locals.ve_aba;
+    } catch (erro) {
+      return next(erro);
+    }
+    // O enquadramento das imagens personalizadas: o mapa vai no <body> e o
+    // static/js/enquadramento.js aplica em cada <img> de media/ (so paginas inteiras).
+    try {
+      res.locals.ajustes_imagens = req.usuario && !req.query.parcial ? JSON.stringify(await ajustesDeImagem(banco)) : "";
     } catch (erro) {
       return next(erro);
     }
@@ -200,6 +209,7 @@ export function criarApp(deps) {
   registrarChat(app, ctx);
   registrarNotificacoes(app, ctx);
   registrarPush(app, ctx);
+  registrarAjusteDeImagem(app, ctx);
   registrarPaginas(app, ctx);
   registrarAdministracao(app, ctx);
 

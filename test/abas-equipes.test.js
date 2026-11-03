@@ -95,11 +95,15 @@ test("múltiplas equipes combinam liberações; remover vínculo retira permiss�
 });
 
 test("conta sem equipe conserva padrão; raiz redireciona ao primeiro destino permitido ou ao perfil", async () => {
+  // O Mural e da empresa inteira (03/11/2026): ele vem antes de Equipe no menu e nunca
+  // e bloqueado, entao a raiz cai nele mesmo com tudo o mais desligado.
   await configurar(["equipe"]);
-  assert.equal((await nav.ana.get("/")).local, "/equipe/");
+  assert.equal((await nav.ana.get("/")).local, "/mural/");
+  assert.equal((await nav.ana.get("/equipe/")).status, 200);
   assert.equal((await nav.solto.get("/agenda/")).status, 200);
   await configurar([]);
-  assert.equal((await nav.ana.get("/")).local, "/contas/perfil/");
+  assert.equal((await nav.ana.get("/")).local, "/mural/");
+  assert.equal((await nav.ana.get("/mural/")).status, 200);
   assert.equal((await nav.ana.get("/contas/perfil/")).status, 200);
   assert.equal((await nav.ana.get("/contas/senha/")).status, 200);
 });

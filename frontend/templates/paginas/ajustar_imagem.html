@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{#
+  Ajustar o enquadramento de uma imagem personalizada (03/11/2026). A pessoa arrasta
+  a imagem dentro do recorte para escolher o foco, aproxima com a régua e vê o resultado
+  nos três formatos em que as capas e fotos aparecem. Sem JavaScript, os campos numéricos
+  continuam editáveis e o POST grava do mesmo jeito (static/js/ajuste-imagem.js só ajuda).
+#}
+{% block conteudo %}
+<form method="post" action="{{ url('ajustar_imagem') }}" class="ajuste-imagem" data-ajuste-imagem data-zoom-minimo="{{ zoom_minimo }}" data-zoom-maximo="{{ zoom_maximo }}">
+  <input type="hidden" name="_csrf" value="{{ csrf }}">
+  <input type="hidden" name="arquivo" value="{{ arquivo }}">
+  <input type="hidden" name="next" value="{{ voltar_para }}">
+
+  <div class="ajuste-palco">
+    <div class="ajuste-recorte paisagem" data-ajuste-recorte aria-label="Arraste a imagem para escolher o que fica no centro">
+      <img src="/media/{{ arquivo }}" alt="" draggable="false" data-ajuste-imagem-alvo>
+      <span class="ajuste-mira" aria-hidden="true"></span>
+    </div>
+    <p class="ajuste-dica">Arraste a imagem para mover o foco. Aproxime com a régua abaixo. As prévias ao lado mostram como fica em cada lugar.</p>
+  </div>
+
+  <aside class="ajuste-previas" aria-label="Como fica">
+    <figure><div class="ajuste-recorte paisagem mini" data-ajuste-previa><img src="/media/{{ arquivo }}" alt=""></div><figcaption>Capa</figcaption></figure>
+    <figure><div class="ajuste-recorte quadrado mini" data-ajuste-previa><img src="/media/{{ arquivo }}" alt=""></div><figcaption>Miniatura</figcaption></figure>
+    <figure><div class="ajuste-recorte redondo mini" data-ajuste-previa><img src="/media/{{ arquivo }}" alt=""></div><figcaption>Avatar</figcaption></figure>
+  </aside>
+
+  <div class="ajuste-controles">
+    <label>Foco horizontal <input type="number" name="foco_x" min="0" max="100" value="{{ ajuste.foco_x }}" data-ajuste-x> %</label>
+    <label>Foco vertical <input type="number" name="foco_y" min="0" max="100" value="{{ ajuste.foco_y }}" data-ajuste-y> %</label>
+    <label class="ajuste-zoom">Aproximar <input type="range" name="zoom" min="{{ zoom_minimo }}" max="{{ zoom_maximo }}" step="5" value="{{ ajuste.zoom }}" data-ajuste-zoom> <output data-ajuste-zoom-valor>{{ ajuste.zoom }}%</output></label>
+    <div class="ajuste-acoes">
+      <button class="btn tiny ghost" type="button" data-ajuste-centralizar>Voltar ao centro</button>
+      <div class="spacer"></div>
+      <a class="btn tiny ghost" href="{{ voltar_para }}">Cancelar</a>
+      <button class="btn tiny" type="submit">Salvar enquadramento</button>
+    </div>
+  </div>
+</form>
+{% endblock %}

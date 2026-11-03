@@ -93,6 +93,7 @@ export const ROTAS = {
   // O Mural (visoes/mural.js): avisos para toda a empresa ou para uma equipe.
   mural: "/mural/",
   criar_aviso: "/mural/novo/",
+  ver_aviso: "/mural/:pk/",
   editar_aviso: "/mural/:pk/editar/",
   excluir_aviso: "/mural/:pk/excluir/",
   fixar_aviso: "/mural/:pk/fixar/",
@@ -169,6 +170,8 @@ export const ROTAS = {
   atualizar_canais: "/canais/atualizar/",
 
   midia: "/media/",
+  // Ajustar o enquadramento de uma imagem personalizada (visoes/ajuste-imagem.js).
+  ajustar_imagem: "/imagens/ajustar/",
   estaticos: "/static/",
   // Para a hospedagem saber que o painel esta de pe (responde antes de qualquer checagem).
   saude: "/saude/",

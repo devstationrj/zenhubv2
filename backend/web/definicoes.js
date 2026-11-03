@@ -179,11 +179,10 @@ export const DEFINICOES = {
     modelo: "aviso",
     campos: [
       { nome: "titulo", placeholder: "Ex.: Reunião geral na sexta às 10h" },
-      { nome: "equipe", opcoesPara: equipesParaEscolher, ajuda: "Sem equipe, o aviso é para toda a empresa." },
-      { nome: "fixado", somenteQuem: podeAdministrar, ajuda: "Fica no topo do mural até ser desafixado." },
-      { nome: "texto", linhas: 8, placeholder: "O recado, com os detalhes que a equipe precisa." },
+      { nome: "capa", ajuda: "Opcional, em paisagem. Aparece no destaque, nos importantes e na esteira do mural." },
+      { nome: "fixado", somenteQuem: podeAdministrar, ajuda: "Vira o destaque do mural, em cima de todos os outros." },
+      { nome: "texto", linhas: 8, placeholder: "O recado. Cada linha vira uma chamada embaixo do título." },
     ],
-    vazio: { equipe: "toda a empresa" },
   },
 
   projeto: {
