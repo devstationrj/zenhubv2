@@ -21,7 +21,6 @@
 
 {% macro equipe_card(e, opcoes) %}
   <article class="org-equipe cor-{{ e.cor }}" data-org-equipe="{{ e.id }}" data-org-nome="{{ e.nome }}">
-    <div class="org-ramo" aria-hidden="true"></div>
     <header class="org-equipe-topo"{% if opcoes.arrastar %} data-org-mover-equipe="{{ e.id }}" title="Arraste para pôr esta equipe dentro de outra ou mudar a ordem"{% endif %}>
       <span class="org-cor" aria-hidden="true"></span>
       <h3>{{ e.nome }}</h3>
@@ -81,6 +80,8 @@
 {% macro organograma(raiz, equipes, sem_equipe, opcoes) %}
 <section class="organograma" aria-label="Organograma"{% if opcoes.arrastar %} data-org-arrastar="{{ url('mover_pessoa_equipe') }}" data-org-arrastar-equipe="{{ url('mover_equipe') }}"{% endif %}>
   {% if opcoes.arrastar %}<p class="org-dica">Arraste uma pessoa para outra equipe para movê-la (ao soltar, dá para mantê-la nas duas). Arraste uma equipe pelo título para pô-la dentro de outra ou mudar a ordem.</p>{% endif %}
+  {# A árvore inteira (raiz, tronco e níveis) num bloco só, para a raiz ficar no centro da árvore mesmo quando ela é mais larga que a folha e rola. #}
+  <div class="org-arvore">
   <div class="org-raiz" data-org-raiz>
     {% for p in raiz %}
       <article class="org-no org-admin">
@@ -104,6 +105,7 @@
   <div class="org-tronco" aria-hidden="true"></div>
   <div class="org-equipes"><div class="empty org-vazia">{% if opcoes.administrar %}Nenhuma equipe ainda. Crie a primeira: Audiovisual, Design, Diretoria…{% else %}Nenhuma equipe criada ainda.{% endif %}</div></div>
   {% endif %}
+  </div>
 
   {% if sem_equipe | length or opcoes.arrastar %}
     <div class="org-sem-equipe" data-org-equipe="0" data-org-nome="Sem equipe">

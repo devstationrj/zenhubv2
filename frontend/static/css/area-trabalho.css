@@ -693,24 +693,25 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
 .org-admin .org-foto.sem-foto{background:var(--destaque-line); color:var(--destaque-ink)}
 .org-foto.vaga{background:transparent; border:1px dashed var(--line-strong); color:var(--faint)}
 /* A linha que desce da raiz e a que liga as equipes. */
-.org-tronco{width:1px; height:28px; background:var(--line-strong)}
+.org-tronco{width:2px; height:28px; background:var(--org-fio); border-radius:1px}
 /* Organograma de verdade (04/11/2026): cada nivel numa linha so, centrado sob a equipe de
    cima, sem quebrar linha — quando nao cabe, a secao rola de lado. A ligacao e desenhada
    por cada galho: a linha horizontal vai do centro do primeiro ao centro do ultimo irmao. */
-.organograma{width:100%; overflow-x:auto; overflow-y:hidden; padding-bottom:12px; align-items:stretch}
-.organograma>.org-raiz,.organograma>.org-tronco,.organograma>.org-sem-equipe,.organograma>.org-dica{margin-left:auto; margin-right:auto}
-/* Centrado quando cabe; quando e mais largo que a folha, encosta a esquerda e rola (centrar
-   um flex mais largo que o pai cortaria o comeco). */
-.org-equipes{position:relative; display:flex; justify-content:flex-start; align-items:flex-start; gap:0; flex-wrap:nowrap; width:max-content; min-width:100%; margin:0 auto; padding-top:18px}
-.org-equipes>.org-galho:first-child{margin-left:auto}
-.org-equipes>.org-galho:last-child{margin-right:auto}
-.org-galho{position:relative; display:flex; flex-direction:column; align-items:center; flex:0 0 auto; min-width:0; padding:0 8px}
-.org-galho::before{content:""; position:absolute; top:-18px; left:0; right:0; height:1px; background:var(--line-strong)}
-.org-galho:first-child::before{left:50%}
-.org-galho:last-child::before{right:50%}
+.organograma{--org-fio:var(--line-strong); --org-altura:22px; width:100%; overflow-x:auto; overflow-y:hidden; padding-bottom:12px; align-items:stretch}
+.organograma>.org-sem-equipe,.organograma>.org-dica{margin-left:auto; margin-right:auto}
+/* A arvore (raiz, tronco e niveis) num bloco so: centrada quando cabe; mais larga que a
+   folha, encosta a esquerda e rola (centrar um flex mais largo que o pai cortaria o comeco). */
+.org-arvore{display:flex; flex-direction:column; align-items:center; width:max-content; min-width:100%; margin:0 auto}
+.org-equipes{position:relative; display:flex; justify-content:center; align-items:flex-start; gap:0; flex-wrap:nowrap; width:max-content; padding-top:var(--org-altura)}
+.org-galho{position:relative; display:flex; flex-direction:column; align-items:center; flex:0 0 auto; min-width:0; padding:0 10px}
+/* As ligacoes sao do galho: a horizontal (do centro do primeiro ao centro do ultimo irmao)
+   e o traco vertical ate o cartao — ambos acima do galho, sem invadir a borda do cartao. */
+.org-galho::before{content:""; position:absolute; top:calc(-1 * var(--org-altura)); left:0; right:0; height:2px; background:var(--org-fio)}
+.org-galho:first-child::before{left:50%; border-top-left-radius:2px}
+.org-galho:last-child::before{right:50%; border-top-right-radius:2px}
 .org-galho:only-child::before{display:none}
+.org-galho::after{content:""; position:absolute; top:calc(-1 * var(--org-altura)); left:50%; width:2px; height:var(--org-altura); margin-left:-1px; background:var(--org-fio)}
 .org-equipe{position:relative; flex:0 0 auto; display:flex; flex-direction:column; gap:12px; padding:16px 18px 12px; background:var(--surface); border:1px solid var(--line); border-top:3px solid var(--eq); border-radius:var(--r); min-width:0}
-.org-ramo{position:absolute; left:50%; top:-19px; width:1px; height:19px; background:var(--line-strong)}
 .org-equipe-topo{display:flex; align-items:center; gap:8px; min-width:0}
 .org-cor{flex:none; width:10px; height:10px; border-radius:50%; background:var(--eq)}
 .org-equipe-topo h3{font-size:16px; font-weight:600; flex:1 1 auto; min-width:0; overflow-wrap:anywhere}
@@ -754,10 +755,11 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
 .org-aviso.visivel{opacity:1; transform:translate(-50%, 0)}
 /* A hierarquia das equipes (04/11/2026): as filhas abaixo da equipe, no mesmo desenho. */
 .org-galho>.org-equipe{width:300px}
-.org-filhas{padding-top:18px}
 .org-filhas>.org-galho>.org-equipe{width:260px}
 .org-filhas .org-filhas>.org-galho>.org-equipe{width:240px}
-.org-galho .org-tronco{height:18px}
+.org-filhas .org-equipe{padding:12px 14px 10px; gap:10px}
+.org-filhas .org-equipe-topo h3{font-size:15px}
+.org-galho .org-tronco{height:var(--org-altura)}
 .org-sem-equipe{margin-left:auto; margin-right:auto}
 [data-org-arrastar] .org-equipe-topo{cursor:grab}
 [data-org-arrastar] .org-equipe-topo:active{cursor:grabbing}
@@ -787,7 +789,10 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
   .organograma{overflow:visible}
   .org-equipes{flex-wrap:wrap; min-width:0; width:100%; gap:12px}
   .org-galho{width:100%; padding:0}
-  .org-galho::before{display:none}
+  .org-galho::before,.org-galho::after{display:none}
+  .org-arvore{width:100%; min-width:0}
+  .org-equipes{width:100%; padding-top:12px}
+  .org-galho .org-tronco{display:none}
   .org-galho>.org-equipe,.org-filhas>.org-galho>.org-equipe,.org-filhas .org-filhas>.org-galho>.org-equipe{width:100%}
   .org-filhas{padding-left:12px; border-left:2px solid var(--line-strong)}
   .org-no{min-width:0; width:100%}

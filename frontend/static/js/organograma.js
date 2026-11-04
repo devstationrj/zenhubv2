@@ -201,7 +201,7 @@
     f.removeAttribute("data-org-pessoa");
     f.removeAttribute("data-org-equipe");
     if (p.equipe) { // da equipe, so o titulo viaja
-      f.querySelectorAll(".org-lider, .org-membros, .org-acoes, .org-descricao, .org-ramo").forEach(function (n) { n.remove(); });
+      f.querySelectorAll(".org-lider, .org-membros, .org-acoes, .org-descricao").forEach(function (n) { n.remove(); });
       f.style.width = "";
     } else f.style.width = p.el.getBoundingClientRect().width + "px";
     document.body.appendChild(f);

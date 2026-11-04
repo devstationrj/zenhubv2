@@ -423,7 +423,10 @@ ficar **dentro** de outra: `arvoreDeEquipes` (`dominio/equipes.js`) monta a árv
 `_organograma.html` desenha as filhas abaixo da equipe de cima, com o mesmo tronco, nas duas telas.
 O desenho é um organograma de verdade: cada nível numa linha só (sem quebrar), centrado sob a
 equipe de cima, com a linha horizontal do primeiro ao último irmão desenhada por cada `.org-galho`
-(`::before`, metade no primeiro e no último); quando a árvore não cabe, a seção rola de lado
+(`::before`, metade no primeiro e no último) e o traço vertical até o cartão (`::after`), ambos de 2px
+(`--org-fio`) e acima do galho — nunca dentro do cartão: um `top` negativo num filho absoluto é medido da
+borda interna e atravessaria a borda colorida; a raiz, o tronco e os níveis ficam no bloco `.org-arvore`,
+para a raiz centrar na árvore e não na folha); quando a árvore não cabe, a seção rola de lado
 (`.organograma{overflow-x:auto}`, a fileira com `width:max-content` encostada à esquerda — centrar um
 flex mais largo que o pai cortaria o começo). Cuidado: `.org-equipe` fica num galho em coluna, então
 um `flex-basis` nele vira altura. No celular volta a empilhar, com as filhas recuadas.
