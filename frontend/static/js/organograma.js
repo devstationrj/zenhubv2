@@ -280,4 +280,43 @@
   });
   // O tempo real troca o bloco: o menu aberto deixaria de fazer sentido.
   document.addEventListener("vivo:antes", function () { fecharMenu(); limpar(); });
+
+  // ---------------------------------------------------------------- os fios
+  // As ligacoes do organograma (04/11/2026): cada nivel e uma fileira centrada, e de cada
+  // equipe sai um cotovelo ate a de cima (data-org-pai; "raiz" = o bloco de quem
+  // administra), desenhado num SVG por cima da arvore. Redesenha quando a tela muda de
+  // tamanho e quando o tempo real troca o bloco. Vale para quem so le tambem.
+  function desenharFios() {
+    document.querySelectorAll("[data-org-fios]").forEach(function (svg) {
+      var arvore = svg.closest(".org-arvore");
+      if (!arvore) return;
+      var caixa = arvore.getBoundingClientRect();
+      var largura = arvore.scrollWidth, altura = arvore.scrollHeight;
+      svg.setAttribute("width", largura);
+      svg.setAttribute("height", altura);
+      svg.setAttribute("viewBox", "0 0 " + largura + " " + altura);
+      var d = [];
+      var raizNo = arvore.querySelector("[data-org-raiz] .org-no");
+      arvore.querySelectorAll("[data-org-pai]").forEach(function (filho) {
+        var pai = filho.getAttribute("data-org-pai");
+        var alvo = pai === "raiz" ? raizNo : arvore.querySelector('[data-org-equipe="' + pai + '"]');
+        if (!alvo) return;
+        var a = alvo.getBoundingClientRect(), f = filho.getBoundingClientRect();
+        var x1 = a.left + a.width / 2 - caixa.left, y1 = a.bottom - caixa.top;
+        var x2 = f.left + f.width / 2 - caixa.left, y2 = f.top - caixa.top;
+        var meio = Math.round(y1 + (y2 - y1) / 2) + 0.5;
+        d.push("M" + x1.toFixed(1) + " " + y1.toFixed(1) + "V" + meio + "H" + x2.toFixed(1) + "V" + y2.toFixed(1));
+      });
+      svg.innerHTML = d.length ? '<path d="' + d.join(" ") + '"/>' : "";
+    });
+  }
+  desenharFios();
+  window.addEventListener("resize", desenharFios);
+  document.addEventListener("vivo:depois", desenharFios);
+  if (window.ResizeObserver) {
+    var observador = new ResizeObserver(desenharFios);
+    document.querySelectorAll(".org-arvore").forEach(function (a) { observador.observe(a); });
+    document.addEventListener("vivo:depois", function () { document.querySelectorAll(".org-arvore").forEach(function (a) { observador.observe(a); }); });
+  }
+  window.addEventListener("load", desenharFios);
 })();

@@ -96,6 +96,23 @@ export function arvoreDeEquipes(lista) {
   return ordenar(raiz);
 }
 
+/**
+ * A arvore em niveis, para o desenho (04/11/2026): cada nivel e uma fileira, na ordem em que
+ * as equipes aparecem na arvore (as filhas de uma mesma equipe ficam juntas e em ordem), e
+ * cada equipe leva `pai_nome`. As ligacoes sao desenhadas na tela (organograma.js).
+ */
+export function niveisDaArvore(arvore) {
+  const niveis = [];
+  const descer = (lista, nivel, pai) => {
+    for (const e of lista) {
+      (niveis[nivel] ??= []).push({ ...e, pai_nome: pai?.nome ?? null });
+      descer(e.filhas, nivel + 1, e);
+    }
+  };
+  descer(arvore, 0, null);
+  return niveis;
+}
+
 /** `candidato` esta abaixo de `equipeId` (ou e ela)? Para nao deixar uma equipe entrar em si mesma. */
 function ehDescendente(porId, candidato, equipeId) {
   let atual = porId.get(candidato);

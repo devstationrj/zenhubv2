@@ -198,13 +198,15 @@ try {
   await adm.foto("09b-admin-menu-equipe");
   await adm.evaluate("document.querySelector('.org-menu [data-modo=\"dentro\"]').click(); true");
   await adm.esperar(async () => (await app.banco.um("SELECT pai_id FROM core_equipe WHERE id = ?", [financeiro])).pai_id === corporativo, "a hierarquia não gravou");
-  await adm.esperar(() => adm.evaluate(`!!document.querySelector('[data-org-equipe="${corporativo}"]')?.closest('.org-galho')?.querySelector('.org-filhas [data-org-equipe="${financeiro}"]')`), "a filha não apareceu abaixo da equipe de cima");
+  await adm.esperar(() => adm.evaluate(`document.querySelector('[data-org-equipe="${financeiro}"]')?.getAttribute('data-org-pai') === '${corporativo}'`), "a filha não apareceu abaixo da equipe de cima");
+  await adm.esperar(() => adm.evaluate("(document.querySelector('[data-org-fios] path')?.getAttribute('d') || '').split('M').length > 3"), "os fios não foram desenhados");
+  assert.ok(await adm.evaluate(`(() => { const f = document.querySelector('[data-org-equipe="${financeiro}"]').getBoundingClientRect(), p = document.querySelector('[data-org-equipe="${corporativo}"]').getBoundingClientRect(); return f.top > p.bottom; })()`), "a filha fica no nível de baixo");
   passo("09c-admin-hierarquia");
   await adm.foto("09c-admin-hierarquia");
   // Quem só lê vê a mesma hierarquia (a aba precisa estar na frente para o Chrome headless responder).
   await frente(leitor);
   await leitor.navegar("/equipe/?ver=empresa");
-  assert.ok(await leitor.evaluate(`!!document.querySelector('.org-filhas [data-org-equipe="${financeiro}"]')`));
+  assert.ok(await leitor.evaluate(`document.querySelector('[data-org-equipe="${financeiro}"]')?.getAttribute('data-org-pai') === '${corporativo}' && !!document.querySelector('[data-org-fios] path')`));
   passo("09d-leitor-hierarquia");
   await leitor.foto("09d-leitor-hierarquia");
   await frente(adm);

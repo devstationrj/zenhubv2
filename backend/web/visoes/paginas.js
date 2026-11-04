@@ -3,7 +3,7 @@
 
 import * as consultas from "../../dominio/consultas.js";
 import * as repositorio from "../../dominio/repositorio.js";
-import { arvoreDeEquipes, listarEquipes, organogramaDaConta, pessoasElegiveis, raizDoOrganograma } from "../../dominio/equipes.js";
+import { arvoreDeEquipes, listarEquipes, niveisDaArvore, organogramaDaConta, pessoasElegiveis, raizDoOrganograma } from "../../dominio/equipes.js";
 import { alcanceDaEquipe, veArquivo, veProjeto } from "../../dominio/alcance-equipe.js";
 import { fontesDaConta } from "../../dominio/configuracao.js";
 import { PREFIXO, limparUsosDaCor } from "../../dominio/paleta.js";
@@ -187,7 +187,7 @@ export function registrarPaginas(app, ctx) {
   async function organogramaDaEmpresa() {
     const equipes = await listarEquipes(banco);
     const alocadas = new Set(equipes.flatMap((e) => [e.lider?.id, ...e.membros.map((m) => m.id)]).filter(Boolean));
-    return { equipes: arvoreDeEquipes(equipes), raiz: await raizDoOrganograma(banco), sem_equipe: (await pessoasElegiveis(banco)).filter((p) => !alocadas.has(p.id)) };
+    return { equipes: niveisDaArvore(arvoreDeEquipes(equipes)), raiz: await raizDoOrganograma(banco), sem_equipe: (await pessoasElegiveis(banco)).filter((p) => !alocadas.has(p.id)) };
   }
 
   app.get(ROTAS.equipe, exigirLogin, async (req, res) => {

@@ -421,15 +421,16 @@ o servidor nem pede esses números às APIs para essa conta. `test/alcance-equip
 ficar **dentro** de outra: `arvoreDeEquipes` (`dominio/equipes.js`) monta a árvore (ordem por
 `posicao` e nome; um ciclo que apareça no banco sobe as duas para a raiz) e o macro `galho` em
 `_organograma.html` desenha as filhas abaixo da equipe de cima, com o mesmo tronco, nas duas telas.
-O desenho é um organograma de verdade: cada nível numa linha só (sem quebrar), centrado sob a
-equipe de cima, com a linha horizontal do primeiro ao último irmão desenhada por cada `.org-galho`
-(`::before`, metade no primeiro e no último) e o traço vertical até o cartão (`::after`), ambos de 2px
-(`--org-fio`) e acima do galho — nunca dentro do cartão: um `top` negativo num filho absoluto é medido da
-borda interna e atravessaria a borda colorida; a raiz, o tronco e os níveis ficam no bloco `.org-arvore`,
-para a raiz centrar na árvore e não na folha); quando a árvore não cabe, a seção rola de lado
-(`.organograma{overflow-x:auto}`, a fileira com `width:max-content` encostada à esquerda — centrar um
-flex mais largo que o pai cortaria o começo). Cuidado: `.org-equipe` fica num galho em coluna, então
-um `flex-basis` nele vira altura. No celular volta a empilhar, com as filhas recuadas.
+O desenho é por **níveis** (`niveisDaArvore` em `dominio/equipes.js`): cada profundidade é uma
+fileira centrada e compacta (`.org-nivel`), e as ligações são **cotovelos desenhados num SVG** por
+cima da árvore (`[data-org-fios]`, função `desenharFios` em `organograma.js`: de cada equipe,
+`data-org-pai`, até o centro da de cima; "raiz" = o bloco de quem administra), redesenhados ao
+redimensionar e quando o tempo real troca o bloco. Foi a troca feita depois de dois desenhos em
+galhos (cada equipe centrada sobre a largura do próprio ramo), que empurravam as irmãs para a direita
+e deixavam vazios. Raiz, tronco e níveis ficam no bloco `.org-arvore` (largura do maior nível, centrado
+quando cabe; mais largo que a folha, encosta à esquerda e rola de lado — centrar um flex mais largo que
+o pai cortaria o começo). No celular os fios somem, os cartões empilham e cada um diz "dentro de X"
+(`.org-pai-de`).
 Quem administra **arrasta a equipe pelo título** (`data-org-mover-equipe`, `organograma.js`) para
 dentro de outra, ou para a raiz; ao soltar numa equipe o menu pergunta **Dentro / Antes / Depois**
 dela. A rota é `POST /equipe/mover-equipe/` (`mover_equipe`, Administração + CSRF; `equipe`, `alvo`

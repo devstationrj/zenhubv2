@@ -6,7 +6,7 @@
   Equipe > Empresa (04/11/2026).
 
   organograma(raiz, equipes, sem_equipe, { administrar, arrastar })
-    equipes: a árvore de arvoreDeEquipes (cada uma com `filhas`).
+    equipes: os níveis de niveisDaArvore (fileiras, cada equipe com pai_id e pai_nome).
     administrar: mostra os botões de editar/excluir/abas e o link do líder (Administração).
     arrastar: liga o arraste de pessoas entre equipes e de equipes na hierarquia
       (static/js/organograma.js), que grava em POST /equipe/mover/ e
@@ -20,12 +20,13 @@
 {% endmacro %}
 
 {% macro equipe_card(e, opcoes) %}
-  <article class="org-equipe cor-{{ e.cor }}" data-org-equipe="{{ e.id }}" data-org-nome="{{ e.nome }}">
+  <article class="org-equipe cor-{{ e.cor }}" data-org-equipe="{{ e.id }}" data-org-nome="{{ e.nome }}" data-org-pai="{{ e.pai_id or 'raiz' }}">
     <header class="org-equipe-topo"{% if opcoes.arrastar %} data-org-mover-equipe="{{ e.id }}" title="Arraste para pôr esta equipe dentro de outra ou mudar a ordem"{% endif %}>
       <span class="org-cor" aria-hidden="true"></span>
       <h3>{{ e.nome }}</h3>
       <span class="org-total">{{ e.total }} pessoa{{ e.total | pluralize }}</span>
     </header>
+    {% if e.pai_nome %}<small class="org-pai-de">dentro de {{ e.pai_nome }}</small>{% endif %}
     {% if e.descricao %}<p class="org-descricao">{{ e.descricao }}</p>{% endif %}
 
     {% if opcoes.administrar %}
@@ -64,19 +65,6 @@
   </article>
 {% endmacro %}
 
-{# Um galho: a equipe e, abaixo dela, as equipes de dentro (recursivo). #}
-{% macro galho(e, opcoes) %}
-  <div class="org-galho">
-    {{ equipe_card(e, opcoes) }}
-    {% if e.filhas | length %}
-      <div class="org-tronco" aria-hidden="true"></div>
-      <div class="org-equipes org-filhas">
-        {% for f in e.filhas %}{{ galho(f, opcoes) }}{% endfor %}
-      </div>
-    {% endif %}
-  </div>
-{% endmacro %}
-
 {% macro organograma(raiz, equipes, sem_equipe, opcoes) %}
 <section class="organograma" aria-label="Organograma"{% if opcoes.arrastar %} data-org-arrastar="{{ url('mover_pessoa_equipe') }}" data-org-arrastar-equipe="{{ url('mover_equipe') }}"{% endif %}>
   {% if opcoes.arrastar %}<p class="org-dica">Arraste uma pessoa para outra equipe para movê-la (ao soltar, dá para mantê-la nas duas). Arraste uma equipe pelo título para pô-la dentro de outra ou mudar a ordem.</p>{% endif %}
@@ -97,10 +85,14 @@
   </div>
 
   {% if equipes | length %}
-  <div class="org-tronco" aria-hidden="true"></div>
-  <div class="org-equipes">
-    {% for e in equipes %}{{ galho(e, opcoes) }}{% endfor %}
+  {# Cada nível é uma fileira centrada; as ligações (cotovelos de cada equipe até a de cima)
+     são desenhadas no SVG pelo organograma.js, a partir de data-org-pai. #}
+  {% for nivel in equipes %}
+  <div class="org-nivel">
+    {% for e in nivel %}{{ equipe_card(e, opcoes) }}{% endfor %}
   </div>
+  {% endfor %}
+  <svg class="org-fios" aria-hidden="true" data-org-fios></svg>
   {% else %}
   <div class="org-tronco" aria-hidden="true"></div>
   <div class="org-equipes"><div class="empty org-vazia">{% if opcoes.administrar %}Nenhuma equipe ainda. Crie a primeira: Audiovisual, Design, Diretoria…{% else %}Nenhuma equipe criada ainda.{% endif %}</div></div>

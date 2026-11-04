@@ -173,7 +173,8 @@ describe("hierarquia das equipes", () => {
     assert.ok(!arvore.some((e) => e.id === cac), "saiu do primeiro nivel");
     // A tela mostra a filha dentro do galho do Financeiro.
     const t = (await dora.get("/equipe/?ver=empresa")).texto;
-    assert.ok(/org-filhas[\s\S]*data-org-nome="CAC"/.test(t));
+    assert.ok(t.includes(`data-org-nome="CAC" data-org-pai="${financeiro}"`), "a filha leva a equipe de cima");
+    assert.ok(t.includes("dentro de Financeiro"));
     // Financeiro nao pode entrar no CAC (seria um ciclo).
     const r = await admin.post("/equipe/mover-equipe/", { equipe: financeiro, alvo: cac, modo: "dentro" }, FETCH);
     assert.equal(r.status, 409);
