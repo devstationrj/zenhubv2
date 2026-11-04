@@ -17,6 +17,7 @@ import { equipesDaPessoa, iniciaisDe } from "./equipes.js";
 import * as grupos from "./grupos.js";
 import { assuntoDe as assuntoDoSino, contasDaEquipe } from "./notificacoes.js";
 import { podeAdministrar } from "./permissoes.js";
+import { alcanceDaEquipe, filtroDeEquipe } from "./alcance-equipe.js";
 import { enviarPush } from "./push.js";
 import { acessoAoQuadro, acessoPelaLista, acessoPeloCartao, nomeDaConta } from "./quadros.js";
 import { agoraParaBanco } from "./tempo.js";
@@ -395,12 +396,14 @@ export async function compartilhaveis(banco, usuario, { busca = "", limite = 30 
       ORDER BY c.atualizado_em DESC LIMIT ${Number(limite)}`,
     [usuario.id, usuario.id, usuario.id, usuario.id, usuario.id, termo],
   );
+  // So os trabalhos dos projetos que a conta ve (alcance-equipe.js).
+  const f = filtroDeEquipe(await alcanceDaEquipe(banco, usuario), "p.equipe_id");
   const trabalhos = await banco.consultar(
     `SELECT t.id, t.titulo, t.prazo, e.nome AS etapa, e.cor AS etapa_cor
-       FROM core_trabalho t JOIN core_etapa e ON e.id = t.etapa_id
-      WHERE e.entregue = 0 AND LOWER(t.titulo) LIKE ?
+       FROM core_trabalho t JOIN core_etapa e ON e.id = t.etapa_id LEFT JOIN core_projeto p ON p.id = t.projeto_id
+      WHERE e.entregue = 0 AND LOWER(t.titulo) LIKE ? AND ${f.sql}
       ORDER BY t.atualizado_em DESC LIMIT ${Number(limite)}`,
-    [termo],
+    [termo, ...f.parametros],
   );
   const quadros = await banco.consultar(`SELECT id, nome AS titulo, descricao FROM core_quadro WHERE dono_id = ? AND LOWER(nome) LIKE ? ORDER BY nome, id LIMIT ${Number(limite)}`, [usuario.id, termo]);
   const listas = await banco.consultar(`SELECT l.id, l.nome AS titulo, q.nome AS quadro FROM core_lista l JOIN core_quadro q ON q.id = l.quadro_id WHERE q.dono_id = ? AND l.arquivada = 0 AND LOWER(l.nome) LIKE ? ORDER BY q.nome, l.posicao, l.id LIMIT ${Number(limite)}`, [usuario.id, termo]);

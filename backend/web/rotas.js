@@ -139,6 +139,7 @@ export const ROTAS = {
   perfis: "/perfis/",
   equipe: "/equipe/",
   mover_pessoa_equipe: "/equipe/mover/",
+  mover_equipe: "/equipe/mover-equipe/",
   conexoes: "/conexoes/",
 
   administracao: "/administracao/",

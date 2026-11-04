@@ -435,7 +435,7 @@ export function registrarChat(app, ctx) {
     let pode = false;
     if (ref && tipo === "cartao") pode = await chat.podeCompartilharCartao(banco, req.usuario, ref);
     if (ref && ["quadro", "lista"].includes(tipo)) pode = Boolean(await chat.acessoParaCompartilhar(banco, req.usuario, tipo, ref));
-    if (ref && tipo === "trabalho") pode = Boolean(await esteira.detalheDoTrabalho(banco, ref, hojeDaEmpresa(config)));
+    if (ref && tipo === "trabalho") pode = Boolean(await esteira.detalheDoTrabalho(banco, ref, hojeDaEmpresa(config), await esteira.alcanceNaEsteira(banco, req.usuario)));
     if (!pode) return responder(req, res, false, conversa.id, 404);
     const editar = tipo !== "trabalho" && conversa.tipo === "direta" && req.body.ref_edicao === "1";
     if (editar && !(await chat.acessoParaCompartilhar(banco, req.usuario, tipo, ref))?.pode_editar) return res.status(403).end();

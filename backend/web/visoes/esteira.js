@@ -13,6 +13,7 @@ import { formatarData } from "../templates.js";
 import { fluxoDeCriacao, fluxoDeEdicao, fluxoDeExclusao } from "./crud.js";
 import { destinoSeguro, hojeDaEmpresa, idDe, naoEncontrado, paginaOuBloco } from "./comum.js";
 import { respostaDeMover } from "./imagens.js";
+import { veProjeto } from "../../dominio/alcance-equipe.js";
 
 const SEM_PERMISSAO = "Este trabalho é de outra equipe: só ela (e quem administra) mexe nele.";
 
@@ -69,8 +70,8 @@ export function registrarEsteira(app, ctx) {
   async function paginaDoProjeto(req, res, ver) {
     const id = idDe(req.params.pk);
     const projeto = id ? await repositorio.obter(banco, "projeto", id) : null;
-    if (!projeto) return naoEncontrado(res);
     const a = await alcance(req);
+    if (!veProjeto(a, projeto)) return naoEncontrado(res);
     const extra = await filtros(req, a);
     extra.filtros.projeto = id;
     const colunas = await esteira.quadroDaEsteira(banco, hoje(), extra.filtros, a);
@@ -102,7 +103,7 @@ export function registrarEsteira(app, ctx) {
     const e = tipo === "trabalho" ? await banco.um("SELECT projeto_id FROM core_etapa WHERE id = ?", [idDe(req.body?.etapa ?? req.query.etapa) ?? instancia?.etapa_id ?? 0]) : instancia;
     const projetoId = instancia?.projeto_id ?? idDe(req.query.projeto) ?? idDe(req.body?.projeto) ?? e?.projeto_id;
     const projeto = projetoId ? await repositorio.obter(banco,"projeto",projetoId) : null;
-    if (projetoId && !projeto) return naoEncontrado(res);
+    if (projetoId && !veProjeto(await alcance(req), projeto)) return naoEncontrado(res);
     if (!projeto) return req.method === "GET" ? res.redirect(303,url("projetos")) : res.status(400).send("Escolha o projeto e uma etapa dele.");
     const original = DEFINICOES[tipo];
     const definicao = {
@@ -161,8 +162,9 @@ export function registrarEsteira(app, ctx) {
   app.post(ROTAS.mover_trabalho, exigirLogin, exigirEdicao, async (req, res) => {
     const id = idDe(req.params.pk);
     const t = id ? await repositorio.obter(banco, "trabalho", id) : null;
-    if (!t) return naoEncontrado(res);
-    if (!confere(req, res, await alcance(req), t)) return;
+    const a = await alcance(req);
+    if (!t || (t.projeto_id && !veProjeto(a, await repositorio.obter(banco, "projeto", t.projeto_id)))) return naoEncontrado(res);
+    if (!confere(req, res, a, t)) return;
     const para = idDe(req.body.etapa);
     if (!para || !(await repositorio.existe(banco, "etapa", para))) return naoEncontrado(res);
     const de = idDe(req.body.de) ?? t.etapa_id;
@@ -174,8 +176,9 @@ export function registrarEsteira(app, ctx) {
   app.post(ROTAS.aprovar_trabalho, exigirLogin, exigirEdicao, async (req, res) => {
     const id = idDe(req.params.pk);
     const t = id ? await repositorio.obter(banco, "trabalho", id) : null;
-    if (!t) return naoEncontrado(res);
-    if (!confere(req, res, await alcance(req), t)) return;
+    const a = await alcance(req);
+    if (!t || (t.projeto_id && !veProjeto(a, await repositorio.obter(banco, "projeto", t.projeto_id)))) return naoEncontrado(res);
+    if (!confere(req, res, a, t)) return;
     const valor = String(req.body.valor ?? "");
     const ok = await gravar.definirAprovacao(id, valor);
     if (ehChamadaDeFundo(req)) return res.status(ok ? 204 : 409).end();
@@ -206,7 +209,7 @@ export function registrarEsteira(app, ctx) {
   app.route(ROTAS.excluir_etapa).all(exigirLogin, exigirAdministracao, async (req, res) => {
     const id = idDe(req.params.pk);
     const etapa = id ? await esteira.etapaPorId(banco, id, hoje()) : null;
-    if (!etapa) return naoEncontrado(res);
+    if (!etapa || (etapa.projeto_id && !veProjeto(await alcance(req), await repositorio.obter(banco, "projeto", etapa.projeto_id)))) return naoEncontrado(res);
     const vizinha = await esteira.vizinhaDe(banco, id);
     if (req.method === "POST") {
       if (!vizinha) return naoEncontrado(res, "A última etapa da esteira não pode ser apagada.");
@@ -227,9 +230,9 @@ export function registrarEsteira(app, ctx) {
 
   app.post(ROTAS.mover_etapa, exigirLogin, exigirAdministracao, async (req, res) => {
     const id = idDe(req.params.pk);
-    if (!id || !(await repositorio.existe(banco, "etapa", id))) return naoEncontrado(res);
+    const etapa = id ? await banco.um("SELECT projeto_id FROM core_etapa WHERE id = ?",[id]) : null;
+    if (!etapa || (etapa.projeto_id && !veProjeto(await alcance(req), await repositorio.obter(banco, "projeto", etapa.projeto_id)))) return naoEncontrado(res);
     await gravar.moverEtapa(id, String(req.body.direcao ?? ""));
-    const etapa = await banco.um("SELECT projeto_id FROM core_etapa WHERE id = ?",[id]);
     return res.redirect(etapa?.projeto_id ? url("projeto_fluxo",etapa.projeto_id) : url("projetos"));
   });
 

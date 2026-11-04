@@ -13,9 +13,10 @@
 import { randomUUID } from "node:crypto";
 
 import { autorAtual } from "./autor.js";
-import { equipesDaPessoa, iniciaisDe } from "./equipes.js";
+import { iniciaisDe } from "./equipes.js";
 import { APROVACOES, CORES_EQUIPE, PRIORIDADES, TIPOS_TRABALHO, rotuloDe } from "./modelos.js";
-import { podeAdministrar, podeEditar } from "./permissoes.js";
+import { podeEditar } from "./permissoes.js";
+import { alcanceDaEquipe, filtroDeEquipe } from "./alcance-equipe.js";
 import { agoraParaBanco, diferencaDias } from "./tempo.js";
 
 const ASSUNTOS = ["esteira", "pauta", "fluxo", "visao", "projetos"];
@@ -24,9 +25,7 @@ const ASSUNTOS = ["esteira", "pauta", "fluxo", "visao", "projetos"];
 
 /** O que esta conta pode na esteira: { editar, tudo, pessoa, equipes: Set<id> }. */
 export async function alcanceNaEsteira(banco, usuario) {
-  const pessoa = usuario?.responsavel?.id ?? 0;
-  const equipes = pessoa ? (await equipesDaPessoa(banco, pessoa)).map((e) => e.id) : [];
-  return { editar: podeEditar(usuario), tudo: podeAdministrar(usuario), pessoa, equipes: new Set(equipes) };
+  return { editar: podeEditar(usuario), ...(await alcanceDaEquipe(banco, usuario)) };
 }
 
 /** Esta conta mexe neste trabalho? Sem equipe, qualquer editor; com equipe, so quem e dela (ou administra). */
@@ -141,7 +140,9 @@ async function mapaDasEtapas(banco) {
 async function trabalhos(banco, hoje, filtros, alcance, ordem) {
   const mapa = await mapaDasEtapas(banco);
   const { sql, parametros } = ondeDosFiltros(filtros);
-  const linhas = await banco.consultar(`${TRABALHO_COM_NOMES} ${sql} ORDER BY ${ordem}`, parametros);
+  // O trabalho segue o projeto: quem nao ve o projeto nao ve os trabalhos dele.
+  const f = filtroDeEquipe(alcance, "p.equipe_id");
+  const linhas = await banco.consultar(`${TRABALHO_COM_NOMES} ${sql ? `${sql} AND` : "WHERE"} ${f.sql} ORDER BY ${ordem}`, [...parametros, ...f.parametros]);
   return linhas.map((t) => decorarTrabalho(t, hoje, mapa, alcance));
 }
 
@@ -163,7 +164,8 @@ export async function pauta(banco, hoje, filtros, alcance) {
 /** Um trabalho com os nomes, ou null. */
 export async function detalheDoTrabalho(banco, id, hoje, alcance = null) {
   const mapa = await mapaDasEtapas(banco);
-  const linha = await banco.um(`${TRABALHO_COM_NOMES} WHERE t.id = ?`, [id]);
+  const f = filtroDeEquipe(alcance, "p.equipe_id");
+  const linha = await banco.um(`${TRABALHO_COM_NOMES} WHERE t.id = ? AND ${f.sql}`, [id, ...f.parametros]);
   return linha ? decorarTrabalho(linha, hoje, mapa, alcance) : null;
 }
 

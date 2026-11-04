@@ -17,7 +17,7 @@ import {
   ddlEsteirasPorProjeto,
   ddlDemandasCompletas,
   ddlAgendaCompartilhada, ddlAnexos, ddlAnexosDaAgenda, ddlBase, ddlBiografiaDaEquipe, ddlCapasDeProjeto, ddlChatRicoENotificacoes, ddlConversasApagaveis, ddlEquipes,
-  ddlAjusteDeImagem, ddlCapaDeInfluenciador, ddlEsteira, ddlMuralCarrossel, ddlFotoDaEquipe, ddlGruposDoChat, ddlMuralEChat, ddlPedidosDeAcesso, ddlQuadros,
+  ddlAjusteDeImagem, ddlAlcancePorEquipe, ddlCapaDeInfluenciador, ddlEsteira, ddlMuralCarrossel, ddlFotoDaEquipe, ddlGruposDoChat, ddlMuralEChat, ddlPedidosDeAcesso, ddlQuadros,
 } from "./esquema.js";
 
 // Os tres niveis de acesso. Sao dados do sistema, nao cadastro do dia a dia:
@@ -242,6 +242,11 @@ export const MIGRACOES = [
     id: "0028_ajuste_de_imagem",
     descricao: "O enquadramento (foco e zoom) das imagens personalizadas, por arquivo.",
     async aplicar(tx) { await tx.executarDdl(ddlAjusteDeImagem(tx.dialeto)); },
+  },
+  {
+    id: "0029_alcance_por_equipe",
+    descricao: "Projetos, arquivos e fontes de Métricas por equipe (cada equipe vê só o que é dela) e a hierarquia das equipes.",
+    async aplicar(tx) { await tx.executarDdl(ddlAlcancePorEquipe(tx.dialeto)); },
   },
 ];
 

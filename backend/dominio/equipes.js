@@ -10,7 +10,7 @@
 // mesma pessoa que trabalha no Marketing (antes ficava de fora de toda equipe).
 
 import * as repositorio from "./repositorio.js";
-import { CORES_EQUIPE, rotuloDe } from "./modelos.js";
+import { coresPersonalizadas, rotuloDaCor } from "./paleta.js";
 
 /** "Matheus Passos" -> "MP". */
 export function iniciaisDe(nome) {
@@ -51,8 +51,9 @@ export async function raizDoOrganograma(banco) {
 
 /** Todas as equipes, cada uma com o lider e os membros (o lider conta como membro). */
 export async function listarEquipes(banco) {
-  const equipes = await banco.consultar("SELECT * FROM core_equipe ORDER BY nome");
+  const equipes = await banco.consultar("SELECT * FROM core_equipe ORDER BY posicao, nome");
   if (!equipes.length) return [];
+  const criadas = await coresPersonalizadas(banco);
   const membros = await banco.consultar(
     `SELECT m.equipe_id, r.id, r.nome, r.area, r.foto, r.ativo, r.usuario_id
        FROM core_equipemembro m JOIN core_responsavel r ON r.id = m.pessoa_id
@@ -68,11 +69,72 @@ export async function listarEquipes(banco) {
     const lider = todos.find((p) => p.id === e.lider_id) ?? null;
     return {
       ...e,
-      cor_rotulo: rotuloDe(CORES_EQUIPE, e.cor),
+      cor_rotulo: rotuloDaCor(e.cor, criadas),
+      pai_id: e.pai_id ?? null,
       lider,
       membros: todos.filter((p) => p.id !== e.lider_id),
       total: todos.length,
     };
+  });
+}
+
+/**
+ * A hierarquia do organograma (04/11/2026): as equipes de cima (sem pai_id, ou cujo
+ * pai sumiu) com as filhas dentro de `filhas`, na ordem de `posicao`. Um ciclo (A
+ * abaixo de B abaixo de A) nao se forma pela gravacao; se aparecer no banco, as duas
+ * sobem para a raiz, para nenhuma equipe sumir da tela.
+ */
+export function arvoreDeEquipes(lista) {
+  const porId = new Map(lista.map((e) => [e.id, { ...e, filhas: [] }]));
+  const raiz = [];
+  for (const e of porId.values()) {
+    const pai = e.pai_id ? porId.get(e.pai_id) : null;
+    if (pai && !ehDescendente(porId, pai.id, e.id)) pai.filhas.push(e);
+    else raiz.push(e);
+  }
+  const ordenar = (lista) => { lista.sort((a, b) => a.posicao - b.posicao || a.nome.localeCompare(b.nome, "pt-BR")); lista.forEach((e) => ordenar(e.filhas)); return lista; };
+  return ordenar(raiz);
+}
+
+/** `candidato` esta abaixo de `equipeId` (ou e ela)? Para nao deixar uma equipe entrar em si mesma. */
+function ehDescendente(porId, candidato, equipeId) {
+  let atual = porId.get(candidato);
+  for (let i = 0; atual && i < porId.size; i++) {
+    if (atual.id === equipeId) return true;
+    atual = atual.pai_id ? porId.get(atual.pai_id) : null;
+  }
+  return false;
+}
+
+/**
+ * Arrastar uma equipe no organograma: `modo` = dentro (vira filha de `alvo`, por
+ * ultimo), antes ou depois (fica irma de `alvo`, naquela posicao). `alvo` nulo com
+ * modo dentro = sobe para a raiz. Recusa (409) por a equipe em si mesma ou numa
+ * descendente; 404 se alguma das duas nao existe.
+ */
+export async function moverEquipe(banco, { equipe, alvo = null, modo = "dentro" }) {
+  const falha = (status, mensagem) => Object.assign(new Error(mensagem), { status });
+  return banco.transacao(async (tx) => {
+    const todas = await tx.consultar("SELECT id, nome, pai_id, posicao FROM core_equipe ORDER BY posicao, nome");
+    const porId = new Map(todas.map((e) => [e.id, e]));
+    const quem = porId.get(equipe);
+    if (!quem) throw falha(404, "Esta equipe não existe mais.");
+    const destino = alvo ? porId.get(alvo) : null;
+    if (alvo && !destino) throw falha(404, "A equipe de destino não existe mais.");
+    if (destino && ehDescendente(porId, destino.id, quem.id)) throw falha(409, `${quem.nome} não pode ficar abaixo de si mesma.`);
+    const paiNovo = modo === "dentro" ? (destino?.id ?? null) : (destino?.pai_id ?? null);
+    // As irmas no destino, na ordem atual, sem a equipe que se move; ela entra no lugar pedido.
+    const irmas = todas.filter((e) => (e.pai_id ?? null) === paiNovo && e.id !== quem.id);
+    let entrada = irmas.length;
+    if (modo !== "dentro" && destino) {
+      const i = irmas.findIndex((e) => e.id === destino.id);
+      entrada = modo === "antes" ? i : i + 1;
+    }
+    irmas.splice(entrada, 0, quem);
+    for (const [posicao, e] of irmas.entries()) {
+      await tx.executar("UPDATE core_equipe SET posicao = ?, pai_id = ? WHERE id = ?", [posicao, e.id === quem.id ? paiNovo : (e.pai_id ?? null), e.id]);
+    }
+    return { equipe: quem.nome, pai: paiNovo ? porId.get(paiNovo).nome : null, modo };
   });
 }
 
@@ -106,7 +168,7 @@ export async function salvarEquipe(banco, valores, equipe = null) {
   if (lider) membros.add(lider);
 
   return banco.transacao(async (tx) => {
-    const dados = { nome: valores.nome, cor: valores.cor, descricao: valores.descricao ?? "", lider };
+    const dados = { nome: valores.nome, cor: valores.cor, descricao: valores.descricao ?? "", lider, pai: valores.pai ?? null };
     let id = equipe?.id;
     if (equipe) await repositorio.atualizar(tx, "equipe", equipe.id, dados);
     else id = await repositorio.inserir(tx, "equipe", dados);
@@ -124,6 +186,12 @@ export async function salvarEquipe(banco, valores, equipe = null) {
 
 export async function excluirEquipe(banco, id) {
   return banco.transacao(async (tx) => {
+    // As filhas sobem um nivel; o que era da equipe (projetos, arquivos) volta para a empresa inteira.
+    const e = await tx.um("SELECT pai_id FROM core_equipe WHERE id = ?", [id]);
+    await tx.executar("UPDATE core_equipe SET pai_id = ? WHERE pai_id = ?", [e?.pai_id ?? null, id]);
+    await tx.executar("UPDATE core_projeto SET equipe_id = NULL WHERE equipe_id = ?", [id]);
+    await tx.executar("UPDATE core_arquivo SET equipe_id = NULL WHERE equipe_id = ?", [id]);
+    await tx.executar("DELETE FROM core_equipefonte WHERE equipe_id = ?", [id]);
     await tx.executar("DELETE FROM core_equipeaba WHERE equipe_id = ?", [id]);
     await tx.executar("DELETE FROM core_agendaequipe WHERE equipe_id = ?", [id]);
     await tx.executar("DELETE FROM core_equipemembro WHERE equipe_id = ?", [id]);

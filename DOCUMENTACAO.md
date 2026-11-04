@@ -390,6 +390,53 @@ seletor voltava vazio e salvar outra informação removia a liderança. Agora re
 a escolha. O checkbox global antigo foi retirado dos formulários de pessoa, com orientação
 para gerenciar a liderança nos setores. Valores históricos continuam preservados, sem migração.
 
+**Cada equipe só vê o que é dela: Projetos, Arquivos e Métricas** (04/11/2026, migração
+`0029_alcance_por_equipe`). A regra mora em `dominio/alcance-equipe.js` (`alcanceDaEquipe`,
+`filtroDeEquipe`, `veProjeto`, `veArquivo`) e vale para ler e para gravar. O **projeto** tem uma
+equipe dona (`core_projeto.equipe_id`): só os membros dela a veem na lista, na esteira, na pauta,
+nas etapas, nos formulários, na Visão geral e no seletor do chat (os **trabalhos seguem o projeto**:
+`trabalhos` e `detalheDoTrabalho` em `dominio/esteira.js` filtram pelo projeto). Sem equipe (nulo:
+o legado e o que quem administra marca como "toda a empresa"), todo mundo vê. O **arquivo** com
+projeto é da equipe do projeto; sem projeto, tem a própria equipe (`core_arquivo.equipe_id`); sem
+nada, é de toda a empresa (`EQUIPE_DO_ARQUIVO` é a expressão SQL dessa regra). Quem administra (e o
+superusuário) vê tudo. Quem não vê recebe **404** (`podeMexer` das fichas de projeto e arquivo em
+`visoes/paginas.js`; as rotas do projeto e dos trabalhos em `visoes/esteira.js`). No formulário, o
+campo **equipe** só oferece as equipes da pessoa (`equipesParaEscolher`); quem não administra e está
+em alguma equipe **precisa** escolher uma (`exigirEquipeDeQuemNaoAdministra` em `definicoes.js`),
+quem não está em equipe nenhuma cria para toda a empresa, e quem administra escolhe o que quiser. O
+campo **projeto** do arquivo (e do trabalho) só lista os projetos que a conta vê
+(`projetosParaEscolher`). Excluir uma equipe devolve os projetos e arquivos dela a toda a empresa.
+
+As **Métricas** têm fontes por equipe: em Administração → Abas por equipe, a seção "Métricas: o que
+esta equipe vê" lista as fontes (`FONTES_DAS_METRICAS` em `configuracao.js`: os três produtos do RD
+Station e cada canal de `core_metrica`), gravadas em `core_equipefonte` pelo mesmo POST (campo
+`fontes`, com `fontes_enviadas=1`; "Restaurar padrão" apaga). `fontesDaConta` devolve o que a conta
+vê: sem personalização, sem equipe ou administrando, todas; várias equipes, a união. A tela de
+Métricas (`visoes/paginas.js`) e a Visão geral (`montarNumeros` ganhou `fontes`) só montam o que a
+conta vê: o seletor, os cartões, a soma dos canais (`metricasPorMes` aceita a lista de canais), o
+funil do CRM, o Conversas, o Marketing e o YouTube somem inteiros quando a fonte está desmarcada, e
+o servidor nem pede esses números às APIs para essa conta. `test/alcance-equipe.test.js` cobre tudo.
+
+**A hierarquia do organograma** (mesma migração: `core_equipe.pai_id` e `posicao`). Uma equipe pode
+ficar **dentro** de outra: `arvoreDeEquipes` (`dominio/equipes.js`) monta a árvore (ordem por
+`posicao` e nome; um ciclo que apareça no banco sobe as duas para a raiz) e o macro `galho` em
+`_organograma.html` desenha as filhas abaixo da equipe de cima, com o mesmo tronco, nas duas telas.
+Quem administra **arrasta a equipe pelo título** (`data-org-mover-equipe`, `organograma.js`) para
+dentro de outra, ou para a raiz; ao soltar numa equipe o menu pergunta **Dentro / Antes / Depois**
+dela. A rota é `POST /equipe/mover-equipe/` (`mover_equipe`, Administração + CSRF; `equipe`, `alvo`
+vazio = raiz, `modo=dentro|antes|depois`) e `moverEquipe` grava numa transação, renumerando as irmãs
+e recusando com 409 pôr uma equipe abaixo de si mesma. O formulário da equipe também tem o campo
+**equipe de cima** (sem a própria nem as de baixo). Excluir uma equipe sobe as filhas um nível.
+
+**Paleta de cores personalizada** (mesma migração: `core_cor`, `dominio/paleta.js`). Além das cores
+fixas (`CORES_EQUIPE`), a pessoa cria cores em hexadecimal (nome + `#RRGGBB`) na seção **Paleta de
+cores** da Administração (cadastro genérico `cor`, `/cadastro/cor/...`). Cada cor criada vale em
+**todo campo de cor** do painel (equipe, projeto, quadro, lista e anotação: os campos `escolha` com
+`paleta: true` ganham as cores criadas em `Formulario.carregar`) com o valor `p<id>`, e o
+`base.html` emite num `<style>` as classes `.cor-p<id>` com os mesmos tokens das cores fixas
+(`--eq`, `--eq-soft` e `--postit`, via `color-mix` com a superfície do tema), então templates e CSS
+não mudam. Excluir uma cor devolve o que a usava à cor padrão do campo (`limparUsosDaCor`).
+
 **Equipe tem duas visões, e o organograma se arrasta** (04/11/2026). Em `/equipe/`, os botões
 **Minha equipe** (o padrão, descrito abaixo) e **Toda a empresa** (`?ver=empresa`): o organograma
 inteiro — a raiz, cada equipe com líder e membros, e "Sem equipe" —, **visível a qualquer conta

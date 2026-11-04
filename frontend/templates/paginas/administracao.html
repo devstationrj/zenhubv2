@@ -64,6 +64,18 @@
 
 {# ------------------------------------------------------- pessoas e contas #}
 {% if usuario.is_superuser %}<section class="panel" id="acessos-equipes"><header><h2>Abas por equipe</h2></header><div class="body"><p class="tip">Defina as abas que cada equipe pode abrir. A regra vale para o menu, os links diretos e a Visão geral. Seu acesso de superusuário continua completo.</p><div class="acessos-equipes">{% for e in equipes %}<a class="acesso-equipe cor-{{ e.cor }}" href="{{ url('abas_equipe', e.id) }}"><span><b>{{ e.nome }}</b><small>{{ e.total }} pessoa{{ e.total | pluralize }}</small></span><span>Configurar abas &rarr;</span></a>{% else %}<p class="empty">Crie uma equipe e atribua seus membros para configurar as abas.</p>{% endfor %}</div></div></section>{% endif %}
+{# A paleta de cores (04/11/2026): cores criadas em hexadecimal, que valem em todo campo de cor. #}
+<section class="panel" id="paleta">
+  <header><h2>Paleta de cores</h2><span class="hint">as cores que você cria valem em equipes, projetos, quadros, listas e anotações</span><div class="spacer"></div>{{ acao("adicionar", "Cor", url("criar_cadastro", "cor") ~ "?next=" ~ (caminho_completo | urlencode), { classe: "primary tiny", dica: "Nova cor" }) }}</header>
+  <div class="body">
+    <ul class="paleta">
+      {% for c in cores %}
+        <li class="paleta-cor cor-{{ c.valor }}"><span class="paleta-amostra" aria-hidden="true"></span><b>{{ c.nome }}</b><code>{{ c.hex }}</code>{{ acao("editar", "Editar", url("editar_cadastro", "cor", c.id) ~ "?next=" ~ (caminho_completo | urlencode), { classe: "tiny ghost", rotulo_aria: "Editar a cor " ~ c.nome }) }}{{ acao("excluir", "Excluir", url("excluir_cadastro", "cor", c.id), { classe: "tiny ghost", confirmar: "Excluir a cor “" ~ c.nome ~ "”?", texto: "O que usa esta cor volta para a cor padrão." }) }}</li>
+      {% else %}<li class="empty">Nenhuma cor criada ainda. As cores fixas do painel (azul, verde, laranja, rosa, roxo, ciano e cinza) continuam disponíveis.</li>{% endfor %}
+    </ul>
+  </div>
+</section>
+
 <div class="sectionhead centro">
   <h2>Pessoas e acessos</h2>
   <p>Quem faz parte do time, quem entra no painel e com que permissão.</p>

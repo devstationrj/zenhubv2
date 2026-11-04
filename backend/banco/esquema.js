@@ -752,6 +752,33 @@ export function ddlAjusteDeImagem(dialeto) {
 }
 
 /** O Mural em carrossel (03/11/2026): o aviso ganha uma imagem de capa. */
+/** 0029: a equipe dona do projeto e do arquivo, as fontes de Metricas que cada equipe ve e a hierarquia das equipes. */
+export function ddlAlcancePorEquipe(dialeto) {
+  const t = tipos(dialeto);
+  return [
+    "ALTER TABLE core_projeto ADD COLUMN equipe_id integer NULL",
+    "ALTER TABLE core_arquivo ADD COLUMN equipe_id integer NULL",
+    // A hierarquia do organograma: a equipe de cima (nula = logo abaixo da raiz) e a ordem entre irmas.
+    "ALTER TABLE core_equipe ADD COLUMN pai_id integer NULL",
+    "ALTER TABLE core_equipe ADD COLUMN posicao integer NOT NULL DEFAULT 0",
+    `CREATE TABLE IF NOT EXISTS core_equipefonte (
+       equipe_id integer NOT NULL,
+       fonte ${t.texto(40)} NOT NULL,
+       liberada smallint NOT NULL DEFAULT 1,
+       atualizado_em ${t.dataHora} NOT NULL,
+       PRIMARY KEY (equipe_id, fonte))`,
+    // A paleta de cores personalizada (dominio/paleta.js).
+    `CREATE TABLE IF NOT EXISTS core_cor (
+       id ${t.pk},
+       nome ${t.texto(40)} NOT NULL UNIQUE,
+       hex ${t.texto(7)} NOT NULL,
+       posicao integer NOT NULL DEFAULT 0,
+       atualizado_em ${t.dataHora} NOT NULL)`,
+    "CREATE INDEX IF NOT EXISTS core_projeto_equipe_idx ON core_projeto (equipe_id)",
+    "CREATE INDEX IF NOT EXISTS core_arquivo_equipe_idx ON core_arquivo (equipe_id)",
+  ];
+}
+
 export function ddlMuralCarrossel(dialeto) {
   const t = tipos(dialeto);
   return [`ALTER TABLE core_aviso ADD COLUMN capa ${t.texto(100)} NOT NULL DEFAULT ''`];

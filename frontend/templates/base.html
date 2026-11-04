@@ -28,6 +28,7 @@
   <link rel="stylesheet" href="{{ estatico('css/identidade.css') }}">
   {# CSS próprio de uma tela só (hoje, o Tailwind da Visão geral): vem depois, para valer sobre o do painel. #}
   {% block estilos %}{% endblock %}
+  {% if paleta_css %}<style>{{ paleta_css | safe }}</style>{% endif %}
 </head>
 <body class="area-trabalho {% block classe_da_pagina %}{% endblock %}" data-area="{{ aba }}"{% if ajustes_imagens and ajustes_imagens != "{}" %} data-ajustes="{{ ajustes_imagens }}"{% endif %}>
 

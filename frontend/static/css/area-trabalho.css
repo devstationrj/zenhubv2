@@ -741,6 +741,26 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
 .org-menu .btn{width:100%; justify-content:center; white-space:normal; min-height:36px}
 .org-aviso{position:fixed; left:50%; bottom:24px; transform:translate(-50%, 12px); z-index:62; padding:10px 16px; border-radius:var(--r-pill); background:var(--destaque-bg); color:var(--destaque-ink); font-size:13px; opacity:0; pointer-events:none; transition:opacity .16s, transform .16s}
 .org-aviso.visivel{opacity:1; transform:translate(-50%, 0)}
+/* A hierarquia das equipes (04/11/2026): as filhas abaixo da equipe, no mesmo desenho. */
+.org-galho{display:flex; flex-direction:column; align-items:center; flex:0 1 auto; min-width:0; max-width:100%}
+.org-galho>.org-equipe{flex:0 1 300px; width:300px; max-width:100%}
+.org-filhas{padding-top:18px}
+.org-filhas>.org-galho>.org-equipe{width:260px}
+.org-galho .org-tronco{height:18px}
+[data-org-arrastar] .org-equipe-topo{cursor:grab}
+[data-org-arrastar] .org-equipe-topo:active{cursor:grabbing}
+.org-equipe.org-pegando{opacity:.35}
+.org-fantasma.org-equipe{width:280px; padding:12px 16px; border-radius:var(--r); border-top:3px solid var(--eq)}
+.org-raiz.org-alvo{outline:2px solid var(--accent); outline-offset:4px; border-radius:var(--r)}
+/* A equipe dona no cartao do projeto e do arquivo. */
+.cartao-equipe{display:flex; align-items:center; gap:6px; margin:-2px 0 6px; font-size:12px; color:var(--muted)}
+.cartao-equipe .org-cor{width:8px; height:8px; background:var(--eq, var(--line-strong))}
+/* A paleta de cores (Administracao). */
+.paleta{list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:8px}
+.paleta-cor{display:inline-flex; align-items:center; gap:10px; padding:6px 8px 6px 6px; border:1px solid var(--line); border-radius:var(--r-pill); background:var(--surface); font-size:13px}
+.paleta-amostra{width:22px; height:22px; border-radius:50%; background:var(--eq); border:1px solid rgba(0,0,0,.12)}
+.paleta-cor code{font-size:11.5px; color:var(--muted)}
+.paleta .empty{width:100%}
 .pessoa-foto-editor{display:flex; align-items:center; gap:28px}
 .pessoa-foto-previa{display:flex; flex-direction:column; align-items:center; text-align:center; flex:0 0 160px; min-width:0; gap:5px}
 .pessoa-foto-previa .perfil-retrato{margin-bottom:10px}
@@ -753,6 +773,9 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
   .org-equipes::before{display:none}
   .org-ramo{display:none}
   .org-equipe{flex-basis:100%}
+  .org-galho{width:100%}
+  .org-galho>.org-equipe,.org-filhas>.org-galho>.org-equipe{width:100%}
+  .org-filhas{padding-left:12px; border-left:2px solid var(--line-strong)}
   .org-no{min-width:0; width:100%}
   .org-acoes .btn{min-height:44px}
   .pessoa-foto-editor{flex-direction:column; align-items:stretch; gap:24px}

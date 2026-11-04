@@ -33,7 +33,7 @@
 
   function marcarAlvo(alvo) {
     raiz.querySelectorAll(".org-alvo").forEach(function (e) { e.classList.remove("org-alvo"); });
-    if (alvo && alvo.id !== pegando.de) alvo.el.classList.add("org-alvo");
+    if (alvo && (pegando.equipe || alvo.id !== pegando.de)) alvo.el.classList.add("org-alvo");
   }
 
   function fecharMenu() { if (menu) { menu.remove(); menu = null; } }
@@ -109,6 +109,71 @@
     enviar(dados);
   }
 
+  // ---------------------------------------------------------------- equipes
+  // Arrastar uma equipe pelo titulo: solta-se na raiz (sobe para o primeiro nivel) ou
+  // em outra equipe, e o menu pergunta: dentro dela, antes ou depois dela.
+  function alvoDeEquipeEm(x, y) {
+    var el = document.elementFromPoint(x, y);
+    if (!el || !raiz.contains(el)) return null;
+    var r = el.closest("[data-org-raiz]");
+    if (r) return { id: "", nome: "o primeiro nível", el: r, raiz: true };
+    var caixa = el.closest("[data-org-equipe]");
+    if (!caixa || caixa.getAttribute("data-org-equipe") === "0" || pegando.el.contains(caixa)) return null;
+    return { id: caixa.getAttribute("data-org-equipe"), nome: caixa.getAttribute("data-org-nome"), el: caixa };
+  }
+
+  function enviarEquipe(dados) {
+    raiz.classList.add("org-gravando");
+    return fetch(raiz.getAttribute("data-org-arrastar-equipe"), {
+      method: "POST", credentials: "same-origin", body: new URLSearchParams(dados),
+      headers: { "X-Requested-With": "fetch", "X-CSRF-Token": csrf(), "Content-Type": "application/x-www-form-urlencoded" },
+    }).then(function (r) {
+      if (r.status === 204) { if (!raiz.closest("[data-vivo]")) location.reload(); return; }
+      return r.json().catch(function () { return {}; }).then(function (j) { avisar(j.erro || "Não deu para mover a equipe. Recarregue a tela."); });
+    }).catch(function () { avisar("Sem conexão. Tente de novo."); })
+      .finally(function () { raiz.classList.remove("org-gravando"); });
+  }
+
+  function menuDeEquipe(p, alvo) {
+    fecharMenu();
+    menu = document.createElement("div");
+    menu.className = "org-menu";
+    menu.setAttribute("role", "dialog");
+    menu.setAttribute("aria-label", "Onde fica " + p.nome);
+    var titulo = document.createElement("p");
+    titulo.textContent = p.nome + " → " + alvo.nome;
+    menu.appendChild(titulo);
+    [["dentro", "Dentro de " + alvo.nome, "btn primary tiny"],
+      ["antes", "Antes de " + alvo.nome, "btn tiny"],
+      ["depois", "Depois de " + alvo.nome, "btn tiny"],
+      ["cancelar", "Cancelar", "btn tiny ghost"]].forEach(function (b) {
+      var botao = document.createElement("button");
+      botao.type = "button";
+      botao.className = b[2];
+      botao.setAttribute("data-modo", b[0]);
+      botao.textContent = b[1];
+      menu.appendChild(botao);
+    });
+    document.body.appendChild(menu);
+    var r = alvo.el.getBoundingClientRect();
+    menu.style.left = Math.max(8, Math.min(window.innerWidth - menu.offsetWidth - 8, r.left + 12)) + "px";
+    menu.style.top = Math.max(8, Math.min(window.innerHeight - menu.offsetHeight - 8, r.top + 12)) + "px";
+    menu.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-modo]");
+      if (!b) return;
+      var modo = b.getAttribute("data-modo");
+      fecharMenu();
+      if (modo === "cancelar") return;
+      enviarEquipe({ equipe: p.equipe, alvo: alvo.id, modo: modo });
+    });
+    menu.querySelector('[data-modo="dentro"]').focus();
+  }
+
+  function concluirEquipe(p, alvo) {
+    if (alvo.raiz) return enviarEquipe({ equipe: p.equipe, alvo: "", modo: "dentro" });
+    menuDeEquipe(p, alvo);
+  }
+
   function limpar() {
     if (!pegando) return;
     clearTimeout(pegando.temporizador);
@@ -124,7 +189,7 @@
 
   function mover(p, e) {
     p.fantasma.style.transform = "translate(" + (e.clientX - p.dx) + "px, " + (e.clientY - p.dy) + "px) rotate(2deg)";
-    marcarAlvo(alvoEm(e.clientX, e.clientY));
+    marcarAlvo(p.equipe ? alvoDeEquipeEm(e.clientX, e.clientY) : alvoEm(e.clientX, e.clientY));
   }
 
   function comecar(p, e) {
@@ -134,7 +199,11 @@
     var f = p.el.cloneNode(true);
     f.classList.add("org-fantasma");
     f.removeAttribute("data-org-pessoa");
-    f.style.width = p.el.getBoundingClientRect().width + "px";
+    f.removeAttribute("data-org-equipe");
+    if (p.equipe) { // da equipe, so o titulo viaja
+      f.querySelectorAll(".org-lider, .org-membros, .org-acoes, .org-descricao, .org-ramo").forEach(function (n) { n.remove(); });
+      f.style.width = "";
+    } else f.style.width = p.el.getBoundingClientRect().width + "px";
     document.body.appendChild(f);
     p.fantasma = f;
     p.el.classList.add("org-pegando");
@@ -145,15 +214,20 @@
   document.addEventListener("pointerdown", function (e) {
     var r = e.target.closest("[data-org-arrastar]");
     if (!r) return;
-    var el = e.target.closest("[data-org-pessoa]");
-    if (!el || (e.pointerType === "mouse" && e.button !== 0)) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    var cabecalho = e.target.closest("[data-org-mover-equipe]");
+    var el = cabecalho ? cabecalho.closest("[data-org-equipe]") : e.target.closest("[data-org-pessoa]");
+    if (!el || e.target.closest("a, button, input")) return;
     e.preventDefault(); // nada de selecionar texto enquanto se arrasta
     fecharMenu();
     raiz = r;
-    var de = equipeDe(el);
+    var de = cabecalho ? null : equipeDe(el);
     var caixa = el.getBoundingClientRect();
     pegando = {
-      el: el, pessoa: el.getAttribute("data-org-pessoa"), nome: el.getAttribute("data-org-pessoa-nome"),
+      el: el,
+      equipe: cabecalho ? el.getAttribute("data-org-equipe") : null,
+      pessoa: cabecalho ? null : el.getAttribute("data-org-pessoa"),
+      nome: cabecalho ? el.getAttribute("data-org-nome") : el.getAttribute("data-org-pessoa-nome"),
       de: de ? de.id : "0", deNome: de ? de.nome : "Sem equipe",
       x0: e.clientX, y0: e.clientY, dx: e.clientX - caixa.left, dy: e.clientY - caixa.top,
       ativo: false, pointerId: e.pointerId, fantasma: null, temporizador: 0,
@@ -180,13 +254,15 @@
     if (!pegando) return;
     var p = pegando;
     var ativo = p.ativo;
-    var alvo = ativo ? alvoEm(e.clientX, e.clientY) : null;
+    var alvo = ativo ? (p.equipe ? alvoDeEquipeEm(e.clientX, e.clientY) : alvoEm(e.clientX, e.clientY)) : null;
     limpar();
     if (!ativo) return;
     // O bloco do líder é um link na Administração: o clique que fecha um arraste não o abre.
     p.el.setAttribute("data-org-soltou", "");
     setTimeout(function () { p.el.removeAttribute("data-org-soltou"); }, 0);
-    if (!alvo || alvo.id === p.de) return;
+    if (!alvo) return;
+    if (p.equipe) return concluirEquipe(p, alvo);
+    if (alvo.id === p.de) return;
     concluir(p, alvo);
   });
   document.addEventListener("pointercancel", limpar);

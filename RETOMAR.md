@@ -4,6 +4,27 @@
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
 
+### Alcance por equipe, hierarquia do organograma e paleta de cores (04/11/2026, Claude)
+
+- Pedidos: cada equipe só vê o que é dela em **Projetos, Arquivos e Métricas**; a **hierarquia** das
+  equipes no organograma, editável para quem administra e visível para todos; uma **paleta de cores**
+  própria (hexadecimal) para usar nas coisas que têm cor. Só Administração move pessoas e equipes.
+- Migração **0029_alcance_por_equipe**: `core_projeto.equipe_id`, `core_arquivo.equipe_id`,
+  `core_equipe.pai_id`/`posicao`, `core_equipefonte` (fontes de Métricas por equipe) e `core_cor`.
+  **Aplicada no SQLite local** (o `npm run dev` a aplicou ao reiniciar, antes de o DDL estar
+  completo; os três pedaços que faltavam — `pai_id`, `posicao` e `core_cor` — foram aplicados à mão
+  com as mesmas instruções; integridade OK; cópia em
+  `C:UsersguilhDocumentscentral-zen-backupsdb-apos-alcance-equipe-2026-11-04T18-04-05.sqlite3`).
+  No Render roda sozinha ao subir, já completa. Projetos e arquivos existentes ficam **sem equipe = toda a
+  empresa**: é preciso editar cada um e escolher a equipe dona.
+- Regras: projeto com equipe só para os membros (esteira, pauta, etapas, trabalhos, chat, Visão
+  geral); arquivo segue o projeto, ou a própria equipe sem projeto; quem administra vê tudo; quem não
+  administra e está numa equipe precisa escolher a equipe ao criar. Métricas: fontes por equipe em
+  Administração → Abas por equipe (sem personalização = todas). Detalhes em DOCUMENTACAO.md.
+- Validação: **583 testes SQLite** (suíte inteira), auditoria limpa, QA
+  `node scripts/verificar-organograma.mjs` com 18 capturas (arraste de pessoas, hierarquia, paleta).
+- **Pendente de aprovação do usuário antes do commit.**
+
 ### Equipe: toda a empresa e organograma arrastável (04/11/2026, Claude)
 
 - Pedido: o organograma da Administração visível para toda a empresa na tela Equipe (uma visão

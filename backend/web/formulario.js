@@ -10,6 +10,7 @@
 
 import { limparCampo, valorParaTela } from "../dominio/campos.js";
 import { MODELOS } from "../dominio/modelos.js";
+import { paletaDeCores } from "../dominio/paleta.js";
 import * as repositorio from "../dominio/repositorio.js";
 
 const ID_VAZIO = "";
@@ -73,6 +74,8 @@ export class Formulario {
    */
   async carregar() {
     for (const d of this.especificacoes) {
+      // Um campo de cor marcado com paleta oferece tambem as cores criadas (dominio/paleta.js).
+      if (d.tipo === "escolha" && d.paleta) d.opcoes = await paletaDeCores(this.banco, d.opcoes);
       if (d.tipo !== "relacao") continue;
       const atual = this.instancia?.[d.coluna] ?? null;
       this.opcoes[d.nome] = d.opcoesPara

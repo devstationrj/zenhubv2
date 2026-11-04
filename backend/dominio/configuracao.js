@@ -39,6 +39,42 @@ const chaveDaAba = (aba) => `aba_${aba}_visivel`;
  */
 const ABAS_DE_TODOS = new Set(["mural"]);
 
+// As fontes das Metricas que uma equipe pode ver (04/11/2026): os tres produtos do RD
+// Station e cada canal de core_metrica (as plataformas integradas e os lancados a mao).
+// Sem personalizacao (nenhuma linha em core_equipefonte), a equipe ve todas; quem
+// administra, quem nao tem equipe e o superusuario veem todas. Varias equipes: a uniao.
+const FONTES_DAS_METRICAS = [
+  ["rd_marketing", "RD Station Marketing", "Marketing"],
+  ["rd_conversas", "RD Station Conversas", "Atendimento"],
+  ["rd_crm", "RD Station Comercial (CRM)", "Vendas"],
+  ["trafego", "Tráfego pago (Meta Ads)", "Anúncios"],
+  ["google_ads", "Google Ads", "Anúncios"],
+  ["youtube", "YouTube", "Canais"],
+  ["instagram", "Instagram", "Canais"],
+  ["kwai", "Kwai", "Canais"],
+  ["podcast", "Podcast", "Canais"],
+  ["tiktok", "TikTok", "Canais"],
+  ["whatsapp", "WhatsApp", "Canais"],
+  ["interno", "Interno", "Canais"],
+];
+const TODAS_AS_FONTES = new Set(FONTES_DAS_METRICAS.map(([f]) => f));
+
+/** As fontes das Metricas que esta conta ve (um Set de chaves). */
+export async function fontesDaConta(banco, usuario) {
+  if (!usuario || usuario.is_superuser || (Array.isArray(usuario.grupos) && podeAdministrar(usuario))) return new Set(TODAS_AS_FONTES);
+  const equipes = await banco.consultar("SELECT m.equipe_id FROM core_equipemembro m JOIN core_responsavel r ON r.id = m.pessoa_id WHERE r.usuario_id = ?", [usuario.id]);
+  if (!equipes.length) return new Set(TODAS_AS_FONTES);
+  const ids = equipes.map((e) => e.equipe_id);
+  const regras = await banco.consultar(`SELECT equipe_id, fonte, liberada FROM core_equipefonte WHERE equipe_id IN (${ids.map(() => "?").join(",")})`, ids);
+  const vistas = new Set();
+  for (const id of ids) {
+    const daEquipe = regras.filter((r) => r.equipe_id === id);
+    if (!daEquipe.length) return new Set(TODAS_AS_FONTES); // equipe sem personalizacao: tudo
+    for (const r of daEquipe) if (r.liberada && TODAS_AS_FONTES.has(r.fonte)) vistas.add(r.fonte);
+  }
+  return vistas;
+}
+
 async function gravarConfiguracao(banco, chave, valor) {
   const agora = agoraParaBanco();
   const r = await banco.executar("UPDATE core_configuracao SET valor = ?, atualizado_em = ? WHERE chave = ?", [String(valor), agora, chave]);
@@ -92,19 +128,25 @@ export async function acessosDaEquipe(banco, equipeId) {
   const equipe = await banco.um("SELECT id, nome, cor FROM core_equipe WHERE id = ?", [equipeId]);
   if (!equipe) return null;
   const regras = await banco.consultar("SELECT aba, liberada, atualizado_em FROM core_equipeaba WHERE equipe_id = ? ORDER BY aba", [equipeId]);
+  const regrasDeFonte = await banco.consultar("SELECT fonte, liberada, atualizado_em FROM core_equipefonte WHERE equipe_id = ? ORDER BY fonte", [equipeId]);
+  const fontes = FONTES_DAS_METRICAS.map(([fonte, rotulo, grupo]) => ({
+    fonte, rotulo, grupo,
+    liberada: regrasDeFonte.length ? Boolean(regrasDeFonte.find((r) => r.fonte === fonte)?.liberada) : true,
+  }));
   const padrao = padraoDasAbas(await abasLiberadas(banco));
   const abas = ABAS_DO_PAINEL.map((a) => ({
     ...a,
     de_todos: ABAS_DE_TODOS.has(a.aba),
     liberada: ABAS_DE_TODOS.has(a.aba) || (regras.some((r) => r.aba === a.aba) ? Boolean(regras.find((r) => r.aba === a.aba).liberada) : padrao[a.aba]),
   }));
-  const versao = createHash("sha256").update(JSON.stringify([regras, padrao])).digest("hex");
-  return { equipe, abas, versao, personalizada: regras.length > 0 };
+  const versao = createHash("sha256").update(JSON.stringify([regras, padrao, regrasDeFonte])).digest("hex");
+  return { equipe, abas, fontes, versao, personalizada: regras.length > 0 || regrasDeFonte.length > 0 };
 }
 
 /** Snapshot completo e bloqueio do registro da equipe: duas telas não sobrescrevem uma à outra. */
-export async function salvarAbasDaEquipe(banco, equipeId, permitidas, versao, restaurar = false) {
+export async function salvarAbasDaEquipe(banco, equipeId, permitidas, versao, restaurar = false, fontesPermitidas = null) {
   if (!Array.isArray(permitidas) || permitidas.some((aba) => !ABAS_DO_PAINEL.some((a) => a.aba === aba))) return { invalido: true };
+  if (fontesPermitidas !== null && (!Array.isArray(fontesPermitidas) || fontesPermitidas.some((f) => !TODAS_AS_FONTES.has(f)))) return { invalido: true };
   return banco.transacao(async (tx) => {
     await tx.executar("UPDATE core_equipe SET atualizado_em = atualizado_em WHERE id = ?", [equipeId]);
     const atual = await acessosDaEquipe(tx, equipeId);
@@ -112,6 +154,9 @@ export async function salvarAbasDaEquipe(banco, equipeId, permitidas, versao, re
     if (atual.versao !== versao) return { conflito: true };
     await tx.executar("DELETE FROM core_equipeaba WHERE equipe_id = ?", [equipeId]);
     if (!restaurar) for (const { aba } of ABAS_DO_PAINEL) await tx.inserir("core_equipeaba", { equipe_id: equipeId, aba, liberada: Number(ABAS_DE_TODOS.has(aba) || permitidas.includes(aba)), atualizado_em: agoraParaBanco() }, { retorno: null });
+    // As fontes das Metricas: sem a lista (null) nao mexe; com ela, personaliza (ou restaura, apagando).
+    if (restaurar || fontesPermitidas !== null) await tx.executar("DELETE FROM core_equipefonte WHERE equipe_id = ?", [equipeId]);
+    if (!restaurar && fontesPermitidas !== null) for (const [fonte] of FONTES_DAS_METRICAS) await tx.inserir("core_equipefonte", { equipe_id: equipeId, fonte, liberada: Number(fontesPermitidas.includes(fonte)), atualizado_em: agoraParaBanco() }, { retorno: null });
     return { ok: true };
   });
 }

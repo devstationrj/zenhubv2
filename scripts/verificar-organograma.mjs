@@ -52,7 +52,13 @@ try {
     if (r.method === "Runtime.exceptionThrown") erros.push(r.params.exceptionDetails.text + " " + (r.params.exceptionDetails.exception?.description || ""));
     if (r.id) { const p = pedidos.get(r.id); pedidos.delete(r.id); r.error ? p.reject(r.error) : p.resolve(r.result); }
   };
-  const cdp = (method, params = {}, sessionId) => new Promise((resolve, reject) => { const id = ++numero; pedidos.set(id, { resolve, reject }); ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) })); });
+  const cdp = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+    const id = ++numero; pedidos.set(id, { resolve, reject });
+    ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
+    setTimeout(() => { if (pedidos.has(id)) { pedidos.delete(id); reject(new Error(`CDP sem resposta: ${method}`)); } }, 20000).unref();
+  });
+  const passo = (t) => process.stderr.write(`[qa] ${t}
+`);
 
   async function sessao(navegador) {
     const { targetId } = await cdp("Target.createTarget", { url: "about:blank" });
@@ -100,6 +106,7 @@ try {
   assert.equal(await leitor.evaluate("document.querySelectorAll('.org-equipe').length"), 3);
   assert.equal(await leitor.evaluate("document.querySelectorAll('[data-org-arrastar]').length"), 0, "quem só lê não arrasta");
   assert.equal(await leitor.evaluate("document.querySelectorAll('.org-acoes').length"), 0, "sem botões de administrar");
+  passo("01-leitor-empresa-dia");
   await leitor.foto("01-leitor-empresa-dia");
   await leitor.tema("noite"); await leitor.navegar("/equipe/?ver=empresa"); await leitor.foto("02-leitor-empresa-noite");
   await leitor.tema("dia");
@@ -115,6 +122,7 @@ try {
   await frente(adm);
   await adm.navegar("/equipe/?ver=empresa");
   assert.ok(await adm.evaluate("!!document.querySelector('[data-org-arrastar]')"));
+  passo("05-admin-empresa");
   await adm.foto("05-admin-empresa");
 
   // Erichris (Marketing) solto sobre o Financeiro: o menu pergunta; "Mover".
@@ -123,12 +131,14 @@ try {
   assert.ok(await adm.evaluate(`document.querySelector('[data-org-equipe="${financeiro}"]').classList.contains('org-alvo')`), "o destino acende");
   assert.ok(await adm.evaluate("!!document.querySelector('.org-fantasma')"), "o fantasma acompanha o mouse");
   assert.equal(await adm.evaluate("String(window.getSelection())"), "", "arrastar não seleciona texto");
+  passo("06-admin-arrastando");
   await adm.foto("06-admin-arrastando");
   const alvo = await adm.centro(`[data-org-equipe="${financeiro}"] .org-membros`);
   await adm.mouse("mouseReleased", alvo.x, alvo.y);
   await adm.esperar(() => adm.evaluate("!!document.querySelector('.org-menu')"), "o menu mover/manter não abriu");
   assert.match(await adm.evaluate("document.querySelector('.org-menu').textContent"), /Mover para Financeiro/);
   assert.match(await adm.evaluate("document.querySelector('.org-menu').textContent"), /Manter em Marketing e em Financeiro/);
+  passo("07-admin-menu");
   await adm.foto("07-admin-menu");
   await adm.evaluate("document.querySelector('.org-menu [data-modo=\"mover\"]').click(); true");
   await adm.esperar(async () => (await membros(financeiro)).includes("Erichris"), "o banco não recebeu a mudança");
@@ -138,6 +148,7 @@ try {
   await frente(leitor);
   await leitor.esperar(() => leitor.evaluate(`document.querySelector('[data-org-equipe="${financeiro}"]').textContent.includes('Erichris')`), "a tela do leitor não recarregou pelo tempo real");
   await frente(adm);
+  passo("08-admin-depois-de-mover");
   await adm.foto("08-admin-depois-de-mover");
 
   // Thais (Marketing) para o Corporativo: "Manter nas duas" (clonar).
@@ -172,7 +183,46 @@ try {
   assert.ok(await adm.evaluate("!document.querySelector('.org-menu')"), "para Sem equipe não há menu");
   assert.equal(await adm.evaluate("location.pathname"), "/equipe/", "o clique que fecha o arraste não navega");
   await adm.esperar(() => adm.evaluate(`document.querySelector('[data-org-equipe="0"]').textContent.includes('Matheus Passos')`), "sem equipe não atualizou");
+  passo("09-admin-lider-sem-equipe");
   await adm.foto("09-admin-lider-sem-equipe");
+
+  // A hierarquia (04/11/2026): arrastar o Financeiro pelo título para dentro do Corporativo.
+  await adm.navegar("/equipe/?ver=empresa");
+  await adm.arrastar(`[data-org-mover-equipe="${financeiro}"]`, `[data-org-equipe="${corporativo}"] .org-equipe-topo`);
+  assert.ok(await adm.evaluate("!!document.querySelector('.org-fantasma.org-equipe')"), "o título da equipe viaja");
+  const alvoEq = await adm.centro(`[data-org-equipe="${corporativo}"] .org-equipe-topo`);
+  await adm.mouse("mouseReleased", alvoEq.x, alvoEq.y);
+  await adm.esperar(() => adm.evaluate("!!document.querySelector('.org-menu')"), "o menu dentro/antes/depois não abriu");
+  assert.match(await adm.evaluate("document.querySelector('.org-menu').textContent"), /Dentro de Corporativo[sS]*Antes de Corporativo[sS]*Depois de Corporativo/);
+  passo("09b-admin-menu-equipe");
+  await adm.foto("09b-admin-menu-equipe");
+  await adm.evaluate("document.querySelector('.org-menu [data-modo=\"dentro\"]').click(); true");
+  await adm.esperar(async () => (await app.banco.um("SELECT pai_id FROM core_equipe WHERE id = ?", [financeiro])).pai_id === corporativo, "a hierarquia não gravou");
+  await adm.esperar(() => adm.evaluate(`!!document.querySelector('[data-org-equipe="${corporativo}"]')?.closest('.org-galho')?.querySelector('.org-filhas [data-org-equipe="${financeiro}"]')`), "a filha não apareceu abaixo da equipe de cima");
+  passo("09c-admin-hierarquia");
+  await adm.foto("09c-admin-hierarquia");
+  // Quem só lê vê a mesma hierarquia (a aba precisa estar na frente para o Chrome headless responder).
+  await frente(leitor);
+  await leitor.navegar("/equipe/?ver=empresa");
+  assert.ok(await leitor.evaluate(`!!document.querySelector('.org-filhas [data-org-equipe="${financeiro}"]')`));
+  passo("09d-leitor-hierarquia");
+  await leitor.foto("09d-leitor-hierarquia");
+  await frente(adm);
+
+  // A paleta: uma cor nova em hexadecimal, usada na equipe do Marketing.
+  await ale.get("/cadastro/cor/novo/");
+  assert.equal((await ale.post("/cadastro/cor/novo/", { nome: "Vermelho Zen", hex: "#FF1234" })).status, 302);
+  const corNova = await app.banco.um("SELECT id FROM core_cor WHERE nome = 'Vermelho Zen'");
+  await ale.get(`/administracao/equipes/${marketing}/editar/`);
+  assert.equal((await ale.post(`/administracao/equipes/${marketing}/editar/`, { nome: "Marketing", cor: `p${corNova.id}`, descricao: "Marketing", lider: String(await pessoa("Matheus Passos")), pai: "", membros: [String(await pessoa("Erichris")), String(await pessoa("Thais"))] })).status, 302);
+  await adm.navegar("/equipe/?ver=empresa");
+  assert.equal(await adm.evaluate(`getComputedStyle(document.querySelector('[data-org-equipe="${marketing}"] .org-cor')).backgroundColor`), "rgb(255, 18, 52)", "a cor criada pinta a equipe");
+  passo("09e-admin-cor-personalizada");
+  await adm.foto("09e-admin-cor-personalizada");
+  await adm.navegar("/administracao/");
+  assert.ok(await adm.evaluate("!!document.querySelector('.paleta-cor')"));
+  passo("09f-administracao-paleta");
+  await adm.foto("09f-administracao-paleta");
 
   // A Administração tem o mesmo arraste; lá a página inteira recarrega depois de gravar.
   await adm.navegar("/administracao/");
@@ -182,12 +232,13 @@ try {
   await adm.mouse("mouseReleased", alvo5.x, alvo5.y);
   await adm.esperar(async () => (await membros(marketing)).includes("Matheus Passos"), "a Administração não gravou");
   await adm.esperar(() => adm.evaluate(`document.readyState === "complete" && document.querySelector('[data-org-equipe="${marketing}"]').textContent.includes('Matheus Passos')`), "a Administração não recarregou");
+  passo("10-administracao-depois");
   await adm.foto("10-administracao-depois");
   await adm.tema("noite"); await adm.navegar("/equipe/?ver=empresa"); await adm.foto("11-admin-empresa-noite");
   await adm.tema("dia"); await adm.tamanho(390, 844, true); await adm.navegar("/equipe/?ver=empresa"); await adm.foto("12-admin-empresa-celular");
 
   assert.deepEqual(erros, [], "erros de JavaScript");
-  console.log(`OK: organograma arrastável conferido; 12 capturas em ${imagens}`);
+  console.log(`OK: organograma arrastável, hierarquia e paleta conferidos; 18 capturas em ${imagens}`);
 } finally {
   try { ws?.close(); } catch { /* fechado */ }
   chrome?.kill();

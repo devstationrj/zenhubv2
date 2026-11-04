@@ -108,7 +108,7 @@
     <div class="metricas-cartao vazio">Buscando os números do CRM… a tela se atualiza sozinha.</div>
   {% endif %}
 </section>
-{% else %}
+{% elif "rd_crm" in fontes_visiveis %}
 <section class="metricas-secao" data-fonte="rd_crm">
   <header class="metricas-titulo"><h2>Funil de vendas <small>RD Station CRM</small></h2></header>
   <div class="metricas-cartao vazio">

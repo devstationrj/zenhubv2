@@ -1,0 +1,48 @@
+// A paleta de cores personalizada (04/11/2026). Alem das cores fixas do painel
+// (CORES_EQUIPE, que sao classes de CSS com um token por tema), a pessoa cria as
+// suas em hexadecimal (#FF1234) em core_cor. Cada cor criada vale em todo campo de
+// cor do painel (equipe, projeto, quadro, lista, anotacao) com o valor `p<id>`, e o
+// base.html emite as classes `.cor-p<id>` com os mesmos tokens das cores fixas
+// (`--eq`, `--eq-soft`, `--postit`), entao templates e CSS nao mudam.
+
+import { CORES_ANOTACAO, CORES_EQUIPE } from "./modelos.js";
+
+export const HEX_VALIDO = /^#[0-9a-fA-F]{6}$/;
+export const PREFIXO = "p";
+
+/** As cores criadas, na ordem: [{ id, nome, hex, valor }]. */
+export async function coresPersonalizadas(banco) {
+  return (await banco.consultar("SELECT id, nome, hex FROM core_cor ORDER BY posicao, nome, id")).map((c) => ({ ...c, valor: `${PREFIXO}${c.id}` }));
+}
+
+/** As opcoes de um campo de cor: as fixas e depois as criadas ("Nome (#hex)"). */
+export async function paletaDeCores(banco, fixas = CORES_EQUIPE) {
+  const criadas = await coresPersonalizadas(banco);
+  return [...fixas, ...criadas.map((c) => [c.valor, `${c.nome} (${c.hex.toUpperCase()})`])];
+}
+
+/** O rotulo de uma cor, fixa ou criada, dado o mapa de criadas (de coresPersonalizadas). */
+export function rotuloDaCor(valor, criadas = []) {
+  const fixa = [...CORES_EQUIPE, ...CORES_ANOTACAO].find(([v]) => v === valor);
+  if (fixa) return fixa[1];
+  return criadas.find((c) => c.valor === valor)?.nome ?? valor ?? "";
+}
+
+/**
+ * O CSS das cores criadas, para o <style> do base.html. Os tokens sao os mesmos das
+ * cores fixas: `--eq` (a cor), `--eq-soft` (um fundo claro dela, misturado com a
+ * superficie do tema) e `--postit` (o papel da anotacao).
+ */
+export function cssDaPaleta(criadas) {
+  return criadas
+    .filter((c) => HEX_VALIDO.test(c.hex))
+    .map((c) => `.cor-${c.valor}{--eq:${c.hex};--eq-soft:color-mix(in srgb,${c.hex} 16%,var(--surface));--postit:color-mix(in srgb,${c.hex} 32%,var(--surface))}`)
+    .join("\n");
+}
+
+/** Apagar uma cor: o que a usava volta para a cor padrao do campo. */
+export async function limparUsosDaCor(banco, valor) {
+  for (const [tabela, padrao] of [["core_equipe", "azul"], ["core_projeto", "azul"], ["core_quadro", "azul"], ["core_lista", "cinza"], ["core_cartao", "amarelo"]]) {
+    await banco.executar(`UPDATE ${tabela} SET cor = ? WHERE cor = ?`, [padrao, valor]);
+  }
+}

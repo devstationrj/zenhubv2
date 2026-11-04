@@ -11,6 +11,7 @@ import {
   CANAIS, STATUS_INFLUENCIADOR, STATUS_PROJETO, TIPOS_AGENDA, TIPOS_ARQUIVO, VISIBILIDADES_AGENDA, rotuloDe,
 } from "./modelos.js";
 import { filtroDaAgenda, equipesDoItem } from "./agenda.js";
+import { EQUIPE_DO_ARQUIVO, filtroDeEquipe } from "./alcance-equipe.js";
 export { alcanceDaAgenda } from "./agenda.js";
 import { CARTOES_RECEBIDOS_NO_CHAT } from "./demandas-chat.js";
 import { dataValida, inicioDaSemana, minutosDesde, somarDias } from "./tempo.js";
@@ -111,7 +112,7 @@ function iniciais(nome) {
  * (`alcance`, de alcanceDaAgenda): so os itens que essa conta ve. As demandas
  * (os quadros de cada conta) vem de dominio/quadros.js, so dos quadros dela.
  */
-export async function visaoGeral(banco, hoje, alcance = null) {
+export async function visaoGeral(banco, hoje, alcance = null, alcanceDeEquipe = null) {
   const contar = async (sql, parametros = []) => (await banco.um(sql, parametros)).n;
   const inicio = inicioDaSemana(hoje);
   const f = filtroDaAgenda(alcance);
@@ -120,10 +121,11 @@ export async function visaoGeral(banco, hoje, alcance = null) {
   // Os proximos sete dias, depois de hoje: o que vem pela frente para esta pessoa.
   const proximos = (await itensEntre(banco, somarDias(hoje, 1), somarDias(hoje, 7), alcance)).slice(0, 8);
 
-  const projetosEmAndamento = (await projetos(banco)).filter(p => p.status === "andamento").slice(0,5);
+  const visiveis = await projetos(banco, alcanceDeEquipe);
+  const projetosEmAndamento = visiveis.filter((p) => p.status === "andamento").slice(0, 5);
 
   return {
-    projetos_ativos: await contar("SELECT COUNT(*) AS n FROM core_projeto WHERE status = 'andamento'"),
+    projetos_ativos: visiveis.filter((p) => p.status === "andamento").length,
     // Da semana, e so dela: o antigo "a partir de domingo" contava tambem todas
     // as publicacoes das semanas seguintes.
     publicacoes_semana: await contar(
@@ -250,32 +252,41 @@ async function anexosDe(banco, tabela, coluna, dono) {
 
 // ------------------------------------------------------- projetos e arquivos
 
-/** Os projetos, com o responsavel e quantos arquivos cada um tem. */
-export async function projetos(banco) {
+/**
+ * Os projetos que esta conta ve (alcance-equipe.js: os da equipe dela e os de toda a
+ * empresa; quem administra ve todos), com o responsavel e quantos arquivos cada um tem.
+ */
+export async function projetos(banco, alcance = null) {
+  const f = filtroDeEquipe(alcance, "p.equipe_id");
   return (
     await banco.consultar(
-      `SELECT p.*, r.nome AS responsavel, COALESCE(a.n, 0) AS n_arquivos, COALESCE(t.total,0) AS n_trabalhos, COALESCE(t.entregues,0) AS n_entregues FROM core_projeto p
+      `SELECT p.*, r.nome AS responsavel, e.nome AS equipe, e.cor AS equipe_cor, COALESCE(a.n, 0) AS n_arquivos, COALESCE(t.total,0) AS n_trabalhos, COALESCE(t.entregues,0) AS n_entregues FROM core_projeto p
          LEFT JOIN core_responsavel r ON r.id = p.responsavel_id
+         LEFT JOIN core_equipe e ON e.id = p.equipe_id
          LEFT JOIN (SELECT projeto_id, COUNT(*) AS n FROM core_arquivo GROUP BY projeto_id) a ON a.projeto_id = p.id
          LEFT JOIN (SELECT t.projeto_id, COUNT(*) AS total, SUM(CASE WHEN e.entregue = 1 THEN 1 ELSE 0 END) AS entregues
                       FROM core_trabalho t JOIN core_etapa e ON e.id = t.etapa_id GROUP BY t.projeto_id) t ON t.projeto_id = p.id
+        WHERE ${f.sql}
         ORDER BY CASE p.status WHEN 'andamento' THEN 0 WHEN 'planejamento' THEN 1 WHEN 'pausado' THEN 2 ELSE 3 END,
                  (p.prazo IS NULL), p.prazo, p.nome`,
+      f.parametros,
     )
   ).map((p) => ({ ...p, progresso: Number(p.n_trabalhos) ? Math.round(Number(p.n_entregues) / Number(p.n_trabalhos) * 100) : p.progresso, status_rotulo: rotuloDe(STATUS_PROJETO, p.status), responsavel_iniciais: iniciais(p.responsavel) }));
 }
 
 /** Os arquivos, agrupados por projeto (os sem projeto por ultimo), e os tipos para o filtro. */
-export async function arquivos(banco, { tipo = "" } = {}) {
+export async function arquivos(banco, { tipo = "", alcance = null } = {}) {
   const tipos = TIPOS_ARQUIVO.map(([v]) => v);
   const filtro = tipos.includes(tipo) ? tipo : "";
+  // So os arquivos que a conta ve: a equipe do projeto, ou a do proprio arquivo sem projeto.
+  const f = filtroDeEquipe(alcance, EQUIPE_DO_ARQUIVO);
+  const de = `FROM core_arquivo a LEFT JOIN core_projeto p ON p.id = a.projeto_id LEFT JOIN core_equipe e ON e.id = ${EQUIPE_DO_ARQUIVO}`;
   const lista = (
     await banco.consultar(
-      `SELECT a.*, p.nome AS projeto FROM core_arquivo a
-         LEFT JOIN core_projeto p ON p.id = a.projeto_id
-        ${filtro ? "WHERE a.tipo = ?" : ""}
+      `SELECT a.*, p.nome AS projeto, e.nome AS equipe, e.cor AS equipe_cor ${de}
+        WHERE ${f.sql}${filtro ? " AND a.tipo = ?" : ""}
         ORDER BY (a.projeto_id IS NULL), p.nome, a.tipo, a.nome`,
-      filtro ? [filtro] : [],
+      [...f.parametros, ...(filtro ? [filtro] : [])],
     )
   ).map((a) => ({ ...a, tipo_rotulo: rotuloDe(TIPOS_ARQUIVO, a.tipo) }));
 
@@ -286,7 +297,7 @@ export async function arquivos(banco, { tipo = "" } = {}) {
     if (!g) grupos.push((g = { projeto: chave, projeto_id: a.projeto_id, arquivos: [] }));
     g.arquivos.push(a);
   }
-  const contagem = await banco.consultar("SELECT tipo, COUNT(*) AS n FROM core_arquivo GROUP BY tipo");
+  const contagem = await banco.consultar(`SELECT a.tipo, COUNT(*) AS n ${de} WHERE ${f.sql} GROUP BY a.tipo`, f.parametros);
   const porTipo = new Map(contagem.map((c) => [c.tipo, Number(c.n)]));
   return {
     grupos,
@@ -329,7 +340,7 @@ export async function cartoesDeCanal(banco, agora = new Date()) {
  * investimento e custo por lead de cada mes. Mes sem numero entra com zero —
  * a montanha nao pode pular o buraco e fingir continuidade.
  */
-export async function metricasPorMes(banco, hoje, meses = 12, canal = null) {
+export async function metricasPorMes(banco, hoje, meses = 12, canal = null, canais = null) {
   const [ano, mes] = hoje.split("-").map(Number);
   const lista = Array.from({ length: meses }, (_, i) => {
     const d = new Date(Date.UTC(ano, mes - 1 - (meses - 1 - i), 1));
@@ -337,8 +348,8 @@ export async function metricasPorMes(banco, hoje, meses = 12, canal = null) {
   });
   const linhas = await banco.consultar(
     `SELECT periodo, SUM(leads) AS leads, SUM(investimento) AS investimento, SUM(alcance) AS alcance
-       FROM core_metrica WHERE periodo >= ?${canal ? " AND canal = ?" : ""} GROUP BY periodo`,
-    canal ? [lista[0], canal] : [lista[0]],
+       FROM core_metrica WHERE periodo >= ?${canal ? " AND canal = ?" : ""}${canais ? ` AND canal IN (${canais.map(() => "?").join(",")})` : ""} GROUP BY periodo`,
+    [lista[0], ...(canal ? [canal] : []), ...(canais ?? [])],
   );
   const porMes = new Map(linhas.map((l) => [String(l.periodo).slice(0, 10), l]));
   return lista.map((periodo) => {

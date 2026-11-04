@@ -73,6 +73,17 @@ export const CADASTROS = {
     texto: (o) => o.nome,
     descreve: (o) => rotuloDe(STATUS_INFLUENCIADOR, o.status),
   },
+  // A paleta de cores (dominio/paleta.js): apagar uma cor devolve o que a usava ao padrao.
+  cor: {
+    definicao: "cor",
+    modelo: "cor",
+    singular: "cor",
+    artigo: "a",
+    volta: "administracao",
+    aba: "administracao",
+    texto: (o) => `${o.nome} (${o.hex})`,
+    descreve: () => "Equipes, projetos, quadros, listas e anotações que usam esta cor voltam para a cor padrão.",
+  },
   perfil: {
     definicao: "perfil",
     modelo: "perfil",

@@ -7,6 +7,7 @@
 // plataformas de anuncio NAO sao chamadas daqui — so se le o que ja foi gravado.
 
 import * as consultas from "../../dominio/consultas.js";
+import { CANAIS } from "../../dominio/modelos.js";
 import { estado, INTEGRACOES } from "../../integracoes/registro.js";
 import { CANAL_DA_INTEGRACAO } from "../../integracoes/servico.js";
 import { maiorDe, montanha } from "../graficos.js";
@@ -34,8 +35,14 @@ const contagemPorDia = (lista, campo, fuso) => montanha(pontosPorDia(lista, camp
 /**
  * @returns {Promise<{funil: object, crm: object|null, canais: object, plataformas: object[]}>}
  */
-export async function montarNumeros({ banco, config, env, funil }) {
-  const f = funil?.atual() ?? { ligado: false };
+/**
+ * `fontes` (04/11/2026, um Set de chaves de FONTES_DAS_METRICAS) e o que a conta ve:
+ * sem rd_crm o funil vem desligado; a soma dos canais e as plataformas so entram
+ * com as fontes visiveis. Sem `fontes`, tudo (uso interno).
+ */
+export async function montarNumeros({ banco, config, env, funil, fontes = null }) {
+  const ve = (chave) => !fontes || fontes.has(chave);
+  const f = ve("rd_crm") ? (funil?.atual() ?? { ligado: false }) : { ligado: false, escondido: true };
   const r = f.resumo;
 
   let crm = null;
@@ -67,11 +74,15 @@ export async function montarNumeros({ banco, config, env, funil }) {
     custo: porMes(meses, "custo_por_lead", formatarReais),
     alcance: porMes(meses, "alcance", formatarInteiro),
   });
-  const canais = graficosDe(await consultas.metricasPorMes(banco, hoje));
+  const canaisVisiveis = fontes ? CANAIS.map(([c]) => c).filter(ve) : null;
+  const canais = canaisVisiveis && !canaisVisiveis.length
+    ? graficosDe([])
+    : graficosDe(await consultas.metricasPorMes(banco, hoje, 12, null, canaisVisiveis));
 
-  // Uma secao por plataforma que traz numero sozinha.
+  // Uma secao por plataforma que traz numero sozinha (so as fontes que a conta ve).
   const plataformas = [];
   for (const [chave, canal] of Object.entries(CANAL_DA_INTEGRACAO)) {
+    if (!ve(canal)) continue;
     const integracao = INTEGRACOES.find((i) => i.chave === chave);
     plataformas.push({
       chave,

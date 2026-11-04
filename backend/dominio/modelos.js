@@ -197,9 +197,12 @@ export const MODELOS = {
     singular: "equipe",
     campos: {
       nome: texto("nome", 80, { unico: true, mensagemUnico: "Já existe uma equipe com este nome." }),
-      cor: escolha("cor", CORES_EQUIPE, { padrao: "azul" }),
+      cor: escolha("cor", CORES_EQUIPE, { padrao: "azul", paleta: true }),
       descricao: longo("o que a equipe faz", { max: 300 }),
       lider: relacao("lider", "líder", "responsavel"),
+      // A hierarquia do organograma (04/11/2026): a equipe de cima e a ordem entre irmas.
+      pai: relacao("pai", "equipe de cima", "equipe"),
+      posicao: inteiro("posição", INT),
       atualizado_em: auto("atualizado_em"),
     },
     assuntos: ["equipe", "administracao"],
@@ -215,7 +218,7 @@ export const MODELOS = {
       nome: texto("nome", 60),
       projeto: relacao("projeto", "projeto", "projeto", { sistema: true }),
       descricao: longo("o que acontece nesta etapa", { max: 300 }),
-      cor: escolha("cor", CORES_EQUIPE, { padrao: "azul" }),
+      cor: escolha("cor", CORES_EQUIPE, { padrao: "azul", paleta: true }),
       equipe: relacao("equipe", "equipe que recebe o trabalho", "equipe"),
       entregue: { tipo: "booleano", rotulo: "é o fim da esteira (trabalho entregue)", padrao: false },
       posicao: inteiro("posição", INT, { sistema: true }),
@@ -275,12 +278,14 @@ export const MODELOS = {
       nome: texto("nome", 140),
       status: escolha("status", STATUS_PROJETO, { padrao: "planejamento" }),
       responsavel: relacao("responsavel", "responsável", "responsavel"),
+      // A equipe dona (04/11/2026): so ela ve o projeto; sem equipe, a empresa inteira.
+      equipe: relacao("equipe", "equipe", "equipe"),
       prazo: data("prazo"),
       progresso: inteiro("progresso (%)", 100, { ajuda: "Usado enquanto o projeto não tem trabalhos. Depois, o avanço é calculado pelas entregas da esteira." }),
       pasta: texto("link da pasta", 200, { branco: true, url: true }),
       descricao: longo("descrição"),
       capa: texto("imagem de capa", 100, { branco: true, imagem: true }),
-      cor: escolha("cor do cartão", CORES_EQUIPE, { padrao: "azul" }),
+      cor: escolha("cor do cartão", CORES_EQUIPE, { padrao: "azul", paleta: true }),
       borda: escolha("borda", BORDAS_PROJETO, { padrao: "fina" }),
       fonte: escolha("fonte do título", FONTES_TITULO, { padrao: "padrao" }),
       criado_em: auto("criado_em"),
@@ -306,7 +311,7 @@ export const MODELOS = {
     campos: {
       nome: texto("nome do quadro", 80),
       descricao: longo("descrição", { max: 2000 }),
-      cor: escolha("cor do quadro", CORES_EQUIPE, { padrao: "azul" }),
+      cor: escolha("cor do quadro", CORES_EQUIPE, { padrao: "azul", paleta: true }),
       capa: texto("capa do quadro", 100, { branco: true, imagem: true }),
       dono: relacao("dono", "dono", "usuario", { nulo: false, sistema: true }),
       criado_em: auto("criado_em"),
@@ -321,7 +326,7 @@ export const MODELOS = {
     singular: "lista",
     campos: {
       nome: texto("nome da lista", 60),
-      cor: escolha("cor da lista", CORES_EQUIPE, { padrao: "cinza" }),
+      cor: escolha("cor da lista", CORES_EQUIPE, { padrao: "cinza", paleta: true }),
       arquivada: { tipo: "booleano", rotulo: "arquivada", padrao: false },
       quadro: relacao("quadro", "quadro", "quadro", { nulo: false, sistema: true }),
       posicao: inteiro("posição", INT, { sistema: true }),
@@ -347,7 +352,7 @@ export const MODELOS = {
       prazo: data("prazo"),
       prioridade: escolha("prioridade", PRIORIDADES, { padrao: "media" }),
       concluida: { tipo: "booleano", rotulo: "concluída", padrao: false },
-      cor: escolha("cor", CORES_ANOTACAO, { padrao: "amarelo" }),
+      cor: escolha("cor", CORES_ANOTACAO, { padrao: "amarelo", paleta: true }),
       posicao: inteiro("posição", INT, { sistema: true }),
       imagem: texto("imagem", 100, { branco: true, imagem: true }),
       criado_por: relacao("criado_por", "criado por", "usuario", { sistema: true }),
@@ -443,6 +448,20 @@ export const MODELOS = {
     aoExcluir: [],
   },
 
+  // A paleta de cores personalizada (dominio/paleta.js): nome e hexadecimal.
+  cor: {
+    tabela: "core_cor",
+    singular: "cor",
+    campos: {
+      nome: texto("nome", 40, { unico: true, mensagemUnico: "Já existe uma cor com este nome." }),
+      hex: texto("código hexadecimal", 7),
+      posicao: inteiro("posição", INT),
+      atualizado_em: auto("atualizado_em"),
+    },
+    assuntos: ["administracao", "equipe", "projetos", "demandas", "visao"],
+    aoExcluir: [],
+  },
+
   arquivo: {
     tabela: "core_arquivo",
     singular: "arquivo",
@@ -450,6 +469,8 @@ export const MODELOS = {
       nome: texto("nome", 160),
       tipo: escolha("tipo", TIPOS_ARQUIVO, { padrao: "pasta" }),
       projeto: relacao("projeto", "projeto", "projeto"),
+      // Sem projeto, a equipe dona do arquivo; com projeto, vale a equipe do projeto.
+      equipe: relacao("equipe", "equipe", "equipe"),
       url: texto("link", 200, { branco: true, url: true }),
       observacoes: longo("observações"),
       capa: texto("imagem", 100, { branco: true, imagem: true }),

@@ -3,7 +3,10 @@
 
 import * as consultas from "../../dominio/consultas.js";
 import * as repositorio from "../../dominio/repositorio.js";
-import { listarEquipes, organogramaDaConta, pessoasElegiveis, raizDoOrganograma } from "../../dominio/equipes.js";
+import { arvoreDeEquipes, listarEquipes, organogramaDaConta, pessoasElegiveis, raizDoOrganograma } from "../../dominio/equipes.js";
+import { alcanceDaEquipe, veArquivo, veProjeto } from "../../dominio/alcance-equipe.js";
+import { fontesDaConta } from "../../dominio/configuracao.js";
+import { PREFIXO, limparUsosDaCor } from "../../dominio/paleta.js";
 import { primeiroDoMes } from "../../dominio/tempo.js";
 import { estado, INTEGRACOES, temColetaAutomatica } from "../../integracoes/registro.js";
 import { avisosDaColeta, CANAL_DA_INTEGRACAO } from "../../integracoes/servico.js";
@@ -27,7 +30,7 @@ export function registrarPaginas(app, ctx) {
         aba: "projetos",
         titulo: "Projetos",
         subtitulo: "objetivos, responsáveis e próximos prazos, cada projeto com a própria cara",
-        projetos: await consultas.projetos(banco),
+        projetos: await consultas.projetos(banco, await alcanceDaEquipe(banco, req.usuario)),
       },
     }));
 
@@ -40,7 +43,7 @@ export function registrarPaginas(app, ctx) {
         aba: "arquivos",
         titulo: "Arquivos",
         subtitulo: "pastas, artes, roteiros e planilhas: onde cada coisa está",
-        ...(await consultas.arquivos(banco, { tipo: String(req.query.tipo ?? "") })),
+        ...(await consultas.arquivos(banco, { tipo: String(req.query.tipo ?? ""), alcance: await alcanceDaEquipe(banco, req.usuario) })),
       },
     }));
 
@@ -80,13 +83,16 @@ export function registrarPaginas(app, ctx) {
   // Graficos de montanha, uma serie cada (web/graficos.js).
 
   app.get(ROTAS.metricas, exigirLogin, async (req, res) => {
-    const { funil: f, crm, canais, plataformas: semCartao } = await montarNumeros({ banco, config, env, funil });
+    // Cada equipe ve so as suas fontes (configuracao.js, fontesDaConta): o resto nem e pedido.
+    const fontesVisiveis = await fontesDaConta(banco, req.usuario);
+    const ve = (chave) => fontesVisiveis.has(chave);
+    const { funil: f, crm, canais, plataformas: semCartao } = await montarNumeros({ banco, config, env, funil, fontes: fontesVisiveis });
     // O retrato do mes de cada canal que a coleta gravou.
-    const cartoes = await consultas.cartoesDeCanal(banco);
+    const cartoes = (await consultas.cartoesDeCanal(banco)).filter((c) => ve(c.chave));
     // So aqui (e nao na Visao geral): pedir o retrato e o que faz o servidor ir ao YouTube.
-    const yt = montarYoutube(youtube?.atual() ?? { ligado: false }, config);
-    const rdc = montarConversas(conversas?.atual() ?? { ligado: false }, config);
-    const rdm = montarMarketing(marketing?.atual() ?? { ligado: false }, config);
+    const yt = ve("youtube") ? montarYoutube(youtube?.atual() ?? { ligado: false }, config) : { ligado: false };
+    const rdc = ve("rd_conversas") ? montarConversas(conversas?.atual() ?? { ligado: false }, config) : { ligado: false };
+    const rdm = ve("rd_marketing") ? montarMarketing(marketing?.atual() ?? { ligado: false }, config) : { ligado: false };
     const plataformas = semCartao.map((p) => ({ ...p, cartao: cartoes.find((c) => c.chave === p.canal) ?? null }));
 
     // O RD Station tem tres produtos, cada um com a sua secao: o "RD Station" do
@@ -96,7 +102,7 @@ export function registrarPaginas(app, ctx) {
       { chave: "rd_marketing", nome: "Marketing", resumo: "leads e conversões", ligada: Boolean(rdm.ligado), situacao: estado(rdMarketing, env)[0] },
       { chave: "rd_conversas", nome: "Conversas", resumo: "atendimento por setor", ligada: Boolean(rdc.ligado) },
       { chave: "rd_crm", nome: "Comercial", resumo: "funil de vendas e atendentes", ligada: Boolean(f.ligado) },
-    ];
+    ].filter((p) => ve(p.chave));
 
     // O seletor: "todas", o RD Station e cada plataforma. A escolha vai na URL
     // (?fonte=), mas a tela sempre traz todas as secoes — trocar e so visual.
@@ -115,13 +121,13 @@ export function registrarPaginas(app, ctx) {
       ativo: produtosRd.some((p) => p.chave === fonteAtiva),
       abre: produtosRd.some((p) => p.chave === fonteAtiva)
         ? fonteAtiva
-        : (produtosRd.find((p) => p.ligada) ?? produtosRd.at(-1)).chave,
+        : (produtosRd.find((p) => p.ligada) ?? produtosRd.at(-1))?.chave ?? "",
       ligado: produtosRd.some((p) => p.ligada),
       chaves: produtosRd.map((p) => p.chave).join(" "),
     };
     const fontesDoTopo = [
       fontes[0],
-      { chave: rd.abre, nome: "RD Station", resumo: "marketing, conversas e comercial", ligada: rd.ligado, grupo: rd.chaves },
+      ...(produtosRd.length ? [{ chave: rd.abre, nome: "RD Station", resumo: "marketing, conversas e comercial", ligada: rd.ligado, grupo: rd.chaves }] : []),
       ...fontes.slice(1 + produtosRd.length),
     ];
 
@@ -145,6 +151,7 @@ export function registrarPaginas(app, ctx) {
         avisos: coleta.ultimo().avisos,
         fontes: fontesDoTopo,
         fonte_ativa: fonteAtiva,
+        fontes_visiveis: [...fontesVisiveis],
         tem_automatica: temColetaAutomatica(env),
       },
     });
@@ -180,7 +187,7 @@ export function registrarPaginas(app, ctx) {
   async function organogramaDaEmpresa() {
     const equipes = await listarEquipes(banco);
     const alocadas = new Set(equipes.flatMap((e) => [e.lider?.id, ...e.membros.map((m) => m.id)]).filter(Boolean));
-    return { equipes, raiz: await raizDoOrganograma(banco), sem_equipe: (await pessoasElegiveis(banco)).filter((p) => !alocadas.has(p.id)) };
+    return { equipes: arvoreDeEquipes(equipes), raiz: await raizDoOrganograma(banco), sem_equipe: (await pessoasElegiveis(banco)).filter((p) => !alocadas.has(p.id)) };
   }
 
   app.get(ROTAS.equipe, exigirLogin, async (req, res) => {
@@ -253,6 +260,10 @@ export function registrarPaginas(app, ctx) {
     urlExcluir: (id) => url("excluir_cadastro", tipo, id),
     voltarDaExclusao: (id) => url("editar_cadastro", tipo, id),
     ...(tipo === "projeto" ? { destinoDepoisDeCriar: (id) => url("projeto",id), destinoDepoisDeEditar: (id) => url("projeto",id) } : {}),
+    // Projeto e arquivo de outra equipe: 404, como se nao existissem (alcance-equipe.js).
+    ...(tipo === "projeto" ? { podeMexer: async (req, instancia) => veProjeto(await alcanceDaEquipe(banco, req.usuario), instancia) } : {}),
+    ...(tipo === "arquivo" ? { podeMexer: async (req, instancia) => veArquivo(banco, await alcanceDaEquipe(banco, req.usuario), instancia) } : {}),
+    ...(tipo === "cor" ? { aoExcluir: async ({ id }) => limparUsosDaCor(banco, `${PREFIXO}${id}`) } : {}),
   });
 
   const deCadastro = (fluxo) => (req, res, next) => {

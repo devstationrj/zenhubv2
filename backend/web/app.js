@@ -14,6 +14,7 @@ import { acessoPeloCartao } from "../dominio/quadros.js";
 import { alcanceDaAgenda, detalheDoItem } from "../dominio/consultas.js";
 import { registrarUso, secaoVisitada } from "../dominio/visao-pessoal.js";
 import { podeAdministrar, podeEditar, nivelDe } from "../dominio/permissoes.js";
+import { coresPersonalizadas, cssDaPaleta } from "../dominio/paleta.js";
 import { ROTAS, caminhoSeguro } from "./rotas.js";
 import {
   carregarSessao, cabecalhosDeSeguranca, exigirLogin, verificarCsrf, verificarHost,
@@ -120,6 +121,8 @@ export function criarApp(deps) {
     // static/js/enquadramento.js aplica em cada <img> de media/ (so paginas inteiras).
     try {
       res.locals.ajustes_imagens = req.usuario && !req.query.parcial ? JSON.stringify(await ajustesDeImagem(banco)) : "";
+      // A paleta de cores criadas (dominio/paleta.js): as classes .cor-p<id> vao num <style> do base.html.
+      res.locals.paleta_css = req.usuario && !req.query.parcial ? cssDaPaleta(await coresPersonalizadas(banco)) : "";
     } catch (erro) {
       return next(erro);
     }

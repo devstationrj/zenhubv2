@@ -14,6 +14,8 @@ import { exigirLogin } from "../seguranca.js";
 import { formatarData } from "../templates.js";
 import { hojeDaEmpresa, paginaOuBloco } from "./comum.js";
 import { formatarInteiro, montarNumeros } from "./numeros.js";
+import { alcanceDaEquipe } from "../../dominio/alcance-equipe.js";
+import { fontesDaConta } from "../../dominio/configuracao.js";
 
 // O seletor do topo (o mesmo das Metricas): a tela traz sempre tudo, e a
 // escolha (?ver=) so decide quais secoes aparecem.
@@ -45,9 +47,10 @@ export function registrarInicio(app, ctx) {
 
   app.get(ROTAS.visao_geral, exigirLogin, async (req, res) => {
     const hoje = hojeDaEmpresa(config);
-    const numeros = req.veAba("metricas") ? await montarNumeros({ banco, config, env, funil }) : { funil: { ligado: false }, canais: { tem: false } };
-    // A agenda e a de quem esta olhando: so o que essa conta ve (consultas.js).
-    const visao = await visaoGeral(banco, hoje, alcanceDaAgenda(req.usuario));
+    const numeros = req.veAba("metricas") ? await montarNumeros({ banco, config, env, funil, fontes: await fontesDaConta(banco, req.usuario) }) : { funil: { ligado: false }, canais: { tem: false } };
+    // A agenda e a de quem esta olhando: so o que essa conta ve (consultas.js); os
+    // projetos, so os da equipe dela (alcance-equipe.js).
+    const visao = await visaoGeral(banco, hoje, alcanceDaAgenda(req.usuario), await alcanceDaEquipe(banco, req.usuario));
     if (!req.veAba("agenda")) { visao.hoje_agenda = []; visao.proximos = []; visao.publicacoes_semana = 0; }
     if (!req.veAba("projetos")) { visao.projetos = []; visao.projetos_ativos = 0; }
     const minhas_equipes = req.usuario.responsavel?.id ? await equipesDaPessoa(banco, req.usuario.responsavel.id) : [];

@@ -16,6 +16,7 @@
   {% endif %}
   <div class="proj-corpo">
     <div class="registro-cabecalho"><h3><a class="abrir-cartao" href="{{ url('projeto',p.id) }}">{{ p.nome }}</a></h3><span class="pill {% if p.status == 'concluido' %}ok{% elif p.status == 'pausado' %}warn{% else %}accent{% endif %}">{{ p.status_rotulo }}</span></div>
+    <p class="cartao-equipe">{% if p.equipe %}<span class="org-cor cor-{{ p.equipe_cor }}" aria-hidden="true"></span>{{ p.equipe }}{% else %}Toda a empresa{% endif %}</p>
     <p>{{ p.descricao or "Descrição ainda não informada." }}</p>
     <dl class="cartao-ficha">
       <div><dt>Responsável</dt><dd>{% if p.responsavel %}<span class="avatar proj-avatar" aria-hidden="true">{{ p.responsavel_iniciais }}</span>{{ p.responsavel }}{% else %}A definir{% endif %}</dd></div>

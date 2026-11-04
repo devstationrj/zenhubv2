@@ -6,6 +6,8 @@
 // cadastra.
 
 import { equipesDaPessoa } from "../dominio/equipes.js";
+import { alcanceDaEquipe, filtroDeEquipe } from "../dominio/alcance-equipe.js";
+import { HEX_VALIDO } from "../dominio/paleta.js";
 import { NIVEIS, podeAdministrar } from "../dominio/permissoes.js";
 import { validarSenha } from "../dominio/senhas.js";
 import * as contas from "../dominio/contas.js";
@@ -25,6 +27,28 @@ async function equipesParaEscolher(banco, usuario, atual) {
     if (e) opcoes.push({ valor: e.id, rotulo: e.nome });
   }
   return opcoes;
+}
+
+/**
+ * Os projetos que esta conta ve (04/11/2026): a lista do campo "projeto" do arquivo
+ * e do trabalho. O projeto atual continua na lista mesmo fora do alcance.
+ */
+async function projetosParaEscolher(banco, usuario, atual) {
+  const f = filtroDeEquipe(await alcanceDaEquipe(banco, usuario), "p.equipe_id");
+  const linhas = await banco.consultar(`SELECT p.id, p.nome FROM core_projeto p WHERE ${f.sql} OR p.id = ? ORDER BY p.nome`, [...f.parametros, atual ?? 0]);
+  return linhas.map((p) => ({ valor: p.id, rotulo: p.nome }));
+}
+
+/**
+ * Quem nao administra precisa dizer de que equipe e o projeto (ou o arquivo sem
+ * projeto) — quando esta em alguma equipe. Quem nao esta em equipe nenhuma nao tem o
+ * que escolher: o que cria fica para toda a empresa.
+ */
+function exigirEquipeDeQuemNaoAdministra(form, { ouProjeto = false } = {}) {
+  if (podeAdministrar(form.usuario) || form.erros.equipe || form.valores.equipe) return;
+  if (!(form.opcoes.equipe ?? []).length) return;
+  if (ouProjeto && form.valores.projeto) return;
+  form.erros.equipe = [ouProjeto ? "Escolha a equipe dona do arquivo (ou um projeto)." : "Escolha a equipe dona do projeto."];
 }
 
 const SEM_RESPONSAVEL = { responsavel: "sem responsável" };
@@ -190,6 +214,7 @@ export const DEFINICOES = {
     campos: [
       { nome: "nome" },
       { nome: "status" },
+      { nome: "equipe", opcoesPara: equipesParaEscolher, ajuda: "Só essa equipe (e quem administra) vê o projeto, a esteira e os arquivos dele. Quem administra pode deixar para toda a empresa." },
       { nome: "responsavel" },
       { nome: "prazo" },
       { nome: "progresso", passo: 5 },
@@ -200,7 +225,8 @@ export const DEFINICOES = {
       { nome: "borda" },
       { nome: "fonte" },
     ],
-    vazio: SEM_RESPONSAVEL,
+    vazio: { ...SEM_RESPONSAVEL, equipe: "toda a empresa" },
+    async validar(form) { exigirEquipeDeQuemNaoAdministra(form); },
   },
 
   influenciador: {
@@ -238,12 +264,29 @@ export const DEFINICOES = {
     campos: [
       { nome: "nome" },
       { nome: "tipo" },
-      { nome: "projeto" },
+      { nome: "projeto", opcoesPara: projetosParaEscolher, ajuda: "Com projeto, o arquivo é da equipe do projeto." },
+      { nome: "equipe", opcoesPara: equipesParaEscolher, ajuda: "Sem projeto, só essa equipe (e quem administra) vê o arquivo." },
       { nome: "url", placeholder: "https://drive.google.com/..." },
       { nome: "observacoes", linhas: 4 },
       { nome: "capa", ajuda: "Opcional. Um print ou a arte, para reconhecer o arquivo de longe." },
     ],
-    vazio: { projeto: "nenhum projeto" },
+    vazio: { projeto: "nenhum projeto", equipe: "toda a empresa" },
+    async validar(form) { exigirEquipeDeQuemNaoAdministra(form, { ouProjeto: true }); },
+  },
+
+  // A paleta de cores (dominio/paleta.js): nome e o hexadecimal, como #FF1234.
+  cor: {
+    modelo: "cor",
+    campos: [
+      { nome: "nome", placeholder: "Ex.: Vermelho Zen" },
+      { nome: "hex", placeholder: "#FF1234", ajuda: "Seis dígitos hexadecimais, com o #." },
+    ],
+    async validar(form) {
+      if (form.erros.hex) return;
+      const hex = String(form.valores.hex ?? "").trim();
+      if (!HEX_VALIDO.test(hex)) form.erros.hex = ["Use o formato #RRGGBB, como #FF1234."];
+      else form.valores.hex = hex.toUpperCase();
+    },
   },
 
   // Responsavel e sempre uma PESSOA, nunca um setor: o setor vai no campo
@@ -345,21 +388,24 @@ export function definicaoDePessoa(pessoa) {
 // superusuários, chegam da rota; integrantes atuais continuam disponíveis.
 
 /** Definicao do formulario de equipe. `pessoas` = pessoasElegiveis(...). */
-export function definicaoDeEquipe(pessoas) {
+export function definicaoDeEquipe(pessoas, pais = []) {
   const opcoes = pessoas.map((p) => [String(p.id), p.nome, { foto: p.foto, iniciais: p.iniciais, detalhe: p.area }]);
   return {
     modelo: "equipe",
     campos: [
       { nome: "nome", placeholder: "Ex.: Audiovisual, Design, Diretoria" },
       { nome: "cor", ajuda: "A cor da equipe no organograma e nos cartões." },
+      { nome: "pai", tipo: "escolha", rotulo: "equipe de cima", opcoes: pais, branco: true,
+        ajuda: "No organograma, esta equipe aparece abaixo da escolhida. Vazio = logo abaixo da administração." },
       { nome: "lider", tipo: "escolha", rotulo: "líder do setor", opcoes: opcoes.map(([v, r]) => [v, r]), branco: true,
         ajuda: "Escolha quem responde pelo setor. O líder entra automaticamente como membro. Isso não altera o nível de acesso da conta." },
       { nome: "membros", tipo: "multipla", rotulo: "membros", opcoes, numerico: true, branco: true,
         ajuda: "Uma pessoa pode participar de vários setores. Administradores e superusuários também podem ser membros e líderes." },
       { nome: "descricao", linhas: 3, placeholder: "Ex.: Grava, edita e entrega os vídeos do podcast e das redes." },
     ],
-    vazio: { lider: "sem líder por enquanto" },
+    vazio: { lider: "sem líder por enquanto", pai: "nenhuma (abaixo da administração)" },
     async validar(form) {
+      form.valores.pai = form.valores.pai ? Number(form.valores.pai) : null;
       if (form.valores.lider) form.valores.lider = Number(form.valores.lider);
       else form.valores.lider = null;
     },

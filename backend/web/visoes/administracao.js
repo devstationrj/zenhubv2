@@ -21,6 +21,7 @@ import { caminhoSeguro, ROTAS, url } from "../rotas.js";
 import { ehChamadaDeFundo, exigirAdministracao } from "../seguranca.js";
 import { idDe, naoEncontrado } from "./comum.js";
 import { registrarFotoDePessoa } from "./foto-pessoa.js";
+import { coresPersonalizadas } from "../../dominio/paleta.js";
 
 const MENSAGEM_DE_SUPERUSUARIO = "Só um superusuário mexe na conta de outro superusuário.";
 
@@ -67,9 +68,10 @@ export function registrarAdministracao(app, ctx) {
       soltas,
       pedidos,
       niveis: NIVEIS,
-      equipes: lista,
+      equipes: equipes.arvoreDeEquipes(lista),
       raiz,
       sem_equipe: semEquipe,
+      cores: await coresPersonalizadas(banco),
       // So o superusuario libera abas: e a conta de desenvolvimento.
       abas: req.usuario.is_superuser ? ABAS_OCULTAVEIS.map(([aba, rotulo]) => ({ aba, rotulo, liberada: liberadas[aba] })) : [],
     });
@@ -89,11 +91,17 @@ export function registrarAdministracao(app, ctx) {
     const enviado = req.method === "POST";
     const atuais = equipe ? [equipe.lider?.id, ...equipe.membros.map((m) => m.id)].filter(Boolean) : [];
     const pessoas = await equipes.pessoasElegiveis(banco, { incluir: atuais });
-    const form = new Formulario(banco, definicaoDeEquipe(pessoas), {
+    // A equipe de cima: qualquer outra, menos a propria e as que ja estao abaixo dela.
+    const todas = await equipes.listarEquipes(banco);
+    const abaixo = new Set();
+    if (equipe) { const pilha = [equipe.id]; while (pilha.length) { const id = pilha.pop(); abaixo.add(id); for (const e of todas) if (e.pai_id === id && !abaixo.has(e.id)) pilha.push(e.id); } }
+    const pais = todas.filter((e) => !abaixo.has(e.id)).map((e) => [String(e.id), e.nome]);
+    const form = new Formulario(banco, definicaoDeEquipe(pessoas, pais), {
       dados: enviado ? req.body : null,
       usuario: req.usuario,
-      instancia: equipe ? { id: equipe.id, nome: equipe.nome, cor: equipe.cor, descricao: equipe.descricao, lider_id: equipe.lider?.id ?? null, membros: atuais } : null,
+      instancia: equipe ? { id: equipe.id, nome: equipe.nome, cor: equipe.cor, descricao: equipe.descricao, lider_id: equipe.lider?.id ?? null, pai: equipe.pai_id ? String(equipe.pai_id) : "", membros: atuais } : null,
     });
+    await form.carregar(); // as cores da paleta no campo cor
 
     if (enviado && (await form.validar())) {
       const contasAntes = equipe ? await contasDaEquipe(banco, equipe.id) : [];
@@ -141,6 +149,25 @@ export function registrarAdministracao(app, ctx) {
     return fundo ? res.status(204).end() : res.redirect(303, volta);
   });
 
+  // Arrastar uma equipe no organograma: dentro de outra, ou antes/depois de uma irma.
+  app.post(ROTAS.mover_equipe, exigirAdministracao, async (req, res) => {
+    const equipe = idDe(req.body.equipe);
+    const alvo = req.body.alvo ? idDe(req.body.alvo) : null;
+    const modo = ["dentro", "antes", "depois"].includes(req.body.modo) ? req.body.modo : "dentro";
+    const fundo = ehChamadaDeFundo(req);
+    const recusar = (status, erro) => (fundo ? res.status(status).json({ ok: false, erro }) : res.status(status).renderizar("erros/404.html", { titulo: "Não deu para mover", mensagem: erro }));
+    if (!equipe || (req.body.alvo && !alvo)) return recusar(400, "Pedido incompleto.");
+    try {
+      const r = await equipes.moverEquipe(banco, { equipe, alvo, modo });
+      anotar(req, `pôs a equipe "${r.equipe}" ${r.pai ? `abaixo de "${r.pai}"` : "no primeiro nível"}`);
+      hub.publicarVarios(["equipe", "administracao"]);
+    } catch (erro) {
+      if (!erro.status) throw erro;
+      return recusar(erro.status, erro.message);
+    }
+    return fundo ? res.status(204).end() : res.redirect(303, caminhoSeguro(req.body.next, `${url("equipe")}?ver=empresa`));
+  });
+
   app.route(ROTAS.criar_equipe)
     .get(exigirAdministracao, (req, res) => formularioDeEquipe(req, res, null))
     .post(exigirAdministracao, (req, res) => formularioDeEquipe(req, res, null));
@@ -153,7 +180,9 @@ export function registrarAdministracao(app, ctx) {
     if (!dados) return naoEncontrado(res);
     if (req.method === "POST") {
       const permitidas = req.body.abas === undefined ? [] : [].concat(req.body.abas);
-      const r = await salvarAbasDaEquipe(banco, id, permitidas, String(req.body.versao ?? ""), req.body.acao === "restaurar");
+      // As fontes das Metricas vem no mesmo formulario (o campo oculto "fontes_enviadas" diz que a lista veio).
+      const fontes = req.body.fontes_enviadas === "1" ? (req.body.fontes === undefined ? [] : [].concat(req.body.fontes)) : null;
+      const r = await salvarAbasDaEquipe(banco, id, permitidas, String(req.body.versao ?? ""), req.body.acao === "restaurar", fontes);
       if (r.inexistente) return naoEncontrado(res);
       if (r.ok) {
         anotar(req, `${req.body.acao === "restaurar" ? "restaurou o padrão das" : "definiu as"} abas da equipe "${dados.equipe.nome}"`);
@@ -161,7 +190,7 @@ export function registrarAdministracao(app, ctx) {
         hub.publicar("administracao");
         return res.redirect(303, `${url("abas_equipe", id)}?salvo=1`);
       }
-      erro = r.conflito ? "Os acessos mudaram em outra tela. Confira a configuração atual e salve novamente." : "Há uma aba inválida na seleção.";
+      erro = r.conflito ? "Os acessos mudaram em outra tela. Confira a configuração atual e salve novamente." : "Há uma aba ou fonte inválida na seleção.";
       res.status(r.conflito ? 409 : 400);
       dados = await acessosDaEquipe(banco, id);
     }
