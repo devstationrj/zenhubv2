@@ -421,6 +421,12 @@ o servidor nem pede esses números às APIs para essa conta. `test/alcance-equip
 ficar **dentro** de outra: `arvoreDeEquipes` (`dominio/equipes.js`) monta a árvore (ordem por
 `posicao` e nome; um ciclo que apareça no banco sobe as duas para a raiz) e o macro `galho` em
 `_organograma.html` desenha as filhas abaixo da equipe de cima, com o mesmo tronco, nas duas telas.
+O desenho é um organograma de verdade: cada nível numa linha só (sem quebrar), centrado sob a
+equipe de cima, com a linha horizontal do primeiro ao último irmão desenhada por cada `.org-galho`
+(`::before`, metade no primeiro e no último); quando a árvore não cabe, a seção rola de lado
+(`.organograma{overflow-x:auto}`, a fileira com `width:max-content` encostada à esquerda — centrar um
+flex mais largo que o pai cortaria o começo). Cuidado: `.org-equipe` fica num galho em coluna, então
+um `flex-basis` nele vira altura. No celular volta a empilhar, com as filhas recuadas.
 Quem administra **arrasta a equipe pelo título** (`data-org-mover-equipe`, `organograma.js`) para
 dentro de outra, ou para a raiz; ao soltar numa equipe o menu pergunta **Dentro / Antes / Depois**
 dela. A rota é `POST /equipe/mover-equipe/` (`mover_equipe`, Administração + CSRF; `equipe`, `alvo`

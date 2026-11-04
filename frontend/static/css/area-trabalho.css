@@ -694,12 +694,23 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
 .org-foto.vaga{background:transparent; border:1px dashed var(--line-strong); color:var(--faint)}
 /* A linha que desce da raiz e a que liga as equipes. */
 .org-tronco{width:1px; height:28px; background:var(--line-strong)}
-.org-equipes{position:relative; display:flex; justify-content:center; gap:16px; flex-wrap:wrap; width:100%; padding-top:18px}
-.org-equipes::before{content:""; position:absolute; top:0; left:12%; right:12%; height:1px; background:var(--line-strong)}
-.org-equipes:has(> :only-child)::before{display:none}
-.org-equipe{position:relative; flex:0 1 300px; display:flex; flex-direction:column; gap:12px; padding:16px 18px 12px; background:var(--surface); border:1px solid var(--line); border-top:3px solid var(--eq); border-radius:var(--r); min-width:0}
-.org-ramo{position:absolute; left:50%; top:-19px; width:1px; height:18px; background:var(--line-strong)}
-.org-equipes:has(> :only-child) .org-ramo{top:-18px}
+/* Organograma de verdade (04/11/2026): cada nivel numa linha so, centrado sob a equipe de
+   cima, sem quebrar linha — quando nao cabe, a secao rola de lado. A ligacao e desenhada
+   por cada galho: a linha horizontal vai do centro do primeiro ao centro do ultimo irmao. */
+.organograma{width:100%; overflow-x:auto; overflow-y:hidden; padding-bottom:12px; align-items:stretch}
+.organograma>.org-raiz,.organograma>.org-tronco,.organograma>.org-sem-equipe,.organograma>.org-dica{margin-left:auto; margin-right:auto}
+/* Centrado quando cabe; quando e mais largo que a folha, encosta a esquerda e rola (centrar
+   um flex mais largo que o pai cortaria o comeco). */
+.org-equipes{position:relative; display:flex; justify-content:flex-start; align-items:flex-start; gap:0; flex-wrap:nowrap; width:max-content; min-width:100%; margin:0 auto; padding-top:18px}
+.org-equipes>.org-galho:first-child{margin-left:auto}
+.org-equipes>.org-galho:last-child{margin-right:auto}
+.org-galho{position:relative; display:flex; flex-direction:column; align-items:center; flex:0 0 auto; min-width:0; padding:0 8px}
+.org-galho::before{content:""; position:absolute; top:-18px; left:0; right:0; height:1px; background:var(--line-strong)}
+.org-galho:first-child::before{left:50%}
+.org-galho:last-child::before{right:50%}
+.org-galho:only-child::before{display:none}
+.org-equipe{position:relative; flex:0 0 auto; display:flex; flex-direction:column; gap:12px; padding:16px 18px 12px; background:var(--surface); border:1px solid var(--line); border-top:3px solid var(--eq); border-radius:var(--r); min-width:0}
+.org-ramo{position:absolute; left:50%; top:-19px; width:1px; height:19px; background:var(--line-strong)}
 .org-equipe-topo{display:flex; align-items:center; gap:8px; min-width:0}
 .org-cor{flex:none; width:10px; height:10px; border-radius:50%; background:var(--eq)}
 .org-equipe-topo h3{font-size:16px; font-weight:600; flex:1 1 auto; min-width:0; overflow-wrap:anywhere}
@@ -742,11 +753,12 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
 .org-aviso{position:fixed; left:50%; bottom:24px; transform:translate(-50%, 12px); z-index:62; padding:10px 16px; border-radius:var(--r-pill); background:var(--destaque-bg); color:var(--destaque-ink); font-size:13px; opacity:0; pointer-events:none; transition:opacity .16s, transform .16s}
 .org-aviso.visivel{opacity:1; transform:translate(-50%, 0)}
 /* A hierarquia das equipes (04/11/2026): as filhas abaixo da equipe, no mesmo desenho. */
-.org-galho{display:flex; flex-direction:column; align-items:center; flex:0 1 auto; min-width:0; max-width:100%}
-.org-galho>.org-equipe{flex:0 1 300px; width:300px; max-width:100%}
+.org-galho>.org-equipe{width:300px}
 .org-filhas{padding-top:18px}
 .org-filhas>.org-galho>.org-equipe{width:260px}
+.org-filhas .org-filhas>.org-galho>.org-equipe{width:240px}
 .org-galho .org-tronco{height:18px}
+.org-sem-equipe{margin-left:auto; margin-right:auto}
 [data-org-arrastar] .org-equipe-topo{cursor:grab}
 [data-org-arrastar] .org-equipe-topo:active{cursor:grabbing}
 .org-equipe.org-pegando{opacity:.35}
@@ -772,9 +784,11 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
 @media(max-width:700px){
   .org-equipes::before{display:none}
   .org-ramo{display:none}
-  .org-equipe{flex-basis:100%}
-  .org-galho{width:100%}
-  .org-galho>.org-equipe,.org-filhas>.org-galho>.org-equipe{width:100%}
+  .organograma{overflow:visible}
+  .org-equipes{flex-wrap:wrap; min-width:0; width:100%; gap:12px}
+  .org-galho{width:100%; padding:0}
+  .org-galho::before{display:none}
+  .org-galho>.org-equipe,.org-filhas>.org-galho>.org-equipe,.org-filhas .org-filhas>.org-galho>.org-equipe{width:100%}
   .org-filhas{padding-left:12px; border-left:2px solid var(--line-strong)}
   .org-no{min-width:0; width:100%}
   .org-acoes .btn{min-height:44px}
