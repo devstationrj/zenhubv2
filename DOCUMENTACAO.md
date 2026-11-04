@@ -390,6 +390,31 @@ seletor voltava vazio e salvar outra informação removia a liderança. Agora re
 a escolha. O checkbox global antigo foi retirado dos formulários de pessoa, com orientação
 para gerenciar a liderança nos setores. Valores históricos continuam preservados, sem migração.
 
+**Equipe tem duas visões, e o organograma se arrasta** (04/11/2026). Em `/equipe/`, os botões
+**Minha equipe** (o padrão, descrito abaixo) e **Toda a empresa** (`?ver=empresa`): o organograma
+inteiro — a raiz, cada equipe com líder e membros, e "Sem equipe" —, **visível a qualquer conta
+logada**, inclusive Diretoria, sem botão de editar, excluir ou abas. É o mesmo desenho da
+Administração: o macro `organograma(raiz, equipes, sem_equipe, { administrar, arrastar })` em
+`parciais/_organograma.html` serve as duas telas (a Administração com `administrar: true`, que põe
+os botões e o link do líder). **Quem administra arrasta as pessoas** (`static/js/organograma.js`,
+carregado nas abas Equipe e Administração): pega-se um membro ou o bloco do líder e solta-se em
+outra equipe ou em "Sem equipe"; vindo de uma equipe para outra, um menu pergunta **Mover** ou
+**Manter nas duas** (a pessoa fica nas duas: é "clonar"); de "Sem equipe" para uma equipe, ou de
+uma equipe para "Sem equipe", grava direto. Esc, soltar fora ou na própria equipe cancelam; no
+celular, segure um instante antes de arrastar. A rota é `POST /equipe/mover/`
+(`mover_pessoa_equipe`, em `visoes/administracao.js`, `exigirAdministracao` + CSRF: o atributo
+`data-org-arrastar` só vai para quem administra, mas a rota confere de novo), com `pessoa`, `de`,
+`para` (ids, vazio = sem equipe) e `modo=mover|clonar`; `moverPessoa` em `dominio/equipes.js` grava
+numa transação e responde 409 se a tela estava desatualizada (a pessoa já não está na origem), 404
+para pessoa/equipe inexistente e 400 sem origem nem destino. **O líder que sai da equipe deixa de
+liderá-la** (`lider_id` vira nulo); clonado, continua líder. Pessoa inativa não entra. Criar,
+renomear e definir líder continuam na Administração. Depois de gravar, as contas das equipes
+envolvidas recebem `permissoes` (as abas por equipe mudam com o vínculo) e os assuntos `equipe` e
+`administracao` são publicados: a tela Equipe é bloco vivo e recarrega sozinha; a Administração
+recarrega a página. `test/organograma.test.js` cobre as visões, as permissões e a rota;
+`node scripts/verificar-organograma.mjs` faz o arraste real no Chrome (menu, clonar, Esc, líder
+para "Sem equipe", Administração) com 12 capturas.
+
 **Equipe mostra o organograma da própria equipe** (22/10/2026): `/equipe/` consulta os vínculos
 da conta e exibe nome/cor/descrição da equipe, líder atribuído àquela equipe e seus membros,
 com foto, área, biografia e presença. Quem participa de várias equipes troca pelo seletor

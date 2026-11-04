@@ -4,6 +4,18 @@
   {% if p.usuario_id == usuario.id %}<span class="pill">Você</span>{% endif %}
   {% if p.bio %}<p class="pessoa-bio">{{ p.bio }}</p>{% endif %}
 </article>{% endmacro %}
+{% from "parciais/_organograma.html" import organograma with context %}
+{# Duas visões (04/11/2026): a minha equipe (o organograma do próprio setor) e a
+   empresa inteira (o mesmo organograma da Administração, para todo mundo ver; quem
+   administra arrasta as pessoas entre as equipes ali mesmo). #}
+<nav class="equipe-visoes" aria-label="Visão da equipe">
+  <a class="btn {% if ver != 'empresa' %}primary{% endif %}" href="{{ url('equipe') }}" {% if ver != 'empresa' %}aria-current="page"{% endif %}>Minha equipe</a>
+  <a class="btn {% if ver == 'empresa' %}primary{% endif %}" href="{{ url('equipe') }}?ver=empresa" {% if ver == 'empresa' %}aria-current="page"{% endif %}>Toda a empresa</a>
+</nav>
+{% if ver == 'empresa' %}
+{{ organograma(raiz, equipes, sem_equipe, { administrar: false, arrastar: pode_administrar }) }}
+{% if pode_administrar and ve_aba('administracao') %}<p class="tip">Criar, renomear e definir o líder de cada equipe continua na <a href="{{ url('administracao') }}">Administração</a>.</p>{% endif %}
+{% else %}
 {% if minhas | length > 1 %}<nav class="minhas-equipes-seletor" aria-label="Suas equipes">{% for e in minhas %}<a class="btn {% if e.id == equipe.id %}primary{% endif %}" href="{{ url('equipe') }}?equipe={{ e.id }}" {% if e.id == equipe.id %}aria-current="page"{% endif %}>{{ e.nome }}</a>{% endfor %}</nav>{% endif %}
 {% if equipe %}
 <section class="minha-equipe cor-{{ equipe.cor }}" aria-label="Organograma de {{ equipe.nome }}">
@@ -13,3 +25,4 @@
 </section>
 {% else %}<section class="panel"><header><h2>Você ainda não está em uma equipe</h2></header><div class="body"><p>Quando sua conta for atribuída a uma equipe, o líder e os membros aparecerão aqui.</p>{% if pode_administrar and ve_aba('administracao') %}<a class="btn primary" href="{{ url('administracao') }}">Gerenciar equipes</a>{% else %}<p class="tip">Peça a quem administra o painel para vincular sua conta.</p>{% endif %}</div></section>{% endif %}
 {% if pode_administrar and ve_aba('administracao') %}<p class="tip">Para gerenciar todas as equipes, pessoas e acessos, abra a <a href="{{ url('administracao') }}">Administração</a>.</p>{% endif %}
+{% endif %}

@@ -138,6 +138,7 @@ export const ROTAS = {
   influenciadores: "/influenciadores/",
   perfis: "/perfis/",
   equipe: "/equipe/",
+  mover_pessoa_equipe: "/equipe/mover/",
   conexoes: "/conexoes/",
 
   administracao: "/administracao/",

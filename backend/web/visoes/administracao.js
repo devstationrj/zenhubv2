@@ -17,8 +17,8 @@ import { contasDaEquipe, todasAsContas } from "../../dominio/notificacoes.js";
 import { aceitarPedidoDeAcesso, salvarPessoaComConta } from "../../dominio/pessoas.js";
 import { DEFINICAO_TROCAR_SENHA, definicaoDeEquipe, definicaoDePessoa } from "../definicoes.js";
 import { Formulario } from "../formulario.js";
-import { ROTAS, url } from "../rotas.js";
-import { exigirAdministracao } from "../seguranca.js";
+import { caminhoSeguro, ROTAS, url } from "../rotas.js";
+import { ehChamadaDeFundo, exigirAdministracao } from "../seguranca.js";
 import { idDe, naoEncontrado } from "./comum.js";
 import { registrarFotoDePessoa } from "./foto-pessoa.js";
 
@@ -114,6 +114,32 @@ export function registrarAdministracao(app, ctx) {
       voltar_para: url("administracao"),
     });
   };
+
+  // Arrastar uma pessoa no organograma (tela Equipe > Empresa e Administracao):
+  // pessoa, de (equipe de origem ou vazio), para (destino ou vazio), modo = mover | clonar.
+  // Quem administra move; a tela dos outros so mostra. Pelo fetch responde 204/erro em
+  // JSON; sem JavaScript, volta para a tela de origem (next).
+  app.post(ROTAS.mover_pessoa_equipe, exigirAdministracao, async (req, res) => {
+    const pessoa = idDe(req.body.pessoa);
+    const de = req.body.de ? idDe(req.body.de) : null;
+    const para = req.body.para ? idDe(req.body.para) : null;
+    const clonar = req.body.modo === "clonar";
+    const fundo = ehChamadaDeFundo(req);
+    const volta = caminhoSeguro(req.body.next, `${url("equipe")}?ver=empresa`);
+    const recusar = (status, erro) => (fundo ? res.status(status).json({ ok: false, erro }) : res.status(status).renderizar("erros/404.html", { titulo: "Não deu para mover", mensagem: erro }));
+    if (!pessoa || (req.body.de && !de) || (req.body.para && !para)) return recusar(400, "Pedido incompleto.");
+    try {
+      const afetadas = new Set([...(de ? await contasDaEquipe(banco, de) : []), ...(para ? await contasDaEquipe(banco, para) : [])]);
+      const r = await equipes.moverPessoa(banco, { pessoa, de, para, clonar });
+      hub.recarregarContas([...afetadas], { exceto: req.usuario.id });
+      anotar(req, r.clonou ? `pôs "${r.pessoa}" também em "${r.para}"` : r.para ? `moveu "${r.pessoa}" ${r.de ? `de "${r.de}" ` : ""}para "${r.para}"` : `tirou "${r.pessoa}" de "${r.de}"`);
+      hub.publicarVarios(["equipe", "administracao"]);
+    } catch (erro) {
+      if (!erro.status) throw erro;
+      return recusar(erro.status, erro.message);
+    }
+    return fundo ? res.status(204).end() : res.redirect(303, volta);
+  });
 
   app.route(ROTAS.criar_equipe)
     .get(exigirAdministracao, (req, res) => formularioDeEquipe(req, res, null))

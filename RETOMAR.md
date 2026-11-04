@@ -1,8 +1,24 @@
 # Retomar daqui — Central Zen
 
-Última sessão: 03/11/2026 (branch `separa-backend-frontend`, Render em https://central-1xxk.onrender.com).
+Última sessão: 04/11/2026 (branch `separa-backend-frontend`, Render em https://central-1xxk.onrender.com).
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
+
+### Equipe: toda a empresa e organograma arrastável (04/11/2026, Claude)
+
+- Pedido: o organograma da Administração visível para toda a empresa na tela Equipe (uma visão
+  da empresa e a "Minha equipe" como estava), editável arrastando pessoas, ou clonando quando a
+  pessoa é de duas equipes.
+- `/equipe/?ver=empresa` para qualquer conta (sem botões de administrar); `parciais/_organograma.html`
+  é o macro compartilhado com a Administração. Arraste só para quem administra
+  (`static/js/organograma.js`): menu **Mover / Manter nas duas** ao soltar em outra equipe; "Sem
+  equipe" tira da equipe; líder que sai deixa de liderar. Rota `POST /equipe/mover/`
+  (`moverPessoa` em `dominio/equipes.js`, 409 se desatualizado). Sem migração.
+- **Premissa assumida**: quem arrasta é quem administra (o mesmo que edita equipes); líderes de
+  setor não arrastam. Se o usuário quiser liberar ao líder da equipe, é uma regra a mais na rota.
+- Validação: **570 testes SQLite** (suíte inteira), os 12 novos também em pg-mem, auditoria limpa,
+  `node scripts/verificar-organograma.mjs` com arraste real (12 capturas, dois temas, celular).
+- **Pendente de aprovação do usuário antes do commit.**
 
 ### Mural: o portal da empresa inteira (03/11/2026, Claude) — primeira versão, refeita duas vezes
 

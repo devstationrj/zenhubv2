@@ -145,3 +145,34 @@ export async function organogramaDaConta(banco, usuarioId, selecionada = null) {
     WHERE m.equipe_id = ? ORDER BY r.nome`, [id])).map((p) => ({ ...p, ativo: Boolean(p.ativo), iniciais: iniciaisDe(p.nome) }));
   return { minhas, equipe: { ...equipe, lider: pessoas.find((p) => p.id === equipe.lider_id) ?? null, membros: pessoas.filter((p) => p.id !== equipe.lider_id), total: pessoas.length } };
 }
+
+/**
+ * Arrastar uma pessoa no organograma (04/11/2026): tira de uma equipe (`de`), poe em
+ * outra (`para`), ou as duas coisas. `clonar` = mantem na de origem (a pessoa fica nas
+ * duas). `de` e `para` sao ids de equipe ou null ("sem equipe"). Quem lidera a equipe
+ * de origem e sai dela deixa de lidera-la. Erros levam `status`: 404 (nao existe) e
+ * 409 (a tela estava desatualizada: a pessoa ja nao esta na equipe de origem).
+ */
+export async function moverPessoa(banco, { pessoa, de = null, para = null, clonar = false }) {
+  const falha = (status, mensagem) => Object.assign(new Error(mensagem), { status });
+  if (!de && !para) throw falha(400, "Diga de onde a pessoa sai ou para onde vai.");
+  const quem = await banco.um("SELECT id, nome, ativo FROM core_responsavel WHERE id = ?", [pessoa]);
+  if (!quem) throw falha(404, "Esta pessoa não existe.");
+  const origem = de ? await banco.um("SELECT id, nome, lider_id FROM core_equipe WHERE id = ?", [de]) : null;
+  if (de && !origem) throw falha(404, "A equipe de origem não existe mais.");
+  const destino = para ? await banco.um("SELECT id, nome FROM core_equipe WHERE id = ?", [para]) : null;
+  if (para && !destino) throw falha(404, "A equipe de destino não existe mais.");
+  if (!quem.ativo && destino) throw falha(409, "Pessoa inativa não entra em equipe.");
+
+  return banco.transacao(async (tx) => {
+    const estaNa = async (equipeId) => Boolean(await tx.um("SELECT 1 AS um FROM core_equipemembro WHERE equipe_id = ? AND pessoa_id = ?", [equipeId, pessoa]));
+    if (origem && !(await estaNa(origem.id))) throw falha(409, `${quem.nome} já não está em ${origem.nome}. Recarregue a tela.`);
+    if (destino && !(await estaNa(destino.id))) await tx.inserir("core_equipemembro", { equipe_id: destino.id, pessoa_id: pessoa });
+    const saiu = Boolean(origem && !clonar && origem.id !== destino?.id);
+    if (saiu) {
+      await tx.executar("DELETE FROM core_equipemembro WHERE equipe_id = ? AND pessoa_id = ?", [origem.id, pessoa]);
+      if (origem.lider_id === pessoa) await tx.executar("UPDATE core_equipe SET lider_id = NULL WHERE id = ?", [origem.id]);
+    }
+    return { pessoa: quem.nome, de: origem?.nome ?? null, para: destino?.nome ?? null, saiu, clonou: Boolean(destino && origem && !saiu) };
+  });
+}

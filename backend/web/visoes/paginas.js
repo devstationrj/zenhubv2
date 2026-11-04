@@ -3,7 +3,7 @@
 
 import * as consultas from "../../dominio/consultas.js";
 import * as repositorio from "../../dominio/repositorio.js";
-import { organogramaDaConta } from "../../dominio/equipes.js";
+import { listarEquipes, organogramaDaConta, pessoasElegiveis, raizDoOrganograma } from "../../dominio/equipes.js";
 import { primeiroDoMes } from "../../dominio/tempo.js";
 import { estado, INTEGRACOES, temColetaAutomatica } from "../../integracoes/registro.js";
 import { avisosDaColeta, CANAL_DA_INTEGRACAO } from "../../integracoes/servico.js";
@@ -175,11 +175,21 @@ export function registrarPaginas(app, ctx) {
     estado: !p.usuario_id || !p.conta_ativa ? "sem-acesso" : ctx.hub.estaOnline(p.usuario_id) ? "online" : "offline",
   }));
 
+  // Toda a empresa (?ver=empresa): o organograma inteiro, o mesmo da Administracao,
+  // para qualquer conta logada. Quem administra arrasta as pessoas entre as equipes.
+  async function organogramaDaEmpresa() {
+    const equipes = await listarEquipes(banco);
+    const alocadas = new Set(equipes.flatMap((e) => [e.lider?.id, ...e.membros.map((m) => m.id)]).filter(Boolean));
+    return { equipes, raiz: await raizDoOrganograma(banco), sem_equipe: (await pessoasElegiveis(banco)).filter((p) => !alocadas.has(p.id)) };
+  }
+
   app.get(ROTAS.equipe, exigirLogin, async (req, res) => {
+    const ver = req.query.ver === "empresa" ? "empresa" : "minha";
     const selecionada = req.query.equipe === undefined ? null : idDe(req.query.equipe);
     if (req.query.equipe !== undefined && !selecionada) return naoEncontrado(res);
-    const dados = await organogramaDaConta(banco, req.usuario.id, selecionada);
-    if (!dados) return naoEncontrado(res);
+    const minha = ver === "empresa" ? null : await organogramaDaConta(banco, req.usuario.id, selecionada);
+    if (ver !== "empresa" && !minha) return naoEncontrado(res);
+    const dados = { ver, ...(ver === "empresa" ? await organogramaDaEmpresa() : minha) };
     if (dados.equipe) {
       const todos = comEstado([dados.equipe.lider, ...dados.equipe.membros].filter(Boolean));
       dados.equipe.lider = todos.find((p) => p.id === dados.equipe.lider_id) ?? null;
@@ -191,7 +201,7 @@ export function registrarPaginas(app, ctx) {
       dados: {
         aba: "equipe",
         titulo: "Equipe",
-        subtitulo: dados.equipe ? `seu time · ${dados.equipe.nome}` : "seu time e quem lidera",
+        subtitulo: ver === "empresa" ? "o organograma da empresa inteira" : dados.equipe ? `seu time · ${dados.equipe.nome}` : "seu time e quem lidera",
         ...dados,
       },
     });
