@@ -46,6 +46,15 @@
       <small class="form-ajuda"><input type="checkbox" name="{{ c.nome }}-limpar" id="{{ c.id }}_limpar"> Remover a imagem atual</small>
     {% endif %}
 
+  {% elif c.widget == "documento" %}
+    {% if c.arquivoAtual %}
+      <small class="form-ajuda">Arquivo atual: <a href="{{ c.baixar }}">{{ c.arquivoNome or "baixar" }}</a>{% if c.arquivoTamanho %} · {{ c.arquivoTamanho | tamanho }}{% endif %}</small>
+    {% endif %}
+    <input type="file" name="{{ c.nome }}" id="{{ c.id }}">
+    {% if c.arquivoAtual %}
+      <small class="form-ajuda"><input type="checkbox" name="{{ c.nome }}-limpar" id="{{ c.id }}_limpar"> Remover o arquivo atual</small>
+    {% endif %}
+
   {% else %}
     <input type="{{ c.tipoHtml }}" name="{{ c.nome }}" id="{{ c.id }}" value="{{ c.valor }}"
       {% if c.placeholder %}placeholder="{{ c.placeholder }}"{% endif %}

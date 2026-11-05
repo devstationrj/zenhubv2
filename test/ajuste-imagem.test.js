@@ -38,11 +38,12 @@ before(async () => {
   await liberarAba(app.banco, "perfis", true);
   await app.criarConta("editor", "Marketing", { pessoa: "Edna Editora" });
   await app.criarConta("leitor", "Diretoria", { pessoa: "Leo Leitor" });
+  const equipe = await app.equipeDeTeste("Marketing", ["editor", "leitor"]);
   editor = app.navegador(); await editor.entrar("editor");
   leitor = app.navegador(); await leitor.entrar("leitor");
   assert.equal((await salvar(leitor, "/mural/novo/", { titulo: "Com capa", texto: "x" }, PNG)).status, 302);
   capaDoAviso = (await app.banco.um("SELECT capa FROM core_aviso WHERE titulo = 'Com capa'")).capa;
-  assert.equal((await salvar(editor, "/cadastro/projeto/novo/", { nome: "Projeto com capa", status: "andamento", progresso: "10", cor: "azul", borda: "fina", fonte: "padrao", descricao: "" }, PNG)).status, 302);
+  assert.equal((await salvar(editor, "/cadastro/projeto/novo/", { nome: "Projeto com capa", status: "andamento", progresso: "10", cor: "azul", borda: "fina", fonte: "padrao", descricao: "", equipe: String(equipe) }, PNG)).status, 302);
   capaDoProjeto = (await app.banco.um("SELECT capa FROM core_projeto WHERE nome = 'Projeto com capa'")).capa;
 });
 after(async () => {

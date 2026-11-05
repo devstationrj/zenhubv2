@@ -4,6 +4,23 @@
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
 
+### Projetos e arquivos sempre de uma equipe; arquivo de verdade anexado (05/11/2026, Claude)
+
+- Pedido: tudo em Projetos e Arquivos é de uma equipe (quem não tem equipe só a Administração vê);
+  o que já existia vai para o Marketing (arquivos e o projeto Zen Cast; os outros projetos ficam
+  sem equipe para cada setor assumir); a aba Arquivos anexa o arquivo de verdade (PDF, Excel,
+  PowerPoint…), não só o link.
+- Migração **0030_arquivos_anexados**: `core_arquivo.arquivo`, `arquivo_nome`, `arquivo_tamanho`
+  e a atribuição ao Marketing (`atribuirAoMarketing`, só se existir a equipe "Marketing" — no
+  banco local não existe, então nada muda lá; no Render existe). Backup local em
+  `central-zen-backups/db-antes-arquivos-anexados-*.sqlite3`.
+- Regra: `filtroDeEquipe` sem equipe → `1=0` (nada) e nulo só para quem administra; `exigirEquipe`
+  vale para todo mundo. Download em `/arquivos/<id>/baixar/`. Detalhes em DOCUMENTACAO.md.
+- **Havia outra sessão editando o repositório ao mesmo tempo** (um erro de sintaxe em
+  `migracoes.js` corrigido aqui; `paleta.js` reorganizado; `package-lock.json` com versões
+  novas, deixado fora do commit).
+- Validação: suíte SQLite inteira, pg-mem nos testes novos, auditoria limpa.
+
 ### Alcance por equipe, hierarquia do organograma e paleta de cores (04/11/2026, Claude)
 
 - Pedidos: cada equipe só vê o que é dela em **Projetos, Arquivos e Métricas**; a **hierarquia** das

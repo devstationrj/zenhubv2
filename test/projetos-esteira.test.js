@@ -11,8 +11,9 @@ before(async()=>{
   app=await subir();
   for(const [u,g] of [["admin","Administracao"],["editor","Marketing"],["leitor","Diretoria"]]) await app.criarConta(u,g);
   [admin,editor,leitor]=await Promise.all(["admin","editor","leitor"].map(async u=>{const n=app.navegador();await n.entrar(u);return n}));
-  p1=await repo.inserir(app.banco,"projeto",{nome:"Campanha A",status:"andamento"});
-  p2=await repo.inserir(app.banco,"projeto",{nome:"Campanha B",status:"andamento"});
+  const equipe=await app.equipeDeTeste("Marketing",["admin","editor","leitor"]);
+  p1=await repo.inserir(app.banco,"projeto",{nome:"Campanha A",status:"andamento",equipe});
+  p2=await repo.inserir(app.banco,"projeto",{nome:"Campanha B",status:"andamento",equipe});
   etapas1=await esteira.etapas(app.banco,"2026-10-22",p1);
   etapas2=await esteira.etapas(app.banco,"2026-10-22",p2);
 });

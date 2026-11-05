@@ -35,7 +35,9 @@ before(async () => {
   await app.criarConta("leitor", "Diretoria");
   const pessoa = async (nome) => (await app.banco.um("SELECT id FROM core_responsavel WHERE nome = ?", [nome])).id;
   design = await equipes.salvarEquipe(app.banco, { nome: "Design", cor: "rosa", descricao: "", lider: await pessoa("Ana Lima"), membros: [] });
-  projeto = await repo.inserir(app.banco,"projeto",{nome:"Projeto de teste",status:"andamento"});
+  // O projeto e de uma equipe com todo mundo (05/11/2026); a de Design continua so da Ana, para a permissao por equipe dos trabalhos.
+  const todos = await app.equipeDeTeste("Marketing", ["ana", "caio", "admin", "leitor"]);
+  projeto = await repo.inserir(app.banco,"projeto",{nome:"Projeto de teste",status:"andamento",equipe:todos});
   etapas = await esteira.etapas(app.banco, hoje, projeto);
   [ana, caio, admin, leitor] = await Promise.all(["ana", "caio", "admin", "leitor"].map(async (u) => {
     const n = app.navegador();

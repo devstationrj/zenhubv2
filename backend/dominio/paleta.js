@@ -40,9 +40,18 @@ export function cssDaPaleta(criadas) {
     .join("\n");
 }
 
-/** Apagar uma cor: o que a usava volta para a cor padrao do campo. */
+/**
+ * Onde uma cor e usada e o padrao de cada campo: todo modelo com `paleta: true` em
+ * modelos.js precisa estar aqui, senao apagar a cor deixa a linha com um `p<id>` sem CSS.
+ */
+const USOS_DA_COR = [
+  ["core_equipe", "azul"], ["core_projeto", "azul"], ["core_etapa", "azul"],
+  ["core_quadro", "azul"], ["core_lista", "cinza"], ["core_cartao", "amarelo"],
+];
+
+/** Apagar uma cor: o que a usava volta para a cor padrao do campo, numa transacao. */
 export async function limparUsosDaCor(banco, valor) {
-  for (const [tabela, padrao] of [["core_equipe", "azul"], ["core_projeto", "azul"], ["core_quadro", "azul"], ["core_lista", "cinza"], ["core_cartao", "amarelo"]]) {
-    await banco.executar(`UPDATE ${tabela} SET cor = ? WHERE cor = ?`, [padrao, valor]);
-  }
+  return banco.transacao(async (tx) => {
+    for (const [tabela, padrao] of USOS_DA_COR) await tx.executar(`UPDATE ${tabela} SET cor = ? WHERE cor = ?`, [padrao, valor]);
+  });
 }

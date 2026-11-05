@@ -1,11 +1,13 @@
 // O alcance por equipe (04/11/2026): cada equipe so ve o que e dela em Projetos,
 // Arquivos e Metricas.
 //
-// A regra e uma so, e vale para ler e para gravar:
+// A regra e uma so, e vale para ler e para gravar (05/11/2026: projeto e arquivo sao
+// SEMPRE de uma equipe):
 //   - um projeto (ou um arquivo sem projeto) tem `equipe_id`: so os membros dessa
-//     equipe o veem; sem equipe (nulo, o legado e o que quem administra marca como
-//     "toda a empresa"), todo mundo ve;
-//   - o arquivo COM projeto e da equipe do projeto, seja o que for o seu proprio campo;
+//     equipe o veem; sem equipe (nulo: o que ficou do passado e ainda nao foi
+//     atribuido), SO quem administra ve, ate alguem escolher a equipe dona;
+//   - o arquivo COM projeto e da equipe do projeto; se o projeto ainda nao tem equipe,
+//     vale a equipe do proprio arquivo;
 //   - quem administra (e o superusuario) ve tudo.
 // `alcance` e o mesmo objeto da esteira (`tudo`, `equipes`, `pessoa`): os trabalhos
 // seguem o projeto em que estao.
@@ -22,9 +24,9 @@ export async function alcanceDaEquipe(banco, usuario) {
   return { tudo, pessoa, equipes: new Set(equipes) };
 }
 
-/** Esta conta ve o que e desta equipe? Sem equipe, todo mundo ve. */
+/** Esta conta ve o que e desta equipe? Sem equipe, so quem administra. */
 function veDaEquipe(alcance, equipeId) {
-  return !equipeId || Boolean(alcance?.tudo) || Boolean(alcance?.equipes?.has(equipeId));
+  return Boolean(alcance?.tudo) || (Boolean(equipeId) && Boolean(alcance?.equipes?.has(equipeId)));
 }
 
 /**
@@ -34,12 +36,12 @@ function veDaEquipe(alcance, equipeId) {
 export function filtroDeEquipe(alcance, expressao) {
   if (!alcance || alcance.tudo) return { sql: "1=1", parametros: [] };
   const ids = [...alcance.equipes];
-  if (!ids.length) return { sql: `(${expressao}) IS NULL`, parametros: [] };
-  return { sql: `((${expressao}) IS NULL OR (${expressao}) IN (${ids.map(() => "?").join(",")}))`, parametros: ids };
+  if (!ids.length) return { sql: "1=0", parametros: [] };
+  return { sql: `(${expressao}) IN (${ids.map(() => "?").join(",")})`, parametros: ids };
 }
 
-/** A equipe efetiva de um arquivo: a do projeto, se tem projeto; senao a dele. */
-export const EQUIPE_DO_ARQUIVO = "CASE WHEN a.projeto_id IS NULL THEN a.equipe_id ELSE p.equipe_id END";
+/** A equipe efetiva de um arquivo: a do projeto, se o projeto tem equipe; senao a dele. */
+export const EQUIPE_DO_ARQUIVO = "COALESCE(p.equipe_id, a.equipe_id)";
 
 /** Esta conta ve este projeto (a linha de core_projeto)? */
 export const veProjeto = (alcance, projeto) => Boolean(projeto) && veDaEquipe(alcance, projeto.equipe_id);
@@ -48,7 +50,6 @@ export const veProjeto = (alcance, projeto) => Boolean(projeto) && veDaEquipe(al
 export async function veArquivo(banco, alcance, arquivo) {
   if (!arquivo) return false;
   if (alcance.tudo) return true;
-  if (!arquivo.projeto_id) return veDaEquipe(alcance, arquivo.equipe_id);
-  const p = await banco.um("SELECT equipe_id FROM core_projeto WHERE id = ?", [arquivo.projeto_id]);
-  return veProjeto(alcance, p);
+  const p = arquivo.projeto_id ? await banco.um("SELECT equipe_id FROM core_projeto WHERE id = ?", [arquivo.projeto_id]) : null;
+  return veDaEquipe(alcance, p?.equipe_id ?? arquivo.equipe_id);
 }

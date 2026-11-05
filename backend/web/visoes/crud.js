@@ -34,6 +34,7 @@ import { Formulario } from "../formulario.js";
 import { DEFINICOES } from "../definicoes.js";
 import { url } from "../rotas.js";
 import { conferirImagem, guardarImagem, apagarImagem, nomeParaMostrar } from "../uploads.js";
+import { tipoDoAnexo } from "../../arquivos.js";
 import { destinoSeguro, idDe, naoEncontrado } from "./comum.js";
 
 const MENSAGEM_DE_CONFLITO_UNICO = "Alguém acabou de criar um registro igual a este. Confira a lista antes de salvar de novo.";
@@ -56,6 +57,29 @@ function planoDaImagem(ficha, form, req) {
   return null;
 }
 
+/**
+ * O documento proprio do cadastro (ficha.documentoProprio = { campo, pasta }, 05/11/2026):
+ * o arquivo anexado na aba Arquivos. Qualquer tipo que o chat aceita (PDF, documento,
+ * planilha, apresentacao, ZIP, audio, imagem, video), conferido pelos primeiros bytes
+ * e pela extensao; o nome original e o tamanho vao em <campo>_nome e <campo>_tamanho.
+ */
+function planoDoDocumento(ficha, form, req) {
+  if (!ficha.documentoProprio) return null;
+  const campo = ficha.documentoProprio.campo;
+  if (req.documentoRecusado) form.erros[campo] = [req.documentoRecusado];
+  else if (req.documento) {
+    const t = tipoDoAnexo(req.documento.buffer.subarray(0, 32), req.documento.nome);
+    if (t.erro) form.erros[campo] = ["Esse tipo de arquivo não entra. Mande PDF, documento, planilha, apresentação, ZIP, áudio, imagem ou vídeo."];
+    else return { ext: t.ext, buffer: req.documento.buffer, nome: nomeParaMostrar(req.documento.nome), tamanho: req.documento.buffer.length };
+  }
+  return null;
+}
+const camposDoDocumento = (ficha, caminho, plano) => (ficha.documentoProprio ? {
+  [ficha.documentoProprio.campo]: caminho,
+  [`${ficha.documentoProprio.campo}_nome`]: plano?.nome ?? "",
+  [`${ficha.documentoProprio.campo}_tamanho`]: plano?.tamanho ?? 0,
+} : {});
+
 export function fluxoDeCriacao(ctx, ficha) {
   const { banco, config, servicos } = ctx;
   const definicao = typeof ficha.definicao === "object" ? ficha.definicao : DEFINICOES[ficha.definicao];
@@ -71,14 +95,18 @@ export function fluxoDeCriacao(ctx, ficha) {
 
     if (enviado && (await form.validar())) {
       const plano = planoDaImagem(ficha, form, req);
+      const documento = planoDoDocumento(ficha, form, req);
       if (!form.temErros) {
         let caminho = "";
+        let caminhoDoDocumento = "";
         const pasta = ficha.imagemPropria?.pasta ?? ficha.pastaImagem;
         if (plano) caminho = await guardarImagem(config.pastaMidia, plano.buffer, plano.ext, new Date(), pasta);
+        if (documento) caminhoDoDocumento = await guardarImagem(config.pastaMidia, documento.buffer, documento.ext, new Date(), ficha.documentoProprio.pasta);
         const valores = {
           ...form.valores,
           ...(ficha.comImagem ? { imagem: "" } : {}),
           ...(ficha.imagemPropria ? { [ficha.imagemPropria.campo]: caminho } : {}),
+          ...camposDoDocumento(ficha, caminhoDoDocumento, documento),
           ...ficha.extras,
           ...(await ficha.automaticos?.(req)),
         };
@@ -90,6 +118,7 @@ export function fluxoDeCriacao(ctx, ficha) {
           return res.redirect(destinoSeguro(req, padrao));
         }
         await apagarImagem(config.pastaMidia, caminho);
+        await apagarImagem(config.pastaMidia, caminhoDoDocumento);
         form.erroGeral(MENSAGEM_DE_CONFLITO_UNICO);
       }
     }
@@ -122,8 +151,20 @@ export function fluxoDeEdicao(ctx, ficha) {
 
     let conflitou = false;
     const plano = enviado && (await form.validar()) ? planoDaImagem(ficha, form, req) : null;
+    const documento = enviado && !form.temErros ? planoDoDocumento(ficha, form, req) : null;
     if (enviado && !form.temErros) {
       const valores = { ...form.valores, ...ficha.extras, ...(await ficha.automaticos?.(req)) };
+
+      // O documento anexado: chegou um novo (troca), ou pediram para tirar.
+      const campoDoDocumento = ficha.documentoProprio?.campo;
+      const documentoAnterior = campoDoDocumento ? instancia[campoDoDocumento] : "";
+      let documentoNovo = "";
+      if (documento) {
+        documentoNovo = await guardarImagem(config.pastaMidia, documento.buffer, documento.ext, new Date(), ficha.documentoProprio.pasta);
+        Object.assign(valores, camposDoDocumento(ficha, documentoNovo, documento));
+      } else if (campoDoDocumento && req.body[`${campoDoDocumento}-limpar`]) {
+        Object.assign(valores, camposDoDocumento(ficha, "", null));
+      }
 
       // A imagem propria (a foto da pessoa): chegou uma nova, ou pediram para tirar.
       // Sem uma coisa nem outra, o campo nem entra na gravacao e a atual fica.
@@ -142,6 +183,7 @@ export function fluxoDeEdicao(ctx, ficha) {
       const r = await servicos.atualizar(ficha.chave, id, valores, { versao });
       // Nada fica sobrando no disco: a que saiu, se gravou; a que chegou, se nao gravou.
       if (campoDaImagem && campoDaImagem in valores) await apagarImagem(config.pastaMidia, r.ok ? anterior : nova);
+      if (campoDoDocumento && campoDoDocumento in valores) await apagarImagem(config.pastaMidia, r.ok ? documentoAnterior : documentoNovo);
 
       if (r.ok) {
         await ficha.aoEditar?.({ id, antes, req });

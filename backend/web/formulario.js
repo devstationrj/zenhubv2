@@ -10,6 +10,7 @@
 
 import { limparCampo, valorParaTela } from "../dominio/campos.js";
 import { MODELOS } from "../dominio/modelos.js";
+import { url } from "./rotas.js";
 import { paletaDeCores } from "../dominio/paleta.js";
 import * as repositorio from "../dominio/repositorio.js";
 
@@ -21,6 +22,7 @@ const TIPO_HTML = {
 
 function tipoDeWidget(d) {
   if (d.imagem) return "arquivo";
+  if (d.documento) return "documento";
   switch (d.tipo) {
     case "longo": return "textarea";
     case "escolha":
@@ -109,8 +111,8 @@ export class Formulario {
     this.valores = {};
 
     for (const d of this.especificacoes) {
-      // A arte viaja como arquivo, nao como campo de texto: quem trata e o upload.
-      if (d.imagem) continue;
+      // A arte (e o documento anexado) viaja como arquivo, nao como campo de texto: quem trata e o upload.
+      if (d.imagem || d.documento) continue;
 
       const contexto = d.tipo === "relacao"
         ? { opcoesDaRelacao: new Set((this.opcoes[d.nome] ?? []).map((o) => o.valor)) }
@@ -212,6 +214,12 @@ export class Formulario {
       if (widget === "arquivo") {
         campo.arquivoAtual = this.instancia?.[d.nome] || null;
         campo.aceita = "image/png,image/jpeg,image/gif,image/webp";
+      }
+      if (widget === "documento") {
+        campo.arquivoAtual = this.instancia?.[d.nome] || null;
+        campo.arquivoNome = this.instancia?.[`${d.nome}_nome`] || "";
+        campo.arquivoTamanho = Number(this.instancia?.[`${d.nome}_tamanho`] || 0);
+        campo.baixar = this.instancia?.id ? url("baixar_arquivo", this.instancia.id) : null;
       }
 
       return campo;

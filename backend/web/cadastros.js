@@ -57,8 +57,10 @@ export const CADASTROS = {
     volta: "arquivos",
     aba: "arquivos",
     imagemPropria: { campo: "capa", pasta: "arquivos" },
+    // O arquivo de verdade (05/11/2026), guardado em media/arquivos/docs/.
+    documentoProprio: { campo: "arquivo", pasta: "arquivos/docs" },
     texto: (o) => o.nome,
-    descreve: (o) => rotuloDe(TIPOS_ARQUIVO, o.tipo),
+    descreve: (o) => `${rotuloDe(TIPOS_ARQUIVO, o.tipo)}${o.arquivo ? ` · o arquivo anexado (${o.arquivo_nome}) também é apagado` : ""}`,
   },
   // A metrica nao e cadastro: os numeros vem integrados das plataformas
   // (integracoes/servico.js). Lancar ou corrigir a mao saiu do painel em 29/09/2026.

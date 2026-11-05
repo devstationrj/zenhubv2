@@ -108,6 +108,13 @@ export function criarMotorDeTemplates(config) {
   env.addFilter("linebreaks", linebreaks);
   env.addFilter("floatformat", (v, casas = 0) => numeroBr(v, casas));
   env.addFilter("pluralize", (n, sufixo = "s") => (Number(n) === 1 ? "" : sufixo));
+  // O tamanho de um arquivo, para a tela: "1,2 MB", "340 KB".
+  env.addFilter("tamanho", (bytes) => {
+    const n = Number(bytes) || 0;
+    if (n >= 1024 * 1024) return `${numeroBr(n / 1024 / 1024, 1)} MB`;
+    if (n >= 1024) return `${Math.round(n / 1024)} KB`;
+    return `${n} B`;
+  });
 
   env.addGlobal("url", url);
 

@@ -1,6 +1,7 @@
 // As telas de consulta (projetos, canais, influenciadores...) e as rotas
 // genericas de cadastro dos cinco modelos simples.
 
+import path from "node:path";
 import * as consultas from "../../dominio/consultas.js";
 import * as repositorio from "../../dominio/repositorio.js";
 import { arvoreDeEquipes, listarEquipes, niveisDaArvore, organogramaDaConta, pessoasElegiveis, raizDoOrganograma } from "../../dominio/equipes.js";
@@ -33,6 +34,17 @@ export function registrarPaginas(app, ctx) {
         projetos: await consultas.projetos(banco, await alcanceDaEquipe(banco, req.usuario)),
       },
     }));
+
+  // Baixar o arquivo anexado (05/11/2026): so quem ve o arquivo (alcance-equipe.js), com o nome original.
+  app.get(ROTAS.baixar_arquivo, exigirAba("arquivos"), async (req, res) => {
+    const id = idDe(req.params.pk);
+    const a = id ? await repositorio.obter(banco, "arquivo", id) : null;
+    if (!a || !a.arquivo || !(await veArquivo(banco, await alcanceDaEquipe(banco, req.usuario), a))) return naoEncontrado(res);
+    res.set("Cache-Control", "private, no-store");
+    return res.download(path.resolve(config.pastaMidia, a.arquivo), a.arquivo_nome || `arquivo.${a.arquivo.split(".").pop()}`, { dotfiles: "deny" }, (erro) => {
+      if (erro && !res.headersSent) res.status(404).type("text/plain").send("Não encontrado.");
+    });
+  });
 
   // Arquivos: aba propria (22/10/2026), agrupados por projeto, com filtro por tipo.
   app.get(ROTAS.arquivos, exigirLogin, async (req, res) =>
@@ -251,9 +263,10 @@ export function registrarPaginas(app, ctx) {
     presenca: tipo,
     extras: cadastro.extras,
     imagemPropria: cadastro.imagemPropria,
-    // A foto sai do disco junto com a pessoa.
-    arquivos: cadastro.imagemPropria
-      ? async (id) => [(await repositorio.obter(banco, cadastro.modelo, id))?.[cadastro.imagemPropria.campo]].filter(Boolean)
+    documentoProprio: cadastro.documentoProprio,
+    // A foto (e o documento anexado) sai do disco junto com o registro.
+    arquivos: cadastro.imagemPropria || cadastro.documentoProprio
+      ? async (id) => { const o = await repositorio.obter(banco, cadastro.modelo, id); return [o?.[cadastro.imagemPropria?.campo], o?.[cadastro.documentoProprio?.campo]].filter(Boolean); }
       : undefined,
     texto: cadastro.texto,
     descreve: cadastro.descreve,

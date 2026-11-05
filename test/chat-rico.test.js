@@ -131,8 +131,11 @@ describe("compartilhar e apagar", () => {
     const quadro = await repo.inserir(app.banco, "quadro", { nome: "Quadro da Ana", dono: contas.ana });
     const lista = await repo.inserir(app.banco, "lista", { nome: "A fazer", quadro, posicao: 0 });
     const cartao = await repo.inserir(app.banco, "cartao", { titulo: "Carrossel do mês", tipo: "demanda", lista, prioridade: "alta", posicao: 0, criado_por: contas.ana, prazo: "2026-12-01" });
-    const etapa = (await app.banco.um("SELECT id FROM core_etapa ORDER BY posicao")).id;
-    const trabalho = await repo.inserir(app.banco, "trabalho", { titulo: "Vídeo institucional", tipo: "video", etapa });
+    // O trabalho e de um projeto, e o projeto e de uma equipe com todo mundo (05/11/2026).
+    const equipe = await app.equipeDeTeste("Marketing", ["ana", "caio", "admin"]);
+    const projeto = await repo.inserir(app.banco, "projeto", { nome: "Institucional", status: "andamento", equipe });
+    const etapa = (await app.banco.um("SELECT id FROM core_etapa WHERE projeto_id = ? ORDER BY posicao", [projeto])).id;
+    const trabalho = await repo.inserir(app.banco, "trabalho", { titulo: "Vídeo institucional", tipo: "video", etapa, projeto });
 
     await ana.get("/chat/1/");
     const lista1 = JSON.parse((await ana.get("/chat/compartilhaveis/?q=carrossel")).texto);

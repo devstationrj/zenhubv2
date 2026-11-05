@@ -39,7 +39,7 @@ before(async () => {
   const projeto = (nome, equipe) => repositorio.inserir(app.banco, "projeto", { nome, status: "andamento", equipe, cor: "azul", borda: "fina", fonte: "padrao", progresso: 0 });
   projetoMkt = await projeto("Campanha de verão", marketing);
   projetoFin = await projeto("Fechamento fiscal", financeiro);
-  projetoTodos = await projeto("Central Zen", null);
+  projetoTodos = await projeto("Projeto sem dona", null);
   await repositorio.inserir(app.banco, "arquivo", { nome: "Planilha do fiscal", tipo: "planilha", projeto: projetoFin, equipe: null, url: "", observacoes: "" });
   await repositorio.inserir(app.banco, "arquivo", { nome: "Roteiro do verão", tipo: "roteiro", projeto: projetoMkt, equipe: null, url: "", observacoes: "" });
   await repositorio.inserir(app.banco, "arquivo", { nome: "Contrato do financeiro", tipo: "contrato", projeto: null, equipe: financeiro, url: "", observacoes: "" });
@@ -52,20 +52,20 @@ before(async () => {
 after(() => app.encerrar());
 
 describe("projetos e arquivos por equipe", () => {
-  test("a lista de projetos mostra os da minha equipe e os de toda a empresa; nunca os do outro setor", async () => {
+  test("a lista de projetos mostra so os da minha equipe; sem equipe, so quem administra ve", async () => {
     const t = (await ana.get("/projetos/")).texto;
-    assert.ok(t.includes("Campanha de verão") && t.includes("Central Zen"));
-    assert.ok(!t.includes("Fechamento fiscal"));
+    assert.ok(t.includes("Campanha de verão"));
+    assert.ok(!t.includes("Fechamento fiscal") && !t.includes("Projeto sem dona"));
     const b = (await bia.get("/projetos/")).texto;
-    assert.ok(b.includes("Fechamento fiscal") && !b.includes("Campanha de verão"));
-    assert.ok(b.includes("Toda a empresa"), "o cartao diz de quem e o projeto");
+    assert.ok(b.includes("Fechamento fiscal") && !b.includes("Campanha de verão") && !b.includes("Projeto sem dona"));
     const a = (await admin.get("/projetos/")).texto;
-    assert.ok(a.includes("Fechamento fiscal") && a.includes("Campanha de verão"), "quem administra ve tudo");
+    assert.ok(a.includes("Fechamento fiscal") && a.includes("Campanha de verão") && a.includes("Projeto sem dona"), "quem administra ve tudo");
+    assert.ok(a.includes("Sem equipe · só a Administração vê"), "o cartao diz que ainda nao tem dona");
   });
 
-  test("quem nao esta em equipe nenhuma ve so o que e de toda a empresa", async () => {
+  test("quem nao esta em equipe nenhuma nao ve projeto nenhum", async () => {
     const t = (await dora.get("/projetos/")).texto;
-    assert.ok(t.includes("Central Zen") && !t.includes("Campanha de verão") && !t.includes("Fechamento fiscal"));
+    assert.ok(!t.includes("Projeto sem dona") && !t.includes("Campanha de verão") && !t.includes("Fechamento fiscal"));
   });
 
   test("o projeto de outro setor da 404: esteira, pauta, etapas, formulario de editar e de excluir", async () => {
@@ -73,8 +73,9 @@ describe("projetos e arquivos por equipe", () => {
       assert.equal((await ana.get(caminho)).status, 404, caminho);
     }
     assert.equal((await ana.get(`/projetos/${projetoMkt}/`)).status, 200);
-    assert.equal((await ana.get(`/projetos/${projetoTodos}/`)).status, 200);
+    assert.equal((await ana.get(`/projetos/${projetoTodos}/`)).status, 404, "sem equipe: so a Administracao");
     assert.equal((await admin.get(`/projetos/${projetoFin}/`)).status, 200);
+    assert.equal((await admin.get(`/projetos/${projetoTodos}/`)).status, 200);
   });
 
   test("os trabalhos seguem o projeto: detalhe 404, fora do seletor do chat e da Visao geral", async () => {
@@ -90,12 +91,13 @@ describe("projetos e arquivos por equipe", () => {
     assert.ok(!(await ana.get("/")).texto.includes("Fechamento fiscal"));
   });
 
-  test("arquivos: os do projeto seguem o projeto; sem projeto, vale a equipe do arquivo; sem nada, toda a empresa", async () => {
+  test("arquivos: os do projeto seguem o projeto; sem projeto, vale a equipe do arquivo; sem nada, so a Administracao", async () => {
     const t = (await ana.get("/arquivos/")).texto;
-    assert.ok(t.includes("Roteiro do verão") && t.includes("Manual da empresa"));
+    assert.ok(t.includes("Roteiro do verão") && !t.includes("Manual da empresa"));
     assert.ok(!t.includes("Planilha do fiscal") && !t.includes("Contrato do financeiro"));
     const b = (await bia.get("/arquivos/")).texto;
-    assert.ok(b.includes("Planilha do fiscal") && b.includes("Contrato do financeiro") && b.includes("Manual da empresa") && !b.includes("Roteiro do verão"));
+    assert.ok(b.includes("Planilha do fiscal") && b.includes("Contrato do financeiro") && !b.includes("Manual da empresa") && !b.includes("Roteiro do verão"));
+    assert.ok((await admin.get("/arquivos/")).texto.includes("Manual da empresa"));
     const contrato = await app.banco.um("SELECT id FROM core_arquivo WHERE nome = 'Contrato do financeiro'");
     assert.equal((await ana.get(`/cadastro/arquivo/${contrato.id}/editar/`)).status, 404);
     assert.equal((await bia.get(`/cadastro/arquivo/${contrato.id}/editar/`)).status, 200);
@@ -115,14 +117,71 @@ describe("projetos e arquivos por equipe", () => {
     const ok = await ana.post("/cadastro/projeto/novo/", { nome: "Lançamento", status: "andamento", progresso: "0", cor: "azul", borda: "fina", fonte: "padrao", equipe: String(marketing) });
     assert.equal(ok.status, 302);
     assert.equal((await app.banco.um("SELECT equipe_id FROM core_projeto WHERE nome = 'Lançamento'")).equipe_id, marketing);
-    // Quem administra pode deixar para toda a empresa.
+    // Nem quem administra deixa sem equipe.
     await admin.get("/cadastro/projeto/novo/");
-    assert.equal((await admin.post("/cadastro/projeto/novo/", { nome: "Geral", status: "andamento", progresso: "0", cor: "azul", borda: "fina", fonte: "padrao", equipe: "" })).status, 302);
+    const geral = await admin.post("/cadastro/projeto/novo/", { nome: "Geral", status: "andamento", progresso: "0", cor: "azul", borda: "fina", fonte: "padrao", equipe: "" });
+    assert.equal(geral.status, 200);
+    assert.ok(geral.texto.includes("Escolha a equipe dona do projeto."));
   });
 
   test("o campo projeto do arquivo so lista os projetos que a conta ve", async () => {
     const f = (await ana.get("/cadastro/arquivo/novo/")).texto;
     assert.ok(f.includes("Campanha de verão") && !f.includes("Fechamento fiscal"));
+  });
+
+  test("o arquivo de verdade: anexa pelo formulario, baixa so quem ve, troca, remove e sai com o registro", async () => {
+    const { existsSync } = await import("node:fs");
+    const path = await import("node:path");
+    const pdf = Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(300, 1)]);
+    const enviar = async (quem, caminho, campos, arquivo, nome) => {
+      await quem.get(caminho);
+      const form = new FormData();
+      form.set("_csrf", quem.csrf);
+      for (const [k, v] of Object.entries(campos)) form.set(k, v);
+      if (arquivo) form.set("arquivo", new Blob([arquivo]), nome);
+      return quem.pedir(caminho, { metodo: "POST", corpo: form });
+    };
+    const campos = { nome: "Relatório de verão", tipo: "relatorio", projeto: "", equipe: String(marketing), url: "", observacoes: "" };
+    const r = await enviar(ana, "/cadastro/arquivo/novo/", campos, pdf, "relatório final.pdf");
+    assert.equal(r.status, 302, r.texto.slice(0, 300));
+    const a = await app.banco.um("SELECT * FROM core_arquivo WHERE nome = 'Relatório de verão'");
+    assert.match(a.arquivo, /^arquivos\/docs\/\d{4}\/\d{2}\/[0-9a-f-]{36}\.pdf$/);
+    assert.equal(a.arquivo_nome, "relatório final.pdf");
+    assert.equal(a.arquivo_tamanho, pdf.length);
+    const lista = (await ana.get("/arquivos/")).texto;
+    assert.ok(lista.includes(`/arquivos/${a.id}/baixar/`) && lista.includes("Baixar"));
+    // Baixar: quem ve, com o nome original; quem nao ve, 404.
+    const baixa = await ana.get(`/arquivos/${a.id}/baixar/`);
+    assert.equal(baixa.status, 200);
+    assert.match(baixa.cabecalhos.get("content-disposition"), /attachment/);
+    assert.ok(baixa.texto.startsWith("%PDF-1.4"));
+    assert.equal((await bia.get(`/arquivos/${a.id}/baixar/`)).status, 404);
+    assert.equal((await dora.get(`/arquivos/${a.id}/baixar/`)).status, 404);
+    // Tipo que nao entra (um .exe) e recusado; o registro nao e criado.
+    const ruim = await enviar(ana, "/cadastro/arquivo/novo/", { ...campos, nome: "Programa" }, Buffer.from("MZ..."), "instalador.exe");
+    assert.equal(ruim.status, 200);
+    assert.ok(ruim.texto.includes("Esse tipo de arquivo não entra"));
+    assert.ok(!(await app.banco.um("SELECT id FROM core_arquivo WHERE nome = 'Programa'")));
+    // Trocar: o anterior sai do disco; remover: o campo esvazia.
+    const antes = path.join(app.config.pastaMidia, a.arquivo);
+    assert.ok(existsSync(antes));
+    const xlsx = Buffer.concat([Buffer.from("PK\x03\x04"), Buffer.alloc(100, 2)]);
+    assert.equal((await enviar(ana, `/cadastro/arquivo/${a.id}/editar/`, { ...campos, versao: a.atualizado_em }, xlsx, "planilha.xlsx")).status, 302);
+    const depois = await app.banco.um("SELECT * FROM core_arquivo WHERE id = ?", [a.id]);
+    assert.match(depois.arquivo, /\.xlsx$/);
+    assert.ok(!existsSync(antes), "o anterior sai do disco");
+    assert.equal((await enviar(ana, `/cadastro/arquivo/${a.id}/editar/`, { ...campos, versao: depois.atualizado_em, "arquivo-limpar": "on" }, null)).status, 302);
+    const limpo = await app.banco.um("SELECT * FROM core_arquivo WHERE id = ?", [a.id]);
+    assert.equal(limpo.arquivo, "");
+    assert.equal(limpo.arquivo_tamanho, 0);
+    assert.ok(!existsSync(path.join(app.config.pastaMidia, depois.arquivo)));
+    assert.equal((await ana.get(`/arquivos/${a.id}/baixar/`)).status, 404);
+    // Excluir o registro leva o anexo junto.
+    assert.equal((await enviar(ana, `/cadastro/arquivo/${a.id}/editar/`, { ...campos, versao: limpo.atualizado_em }, pdf, "de-novo.pdf")).status, 302);
+    const comAnexo = await app.banco.um("SELECT arquivo FROM core_arquivo WHERE id = ?", [a.id]);
+    await ana.get(`/cadastro/arquivo/${a.id}/excluir/`);
+    assert.equal((await ana.post(`/cadastro/arquivo/${a.id}/excluir/`)).status, 302);
+    assert.ok(!existsSync(path.join(app.config.pastaMidia, comAnexo.arquivo)));
   });
 });
 
@@ -227,10 +286,16 @@ describe("paleta de cores", () => {
     assert.equal(r.status, 302);
     assert.equal((await app.banco.um("SELECT cor FROM core_equipe WHERE id = ?", [marketing])).cor, `p${cor.id}`);
     assert.ok((await admin.get("/administracao/")).texto.includes(`class="paleta-cor cor-p${cor.id}"`), "a paleta na Administracao");
-    // Excluir a cor devolve a equipe ao azul.
+    // Uma etapa da esteira e um quadro tambem usam a cor (os outros campos com paleta).
+    const etapa = await app.banco.um("SELECT id FROM core_etapa WHERE projeto_id = ? ORDER BY posicao LIMIT 1", [projetoMkt]);
+    await app.banco.executar("UPDATE core_etapa SET cor = ? WHERE id = ?", [`p${cor.id}`, etapa.id]);
+    await app.banco.executar("UPDATE core_projeto SET cor = ? WHERE id = ?", [`p${cor.id}`, projetoMkt]);
+    // Excluir a cor devolve tudo o que a usava a cor padrao de cada campo.
     await admin.get(`/cadastro/cor/${cor.id}/excluir/`);
     assert.equal((await admin.post(`/cadastro/cor/${cor.id}/excluir/`)).status, 302);
     assert.equal((await app.banco.um("SELECT cor FROM core_equipe WHERE id = ?", [marketing])).cor, "azul");
+    assert.equal((await app.banco.um("SELECT cor FROM core_etapa WHERE id = ?", [etapa.id])).cor, "azul", "a etapa da esteira volta ao azul");
+    assert.equal((await app.banco.um("SELECT cor FROM core_projeto WHERE id = ?", [projetoMkt])).cor, "azul");
     assert.ok(!(await ana.get("/equipe/")).texto.includes(`.cor-p${cor.id}{`), "o CSS some com a cor");
   });
 });

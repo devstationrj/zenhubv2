@@ -13,6 +13,7 @@ import { subir } from "./apoio-web.js";
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4//8/AwAI/AL+GHpcqwAAAABJRU5ErkJggg==", "base64");
 let app;
+let equipe;
 let pasta;
 let editor;
 
@@ -32,6 +33,7 @@ before(async () => {
   pasta = mkdtempSync(path.join(os.tmpdir(), "central-influ-"));
   app = await subir({ config: { pastaMidia: pasta } });
   await app.criarConta("editor", "Marketing");
+  equipe = await app.equipeDeTeste("Marketing", ["editor"]);
   editor = app.navegador();
   await editor.entrar("editor");
 });
@@ -69,13 +71,13 @@ describe("capa do influenciador", () => {
 
 describe("a capa do projeto e do arquivo (o mesmo campo \"capa\")", () => {
   test("entram pelo formulario e aparecem nos cartoes", async () => {
-    const p = await salvar("/cadastro/projeto/novo/", { nome: "Projeto com capa", status: "andamento", progresso: "10", cor: "azul", borda: "fina", fonte: "padrao", descricao: "" }, PNG);
+    const p = await salvar("/cadastro/projeto/novo/", { nome: "Projeto com capa", status: "andamento", progresso: "10", cor: "azul", borda: "fina", fonte: "padrao", descricao: "", equipe: String(equipe) }, PNG);
     assert.equal(p.status, 302, erros(p.texto));
     const proj = await app.banco.um("SELECT capa FROM core_projeto WHERE nome = ?", ["Projeto com capa"]);
     assert.match(proj.capa, /^projetos\/.+\.png$/);
     assert.match((await editor.get("/projetos/")).texto, new RegExp(`class="proj-capa" src="/media/${proj.capa}"`));
 
-    const a = await salvar("/cadastro/arquivo/novo/", { nome: "Arte final", tipo: "documento", url: "https://drive.google.com/x", observacoes: "" }, PNG);
+    const a = await salvar("/cadastro/arquivo/novo/", { nome: "Arte final", tipo: "documento", url: "https://drive.google.com/x", observacoes: "", equipe: String(equipe) }, PNG);
     assert.equal(a.status, 302, erros(a.texto));
     const arq = await app.banco.um("SELECT capa FROM core_arquivo WHERE nome = ?", ["Arte final"]);
     assert.match(arq.capa, /^arquivos\/.+\.png$/);

@@ -391,21 +391,46 @@ a escolha. O checkbox global antigo foi retirado dos formulários de pessoa, com
 para gerenciar a liderança nos setores. Valores históricos continuam preservados, sem migração.
 
 **Cada equipe só vê o que é dela: Projetos, Arquivos e Métricas** (04/11/2026, migração
-`0029_alcance_por_equipe`). A regra mora em `dominio/alcance-equipe.js` (`alcanceDaEquipe`,
-`filtroDeEquipe`, `veProjeto`, `veArquivo`) e vale para ler e para gravar. O **projeto** tem uma
-equipe dona (`core_projeto.equipe_id`): só os membros dela a veem na lista, na esteira, na pauta,
+`0029_alcance_por_equipe`; endurecida em 05/11/2026, migração `0030_arquivos_anexados`). A regra
+mora em `dominio/alcance-equipe.js` (`alcanceDaEquipe`, `filtroDeEquipe`, `veProjeto`, `veArquivo`)
+e vale para ler e para gravar. **Projeto e arquivo são sempre de uma equipe.** O **projeto** tem uma
+equipe dona (`core_projeto.equipe_id`): só os membros dela o veem na lista, na esteira, na pauta,
 nas etapas, nos formulários, na Visão geral e no seletor do chat (os **trabalhos seguem o projeto**:
-`trabalhos` e `detalheDoTrabalho` em `dominio/esteira.js` filtram pelo projeto). Sem equipe (nulo:
-o legado e o que quem administra marca como "toda a empresa"), todo mundo vê. O **arquivo** com
-projeto é da equipe do projeto; sem projeto, tem a própria equipe (`core_arquivo.equipe_id`); sem
-nada, é de toda a empresa (`EQUIPE_DO_ARQUIVO` é a expressão SQL dessa regra). Quem administra (e o
-superusuário) vê tudo. Quem não vê recebe **404** (`podeMexer` das fichas de projeto e arquivo em
-`visoes/paginas.js`; as rotas do projeto e dos trabalhos em `visoes/esteira.js`). No formulário, o
-campo **equipe** só oferece as equipes da pessoa (`equipesParaEscolher`); quem não administra e está
-em alguma equipe **precisa** escolher uma (`exigirEquipeDeQuemNaoAdministra` em `definicoes.js`),
-quem não está em equipe nenhuma cria para toda a empresa, e quem administra escolhe o que quiser. O
-campo **projeto** do arquivo (e do trabalho) só lista os projetos que a conta vê
-(`projetosParaEscolher`). Excluir uma equipe devolve os projetos e arquivos dela a toda a empresa.
+`trabalhos` e `detalheDoTrabalho` em `dominio/esteira.js` filtram pelo projeto; trabalho sem projeto
+fica só com quem administra). **Sem equipe (nulo), só quem administra vê** — é o que ficou do passado
+e ainda não foi atribuído; o cartão diz "Sem equipe · só a Administração vê" até alguém editar e
+escolher a dona. O **arquivo** com projeto é da equipe do projeto (se o projeto ainda não tem equipe,
+vale a do próprio arquivo); sem projeto, tem a própria equipe (`core_arquivo.equipe_id`);
+`EQUIPE_DO_ARQUIVO` (`COALESCE(p.equipe_id, a.equipe_id)`) é a expressão SQL dessa regra. Quem
+administra (e o superusuário) vê tudo. Quem não vê recebe **404** (`podeMexer` das fichas de projeto e
+arquivo em `visoes/paginas.js`; as rotas do projeto e dos trabalhos em `visoes/esteira.js`). No
+formulário, o campo **equipe** só oferece as equipes da pessoa (`equipesParaEscolher`; quem administra
+escolhe qualquer uma) e **todo mundo precisa escolher uma** (`exigirEquipe` em `definicoes.js`; o
+arquivo pode, em vez disso, ficar num projeto); quem não está em equipe nenhuma ouve que precisa ser
+incluído numa pela Administração. O campo **projeto** do arquivo (e do trabalho) só lista os projetos
+que a conta vê (`projetosParaEscolher`). Excluir uma equipe deixa os projetos e arquivos dela sem
+equipe (só a Administração vê, até reatribuir). A migração `0030` fez a atribuição pedida em
+05/11/2026 (`atribuirAoMarketing` em `esquema.js`): **todos os arquivos sem equipe e o projeto
+"Zen Cast" foram para a equipe Marketing**; os outros projetos ficaram sem equipe, para cada setor
+assumir o seu. Nos testes, `app.equipeDeTeste(nome, [contas])` (`test/apoio-web.js`) cria a equipe
+que quase toda suíte precisa.
+
+**O arquivo de verdade na aba Arquivos** (05/11/2026, mesma migração `0030`): além do link, o
+cadastro anexa o próprio arquivo — PDF, Word, Excel, PowerPoint, CSV, TXT, ZIP, áudio, PSD e o mais que
+o chat aceita (`tipoDoAnexo` em `backend/arquivos.js`, pelos primeiros bytes e pela extensão), até
+**25 MB** (`TAMANHO_MAXIMO_DO_DOCUMENTO` em `web/uploads.js`). É o campo `arquivo` do formulário
+(`documento: true` no modelo → widget `documento` em `_campo.html`, com "Arquivo atual", o link de
+baixar e "Remover o arquivo atual"); o leitor de multipart aceita esse campo além das imagens
+(`CAMPO_DE_DOCUMENTO`; a imagem continua com o teto de 8 MB, conferido à parte) e o `crud.js` o trata
+pela ficha `documentoProprio: { campo, pasta }` (`planoDoDocumento`: grava em
+`media/arquivos/docs/AAAA/MM/<uuid>.<ext>`, guarda o nome original em `arquivo_nome` e o tamanho em
+`arquivo_tamanho`; trocar apaga o anterior, remover esvazia, excluir o registro apaga o arquivo). O nome
+do arquivo chega em UTF-8 (`defParamCharset: "utf8"` no busboy — sem isso "relatório.pdf" virava
+"relatÃ³rio.pdf"). Baixa-se por **`/arquivos/<id>/baixar/`** (`baixar_arquivo` em `visoes/paginas.js`,
+`res.download` com o nome original, `private, no-store`), que confere `veArquivo`: quem não vê o
+arquivo recebe 404. O cartão mostra **Baixar · tamanho** (filtro `tamanho` em `templates.js`) e, se
+houver, "Abrir link". `test/alcance-equipe.test.js` cobre anexar, baixar, recusar tipo, trocar,
+remover e excluir.
 
 As **Métricas** têm fontes por equipe: em Administração → Abas por equipe, a seção "Métricas: o que
 esta equipe vê" lista as fontes (`FONTES_DAS_METRICAS` em `configuracao.js`: os três produtos do RD

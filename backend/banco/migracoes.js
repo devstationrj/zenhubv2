@@ -17,7 +17,7 @@ import {
   ddlEsteirasPorProjeto,
   ddlDemandasCompletas,
   ddlAgendaCompartilhada, ddlAnexos, ddlAnexosDaAgenda, ddlBase, ddlBiografiaDaEquipe, ddlCapasDeProjeto, ddlChatRicoENotificacoes, ddlConversasApagaveis, ddlEquipes,
-  ddlAjusteDeImagem, ddlAlcancePorEquipe, ddlCapaDeInfluenciador, ddlEsteira, ddlMuralCarrossel, ddlFotoDaEquipe, ddlGruposDoChat, ddlMuralEChat, ddlPedidosDeAcesso, ddlQuadros,
+  ddlAjusteDeImagem, ddlAlcancePorEquipe, ddlArquivosAnexados, atribuirAoMarketing, ddlCapaDeInfluenciador, ddlEsteira, ddlMuralCarrossel, ddlFotoDaEquipe, ddlGruposDoChat, ddlMuralEChat, ddlPedidosDeAcesso, ddlQuadros,
 } from "./esquema.js";
 
 // Os tres niveis de acesso. Sao dados do sistema, nao cadastro do dia a dia:
@@ -247,6 +247,11 @@ export const MIGRACOES = [
     id: "0029_alcance_por_equipe",
     descricao: "Projetos, arquivos e fontes de Métricas por equipe (cada equipe vê só o que é dela) e a hierarquia das equipes.",
     async aplicar(tx) { await tx.executarDdl(ddlAlcancePorEquipe(tx.dialeto)); },
+  },
+  {
+    id: "0030_arquivos_anexados",
+    descricao: "Arquivo anexado de verdade na aba Arquivos; o que estava sem equipe vai para o Marketing.",
+    async aplicar(tx) { await tx.executarDdl(ddlArquivosAnexados(tx.dialeto)); await atribuirAoMarketing(tx); },
   },
 ];
 

@@ -30,6 +30,9 @@ export const IMAGENS_POR_ENVIO = 10;
 // "capa", a do projeto, do arquivo e do influenciador (sem ela aqui o campo era ignorado
 // em silencio, por isso a capa "nao pegava" — corrigido em 22/10/2026).
 const CAMPOS_DE_ARQUIVO = ["imagem", "foto", "capa"];
+// "arquivo" e o documento anexado na aba Arquivos (05/11/2026): PDF, planilha, apresentacao...
+const CAMPO_DE_DOCUMENTO = "arquivo";
+const TAMANHO_MAXIMO_DO_DOCUMENTO = 25 * 1024 * 1024;
 
 /** Grava a arte em media/<pasta>/AAAA/MM/<id>.<ext> e devolve o caminho relativo. */
 export async function guardarImagem(pastaMidia, buffer, ext, agora = new Date(), pasta = "quadros") {
@@ -88,7 +91,7 @@ function lerAnexosParaODisco(pastaMidia) {
 
     let leitor;
     try {
-      leitor = busboy({ headers: req.headers, limits: { fileSize: MAIOR_LIMITE, files: ANEXOS_POR_ENVIO, fields: 20, fieldSize: 64 * 1024, parts: 30 } });
+      leitor = busboy({ headers: req.headers, defParamCharset: "utf8", limits: { fileSize: MAIOR_LIMITE, files: ANEXOS_POR_ENVIO, fields: 20, fieldSize: 64 * 1024, parts: 30 } });
     } catch {
       return res.status(400).type("text/plain").send("Formulário ilegível.");
     }
@@ -201,7 +204,8 @@ function lerMultipart(req, res, next) {
   try {
     leitor = busboy({
       headers: req.headers,
-      limits: { fileSize: TAMANHO_MAXIMO_DA_ARTE, files: IMAGENS_POR_ENVIO, fields: 60, fieldSize: 256 * 1024, parts: 80 },
+      defParamCharset: "utf8", // o nome do arquivo vem em UTF-8 ("relatório.pdf")
+      limits: { fileSize: TAMANHO_MAXIMO_DO_DOCUMENTO, files: IMAGENS_POR_ENVIO, fields: 60, fieldSize: 256 * 1024, parts: 80 },
     });
   } catch {
     return res.status(400).type("text/plain").send("Formulário ilegível.");
@@ -214,20 +218,26 @@ function lerMultipart(req, res, next) {
     else corpo[nome] = [].concat(corpo[nome], valor);
   });
 
+  const documentos = [];
+  let documentoRecusado = null;
   leitor.on("file", (nome, fluxo, info) => {
-    if (!CAMPOS_DE_ARQUIVO.includes(nome)) return fluxo.resume(); // so imagem e aceita
+    const ehDocumento = nome === CAMPO_DE_DOCUMENTO;
+    if (!CAMPOS_DE_ARQUIVO.includes(nome) && !ehDocumento) return fluxo.resume(); // so imagem (e o documento) e aceita
     const pedacos = [];
     let grande = false;
-    fluxo.on("data", (p) => pedacos.push(p));
+    let tamanho = 0;
+    fluxo.on("data", (p) => { pedacos.push(p); tamanho += p.length; });
     fluxo.on("limit", () => {
       grande = true;
-      recusado ??= `A imagem passa de ${TAMANHO_MAXIMO_DA_ARTE / 1024 / 1024} MB.`;
-      motivo ??= "grande";
+      if (ehDocumento) documentoRecusado ??= `O arquivo passa de ${TAMANHO_MAXIMO_DO_DOCUMENTO / 1024 / 1024} MB.`;
+      else { recusado ??= `A imagem passa de ${TAMANHO_MAXIMO_DA_ARTE / 1024 / 1024} MB.`; motivo ??= "grande"; }
     });
     fluxo.on("end", () => {
+      // A imagem tem o proprio teto (o busboy so conhece o maior, o do documento).
+      if (!ehDocumento && tamanho > TAMANHO_MAXIMO_DA_ARTE) { grande = true; recusado ??= `A imagem passa de ${TAMANHO_MAXIMO_DA_ARTE / 1024 / 1024} MB.`; motivo ??= "grande"; }
       const buffer = Buffer.concat(pedacos);
       // Navegador manda parte vazia quando nenhum arquivo foi escolhido.
-      if (buffer.length > 0 && !grande) arquivos.push({ nome: info.filename, buffer });
+      if (buffer.length > 0 && !grande) (ehDocumento ? documentos : arquivos).push({ nome: info.filename, buffer });
     });
   });
   leitor.on("filesLimit", () => {
@@ -244,6 +254,8 @@ function lerMultipart(req, res, next) {
     req.arquivo = req.arquivos[0] ?? null;
     req.arquivoRecusado = recusado;
     req.motivoDaRecusa = motivo;
+    req.documento = documentoRecusado ? null : (documentos[0] ?? null);
+    req.documentoRecusado = documentoRecusado;
     next();
   });
   req.pipe(leitor);
@@ -256,7 +268,7 @@ function lerImportacaoTrello(req, res, next) {
   req.erroImportacao = "";
   let confirmado = Boolean(req.headers["x-csrf-token"] && req.headers["x-csrf-token"] === req.sessao?.csrf);
   let leitor;
-  try { leitor = busboy({ headers: req.headers, limits: { fileSize: LIMITE_JSON_TRELLO, files: 1, fields: 5, fieldSize: 2000, parts: 7 } }); }
+  try { leitor = busboy({ headers: req.headers, defParamCharset: "utf8", limits: { fileSize: LIMITE_JSON_TRELLO, files: 1, fields: 5, fieldSize: 2000, parts: 7 } }); }
   catch { return res.status(400).type("text/plain").send("Formulário ilegível."); }
   leitor.on("field", (nome, valor) => { req.body[nome] = valor; if (nome === "_csrf" && valor === req.sessao?.csrf) confirmado = true; });
   leitor.on("file", (campo, fluxo, info) => {

@@ -471,6 +471,10 @@ export const MODELOS = {
       projeto: relacao("projeto", "projeto", "projeto"),
       // Sem projeto, a equipe dona do arquivo; com projeto, vale a equipe do projeto.
       equipe: relacao("equipe", "equipe", "equipe"),
+      // O arquivo de verdade (05/11/2026): caminho em media/arquivos/docs/, nome original e tamanho.
+      arquivo: texto("arquivo anexado", 200, { branco: true, documento: true }),
+      arquivo_nome: texto("nome do arquivo", 255, { branco: true }),
+      arquivo_tamanho: inteiro("tamanho do arquivo"),
       url: texto("link", 200, { branco: true, url: true }),
       observacoes: longo("observações"),
       capa: texto("imagem", 100, { branco: true, imagem: true }),

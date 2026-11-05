@@ -779,6 +779,27 @@ export function ddlAlcancePorEquipe(dialeto) {
   ];
 }
 
+/**
+ * 0030: o arquivo anexado de verdade (PDF, planilha, apresentacao...) na aba Arquivos, e a
+ * atribuicao pedida em 05/11/2026: tudo o que estava sem equipe vai para o Marketing (os
+ * arquivos e o projeto Zen Cast); os outros projetos ficam sem equipe, so para quem administra,
+ * ate cada setor assumir o seu.
+ */
+export function ddlArquivosAnexados(dialeto) {
+  const t = tipos(dialeto);
+  return [
+    `ALTER TABLE core_arquivo ADD COLUMN arquivo ${t.texto(200)} NOT NULL DEFAULT ''`,
+    `ALTER TABLE core_arquivo ADD COLUMN arquivo_nome ${t.texto(255)} NOT NULL DEFAULT ''`,
+    "ALTER TABLE core_arquivo ADD COLUMN arquivo_tamanho integer NOT NULL DEFAULT 0",
+  ];
+}
+export async function atribuirAoMarketing(tx) {
+  const marketing = await tx.um("SELECT id FROM core_equipe WHERE LOWER(nome) = 'marketing' ORDER BY id LIMIT 1");
+  if (!marketing) return;
+  await tx.executar("UPDATE core_arquivo SET equipe_id = ? WHERE equipe_id IS NULL", [marketing.id]);
+  await tx.executar("UPDATE core_projeto SET equipe_id = ? WHERE equipe_id IS NULL AND LOWER(REPLACE(nome, ' ', '')) LIKE 'zencast%'", [marketing.id]);
+}
+
 export function ddlMuralCarrossel(dialeto) {
   const t = tipos(dialeto);
   return [`ALTER TABLE core_aviso ADD COLUMN capa ${t.texto(100)} NOT NULL DEFAULT ''`];

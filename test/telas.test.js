@@ -20,10 +20,11 @@ let dono;
 const html = (t) => t.replace(/\s+/g, " ");
 const ids = async (tabela) => (await app.banco.consultar(`SELECT id FROM ${tabela} ORDER BY id`)).map((l) => l.id);
 
+let equipe;
 async function semear(contaDoEditor) {
   const thais = await repo.inserir(app.banco, "responsavel", { nome: "Thais Souza", area: "Design", ativo: true });
   const erick = await repo.inserir(app.banco, "responsavel", { nome: "Erick Lima", area: "Video", ativo: true });
-  const projeto = await repo.inserir(app.banco, "projeto", { nome: "Campanha de Natal", status: "andamento", progresso: 40, responsavel: thais });
+  const projeto = await repo.inserir(app.banco, "projeto", { nome: "Campanha de Natal", status: "andamento", progresso: 40, responsavel: thais, equipe });
   // As demandas moram nos quadros de cada conta: este e o quadro do editor.
   const quadro = await repo.inserir(app.banco, "quadro", { nome: "Quadro do Editor", dono: contaDoEditor });
   const lista = await repo.inserir(app.banco, "lista", { nome: "Fazendo", quadro, posicao: 0 });
@@ -50,6 +51,8 @@ before(async () => {
   await app.criarConta("leitor", "Diretoria");
   const contaDoAdmin = await app.criarConta("admin", "Administracao");
   await app.criarConta("dono", null, { superusuario: true, pessoa: "Dono do Painel" });
+  // Projeto e arquivo sao de uma equipe (05/11/2026): a equipe de teste tem todo mundo.
+  equipe = await app.equipeDeTeste("Marketing", ["editor", "leitor", "admin", "dono"]);
   base = await semear(contaDoEditor);
   // O admin edita o quadro do editor (a trava de edicao precisa de duas pessoas no mesmo cartao).
   await app.banco.inserir("core_quadromembro", { quadro_id: base.quadro, usuario_id: contaDoAdmin, pode_editar: 1 });
@@ -196,7 +199,7 @@ describe("agenda", () => {
   // deixou arrastando — ver quadros.test.js.)
   test("REGRESSAO: projeto ordena por andamento, nao pelo texto", async () => {
     const ps = [];
-    for (const s of ["concluido", "pausado", "planejamento"]) ps.push(await repo.inserir(app.banco, "projeto", { nome: `Proj ${s}`, status: s }));
+    for (const s of ["concluido", "pausado", "planejamento"]) ps.push(await repo.inserir(app.banco, "projeto", { nome: `Proj ${s}`, status: s, equipe }));
     const lista = [...(await editor.get("/projetos/")).texto.matchAll(/<h3><a[^>]*>(Campanha de Natal|Proj \w+)<\/a><\/h3>/g)].map((m) => m[1]);
     assert.deepEqual(lista, ["Campanha de Natal", "Proj planejamento", "Proj pausado", "Proj concluido"]);
     for (const id of ps) await app.banco.executar("DELETE FROM core_projeto WHERE id = ?", [id]);
@@ -301,7 +304,7 @@ describe("cadastros genericos", () => {
 
   test("projeto: progresso passa de 100? recusa. URL com javascript:? recusa", async () => {
     await editor.get("/cadastro/projeto/novo/");
-    const r = await editor.post("/cadastro/projeto/novo/", { nome: "P", status: "andamento", progresso: "150", pasta: "javascript:alert(1)" });
+    const r = await editor.post("/cadastro/projeto/novo/", { nome: "P", status: "andamento", progresso: "150", pasta: "javascript:alert(1)", equipe: String(equipe) });
     assert.match(html(r.texto), /menor ou igual a 100/);
     assert.match(html(r.texto), /Informe uma URL válida\./);
     assert.equal((await ids("core_projeto")).length, 1);
@@ -315,7 +318,7 @@ describe("cadastros genericos", () => {
 
   test("editar mantem a pessoa desativada na lista de escolha do projeto que ja e dela", async () => {
     const velha = await repo.inserir(app.banco, "responsavel", { nome: "Saiu da Empresa", ativo: false });
-    const p = await repo.inserir(app.banco, "projeto", { nome: "Herdado", status: "andamento", responsavel: velha });
+    const p = await repo.inserir(app.banco, "projeto", { nome: "Herdado", status: "andamento", responsavel: velha, equipe });
     const t = (await editor.get(`/cadastro/projeto/${p}/editar/`)).texto;
     assert.match(t, new RegExp(`<option value="${velha}" selected>Saiu da Empresa</option>`), "sem isso, salvar apagaria o responsavel em silencio");
     const novo = (await editor.get("/cadastro/projeto/novo/")).texto;
@@ -325,7 +328,7 @@ describe("cadastros genericos", () => {
 
   test("apagar uma pessoa limpa as referencias a ela; apagar projeto tambem", async () => {
     const p = await repo.inserir(app.banco, "responsavel", { nome: "Temporaria", ativo: true });
-    const proj = await repo.inserir(app.banco, "projeto", { nome: "Temporario", status: "andamento", responsavel: p });
+    const proj = await repo.inserir(app.banco, "projeto", { nome: "Temporario", status: "andamento", responsavel: p, equipe });
     const item = await repo.inserir(app.banco, "itemagenda", { titulo: "Ligado", data: hoje, responsavel: p });
     const a = await repo.inserir(app.banco, "arquivo", { nome: "Ligado", projeto: proj });
 
@@ -398,13 +401,13 @@ describe("projetos com cara propria e a aba Arquivos", () => {
   test("o cartao do projeto leva cor, borda e fonte; a capa entra pelo formulario e sai na exclusao", async () => {
     await editor.get("/cadastro/projeto/novo/");
     const r = await editor.postArquivo("/cadastro/projeto/novo/", {
-      nome: "Projeto Colorido", status: "andamento", progresso: "20", cor: "rosa", borda: "grossa", fonte: "serifa", descricao: "",
+      nome: "Projeto Colorido", status: "andamento", progresso: "20", cor: "rosa", borda: "grossa", fonte: "serifa", descricao: "", equipe: String(equipe),
     }, null);
     assert.equal(r.status, 302, r.texto);
     const t = (await editor.get("/projetos/")).texto;
     assert.match(t, /class="proj cor-rosa borda-grossa fonte-serifa/);
     assert.match(t, /proj-capa-vazia/);
-    const invalida = await editor.post("/cadastro/projeto/novo/", { nome: "P", status: "andamento", progresso: "0", cor: "dourado", borda: "fina", fonte: "padrao" });
+    const invalida = await editor.post("/cadastro/projeto/novo/", { nome: "P", status: "andamento", progresso: "0", cor: "dourado", borda: "fina", fonte: "padrao", equipe: String(equipe) });
     assert.match(invalida.texto, /Faça uma escolha válida/);
     const p = await app.banco.um("SELECT id FROM core_projeto WHERE nome = ?", ["Projeto Colorido"]);
     await app.banco.executar("DELETE FROM core_projeto WHERE id = ?", [p.id]);
@@ -419,7 +422,7 @@ describe("projetos com cara propria e a aba Arquivos", () => {
     assert.equal((await editor.get("/arquivos/?tipo=lixo")).status, 200);
     // Salvar um arquivo volta para a aba Arquivos, nao para Projetos.
     await editor.get("/cadastro/arquivo/novo/");
-    const r = await editor.post("/cadastro/arquivo/novo/", { nome: "Planilha de midia", tipo: "planilha", url: "https://docs.google.com/x" });
+    const r = await editor.post("/cadastro/arquivo/novo/", { nome: "Planilha de midia", tipo: "planilha", url: "https://docs.google.com/x", equipe: String(equipe) });
     assert.equal(r.local, "/arquivos/");
     const depois = html((await editor.get("/arquivos/")).texto);
     assert.match(depois, /Sem projeto <small>\d+<\/small>/);

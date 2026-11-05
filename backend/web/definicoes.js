@@ -40,15 +40,15 @@ async function projetosParaEscolher(banco, usuario, atual) {
 }
 
 /**
- * Quem nao administra precisa dizer de que equipe e o projeto (ou o arquivo sem
- * projeto) — quando esta em alguma equipe. Quem nao esta em equipe nenhuma nao tem o
- * que escolher: o que cria fica para toda a empresa.
+ * Projeto e arquivo sao sempre de uma equipe (05/11/2026): todo mundo, inclusive quem
+ * administra, escolhe a equipe dona (o arquivo pode, em vez disso, ficar num projeto).
+ * Quem nao esta em equipe nenhuma nao tem o que escolher e ouve isso.
  */
-function exigirEquipeDeQuemNaoAdministra(form, { ouProjeto = false } = {}) {
-  if (podeAdministrar(form.usuario) || form.erros.equipe || form.valores.equipe) return;
-  if (!(form.opcoes.equipe ?? []).length) return;
+function exigirEquipe(form, { ouProjeto = false } = {}) {
+  if (form.erros.equipe || form.valores.equipe) return;
   if (ouProjeto && form.valores.projeto) return;
-  form.erros.equipe = [ouProjeto ? "Escolha a equipe dona do arquivo (ou um projeto)." : "Escolha a equipe dona do projeto."];
+  if (!(form.opcoes.equipe ?? []).length) { form.erros.equipe = ["Você não está em nenhuma equipe: peça à Administração para incluir você numa."]; return; }
+  form.erros.equipe = [ouProjeto ? "Escolha a equipe dona do arquivo (ou um projeto dela)." : "Escolha a equipe dona do projeto."];
 }
 
 const SEM_RESPONSAVEL = { responsavel: "sem responsável" };
@@ -214,7 +214,7 @@ export const DEFINICOES = {
     campos: [
       { nome: "nome" },
       { nome: "status" },
-      { nome: "equipe", opcoesPara: equipesParaEscolher, ajuda: "Só essa equipe (e quem administra) vê o projeto, a esteira e os arquivos dele. Quem administra pode deixar para toda a empresa." },
+      { nome: "equipe", opcoesPara: equipesParaEscolher, ajuda: "Só essa equipe (e quem administra) vê o projeto, a esteira e os arquivos dele." },
       { nome: "responsavel" },
       { nome: "prazo" },
       { nome: "progresso", passo: 5 },
@@ -225,8 +225,8 @@ export const DEFINICOES = {
       { nome: "borda" },
       { nome: "fonte" },
     ],
-    vazio: { ...SEM_RESPONSAVEL, equipe: "toda a empresa" },
-    async validar(form) { exigirEquipeDeQuemNaoAdministra(form); },
+    vazio: { ...SEM_RESPONSAVEL, equipe: "escolha a equipe" },
+    async validar(form) { exigirEquipe(form); },
   },
 
   influenciador: {
@@ -266,12 +266,13 @@ export const DEFINICOES = {
       { nome: "tipo" },
       { nome: "projeto", opcoesPara: projetosParaEscolher, ajuda: "Com projeto, o arquivo é da equipe do projeto." },
       { nome: "equipe", opcoesPara: equipesParaEscolher, ajuda: "Sem projeto, só essa equipe (e quem administra) vê o arquivo." },
-      { nome: "url", placeholder: "https://drive.google.com/..." },
+      { nome: "arquivo", ajuda: "PDF, Word, Excel, PowerPoint, CSV, TXT, ZIP, áudio, PSD e afins, até 25 MB. Fica guardado na Central e só quem vê o arquivo baixa." },
+      { nome: "url", placeholder: "https://drive.google.com/...", ajuda: "Opcional: o link no Drive ou onde mais o arquivo estiver." },
       { nome: "observacoes", linhas: 4 },
       { nome: "capa", ajuda: "Opcional. Um print ou a arte, para reconhecer o arquivo de longe." },
     ],
-    vazio: { projeto: "nenhum projeto", equipe: "toda a empresa" },
-    async validar(form) { exigirEquipeDeQuemNaoAdministra(form, { ouProjeto: true }); },
+    vazio: { projeto: "nenhum projeto", equipe: "escolha a equipe" },
+    async validar(form) { exigirEquipe(form, { ouProjeto: true }); },
   },
 
   // A paleta de cores (dominio/paleta.js): nome e o hexadecimal, como #FF1234.

@@ -40,10 +40,11 @@
       {% else %}<div class="arquivo-capa arquivo-icone" aria-hidden="true">{{ icone_tipo(a.tipo) }}</div>{% endif %}
       <div class="arquivo-corpo">
         <div class="registro-cabecalho"><h3>{{ a.nome }}</h3><span class="pill">{{ a.tipo_rotulo }}</span></div>
-        <p class="cartao-equipe">{% if a.equipe %}<span class="org-cor cor-{{ a.equipe_cor }}" aria-hidden="true"></span>{{ a.equipe }}{% else %}Toda a empresa{% endif %}</p>
+        <p class="cartao-equipe">{% if a.equipe %}<span class="org-cor cor-{{ a.equipe_cor }}" aria-hidden="true"></span>{{ a.equipe }}{% else %}Sem equipe · só a Administração vê{% endif %}</p>
         {% if a.observacoes %}<p class="cartao-descricao">{{ a.observacoes | truncatechars(160) }}</p>{% endif %}
         <footer class="cartao-rodape">
-          {% if a.url %}<a class="btn tiny" href="{{ a.url }}" target="_blank" rel="noopener">Abrir</a>{% endif %}
+          {% if a.arquivo %}<a class="btn tiny" href="{{ url('baixar_arquivo', a.id) }}" title="{{ a.arquivo_nome }}">Baixar{% if a.arquivo_tamanho %} · {{ a.arquivo_tamanho | tamanho }}{% endif %}</a>{% endif %}
+          {% if a.url %}<a class="btn tiny {% if a.arquivo %}ghost{% endif %}" href="{{ a.url }}" target="_blank" rel="noopener">Abrir link</a>{% endif %}
           {% if pode_editar %}{{ acao("editar", "Editar", url("editar_cadastro", "arquivo", a.id) ~ "?next=" ~ (caminho_completo | urlencode), { classe: "tiny ghost editar-cartao", rotulo_aria: "Editar " ~ a.nome }) }}{% endif %}
         </footer>
       </div>

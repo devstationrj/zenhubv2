@@ -310,7 +310,7 @@ describe("presenca: quem mais esta com a tela de edicao aberta", () => {
     const id = await repo.inserir(app.banco, "itemagenda", { titulo: "Com aviso", data: "2026-10-01" });
     const t = (await editor.get(`/agenda/${id}/editar/`)).texto;
     assert.match(t, new RegExp(`class="aviso-presenca" hidden\\s+data-presenca data-presenca-chave="agenda:${id}"`));
-    const p = await repo.inserir(app.banco, "projeto", { nome: "Proj presenca", status: "andamento" });
+    const p = await repo.inserir(app.banco, "projeto", { nome: "Proj presenca", status: "andamento", equipe: await app.equipeDeTeste("Presenca", ["ana"]) });
     assert.match((await editor.get(`/cadastro/projeto/${p}/editar/`)).texto, new RegExp(`data-presenca-chave="projeto:${p}"`));
   });
 });

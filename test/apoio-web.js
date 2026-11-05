@@ -79,8 +79,27 @@ export async function subir({ env = {}, config: extraConfig = {}, limiteDeLogin 
     return id;
   }
 
+  /**
+   * Uma equipe de teste com as pessoas dessas contas (05/11/2026: projeto e arquivo sao
+   * sempre de uma equipe, entao quase todo teste precisa de uma). Conta sem pessoa ganha
+   * uma com o proprio nome de usuario. Devolve o id da equipe.
+   */
+  async function equipeDeTeste(nome, usernames, { lider = null } = {}) {
+    const pessoas = [];
+    for (const username of usernames) {
+      const u = await banco.um("SELECT id FROM auth_user WHERE username = ?", [username]);
+      if (!u) throw new Error(`conta ${username} nao existe`);
+      let p = await banco.um("SELECT id FROM core_responsavel WHERE usuario_id = ?", [u.id]);
+      if (!p) p = { id: await banco.inserir("core_responsavel", { nome: username, area: "", ativo: 1, atualizado_em: "2026-01-01 00:00:00.000000", usuario_id: u.id }) };
+      pessoas.push(p.id);
+    }
+    const { salvarEquipe } = await import("../backend/dominio/equipes.js");
+    const liderId = lider ? pessoas[usernames.indexOf(lider)] : null;
+    return (await salvarEquipe(banco, { nome, cor: "azul", membros: pessoas, lider: liderId })).id;
+  }
+
   return {
-    base, banco, central, config, hub: central.hub, coleta: central.coleta, criarConta,
+    base, banco, central, config, hub: central.hub, coleta: central.coleta, criarConta, equipeDeTeste,
     navegador: () => new Navegador(base),
     encerrar: async () => {
       try {

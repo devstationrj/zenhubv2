@@ -64,7 +64,7 @@ test("o resumo conta apenas conversas acessiveis, inclusive as equipes", async (
 
 test("trabalhos, aprovacao e mural continuam funcionando sem alimentar o sino", async () => {
   const pessoa = (await app.banco.um("SELECT id FROM core_responsavel WHERE usuario_id = ?", [contas.caio])).id;
-  const projeto = await repo.inserir(app.banco, "projeto", { nome: "Campanha", status: "andamento" });
+  const projeto = await repo.inserir(app.banco, "projeto", { nome: "Campanha", status: "andamento", equipe: await app.equipeDeTeste("Marketing", ["ana", "bia", "caio"]) });
   const etapas = await app.banco.consultar("SELECT id FROM core_etapa WHERE projeto_id = ? ORDER BY posicao", [projeto]);
   await app.banco.executar("UPDATE core_etapa SET equipe_id = ? WHERE id = ?", [design.id, etapas[3].id]);
   await ana.get(`/esteira/novo/?projeto=${projeto}`);

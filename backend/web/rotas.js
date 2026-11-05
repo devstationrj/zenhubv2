@@ -74,6 +74,7 @@ export const ROTAS = {
   projeto_pauta: "/projetos/:pk/pauta/",
   projeto_fluxo: "/projetos/:pk/fluxo/",
   arquivos: "/arquivos/",
+  baixar_arquivo: "/arquivos/:pk/baixar/",
   // A esteira funciona dentro de Projetos (visoes/esteira.js): kanban, pauta e
   // etapas. As tres listas antigas redirecionam para Projetos; links de
   // trabalhos e acoes continuam validos. "novo" vem antes de "/esteira/:pk/".
