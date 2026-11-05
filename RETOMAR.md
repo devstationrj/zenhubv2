@@ -4,6 +4,12 @@
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
 
+### Painel de cores com bolinhas (05/11/2026, Claude)
+
+- Pedido: escolher a cor de forma prática, com a bolinha. Todo campo de cor virou um painel de
+  bolinhas (fixas + paleta) com a bolinha **Outra cor**, que abre o seletor nativo; a cor escolhida
+  vira cor da paleta ao salvar (`garantirCor`), sem duplicar. Sem migração.
+
 ### Projetos e arquivos sempre de uma equipe; arquivo de verdade anexado (05/11/2026, Claude)
 
 - Pedido: tudo em Projetos e Arquivos é de uma equipe (quem não tem equipe só a Administração vê);

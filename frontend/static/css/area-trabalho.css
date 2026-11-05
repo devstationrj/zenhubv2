@@ -765,6 +765,19 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
 /* A equipe dona no cartao do projeto e do arquivo. */
 .cartao-equipe{display:flex; align-items:center; gap:6px; margin:-2px 0 6px; font-size:12px; color:var(--muted)}
 .cartao-equipe .org-cor{width:8px; height:8px; background:var(--eq, var(--line-strong))}
+/* O painel de cores dos formularios (05/11/2026): bolinhas, a escolhida com anel. */
+.paleta-escolha{display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:4px 0}
+.paleta-opcao{position:relative; display:inline-flex; align-items:center; gap:8px; cursor:pointer; margin:0}
+.paleta-opcao input[type=radio]{position:absolute; opacity:0; width:1px; height:1px; margin:0}
+.paleta-bolinha{display:block; width:30px; height:30px; border-radius:50%; background:var(--eq, var(--postit, var(--surface-3))); border:1px solid rgba(0,0,0,.14); box-shadow:inset 0 0 0 2px var(--surface); transition:transform .1s}
+.paleta-opcao:hover .paleta-bolinha{transform:scale(1.08)}
+.paleta-opcao input[type=radio]:checked+.paleta-bolinha{box-shadow:inset 0 0 0 2px var(--surface), 0 0 0 2px var(--ink)}
+.paleta-opcao input[type=radio]:focus-visible+.paleta-bolinha{outline:2px solid var(--accent); outline-offset:2px}
+.paleta-outra{padding-left:6px; border-left:1px solid var(--line)}
+.paleta-outra .paleta-bolinha{background:var(--paleta-outra, conic-gradient(#f44, #fc0, #4c4, #0cf, #44f, #f4f, #f44))}
+.paleta-outra input[type=color]{width:30px; height:30px; padding:0; border:0; background:transparent; cursor:pointer; position:absolute; left:6px; top:0; opacity:0}
+.paleta-outra-rotulo{font-size:12.5px; color:var(--muted)}
+.visualmente-oculto{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
 /* A paleta de cores (Administracao). */
 .paleta{list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:8px}
 .paleta-cor{display:inline-flex; align-items:center; gap:10px; padding:6px 8px 6px 6px; border:1px solid var(--line); border-radius:var(--r-pill); background:var(--surface); font-size:13px}

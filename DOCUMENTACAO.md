@@ -471,6 +471,13 @@ cores** da Administração (cadastro genérico `cor`, `/cadastro/cor/...`). Cada
 `base.html` emite num `<style>` as classes `.cor-p<id>` com os mesmos tokens das cores fixas
 (`--eq`, `--eq-soft` e `--postit`, via `color-mix` com a superfície do tema), então templates e CSS
 não mudam. Excluir uma cor devolve o que a usava à cor padrão do campo (`limparUsosDaCor`).
+**O campo de cor é um painel de bolinhas** (05/11/2026): os campos com `paleta: true` usam o widget
+`paleta` (`_campo.html`) — uma bolinha por cor fixa e por cor da paleta (rádios escondidos, a
+escolhida com anel) e a bolinha **Outra cor**, que abre o seletor nativo (`<input type="color">`;
+`static/js/paleta.js` pinta a bolinha e marca o rádio `personalizada`). Ao salvar, `Formulario.validar`
+troca `personalizada` + `<campo>_personalizada` pela cor da paleta com aquele hexadecimal, criando-a se
+não existe (`garantirCor` em `dominio/paleta.js`, nome = o próprio hex, renomeável na Administração):
+assim a cor escolhida na bolinha vale em todo lugar como qualquer cor da paleta, sem duplicar.
 
 **Equipe tem duas visões, e o organograma se arrasta** (04/11/2026). Em `/equipe/`, os botões
 **Minha equipe** (o padrão, descrito abaixo) e **Toda a empresa** (`?ver=empresa`): o organograma

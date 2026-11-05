@@ -6,6 +6,7 @@
 // (`--eq`, `--eq-soft`, `--postit`), entao templates e CSS nao mudam.
 
 import { CORES_ANOTACAO, CORES_EQUIPE } from "./modelos.js";
+import { agoraParaBanco } from "./tempo.js";
 
 export const HEX_VALIDO = /^#[0-9a-fA-F]{6}$/;
 export const PREFIXO = "p";
@@ -15,10 +16,26 @@ export async function coresPersonalizadas(banco) {
   return (await banco.consultar("SELECT id, nome, hex FROM core_cor ORDER BY posicao, nome, id")).map((c) => ({ ...c, valor: `${PREFIXO}${c.id}` }));
 }
 
+/**
+ * A cor escolhida na bolinha "outra cor" de um formulario (05/11/2026): se ja existe uma
+ * cor da paleta com esse hexadecimal, e ela; senao nasce uma, com o proprio hex como nome
+ * (da para renomear na Administracao). Devolve o valor do campo (`p<id>`), ou null se o
+ * hexadecimal nao vale.
+ */
+export async function garantirCor(banco, hex) {
+  const limpo = String(hex ?? "").trim().toUpperCase();
+  if (!HEX_VALIDO.test(limpo)) return null;
+  const existente = await banco.um("SELECT id FROM core_cor WHERE UPPER(hex) = ?", [limpo]);
+  if (existente) return `${PREFIXO}${existente.id}`;
+  const posicao = (await banco.um("SELECT COALESCE(MAX(posicao), 0) + 1 AS p FROM core_cor")).p;
+  const id = await banco.inserir("core_cor", { nome: limpo, hex: limpo, posicao, atualizado_em: agoraParaBanco() });
+  return `${PREFIXO}${id}`;
+}
+
 /** As opcoes de um campo de cor: as fixas e depois as criadas ("Nome (#hex)"). */
 export async function paletaDeCores(banco, fixas = CORES_EQUIPE) {
   const criadas = await coresPersonalizadas(banco);
-  return [...fixas, ...criadas.map((c) => [c.valor, `${c.nome} (${c.hex.toUpperCase()})`])];
+  return [...fixas, ...criadas.map((c) => [c.valor, c.nome === c.hex.toUpperCase() ? c.hex.toUpperCase() : `${c.nome} (${c.hex.toUpperCase()})`])];
 }
 
 /** O rotulo de uma cor, fixa ou criada, dado o mapa de criadas (de coresPersonalizadas). */

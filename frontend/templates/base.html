@@ -114,7 +114,7 @@
 {# Os botões de adicionar, editar e excluir (frontend/react/acoes.jsx). #}
 <script src="{{ estatico('js/acoes-react.js') }}" defer></script>
 {# O enquadramento das imagens personalizadas (foco e zoom por arquivo, data-ajustes no body). #}
-<script src="{{ estatico('js/enquadramento.js') }}" defer></script>{% endif %}
+<script src="{{ estatico('js/enquadramento.js') }}" defer></script><script src="{{ estatico('js/paleta.js') }}" defer></script>{% endif %}
 {% if arquivo and ajuste %}<script src="{{ estatico('js/ajuste-imagem.js') }}" defer></script>{% endif %}
 {% if aba == "metricas" or aba == "visao" %}
 <script src="{{ estatico('js/graficos.js') }}" defer></script>

@@ -280,8 +280,9 @@ describe("paleta de cores", () => {
     const t = (await ana.get("/equipe/")).texto;
     assert.ok(t.includes(`.cor-p${cor.id}{--eq:#FF1234;`), "o <style> da paleta");
     const f = (await admin.get(`/administracao/equipes/${marketing}/editar/`)).texto;
-    assert.ok(f.includes(`<option value="p${cor.id}"`), "a cor criada no campo cor da equipe");
+    assert.ok(f.includes(`class="paleta-opcao cor-p${cor.id}"`) && f.includes(`value="p${cor.id}"`), "a cor criada vira uma bolinha no campo cor da equipe");
     assert.ok(f.includes("Vermelho Zen (#FF1234)"), "o rotulo da cor");
+    assert.ok(f.includes('value="personalizada"') && f.includes('type="color" name="cor_personalizada"'), "a bolinha de outra cor");
     const r = await admin.post(`/administracao/equipes/${marketing}/editar/`, { nome: "Marketing", cor: `p${cor.id}`, descricao: "", lider: "", pai: "", membros: [] });
     assert.equal(r.status, 302);
     assert.equal((await app.banco.um("SELECT cor FROM core_equipe WHERE id = ?", [marketing])).cor, `p${cor.id}`);
@@ -297,5 +298,24 @@ describe("paleta de cores", () => {
     assert.equal((await app.banco.um("SELECT cor FROM core_etapa WHERE id = ?", [etapa.id])).cor, "azul", "a etapa da esteira volta ao azul");
     assert.equal((await app.banco.um("SELECT cor FROM core_projeto WHERE id = ?", [projetoMkt])).cor, "azul");
     assert.ok(!(await ana.get("/equipe/")).texto.includes(`.cor-p${cor.id}{`), "o CSS some com a cor");
+  });
+
+  test("a bolinha 'outra cor' cria a cor na paleta ao salvar e a reaproveita na segunda vez", async () => {
+    await admin.get(`/administracao/equipes/${marketing}/editar/`);
+    const r = await admin.post(`/administracao/equipes/${marketing}/editar/`, { nome: "Marketing", cor: "personalizada", cor_personalizada: "#00aa55", descricao: "", lider: "", pai: "", membros: [] });
+    assert.equal(r.status, 302);
+    const cor = await app.banco.um("SELECT * FROM core_cor WHERE hex = '#00AA55'");
+    assert.ok(cor, "a cor nasceu na paleta");
+    assert.equal(cor.nome, "#00AA55");
+    assert.equal((await app.banco.um("SELECT cor FROM core_equipe WHERE id = ?", [marketing])).cor, `p${cor.id}`);
+    assert.ok((await ana.get("/equipe/")).texto.includes(`.cor-p${cor.id}{--eq:#00AA55;`));
+    // De novo com o mesmo hexadecimal: nao duplica.
+    const r2 = await admin.post(`/administracao/equipes/${marketing}/editar/`, { nome: "Marketing", cor: "personalizada", cor_personalizada: "#00AA55", descricao: "", lider: "", pai: "", membros: [] });
+    assert.equal(r2.status, 302);
+    assert.equal((await app.banco.um("SELECT COUNT(*) AS n FROM core_cor WHERE hex = '#00AA55'")).n, 1);
+    // Hexadecimal invalido: erro no campo, nada gravado.
+    const ruim = await admin.post(`/administracao/equipes/${marketing}/editar/`, { nome: "Marketing", cor: "personalizada", cor_personalizada: "verde", descricao: "", lider: "", pai: "", membros: [] });
+    assert.equal(ruim.status, 200);
+    assert.ok(ruim.texto.includes("Escolha uma cor na bolinha"));
   });
 });

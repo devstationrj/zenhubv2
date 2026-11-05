@@ -11,7 +11,7 @@
 import { limparCampo, valorParaTela } from "../dominio/campos.js";
 import { MODELOS } from "../dominio/modelos.js";
 import { url } from "./rotas.js";
-import { paletaDeCores } from "../dominio/paleta.js";
+import { garantirCor, paletaDeCores } from "../dominio/paleta.js";
 import * as repositorio from "../dominio/repositorio.js";
 
 const ID_VAZIO = "";
@@ -23,6 +23,7 @@ const TIPO_HTML = {
 function tipoDeWidget(d) {
   if (d.imagem) return "arquivo";
   if (d.documento) return "documento";
+  if (d.paleta) return "paleta";
   switch (d.tipo) {
     case "longo": return "textarea";
     case "escolha":
@@ -114,6 +115,14 @@ export class Formulario {
       // A arte (e o documento anexado) viaja como arquivo, nao como campo de texto: quem trata e o upload.
       if (d.imagem || d.documento) continue;
 
+      // A bolinha "outra cor" (05/11/2026): o hexadecimal escolhido vira uma cor da paleta
+      // (dominio/paleta.js) e o campo recebe o valor dela, como se tivesse sido escolhida.
+      if (d.paleta && this.dados[d.nome] === "personalizada") {
+        const valor = await garantirCor(this.banco, this.dados[`${d.nome}_personalizada`]);
+        if (!valor) { this.#erro(d.nome, "Escolha uma cor na bolinha (ou uma das cores da paleta)."); continue; }
+        this.dados[d.nome] = valor;
+        if (!d.opcoes.some(([v]) => v === valor)) d.opcoes = [...d.opcoes, [valor, valor]];
+      }
       const contexto = d.tipo === "relacao"
         ? { opcoesDaRelacao: new Set((this.opcoes[d.nome] ?? []).map((o) => o.valor)) }
         : {};
@@ -214,6 +223,12 @@ export class Formulario {
       if (widget === "arquivo") {
         campo.arquivoAtual = this.instancia?.[d.nome] || null;
         campo.aceita = "image/png,image/jpeg,image/gif,image/webp";
+      }
+      if (widget === "paleta") {
+        // As bolinhas: cada opcao com a classe cor-* (os tokens --eq/--postit vem do CSS e do <style> da paleta).
+        campo.opcoes = d.opcoes.map(([v, r]) => ({ valor: v, rotulo: r, selecionada: String(v) === String(valor ?? "") }));
+        campo.personalizada = this.dados?.[`${d.nome}_personalizada`] || "#FF1234";
+        campo.escolheuPersonalizada = this.dados?.[d.nome] === "personalizada";
       }
       if (widget === "documento") {
         campo.arquivoAtual = this.instancia?.[d.nome] || null;
