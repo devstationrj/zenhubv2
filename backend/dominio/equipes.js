@@ -71,6 +71,7 @@ export async function listarEquipes(banco) {
       ...e,
       cor_rotulo: rotuloDaCor(e.cor, criadas),
       pai_id: e.pai_id ?? null,
+      sem_lider: Boolean(e.sem_lider),
       lider,
       membros: todos.filter((p) => p.id !== e.lider_id),
       total: todos.length,
@@ -172,8 +173,9 @@ export async function equipesDaPessoa(banco, pessoaId) {
 
 /**
  * Grava a equipe e os membros numa transacao so. `valores` = { nome, cor, descricao,
- * lider, membros: [ids] }. O lider entra nos membros sozinho; quem esta inativo e de
- * fora nao entra.
+ * lider, sem_lider, membros: [ids] }. O lider entra nos membros sozinho; quem esta inativo e de
+ * fora nao entra. Com `sem_lider`, a equipe fica sem lider de proposito (o organograma
+ * nem mostra a vaga).
  */
 export async function salvarEquipe(banco, valores, equipe = null) {
   // Quem ja esta na equipe continua elegivel mesmo inativo (nao some ao editar);
@@ -181,11 +183,12 @@ export async function salvarEquipe(banco, valores, equipe = null) {
   const jaNaEquipe = equipe ? [equipe.lider?.id, ...(equipe.membros ?? []).map((m) => m.id)].filter(Boolean) : [];
   const elegiveis = new Set((await pessoasElegiveis(banco, { incluir: jaNaEquipe })).map((p) => p.id));
   const membros = new Set((valores.membros ?? []).filter((id) => elegiveis.has(id)));
-  const lider = valores.lider && elegiveis.has(valores.lider) ? valores.lider : null;
+  const semLider = Boolean(valores.sem_lider);
+  const lider = !semLider && valores.lider && elegiveis.has(valores.lider) ? valores.lider : null;
   if (lider) membros.add(lider);
 
   return banco.transacao(async (tx) => {
-    const dados = { nome: valores.nome, cor: valores.cor, descricao: valores.descricao ?? "", lider, pai: valores.pai ?? null };
+    const dados = { nome: valores.nome, cor: valores.cor, descricao: valores.descricao ?? "", lider, sem_lider: semLider, pai: valores.pai ?? null };
     let id = equipe?.id;
     if (equipe) await repositorio.atualizar(tx, "equipe", equipe.id, dados);
     else id = await repositorio.inserir(tx, "equipe", dados);
@@ -228,7 +231,7 @@ export async function organogramaDaConta(banco, usuarioId, selecionada = null) {
   const pessoas = (await banco.consultar(`SELECT r.id, r.nome, r.area, r.bio, r.foto, r.ativo, r.usuario_id, u.is_active AS conta_ativa
     FROM core_equipemembro m JOIN core_responsavel r ON r.id = m.pessoa_id LEFT JOIN auth_user u ON u.id = r.usuario_id
     WHERE m.equipe_id = ? ORDER BY r.nome`, [id])).map((p) => ({ ...p, ativo: Boolean(p.ativo), iniciais: iniciaisDe(p.nome) }));
-  return { minhas, equipe: { ...equipe, lider: pessoas.find((p) => p.id === equipe.lider_id) ?? null, membros: pessoas.filter((p) => p.id !== equipe.lider_id), total: pessoas.length } };
+  return { minhas, equipe: { ...equipe, sem_lider: Boolean(equipe.sem_lider), lider: pessoas.find((p) => p.id === equipe.lider_id) ?? null, membros: pessoas.filter((p) => p.id !== equipe.lider_id), total: pessoas.length } };
 }
 
 /**

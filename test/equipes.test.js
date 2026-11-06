@@ -186,6 +186,24 @@ describe("equipes", () => {
     assert.deepEqual(dela.map((e) => e.nome), ["Audiovisual", "Design"]);
   });
 
+  test("equipe sem lider de proposito (06/11/2026): a caixa apaga o lider escolhido e o organograma nao mostra a vaga", async () => {
+    await admin.get("/administracao/equipes/nova/");
+    const r = await admin.post("/administracao/equipes/nova/", { nome: "Fundadores", cor: "azul", lider: String(pessoas.erick), sem_lider: "on", membros: [String(pessoas.matsui)] });
+    assert.equal(r.status, 302, r.texto);
+    const fund = (await equipes.listarEquipes(app.banco)).find((e) => e.nome === "Fundadores");
+    assert.equal(fund.sem_lider, true);
+    assert.equal(fund.lider, null, "a caixa vence o lider escolhido");
+    assert.deepEqual(fund.membros.map((m) => m.nome), ["Matsui"], "o lider descartado nao entra como membro");
+    const org = html((await admin.get("/administracao/")).texto);
+    const cartao = org.split('class="org-equipe').find((c) => c.includes("<h3>Fundadores</h3>")) ?? "";
+    assert.ok(cartao, "o cartao de Fundadores");
+    assert.ok(!cartao.includes("Sem líder") && !cartao.includes("Definir líder"), "sem a vaga de lider");
+    assert.match(html((await admin.get(`/administracao/equipes/${fund.id}/editar/`)).texto), /name="sem_lider" id="id_sem_lider" checked/, "a caixa vem marcada ao editar");
+    const empresa = html((await admin.get("/equipe/?ver=empresa")).texto);
+    assert.ok(!/Fundadores[^]*?Ainda não definido/.test(empresa.split("Sem equipe")[0]), "na tela Equipe tambem nao");
+    await equipes.excluirEquipe(app.banco, fund.id);
+  });
+
   test("excluir apaga a equipe e os vinculos, nunca as pessoas; quem nao administra nao mexe", async () => {
     const design = (await equipes.listarEquipes(app.banco)).find((e) => e.nome === "Design");
     assert.equal((await editor.get(`/administracao/equipes/${design.id}/editar/`)).status, 403);

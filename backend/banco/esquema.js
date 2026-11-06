@@ -61,6 +61,11 @@ export function ddlChatFixadas(dialeto) {
   return [`ALTER TABLE core_conversamembro ADD COLUMN fixada_em ${t.dataHora} NULL`];
 }
 
+/** Equipe que nao tem lider (0032): o organograma nao mostra a vaga "Sem lider". */
+export function ddlEquipeSemLider() {
+  return ["ALTER TABLE core_equipe ADD COLUMN sem_lider smallint NOT NULL DEFAULT 0"];
+}
+
 /** Conversas arquivadas por conta (0031): somem da lista e ficam em Arquivados. */
 export function ddlChatArquivadas(dialeto) {
   const t = tipos(dialeto);

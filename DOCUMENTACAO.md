@@ -396,6 +396,11 @@ Os botões ficam dentro do cartão e têm altura mínima de 44 px no celular. Eq
 nem líder informa “Nenhuma pessoa atribuída ainda.”; “Só o líder por enquanto.” vale apenas
 quando existe líder atribuído.
 
+**Equipe sem líder de propósito** (06/11/2026, migração `0032_equipe_sem_lider`): a caixa **esta equipe
+não tem líder** no formulário da equipe (`core_equipe.sem_lider`), pedida para "Fundadores". Marcada, o
+líder escolhido é descartado (`salvarEquipe`) e o organograma (as duas telas) e a tela Minha equipe deixam
+de mostrar a vaga "Sem líder / Definir líder do setor"; os membros continuam. Desmarcar devolve a vaga.
+
 **Definir líderes dos setores** (22/10/2026): na Administração, clicar no bloco do líder
 (ou “Sem líder”) abre a edição da equipe diretamente no campo **líder do setor**. Escolher
 a pessoa e salvar a inclui automaticamente como membro; administradores e superusuários

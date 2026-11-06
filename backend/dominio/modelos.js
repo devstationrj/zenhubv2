@@ -200,6 +200,8 @@ export const MODELOS = {
       cor: escolha("cor", CORES_EQUIPE, { padrao: "azul", paleta: true }),
       descricao: longo("o que a equipe faz", { max: 300 }),
       lider: relacao("lider", "líder", "responsavel"),
+      // Equipe sem lider de proposito (06/11/2026): nem a vaga "Sem lider" aparece.
+      sem_lider: { tipo: "booleano", rotulo: "esta equipe não tem líder", padrao: false },
       // A hierarquia do organograma (04/11/2026): a equipe de cima e a ordem entre irmas.
       pai: relacao("pai", "equipe de cima", "equipe"),
       posicao: inteiro("posição", INT),

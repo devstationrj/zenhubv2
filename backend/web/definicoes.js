@@ -400,6 +400,7 @@ export function definicaoDeEquipe(pessoas, pais = []) {
         ajuda: "No organograma, esta equipe aparece abaixo da escolhida. Vazio = logo abaixo da administração." },
       { nome: "lider", tipo: "escolha", rotulo: "líder do setor", opcoes: opcoes.map(([v, r]) => [v, r]), branco: true,
         ajuda: "Escolha quem responde pelo setor. O líder entra automaticamente como membro. Isso não altera o nível de acesso da conta." },
+      { nome: "sem_lider", ajuda: "Para grupos sem chefia, como os fundadores ou um comitê: o organograma deixa de mostrar a vaga \"Sem líder\". Marcar desfaz o líder escolhido acima." },
       { nome: "membros", tipo: "multipla", rotulo: "membros", opcoes, numerico: true, branco: true,
         ajuda: "Uma pessoa pode participar de vários setores. Administradores e superusuários também podem ser membros e líderes." },
       { nome: "descricao", linhas: 3, placeholder: "Ex.: Grava, edita e entrega os vídeos do podcast e das redes." },
@@ -407,7 +408,8 @@ export function definicaoDeEquipe(pessoas, pais = []) {
     vazio: { lider: "sem líder por enquanto", pai: "nenhuma (abaixo da administração)" },
     async validar(form) {
       form.valores.pai = form.valores.pai ? Number(form.valores.pai) : null;
-      if (form.valores.lider) form.valores.lider = Number(form.valores.lider);
+      form.valores.sem_lider = Boolean(form.valores.sem_lider);
+      if (form.valores.lider && !form.valores.sem_lider) form.valores.lider = Number(form.valores.lider);
       else form.valores.lider = null;
     },
   };

@@ -29,6 +29,8 @@
     {% if e.pai_nome %}<small class="org-pai-de">dentro de {{ e.pai_nome }}</small>{% endif %}
     {% if e.descricao %}<p class="org-descricao">{{ e.descricao }}</p>{% endif %}
 
+    {# Equipe sem lider de proposito (fundadores, comite): nem a vaga "Sem lider" aparece. #}
+    {% if e.lider or not e.sem_lider %}
     {% if opcoes.administrar %}
     <a class="org-lider org-lider-editar" href="{{ url('editar_equipe', e.id) }}#id_lider" aria-label="{% if e.lider %}Alterar{% else %}Definir{% endif %} líder do setor {{ e.nome }}" title="{% if e.lider %}Alterar{% else %}Definir{% endif %} líder do setor"{% if e.lider %} data-org-pessoa="{{ e.lider.id }}" data-org-pessoa-nome="{{ e.lider.nome }}"{% endif %}>
     {% else %}
@@ -43,6 +45,7 @@
       {% endif %}
       {% if opcoes.administrar %}<svg class="org-lider-icone" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m16 3 5 5-12 12-6 1 1-6L16 3ZM14 5l5 5"/></svg>{% endif %}
     {% if opcoes.administrar %}</a>{% else %}</div>{% endif %}
+    {% endif %}
 
     <ul class="org-membros">
       {% for m in e.membros %}

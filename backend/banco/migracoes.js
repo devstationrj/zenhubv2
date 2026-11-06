@@ -10,6 +10,7 @@ import {
   ddlAgendaConjunta,
   ddlChatFixadas,
   ddlChatArquivadas,
+  ddlEquipeSemLider,
   ddlPushInscricoes,
   ddlAbasPorEquipe,
   ddlMidiasTrello,
@@ -258,6 +259,11 @@ export const MIGRACOES = [
     id: "0031_chat_arquivadas",
     descricao: "Arquivar conversa no chat, por conta (some da lista e fica em Arquivados).",
     async aplicar(tx) { await tx.executarDdl(ddlChatArquivadas(tx.dialeto)); },
+  },
+  {
+    id: "0032_equipe_sem_lider",
+    descricao: "Equipe que não tem líder: o organograma deixa de mostrar a vaga.",
+    async aplicar(tx) { await tx.executarDdl(ddlEquipeSemLider()); },
   },
 ];
 

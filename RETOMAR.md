@@ -4,6 +4,15 @@
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
 
+### Equipe sem líder (06/11/2026, Claude)
+
+- Pedido: a equipe "Fundadores" sem líder, sem a vaga "Sem líder" no cartão. Caixa **esta equipe não
+  tem líder** no formulário da equipe (migração **0032_equipe_sem_lider**, `core_equipe.sem_lider`);
+  marcada, descarta o líder e esconde a vaga no organograma e em Minha equipe. Para aplicar em
+  Fundadores: Administração → Editar a equipe → marcar a caixa → salvar.
+- Aplicada no SQLite local (backup em `central-zen-backups/db-antes-equipe-sem-lider-*.sqlite3`);
+  no Render roda sozinha ao subir.
+
 ### Arquivar conversa no chat (06/11/2026, Claude)
 
 - O usuário não conseguia "arquivar as mensagens": a seção Arquivados só listava grupos encerrados, e
