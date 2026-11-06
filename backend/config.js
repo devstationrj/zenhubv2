@@ -4,7 +4,8 @@
 // Os nomes das variaveis sao os mesmos de antes (SECRET_KEY, DEBUG,
 // ALLOWED_HOSTS, DATABASE_URL), para o .env existente continuar valendo.
 
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { parseEnv } from "node:util";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -12,7 +13,15 @@ export const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 
 /** Le o .env da raiz para process.env. Nao sobrescreve o que ja existe. */
 export function carregarEnv(arquivo = path.join(RAIZ, ".env")) {
-  if (existsSync(arquivo)) process.loadEnvFile(arquivo);
+  if (!existsSync(arquivo)) return;
+  // Uma variavel que ja esta no ambiente, mas VAZIA, ganha o valor do .env. E o caso
+  // do `node --watch`: o filho herda do pai o ambiente de quando o servidor subiu —
+  // se a chave foi preenchida no .env depois, o pai tem "" e o filho ficaria sem ela
+  // (process.loadEnvFile nunca sobrescreve o que ja existe). O que tem valor, fica.
+  const doArquivo = parseEnv(readFileSync(arquivo, "utf8"));
+  for (const [nome, valor] of Object.entries(doArquivo)) {
+    if (process.env[nome] === undefined || process.env[nome] === "") process.env[nome] = valor;
+  }
 }
 
 function booleano(valor, padrao) {

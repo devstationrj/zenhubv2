@@ -12,6 +12,9 @@ Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMEN
   transferidas, mensagens, só chatbot, recusadas, por canal e por assunto (tabulação). Atendentes com
   espera média. Uma busca completa leva ~35 s na primeira vez (fichas + páginas), depois o cache de 5 min.
 - **Falta no Render**: `RD_CONVERSAS_TOKEN` em Environment.
+- A tela continuava "ainda não ligada" no local: `process.loadEnvFile` não sobrescreve variável que já
+  existe, e o filho do `node --watch` herdava do pai um `RD_CONVERSAS_TOKEN` vazio. `carregarEnv`
+  (`config.js`) agora preenche as variáveis **vazias** com o `.env` (as com valor ficam).
 
 ### Chave do RD Conversas (06/11/2026, Claude)
 
