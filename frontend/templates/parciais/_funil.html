@@ -28,7 +28,7 @@
           <div class="empty">Nenhuma negociação entrou neste mês ainda.</div>
         {% endfor %}
         {% if crm.origens | length == 1 and crm.origens[0].nome == "Sem origem" %}
-          <p class="tip">Nenhuma negociação deste mês tem a origem preenchida no CRM.</p>
+          <p class="tip">Nenhuma negociação do mês tem origem no CRM.</p>
         {% endif %}
       </div>
 
@@ -45,6 +45,6 @@
         </div>
       {% endfor %}
     </div>
-    <p class="tip">A etapa é onde a negociação está agora. Ganhas e perdidas saem do funil, mas continuam contando como entradas do mês.</p>
+    <p class="tip">Ganhas e perdidas saem do funil, mas contam como entradas do mês.</p>
   </div>
 </section>

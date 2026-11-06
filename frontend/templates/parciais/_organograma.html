@@ -70,7 +70,7 @@
 
 {% macro organograma(raiz, equipes, sem_equipe, opcoes) %}
 <section class="organograma" aria-label="Organograma"{% if opcoes.arrastar %} data-org-arrastar="{{ url('mover_pessoa_equipe') }}" data-org-arrastar-equipe="{{ url('mover_equipe') }}"{% endif %}>
-  {% if opcoes.arrastar %}<p class="org-dica">Arraste uma pessoa para outra equipe para movê-la (ao soltar, dá para mantê-la nas duas). Arraste uma equipe pelo título para pô-la dentro de outra ou mudar a ordem.</p>{% endif %}
+  {% if opcoes.arrastar %}<p class="org-dica">Arraste pessoas e equipes para reorganizar.</p>{% endif %}
   {# A árvore inteira (raiz, tronco e níveis) num bloco só, para a raiz ficar no centro da árvore mesmo quando ela é mais larga que a folha e rola. #}
   <div class="org-arvore">
   <div class="org-raiz" data-org-raiz>

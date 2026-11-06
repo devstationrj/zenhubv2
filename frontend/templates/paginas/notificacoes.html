@@ -2,7 +2,7 @@
 {# A página do sino: todas as notificações da conta. #}
 {% block conteudo %}
 <div class="sectionhead">
-  <p>Alterações na agenda compartilhada e mensagens não lidas do seu chat.</p>
+  <p>Agenda compartilhada, demandas e chat não lido.</p>
   <div class="spacer"></div>
   {% if nao_lidas %}
     <form method="post" action="{{ url('ler_notificacoes') }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ url('notificacoes') }}"><button class="btn tiny" type="submit">Marcar todas como lidas</button></form>

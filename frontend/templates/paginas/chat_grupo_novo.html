@@ -18,7 +18,7 @@
 
     <div class="field wide">
       <span class="rotulo" id="rotulo_equipes">equipes</span>
-      <p class="ajuda">Marque uma ou mais. Um grupo entre equipes acompanha quem entra e sai delas: ninguém precisa ser adicionado à mão.</p>
+      <p class="ajuda">Equipes inteiras: quem entra ou sai delas acompanha sozinho.</p>
       <div class="caixas" role="group" aria-labelledby="rotulo_equipes">
         {% for e in equipes %}
           <label class="caixa {% if not e.pode %}caixa-desligada{% endif %} cor-{{ e.cor }}">
@@ -54,7 +54,7 @@
     <div class="field">
       <label for="id_encerra">encerrar em</label>
       <input type="date" name="encerra_em" id="id_encerra" value="{{ dados.encerra_em }}">
-      <p class="ajuda">Opcional. Um chat temporário: nesse dia ele encerra sozinho e vai para Arquivados.</p>
+      <p class="ajuda">Opcional: nesse dia o grupo encerra sozinho.</p>
     </div>
   </div></section>
 

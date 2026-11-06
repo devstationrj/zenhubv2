@@ -20,7 +20,7 @@
 {% endmacro %}
 
 <div class="sectionhead centro">
-  <p>{{ total }} arquivo{{ total | pluralize }}{% if tipo %} deste tipo{% endif %}. O link abre no Drive ou onde o arquivo estiver; o painel guarda só o endereço e a capa.</p>
+  <p><b>{{ total }}</b> arquivo{{ total | pluralize }}{% if tipo %} deste tipo{% endif %} · anexe o arquivo ou cole o link.</p>
   <div class="spacer"></div>
   {% if pode_editar %}{{ acao("adicionar", "Arquivo", url("criar_cadastro", "arquivo") ~ "?next=" ~ (caminho_completo | urlencode), { classe: "primary", dica: "Novo arquivo" }) }}{% endif %}
 </div>

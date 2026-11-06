@@ -17,7 +17,7 @@ import { salvarEquipe } from "../backend/dominio/equipes.js";
 const pasta = await mkdtemp(path.join(os.tmpdir(), "central-organograma-visual-"));
 const imagens = path.join(pasta, "imagens");
 await mkdir(imagens, { recursive: true });
-const app = await subir({ config: { pastaMidia: path.join(pasta, "media") } });
+const app = await subir({ equipeAutomatica: false, config: { pastaMidia: path.join(pasta, "media") } });
 let chrome, ws;
 try {
   await app.criarConta("ale", "Administracao", { pessoa: "Alessandro", superusuario: true });

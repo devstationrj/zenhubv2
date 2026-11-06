@@ -4,6 +4,16 @@
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
 
+### Instruções das abas em pílulas (06/11/2026, Claude)
+
+- Pedido: todas as instruções das abas minimalistas e chamativas ("está quebrado demais", print da
+  Administração). Estilo único "A DICA" no `painel.css` (pílula + bolinha de destaque, tokens
+  `--pilula-*`) para subtítulo de seção, `.org-dica`, `.tip`, `.hint` e `.ajuda`; textos encurtados em
+  Administração, Métricas, Arquivos, Projetos, Conexões, Notificações, Abas por equipe, Equipe, funil e
+  novo grupo. Sem migração.
+- De passagem: `scripts/verificar-organograma.mjs` passou a subir com `equipeAutomatica: false` (a
+  equipe automática dos testes fazia o QA contar 4 equipes em vez de 3).
+
 ### Equipe sem líder (06/11/2026, Claude)
 
 - Pedido: a equipe "Fundadores" sem líder, sem a vaga "Sem líder" no cartão. Caixa **esta equipe não

@@ -41,6 +41,9 @@
   --faint:#6b7084;           /* placeholders: 4.5:1 */
   /* a ação: o azul elétrico do Legency, só no botão principal, no foco e na linha dos gráficos */
   --accent:#0004f6;
+  --pilula-fundo:#eef0ff;    /* a pilula das instrucoes de tela */
+  --pilula-ink:#1f2544;
+  --pilula-anel:#c5c9ff;
   --accent-2:#0003c4;
   --on-accent:#ffffff;
   --accent-soft:#e9eaff;
@@ -117,6 +120,9 @@
   --muted:#b4b4b4;
   --faint:#949494;
   --accent:#3b7bff;          /* o azul, aberto para ler sobre o preto */
+  --pilula-fundo:#232b3f;
+  --pilula-ink:#dfe6ff;
+  --pilula-anel:#35508a;
   --accent-2:#5c92ff;
   --accent-soft:rgba(59,123,255,.16);
   --accent-ink:#a9c4ff;
@@ -335,8 +341,8 @@ input[type="checkbox"]{width:17px; height:17px; min-height:0; accent-color:var(-
 .grid{display:grid; gap:var(--gap)}
 /* O cabeçalho de uma seção: a frase de apoio à esquerda, as ações à direita. */
 .sectionhead{display:flex; align-items:center; gap:12px; flex-wrap:wrap}
-.sectionhead p{margin:0; font-size:14px; color:var(--muted); max-width:72ch}
-.sectionhead p b{font-weight:500; color:var(--ink)}
+.sectionhead p{margin:0; max-width:72ch}
+.sectionhead p b{font-weight:600}
 .sectionhead h2{font-size:18px; font-weight:600; letter-spacing:-.01em}
 
 /* ---------- números de destaque: o cartão preto do Legency, dividido por linhas finas ---------- */
@@ -402,7 +408,26 @@ td.acoes-tabela .acts{justify-content:flex-end}
 .integ{background:var(--surface); border:1px solid var(--line); border-radius:var(--r); padding:20px 24px; display:flex; flex-direction:column; gap:10px}
 .integ h3{font-size:15px; font-weight:500}
 .integ p{margin:0; font-size:13.5px; color:var(--muted); line-height:1.55}
-.tip{font-size:13px; color:var(--muted); line-height:1.55; margin:0}
+.tip{margin:0}
+
+/* ----------------------------------------------------------------- A DICA
+   Toda instrucao de tela (o subtitulo de secao, a dica do organograma, o .tip,
+   o .hint dos paineis) e uma pilula so: curta, uma bolinha na cor de destaque
+   e fundo levemente tingido — chama o olho sem virar um paragrafo (06/11/2026).
+   O texto e responsabilidade do template: uma frase, duas no maximo. */
+.sectionhead p,.tip,.org-dica,.panel>header .hint,.ajuda{
+  display:inline-flex; align-items:center; gap:9px; box-sizing:border-box; width:fit-content; max-width:100%;
+  margin:0; padding:6px 13px 6px 11px; border-radius:999px;
+  background:var(--pilula-fundo); color:var(--pilula-ink);
+  font-size:13px; font-weight:500; line-height:1.35; letter-spacing:0}
+.sectionhead p::before,.tip::before,.org-dica::before,.panel>header .hint::before,.ajuda::before{
+  content:""; flex:none; width:7px; height:7px; border-radius:50%;
+  background:var(--accent); box-shadow:0 0 0 3px var(--pilula-anel)}
+.sectionhead p a,.tip a,.org-dica a,.ajuda a{color:var(--accent); font-weight:600; text-decoration:none}
+.sectionhead p a:hover,.tip a:hover,.org-dica a:hover,.ajuda a:hover{text-decoration:underline}
+.sectionhead p code{font-family:inherit; font-weight:600}
+.org-dica{display:flex; width:fit-content; margin:0 auto 12px}
+.ajuda{margin:0 0 8px}
 .toast{position:fixed; left:50%; bottom:26px; transform:translateX(-50%); z-index:80; background:var(--dica-bg); color:var(--dica-ink); padding:10px 18px; border-radius:var(--r-pill); font-size:13.5px; box-shadow:var(--sombra-2)}
 
 /* =====================================================================

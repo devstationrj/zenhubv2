@@ -35,7 +35,7 @@ body.area-trabalho{font-size:14px; line-height:1.6}
    (.centro era "botão no meio"; agora é o mesmo arranjo de barra.) */
 .sectionhead.centro{flex-direction:row; align-items:center; justify-content:flex-start; text-align:left; gap:14px}
 .sectionhead.centro .spacer{display:block}
-.sectionhead.centro>p{flex:1 1 auto; min-width:0}
+.sectionhead.centro>p{flex:0 1 auto; min-width:0}
 .sectionhead.centro>.acao-raiz,.sectionhead.centro>.btn,.sectionhead.centro>button{margin-left:auto}
 
 /* =====================================================================
@@ -736,7 +736,6 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
 .org-sem-equipe-rotulo{font-size:12.5px; font-weight:500; color:var(--muted); white-space:nowrap}
 /* Arrastar pessoas entre equipes (static/js/organograma.js, 04/11/2026). */
 .equipe-visoes{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:20px}
-.org-dica{margin:0 0 10px; font-size:12.5px; color:var(--muted); text-align:center}
 [data-org-arrastar] [data-org-pessoa]{cursor:grab; touch-action:pan-y; user-select:none; -webkit-user-select:none}
 [data-org-arrastar] [data-org-pessoa].org-pegando{opacity:.35}
 .org-arrastando,.org-arrastando *{cursor:grabbing !important; user-select:none}
@@ -1615,7 +1614,6 @@ form.chat-item-linha .chat-item-texto small{color:var(--accent-ink)}
 .chip span{font-size:15px; line-height:1; opacity:.7}
 .chip:hover span{opacity:1}
 .rotulo{display:block; font-size:13.5px; font-weight:500; margin-bottom:4px}
-.ajuda{margin:0 0 8px; font-size:12.5px; color:var(--muted); line-height:1.5}
 /* A página de membros. */
 .membros-equipes{margin:0 0 14px; font-size:13.5px; color:var(--ink-2); line-height:1.7}
 .membros-lista{list-style:none; margin:0; padding:0; display:flex; flex-direction:column}

@@ -160,7 +160,7 @@ describe("equipes", () => {
       assert.equal(Number((await app.banco.um("SELECT is_superuser FROM auth_user WHERE username = 'admin'")).is_superuser), 0);
       assert.equal(Number((await app.banco.um("SELECT is_superuser FROM auth_user WHERE username = 'dono'")).is_superuser), 1);
       assert.doesNotMatch((await admin.get(`/administracao/${pessoas.erick}/editar/`)).texto, /name="lider"/);
-      assert.match((await admin.get(`/administracao/${pessoas.erick}/editar/`)).texto, /Gerenciar líderes dos setores/);
+      assert.match((await admin.get(`/administracao/${pessoas.erick}/editar/`)).texto, /Gerenciar líderes/);
     } finally {
       await app.banco.executar("UPDATE core_responsavel SET ativo = 1 WHERE id = ?", [pessoas.gui]);
       await equipes.excluirEquipe(app.banco, equipe.id);

@@ -1163,6 +1163,13 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   com o título a 24px e a frase do dia. As abas ficam na barra lateral porque são dez destinos:
   navegação no topo só cabe bem com cinco ou menos. No celular a moldura some, a folha é a tela
   e a barra lateral vira a gaveta do botão de menu.
+- **As instruções de tela são pílulas** (06/11/2026, pedido: "minimalistas e chamativas"). O subtítulo de
+  seção (`.sectionhead p`), a dica do organograma (`.org-dica`), o `.tip`, o `.hint` dos painéis e a
+  `.ajuda` dos formulários usam **um estilo só** (bloco "A DICA" no `painel.css`): pílula com uma bolinha
+  na cor de destaque e fundo tingido (`--pilula-fundo`, `--pilula-ink`, `--pilula-anel`, um por tema),
+  larga só o quanto o texto pede. O texto é **uma frase, duas no máximo** — a regra do template; os
+  parágrafos longos da Administração, Métricas, Arquivos, Projetos, Abas por equipe, Equipe e do novo
+  grupo foram encurtados.
 - **Barras de rolagem** (22/10/2026): finas (8px), arredondadas, sem setinhas, trilho
   transparente, cor dos tokens `--rolagem` / `--rolagem-forte` (um por tema), mais fortes no
   hover e **nunca escondidas** (quem usa touchpad precisa ver que rola). Brave/Chrome/Edge pelo

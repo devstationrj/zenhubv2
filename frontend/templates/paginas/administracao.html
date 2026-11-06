@@ -55,7 +55,7 @@
 {# ------------------------------------------------------------ as equipes #}
 <div class="sectionhead centro" id="equipes">
   <h2>Equipes</h2>
-  <p>Setores e grupos de trabalho. Uma pessoa pode estar em mais de uma equipe; cada equipe tem um líder.</p>
+  <p>Setores da empresa. Uma pessoa pode estar em várias.</p>
   <div class="spacer"></div>
   {{ acao("adicionar", "Equipe", url("criar_equipe"), { classe: "primary", dica: "Criar uma equipe" }) }}
 </div>
@@ -63,10 +63,10 @@
 {{ organograma(raiz, equipes, sem_equipe, { administrar: true, arrastar: true }) }}
 
 {# ------------------------------------------------------- pessoas e contas #}
-{% if usuario.is_superuser %}<section class="panel" id="acessos-equipes"><header><h2>Abas por equipe</h2></header><div class="body"><p class="tip">Defina as abas que cada equipe pode abrir. A regra vale para o menu, os links diretos e a Visão geral. Seu acesso de superusuário continua completo.</p><div class="acessos-equipes">{% for e in equipes_lista %}<a class="acesso-equipe cor-{{ e.cor }}" href="{{ url('abas_equipe', e.id) }}"><span><b>{{ e.nome }}</b><small>{{ e.total }} pessoa{{ e.total | pluralize }}</small></span><span>Configurar abas &rarr;</span></a>{% else %}<p class="empty">Crie uma equipe e atribua seus membros para configurar as abas.</p>{% endfor %}</div></div></section>{% endif %}
+{% if usuario.is_superuser %}<section class="panel" id="acessos-equipes"><header><h2>Abas por equipe</h2></header><div class="body"><p class="tip">Escolha o que cada equipe abre. Vale para o menu, os links e a Visão geral.</p><div class="acessos-equipes">{% for e in equipes_lista %}<a class="acesso-equipe cor-{{ e.cor }}" href="{{ url('abas_equipe', e.id) }}"><span><b>{{ e.nome }}</b><small>{{ e.total }} pessoa{{ e.total | pluralize }}</small></span><span>Configurar abas &rarr;</span></a>{% else %}<p class="empty">Crie uma equipe e atribua seus membros para configurar as abas.</p>{% endfor %}</div></div></section>{% endif %}
 {# A paleta de cores (04/11/2026): cores criadas em hexadecimal, que valem em todo campo de cor. #}
 <section class="panel" id="paleta">
-  <header><h2>Paleta de cores</h2><span class="hint">as cores que você cria valem em equipes, projetos, quadros, listas e anotações</span><div class="spacer"></div>{{ acao("adicionar", "Cor", url("criar_cadastro", "cor") ~ "?next=" ~ (caminho_completo | urlencode), { classe: "primary tiny", dica: "Nova cor" }) }}</header>
+  <header><h2>Paleta de cores</h2><span class="hint">Suas cores valem em todo campo de cor.</span><div class="spacer"></div>{{ acao("adicionar", "Cor", url("criar_cadastro", "cor") ~ "?next=" ~ (caminho_completo | urlencode), { classe: "primary tiny", dica: "Nova cor" }) }}</header>
   <div class="body">
     <ul class="paleta">
       {% for c in cores %}
@@ -78,7 +78,7 @@
 
 <div class="sectionhead centro">
   <h2>Pessoas e acessos</h2>
-  <p>Quem faz parte do time, quem entra no painel e com que permissão.</p>
+  <p>Quem é do time e com que acesso entra.</p>
   <div class="spacer"></div>
   {{ acao("adicionar", "Pessoa", url("criar_pessoa"), { classe: "primary", dica: "Cadastrar uma pessoa" }) }}
 </div>
