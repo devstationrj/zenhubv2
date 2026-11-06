@@ -42,7 +42,8 @@ const ABAS_DE_TODOS = new Set(["mural"]);
 // As fontes das Metricas que uma equipe pode ver (04/11/2026): os tres produtos do RD
 // Station e cada canal de core_metrica (as plataformas integradas e os lancados a mao).
 // Sem personalizacao (nenhuma linha em core_equipefonte), a equipe ve todas; quem
-// administra, quem nao tem equipe e o superusuario veem todas. Varias equipes: a uniao.
+// administra e o superusuario veem todas; quem nao tem equipe nao ve nenhuma
+// (05/11/2026: conta sem equipe nao tem acesso a nada ate entrar numa). Varias equipes: a uniao.
 const FONTES_DAS_METRICAS = [
   ["rd_marketing", "RD Station Marketing", "Marketing"],
   ["rd_conversas", "RD Station Conversas", "Atendimento"],
@@ -63,7 +64,7 @@ const TODAS_AS_FONTES = new Set(FONTES_DAS_METRICAS.map(([f]) => f));
 export async function fontesDaConta(banco, usuario) {
   if (!usuario || usuario.is_superuser || (Array.isArray(usuario.grupos) && podeAdministrar(usuario))) return new Set(TODAS_AS_FONTES);
   const equipes = await banco.consultar("SELECT m.equipe_id FROM core_equipemembro m JOIN core_responsavel r ON r.id = m.pessoa_id WHERE r.usuario_id = ?", [usuario.id]);
-  if (!equipes.length) return new Set(TODAS_AS_FONTES);
+  if (!equipes.length) return new Set();
   const ids = equipes.map((e) => e.equipe_id);
   const regras = await banco.consultar(`SELECT equipe_id, fonte, liberada FROM core_equipefonte WHERE equipe_id IN (${ids.map(() => "?").join(",")})`, ids);
   const vistas = new Set();
@@ -100,6 +101,7 @@ export async function liberarAba(banco, aba, visivel) {
 export function veAba(usuario, aba, liberadas) {
   if (!usuario) return false;
   if (usuario.is_superuser) return true;
+  if (liberadas?.semEquipe) return false; // conta sem equipe: nada, nem o Mural
   aba = abaPrincipal(aba);
   if (ABAS_DE_TODOS.has(aba)) return true;
   if (aba === "administracao" && !podeAdministrar(usuario)) return false;
@@ -110,12 +112,18 @@ export function veAba(usuario, aba, liberadas) {
 
 const padraoDasAbas = (globais) => Object.fromEntries(ABAS_DO_PAINEL.map(({ aba }) => [aba, ABAS_OCULTAVEIS.some(([a]) => a === aba) ? Boolean(globais[aba]) : true]));
 
-/** Várias equipes: basta uma liberar. Sem personalização, conserva o padrão global. */
+/**
+ * Várias equipes: basta uma liberar. Sem personalização, conserva o padrão global.
+ * Conta SEM equipe (05/11/2026): não vê aba nenhuma — só o próprio perfil, a senha e
+ * sair — até alguém da Administração a pôr numa equipe (`semEquipe: true` no resultado,
+ * que `veAba` respeita antes de qualquer outra regra). Quem administra e o superusuário
+ * não dependem de equipe.
+ */
 export async function abasDaConta(banco, usuario, globais) {
   const padrao = padraoDasAbas(globais);
-  if (!usuario || usuario.is_superuser) return padrao;
+  if (!usuario || usuario.is_superuser || (Array.isArray(usuario.grupos) && podeAdministrar(usuario))) return padrao;
   const equipes = await banco.consultar(`SELECT m.equipe_id FROM core_equipemembro m JOIN core_responsavel r ON r.id = m.pessoa_id WHERE r.usuario_id = ?`, [usuario.id]);
-  if (!equipes.length) return padrao;
+  if (!equipes.length) return { ...Object.fromEntries(ABAS_DO_PAINEL.map(({ aba }) => [aba, false])), semEquipe: true };
   const ids = equipes.map((e) => e.equipe_id);
   const regras = await banco.consultar(`SELECT equipe_id, aba, liberada FROM core_equipeaba WHERE equipe_id IN (${ids.map(() => "?").join(",")})`, ids);
   return Object.fromEntries(ABAS_DO_PAINEL.map(({ aba }) => [aba, ABAS_DE_TODOS.has(aba) || ids.some((id) => {

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{#
+  Confirmação de exclusão de pessoa (e da conta dela), da Administração (05/11/2026).
+  É a página de quem está sem JavaScript; com ele, o botão Excluir da lista abre a
+  janela de confirmação e manda o mesmo POST.
+#}
+
+{% block conteudo %}
+
+<div class="confirma-exclusao">
+
+  <div class="alvo">
+    <b>{{ pessoa.nome }}</b>
+    <span>{% if conta %}conta <code>{{ conta.username }}</code>{% else %}sem conta de acesso{% endif %}{% if pessoa.area %} · {{ pessoa.area }}{% endif %}</span>
+  </div>
+
+  <p class="detalhe-texto">
+    {% if conta %}
+      Isso apaga a conta e a pessoa de vez — não dá para desfazer. Vão junto:
+      <b>{{ sai.quadros }}</b> quadro(s) de que ela é dona (com os cartões e as imagens),
+      <b>{{ sai.mensagens }}</b> mensagem(ns) dela no chat (com os anexos), a foto, as reações,
+      as notificações e o vínculo com <b>{{ sai.equipes }}</b> equipe(s).
+      O que ela criou para os outros (cartões em quadros alheios, trabalhos, avisos, grupos,
+      comentários) fica, sem autor; a agenda e os projetos dela ficam sem responsável.
+      <br>Se a pessoa só saiu da empresa, prefira <b>Bloquear</b>: a conta para de entrar e o
+      histórico continua dizendo quem fez o quê.
+    {% else %}
+      Isso apaga a pessoa da equipe e de <b>{{ sai.equipes }}</b> setor(es) — não dá para desfazer.
+      A agenda, os projetos e os trabalhos que estavam com ela ficam sem responsável.
+    {% endif %}
+  </p>
+
+  <form method="post" class="form-acoes">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <button class="btn primary form-excluir" type="submit">Excluir mesmo assim</button>
+    <a class="btn" href="{{ voltar_para }}">Cancelar</a>
+  </form>
+
+</div>
+
+{% endblock %}

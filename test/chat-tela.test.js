@@ -24,7 +24,7 @@ const fundo = { cabecalhos: { "X-Requested-With": "fetch" } };
 const html = (t) => t.replace(/\s+/g, " ");
 
 before(async () => {
-  app = await subir();
+  app = await subir({ equipeAutomatica: false });
   hoje = hojeNoFuso(app.config.fuso);
   await liberarAba(app.banco, "chat", true);
   contas = {
@@ -36,6 +36,8 @@ before(async () => {
   const pessoa = async (nome) => (await app.banco.um("SELECT id FROM core_responsavel WHERE nome = ?", [nome])).id;
   pessoas = { ana: await pessoa("Ana Lima"), bia: await pessoa("Bia Costa"), caio: await pessoa("Caio Reis") };
   design = await equipes.salvarEquipe(app.banco, { nome: "Design", cor: "rosa", descricao: "", lider: pessoas.ana, membros: [pessoas.bia] });
+  // Conta sem equipe nao entra em nada (05/11/2026): o Caio, que so le, tem a dele.
+  await app.equipeDeTeste("Diretoria", ["caio"]);
   [ana, bia, caio, admin] = await Promise.all(["ana", "bia", "caio", "admin"].map(async (u) => {
     const n = app.navegador();
     await n.entrar(u);
@@ -77,6 +79,7 @@ describe("novo grupo", () => {
     assert.equal((await caio.get(`/chat/${grupo}/`)).status, 200);
     assert.equal((await admin.get(`/chat/${grupo}/`)).status, 200, "quem administra ve");
     await app.criarConta("dani", "Marketing", { pessoa: "Dani Rocha" });
+    await app.equipeDeTeste("Equipe da Dani", ["dani"]);
     const dani = app.navegador();
     await dani.entrar("dani");
     assert.equal((await dani.get(`/chat/${grupo}/`)).status, 404);
@@ -91,7 +94,7 @@ describe("membros, renomear, encerrar, sair", () => {
     const pagina = html((await ana.get(`/chat/${grupo}/membros/`)).texto);
     assert.match(pagina, /Grupo entre equipes: <span class="etiqueta etiqueta-equipe cor-rosa">Design<\/span>/);
     assert.match(pagina, /<b>Bia Costa<\/b> <small><span class="etiqueta etiqueta-equipe cor-rosa">Design<\/span> · pela equipe/);
-    assert.match(pagina, /<b>Caio Reis<\/b> <small>sem equipe· avulso|<b>Caio Reis<\/b> <small>sem equipe · avulso/);
+    assert.match(pagina, /<b>Caio Reis<\/b> <small><span class="etiqueta etiqueta-equipe cor-azul">Diretoria<\/span> · avulso/, "o Caio entrou avulso, nao pela equipe");
     assert.match(pagina, /id="adicionar"/);
     assert.match(pagina, /data-rotulo="Dani Rocha"/, "quem esta fora aparece para adicionar");
     const daBia = html((await bia.get(`/chat/${grupo}/membros/`)).texto);

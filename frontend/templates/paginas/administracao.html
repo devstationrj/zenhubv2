@@ -141,6 +141,9 @@
                     </form>
                   {% endif %}
                 {% endif %}
+                {% if not l.sou_eu %}
+                  {{ acao("excluir", "Excluir", url("excluir_pessoa", l.pessoa.id), { classe: "tiny ghost", confirmar: "Excluir " ~ l.pessoa.nome ~ "?", texto: ("Some a conta, os quadros de que ela é dona, as mensagens dela no chat e a foto. O que ela criou para os outros fica, sem autor. Para quem só saiu da empresa, prefira Bloquear." if l.conta else "Some a pessoa da equipe e dos setores; o que estava com ela fica sem responsável."), rotulo_aria: "Excluir " ~ l.pessoa.nome }) }}
+                {% endif %}
               {% else %}
                 <span class="rowsub" title="Só um superusuário mexe na conta de outro superusuário">conta de socorro</span>
               {% endif %}

@@ -3,6 +3,7 @@
 {% block classe_da_pagina %}pagina-perfil{% endblock %}
 {% block conteudo %}
 {% if salvo %}<div class="perfil-sucesso" role="status">Perfil atualizado. Sua foto e seu nome já aparecem na Central.</div>{% endif %}
+{% if sem_equipe %}<div class="perfil-aviso" role="status"><b>Você ainda não está em uma equipe.</b> As abas da Central ficam fechadas até alguém da Administração incluir você num setor. Enquanto isso, dá para completar o seu perfil e trocar a senha.</div>{% endif %}
 <div class="perfil-layout">
   <aside class="perfil-identidade">
     {% if pessoa.foto %}<img class="perfil-retrato" src="/media/{{ pessoa.foto }}" alt="Foto de {{ pessoa.nome }}" data-perfil-retrato>{% else %}<div class="perfil-retrato perfil-iniciais" data-perfil-retrato>{{ pessoa.nome | truncate(2, true, "") | upper }}</div>{% endif %}

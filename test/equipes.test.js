@@ -17,7 +17,7 @@ let pessoas;
 const html = (t) => t.replace(/\s+/g, " ");
 
 before(async () => {
-  app = await subir();
+  app = await subir({ equipeAutomatica: false });
   await app.criarConta("admin", "Administracao", { pessoa: "Admin da Silva" });
   await app.criarConta("editor", "Marketing", { pessoa: "Erick Lima" });
   await app.criarConta("dono", null, { superusuario: true, pessoa: "Guilherme" });
@@ -27,6 +27,8 @@ before(async () => {
   const erick = (await app.banco.um("SELECT id FROM core_responsavel WHERE nome = ?", ["Erick Lima"])).id;
   const gui = (await app.banco.um("SELECT id FROM core_responsavel WHERE nome = ?", ["Guilherme"])).id;
   pessoas = { thais, matsui, fora, erick, gui };
+  // Conta sem equipe nao ve aba nenhuma (05/11/2026): o editor precisa da dele.
+  await app.equipeDeTeste("Equipe do Erick", ["editor"]);
   admin = app.navegador();
   await admin.entrar("admin");
   dono = app.navegador();
@@ -118,7 +120,7 @@ describe("equipes", () => {
     assert.match(invalido.texto, /Um dos itens marcados não existe\./);
     const corErrada = await admin.post("/administracao/equipes/nova/", { nome: "Design", cor: "dourado" });
     assert.match(corErrada.texto, /Faça uma escolha válida/);
-    assert.equal((await equipes.listarEquipes(app.banco)).length, 1);
+    assert.equal((await equipes.listarEquipes(app.banco)).length, 2, "a nova e a do Erick");
   });
 
   test("reabrir a edição mantém o líder selecionado e salvar descrição não apaga a liderança", async () => {
@@ -189,7 +191,7 @@ describe("equipes", () => {
     assert.equal((await editor.get(`/administracao/equipes/${design.id}/editar/`)).status, 403);
     assert.match((await admin.get(`/administracao/equipes/${design.id}/excluir/`)).texto, /Ninguém é apagado/);
     assert.equal((await admin.post(`/administracao/equipes/${design.id}/excluir/`)).status, 302);
-    assert.equal((await equipes.listarEquipes(app.banco)).length, 1);
+    assert.equal((await equipes.listarEquipes(app.banco)).length, 2, "a nova e a do Erick");
     assert.equal((await app.banco.um("SELECT COUNT(*) AS n FROM core_equipemembro WHERE equipe_id = ?", [design.id])).n, 0);
     assert.ok(await app.banco.um("SELECT id FROM core_responsavel WHERE id = ?", [pessoas.thais]));
     assert.equal((await admin.get("/administracao/equipes/999/editar/")).status, 404);

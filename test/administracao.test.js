@@ -22,7 +22,7 @@ const gruposDe = async (login) =>
   )).map((g) => g.name);
 
 before(async () => {
-  app = await subir();
+  app = await subir({ equipeAutomatica: false });
   await app.criarConta("admin", "Administracao", { pessoa: "Admin da Silva" });
   donoId = await app.criarConta("dono", null, { superusuario: true, pessoa: "Dono do Painel" });
   admin = app.navegador();
@@ -51,7 +51,9 @@ describe("criar pessoa (com ou sem acesso)", () => {
 
     const dela = app.navegador();
     assert.equal((await dela.entrar("thais", "Uma-Senha-Boa-99")).status, 302);
-    assert.equal((await dela.get("/agenda/nova/")).status, 200, "e editora");
+    // Conta sem equipe nao ve aba nenhuma (05/11/2026): a raiz cai no perfil.
+    assert.equal((await dela.get("/agenda/nova/")).status, 404, "sem equipe ainda: nada abre");
+    assert.ok((await dela.get("/contas/perfil/")).texto.includes("ainda não está em uma equipe"));
     assert.equal((await dela.get("/administracao/")).status, 403);
   });
 
@@ -125,7 +127,7 @@ describe("editar pessoa e acesso", () => {
   test("tirar o usuario desliga o acesso, derruba a sessao dela e mantem a pessoa", async () => {
     const dela = app.navegador();
     await dela.entrar("thais.souza", "Uma-Senha-Boa-99");
-    assert.equal((await dela.get("/")).status, 200);
+    assert.equal((await dela.get("/contas/perfil/")).status, 200);
 
     const p = await pessoa("Thais S. Souza");
     await admin.get(`/administracao/${p.id}/editar/`);
@@ -133,7 +135,7 @@ describe("editar pessoa e acesso", () => {
 
     assert.equal((await pessoa("Thais S. Souza")).usuario_id, null);
     assert.equal((await conta("thais.souza")).is_active, 0);
-    assert.equal((await dela.get("/")).status, 302, "a sessao que ela tinha aberta caiu");
+    assert.equal((await dela.get("/contas/perfil/")).status, 302, "a sessao que ela tinha aberta caiu");
   });
 
   test("ninguem tira o proprio acesso sem querer", async () => {
@@ -155,7 +157,7 @@ describe("trocar senha e bloquear", () => {
   test("a senha nova vale, a antiga nao, e as sessoes abertas caem", async () => {
     const erick = app.navegador();
     await erick.entrar("erick", "Time-De-Marketing-2026");
-    assert.equal((await erick.get("/")).status, 200);
+    assert.equal((await erick.get("/contas/perfil/")).status, 200);
 
     const p = await pessoa("Erick Lima");
     await admin.get(`/administracao/${p.id}/senha/`);
@@ -165,7 +167,7 @@ describe("trocar senha e bloquear", () => {
     assert.match(diferente.texto, /As duas não conferem/);
 
     assert.equal((await admin.post(`/administracao/${p.id}/senha/`, { senha: "Nova-Chave-Do-Time-2026", repetir: "Nova-Chave-Do-Time-2026" })).status, 302);
-    assert.equal((await erick.get("/")).status, 302, "a sessao velha caiu");
+    assert.equal((await erick.get("/contas/perfil/")).status, 302, "a sessao velha caiu");
     assert.equal((await app.navegador().entrar("erick", "Time-De-Marketing-2026")).status, 200, "senha antiga: recusada");
     assert.equal((await app.navegador().entrar("erick", "Nova-Chave-Do-Time-2026")).status, 302);
   });
@@ -174,12 +176,12 @@ describe("trocar senha e bloquear", () => {
     const p = await pessoa("Erick Lima");
     const erick = app.navegador();
     await erick.entrar("erick", "Nova-Chave-Do-Time-2026");
-    assert.equal((await erick.get("/")).status, 200);
+    assert.equal((await erick.get("/contas/perfil/")).status, 200);
 
     await admin.get("/administracao/");
     await admin.post(`/administracao/${p.id}/acesso/`);
     assert.equal((await conta("erick")).is_active, 0);
-    assert.equal((await erick.get("/")).status, 302, "bloqueada: cai na hora, sem esperar a sessao acabar");
+    assert.equal((await erick.get("/contas/perfil/")).status, 302, "bloqueada: cai na hora, sem esperar a sessao acabar");
     assert.match((await admin.get("/administracao/")).texto, /bloqueada/);
 
     await admin.post(`/administracao/${p.id}/acesso/`);
@@ -264,8 +266,8 @@ describe("a propria senha", () => {
     assert.match(html(igual.texto), /parecida/);
 
     assert.equal((await a.post("/contas/senha/", { atual: SENHA, nova: "Nova-Senha-2026-x", repetir: "Nova-Senha-2026-x" })).status, 302);
-    assert.equal((await a.get("/")).status, 200, "a sessao em uso continua");
-    assert.equal((await b.get("/")).status, 302, "a outra aba/computador caiu");
+    assert.equal((await a.get("/contas/perfil/")).status, 200, "a sessao em uso continua");
+    assert.equal((await b.get("/contas/perfil/")).status, 302, "a outra aba/computador caiu");
     assert.equal((await app.navegador().entrar("maria", "Nova-Senha-2026-x")).status, 302);
   });
 
@@ -291,7 +293,7 @@ describe("o proprio nome de usuario", () => {
 
     assert.equal((await a.post("/contas/usuario/", { novo: "renata.lima", atual: SENHA })).status, 302);
     assert.equal(await conta("renata"), undefined);
-    assert.equal((await a.get("/")).status, 200, "a sessao em uso continua");
+    assert.equal((await a.get("/contas/perfil/")).status, 200, "a sessao em uso continua");
     assert.equal((await app.navegador().entrar("renata.lima")).status, 302, "entra com o nome novo e a mesma senha");
     assert.equal((await app.navegador().entrar("renata")).status, 200, "o nome antigo nao entra mais");
   });

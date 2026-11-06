@@ -14,7 +14,9 @@ import * as equipes from "../../dominio/equipes.js";
 import { NIVEIS, nivelDe, podeMexerNaConta } from "../../dominio/permissoes.js";
 import { pessoasEContas } from "../../dominio/consultas.js";
 import { contasDaEquipe, todasAsContas } from "../../dominio/notificacoes.js";
-import { aceitarPedidoDeAcesso, salvarPessoaComConta } from "../../dominio/pessoas.js";
+import { aceitarPedidoDeAcesso, excluirPessoaEConta, oQueSaiComAPessoa, salvarPessoaComConta } from "../../dominio/pessoas.js";
+import * as quadros from "../../dominio/quadros.js";
+import { apagarImagem } from "../uploads.js";
 import { DEFINICAO_TROCAR_SENHA, definicaoDeEquipe, definicaoDePessoa } from "../definicoes.js";
 import { Formulario } from "../formulario.js";
 import { caminhoSeguro, ROTAS, url } from "../rotas.js";
@@ -26,8 +28,9 @@ import { coresPersonalizadas } from "../../dominio/paleta.js";
 const MENSAGEM_DE_SUPERUSUARIO = "Só um superusuário mexe na conta de outro superusuário.";
 
 export function registrarAdministracao(app, ctx) {
-  const { banco, hub } = ctx;
+  const { banco, hub, config } = ctx;
   registrarFotoDePessoa(app, ctx);
+  const gravarQuadros = quadros.criarGravacoesDosQuadros({ banco, hub });
   // Quem mexeu em conta de quem: fica no log do servidor, para se saber depois.
   const anotar = (req, texto) => ctx.registrar.log(`[administracao] ${req.usuario.username} (${req.ip}) ${texto}`);
 
@@ -387,6 +390,42 @@ export function registrarAdministracao(app, ctx) {
     hub.publicar("equipe");
     return res.redirect(url("administracao"));
   });
+
+  /**
+   * Apagar a pessoa e a conta de vez (05/11/2026). Diferente de bloquear: leva os quadros
+   * de que a conta era dona, as mensagens dela no chat e a foto; o resto fica sem autor.
+   * As mesmas cercas de sempre: ninguem apaga a si mesmo, e so superusuario apaga superusuario.
+   */
+  const excluirPessoa = async (req, res) => {
+    const pessoa = await pessoaDaRota(req);
+    if (!pessoa) return naoEncontrado(res, "Esta pessoa não existe.");
+    const conta = pessoa.usuario_id ? await contas.carregarUsuario(banco, pessoa.usuario_id) : null;
+    if (conta && conta.id === req.usuario.id) {
+      return res.status(403).renderizar("erros/403.html", { titulo: "Sem permissão", mensagem: "Você não pode excluir a própria conta." });
+    }
+    if (conta && !podeMexerNaConta(req.usuario, conta)) {
+      return res.status(403).renderizar("erros/403.html", { titulo: "Sem permissão", mensagem: MENSAGEM_DE_SUPERUSUARIO });
+    }
+    if (req.method === "POST") {
+      const afetadas = new Set();
+      for (const e of await banco.consultar("SELECT equipe_id FROM core_equipemembro WHERE pessoa_id = ?", [pessoa.id])) {
+        for (const c of await contasDaEquipe(banco, e.equipe_id)) afetadas.add(c);
+      }
+      if (conta) await derrubarAcesso(conta.id);
+      const r = await excluirPessoaEConta(banco, pessoa.id, { excluirQuadro: (id) => gravarQuadros.excluirQuadro(id) });
+      for (const arquivo of r?.arquivos ?? []) await apagarImagem(config.pastaMidia, arquivo);
+      anotar(req, `apagou ${conta ? `a conta "${conta.username}" e ` : ""}a pessoa "${pessoa.nome}"`);
+      hub.recarregarContas([...afetadas].filter((c) => c !== conta?.id), { exceto: req.usuario.id });
+      hub.publicarVarios(["equipe", "administracao", "chat", "online", "visao"]);
+      return res.redirect(url("administracao"));
+    }
+    const sai = await oQueSaiComAPessoa(banco, pessoa);
+    return res.renderizar("paginas/excluir_pessoa.html", {
+      aba: "administracao", titulo: "Excluir pessoa", subtitulo: "confirme antes — não dá para desfazer",
+      pessoa, conta, sai, voltar_para: url("administracao"),
+    });
+  };
+  app.route(ROTAS.excluir_pessoa).get(exigirAdministracao, excluirPessoa).post(exigirAdministracao, excluirPessoa);
 
   // ------------------------------------------------------ pedidos de acesso
   //

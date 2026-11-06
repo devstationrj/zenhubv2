@@ -24,7 +24,7 @@ let listaCompartilhada;
 const hub = { publicar() {}, publicarVarios() {}, sinalizar() {}, estaOnline() { return false; } };
 
 before(async () => {
-  app = await subir();
+  app = await subir({ equipeAutomatica: false });
   velha = await app.criarConta("Guilherme", null, { superusuario: true, pessoa: "Guilherme" });
   nova = await app.criarConta("Gui", "Marketing");
   await app.criarConta("thais", "Marketing", { pessoa: "Thais" });

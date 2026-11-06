@@ -11,7 +11,7 @@ import { hojeNoFuso } from "../backend/dominio/tempo.js";
 let app, conta, pessoa, times, nav;
 const todas = ABAS_DO_PAINEL.map((a) => a.aba);
 before(async () => {
-  app = await subir(); conta = {}; pessoa = {}; nav = {};
+  app = await subir({ equipeAutomatica: false }); conta = {}; pessoa = {}; nav = {};
   for (const [nome, grupo, superusuario] of [["dono", null, true], ["ana", "Marketing", false], ["bruno", "Marketing", false], ["admin", "Administracao", false], ["leitor", "Diretoria", false], ["solto", "Marketing", false]]) {
     conta[nome] = await app.criarConta(nome, grupo, { pessoa: `Pessoa ${nome}`, superusuario });
     pessoa[nome] = (await app.banco.um("SELECT id FROM core_responsavel WHERE usuario_id = ?", [conta[nome]])).id;
@@ -94,13 +94,17 @@ test("múltiplas equipes combinam liberações; remover vínculo retira permiss�
   assert.equal((await nav.ana.get("/perfis/")).status, 404);
 });
 
-test("conta sem equipe conserva padrão; raiz redireciona ao primeiro destino permitido ou ao perfil", async () => {
+test("conta sem equipe não vê nada e cai no perfil; raiz redireciona ao primeiro destino permitido", async () => {
   // O Mural e da empresa inteira (03/11/2026): ele vem antes de Equipe no menu e nunca
   // e bloqueado, entao a raiz cai nele mesmo com tudo o mais desligado.
   await configurar(["equipe"]);
   assert.equal((await nav.ana.get("/")).local, "/mural/");
   assert.equal((await nav.ana.get("/equipe/")).status, 200);
-  assert.equal((await nav.solto.get("/agenda/")).status, 200);
+  // Conta sem equipe nao ve aba nenhuma (05/11/2026): a raiz cai no perfil.
+  assert.equal((await nav.solto.get("/agenda/")).status, 404);
+  assert.equal((await nav.solto.get("/mural/")).status, 404);
+  assert.equal((await nav.solto.get("/")).local, "/contas/perfil/");
+  assert.match((await nav.solto.get("/contas/perfil/")).texto, /ainda não está em uma equipe/);
   await configurar([]);
   assert.equal((await nav.ana.get("/")).local, "/mural/");
   assert.equal((await nav.ana.get("/mural/")).status, 200);
@@ -114,7 +118,7 @@ test("Equipe mostra só o organograma próprio; query não entra na equipe de ou
   assert.doesNotMatch(t, /Pessoa bruno|Organograma de Corporativo/);
   assert.equal((await nav.ana.get(`/equipe/?equipe=${times.corporativo}`)).status, 404);
   assert.equal((await nav.ana.get("/equipe/?equipe=abc")).status, 404);
-  assert.match((await nav.solto.get("/equipe/")).texto, /ainda não está em uma equipe/);
+  assert.equal((await nav.solto.get("/equipe/")).status, 404, "sem equipe, nem a aba Equipe");
 });
 
 test("pessoa de várias equipes escolhe organograma sem misturar membros nem liderança", async () => {

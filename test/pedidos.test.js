@@ -22,7 +22,7 @@ async function pedir(dados) {
 }
 
 before(async () => {
-  app = await subir();
+  app = await subir({ equipeAutomatica: false });
   await app.criarConta("admin", "Administracao", { pessoa: "Admin da Silva" });
   await app.criarConta("editor", "Marketing", { pessoa: "Thais Editora", email: "thais@zen.com" });
   admin = app.navegador();
@@ -128,7 +128,9 @@ describe("aceitar e recusar na Administracao", () => {
 
     const dela = app.navegador();
     assert.equal((await dela.entrar("ana.lima@zen.com", SENHA_DELA)).status, 302);
-    assert.equal((await dela.get("/agenda/nova/")).status, 200, "e editora");
+    // Conta sem equipe nao ve aba nenhuma (05/11/2026): a raiz cai no perfil.
+    assert.equal((await dela.get("/agenda/nova/")).status, 404, "sem equipe ainda: nada abre");
+    assert.equal((await dela.get("/contas/perfil/")).status, 200);
     assert.equal((await dela.get("/administracao/")).status, 403);
     // Aceitar de novo o mesmo pedido: ja nao existe.
     assert.equal((await admin.post(`/administracao/pedidos/${p.id}/aceitar/`, { nivel: "Marketing" })).status, 404);

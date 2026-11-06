@@ -280,7 +280,7 @@ export const DEFINICOES = {
     modelo: "cor",
     campos: [
       { nome: "nome", placeholder: "Ex.: Vermelho Zen" },
-      { nome: "hex", placeholder: "#FF1234", ajuda: "Seis dígitos hexadecimais, com o #." },
+      { nome: "hex", placeholder: "#FF1234", ajuda: "Escolha no mapa, na régua de brilho, nas cores básicas ou nas suas cores. O código aparece ao lado." },
     ],
     async validar(form) {
       if (form.erros.hex) return;

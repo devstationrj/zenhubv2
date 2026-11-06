@@ -34,7 +34,7 @@ async function limparMidiaProvisoria(pasta) {
 /**
  * @returns {Promise<object>} { base, banco, central, hub, coleta, criarConta, navegador, encerrar }
  */
-export async function subir({ env = {}, config: extraConfig = {}, limiteDeLogin } = {}) {
+export async function subir({ env = {}, config: extraConfig = {}, limiteDeLogin, equipeAutomatica = true } = {}) {
   const config = {
     ...montarConfig({
       DEBUG: "True", SECRET_KEY: "chave-de-teste-com-bem-mais-de-32-caracteres", PORT: "0", HOST: "127.0.0.1",
@@ -67,6 +67,14 @@ export async function subir({ env = {}, config: extraConfig = {}, limiteDeLogin 
   }
   const base = `http://127.0.0.1:${central.porta}`;
 
+  /**
+   * Cria a conta. Desde 05/11/2026 conta sem equipe nao ve aba nenhuma, entao toda conta
+   * que nao administra entra na equipe "Equipe de teste" (criada na primeira vez), com a
+   * pessoa informada ou uma com o proprio nome de usuario. `semEquipe: true` deixa a
+   * conta de fora, para os testes dessa regra; `subir({ equipeAutomatica: false })` desliga
+   * para a suite inteira (as que montam as proprias equipes).
+   */
+  let equipeDeTodos = null;
   async function criarConta(username, grupo, extra = {}) {
     const id = await contas.criarUsuario(banco, {
       username, senha: SENHA, grupo, superusuario: extra.superusuario ?? false, email: extra.email ?? "",
@@ -75,6 +83,15 @@ export async function subir({ env = {}, config: extraConfig = {}, limiteDeLogin 
       await banco.inserir("core_responsavel", {
         nome: extra.pessoa, area: "", ativo: 1, atualizado_em: "2026-01-01 00:00:00.000000", usuario_id: id,
       });
+    }
+    const administra = extra.superusuario || grupo === "Administracao";
+    if (equipeAutomatica && !administra && !extra.semEquipe) {
+      let pessoa = await banco.um("SELECT id FROM core_responsavel WHERE usuario_id = ?", [id]);
+      if (!pessoa) pessoa = { id: await banco.inserir("core_responsavel", { nome: username, area: "", ativo: 1, atualizado_em: "2026-01-01 00:00:00.000000", usuario_id: id }) };
+      if (!equipeDeTodos) {
+        equipeDeTodos = await banco.inserir("core_equipe", { nome: "Equipe de teste", cor: "cinza", descricao: "", lider_id: null, pai_id: null, posicao: 0, atualizado_em: "2026-01-01 00:00:00.000000" });
+      }
+      await banco.inserir("core_equipemembro", { equipe_id: equipeDeTodos, pessoa_id: pessoa.id });
     }
     return id;
   }

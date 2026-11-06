@@ -11,7 +11,7 @@
 import { limparCampo, valorParaTela } from "../dominio/campos.js";
 import { MODELOS } from "../dominio/modelos.js";
 import { url } from "./rotas.js";
-import { garantirCor, paletaDeCores } from "../dominio/paleta.js";
+import { coresPersonalizadas, garantirCor, paletaDeCores } from "../dominio/paleta.js";
 import * as repositorio from "../dominio/repositorio.js";
 
 const ID_VAZIO = "";
@@ -24,6 +24,7 @@ function tipoDeWidget(d) {
   if (d.imagem) return "arquivo";
   if (d.documento) return "documento";
   if (d.paleta) return "paleta";
+  if (d.seletorDeCor) return "seletorcor";
   switch (d.tipo) {
     case "longo": return "textarea";
     case "escolha":
@@ -76,6 +77,10 @@ export class Formulario {
    * jeito de ela depender de quem esta preenchendo (as equipes da pessoa).
    */
   async carregar() {
+    // Os hexadecimais da paleta, para o seletor de cor (as "cores personalizadas" do painel).
+    if (this.especificacoes.some((d) => d.paleta || d.seletorDeCor)) {
+      this.hexesDaPaleta = (await coresPersonalizadas(this.banco)).map((c) => c.hex.toUpperCase());
+    }
     for (const d of this.especificacoes) {
       // Um campo de cor marcado com paleta oferece tambem as cores criadas (dominio/paleta.js).
       if (d.tipo === "escolha" && d.paleta) d.opcoes = await paletaDeCores(this.banco, d.opcoes);
@@ -189,7 +194,7 @@ export class Formulario {
         erros: this.erros[d.nome] ?? [],
         ajuda: d.ajuda ?? "",
         obrigatorio: d.tipo === "booleano" ? false : !(d.branco || d.nulo),
-        largo: d.tipo === "longo" || d.tipo === "multipla",
+        largo: d.tipo === "longo" || d.tipo === "multipla" || widget === "paleta" || widget === "seletorcor",
         placeholder: d.placeholder ?? "",
         linhas: d.linhas ?? 4,
         maxlength: d.tipo === "texto" || d.tipo === "longo" ? (d.max ?? null) : null,
@@ -229,7 +234,9 @@ export class Formulario {
         campo.opcoes = d.opcoes.map(([v, r]) => ({ valor: v, rotulo: r, selecionada: String(v) === String(valor ?? "") }));
         campo.personalizada = this.dados?.[`${d.nome}_personalizada`] || "#FF1234";
         campo.escolheuPersonalizada = this.dados?.[d.nome] === "personalizada";
+        campo.coresPersonalizadas = JSON.stringify(this.hexesDaPaleta ?? []);
       }
+      if (widget === "seletorcor") campo.coresPersonalizadas = JSON.stringify(this.hexesDaPaleta ?? []);
       if (widget === "documento") {
         campo.arquivoAtual = this.instancia?.[d.nome] || null;
         campo.arquivoNome = this.instancia?.[`${d.nome}_nome`] || "";

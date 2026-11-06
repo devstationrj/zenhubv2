@@ -44,7 +44,7 @@ async function salvar(quem, caminho, campos, foto = null) {
 
 before(async () => {
   pasta = mkdtempSync(path.join(os.tmpdir(), "central-equipe-"));
-  app = await subir({ config: { pastaMidia: pasta } });
+  app = await subir({ config: { pastaMidia: pasta }, equipeAutomatica: false });
   await app.criarConta("editor", "Marketing", { pessoa: "Editor" });
   await app.criarConta("leitor", "Diretoria", { pessoa: "Leitor" });
   await atualizarTime();

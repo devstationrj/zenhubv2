@@ -6,7 +6,7 @@
   Uso:  {% from "parciais/_campo.html" import campo %}  ...  {{ campo(c) }}
 #}
 {% macro campo(c) %}
-{% set tag = "div" if c.widget == "caixas" or c.widget == "paleta" else "label" %}
+{% set tag = "div" if c.widget == "caixas" or c.widget == "paleta" or c.widget == "seletorcor" else "label" %}
 <{{ tag }} class="field {% if c.largo %}wide{% endif %} {% if c.erros | length %}com-erro{% endif %}" {% if tag == "label" %}for="{{ c.id }}"{% endif %} {% if c.grupoAgenda %}data-agenda-campo="{{ c.grupoAgenda }}"{% endif %}>
   <span id="{{ c.id }}_rotulo">{{ c.rotulo }}{% if c.obrigatorio %} <i class="obrigatorio" title="obrigatório">*</i>{% endif %}</span>
 
@@ -48,8 +48,9 @@
 
   {% elif c.widget == "paleta" %}
     {# O painel de cores (05/11/2026): uma bolinha por cor fixa e da paleta, e a bolinha "outra
-       cor", que abre o seletor nativo (sem JavaScript o rádio + o seletor continuam valendo). #}
-    <div class="paleta-escolha" data-paleta role="radiogroup" aria-labelledby="{{ c.id }}_rotulo">
+       cor", que abre o seletor da Central embaixo (seletor-cor.js); sem JavaScript o rádio + o
+       seletor nativo continuam valendo. #}
+    <div class="paleta-escolha" data-paleta data-cores-personalizadas="{{ c.coresPersonalizadas }}" role="radiogroup" aria-labelledby="{{ c.id }}_rotulo">
       {% for o in c.opcoes %}
         <label class="paleta-opcao cor-{{ o.valor }}" title="{{ o.rotulo }}">
           <input type="radio" name="{{ c.nome }}" value="{{ o.valor }}" {% if o.selecionada %}checked{% endif %}>
@@ -63,6 +64,13 @@
         <input type="color" name="{{ c.nome }}_personalizada" value="{{ c.personalizada }}" data-paleta-cor aria-label="Outra cor">
         <span class="paleta-outra-rotulo">Outra cor</span>
       </label>
+    </div>
+
+  {% elif c.widget == "seletorcor" %}
+    {# O seletor de cor (05/11/2026): o painel é montado por seletor-cor.js por cima deste campo,
+       que vira só a mostra do hexadecimal; sem JavaScript, digita-se o #RRGGBB. #}
+    <div class="seletor-cor-campo" data-seletor-cor data-cores-personalizadas="{{ c.coresPersonalizadas }}">
+      <input type="text" name="{{ c.nome }}" id="{{ c.id }}" value="{{ c.valor }}" placeholder="{{ c.placeholder }}" maxlength="7" autocomplete="off" spellcheck="false">
     </div>
 
   {% elif c.widget == "documento" %}

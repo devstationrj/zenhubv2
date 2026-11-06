@@ -27,7 +27,7 @@ let projetoTodos;
 const FETCH = { cabecalhos: { "x-requested-with": "fetch" } };
 
 before(async () => {
-  app = await subir();
+  app = await subir({ equipeAutomatica: false });
   await liberarAba(app.banco, "chat", true);
   await app.criarConta("admin", "Administracao", { pessoa: "Admin", superusuario: true });
   await app.criarConta("ana", "Marketing", { pessoa: "Ana" });
@@ -231,7 +231,7 @@ describe("hierarquia das equipes", () => {
     assert.deepEqual(fin.filhas.map((e) => e.nome), ["CAC"]);
     assert.ok(!arvore.some((e) => e.id === cac), "saiu do primeiro nivel");
     // A tela mostra a filha dentro do galho do Financeiro.
-    const t = (await dora.get("/equipe/?ver=empresa")).texto;
+    const t = (await bia.get("/equipe/?ver=empresa")).texto;
     assert.ok(t.includes(`data-org-nome="CAC" data-org-pai="${financeiro}"`), "a filha leva a equipe de cima");
     assert.ok(t.includes("dentro de Financeiro"));
     // Financeiro nao pode entrar no CAC (seria um ciclo).

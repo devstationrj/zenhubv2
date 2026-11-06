@@ -95,7 +95,7 @@ describe("na tela Equipe", () => {
   const tela = async () => (await leitor.get("/equipe/?parcial=principal")).texto;
 
   before(async () => {
-    app = await subir();
+    app = await subir({ equipeAutomatica: false });
     contaDaAna = await app.criarConta("ana", "Marketing", { pessoa: "Ana" });
     await app.criarConta("bloqueada", "Marketing", { pessoa: "Bia" });
     await app.banco.executar("UPDATE auth_user SET is_active = 0 WHERE username = 'bloqueada'");

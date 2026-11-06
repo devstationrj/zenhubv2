@@ -22,7 +22,7 @@ let usuarios;
 const conta = (nome) => usuarios[nome];
 
 before(async () => {
-  app = await subir();
+  app = await subir({ equipeAutomatica: false });
   hoje = hojeNoFuso(app.config.fuso);
   contas = {
     ana: await app.criarConta("ana", "Marketing", { pessoa: "Ana Lima" }),

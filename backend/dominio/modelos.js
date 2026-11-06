@@ -454,7 +454,7 @@ export const MODELOS = {
     singular: "cor",
     campos: {
       nome: texto("nome", 40, { unico: true, mensagemUnico: "Já existe uma cor com este nome." }),
-      hex: texto("código hexadecimal", 7),
+      hex: texto("cor", 7, { seletorDeCor: true }),
       posicao: inteiro("posição", INT),
       atualizado_em: auto("atualizado_em"),
     },

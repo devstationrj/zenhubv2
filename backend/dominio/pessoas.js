@@ -147,6 +147,76 @@ export async function transferirConta(banco, { de, para }) {
 }
 
 /**
+ * O que apagar uma CONTA leva junto (05/11/2026): as linhas que exigem a conta
+ * (NOT NULL) saem; as que so apontam para ela (NULL) ficam sem autor. Apagado na mao,
+ * em vez de confiar no ON DELETE do banco (o pg-mem dos testes nem sempre o cumpre).
+ */
+const O_QUE_SAI_COM_A_CONTA = [
+  ["core_reacao", "usuario_id"], ["core_conversamembro", "usuario_id"], ["core_notificacao", "usuario_id"],
+  ["core_pushinscricao", "usuario_id"], ["core_usosecao", "usuario_id"], ["core_preferenciavisao", "usuario_id"],
+  ["core_quadromembro", "usuario_id"], ["core_listamembro", "usuario_id"], ["core_quadroordem", "usuario_id"],
+  ["core_previatrello", "usuario_id"], ["core_importacaotrello", "usuario_id"], ["sessoes", "usuario_id"], ["auth_user_groups", "user_id"],
+];
+const O_QUE_FICA_SEM_A_CONTA = [
+  ["core_cartao", "criado_por_id"], ["core_cartao", "responsavel_id"], ["core_cartaocomentario", "usuario_id"],
+  ["core_cartaoatividade", "usuario_id"], ["core_anexocartao", "usuario_id"], ["core_anexoagenda", "usuario_id"],
+  ["core_trabalho", "criado_por_id"], ["core_aviso", "criado_por_id"], ["core_conversa", "criado_por_id"],
+];
+
+/** O que uma exclusao vai levar, para a tela de confirmacao: { quadros, mensagens, equipes }. */
+export async function oQueSaiComAPessoa(banco, pessoa) {
+  const n = async (sql, p) => Number((await banco.um(sql, p))?.n ?? 0);
+  const contaId = pessoa.usuario_id ?? null;
+  return {
+    quadros: contaId ? await n("SELECT COUNT(*) AS n FROM core_quadro WHERE dono_id = ?", [contaId]) : 0,
+    mensagens: contaId ? await n("SELECT COUNT(*) AS n FROM core_mensagem WHERE usuario_id = ?", [contaId]) : 0,
+    equipes: await n("SELECT COUNT(*) AS n FROM core_equipemembro WHERE pessoa_id = ?", [pessoa.id]),
+  };
+}
+
+/**
+ * Apaga uma pessoa da equipe e a conta dela, de vez (05/11/2026). E o oposto de
+ * "bloquear": some o login, os quadros de que a conta era dona (com os cartoes e as
+ * imagens), as mensagens que mandou no chat (com os anexos), as reacoes, as notificacoes,
+ * os vinculos de equipe, a lideranca e a foto. O que ela criou para os outros — cartoes
+ * em quadros alheios, trabalhos, avisos, grupos, comentarios — fica, sem autor; o que
+ * era dela na agenda e nos projetos fica sem responsavel. Quem so saiu da empresa deve
+ * ser BLOQUEADO, nao apagado.
+ *
+ * `excluirQuadro(id)` e o da gravacao dos quadros (dominio/quadros.js), que avisa quem
+ * acompanhava e devolve as imagens. Devolve { arquivos } para a rota apagar do disco.
+ */
+export async function excluirPessoaEConta(banco, pessoaId, { excluirQuadro }) {
+  const pessoa = await banco.um("SELECT * FROM core_responsavel WHERE id = ?", [pessoaId]);
+  if (!pessoa) return null;
+  const contaId = pessoa.usuario_id ?? null;
+  const arquivos = pessoa.foto ? [pessoa.foto] : [];
+  if (contaId) {
+    const quadros = await banco.consultar("SELECT id FROM core_quadro WHERE dono_id = ?", [contaId]);
+    for (const q of quadros) arquivos.push(...(await excluirQuadro(q.id)));
+    const anexos = await banco.consultar("SELECT arquivo FROM core_mensagem WHERE usuario_id = ? AND arquivo <> ''", [contaId]);
+    arquivos.push(...anexos.map((a) => a.arquivo));
+  }
+  await banco.transacao(async (tx) => {
+    if (contaId) {
+      await tx.executar("DELETE FROM core_reacao WHERE mensagem_id IN (SELECT id FROM core_mensagem WHERE usuario_id = ?)", [contaId]);
+      await tx.executar("DELETE FROM core_mensagem WHERE usuario_id = ?", [contaId]);
+      for (const [tabela, coluna] of O_QUE_SAI_COM_A_CONTA) await tx.executar(`DELETE FROM ${tabela} WHERE ${coluna} = ?`, [contaId]);
+      for (const [tabela, coluna] of O_QUE_FICA_SEM_A_CONTA) await tx.executar(`UPDATE ${tabela} SET ${coluna} = NULL WHERE ${coluna} = ?`, [contaId]);
+      await tx.executar("UPDATE core_responsavel SET usuario_id = NULL WHERE id = ?", [pessoa.id]);
+      await tx.executar("DELETE FROM auth_user WHERE id = ?", [contaId]);
+    }
+    for (const [tabela, coluna] of ONDE_A_PESSOA_APARECE) {
+      if (tabela === "core_equipemembro") await tx.executar("DELETE FROM core_equipemembro WHERE pessoa_id = ?", [pessoa.id]);
+      else await tx.executar(`UPDATE ${tabela} SET ${coluna} = NULL WHERE ${coluna} = ?`, [pessoa.id]);
+    }
+    await tx.executar("DELETE FROM core_conversapessoa WHERE pessoa_id = ?", [pessoa.id]);
+    await tx.executar("DELETE FROM core_responsavel WHERE id = ?", [pessoa.id]);
+  });
+  return { arquivos: [...new Set(arquivos.filter(Boolean))], contaId, nome: pessoa.nome };
+}
+
+/**
  * Liga uma conta a uma pessoa da equipe que ja existe (22/10/2026). Se a conta estava
  * ligada a OUTRA pessoa (a duplicata que `pessoaDoUsuario` cria sozinha, "Nome (login)"),
  * tudo o que apontava para a duplicata passa para a pessoa de verdade e a duplicata e

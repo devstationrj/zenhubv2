@@ -2,6 +2,7 @@ import * as repositorio from "../../dominio/repositorio.js";
 import { Formulario } from "../formulario.js";
 import { ROTAS, url } from "../rotas.js";
 import { exigirLogin } from "../seguranca.js";
+import { podeAdministrar } from "../../dominio/permissoes.js";
 import { apagarImagem, conferirImagem, guardarImagem } from "../uploads.js";
 
 const DEFINICAO = {
@@ -55,10 +56,14 @@ export function registrarPerfil(app, { banco, config, hub }) {
         }
       }
     }
+    // Conta sem equipe (05/11/2026): nao ve aba nenhuma ate a Administracao a por numa.
+    // O perfil e a unica tela dela, entao e aqui que se explica.
+    const semEquipe = !req.usuario.is_superuser && !podeAdministrar(req.usuario)
+      && !(pessoa && (await banco.um("SELECT 1 AS um FROM core_equipemembro WHERE pessoa_id = ?", [pessoa.id])));
     return res.renderizar("contas/perfil.html", {
       titulo: "Meu perfil", subtitulo: "Sua identidade na equipe, nos quadros e nas conversas",
       aba: "", pessoa: pessoa ?? instancia, form, campos: form.campos(),
-      salvo: req.query.salvo === "1", versao: pessoa?.atualizado_em ?? "", conflitou,
+      salvo: req.query.salvo === "1", versao: pessoa?.atualizado_em ?? "", conflitou, sem_equipe: semEquipe,
     });
   }
 }

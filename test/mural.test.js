@@ -43,7 +43,7 @@ async function escrever(quem, dados, capa = null) {
 
 before(async () => {
   pasta = mkdtempSync(path.join(os.tmpdir(), "central-mural-"));
-  app = await subir({ config: { pastaMidia: pasta } });
+  app = await subir({ config: { pastaMidia: pasta }, equipeAutomatica: false });
   await liberarAba(app.banco, "perfis", true);
   await app.criarConta("ana", "Marketing", { pessoa: "Ana Lima" });
   await app.criarConta("caio", "Marketing", { pessoa: "Caio Reis" });
@@ -51,6 +51,8 @@ before(async () => {
   await app.criarConta("leitor", "Diretoria", { pessoa: "Leitor Atento" });
   const pessoa = async (nome) => (await app.banco.um("SELECT id FROM core_responsavel WHERE nome = ?", [nome])).id;
   fora = await equipes.salvarEquipe(app.banco, { nome: "Fora", cor: "azul", descricao: "", lider: await pessoa("Caio Reis"), membros: [] });
+  // Conta sem equipe nao ve aba nenhuma (05/11/2026): os outros ficam numa equipe comum.
+  await app.equipeDeTeste("Marketing", ["ana", "leitor"]);
   const estado = await acessosDaEquipe(app.banco, fora.id);
   assert.equal((await salvarAbasDaEquipe(app.banco, fora.id, [], estado.versao)).ok, true);
   [ana, caio, admin, leitor] = await Promise.all(["ana", "caio", "admin", "leitor"].map(async (u) => {
