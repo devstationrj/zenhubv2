@@ -1229,11 +1229,14 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   (`?fonte=rd_marketing`), Conversas (`rd_conversas`) e Comercial (`rd_crm`, o CRM — o
   endereço antigo continua valendo). Ela é uma seção do próprio palco (`.seletor-rd`), então só
   aparece com um deles escolhido; o item de cima leva `data-grupo` e fica aceso nos três.
-- **O RD Conversas** (`RD_CONVERSAS_TOKEN`, Bearer, `api.tallos.com.br`) não tem lista de setores:
+- **O RD Conversas** (`RD_CONVERSAS_TOKEN`, Bearer, `api.tallos.com.br`; a chave da Zen entrou no `.env`
+  local em 06/11/2026 — no Render vai em Environment) não tem lista de setores:
   eles saem da ficha de cada atendente (`/v1/employees/{id}`), e a busca pede o resumo de
   atendimentos de cada setor e de cada atendente. Mesmas regras do funil do CRM (só com as
   Métricas abertas, 5 minutos, piso de 30 s, só na memória); a equipe é relida de hora em hora.
   Avaliação, chatbot e origem dos contatos podem faltar no plano: sem eles, o resto chega.
+  **`/v2/employees` responde um array puro com `_id`** (conferido com a chave em 06/11/2026); o código
+  lia `r.employees[].id` e por isso setores e atendentes vinham vazios — `lerEquipe` aceita os dois.
   Não entra na Visão geral (seria mais uma ida à API cada vez que alguém a abre).
 - **O RD Marketing** lê com um **aplicativo privado** da RD App Store (`RD_CLIENT_ID`,
   `RD_CLIENT_SECRET`, `RD_REFRESH_TOKEN`); o refresh token sai de `node backend/cli.js

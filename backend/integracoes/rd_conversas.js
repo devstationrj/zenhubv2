@@ -57,7 +57,11 @@ const nota = (n) => (Number.isFinite(Number(n)) && Number(n) > 0 ? Math.round(Nu
  */
 async function lerEquipe(env) {
   const r = await pedir(env, "/v2/employees");
-  const todos = (r.employees ?? []).filter((e) => e?.id);
+  // A API responde um array puro, cada atendente com `_id` (conferido em 06/11/2026
+  // com a chave da Zen); o formato antigo, { employees: [{ id }] }, continua aceito.
+  const todos = (Array.isArray(r) ? r : (r?.employees ?? []))
+    .map((e) => (e && typeof e === "object" ? { ...e, id: e.id ?? e._id } : null))
+    .filter((e) => e?.id);
   const equipe = [];
   for (const e of todos.slice(0, MAX_ATENDENTES)) {
     const ficha = await pedir(env, `/v1/employees/${encodeURIComponent(e.id)}`);

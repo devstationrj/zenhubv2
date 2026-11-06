@@ -4,6 +4,14 @@
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
 
+### Chave do RD Conversas (06/11/2026, Claude)
+
+- O usuário mandou a chave do RD Conversas: gravada em `RD_CONVERSAS_TOKEN` no `.env` local (fora do
+  git). **Falta**: reiniciar o `npm run dev` para carregá-la e colar a mesma variável em Environment no
+  Render. Conferida contra a API: totais, setores e atendentes do mês chegam.
+- Corrigido: `/v2/employees` responde array com `_id`, e o código esperava `{ employees: [{ id }] }` —
+  as tabelas por setor e por atendente vinham vazias. Sem migração.
+
 ### Instruções das abas em pílulas (06/11/2026, Claude)
 
 - Pedido: todas as instruções das abas minimalistas e chamativas ("está quebrado demais", print da
