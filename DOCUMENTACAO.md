@@ -13,7 +13,7 @@ As equipes da Zen usam a Central para organizar o trabalho e acompanhar estas fr
 | Trello | importação de quadros por JSON em `dominio/importacao-trello.js`, com prévia e original preservado; a leitura por API continua em `integracoes/trello.js` |
 | mLabs (agendamento de posts) | catálogo em `backend/integracoes/registro.js`; ainda sem código |
 | RD Station CRM (funil de vendas) | Métricas > RD Station > Comercial (e o resumo na Visão geral), `backend/integracoes/rd_crm.js`; **só contagens**, nenhum dado de cliente |
-| RD Station Conversas (atendimento) | Métricas > RD Station > Conversas, `backend/integracoes/rd_conversas.js`; geral, por setor e por atendente, **só contagens e tempos** |
+| RD Station Conversas (atendimento) | Métricas > RD Station > Conversas, `backend/integracoes/rd_conversas.js`; geral, por setor, por atendente e o relatório do mês (canal, assunto, abertas/encerradas, transferidas, mensagens), **só contagens e tempos** |
 | RD Station Marketing | Métricas > RD Station > Marketing, `backend/integracoes/rd_marketing.js`; o mês: conversões por ativo, e-mails de campanha e de automação, **só contagens** |
 | Tráfego pago (Meta e Google Ads) | canal + `metrica`, busca em `backend/integracoes/fontes/` |
 | YouTube, Kwai, Podcast | canais + `metrica` |
@@ -1237,6 +1237,16 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   Avaliação, chatbot e origem dos contatos podem faltar no plano: sem eles, o resto chega.
   **`/v2/employees` responde um array puro com `_id`** (conferido com a chave em 06/11/2026); o código
   lia `r.employees[].id` e por isso setores e atendentes vinham vazios — `lerEquipe` aceita os dois.
+  **Todas as métricas** (06/11/2026): a API de análise tem só quatro endpoints (resumo, nota média,
+  retenção do chatbot e origem dos contatos), todos já na tela; o que faltava vem do **relatório v4**
+  (`/v4/reports`, uma linha por conversa, 50 por página, `type=operators|chatbots|rejecteds`):
+  `lerRelatorio` pagina até o teto (`RELATORIO_MAX_PAGINAS`) e `agregarRelatorio` **só soma** — canal,
+  tabulação de encerramento (`nomeDaTabulacao` humaniza `comercial__leed_parou`), abertas/encerradas,
+  transferidas, mensagens enviadas/recebidas, conversas só com chatbot e recusadas; o nome do cliente que
+  vem na linha é descartado na soma e nada dela fica na memória. O bloco "O mês em detalhes" da tela some
+  quando o plano não tem o v4 (`talvez`). O "Atendimentos no mês" do resumo é o número de conversas
+  **encerradas**; o relatório mostra também as ainda abertas. A tabela de atendentes ganhou a espera média.
+  `tmeOut` do resumo não é mostrado: a documentação não diz o que é.
   Não entra na Visão geral (seria mais uma ida à API cada vez que alguém a abre).
 - **O RD Marketing** lê com um **aplicativo privado** da RD App Store (`RD_CLIENT_ID`,
   `RD_CLIENT_SECRET`, `RD_REFRESH_TOKEN`); o refresh token sai de `node backend/cli.js

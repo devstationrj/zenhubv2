@@ -4,6 +4,15 @@
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
 
+### Todas as métricas do RD Conversas (06/11/2026, Claude)
+
+- Pedido: "pode ligar, quero todas as métricas". Ligado localmente (o `node --watch` recarregou o `.env`
+  ao salvar o módulo). A API de análise tem só quatro endpoints, já lidos; o resto veio do relatório v4
+  (linha por conversa, só somada): bloco **O mês em detalhes** nas Métricas — abertas/encerradas,
+  transferidas, mensagens, só chatbot, recusadas, por canal e por assunto (tabulação). Atendentes com
+  espera média. Uma busca completa leva ~35 s na primeira vez (fichas + páginas), depois o cache de 5 min.
+- **Falta no Render**: `RD_CONVERSAS_TOKEN` em Environment.
+
 ### Chave do RD Conversas (06/11/2026, Claude)
 
 - O usuário mandou a chave do RD Conversas: gravada em `RD_CONVERSAS_TOKEN` no `.env` local (fora do

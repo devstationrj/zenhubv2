@@ -18,6 +18,12 @@
 // Fica so na memoria, com as regras de busca de retrato.js (so com alguem
 // olhando, 5 minutos, piso de 30 segundos). A equipe (quem esta em qual setor)
 // muda pouco: e lida de novo so de hora em hora.
+//
+// O RELATORIO (06/11/2026, pedido "todas as metricas"): /v4/reports devolve uma
+// linha por atendimento do mes (canal, tabulacao, aberto/encerrado, transferido,
+// mensagens trocadas), 50 por pagina, no maximo. As linhas trazem o nome do
+// cliente — ele e descartado na hora: `agregarRelatorio` so soma, e nada da linha
+// fica na memoria depois da soma. Quem nao tem o v4 no plano fica sem esse bloco.
 
 import { primeiroDoMes, somarDias } from "../dominio/tempo.js";
 import { pedirJson } from "./http.js";
@@ -31,6 +37,10 @@ const MAX_ATENDENTES = 80;
 const EQUIPE_VALE_MINUTOS = 60;
 
 const estaLigado = temTodas(VARIAVEIS);
+// O relatorio v4: 50 linhas por pagina e um teto de paginas por tipo, para um mes
+// cheio nao virar uma rajada de chamadas (passou do teto, o bloco avisa "parou ai").
+const RELATORIO_POR_PAGINA = 50;
+const RELATORIO_MAX_PAGINAS = { operators: 40, chatbots: 12 };
 
 const pedir = (env, caminho, params = {}) => {
   const busca = new URLSearchParams(params).toString();
@@ -74,6 +84,89 @@ async function lerEquipe(env) {
     });
   }
   return { equipe, incompleta: todos.length > MAX_ATENDENTES };
+}
+
+/** "atendimento__boas_vindas_finalizada" -> "Atendimento: boas vindas finalizada". */
+export function nomeDaTabulacao(chave) {
+  const [grupo, resto] = String(chave ?? "").split("__");
+  const limpo = (t) => t.replace(/_+/g, " ").trim();
+  const frase = (t) => (t ? t[0].toUpperCase() + t.slice(1) : "");
+  if (resto === undefined) return frase(limpo(grupo)) || "Sem tabulação";
+  return `${frase(limpo(grupo))}: ${limpo(resto)}`.slice(0, 120);
+}
+
+/**
+ * Soma as linhas do relatorio v4 — e so isso: canal, tabulacao, aberto/encerrado,
+ * transferido e mensagens. Nada de nome, telefone ou texto sai daqui.
+ *   operadores: linhas de type=operators; chatbots: de type=chatbots;
+ *   rejeitados: o total de type=rejecteds; incompleto: parou no teto de paginas.
+ */
+export function agregarRelatorio({ operadores = [], chatbots = [], rejeitados = 0, incompleto = false } = {}) {
+  const soma = (map, chave, n = 1) => map.set(chave, (map.get(chave) ?? 0) + n);
+  const canais = new Map();
+  const tabulacoes = new Map();
+  let encerrados = 0, abertos = 0, transferidos = 0, enviadas = 0, recebidas = 0;
+  for (const l of operadores) {
+    if (!l || typeof l !== "object") continue;
+    soma(canais, String(l.channel ?? "").trim().toLowerCase() || "outro");
+    if (l.to_tabulation) soma(tabulacoes, String(l.to_tabulation).slice(0, 120));
+    if (l.closed) encerrados += 1; else abertos += 1;
+    if (l.transferred) transferidos += 1;
+    enviadas += contagem(l.total_send_messages);
+    recebidas += contagem(l.total_receive_messages);
+  }
+  const chatbotPorCanal = new Map();
+  for (const l of chatbots) {
+    if (!l || typeof l !== "object") continue;
+    soma(chatbotPorCanal, String(l.channel ?? "").trim().toLowerCase() || "outro");
+  }
+  const NOME_DO_CANAL = { whatsapp: "WhatsApp", instagram: "Instagram", messenger: "Messenger", telegram: "Telegram", email: "E-mail", megasac: "MegaSAC" };
+  const ordem = (a, b) => b.n - a.n || a.nome.localeCompare(b.nome, "pt-BR");
+  const linhasCanais = [...new Set([...canais.keys(), ...chatbotPorCanal.keys()])]
+    .map((c) => ({ chave: c, nome: NOME_DO_CANAL[c] ?? c, n: canais.get(c) ?? 0, chatbot: chatbotPorCanal.get(c) ?? 0 }))
+    .filter((c) => c.n + c.chatbot > 0)
+    .sort((a, b) => (b.n + b.chatbot) - (a.n + a.chatbot) || a.nome.localeCompare(b.nome, "pt-BR"));
+  const linhasTabulacoes = [...tabulacoes].map(([chave, n]) => ({ chave, nome: nomeDaTabulacao(chave), n })).sort(ordem);
+  const total = encerrados + abertos;
+  return {
+    total, encerrados, abertos, transferidos,
+    sem_tabulacao: total - linhasTabulacoes.reduce((t, l) => t + l.n, 0),
+    mensagens: { enviadas, recebidas },
+    chatbot: chatbots.length,
+    rejeitados: contagem(rejeitados),
+    canais: comBarra(linhasCanais.map((c) => ({ ...c, total: c.n + c.chatbot })), "total"),
+    tabulacoes: comBarra(linhasTabulacoes, "n"),
+    incompleto: Boolean(incompleto),
+  };
+}
+
+/** Le as paginas de um tipo do relatorio v4 (ate o teto). Devolve { linhas, incompleto }. */
+async function lerPaginasDoRelatorio(env, periodo, tipo) {
+  const linhas = [];
+  const teto = RELATORIO_MAX_PAGINAS[tipo] ?? 10;
+  let pagina = 1, paginas = 1;
+  while (pagina <= paginas && pagina <= teto) {
+    const r = await pedir(env, "/v4/reports", { ...periodo, type: tipo, limit: RELATORIO_POR_PAGINA, page: pagina });
+    const docs = Array.isArray(r?.docs) ? r.docs : [];
+    linhas.push(...docs);
+    paginas = Math.max(1, Number(r?.pages) || 1);
+    if (!docs.length) break;
+    pagina += 1;
+  }
+  return { linhas, incompleto: paginas > teto };
+}
+
+/** O relatorio do periodo, ja somado (ver agregarRelatorio). Lanca se o v4 nao responder. */
+async function lerRelatorio(env, { inicio, fim }) {
+  const periodo = { start_date: inicio, end_date: fim };
+  const operadores = await lerPaginasDoRelatorio(env, periodo, "operators");
+  const chatbots = await lerPaginasDoRelatorio(env, periodo, "chatbots");
+  const rejeitados = await talvez(pedir(env, "/v4/reports", { ...periodo, type: "rejecteds", limit: 1, page: 1 }));
+  return agregarRelatorio({
+    operadores: operadores.linhas, chatbots: chatbots.linhas,
+    rejeitados: rejeitados?.total ?? 0,
+    incompleto: operadores.incompleto || chatbots.incompleto,
+  });
 }
 
 /**
@@ -132,8 +225,12 @@ export async function resumoDasConversas(env, { inicio, fim, fuso, equipe: lida 
       setores: pessoa.setores.map((s) => s.nome).join(", "),
       atendimentos,
       tma: emMinutos(r.tma),
+      tme: emMinutos(r.tme),
     });
   }
+
+  // O relatorio linha a linha (v4), so somado; sem ele no plano, fica null.
+  const relatorio = await talvez(lerRelatorio(env, { inicio, fim: periodo.end_date }));
 
   // Contatos novos: a serie diaria e o total por origem (so contagens).
   let contatos = null;
@@ -165,6 +262,7 @@ export async function resumoDasConversas(env, { inicio, fim, fuso, equipe: lida 
       ? { atendimentos: contagem(chatbot.chatBotAttendances), retencao: Number(chatbot.retention) || 0 }
       : null,
     contatos,
+    relatorio,
     setores: comBarra(porSetor.sort(ordem), "atendimentos"),
     atendentes: comBarra(porAtendente.sort(ordem), "atendimentos"),
     incompleto: incompleta,

@@ -95,6 +95,7 @@
             <th scope="col">Setor</th>
             <th scope="col" class="num">Atendimentos</th>
             <th scope="col" class="barra-col"><span class="sr">Proporção</span></th>
+            <th scope="col" class="num">Espera média</th>
             <th scope="col" class="num">Duração média</th>
           </tr>
         </thead>
@@ -105,14 +106,90 @@
               <td>{{ a.setores or "—" }}</td>
               <td class="num">{{ a.atendimentos_texto }}</td>
               <td class="barra-col"><span class="barra"><i style="width:{{ a.pct }}%"></i></span></td>
+              <td class="num">{{ a.tme_texto }}</td>
               <td class="num">{{ a.tma_texto }}</td>
             </tr>
           {% else %}
-            <tr><td colspan="5" class="vazio">Ninguém atendeu neste mês ainda.</td></tr>
+            <tr><td colspan="6" class="vazio">Ninguém atendeu neste mês ainda.</td></tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
+
+    {# ------------------------------------------- o relatorio linha a linha (v4) #}
+    {% if p.relatorio %}
+    {% set rel = p.relatorio %}
+    <h3 class="metricas-subtitulo">O mês em detalhes <small>do relatório de atendimentos · só contagens</small></h3>
+    <div class="metricas-numeros">
+      <div class="metricas-numero heroi">
+        <span>Conversas abertas no mês</span>
+        <b>{{ rel.total_texto }}</b>
+        <small>{{ rel.encerrados_texto }} encerradas · {{ rel.abertos_texto }} ainda abertas</small>
+      </div>
+      <div class="metricas-numero">
+        <span>Transferidas</span>
+        <b>{{ rel.transferidos_texto }}</b>
+        <small>{{ rel.transferidos_pct }} passaram de um atendente a outro</small>
+      </div>
+      <div class="metricas-numero">
+        <span>Mensagens</span>
+        <b>{{ rel.mensagens.enviadas_texto }} <small>enviadas</small></b>
+        <small>{{ rel.mensagens.recebidas_texto }} recebidas · {{ rel.mensagens.por_atendimento }} por conversa</small>
+      </div>
+      <div class="metricas-numero">
+        <span>Só com o chatbot</span>
+        <b>{{ rel.chatbot_texto }}</b>
+        <small>conversas que não chegaram a um atendente</small>
+      </div>
+      {% if rel.rejeitados %}
+      <div class="metricas-numero">
+        <span>Recusadas</span>
+        <b>{{ rel.rejeitados_texto }}</b>
+        <small>conversas recusadas pelo atendimento</small>
+      </div>
+      {% endif %}
+    </div>
+    <div class="metricas-grade dois">
+      <section class="panel funil">
+        <div class="body">
+          <div class="funil-colunas">
+            <div class="funil-lista">
+              <h3>Por canal</h3>
+              {% for c in rel.canais %}
+                <div class="funil-linha">
+                  <span class="funil-nome" title="{{ c.nome }}">{{ c.nome }}{% if c.chatbot %} <small class="atendentes-extra">{{ c.chatbot_texto }} só chatbot</small>{% endif %}</span>
+                  <span class="funil-barra" aria-hidden="true"><i style="width:{{ c.pct }}%"></i></span>
+                  <b>{{ c.total_texto }}</b>
+                </div>
+              {% else %}
+                <p class="vazio">Nenhuma conversa no mês ainda.</p>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="panel funil">
+        <div class="body">
+          <div class="funil-colunas">
+            <div class="funil-lista">
+              <h3>Por assunto <small class="atendentes-extra">a tabulação de encerramento</small></h3>
+              {% for t in rel.tabulacoes %}
+                <div class="funil-linha">
+                  <span class="funil-nome" title="{{ t.nome }}">{{ t.nome }}</span>
+                  <span class="funil-barra" aria-hidden="true"><i style="width:{{ t.pct }}%"></i></span>
+                  <b>{{ t.n_texto }}</b>
+                </div>
+              {% else %}
+                <p class="vazio">Nenhuma conversa tabulada no mês ainda.</p>
+              {% endfor %}
+              {% if rel.sem_tabulacao %}<p class="metricas-nota">{{ rel.sem_tabulacao_texto }} sem tabulação (abertas ou encerradas sem assunto).</p>{% endif %}
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    {% if rel.incompleto %}<p class="tip">Mês muito cheio: o relatório parou nas primeiras {{ 2000 }} conversas.</p>{% endif %}
+    {% endif %}
 
     {# ---------------------------------------------------- contatos novos #}
     {% if p.contatos %}
