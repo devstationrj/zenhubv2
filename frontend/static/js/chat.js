@@ -245,16 +245,22 @@
     });
   }
 
-  /* ------------------------------------------ fixar no topo (menu ⋯) */
+  /* ------------------------------ fixar no topo e arquivar (menu ⋯) */
   raiz.addEventListener("submit", function (evento) {
     var f = evento.target;
     if (!(f instanceof HTMLFormElement) || !f.hasAttribute("data-chat-fixar")) return;
     evento.preventDefault();
+    var arquivar = f.hasAttribute("data-chat-arquivar");
     var menu = f.closest("[data-chat-menu]");
     if (menu) menu.open = false;
     post(f.getAttribute("action"), new URLSearchParams()).then(function (r) {
       if (r.status === 401) { window.location.reload(); return; }
-      if (!r.ok) { avisar("Não deu para fixar a conversa."); return; }
+      if (!r.ok) { avisar(arquivar ? "Não deu para arquivar a conversa." : "Não deu para fixar a conversa."); return; }
+      // Arquivou (ou desarquivou) a conversa que esta aberta: a pagina muda de lugar, recarrega.
+      if (arquivar && menu && menu.classList.contains("chat-topo-menu")) {
+        r.json().then(function (d) { if (d && d.arquivada) window.location.assign("/chat/"); else window.location.reload(); });
+        return;
+      }
       if (blocoLista) blocoLista.dispatchEvent(new CustomEvent("vivo:conferir", { bubbles: true }));
     }).catch(function () { avisar("Sem conexão. Tente de novo."); });
   });

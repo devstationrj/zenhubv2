@@ -97,22 +97,26 @@ function previaDe(m) {
 export async function conversasDaConta(banco, usuario, { hoje = hojePadrao(), arquivados = false, soContagem = false } = {}) {
   if (!soContagem) await garantirConversasDasEquipes(banco, usuario);
   const minhas = await equipesDe(banco, usuario);
-  // Os grupos ativos de que a pessoa e membro (ou todos, para quem administra);
-  // com `arquivados`, so os encerrados — e so eles.
-  const meusGrupos = await grupos.idsDosGruposDaConta(banco, usuario, hoje, { arquivados });
+  // Os grupos de que a pessoa e membro (ou todos, para quem administra): os ativos
+  // entram na lista comum; os encerrados so em Arquivados — junto com as conversas
+  // que ESTA conta arquivou (arquivada_em, por conta, como no WhatsApp).
+  const gruposAtivos = await grupos.idsDosGruposDaConta(banco, usuario, hoje);
+  const gruposEncerrados = await grupos.idsDosGruposDaConta(banco, usuario, hoje, { arquivados: true });
+  const meusGrupos = [...gruposAtivos, ...gruposEncerrados];
   const filtroGrupo = `(c.tipo = 'grupo' AND c.id IN (${meusGrupos.length ? meusGrupos.map(() => "?").join(",") : "0"}))`;
   const filtroEquipe = minhas === null ? "c.tipo = 'equipe'" : `(c.tipo = 'equipe' AND c.equipe_id IN (${minhas.length ? minhas.map(() => "?").join(",") : "0"}))`;
   // Em passos simples, sem subconsulta correlacionada (o pg-mem nao a entende):
   // as conversas, depois a ultima mensagem de cada uma, depois as nao lidas.
-  const conversas = await banco.consultar(
-    `SELECT c.*, q.cor AS equipe_cor, m.lido_em, m.apagado_em, m.fixada_em
+  const encerrados = new Set(gruposEncerrados);
+  const conversas = (await banco.consultar(
+    `SELECT c.*, q.cor AS equipe_cor, m.lido_em, m.apagado_em, m.fixada_em, m.arquivada_em
        FROM core_conversa c
        LEFT JOIN core_equipe q ON q.id = c.equipe_id
        LEFT JOIN core_conversamembro m ON m.conversa_id = c.id AND m.usuario_id = ?
-      WHERE ${arquivados ? filtroGrupo : `c.tipo = 'geral' OR ${filtroEquipe} OR (c.tipo = 'direta' AND m.id IS NOT NULL) OR ${filtroGrupo}`}
+      WHERE c.tipo = 'geral' OR ${filtroEquipe} OR (c.tipo = 'direta' AND m.id IS NOT NULL) OR ${filtroGrupo}
       ORDER BY c.atualizado_em DESC, c.id`,
-    [usuario.id, ...(arquivados ? [] : (minhas ?? [])), ...meusGrupos],
-  );
+    [usuario.id, ...(minhas ?? []), ...meusGrupos],
+  )).filter((c) => (Boolean(c.arquivada_em) || encerrados.has(c.id)) === arquivados);
   const ids = conversas.map((c) => c.id);
   const marcas = ids.length ? ids.map(() => "?").join(",") : "0";
   // So o que veio depois de "apagar a conversa" (apagado_em) conta para esta pessoa.
@@ -143,6 +147,7 @@ export async function conversasDaConta(banco, usuario, { hoje = hojePadrao(), ar
         nao_lidas: Number(naoLidas.find((n) => n.conversa_id === c.id)?.n ?? 0),
         apagada: Boolean(c.apagado_em),
         fixada: Boolean(c.fixada_em),
+        arquivada: Boolean(c.arquivada_em),
       };
     })
     // A conversa a dois apagada some da lista ate chegar mensagem nova (como no WhatsApp).
@@ -467,6 +472,21 @@ export function criarGravacoesDoChat({ banco, hub }) {
       else await banco.inserir("core_conversamembro", { conversa_id: conversaId, usuario_id: usuario.id, lido_em: null, fixada_em: quando }, { retorno: null });
       hub.publicar(ASSUNTO_LISTA);
       return fixada;
+    },
+
+    /**
+     * Arquiva (ou desarquiva) a conversa — so para esta conta: ela some da lista e
+     * fica em Arquivados, com o historico; a outra parte nao percebe. Mensagem nova
+     * nao a tira de la (como o "manter arquivadas" do WhatsApp). Devolve se ficou arquivada.
+     */
+    async arquivar(usuario, conversaId) {
+      const membro = await banco.um("SELECT id, arquivada_em FROM core_conversamembro WHERE conversa_id = ? AND usuario_id = ?", [conversaId, usuario.id]);
+      const arquivada = !membro?.arquivada_em;
+      const quando = arquivada ? agoraParaBanco() : null;
+      if (membro) await banco.executar("UPDATE core_conversamembro SET arquivada_em = ? WHERE id = ?", [quando, membro.id]);
+      else await banco.inserir("core_conversamembro", { conversa_id: conversaId, usuario_id: usuario.id, lido_em: null, arquivada_em: quando }, { retorno: null });
+      hub.publicar(ASSUNTO_LISTA);
+      return arquivada;
     },
 
     /** Esta conta leu a conversa ate agora. */

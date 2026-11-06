@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { liberarAba } from "../backend/dominio/configuracao.js";
 import * as quadros from "../backend/dominio/quadros.js";
-import { hojeNoFuso, somarDias } from "../backend/dominio/tempo.js";
+import { diferencaDias, hojeNoFuso, inicioDaSemana, somarDias } from "../backend/dominio/tempo.js";
 import { gerarChaves } from "../backend/integracoes/push.js";
 import { subir } from "./apoio-web.js";
 
@@ -153,8 +153,10 @@ describe("as demandas com prazo na agenda", () => {
   test("aparecem no mes, na semana e na lista de quem esta no quadro, abrindo o cartao; nao para estranhos; nao no modo equipe", async () => {
     const prazo = somarDias(hoje, 2);
     const cartao = await novoCartao(ana, { titulo: "Post do Dia das Mães", prazo });
+    // Na sexta e no sabado o prazo cai na semana seguinte (a semana comeca no domingo): abre a semana certa.
+    const semanaDoPrazo = Math.floor(diferencaDias(inicioDaSemana(hoje), prazo) / 7);
     for (const ver of ["mes", "semana", "lista"]) {
-      const pagina = (await bia.get(`/agenda/?ver=${ver}`)).texto;
+      const pagina = (await bia.get(`/agenda/?ver=${ver}${ver === "semana" ? `&semana=${semanaDoPrazo}` : ""}`)).texto;
       assert.match(pagina, new RegExp(`href="/demandas/cartoes/${cartao}/"[^>]*>[\\s\\S]{0,400}?Post do Dia das Mães|Post do Dia das Mães`), `a demanda na visao ${ver}`);
       assert.ok(pagina.includes(`/demandas/cartoes/${cartao}/`), `o link abre o cartao (${ver})`);
       assert.ok(!new RegExp(`data-cartao="demanda-${cartao}"[^>]*data-arrastar`).test(pagina), "a demanda nao se arrasta na agenda");

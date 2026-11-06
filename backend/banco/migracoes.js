@@ -9,6 +9,7 @@ import { separarEsteirasExistentes } from "../dominio/projetos.js";
 import {
   ddlAgendaConjunta,
   ddlChatFixadas,
+  ddlChatArquivadas,
   ddlPushInscricoes,
   ddlAbasPorEquipe,
   ddlMidiasTrello,
@@ -252,6 +253,11 @@ export const MIGRACOES = [
     id: "0030_arquivos_anexados",
     descricao: "Arquivo anexado de verdade na aba Arquivos; o que estava sem equipe vai para o Marketing.",
     async aplicar(tx) { await tx.executarDdl(ddlArquivosAnexados(tx.dialeto)); await atribuirAoMarketing(tx); },
+  },
+  {
+    id: "0031_chat_arquivadas",
+    descricao: "Arquivar conversa no chat, por conta (some da lista e fica em Arquivados).",
+    async aplicar(tx) { await tx.executarDdl(ddlChatArquivadas(tx.dialeto)); },
   },
 ];
 

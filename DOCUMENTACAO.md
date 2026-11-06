@@ -69,7 +69,7 @@ futuro, ainda não implementado.
 **Três níveis**, que são grupos (`auth_group`) criados pela migração, não à mão:
 
 - `Administracao` — faz o trabalho **e** gerencia quem entra: cria conta, troca senha,
-  bloqueia acesso.
+  bloqueia acesso, exclui pessoa e conta.
 - `Marketing` — lê e edita o trabalho do dia (agenda, projetos, métricas).
   Não mexe em conta de ninguém.
 - `Diretoria` — só lê. Acompanha números e agenda sem risco de apagar algo. (Os quadros
@@ -221,6 +221,21 @@ com foto também no menu e nos avatares; não cria uma segunda pessoa ao atualiz
 pessoa ganha uma no primeiro salvamento. Campos de permissão, liderança, ativação e conta
 vinculada não são aceitos pela edição de perfil. Foto usa a validação e o armazenamento
 existentes; substituir/remover apaga a anterior, e conflito de versão não deixa upload órfão.
+
+**Excluir pessoa e conta** (05/11/2026): em Pessoas e acessos, **Excluir** (macro `acao`, com a
+janela de confirmação; sem JavaScript, a página `/administracao/<pessoa>/excluir/`,
+`paginas/excluir_pessoa.html`, que diz quantos quadros, mensagens e equipes vão junto). É o oposto de
+Bloquear: `excluirPessoaEConta` (`dominio/pessoas.js`) apaga a conta e a pessoa de vez — os quadros
+de que a conta era dona (pelo `excluirQuadro` dos quadros, que avisa quem acompanhava e devolve as
+imagens para apagar do disco), as mensagens dela no chat (com os anexos e as reações), as
+notificações, as inscrições de push, os convites, os vínculos de equipe, a liderança e a foto. O que
+ela criou para os outros (cartões em quadros alheios, trabalhos, avisos, grupos, comentários) fica sem
+autor, e a agenda e os projetos dela ficam sem responsável (`O_QUE_SAI_COM_A_CONTA` e
+`O_QUE_FICA_SEM_A_CONTA`, apagados à mão em vez de confiar no `ON DELETE` do banco). As mesmas cercas:
+ninguém exclui a própria conta, e administrador comum não exclui superusuário (403). Pessoa sem conta
+também se exclui. A sessão da conta cai antes; `equipe`, `administracao`, `chat`, `online` e `visao`
+são publicados. Quem só saiu da empresa deve ser **bloqueado**, não excluído — a tela diz isso.
+`test/excluir-pessoa.test.js` cobre a exclusão e a conta sem equipe.
 
 **Foto de outras pessoas pela Administração** (22/10/2026): em Pessoas e acessos, a ação
 **Foto** abre `/administracao/<pessoa>/foto/` (`visoes/foto-pessoa.js`), com imagem atual,
@@ -436,7 +451,7 @@ As **Métricas** têm fontes por equipe: em Administração → Abas por equipe,
 esta equipe vê" lista as fontes (`FONTES_DAS_METRICAS` em `configuracao.js`: os três produtos do RD
 Station e cada canal de `core_metrica`), gravadas em `core_equipefonte` pelo mesmo POST (campo
 `fontes`, com `fontes_enviadas=1`; "Restaurar padrão" apaga). `fontesDaConta` devolve o que a conta
-vê: sem personalização, sem equipe ou administrando, todas; várias equipes, a união. A tela de
+vê: sem personalização ou administrando, todas; **sem equipe, nenhuma**; várias equipes, a união. A tela de
 Métricas (`visoes/paginas.js`) e a Visão geral (`montarNumeros` ganhou `fontes`) só montam o que a
 conta vê: o seletor, os cartões, a soma dos canais (`metricasPorMes` aceita a lista de canais), o
 funil do CRM, o Conversas, o Marketing e o YouTube somem inteiros quando a fonte está desmarcada, e
@@ -473,8 +488,15 @@ cores** da Administração (cadastro genérico `cor`, `/cadastro/cor/...`). Cada
 não mudam. Excluir uma cor devolve o que a usava à cor padrão do campo (`limparUsosDaCor`).
 **O campo de cor é um painel de bolinhas** (05/11/2026): os campos com `paleta: true` usam o widget
 `paleta` (`_campo.html`) — uma bolinha por cor fixa e por cor da paleta (rádios escondidos, a
-escolhida com anel) e a bolinha **Outra cor**, que abre o seletor nativo (`<input type="color">`;
-`static/js/paleta.js` pinta a bolinha e marca o rádio `personalizada`). Ao salvar, `Formulario.validar`
+escolhida com anel) e a bolinha **Outra cor**, que abre embaixo **o seletor de cor da Central**
+(`static/js/seletor-cor.js`, no jeito do "Editar cores" do Windows, pedido em 05/11/2026: o mapa de
+matiz × saturação, a régua de brilho, a prévia, o hexadecimal e os três campos RGB, as 48 **cores
+básicas** e as **cores personalizadas**, que são as da paleta — o formulário as passa em
+`data-cores-personalizadas`). A cor escolhida pinta a bolinha e vai no `<input type="color">`
+escondido, que continua sendo o campo enviado (`<campo>_personalizada`): sem JavaScript, o seletor
+nativo vale. O mesmo painel é o campo `hex` do cadastro de cor da Administração (`seletorDeCor: true`
+no modelo → widget `seletorcor` em `_campo.html`): o painel fica sempre aberto e o campo de texto vira
+só a mostra do hexadecimal (não se digita a cor; sem JavaScript, digita-se). `node scripts/verificar-seletor-cor.mjs` confere o painel, a bolinha, a cor salva na paleta, o Excluir e a conta sem equipe no Chrome headless. Ao salvar, `Formulario.validar`
 troca `personalizada` + `<campo>_personalizada` pela cor da paleta com aquele hexadecimal, criando-a se
 não existe (`garantirCor` em `dominio/paleta.js`, nome = o próprio hex, renomeável na Administração):
 assim a cor escolhida na bolinha vale em todo lugar como qualquer cor da paleta, sem duplicar.
@@ -518,8 +540,13 @@ Abas por equipe → Configurar abas, ou o atalho no cartão da equipe. Cada equi
 em `/administracao/equipes/<id>/abas/`, com as 13 abas agrupadas como na navegação. Marcar
 libera; desmarcar bloqueia a seção. Regras ficam em `core_equipeaba` e são relidas a cada
 pedido pelos vínculos atuais da conta. Pessoas em várias equipes acessam a união das
-liberações: basta uma equipe permitir. Contas sem equipe e equipes ainda não personalizadas
-seguem o padrão existente, preservando acessos na migração. Salvar personaliza todas as abas;
+liberações: basta uma equipe permitir. Equipes ainda não personalizadas seguem o padrão existente,
+preservando acessos na migração. **Conta sem equipe não tem acesso a nada** (05/11/2026): nem o
+Mural, nem Métricas (`fontesDaConta` devolve vazio), nem a Visão geral — `abasDaConta` devolve tudo
+fechado com `semEquipe: true`, que `veAba` respeita antes de qualquer regra, então a raiz cai no
+**Meu perfil**, que explica que falta a Administração incluir a pessoa num setor; perfil, senha e sair
+continuam. Quem administra e o superusuário não dependem de equipe. Entrou numa equipe, as abas abrem
+na hora (`permissoes` recarrega as telas abertas). Salvar personaliza todas as abas;
 Restaurar padrão remove a personalização sem apagar equipe, pessoas ou dados.
 
 Liberação não altera nível nem convida a quadros privados. Administração exige também nível
@@ -967,6 +994,16 @@ esse assunto) não vira toast. **Fundo azul** da conversa: tokens `--chat-fundo`
 fala comigo é branco (ou um passo acima do fundo, à noite), o meu continua no `--accent`.
 `node scripts/verificar-chat-whatsapp.mjs` (banco temporário + Chrome headless) confere tudo isso nos
 dois temas e no celular, inclusive o aviso e a subida da conversa por SSE.
+
+**Arquivar conversa** (06/11/2026, migração `0031_chat_arquivadas`): no menu ⋯ (da lista e da conversa
+aberta), **Arquivar conversa** tira a conversa da lista **só para esta conta**
+(`core_conversamembro.arquivada_em`, rota `POST /chat/<id>/arquivar/`, `gravar.arquivar`, que alterna) e a
+põe em **Arquivados** (`/chat/arquivados/`), junto com os grupos encerrados; o histórico continua abrindo
+pelo endereço da conversa, e a outra parte não percebe nada. Mensagem nova **não** desarquiva (como o
+"manter arquivadas" do WhatsApp): o que chega conta no número ao lado do link "Arquivados" e no balão do
+topo. Em Arquivados o menu oferece **Desarquivar**, que a devolve à lista. Vale para qualquer tipo
+(a dois, equipe, geral, grupo). `conversasDaConta(..., { arquivados: true })` devolve as arquivadas e os
+encerrados; sem a opção, só o resto. `test/chat-conversas.test.js` cobre.
 
 Com isso, **todas as abas do operacional novo têm tela**; o que decide quem as vê continua sendo
 "Abas em desenvolvimento" na Administração (`ABAS_OCULTAVEIS`).

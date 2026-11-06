@@ -110,6 +110,7 @@ export const ROTAS = {
   arquivados: "/chat/arquivados/",
   perfil_no_chat: "/chat/pessoas/:conta/",
   fixar_conversa: "/chat/:pk/fixar/",
+  arquivar_conversa: "/chat/:pk/arquivar/",
   conversa: "/chat/:pk/",
   membros_do_grupo: "/chat/:pk/membros/",
   adicionar_membros_do_grupo: "/chat/:pk/membros/adicionar/",
@@ -149,6 +150,7 @@ export const ROTAS = {
   foto_pessoa: "/administracao/:pk/foto/",
   trocar_senha: "/administracao/:pk/senha/",
   alternar_acesso: "/administracao/:pk/acesso/",
+  excluir_pessoa: "/administracao/:pk/excluir/",
   // Pedidos de acesso (quem pediu pela tela de entrar): aceitar vira pessoa + conta.
   aceitar_pedido: "/administracao/pedidos/:pk/aceitar/",
   recusar_pedido: "/administracao/pedidos/:pk/recusar/",

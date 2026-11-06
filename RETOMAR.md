@@ -1,8 +1,34 @@
 # Retomar daqui — Central Zen
 
-Última sessão: 04/11/2026 (branch `separa-backend-frontend`, Render em https://central-1xxk.onrender.com).
+Última sessão: 06/11/2026 (branch `separa-backend-frontend`, Render em https://central-1xxk.onrender.com).
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
+
+### Arquivar conversa no chat (06/11/2026, Claude)
+
+- O usuário não conseguia "arquivar as mensagens": a seção Arquivados só listava grupos encerrados, e
+  o menu ⋯ não tinha a ação. Agora **Arquivar conversa** / **Desarquivar** no menu ⋯ (lista e
+  conversa aberta), por conta (`core_conversamembro.arquivada_em`, migração **0031_chat_arquivadas**,
+  rota `POST /chat/<id>/arquivar/`). Mensagem nova não desarquiva; conta ao lado do link Arquivados.
+- Aplicada no SQLite local (o `npm run dev` aplicou ao reiniciar; backup em
+  `central-zen-backups/db-antes-chat-arquivadas-*.sqlite3`). No Render roda sozinha ao subir.
+- Subido direto ao git, junto com o que estava pendente da rodada de 05/11 (seletor de cor, conta sem
+  equipe, excluir pessoa), a pedido do usuário.
+
+### Seletor de cor, conta sem equipe fechada e excluir pessoa (05/11/2026, Claude)
+
+- **Seletor de cor da Central** (`static/js/seletor-cor.js`, no lugar do `paleta.js`): o painel no
+  jeito do "Editar cores" do Windows (mapa, régua de brilho, prévia, hex + RGB, cores básicas e as
+  cores da paleta como personalizadas). Abre embaixo da bolinha **Outra cor** em todo campo de cor, e
+  é o campo `hex` do cadastro de cor (não se digita mais o código). Sem JavaScript continua o seletor
+  nativo / o campo de texto.
+- **Conta sem equipe não vê nada** (nem o Mural): `abasDaConta` → `semEquipe`, `fontesDaConta` →
+  vazio; a raiz cai no perfil, com o aviso. Administração e superusuário não dependem de equipe.
+  **Premissa assumida**: o Mural também fecha (o pedido foi "acesso nenhum").
+- **Excluir pessoa e conta** na Administração (`excluirPessoaEConta`, rota
+  `/administracao/<pessoa>/excluir/`): leva quadros da conta, mensagens, foto e vínculos; o resto
+  fica sem autor. Bloquear continua sendo o certo para quem só saiu.
+- O usuário pediu para subir direto ao git nesta rodada ("confio em vc"). Sem migração.
 
 ### Painel de cores com bolinhas (05/11/2026, Claude)
 

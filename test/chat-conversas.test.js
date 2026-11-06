@@ -24,7 +24,7 @@ const nomes = (t) => [...t.split("data-chat-diretorio")[0].matchAll(/data-conver
 const diretorio = (t) => [...(t.split("data-chat-diretorio")[1] ?? "").matchAll(/data-(?:conversa|pessoa)-item="\d+"[\s\S]*?<b>([^<]+)<\/b>/g)].map((m) => m[1]);
 
 before(async () => {
-  app = await subir();
+  app = await subir({ equipeAutomatica: false });
   await liberarAba(app.banco, "chat", true);
   contas = {
     ana: await app.criarConta("ana", "Marketing", { pessoa: "Ana Lima" }),
@@ -87,6 +87,7 @@ describe("fixar, 'nova' e o perfil (26/10/2026)", () => {
 
   test("quem recebe mensagem numa conversa que nunca abriu ve a etiqueta 'nova'; abrir a tira", async () => {
     await app.criarConta("edu", "Marketing", { pessoa: "Edu Prado" });
+    await app.equipeDeTeste("Equipe do Edu", ["edu"]);
     const edu = app.navegador();
     await edu.entrar("edu");
     const nova = Number(/\/chat\/(\d+)\//.exec((await ana.post(`/chat/com/${(await app.banco.um("SELECT id FROM auth_user WHERE username = 'edu'")).id}/`)).local)[1]);
@@ -149,5 +150,42 @@ describe("apagar so para mim", () => {
     assert.equal((await leitor.post(`/chat/${direta}/apagar/`, {}, fundo)).status, 404, "nao entra na conversa dos outros");
     void outra;
     assert.match(html((await ana.get("/chat/1/")).texto), /data-acao="excluir" data-rotulo="Limpar conversa"/, "o menu da conversa aberta");
+  });
+});
+
+describe("arquivar so para mim (06/11/2026)", () => {
+  test("arquivar some da lista e vai para Arquivados, com o historico; a outra pessoa nao percebe; mensagem nova conta ao lado do link; desarquivar devolve", async () => {
+    const r = await ana.post(`/chat/${direta}/arquivar/`, {}, fundo);
+    assert.equal(r.status, 200);
+    assert.deepEqual(JSON.parse(r.texto), { ok: true, arquivada: true });
+    const lista = (await ana.get("/chat/1/?parcial=lista")).texto;
+    assert.ok(!nomes(lista).includes("Caio Reis"), "sumiu da lista comum");
+    assert.ok(!lista.includes("novas nas arquivadas"), "sem nao lidas, o link Arquivados fica sem numero");
+    const arquivados = (await ana.get("/chat/arquivados/")).texto;
+    assert.ok(nomes(arquivados).includes("Caio Reis"), "esta em Arquivados");
+    assert.match(arquivados, /Desarquivar/);
+    assert.ok(!arquivados.includes("Fixar no topo"), "em Arquivados nao se fixa");
+    assert.match((await ana.get(`/chat/${direta}/`)).texto, /oi de novo/, "o historico continua abrindo");
+    assert.ok(nomes((await caio.get("/chat/1/?parcial=lista")).texto).includes("Ana Lima"), "para o Caio nada mudou");
+
+    await caio.post(`/chat/${direta}/enviar/`, { texto: "ainda arquivada?" }, fundo);
+    const depois = (await ana.get("/chat/1/?parcial=lista")).texto;
+    assert.ok(!nomes(depois).includes("Caio Reis"), "mensagem nova nao desarquiva");
+    assert.match(depois, /Arquivados <span class="chat-novas" aria-label="1 novas nas arquivadas">1<\/span>/, "mas conta ao lado do link");
+
+    assert.deepEqual(JSON.parse((await ana.post(`/chat/${direta}/arquivar/`, {}, fundo)).texto), { ok: true, arquivada: false });
+    assert.ok(nomes((await ana.get("/chat/1/?parcial=lista")).texto).includes("Caio Reis"), "desarquivou: voltou");
+    assert.match(html((await ana.get(`/chat/${direta}/`)).texto), /Arquivar conversa/, "o menu da conversa aberta oferece arquivar");
+  });
+
+  test("sem fetch, arquivar volta para a lista; conversa alheia e 404; precisa de CSRF", async () => {
+    const r = await ana.post("/chat/1/arquivar/");
+    assert.equal(r.status, 302);
+    assert.equal(r.local, "/chat/");
+    assert.equal((await ana.post("/chat/1/arquivar/")).local, "/chat/1/", "desarquivar volta para a conversa");
+    const leitor = app.navegador();
+    await leitor.entrar("leitor");
+    assert.equal((await leitor.post(`/chat/${direta}/arquivar/`, {}, fundo)).status, 404);
+    assert.equal((await ana.post(`/chat/${direta}/arquivar/`, {}, { ...fundo, comCsrf: false })).status, 403);
   });
 });

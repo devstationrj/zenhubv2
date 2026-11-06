@@ -778,6 +778,35 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
 .paleta-outra input[type=color]{width:30px; height:30px; padding:0; border:0; background:transparent; cursor:pointer; position:absolute; left:6px; top:0; opacity:0}
 .paleta-outra-rotulo{font-size:12.5px; color:var(--muted)}
 .visualmente-oculto{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
+/* O seletor de cor (05/11/2026, seletor-cor.js): mapa, regua, previa, campos, basicas e personalizadas. */
+.seletor-cor{display:grid; gap:14px; padding:14px; border:1px solid var(--line); border-radius:var(--r); background:var(--surface); max-width:620px}
+.seletor-cor-dobravel{margin-top:10px}
+.seletor-cor-topo{display:grid; grid-template-columns:minmax(0,1fr) 44px 18px 150px; gap:14px; align-items:stretch}
+.seletor-cor-mapa{position:relative; height:240px; border-radius:var(--r-sm); cursor:crosshair; touch-action:none; user-select:none;
+  background:linear-gradient(to bottom, rgba(255,255,255,0), #fff), linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)}
+.seletor-cor-mapa:focus-visible, .seletor-cor-brilho:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.seletor-cor-mira{position:absolute; width:14px; height:14px; margin:-7px 0 0 -7px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 0 1px rgba(0,0,0,.6); pointer-events:none}
+.seletor-cor-previa{border-radius:var(--r-sm); border:1px solid var(--line); background:var(--amostra, #000)}
+.seletor-cor-brilho{position:relative; border-radius:var(--r-pill); cursor:pointer; touch-action:none; user-select:none; background:linear-gradient(to bottom, var(--topo, #fff), #000)}
+.seletor-cor-cursor{position:absolute; left:50%; width:16px; height:16px; margin:-8px 0 0 -8px; border-radius:50%; background:#fff; border:1px solid rgba(0,0,0,.4); box-shadow:0 1px 3px rgba(0,0,0,.35); pointer-events:none}
+.seletor-cor-campos{display:flex; flex-direction:column; gap:8px}
+.seletor-cor-hex{display:block; font-family:inherit; font-size:15px; font-weight:600; letter-spacing:.02em; padding:8px 10px; border:1px solid var(--line-strong); border-radius:var(--r-sm); background:var(--surface-2, var(--surface)); color:var(--ink)}
+.seletor-cor-canal{display:flex; align-items:center; gap:8px; font-size:12.5px; color:var(--muted); margin:0}
+.seletor-cor-canal input{width:64px; padding:6px 8px; font-size:13px}
+.seletor-cor-grupo h4{margin:0 0 8px; font-size:12.5px; font-weight:600; color:var(--muted)}
+.seletor-cor-grade{display:grid; grid-template-columns:repeat(12, 26px); gap:8px}
+.seletor-cor-amostra{width:26px; height:26px; border-radius:50%; border:1px solid rgba(0,0,0,.18); background:var(--amostra); cursor:pointer; padding:0; box-shadow:inset 0 0 0 2px var(--surface); transition:transform .1s}
+.seletor-cor-amostra:hover{transform:scale(1.12)}
+.seletor-cor-amostra[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--surface), 0 0 0 2px var(--ink)}
+.seletor-cor-amostra:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.seletor-cor-vazio{font-size:12.5px; color:var(--muted); grid-column:1/-1}
+.seletor-cor-campo .seletor-cor+.seletor-cor-mostra{display:none} /* com o painel, o hex ja aparece nele */
+.seletor-cor-previa, .seletor-cor-brilho{min-width:0}
+@media (max-width:640px){
+  .seletor-cor-topo{grid-template-columns:minmax(0,1fr) 32px 18px; grid-template-rows:auto auto}
+  .seletor-cor-campos{grid-column:1/-1; flex-direction:row; flex-wrap:wrap}
+  .seletor-cor-grade{grid-template-columns:repeat(auto-fill, 26px)}
+}
 /* A paleta de cores (Administracao). */
 .paleta{list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:8px}
 .paleta-cor{display:inline-flex; align-items:center; gap:10px; padding:6px 8px 6px 6px; border:1px solid var(--line); border-radius:var(--r-pill); background:var(--surface); font-size:13px}
@@ -1563,6 +1592,7 @@ form.chat-item-linha .chat-item-texto small{color:var(--accent-ink)}
 .chat-secao-vazia{margin:2px 4px 6px; padding:8px 10px; font-size:12.5px}
 .chat-arquivados-link{display:block; margin-top:10px; padding:8px 10px; font-size:13px; color:var(--muted); text-decoration:none; border-top:1px solid var(--line-soft)}
 .chat-arquivados-link:hover{color:var(--ink)}
+.chat-arquivados-link .chat-novas{margin-left:6px; vertical-align:middle}
 .chat-topo-texto{display:flex; flex-direction:column; line-height:1.3; min-width:0}
 .chat-topo-texto b{font-size:15px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .chat-topo-texto small{font-size:12px; color:var(--muted)}

@@ -61,6 +61,12 @@ export function ddlChatFixadas(dialeto) {
   return [`ALTER TABLE core_conversamembro ADD COLUMN fixada_em ${t.dataHora} NULL`];
 }
 
+/** Conversas arquivadas por conta (0031): somem da lista e ficam em Arquivados. */
+export function ddlChatArquivadas(dialeto) {
+  const t = tipos(dialeto);
+  return [`ALTER TABLE core_conversamembro ADD COLUMN arquivada_em ${t.dataHora} NULL`];
+}
+
 /** Um compromisso compartilhado entre equipes, sem duplicar o evento (0024). */
 export function ddlAgendaConjunta() {
   return [`CREATE TABLE core_agendaequipe (

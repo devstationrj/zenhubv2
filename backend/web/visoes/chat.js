@@ -75,7 +75,7 @@ export function registrarChat(app, ctx) {
    * ate alguem digitar: Equipes (as minhas), Grupos (a geral e os ativos de que
    * faco parte) e Pessoas (todas as da empresa, por equipe; quem nao tem conversa
    * ainda abre uma ao clicar). Buscar "marketing" acha a equipe e cada pessoa
-   * dela. Com `arquivados`, a lista sao so os grupos encerrados.
+   * dela. Com `arquivados`, a lista sao as conversas que a conta arquivou e os grupos encerrados.
    */
   async function tela(req, res, conversa, { arquivados = false } = {}) {
     const dia = hoje();
@@ -88,9 +88,13 @@ export function registrarChat(app, ctx) {
 
     let secoes;
     let diretorio = [];
+    // As arquivadas por esta conta e os grupos encerrados: a tela Arquivados, e o
+    // numero de nao lidas ao lado do link "Arquivados" na lista comum.
+    const guardadas = await chat.conversasDaConta(banco, req.usuario, { hoje: dia, arquivados: true });
+    const arquivados_nao_lidas = guardadas.reduce((n, c) => n + (aberta && c.id === aberta.id ? 0 : c.nao_lidas), 0);
     if (arquivados) {
-      const encerrados = await chat.conversasDaConta(banco, req.usuario, { hoje: dia, arquivados: true });
-      secoes = [{ chave: "arquivados", nome: "Arquivados", conversas: encerrados.map(zerar), grupos_de_pessoas: [] }];
+      for (const c of guardadas) c.online = c.outro_id ? hub.estaOnline(c.outro_id) : null;
+      secoes = [{ chave: "arquivados", nome: "Arquivados", conversas: guardadas.map(zerar), grupos_de_pessoas: [] }];
     } else {
       // A conversa aberta conta como comecada, mesmo sem mensagem (senao sumiria da lista ao abrir).
       const comecou = (c) => Boolean(c.ultima_em) || (aberta && c.id === aberta.id);
@@ -116,7 +120,9 @@ export function registrarChat(app, ctx) {
         { chave: "pessoas", nome: "Pessoas", conversas: [], grupos_de_pessoas: gruposDePessoas },
       ];
     }
-    const atual = await decorarAtual(req, aberta ? lista.find((c) => c.id === aberta.id) ?? aberta : null);
+    // A linha da lista (nome, foto, fixada, arquivada...) mais o que o acesso disse (encerrado).
+    const daLista = aberta ? lista.find((c) => c.id === aberta.id) ?? guardadas.find((c) => c.id === aberta.id) : null;
+    const atual = await decorarAtual(req, aberta ? (daLista ? { ...daLista, encerrado: aberta.encerrado } : aberta) : null);
     return paginaOuBloco(req, res, {
       pagina: "paginas/chat.html",
       blocos: { lista: "parciais/_chat_lista.html", mensagens: "parciais/_chat_mensagens.html" },
@@ -125,8 +131,9 @@ export function registrarChat(app, ctx) {
         titulo: arquivados ? "Arquivados" : "Chat",
         hoje: dia,
         erro_chat: req.query.erro ? String(req.query.erro).slice(0, 200) : null,
-        subtitulo: atual ? atual.subtitulo : arquivados ? "os grupos encerrados — o histórico fica" : "a comunicação da empresa inteira",
+        subtitulo: atual ? atual.subtitulo : arquivados ? "as conversas que você arquivou e os grupos encerrados — o histórico fica" : "a comunicação da empresa inteira",
         secoes,
+        arquivados_nao_lidas,
         diretorio,
         arquivados,
         atual,
@@ -233,6 +240,15 @@ export function registrarChat(app, ctx) {
     const fixada = await gravar.fixar(req.usuario, conversa.id);
     if (ehChamadaDeFundo(req)) return res.status(200).json({ ok: true, fixada });
     return res.redirect(url("conversa", conversa.id));
+  });
+
+  /** Arquivar (ou desarquivar) a conversa — so para esta conta; some da lista e fica em Arquivados. */
+  app.post(ROTAS.arquivar_conversa, exigirAba("chat"), async (req, res) => {
+    const conversa = await conversaDe(req, res);
+    if (!conversa) return;
+    const arquivada = await gravar.arquivar(req.usuario, conversa.id);
+    if (ehChamadaDeFundo(req)) return res.status(200).json({ ok: true, arquivada });
+    return res.redirect(arquivada ? url("chat") : url("conversa", conversa.id));
   });
 
   /** Os membros do grupo (com a equipe de cada um); quem gerencia adiciona e tira. */

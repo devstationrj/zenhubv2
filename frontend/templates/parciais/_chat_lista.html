@@ -7,7 +7,7 @@
   O DIRETÓRIO (Equipes, Grupos e Pessoas por equipe) fica escondido e aparece só
   enquanto se busca (chat.js): buscar "marketing" acha a equipe e cada pessoa dela.
   O menu ⋯ fixa/solta, abre o perfil (a dois) e apaga/limpa só para mim.
-  "Arquivados" no fim.
+  "Arquivados" no fim (as conversas que a conta arquivou e os grupos encerrados).
 #}
 {% macro foto(c) %}
   <span class="chat-item-foto">
@@ -32,11 +32,11 @@
         </span>
       </span>
     </a>
-    {% if not arquivados %}
     <details class="chat-item-menu" data-chat-menu>
       <summary aria-label="Opções de {{ c.nome }}" title="Opções">⋯</summary>
       <div class="chat-item-menu-itens">
-        <form method="post" action="{{ url('fixar_conversa', c.id) }}" data-chat-fixar><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="chat-menu-link" type="submit">{% if c.fixada %}Desafixar{% else %}Fixar no topo{% endif %}</button></form>
+        {% if not arquivados %}<form method="post" action="{{ url('fixar_conversa', c.id) }}" data-chat-fixar><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="chat-menu-link" type="submit">{% if c.fixada %}Desafixar{% else %}Fixar no topo{% endif %}</button></form>{% endif %}
+        <form method="post" action="{{ url('arquivar_conversa', c.id) }}" data-chat-fixar data-chat-arquivar><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="chat-menu-link" type="submit">{% if c.arquivada %}Desarquivar{% else %}Arquivar conversa{% endif %}</button></form>
         {% if c.tipo == "direta" and c.outro_id %}<a class="chat-menu-link" href="{{ url('perfil_no_chat', c.outro_id) }}">Ver perfil</a>{% endif %}
         {{ acao("excluir", ("Apagar conversa" if c.tipo == "direta" else "Limpar conversa"), url("apagar_conversa", c.id), {
              base: "", metodo: "post",
@@ -45,7 +45,6 @@
              botao: ("Apagar" if c.tipo == "direta" else "Limpar") }) }}
       </div>
     </details>
-    {% endif %}
   </div>
 {% endmacro %}
 {% macro linha_pessoa(p) %}
@@ -110,5 +109,5 @@
   <div class="empty chat-sem-contato" hidden>Nada com esse nome.</div>
 </div>
 {% if not arquivados %}
-<a class="chat-arquivados-link" href="{{ url('arquivados') }}">Arquivados</a>
+<a class="chat-arquivados-link" href="{{ url('arquivados') }}">Arquivados{% if arquivados_nao_lidas %} <span class="chat-novas" aria-label="{{ arquivados_nao_lidas }} novas nas arquivadas">{{ arquivados_nao_lidas }}</span>{% endif %}</a>
 {% endif %}
