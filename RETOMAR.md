@@ -1,8 +1,18 @@
 # Retomar daqui — Central Zen
 
-Última sessão: 06/11/2026 (branch `separa-backend-frontend`, Render em https://central-1xxk.onrender.com).
+Última sessão: 09/11/2026 (branch `separa-backend-frontend`, Render em https://central-1xxk.onrender.com).
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
+
+### O nome passa a ser Zen Plus (09/11/2026, Claude)
+
+- Todo texto que se lê diz **Zen Plus** (no masculino: "no Zen Plus"). Ficaram com o nome antigo as
+  chaves internas (`central-zen:*` no navegador, `window.centralZenSom`), a pasta, o endereço do
+  Render e os dados do banco (um projeto "Central Zen" já criado se renomeia na tela).
+- Um **servidor MCP** (assistentes de IA, feito com as skills de MCP baixadas) chegou a ser construído
+  e foi **descartado pelo usuário**: não faz sentido no sistema. Nada dele foi para o git; a migração
+  `0033_chaves_mcp` foi desfeita no SQLite local (backup em
+  `central-zen-backups/db-antes-descartar-mcp-*.sqlite3`). O número 0033 está livre.
 
 ### Todas as métricas do RD Conversas (06/11/2026, Claude)
 
