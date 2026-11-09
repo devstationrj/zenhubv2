@@ -1,6 +1,6 @@
-# Central Zen
+# Zen Plus
 
-Central das equipes: agenda semanal, quadros de demandas e anotações (de cada conta, compartilháveis), projetos e
+O sistema de trabalho das equipes da Zen: agenda semanal, quadros de demandas e anotações (de cada conta, compartilháveis), projetos e
 arquivos, métricas por canal, influenciadores e perfis dos diretores.
 Tudo **em tempo real**: quando alguém muda algo, a tela dos outros muda na hora.
 

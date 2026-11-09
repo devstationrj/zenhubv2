@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pedir acesso — Central Zen</title>
+  <title>Pedir acesso — Zen Plus</title>
   <script src="{{ estatico('js/tema.js') }}"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -22,7 +22,7 @@
 <div class="login-tela">
   <div class="login-folha">
 
-    <section class="login-capa" aria-label="Central Zen">
+    <section class="login-capa" aria-label="Zen Plus">
       <div class="login-capa-marca">
         <img src="{{ estatico('img/zen.png') }}" alt="Zen" width="440" height="151">
       </div>
@@ -30,14 +30,14 @@
         <h1 class="login-frase">Peça o seu acesso à central.</h1>
         <p class="login-frase-apoio">Deixe o seu nome, o seu e-mail e uma senha. Quem administra o painel libera a sua entrada; até lá nada muda.</p>
       </div>
-      <p class="login-capa-pe">Central Zen</p>
+      <p class="login-capa-pe">Zen Plus</p>
     </section>
 
     <div class="login-lado">
       {% if enviado %}
         <div class="login-caixa login-feito" role="status">
           <h2>Pedido enviado{% if nome %}, {{ nome }}{% endif %}.</h2>
-          <p>Quem administra a central vai ver o seu pedido e liberar o acesso. Quando isso acontecer, é só entrar com o seu e-mail e a senha que você escolheu.</p>
+          <p>Quem administra o Zen Plus vai ver o seu pedido e liberar o acesso. Quando isso acontecer, é só entrar com o seu e-mail e a senha que você escolheu.</p>
           <p>Se demorar, fale com o administrador: ele aceita os pedidos na tela Administração.</p>
           <p><a class="btn primary" href="{{ url('entrar') }}">Ir para a entrada</a></p>
         </div>
@@ -45,7 +45,7 @@
         <div class="login-caixa">
           <div class="login-marca">
             <b>Pedir acesso</b>
-            <span>Central Zen</span>
+            <span>Zen Plus</span>
           </div>
 
           {% if form.errosGerais | length %}

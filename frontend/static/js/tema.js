@@ -1,5 +1,5 @@
 /*
- * Tema da Central Zen: Noite, Dia ou Auto (21/10/2026).
+ * Tema do Zen Plus: Noite, Dia ou Auto (21/10/2026).
  *
  * Este arquivo carrega no <head>, sem defer e ANTES das folhas de estilo:
  * ele põe data-tema="noite" ou "dia" no <html> antes do navegador pintar,

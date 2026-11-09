@@ -6,7 +6,7 @@
 // VAPID_SUBJECT) — gere um com `node backend/cli.js gerar-chaves-push`. Sem as
 // chaves, nada quebra: o botao diz que o recurso esta desligado e enviar nao faz nada.
 // O conteudo do aviso e so titulo, texto e link — o service worker (static/js/sw.js)
-// o mostra, e nao o mostra se a Central ja esta aberta e visivel naquele aparelho.
+// o mostra, e nao o mostra se o Zen Plus ja esta aberto e visivel naquele aparelho.
 
 import webpush from "web-push";
 
@@ -72,7 +72,7 @@ export function criarPush({ env, banco, registrar = console }) {
       const inscricoes = await banco.consultar(`SELECT id, usuario_id, endpoint, p256dh, auth FROM core_pushinscricao WHERE usuario_id IN (${destino.map(() => "?").join(",")})`, destino);
       if (!inscricoes.length) return 0;
       const corpo = JSON.stringify({
-        titulo: String(dados.titulo ?? "Central Zen").slice(0, 80),
+        titulo: String(dados.titulo ?? "Zen Plus").slice(0, 80),
         texto: String(dados.texto ?? "").slice(0, 240),
         link: String(dados.link ?? "/").slice(0, 240),
         tag: String(dados.tag ?? "central-zen").slice(0, 60),

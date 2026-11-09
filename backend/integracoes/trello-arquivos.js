@@ -1,4 +1,4 @@
-// Cópia dos anexos do Trello para a pasta de mídias da Central.
+// Cópia dos anexos do Trello para a pasta de mídias do Zen Plus.
 //
 // Quem chama é `dominio/midias-trello.js`, um arquivo por vez. O endereço de download
 // é montado aqui a partir dos IDs do JSON exportado — nunca a partir de uma URL do JSON —,

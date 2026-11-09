@@ -22,7 +22,7 @@
 <div class="topo-preferencias">
   <button class="btn tiny ghost" type="button" data-som aria-pressed="true">🔔 Som ligado</button>
   <button class="btn tiny ghost" type="button" data-avisos aria-pressed="false">🖥 Avisos do navegador</button>
-  {# Web Push: avisa este aparelho mesmo com a Central fechada (topo.js; sem chaves VAPID o botão explica). #}
+  {# Web Push: avisa este aparelho mesmo com o Zen Plus fechado (topo.js; sem chaves VAPID o botão explica). #}
   <button class="btn tiny ghost" type="button" data-push aria-pressed="false" data-push-chave="{{ url('push_chave') }}" data-push-inscrever="{{ url('push_inscrever') }}" data-push-sair="{{ url('push_sair') }}" data-push-sw="{{ url('service_worker') }}" data-push-ativo="{{ '1' if push_ativo else '0' }}">📱 Avisar neste aparelho</button>
   <small class="topo-push-aviso" data-push-aviso hidden></small>
 </div>

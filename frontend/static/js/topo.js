@@ -144,7 +144,7 @@
   function avisoDoNavegador(texto) {
     if (!avisosLigados || document.visibilityState === "visible") return;
     try {
-      var n = new Notification("Central Zen", { body: texto, tag: "central-zen", renotify: true });
+      var n = new Notification("Zen Plus", { body: texto, tag: "central-zen", renotify: true });
       n.onclick = function () { window.focus(); n.close(); };
     } catch (e) { /* bloqueado */ }
   }
@@ -163,7 +163,7 @@
   /* ------------------------------------------- avisos no celular (push) */
   // "Avisar neste aparelho": registra o service worker (/sw.js), pede permissao e
   // guarda no servidor o endereco de entrega deste navegador. A partir dai os
-  // avisos do sino e as mensagens do chat chegam com a Central fechada. Ligar e
+  // avisos do sino e as mensagens do chat chegam com o Zen Plus fechado. Ligar e
   // desligar e por aparelho (a inscricao vive no navegador, nao na conta).
   function pushSuportado() {
     return Boolean(window.isSecureContext && "serviceWorker" in navigator && window.PushManager && window.Notification);
@@ -196,14 +196,14 @@
     if (!botao) return;
     var ativo = botao.getAttribute("data-push-ativo") === "1";
     if (!ativo) { botao.textContent = "📱 Avisos no celular desligados no servidor"; botao.disabled = true; botao.title = "Falta configurar as chaves (gerar-chaves-push no servidor)."; return; }
-    if (!pushSuportado()) { botao.textContent = "📱 Avisos no celular indisponíveis aqui"; botao.disabled = true; botao.title = "Este navegador não recebe avisos com o site fechado. No iPhone, adicione a Central à tela inicial."; return; }
+    if (!pushSuportado()) { botao.textContent = "📱 Avisos no celular indisponíveis aqui"; botao.disabled = true; botao.title = "Este navegador não recebe avisos com o site fechado. No iPhone, adicione o Zen Plus à tela inicial."; return; }
     if (window.Notification && Notification.permission === "denied") { botao.textContent = "📱 Avisos bloqueados neste aparelho"; botao.disabled = true; botao.title = "Libere as notificações do site nas configurações do navegador."; return; }
     botao.disabled = pushOcupado;
     inscricaoAtual(botao).then(function (s) {
       var ligado = Boolean(s);
       botao.setAttribute("aria-pressed", ligado ? "true" : "false");
       botao.textContent = ligado ? "📱 Avisando neste aparelho" : "📱 Avisar neste aparelho";
-      botao.title = ligado ? "Clique para parar de avisar neste aparelho." : "Receber avisos de demandas, agenda e chat mesmo com a Central fechada.";
+      botao.title = ligado ? "Clique para parar de avisar neste aparelho." : "Receber avisos de demandas, agenda e chat mesmo com o Zen Plus fechado.";
     });
   }
   function alternarPush(raiz) {

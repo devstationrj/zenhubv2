@@ -10,12 +10,12 @@
   <meta name="theme-color" content="#101114">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Central Zen">
+  <meta name="apple-mobile-web-app-title" content="Zen Plus">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="apple-touch-icon" href="{{ estatico('img/icone-180.png') }}">
   <link rel="icon" type="image/png" sizes="192x192" href="{{ estatico('img/icone-192.png') }}">
   {% if usuario %}<meta name="usuario-id" content="{{ usuario.id }}">{% endif %}
-  <title>{{ titulo }} — Central Zen</title>
+  <title>{{ titulo }} — Zen Plus</title>
   {# O tema (Dia, Noite ou Auto) entra antes do CSS, sem defer, para a página não piscar. #}
   <script src="{{ estatico('js/tema.js') }}"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -44,7 +44,7 @@
   <div class="palco">
     <header class="barra-topo">
       <nav class="trilha" aria-label="Onde você está">
-        <span>Central Zen</span><span class="trilha-sep" aria-hidden="true">/</span><span class="trilha-atual">{{ titulo }}</span>
+        <span>Zen Plus</span><span class="trilha-sep" aria-hidden="true">/</span><span class="trilha-atual">{{ titulo }}</span>
       </nav>
       <div class="spacer"></div>
       {% if not pode_editar %}

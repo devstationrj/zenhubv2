@@ -1,4 +1,4 @@
-// O seletor de cor da Central (05/11/2026), no jeito do "Editar cores" do Windows:
+// O seletor de cor do Zen Plus (05/11/2026), no jeito do "Editar cores" do Windows:
 // o mapa de matiz e saturacao, a regua de brilho, a previa, o hexadecimal e o RGB,
 // as cores basicas e as cores personalizadas (as da paleta da Administracao).
 //

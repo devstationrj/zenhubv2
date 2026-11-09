@@ -4,7 +4,7 @@
 <a class="btn tiny ghost" href="{{ url('quadro', quadro.id) }}">&larr; Voltar ao quadro</a>
 <div class="importacao-layout" data-importar-midias data-status-url="{{ url('midias_trello', quadro.id) }}?formato=json">
   <section class="importacao-painel">
-    <span class="importacao-etapa">Arquivos originais · cópias na Central</span>
+    <span class="importacao-etapa">Arquivos originais · cópias no Zen Plus</span>
     <h2>Fotos, capas e mídias no lugar certo</h2>
     <p>As imagens entram na galeria de cada cartão, com a capa escolhida no Trello. Vídeos e documentos ficam anexados ao cartão. Os links externos continuam como referências.</p>
     <form method="post" action="{{ url('midias_trello', quadro.id) }}" data-autorizar-midias autocomplete="off">

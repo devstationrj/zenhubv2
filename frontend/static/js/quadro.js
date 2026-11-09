@@ -1,4 +1,4 @@
-/* Central Zen — arrastar cartões, no jeito do Trello.
+/* Zen Plus — arrastar cartões, no jeito do Trello.
 
    Vale para a agenda (arrastar muda o dia) e para os quadros das Demandas
    (arrastar muda a lista e a ordem). O HTML diz tudo:

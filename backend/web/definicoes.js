@@ -266,7 +266,7 @@ export const DEFINICOES = {
       { nome: "tipo" },
       { nome: "projeto", opcoesPara: projetosParaEscolher, ajuda: "Com projeto, o arquivo é da equipe do projeto." },
       { nome: "equipe", opcoesPara: equipesParaEscolher, ajuda: "Sem projeto, só essa equipe (e quem administra) vê o arquivo." },
-      { nome: "arquivo", ajuda: "PDF, Word, Excel, PowerPoint, CSV, TXT, ZIP, áudio, PSD e afins, até 25 MB. Fica guardado na Central e só quem vê o arquivo baixa." },
+      { nome: "arquivo", ajuda: "PDF, Word, Excel, PowerPoint, CSV, TXT, ZIP, áudio, PSD e afins, até 25 MB. Fica guardado no Zen Plus e só quem vê o arquivo baixa." },
       { nome: "url", placeholder: "https://drive.google.com/...", ajuda: "Opcional: o link no Drive ou onde mais o arquivo estiver." },
       { nome: "observacoes", linhas: 4 },
       { nome: "capa", ajuda: "Opcional. Um print ou a arte, para reconhecer o arquivo de longe." },

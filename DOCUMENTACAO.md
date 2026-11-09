@@ -1,11 +1,11 @@
-# Central Zen
+# Zen Plus
 
 Sistema de trabalho da Zen: demandas, agenda, projetos, arquivos e comunicação das equipes.
 Reúne a operação e as informações compartilhadas em um só lugar.
 
 ## Contexto do negócio
 
-As equipes da Zen usam a Central para organizar o trabalho e acompanhar estas frentes:
+As equipes da Zen usam o Zen Plus para organizar o trabalho e acompanhar estas frentes:
 
 | Frente | Onde está |
 |---|---|
@@ -253,8 +253,8 @@ mesma usada pelo perfil próprio, pelos avatares e pelos organogramas. Não há 
 até 10 MB. Primeiro valida e mostra contagens; somente a confirmação cria o quadro, numa
 transação. O token da prévia é vinculado à conta, expira em 30 minutos e é protegido por CSRF.
 Listas, ordem, cartões, descrições, prazos, conclusão, etiquetas, checklists, comentários,
-atividades e arquivamento do arquivo entram na Central; nomes dos membros e campos
-personalizados ficam na ficha. Os acessos da Central são escolhidos depois, pelo dono.
+atividades e arquivamento do arquivo entram no Zen Plus; nomes dos membros e campos
+personalizados ficam na ficha. Os acessos do Zen Plus são escolhidos depois, pelo dono.
 **Fotos e mídias** (migração `0022_midias_trello`): a confirmação encaminha para
 `/demandas/<quadro>/trello-midias/` quando há uploads para copiar; o atalho também fica no quadro.
 O dono informa sua chave de API e token de leitura do Trello nessa página. Só o superusuário
@@ -275,7 +275,7 @@ Não se baixam URLs arbitrárias do JSON: o endpoint é construído com IDs vál
 Trello, redirects são restritos aos hosts do Trello/S3 e credenciais só seguem no host inicial.
 
 Imagens entram na galeria existente (`core_anexocartao`) e a capa escolhida no Trello vira
-`core_cartao.imagem`, sem substituir uma capa já escolhida na Central. Vídeos têm player,
+`core_cartao.imagem`, sem substituir uma capa já escolhida no Zen Plus. Vídeos têm player,
 documentos têm download, e ambos contam nos anexos do kanban. Arquivos importados exigem
 acesso ao cartão, inclusive ao abrir diretamente `/media/trello/...`; leitores, listas isoladas
 e cartões recebidos usam as permissões existentes. Remover imagem, vídeo ou documento impede
@@ -493,7 +493,7 @@ cores** da Administração (cadastro genérico `cor`, `/cadastro/cor/...`). Cada
 não mudam. Excluir uma cor devolve o que a usava à cor padrão do campo (`limparUsosDaCor`).
 **O campo de cor é um painel de bolinhas** (05/11/2026): os campos com `paleta: true` usam o widget
 `paleta` (`_campo.html`) — uma bolinha por cor fixa e por cor da paleta (rádios escondidos, a
-escolhida com anel) e a bolinha **Outra cor**, que abre embaixo **o seletor de cor da Central**
+escolhida com anel) e a bolinha **Outra cor**, que abre embaixo **o seletor de cor do Zen Plus**
 (`static/js/seletor-cor.js`, no jeito do "Editar cores" do Windows, pedido em 05/11/2026: o mapa de
 matiz × saturação, a régua de brilho, a prévia, o hexadecimal e os três campos RGB, as 48 **cores
 básicas** e as **cores personalizadas**, que são as da paleta — o formulário as passa em
@@ -843,7 +843,7 @@ O link leva ao cartão; o ícone é 📋. Cada tipo do sino só aparece para que
 (`tiposVisiveis` em `visoes/notificacoes.js`: `demanda` → Demandas, `agenda` → Agenda).
 
 **Web Push** (`integracoes/push.js`, `dominio/push.js`, `visoes/push.js`, `static/js/sw.js`): avisa
-o aparelho **com a Central fechada**. Precisa das chaves VAPID no `.env` (`VAPID_PUBLIC_KEY`,
+o aparelho **com o Zen Plus fechado**. Precisa das chaves VAPID no `.env` (`VAPID_PUBLIC_KEY`,
 `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`; `node backend/cli.js gerar-chaves-push` gera; no Render vão em
 Environment) e de HTTPS. Sem chaves nada quebra: o botão da gaveta do sino diz que está desligado.
 Cada pessoa liga por aparelho em **📱 Avisar neste aparelho** (`topo.js`): registra o service worker
@@ -851,10 +851,10 @@ em `/sw.js` (servido pela rota, escopo `/`, sem cache), pede permissão e grava 
 `core_pushinscricao` (`POST /push/inscrever/`, até 10 aparelhos por conta; `/push/sair/` solta).
 **Toda notificação do sino** (`notificar`) e **toda mensagem do chat** (`enviar`, para os
 destinatários da conversa) viram push, em *fire-and-forget* (`enviarPush`: a gravação não espera a
-entrega). O service worker **não mostra** o aviso se a Central já está aberta e visível naquele
+entrega). O service worker **não mostra** o aviso se o Zen Plus já está aberto e visível naquele
 aparelho (a tela já avisou); clicar abre o link. Endereço cancelado pelo navegador (404/410) é
 apagado. Não há cookie novo: a inscrição é do navegador, ligada à conta logada. No iPhone só funciona
-com a Central adicionada à tela inicial (limitação da Apple) — por isso o site tem
+com o Zen Plus adicionado à tela inicial (limitação da Apple) — por isso o site tem
 `manifest.webmanifest` (`display: standalone`, ícones `img/icone-*.png`, rota pública
 `/manifest.webmanifest`) e as metas `apple-mobile-web-app-*` no `base.html`; e o pedido de permissão
 é a primeira coisa do toque no botão, porque o iOS descarta um pedido feito depois de uma espera. Os testes trocam `push.transportar`
@@ -1013,7 +1013,7 @@ encerrados; sem a opção, só o resto. `test/chat-conversas.test.js` cobre.
 Com isso, **todas as abas do operacional novo têm tela**; o que decide quem as vê continua sendo
 "Abas em desenvolvimento" na Administração (`ABAS_OCULTAVEIS`).
 
-**Marca e lado** (22/10/2026): o painel se chama **Central Zen** e o logotipo é só "Zen"
+**Marca e lado** (22/10/2026): o painel se chama **Zen Plus** (desde 09/11/2026; antes, Central Zen) e o logotipo é só "Zen"
 (`static/img/zen.png`, recortado do original — a palavra "Seguros" saiu de todos os nomes e
 logotipos). A **barra lateral fica à esquerda e recolhe** (22/10/2026, depois de um dia à
 direita): a seta branca redonda na borda (`.nav-alternar`, `data-nav-alternar` em `paginas.js`)
@@ -1022,12 +1022,18 @@ nome aparecer ao passar o mouse) e abre de novo. A escolha fica no navegador
 (`central-zen:nav`) e `tema.js` a restaura antes de pintar, como faz com o tema. No celular a
 gaveta abre pela esquerda e a seta não existe.
 
-Desde 23/10/2026, a identificação do sistema usa apenas **Central Zen**, também no login
-(HTML e React), pedido de acesso, rodapés, metadados e instalação. A marca representa
-todas as equipes. O nome Marketing permanece quando identifica uma equipe, o grupo
-interno do nível Editor ou o produto RD Station Marketing. A carga inicial cria o
-projeto “Central Zen”; instalações com o projeto de nome legado o reutilizam, sem
-renomear conteúdo existente ou duplicar seus vínculos.
+**O nome é Zen Plus** (09/11/2026; de 23/10 a 09/11/2026 foi "Central Zen"). Vale em todo texto
+que se lê: título das abas, trilha do topo, login (HTML e React), pedido de acesso, rodapés,
+manifesto de instalação, avisos do navegador e do celular, link de autorização do Trello, unit do
+systemd e `package.json`; nas frases, no masculino ("no Zen Plus", "o Zen Plus fechado"). A marca
+representa todas as equipes. O nome Marketing permanece quando identifica uma equipe, o grupo
+interno do nível Editor ou o produto RD Station Marketing. **Ficam com o nome antigo, de
+propósito**, as chaves internas que ninguém lê e cuja troca apagaria escolhas já feitas: as
+preferências no navegador (`central-zen:tema`, `:nav`, `:som`, `:avisos`), a etiqueta dos avisos
+(`central-zen`), `window.centralZenSom`, o nome da pasta/repositório e o endereço do Render. A carga
+inicial cria o projeto "Zen Plus" e reutiliza um projeto já chamado "Central Zen" ou "Central de
+Marketing", sem renomear conteúdo existente nem duplicar vínculos (o nome de um projeto é dado da
+equipe: troca-se na tela do projeto).
 
 **Quem está online** aparece no cartão da Equipe: ponto verde e "Online" para a conta que tem
 alguma tela do painel aberta; "Offline" (tem conta, não está) e "Sem acesso ao painel" (sem
@@ -1157,7 +1163,7 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   O **esqueleto** é "moldura e folha" (*tinted frame, white sheet*, o arranjo mais comum entre
   os painéis de referência): a **barra lateral** (`parciais/_navegacao.html`, 228px, marca em cima, as
   seções em grupos com ícone SVG inline, a conta embaixo) e a **barra do topo** (`.barra-topo`, 48px,
-  no `base.html`: a trilha "Central Zen / tela", a ação principal e o
+  no `base.html`: a trilha "Zen Plus / tela", a ação principal e o
   seletor de tema) formam um L na cor do fundo, sem linha entre elas; a tela vive numa **folha**
   na cor do fundo (`main.folha`, borda de 1px, cantos de 16px, 8px afastada da direita e de baixo) que começa
   com o título a 24px e a frase do dia. As abas ficam na barra lateral porque são dez destinos:
@@ -1282,7 +1288,7 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   de **Seu dia**, disponíveis no seletor; uma conta nova vê um convite para criar seu quadro.
   A página mostra saudação, agenda e atalhos relevantes, com `data-ordem` (sem estilos inline).
   Os alcances continuam sendo os de cada área: agenda da conta, quadros próprios/compartilhados,
-  cartões recebidos no chat, trabalhos visíveis, mural da conta e projetos públicos da Central.
+  cartões recebidos no chat, trabalhos visíveis, mural da conta e projetos públicos do Zen Plus.
   Cada seção só entra para quem vê a aba correspondente; escolher uma prioridade não libera
   abas. Com Métricas bloqueadas, a inicial não consulta o CRM nem revela seus números.
 - **A Visão geral junta tudo** (as demandas dos quadros de quem olha, vendas do CRM, anúncios, agenda e projetos) com

@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Central Zen",
+  "description": "Zen Plus",
   "engines": {
     "node": ">=22.13"
   },

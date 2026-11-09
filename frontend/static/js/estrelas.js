@@ -1,5 +1,5 @@
 /*
- * Céu de estrelas — fundo animado da Central Zen.
+ * Céu de estrelas — fundo animado do Zen Plus.
  *
  * Duas intensidades, escolhidas pelo atributo data-ceu no <body>:
  *   data-ceu="forte"     → telas de acesso: campo denso, com brilho e paralaxe

@@ -4,7 +4,7 @@
   const form = raiz.querySelector("form"), iniciar = raiz.querySelector("[data-iniciar-midias]"), pausar = raiz.querySelector("[data-pausar-midias]");
   const resumo = raiz.querySelector("[data-resumo-midias]"), aviso = raiz.querySelector("[data-aviso-midias]"), progresso = raiz.querySelector("progress");
   const linhas = new Map([...raiz.querySelectorAll("[data-midia-id]")].map((l) => [Number(l.dataset.midiaId), l]));
-  const nomes = { pronto: "Na Central", pendente: "Pendente", baixando: "Transferindo…", erro: "Tentar novamente", link: "Link externo", removido: "Removido na Central" };
+  const nomes = { pronto: "No Zen Plus", pendente: "Pendente", baixando: "Transferindo…", erro: "Tentar novamente", link: "Link externo", removido: "Removido na Central" };
   let rodando = false, interromper = false, anexos = [];
   function mensagem(texto = "") { aviso.textContent = texto; aviso.hidden = !texto; }
   function desenhar() {
@@ -17,7 +17,7 @@
     const arquivos = anexos.filter((a) => !["link", "removido"].includes(a.estado));
     const prontos = arquivos.filter((a) => a.estado === "pronto").length, erros = arquivos.filter((a) => a.estado === "erro").length;
     progresso.max = arquivos.length || 1; progresso.value = prontos;
-    resumo.textContent = `${prontos} de ${arquivos.length} arquivos na Central${erros ? ` · ${erros} precisam de nova tentativa` : ""}. ${rodando ? "Mantenha esta página aberta." : "Os arquivos já transferidos ficam salvos."}`;
+    resumo.textContent = `${prontos} de ${arquivos.length} arquivos no Zen Plus${erros ? ` · ${erros} precisam de nova tentativa` : ""}. ${rodando ? "Mantenha esta página aberta." : "Os arquivos já transferidos ficam salvos."}`;
     iniciar.disabled = rodando || arquivos.length === prontos;
   }
   async function atualizar() {
@@ -33,7 +33,7 @@
   form.elements.servidor?.addEventListener("change", conexao); conexao();
   form.elements.key.addEventListener("input", () => {
     const key = form.elements.key.value.trim(), link = raiz.querySelector("[data-token-trello]");
-    if (/^[a-zA-Z0-9_-]{16,256}$/.test(key)) link.href = `https://trello.com/1/authorize?expiration=1day&scope=read&response_type=token&name=Central%20Zen&key=${encodeURIComponent(key)}`;
+    if (/^[a-zA-Z0-9_-]{16,256}$/.test(key)) link.href = `https://trello.com/1/authorize?expiration=1day&scope=read&response_type=token&name=Zen%20Plus&key=${encodeURIComponent(key)}`;
     else link.href = "https://developer.atlassian.com/cloud/trello/guides/rest-api/authorization/";
   });
   pausar.addEventListener("click", () => { interromper = true; pausar.disabled = true; pausar.textContent = "Finalizando este arquivo…"; });

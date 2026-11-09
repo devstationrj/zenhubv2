@@ -1,4 +1,4 @@
-/* Central Zen — tempo real.
+/* Zen Plus — tempo real.
 
    Como funciona:
      1. A pagina abre UMA conexao com o servidor (/eventos/) dizendo quais

@@ -229,7 +229,7 @@ export function registrarPaginas(app, ctx) {
   // -------------------------------------------------------------- conexoes
 
   /**
-   * O que a central puxa sozinha e o que ainda depende de alguem colar uma chave
+   * O que o Zen Plus puxa sozinha e o que ainda depende de alguem colar uma chave
    * no .env. Nao chama API nenhuma — so compara o catalogo com o ambiente. E de
    * proposito: a tela abre rapido e nunca quebra porque um servico de fora caiu.
    */

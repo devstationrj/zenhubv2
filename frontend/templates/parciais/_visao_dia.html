@@ -1,6 +1,6 @@
 {% from "parciais/_icones.html" import icone %}
 {% from "parciais/_acoes.html" import acao with context %}
-<section class="metricas-secao visao-dia" data-fonte="tudo" aria-label="Seu dia na Central">
+<section class="metricas-secao visao-dia" data-fonte="tudo" aria-label="Seu dia no Zen Plus">
   <div class="visao-boas-vindas">
     <div class="visao-saudacao">
       <span class="visao-assinatura">CENTRAL ZEN <i></i> SEU ESPAÇO</span>
@@ -46,6 +46,6 @@
   </nav>
   {% endif %}
   {% if not tem_atividade and ve_aba('demandas') %}
-  <div class="visao-comecar"><span class="visao-selo area-demandas">{{ icone("demandas") }}</span><div><h3>Seu próximo passo começa aqui</h3><p>Crie um quadro pessoal ou compartilhe uma demanda pelo chat. Sua rotina aparece aqui conforme você usa a Central.</p></div>{{ acao("adicionar", "Criar meu primeiro quadro", url('criar_quadro'), { classe: "primary" }) }}</div>
+  <div class="visao-comecar"><span class="visao-selo area-demandas">{{ icone("demandas") }}</span><div><h3>Seu próximo passo começa aqui</h3><p>Crie um quadro pessoal ou compartilhe uma demanda pelo chat. Sua rotina aparece aqui conforme você usa o Zen Plus.</p></div>{{ acao("adicionar", "Criar meu primeiro quadro", url('criar_quadro'), { classe: "primary" }) }}</div>
   {% endif %}
 </section>

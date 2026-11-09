@@ -48,7 +48,7 @@
 
   {% elif c.widget == "paleta" %}
     {# O painel de cores (05/11/2026): uma bolinha por cor fixa e da paleta, e a bolinha "outra
-       cor", que abre o seletor da Central embaixo (seletor-cor.js); sem JavaScript o rádio + o
+       cor", que abre o seletor do Zen Plus embaixo (seletor-cor.js); sem JavaScript o rádio + o
        seletor nativo continuam valendo. #}
     <div class="paleta-escolha" data-paleta data-cores-personalizadas="{{ c.coresPersonalizadas }}" role="radiogroup" aria-labelledby="{{ c.id }}_rotulo">
       {% for o in c.opcoes %}

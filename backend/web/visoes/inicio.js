@@ -20,7 +20,7 @@ import { fontesDaConta } from "../../dominio/configuracao.js";
 // O seletor do topo (o mesmo das Metricas): a tela traz sempre tudo, e a
 // escolha (?ver=) so decide quais secoes aparecem.
 const SECOES = [
-  { chave: "tudo", nome: "Tudo", resumo: "a central inteira" },
+  { chave: "tudo", nome: "Tudo", resumo: "o Zen Plus inteiro" },
   { chave: "esteira", nome: "Projetos", resumo: "as esteiras dos projetos", aba: "projetos" },
   { chave: "demandas", nome: "Demandas", resumo: "os prazos dos seus quadros", aba: "demandas" },
   { chave: "vendas", nome: "Vendas", resumo: "funil do RD Station CRM", aba: "metricas" },

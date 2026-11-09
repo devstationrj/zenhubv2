@@ -29,7 +29,7 @@ export function registrarPush(app, ctx) {
     return res.status(204).end();
   });
 
-  // O manifesto do aplicativo: e o que torna a Central instalavel na tela inicial do
+  // O manifesto do aplicativo: e o que torna o Zen Plus instalavel na tela inicial do
   // celular (no iPhone, condicao para os avisos chegarem). Publico, como o sw.js.
   app.get(ROTAS.manifesto, (req, res) => {
     res.set({ "Content-Type": "application/manifest+json; charset=utf-8", "Cache-Control": "no-cache" });

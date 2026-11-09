@@ -554,7 +554,7 @@ export function criarGravacoesDoChat({ banco, hub }) {
       const destinatarios = (await mencionaveisDaConversa(banco, conversa.id)).filter((c) => c.id !== usuario.id);
       hub.publicarVarios(destinatarios.map((c) => assuntoDaConta(c.id)), { novidade });
       hub.publicar(ASSUNTO_LISTA);
-      // O celular de quem nao esta com a Central aberta (o service worker confere isso la).
+      // O celular de quem nao esta com o Zen Plus aberto (o service worker confere isso la).
       const tituloDoPush = conversa.tipo === "direta" ? nome : `${nome} · ${conversa.nome || "Geral"}`;
       enviarPush(destinatarios.map((c) => c.id), { titulo: tituloDoPush, texto: resumo, link: `/chat/${conversa.id}/`, tag: `conversa:${conversa.id}` });
 

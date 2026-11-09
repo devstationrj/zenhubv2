@@ -105,7 +105,7 @@ sudo -u "$USUARIO" node backend/cli.js migrar
 passo "7/9 O painel como servico (systemd)"
 cat > /etc/systemd/system/central.service <<EOF
 [Unit]
-Description=Central Zen
+Description=Zen Plus
 After=network.target postgresql.service
 Requires=postgresql.service
 

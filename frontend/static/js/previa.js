@@ -1,4 +1,4 @@
-/* Central Zen — imagens dos cartões e da agenda, no jeito do Trello.
+/* Zen Plus — imagens dos cartões e da agenda, no jeito do Trello.
 
    Duas coisas moram aqui:
      - previa:  clicar num link com data-previa abre a imagem em tela cheia,
