@@ -1,0 +1,126 @@
+/* A pesquisa anônima (10/11/2026): só a página /pesquisa/. Toda cor sai de token.
+   Os botões de jogo (a peça que afunda ao clicar) vêm da referência
+   docs/pesquisa-anonima/jogo-referencia.css. */
+:root{ --pq-borda-acc:#0002a0; --pq-borda-neutra:#cfcfcf; --pq-peca:var(--surface); --pq-ouro:#f2b400; }
+:root[data-tema="noite"]{ --pq-borda-acc:#1d47b8; --pq-borda-neutra:#3a3a3a; --pq-peca:var(--surface-2); --pq-ouro:#ffc93a; }
+
+.pq-tela{position:relative; z-index:1; max-width:820px; margin:0 auto; padding:20px 16px 48px}
+.pq-topo{display:flex; align-items:center; gap:12px; margin-bottom:16px; color:#fff}
+.pq-topo img{height:30px; width:auto}
+.pq-titulo{font-weight:600; font-size:15px; opacity:.9}
+.pq-voltar{margin-left:auto; color:#fff; font-size:13.5px; opacity:.85}
+.pq-voltar:hover{opacity:1}
+
+.pq-folha{background:var(--surface); color:var(--ink); border-radius:16px; padding:28px; border:1px solid var(--line)}
+.pq-chamada{font-size:28px; font-weight:600; letter-spacing:-.01em; margin:0 0 16px}
+.pq-quadros{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr)); gap:12px; margin-bottom:24px}
+.pq-quadro{display:flex; gap:12px; align-items:flex-start; background:var(--accent-soft); border:1px solid var(--line-accent); border-radius:var(--r); padding:14px 16px}
+.pq-quadro b{display:block; font-size:15px; font-weight:600; margin-bottom:2px}
+.pq-quadro span{font-size:13.5px; color:var(--ink-2); line-height:1.45}
+.pq-quadro-icone{flex:none; width:34px; height:34px; border-radius:10px; background:var(--accent); color:#fff; display:grid; place-items:center}
+.pq-quadro-icone svg{width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
+
+/* sem JavaScript: o formulário inteiro */
+.pq-form{display:grid; gap:16px}
+.pq-fase{font-size:18px; font-weight:600; margin:10px 0 0}
+.pq-pergunta{border:1px solid var(--line); border-radius:var(--r); padding:12px 14px; margin:0}
+.pq-pergunta legend{font-weight:500; padding:0 4px}
+.pq-pergunta.com-erro{border-color:var(--crit)}
+.pq-estrelas,.pq-escala,.pq-opcoes{display:flex; flex-wrap:wrap; gap:8px 14px; margin-top:6px}
+.pq-estrelas label,.pq-escala label,.pq-opcoes label{display:inline-flex; gap:6px; align-items:center; font-size:14px}
+.pq-erro{color:var(--crit-ink); font-size:13px; margin:6px 0 0}
+.pq-form textarea,.pq-jogo textarea{width:100%; font:inherit; padding:10px 12px; border-radius:var(--r); border:1px solid var(--line); background:var(--surface-2); color:var(--ink); resize:vertical}
+
+/* o jogo */
+.pq-jogo{display:grid; gap:18px}
+.pq-hud{display:flex; align-items:center; gap:12px; font-size:14px; color:var(--ink-2)}
+.pq-hud b{color:var(--ink); font-size:16px}
+.pq-barra{flex:1; height:10px; background:var(--surface-3); border-radius:var(--r-pill); overflow:hidden}
+.pq-barra i{display:block; height:100%; background:var(--accent); border-radius:inherit; transition:width .4s cubic-bezier(.2,.8,.2,1)}
+
+.pq-mapa{list-style:none; display:flex; justify-content:space-between; margin:0; padding:0; position:relative}
+.pq-mapa::before{content:""; position:absolute; left:8%; right:8%; top:20px; border-top:2px dashed var(--line)}
+.pq-mapa li{position:relative; flex:1; display:flex; justify-content:center}
+.pq-mapa button{display:grid; justify-items:center; gap:4px; background:none; border:0; cursor:pointer; color:var(--muted); font:inherit; font-size:12.5px; font-weight:500}
+.pq-mapa svg{width:40px; height:40px; padding:7px; border-radius:50%; background:var(--surface); box-shadow:inset 0 0 0 2px var(--line); fill:var(--surface-3); transition:transform .2s, fill .2s}
+.pq-mapa .feita svg{fill:var(--pq-ouro)}
+.pq-mapa .atual button{color:var(--ink)}
+.pq-mapa .atual svg{box-shadow:inset 0 0 0 2px var(--accent); transform:scale(1.12)}
+.pq-mapa button:focus-visible{outline:2px solid var(--accent); outline-offset:2px; border-radius:8px}
+
+.pq-palco{position:relative}
+.pq-fase-cabeca h2{font-size:22px; font-weight:600; margin:0}
+.pq-fase-cabeca p{color:var(--muted); margin:4px 0 14px}
+.pq-fase-cabeca,.pq-perguntas{animation:pq-entra .35s cubic-bezier(.2,.8,.2,1)}
+.pq-perguntas{display:grid; gap:14px}
+.pq-cartao{border:1px solid var(--line); border-radius:12px; padding:16px; background:var(--surface)}
+.pq-cartao.com-erro{border-color:var(--crit)}
+.pq-cartao h3{font-size:16px; font-weight:600; margin:0 0 12px}
+.pq-cartao h3 small{font-weight:400; color:var(--muted)}
+.pq-dica{font-size:12.5px; color:var(--muted); display:flex; justify-content:space-between; gap:8px; margin:6px 0 0}
+
+.pq-estrelas-jogo{display:flex; align-items:center; gap:2px; flex-wrap:wrap}
+.pq-estrelas-jogo button{border:0; background:none; padding:4px; cursor:pointer; line-height:0; border-radius:8px}
+.pq-estrelas-jogo svg{width:36px; height:36px; fill:var(--surface-3); stroke:var(--line); transition:transform .12s, fill .12s}
+.pq-estrelas-jogo .on svg{fill:var(--pq-ouro); stroke:transparent}
+.pq-estrelas-jogo button:hover svg{transform:scale(1.15)}
+.pq-estrelas-jogo button:focus-visible{outline:2px solid var(--accent)}
+.pq-rotulo{margin-left:10px; font-size:13.5px; color:var(--ink-2)}
+
+.peca{border:0; border-radius:12px; cursor:pointer; background:var(--pq-peca); color:var(--ink); font:inherit;
+  box-shadow:inset 0 0 0 1.5px var(--pq-borda-neutra), 0 3px 0 var(--pq-borda-neutra);
+  transition:transform .07s ease, box-shadow .07s ease, background-color .12s ease; -webkit-tap-highlight-color:transparent}
+.peca:hover{background:var(--surface-2)}
+.peca:active{transform:translateY(3px); box-shadow:inset 0 0 0 1.5px var(--pq-borda-neutra), 0 0 0 var(--pq-borda-neutra)}
+.peca.on{background:var(--accent); color:#fff; box-shadow:0 3px 0 var(--pq-borda-acc)}
+.peca.on small{color:rgba(255,255,255,.85)}
+.peca:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.pq-escala-jogo{display:grid; grid-template-columns:repeat(11,1fr); gap:6px}
+.pq-escala-jogo .peca{min-height:46px; font-size:16px; font-weight:600}
+.pq-escala-pe{grid-column:1/-1; display:flex; justify-content:space-between; font-size:12px; color:var(--muted)}
+.pq-cartas{display:flex; flex-wrap:wrap; gap:10px}
+.pq-cartas .peca{flex:1 1 180px; padding:14px 16px; display:flex; flex-direction:column; align-items:flex-start; gap:2px; text-align:left}
+.pq-cartas small{font-size:12.5px; color:var(--muted)}
+
+.botao{display:inline-flex; align-items:center; justify-content:center; min-height:46px; padding:0 22px; border:0; border-radius:12px; cursor:pointer;
+  background:var(--accent); color:#fff; font:inherit; font-size:15px; font-weight:600; box-shadow:0 4px 0 var(--pq-borda-acc);
+  transition:transform .07s ease, box-shadow .07s ease, background-color .12s ease}
+.botao:hover{background:var(--accent-2)}
+.botao:active:not(:disabled){transform:translateY(4px); box-shadow:0 0 0 var(--pq-borda-acc)}
+.botao:disabled{background:var(--surface-3); color:var(--faint); box-shadow:0 4px 0 var(--surface-4); cursor:not-allowed}
+.botao.neutro{background:var(--pq-peca); color:var(--ink); box-shadow:inset 0 0 0 1.5px var(--pq-borda-neutra), 0 4px 0 var(--pq-borda-neutra)}
+.botao.grande{min-height:56px; padding:0 30px; font-size:17px}
+.botao:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+.pq-nav{display:flex; justify-content:flex-end; gap:12px}
+.pq-conquista{min-height:1.4em; margin:0; text-align:center; font-weight:600; color:var(--accent-ink)}
+.pq-conquista:not(:empty){animation:pq-entra .3s cubic-bezier(.2,.8,.2,1)}
+
+.pq-flutua{position:absolute; pointer-events:none; font-weight:700; color:var(--accent); font-size:14px; transform:translate(-50%,-50%); animation:pq-sobe .9s ease-out forwards}
+
+.pq-fim{text-align:center; display:grid; justify-items:center; gap:6px}
+.pq-fim h1{font-size:28px; margin:8px 0 0}
+.pq-fim p{color:var(--ink-2); max-width:46ch}
+.pq-selo{width:72px; height:72px; border-radius:50%; background:var(--accent-soft); display:grid; place-items:center; animation:pq-pulsa 1.6s ease-in-out infinite}
+.pq-selo svg{width:40px; height:40px; fill:var(--pq-ouro)}
+
+.pq-chuva{position:fixed; inset:0; pointer-events:none; z-index:5; overflow:hidden}
+.pq-chuva i{position:absolute; top:-30px; width:var(--tam); height:var(--tam); background:var(--pq-ouro);
+  clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%); animation:pq-cai linear forwards}
+
+@keyframes pq-entra{from{opacity:0; transform:translateY(8px)}to{opacity:1; transform:none}}
+@keyframes pq-sobe{from{opacity:1; transform:translate(-50%,-50%)}to{opacity:0; transform:translate(-50%,-180%)}}
+@keyframes pq-pulsa{50%{transform:scale(1.06)}}
+@keyframes pq-cai{to{transform:translateY(110vh) rotate(360deg)}}
+
+@media (max-width:640px){
+  .pq-folha{padding:18px}
+  .pq-chamada{font-size:22px}
+  .pq-escala-jogo{gap:4px}
+  .pq-escala-jogo .peca{font-size:13px; min-height:38px; border-radius:9px}
+  .pq-mapa span{font-size:11px}
+  .pq-nav .botao{flex:1}
+}
+@media (prefers-reduced-motion:reduce){
+  .pq-fase-cabeca,.pq-perguntas,.pq-flutua,.pq-selo,.pq-conquista:not(:empty){animation:none}
+  .pq-barra i,.pq-mapa svg,.pq-estrelas-jogo svg{transition:none}
+}

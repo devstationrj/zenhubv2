@@ -825,3 +825,37 @@ export function ddlMuralCarrossel(dialeto) {
   const t = tipos(dialeto);
   return [`ALTER TABLE core_aviso ADD COLUMN capa ${t.texto(100)} NOT NULL DEFAULT ''`];
 }
+
+/** 0034: áreas de trabalho das equipes e bases CSV preservadas como texto. */
+export function ddlAreasTrabalho(dialeto) {
+  const t = tipos(dialeto);
+  return [
+    `CREATE TABLE core_areatrabalho (
+      id ${t.pk}, nome ${t.texto(100)} NOT NULL, descricao text NOT NULL DEFAULT '',
+      equipe_id integer NULL REFERENCES core_equipe (id) ON DELETE SET NULL,
+      cor ${t.texto(20)} NOT NULL DEFAULT 'azul', atualizado_em ${t.dataHora} NOT NULL)`,
+    `CREATE TABLE core_basearea (
+      id ${t.pk}, area_id integer NOT NULL REFERENCES core_areatrabalho (id) ON DELETE CASCADE,
+      nome ${t.texto(100)} NOT NULL, colunas text NOT NULL, linhas text NOT NULL,
+      quantidade integer NOT NULL, hash ${t.texto(64)} NOT NULL, criado_em ${t.dataHora} NOT NULL,
+      UNIQUE (area_id, hash))`,
+    "CREATE INDEX core_areatrabalho_equipe_idx ON core_areatrabalho (equipe_id)",
+  ];
+}
+
+/**
+ * Pesquisa anônima (10/11/2026). De propósito, NENHUMA coluna diz quem respondeu
+ * nem quando (conta, pessoa, IP, navegador, data): só o mês. Acrescentar uma
+ * delas quebra o anonimato — e o test/pesquisa.test.js.
+ */
+export function ddlPesquisaAnonima(dialeto) {
+  const t = tipos(dialeto);
+  return [
+    `CREATE TABLE core_respostapesquisa (
+      id ${t.pk}, ciclo ${t.texto(7)} NOT NULL,
+      satisfacao integer NOT NULL, enps integer NOT NULL, clima integer NOT NULL,
+      lideranca integer NOT NULL, reconhecimento integer NOT NULL,
+      plano ${t.texto(30)} NOT NULL, comentario text NULL)`,
+    "CREATE INDEX core_respostapesquisa_ciclo_idx ON core_respostapesquisa (ciclo)",
+  ];
+}

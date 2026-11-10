@@ -1,12 +1,11 @@
 // Leitura do corpo do pedido (formulario comum ou com arquivo) e guarda das artes.
 //
-// As imagens (do cartao dos quadros, do item da agenda e a foto da pessoa da equipe) sao o
-// unico upload do painel. Regras:
-//   - so imagem, conferida pelos primeiros bytes do arquivo (o nome e o tipo
+// Imagens de capa e fotos sao conferidas pelos primeiros bytes (o nome e o tipo
 //     que o navegador manda nao provam nada);
 //   - SVG fica de fora de proposito: pode carregar script;
 //   - ate 8 MB cada, ate 10 por envio;
-//   - o arquivo so vai para o disco depois de o formulario inteiro ser aceito.
+// Galerias e chat tambem recebem videos em fluxo, ate 40 MB, sem guardar o
+// arquivo inteiro na memoria. As galerias so aceitam imagens e videos.
 //
 // Onde ficam: media/, fora do git. Nao da para recriar a partir do codigo — e
 // a pasta que precisa de backup proprio.
@@ -16,6 +15,8 @@ import { AsyncResource } from "node:async_hooks";
 import { createWriteStream } from "node:fs";
 import { mkdir, rename, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { Transform } from "node:stream";
+import { pipeline } from "node:stream/promises";
 
 import { tipoDoAnexo } from "../arquivos.js";
 export { conferirImagem } from "../arquivos.js";
@@ -26,6 +27,7 @@ import { LIMITE_JSON_TRELLO } from "../dominio/importacao-trello.js";
 
 export const TAMANHO_MAXIMO_DA_ARTE = 8 * 1024 * 1024;
 export const IMAGENS_POR_ENVIO = 10;
+export const TAMANHO_MAXIMO_DO_VIDEO = 40 * 1024 * 1024;
 // "imagem" e a arte do cartao e do item da agenda; "foto", a da pessoa da equipe;
 // "capa", a do projeto, do arquivo e do influenciador (sem ela aqui o campo era ignorado
 // em silencio, por isso a capa "nao pegava" — corrigido em 22/10/2026).
@@ -192,10 +194,114 @@ function lerAnexosParaODisco(pastaMidia) {
   };
 }
 
+// Galerias de cartões e agenda aceitam vídeos sem manter o arquivo na memória.
+// A mesma tabela de anexos conserva os caminhos; só imagens podem ser capa.
+function lerMidiasParaODisco(pastaMidia, pasta) {
+  return (req, res, next) => {
+    const corpo = Object.create(null);
+    const pendentes = [];
+    let motivo = null;
+    let confirmado = Boolean(req.sessao?.csrf && req.headers["x-csrf-token"] === req.sessao.csrf);
+    let leitor;
+    try {
+      leitor = busboy({ headers: req.headers, defParamCharset: "utf8", limits: {
+        fileSize: TAMANHO_MAXIMO_DO_VIDEO, files: IMAGENS_POR_ENVIO,
+        fields: 20, fieldSize: 2000, parts: 32,
+      } });
+    } catch {
+      return res.status(400).type("text/plain").send("Formulário ilegível.");
+    }
+    leitor.on("field", (nome, valor) => {
+      corpo[nome] = valor;
+      if (nome === "_csrf" && req.sessao?.csrf && valor === req.sessao.csrf) confirmado = true;
+    });
+    leitor.on("file", (campo, fluxo, info) => {
+      if (campo !== "imagem" || !confirmado || !info.filename) return fluxo.resume();
+      const agora = new Date();
+      const diretorio = path.join(pastaMidia, pasta, String(agora.getUTCFullYear()), String(agora.getUTCMonth() + 1).padStart(2, "0"));
+      const temporario = path.join(diretorio, `${randomUUID()}.parte`);
+      const nome = nomeParaMostrar(info.filename);
+      let tamanho = 0;
+      let tipo = null;
+      let cabeca = Buffer.alloc(0);
+      let recusa = null;
+      const conferir = () => {
+        tipo = tipoDoAnexo(cabeca, nome);
+        if (!["imagem", "video"].includes(tipo.tipo)) recusa = "formato";
+      };
+      const limitar = (pedaco) => {
+        tamanho += pedaco.length;
+        if (tamanho > (tipo.tipo === "video" ? TAMANHO_MAXIMO_DO_VIDEO : TAMANHO_MAXIMO_DA_ARTE)) recusa = "grande";
+        return recusa ? null : pedaco;
+      };
+      const filtro = new Transform({
+        transform(pedaco, _codificacao, continuar) {
+          if (recusa) return continuar();
+          if (!tipo) {
+            cabeca = Buffer.concat([cabeca, pedaco]);
+            if (cabeca.length < 16) return continuar();
+            conferir();
+            pedaco = cabeca;
+            cabeca = Buffer.alloc(0);
+          }
+          continuar(null, limitar(pedaco));
+        },
+        flush(continuar) {
+          if (!tipo) {
+            conferir();
+            if (!recusa && cabeca.length) this.push(limitar(cabeca));
+          }
+          continuar();
+        },
+      });
+      fluxo.on("limit", () => { recusa = "grande"; });
+      pendentes.push((async () => {
+        try {
+          await mkdir(diretorio, { recursive: true });
+          await pipeline(fluxo, filtro, createWriteStream(temporario, { flags: "wx" }));
+          if (recusa || !tipo || !tamanho) return { temporario, motivo: recusa || "formato" };
+          const definitivo = temporario.replace(/\.parte$/, `.${tipo.ext}`);
+          await rename(temporario, definitivo);
+          return { temporario: definitivo, anexo: {
+            arquivo: path.relative(pastaMidia, definitivo).split(path.sep).join("/"),
+            nome, tipo: tipo.tipo, tamanho,
+          } };
+        } catch {
+          return { temporario, motivo: "falha" };
+        }
+      })());
+    });
+    leitor.on("filesLimit", () => { motivo = "muitas"; });
+    leitor.on("fieldsLimit", () => { motivo = "formato"; });
+    leitor.on("partsLimit", () => { motivo = "muitas"; });
+    leitor.on("error", () => { motivo = "formato"; });
+    req.once("aborted", () => leitor.destroy());
+    leitor.on("close", async () => {
+      const prontos = await Promise.all(pendentes);
+      motivo ??= prontos.find((p) => p.motivo)?.motivo ?? null;
+      req.body = corpo;
+      req.anexos = motivo || req.aborted ? [] : prontos.map((p) => p.anexo);
+      req.motivoDaRecusa = motivo;
+      // A rota só assume os arquivos depois da transação. CSRF, permissão,
+      // registro removido e outros erros também recolhem os uploads provisórios.
+      const limpar = async () => {
+        if (!req.midiasConsumidas && !req.midiasEmGravacao) await Promise.all(prontos.map((p) => unlink(p.temporario).catch(() => {})));
+      };
+      if (motivo || req.aborted || res.destroyed) await limpar();
+      if (req.aborted || res.destroyed) return;
+      res.once("finish", limpar);
+      res.once("close", limpar);
+      next();
+    });
+    req.pipe(leitor);
+  };
+}
+
 // ------------------------------------------------------------ leitura do corpo
 
 function lerMultipart(req, res, next) {
   const corpo = Object.create(null);
+  const limiteDocumento = /^\/areas-de-trabalho\/\d+\/importar\/$/.test(req.path) ? 2 * 1024 * 1024 : TAMANHO_MAXIMO_DO_DOCUMENTO;
   const arquivos = [];
   let recusado = null;
   let motivo = null; // "grande" | "muitas": para quem so precisa do codigo
@@ -205,7 +311,7 @@ function lerMultipart(req, res, next) {
     leitor = busboy({
       headers: req.headers,
       defParamCharset: "utf8", // o nome do arquivo vem em UTF-8 ("relatório.pdf")
-      limits: { fileSize: TAMANHO_MAXIMO_DO_DOCUMENTO, files: IMAGENS_POR_ENVIO, fields: 60, fieldSize: 256 * 1024, parts: 80 },
+      limits: { fileSize: limiteDocumento, files: IMAGENS_POR_ENVIO, fields: 60, fieldSize: 256 * 1024, parts: 80 },
     });
   } catch {
     return res.status(400).type("text/plain").send("Formulário ilegível.");
@@ -229,10 +335,11 @@ function lerMultipart(req, res, next) {
     fluxo.on("data", (p) => { pedacos.push(p); tamanho += p.length; });
     fluxo.on("limit", () => {
       grande = true;
-      if (ehDocumento) documentoRecusado ??= `O arquivo passa de ${TAMANHO_MAXIMO_DO_DOCUMENTO / 1024 / 1024} MB.`;
+      if (ehDocumento) documentoRecusado ??= `O arquivo passa de ${limiteDocumento / 1024 / 1024} MB.`;
       else { recusado ??= `A imagem passa de ${TAMANHO_MAXIMO_DA_ARTE / 1024 / 1024} MB.`; motivo ??= "grande"; }
     });
     fluxo.on("end", () => {
+      if (ehDocumento && tamanho > limiteDocumento) { grande = true; documentoRecusado ??= `O arquivo passa de ${limiteDocumento / 1024 / 1024} MB.`; }
       // A imagem tem o proprio teto (o busboy so conhece o maior, o do documento).
       if (!ehDocumento && tamanho > TAMANHO_MAXIMO_DA_ARTE) { grande = true; recusado ??= `A imagem passa de ${TAMANHO_MAXIMO_DA_ARTE / 1024 / 1024} MB.`; motivo ??= "grande"; }
       const buffer = Buffer.concat(pedacos);
@@ -314,6 +421,8 @@ export function lerCorpo({ pastaMidia } = {}) {
       }
       // Os anexos do chat vao em fluxo para o disco (foto, video, arquivo), nao para a memoria.
       if (anexosDoChat && /^\/chat\/\d+\/anexar\/$/.test(req.path)) return anexosDoChat(req, res, continuar);
+      if (pastaMidia && /^\/demandas\/cartoes\/\d+\/imagens\/$/.test(req.path)) return lerMidiasParaODisco(pastaMidia, "quadros")(req, res, continuar);
+      if (pastaMidia && /^\/agenda\/\d+\/imagens\/$/.test(req.path)) return lerMidiasParaODisco(pastaMidia, "agenda")(req, res, continuar);
       if (req.path === "/demandas/importar/trello/") return lerImportacaoTrello(req, res, continuar);
       return lerMultipart(req, res, continuar);
     }

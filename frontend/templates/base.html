@@ -26,6 +26,7 @@
   <link rel="stylesheet" href="{{ estatico('css/area-trabalho.css') }}">
   <link rel="stylesheet" href="{{ estatico('css/operacional.css') }}">
   <link rel="stylesheet" href="{{ estatico('css/identidade.css') }}">
+  {% if aba == "areas" %}<link rel="stylesheet" href="{{ estatico('css/areas.css') }}">{% endif %}
   {# CSS próprio de uma tela só (hoje, o Tailwind da Visão geral): vem depois, para valer sobre o do painel. #}
   {% block estilos %}{% endblock %}
   {% if paleta_css %}<style>{{ paleta_css | safe }}</style>{% endif %}
@@ -116,10 +117,13 @@
 {# O enquadramento das imagens personalizadas (foco e zoom por arquivo, data-ajustes no body). #}
 <script src="{{ estatico('js/enquadramento.js') }}" defer></script><script src="{{ estatico('js/seletor-cor.js') }}" defer></script>{% endif %}
 {% if arquivo and ajuste %}<script src="{{ estatico('js/ajuste-imagem.js') }}" defer></script>{% endif %}
+{% if aba == "metricas" or aba == "visao" or aba == "areas" %}
+<script src="{{ estatico('js/graficos-react.js') }}" defer></script>
+{% endif %}
 {% if aba == "metricas" or aba == "visao" %}
-<script src="{{ estatico('js/graficos.js') }}" defer></script>
 <script src="{{ estatico('js/metricas.js') }}" defer></script>
 {% endif %}
+{% if aba == "areas" %}<script src="{{ estatico('js/areas.js') }}" defer></script>{% endif %}
 {% if aba == "demandas" or aba == "agenda" or aba == "esteira" or aba == "chat" or projeto %}
 <script src="{{ estatico('js/previa.js') }}" defer></script>
 <script src="{{ estatico('js/quadro.js') }}" defer></script>

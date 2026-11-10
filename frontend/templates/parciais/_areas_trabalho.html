@@ -1,0 +1,17 @@
+{% from "parciais/_acoes.html" import acao with context %}
+<div class="sectionhead">
+  <div><h2>Dados da sua equipe</h2><p>Crie uma área e importe o CSV para explorar os números.</p></div>
+  {% if pode_editar %}{{ acao("adicionar", "Adicionar área de trabalho", url("criar_area_trabalho"), {classe: "primary"}) }}{% endif %}
+</div>
+<div class="areas-grade">
+  {% for a in areas %}
+  <article class="panel area-cartao cor-{{ a.cor }}">
+    <div class="body">
+      <span class="pill">{{ a.equipe_nome or "Sem equipe · só a Administração vê" }}</span>
+      <h2><a href="{{ url('area_trabalho', a.id) }}">{{ a.nome }}</a></h2>
+      {% if a.descricao %}<p class="area-descricao">{{ a.descricao }}</p>{% endif %}
+      <div class="area-cartao-rodape"><span class="muted">{{ a.bases }} {% if a.bases == 1 %}base importada{% else %}bases importadas{% endif %}</span><a class="btn" href="{{ url('area_trabalho', a.id) }}">Abrir dashboard</a></div>
+    </div>
+  </article>
+  {% else %}<div class="empty">Nenhuma área de trabalho ainda.{% if pode_editar %} Adicione a primeira para trazer a planilha da equipe.{% endif %}</div>{% endfor %}
+</div>

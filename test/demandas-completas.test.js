@@ -5,6 +5,7 @@ import path from "node:path";
 import { after, before, test } from "node:test";
 import { liberarAba } from "../backend/dominio/configuracao.js";
 import * as quadros from "../backend/dominio/quadros.js";
+import { garantirCor } from "../backend/dominio/paleta.js";
 import { analisarExportacao, confirmarImportacao, prepararImportacao } from "../backend/dominio/importacao-trello.js";
 import { subir } from "./apoio-web.js";
 
@@ -68,6 +69,32 @@ test("personalizacao valida a capa, atualiza o quadro e remove a imagem antiga a
   assert.equal(atualizado.capa, "");
   assert.equal(atualizado.cor, "roxo");
   assert.ok(!existsSync(path.join(pasta, q.capa)));
+});
+
+test("cor da demanda usa a paleta no cadastro, no quadro e na ficha; edicao antiga preserva a escolha", async () => {
+  const c = await cenario();
+  const cor = await garantirCor(app.banco, "#136B80");
+  const formulario = await ana.get(`/demandas/cartoes/${c.cartao}/editar/`);
+  assert.match(formulario.texto, new RegExp(`name="cor" value="${cor}"`));
+  const dados = { titulo: "Demanda com cor própria", lista: c.lista, prioridade: "alta", texto: "Descrição", etiquetas: "", cor };
+  assert.equal((await ana.post(`/demandas/cartoes/${c.cartao}/editar/`, dados)).status, 302);
+  assert.equal((await app.banco.um("SELECT cor FROM core_cartao WHERE id = ?", [c.cartao])).cor, cor);
+  assert.match((await ana.get(`/demandas/${c.quadro}/`)).texto, new RegExp(`cartao-demanda cor-${cor}`));
+  const ficha = (await ana.get(`/demandas/cartoes/${c.cartao}/?parcial=ficha`)).texto;
+  assert.match(ficha, new RegExp(`cartao-painel-cor cor-${cor}`));
+  assert.match(ficha, /#136B80/);
+  assert.match((await ana.get(`/demandas/cartoes/${c.cartao}/?parcial=corpo`)).texto, new RegExp(`cartao-painel-cor cor-${cor}`));
+  const semCor = { ...dados };
+  delete semCor.cor;
+  assert.equal((await ana.post(`/demandas/cartoes/${c.cartao}/editar/`, semCor)).status, 302);
+  assert.equal((await app.banco.um("SELECT cor FROM core_cartao WHERE id = ?", [c.cartao])).cor, cor);
+  await gravar.definirMembro(c.quadro, contas.bia, false);
+  await bia.get(`/demandas/cartoes/${c.cartao}/`);
+  assert.equal((await bia.post(`/demandas/cartoes/${c.cartao}/editar/`, { ...dados, cor: "verde" })).status, 403);
+  assert.equal((await ana.post(`/demandas/cartoes/${c.cartao}/editar/`, { ...dados, cor: "inexistente" })).status, 200);
+  assert.equal((await app.banco.um("SELECT cor FROM core_cartao WHERE id = ?", [c.cartao])).cor, cor);
+  assert.equal((await ana.post("/demandas/cartoes/novo/", { ...dados, titulo: "Demanda criada com cor", cor: "verde" })).status, 302);
+  assert.equal((await app.banco.um("SELECT cor FROM core_cartao WHERE titulo = 'Demanda criada com cor'")).cor, "verde");
 });
 
 test("edicao recebida no chat permite trabalhar no cartao sem listar, mover ou excluir o quadro", async () => {

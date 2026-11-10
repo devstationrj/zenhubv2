@@ -1,0 +1,56 @@
+{#
+  Um gráfico de pizza (rosca), num cartão branco: quanto cada parte pesa no todo.
+
+  `g` vem pronto de backend/web/graficos.js (pizza): fatias já ordenadas da
+  maior para a menor, com cor (token --serie-N), porcentagem e o caminho de cada
+  uma. Aqui só se desenha. A ilha React (frontend/react/graficos.jsx) assume o
+  cartão e acrescenta o movimento: a rosca que se abre, a fatia que salta com o
+  mouse (ou com as setas do teclado) e o miolo que mostra a fatia em foco; na
+  legenda, clicar num nome tira ou devolve a parte da conta.
+  Sem JavaScript, o desenho, a legenda (nome, valor e porcentagem) e a tabela
+  continuam aqui: a cor nunca é a única pista.
+
+  Uso: {% from "parciais/_pizza.html" import pizza %}
+       {{ pizza(g, "Origem das negociações", "do mês, por origem no CRM") }}
+       {{ pizza(g, "Por canal", "do mês", "Só chatbot: WhatsApp 12.") }}   (nota: uma frase embaixo)
+#}
+{% macro pizza(g, titulo, subtitulo="", nota="") %}
+<figure class="pizza" data-pizza="{{ g.dados }}" data-chave="{{ titulo }} {{ subtitulo }}">
+  <figcaption class="montanha-cabeca">
+    <span>
+      <b>{{ titulo }}</b>
+      {% if subtitulo %}<small>{{ subtitulo }}</small>{% endif %}
+    </span>
+  </figcaption>
+  {% if g.vazio %}
+    <p class="pizza-vazio">Nada para dividir ainda.</p>
+  {% else %}
+  <div class="pizza-corpo">
+    <svg class="pizza-rosca" viewBox="0 0 {{ g.lado }} {{ g.lado }}" role="img"
+         aria-label="{{ titulo }}: {% for f in g.fatias %}{{ f.nome }} {{ f.pct_texto }}{% if not loop.last %}, {% endif %}{% endfor %}.">
+      {% for f in g.fatias %}<path class="pizza-fatia cor-{{ f.cor }}" d="{{ f.caminho }}"/>{% endfor %}
+      <text class="pizza-miolo-valor" x="{{ g.lado / 2 }}" y="{{ g.lado / 2 + 2 }}" text-anchor="middle"{% if g.total_texto | length > 8 %} textLength="100" lengthAdjust="spacingAndGlyphs"{% endif %}>{{ g.total_texto }}</text>
+      {% if g.unidade %}<text class="pizza-miolo-rotulo" x="{{ g.lado / 2 }}" y="{{ g.lado / 2 + 22 }}" text-anchor="middle"{% if g.unidade | length > 16 %} textLength="100" lengthAdjust="spacingAndGlyphs"{% endif %}>{{ g.unidade }}</text>{% endif %}
+    </svg>
+    <ul class="pizza-legenda">
+      {% for f in g.fatias %}
+        <li>
+          <i class="pizza-cor cor-{{ f.cor }}" aria-hidden="true"></i>
+          <span class="pizza-nome" title="{{ f.nome }}{% if f.dentro %}: {{ f.dentro | join(', ') }}{% endif %}">{{ f.nome }}</span>
+          <b>{{ f.texto }}</b>
+          <small>{{ f.pct_texto }}</small>
+        </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+  {% if nota %}<p class="metricas-nota pizza-nota">{{ nota }}</p>{% endif %}
+  <details class="montanha-tabela">
+    <summary>Ver os números</summary>
+    <table>
+      <thead><tr><th scope="col">Parte</th><th scope="col">{{ titulo }}</th><th scope="col">Do total</th></tr></thead>
+      <tbody>{% for f in g.fatias %}<tr><td>{{ f.nome }}{% if f.dentro %} ({{ f.dentro | join(", ") }}){% endif %}</td><td>{{ f.texto }}</td><td>{{ f.pct_texto }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </details>
+</figure>
+{% endmacro %}

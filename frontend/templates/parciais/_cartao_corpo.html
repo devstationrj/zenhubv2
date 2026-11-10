@@ -12,7 +12,7 @@
 {% endif %}
 
 {% if cartao.demanda %}
-  <section class="panel">
+  <section class="panel cartao-painel-cor cor-{{ cartao.cor }}">
     <header><h2>Descrição</h2></header>
     <div class="body">
       {% if cartao.texto %}
@@ -32,5 +32,5 @@
   </section>
 {% endif %}
 
-{% if anexos | length %}{% include "parciais/_imagens.html" %}{% elif pode_mexer %}<details class="cartao-imagens-vazias"><summary>+ Anexar imagens à demanda</summary>{% include "parciais/_imagens.html" %}</details>{% endif %}
+{% if anexos | length %}{% include "parciais/_imagens.html" %}{% elif pode_mexer %}<details class="cartao-imagens-vazias"><summary>+ Anexar imagens e vídeos à demanda</summary>{% include "parciais/_imagens.html" %}</details>{% endif %}
 {% if cartao.tipo != 'separador' %}{% include "parciais/_cartao_colaboracao.html" %}{% endif %}

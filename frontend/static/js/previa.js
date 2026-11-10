@@ -124,7 +124,9 @@
   }
 
   function enviar(form, arquivos) {
-    var imagens = Array.prototype.filter.call(arquivos, function (f) { return /^image\//.test(f.type); });
+    var imagens = Array.prototype.filter.call(arquivos, function (f) {
+      return /^(?:image|video)\//.test(f.type) || /\.(?:mp4|mov|webm)$/i.test(f.name);
+    });
     if (!imagens.length) return false;
     var campo = form.querySelector('input[type="file"]');
     var dt = new DataTransfer();

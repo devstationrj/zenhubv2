@@ -83,6 +83,10 @@
   --sombra-2:0 12px 32px rgba(11,18,48,.16);       /* só o que flutua: menu, janela, aviso */
   --foco:0 0 0 3px rgba(0,4,246,.22);
   --montanha-op-topo:.10; --montanha-op-base:.10;  /* a área sob a linha: um tom chapado */
+  /* as fatias da pizza (web/graficos.js, pizza): cinco cores na ordem e o cinza do "Outros".
+     Ordem conferida para daltonismo (vizinhas com ΔE >= 8) e contra o cartão; três ficam
+     abaixo de 3:1 no claro, por isso a legenda sempre traz nome, valor e porcentagem. */
+  --serie-1:#0004f6; --serie-2:#eb6834; --serie-3:#1baf7a; --serie-4:#eda100; --serie-5:#e87ba4; --serie-outros:#a3a6b0;
   --sans:"DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
   --display:var(--sans);
   --mono:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;   /* só para código e nomes de variável */
@@ -149,6 +153,7 @@
   --sombra-2:0 24px 60px rgba(0,0,0,.6);
   --foco:0 0 0 3px rgba(59,123,255,.35);
   --montanha-op-topo:.14; --montanha-op-base:.14;
+  --serie-1:#3b7bff; --serie-2:#d95926; --serie-3:#199e70; --serie-4:#c98500; --serie-5:#d55181; --serie-outros:#6b6e78;
   color-scheme:dark;
 }
 
@@ -649,6 +654,13 @@ body.sem-ceu #ceu{display:none !important}
 .login-caixa{display:flex; flex-direction:column; gap:20px; min-width:0}
 .login-rodape{margin:22px 0 0; font-size:13.5px; color:var(--muted); line-height:1.5}
 .login-rodape a{color:var(--accent-ink); font-weight:500}
+/* Pesquisa anônima: a pílula azul no canto de cima do login, sobre o céu (10/11/2026). */
+.login-pesquisa{position:fixed; top:16px; right:16px; z-index:3; display:inline-flex; align-items:center; gap:8px; min-height:40px; padding:0 16px;
+  border-radius:var(--r-pill); background:var(--accent); color:#fff; font-size:14px; font-weight:600; text-decoration:none; box-shadow:0 2px 12px rgba(0,0,0,.25)}
+.login-pesquisa:hover{background:var(--accent-2)}
+.login-pesquisa:focus-visible{outline:2px solid #fff; outline-offset:3px}
+.login-pesquisa svg{width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
+@media (max-width:640px){ .login-pesquisa{padding:0; width:44px; height:44px; justify-content:center} .login-pesquisa span{display:none} }
 .login-campos .form-erro{font-size:12.5px}
 .login-campos .form-ajuda{font-size:12.5px}
 .login-feito{display:flex; flex-direction:column; gap:12px}

@@ -1,8 +1,60 @@
 # Retomar daqui — Central Zen
 
-Última sessão: 09/11/2026 (branch `separa-backend-frontend`, Render em https://central-1xxk.onrender.com).
+Última sessão: 10/11/2026 (branch `separa-backend-frontend`, Render em https://central-1xxk.onrender.com).
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
+
+### Pesquisa anônima no login (10/11/2026, Claude)
+
+- Botão **Pesquisa anônima** no canto superior direito do login e do pedido de acesso → `/pesquisa/`,
+  pública, em jeito de jogo (ilha React `pesquisa.jsx`). Resultados em `/pesquisa/resultados/`, só
+  Administração, com link no topo das Métricas. Detalhes em DOCUMENTACAO.md ("Pesquisa anônima").
+- **Decisão tomada sem perguntar** (pedido de rapidez): o painel é uma página própria ligada às Métricas,
+  não mais uma opção do seletor `?fonte=`.
+- Migração **0036_pesquisa_anonima** (`core_respostapesquisa`, sem nada que identifique); roda sozinha ao subir.
+- Testes: `test/pesquisa.test.js` (5, também no pg-mem). Sem commit/push.
+
+### Correção: Evento é tipo da demanda (10/11/2026, Codex)
+
+- Usuário esclareceu que **Evento deve ser um tipo da demanda**, disponível ao modificar o
+  cartão. Campo **Tipo da demanda** na criação/edição, com Geral, Gravação, Live, Publicação,
+  Reunião, Edição, Entrega e Evento; o valor aparece na ficha e no card do quadro.
+- Migração **0035_tipo_da_demanda** acrescenta `core_cartao.tipo_demanda`, padrão `geral`.
+  `core_cartao.tipo` continua sendo demanda/anotação/separador, preservando prazo, prioridade,
+  conclusão, contagens e permissões. Formulários antigos sem o campo preservam a classificação.
+- Nenhum filtro Evento foi adicionado aos dashboards.
+
+### Áreas de trabalho, Evento, cores e vídeos (10/11/2026, Codex)
+
+- Usuário confirmou **CSV exportado do Excel/Google Planilhas**. Nova aba **Áreas de trabalho**,
+  por equipe, com criar/editar/excluir, prévia e confirmação do CSV e dashboards com filtros,
+  soma/contagem/média, agrupamento e gráficos interativos existentes. Cada importação é uma base
+  separada, sem sobrescrever dados anteriores; conteúdo repetido não duplica. CSV até 2 MB,
+  10.000 linhas, 50 colunas, com tratamento de aspas, acentos e quebras Windows.
+- Migração **0034_areas_de_trabalho**, sem alterar dados antigos. Aplica na inicialização normal.
+  **Aplicada no SQLite local**, com contagens das oito tabelas principais preservadas,
+  `integrity_check = ok` e `foreign_key_check` vazio. Backup consistente em
+  `C:\Users\guilh\AppData\Local\Temp\central-zen-antes-areas-2026-11-10-fd0d9643-1615-4226-874b-dad928a382eb.sqlite3`.
+  Implementação em `dominio/areas-trabalho.js`, `dominio/planilhas.js`, visão/templates próprios.
+  Administração vê tudo; membros só sua equipe; Diretoria só lê. Abas e SSE protegidos.
+- **Evento** no tipo da Agenda (o seletor do print); cor das **Demandas** disponível no formulário
+  e visível no card e na ficha. Corrigido carregamento da paleta nos formulários de Demandas.
+- Galerias de demandas e agenda aceitam MP4/MOV/WebM até **40 MB**, em fluxo, até dez anexos mistos.
+  Player, download, validação de formato, remoção e permissões; somente imagens viram capa.
+- `construir.mjs` organizado: compila antes de publicar, arquivos substituídos por rename;
+  sintaxe inválida preserva bundles anteriores. Gráficos protegidos contra dados vazios e textos
+  grandes, layout por largura do cartão, gradientes únicos e suporte a decimais.
+- Alterações prévias dos gráficos preservadas. Sem commit/push/deploy nesta rodada.
+- Validação: suíte completa com **650 testes SQLite**, mais um novo teste de SSE/exclusões
+  executado depois (**651 casos distintos**); **41 casos em PostgreSQL simulado (pg-mem)**.
+  Build em dia; auditoria limpa (100 módulos, 92 templates, 38 assets). No Windows, Knip
+  precisou de `KNIP_DISABLE_RAW_TRANSFER=1`: o modo experimental tentava reservar 6 GiB.
+  Esbuild e Chrome precisaram rodar fora do sandbox por restrições de leitura/CDP.
+- QA real em `node scripts/verificar-areas-trabalho.mjs`: **22 capturas**, 360/390/1440 nos
+  dois temas, CSV e confirmação pela interface, somas decimais, filtros, legenda e teclado,
+  exclusão por outra sessão, cores, Evento e upload/reprodução de WebM real. Capturas em
+  `C:\Users\guilh\AppData\Local\Temp\central-areas-visual-pmq6ik\imagens`.
+  Sem exceções JavaScript ou overflow horizontal da página. Nenhuma planilha real importada.
 
 ### Gráficos interativos nas Métricas: montanha e pizza em React (10/11/2026, Claude)
 

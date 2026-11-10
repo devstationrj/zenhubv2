@@ -1,0 +1,117 @@
+{% macro estrelas(nome, rotulo, valor, erro) %}
+<fieldset class="pq-pergunta{% if erro %} com-erro{% endif %}">
+  <legend>{{ rotulo }}</legend>
+  <div class="pq-estrelas">
+    {% for n in [1, 2, 3, 4, 5] %}
+      <label><input type="radio" name="{{ nome }}" value="{{ n }}" required {% if valor == n %}checked{% endif %}><span>{{ n }} estrela{% if n > 1 %}s{% endif %}</span></label>
+    {% endfor %}
+  </div>
+  {% if erro %}<p class="pq-erro">{{ erro }}</p>{% endif %}
+</fieldset>
+{% endmacro %}
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pesquisa anônima — Zen Plus</title>
+  <script src="{{ estatico('js/tema.js') }}"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="{{ estatico('css/painel.css') }}">
+  <link rel="stylesheet" href="{{ estatico('css/pesquisa.css') }}">
+</head>
+{#
+  A pesquisa anônima (10/11/2026): pública, sem login. Sem JavaScript o formulário
+  abaixo funciona inteiro (um POST comum). A ilha React (frontend/react/pesquisa.jsx)
+  assume o [data-pesquisa-react] e acrescenta o jogo: fases, XP, conquistas e a chuva
+  de estrelas no fim. Mudou as perguntas aqui? Mude lá também.
+#}
+<body class="pagina-acesso pagina-pesquisa" data-ceu="forte">
+<canvas id="ceu" aria-hidden="true"></canvas>
+
+<div class="pq-tela">
+  <header class="pq-topo">
+    <img src="{{ estatico('img/zen.png') }}" alt="Zen" width="110" height="38">
+    <span class="pq-titulo">Pulso da equipe</span>
+    <a class="pq-voltar" href="{{ url('entrar') }}">Voltar para a entrada</a>
+  </header>
+
+  {% if feito %}
+    <section class="pq-folha pq-fim" data-pesquisa-fim="{{ 'agora' if agora else 'antes' }}" role="status">
+      <div class="pq-selo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2.6l2.8 6 6.6.7-4.9 4.5 1.4 6.5L12 17l-5.9 3.3 1.4-6.5L2.6 9.3l6.6-.7z"/></svg></div>
+      {% if agora %}
+        <h1>Missão cumprida!</h1>
+        <p>Sua resposta foi gravada sem o seu nome, sem a sua conta e sem data. Obrigado por contar como está.</p>
+      {% else %}
+        <h1>Você já respondeu este mês.</h1>
+        <p>Obrigado! A pesquisa abre de novo no mês que vem.</p>
+      {% endif %}
+      <p><a class="btn primary" href="{{ url('entrar') }}">Voltar para a entrada</a></p>
+    </section>
+  {% else %}
+    <section class="pq-folha">
+      <h1 class="pq-chamada">Como está o seu trabalho por aqui?</h1>
+      <div class="pq-quadros">
+        <div class="pq-quadro">
+          <span class="pq-quadro-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7c3-1 6-1.5 9-1.5S18 6 21 7c0 6-3.5 10-9 10S3 13 3 7Z"/><path d="M7.5 10.5c.8-.6 2-.6 2.8 0M13.7 10.5c.8-.6 2-.6 2.8 0"/></svg></span>
+          <div><b>Anônima</b><span>A resposta é gravada sem o seu nome, sem a sua conta e sem data. Ninguém, nem a liderança, consegue saber quem respondeu o quê.</span></div>
+        </div>
+        <div class="pq-quadro">
+          <span class="pq-quadro-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg></span>
+          <div><b>Temporária</b><span>Esta pesquisa fica no ar só por um período. Depois ela sai, e o painel guarda apenas os números somados.</span></div>
+        </div>
+      </div>
+
+      <div data-pesquisa-react data-acao="{{ url('pesquisa') }}" data-csrf="{{ csrf }}"
+           data-erros="{{ erros_json }}" data-valores="{{ valores_json }}" data-erro-geral="{{ erroGeral }}"
+           data-limite="{{ limite_comentario }}">
+        {% if erroGeral %}<div class="login-erro" role="alert">{{ erroGeral }}</div>{% endif %}
+        <form method="post" action="{{ url('pesquisa') }}" class="pq-form">
+          <input type="hidden" name="_csrf" value="{{ csrf }}">
+
+          <h2 class="pq-fase">Ponto de partida</h2>
+          {{ estrelas("satisfacao", "Quanto você está satisfeito em trabalhar aqui hoje?", valores.satisfacao, erros.satisfacao) }}
+          <fieldset class="pq-pergunta{% if erros.enps %} com-erro{% endif %}">
+            <legend>De 0 a 10, quanto você indicaria a Zen para um amigo trabalhar?</legend>
+            <div class="pq-escala">
+              {% for n in range(0, 11) %}
+                <label><input type="radio" name="enps" value="{{ n }}" required {% if valores.enps == n %}checked{% endif %}><span>{{ n }}</span></label>
+              {% endfor %}
+            </div>
+            {% if erros.enps %}<p class="pq-erro">{{ erros.enps }}</p>{% endif %}
+          </fieldset>
+
+          <h2 class="pq-fase">Equipe</h2>
+          {{ estrelas("clima", "Como está o clima com a equipe?", valores.clima, erros.clima) }}
+          {{ estrelas("lideranca", "A liderança deixa claro o que se espera de você?", valores.lideranca, erros.lideranca) }}
+          {{ estrelas("reconhecimento", "Você se sente reconhecido pelo que entrega?", valores.reconhecimento, erros.reconhecimento) }}
+
+          <h2 class="pq-fase">Mensagem final</h2>
+          <fieldset class="pq-pergunta{% if erros.plano %} com-erro{% endif %}">
+            <legend>Você participa do plano de saúde da empresa?</legend>
+            <div class="pq-opcoes">
+              {% for p in planos %}
+                <label><input type="radio" name="plano" value="{{ p }}" required {% if valores.plano == p %}checked{% endif %}><span>{{ p }}</span></label>
+              {% endfor %}
+            </div>
+            {% if erros.plano %}<p class="pq-erro">{{ erros.plano }}</p>{% endif %}
+          </fieldset>
+          <label class="field pq-pergunta{% if erros.comentario %} com-erro{% endif %}" for="pq-comentario">
+            <span>O que faria seu trabalho ficar melhor? <small>(opcional)</small></span>
+            <textarea id="pq-comentario" name="comentario" rows="4" maxlength="{{ limite_comentario }}">{{ valores.comentario or "" }}</textarea>
+            {% if erros.comentario %}<p class="pq-erro">{{ erros.comentario }}</p>{% endif %}
+          </label>
+
+          <button class="btn primary" type="submit">Enviar resposta</button>
+        </form>
+      </div>
+    </section>
+  {% endif %}
+</div>
+
+<script src="{{ estatico('js/estrelas.js') }}" defer></script>
+<script src="{{ estatico('js/pesquisa-react.js') }}" defer></script>
+</body>
+</html>

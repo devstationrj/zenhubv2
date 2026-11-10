@@ -100,7 +100,7 @@
       <header><h2>Precisa de atenção</h2><span class="hint">prazo em até 3 dias ou vencido</span></header>
       <div class="body">
         {% for d in demandas.atencao %}
-          <div class="resumo-card cartao-clicavel cor-{{ d.quadro_cor }} {% if d.atrasada %}prazo-vencido{% endif %} {{ linha }}">
+          <div class="resumo-card cartao-clicavel cor-{{ d.cor }} {% if d.atrasada %}prazo-vencido{% endif %} {{ linha }}">
             <div class="tw:min-w-0 tw:flex-1">
               <a class="rowmain abrir-cartao" href="{{ url('cartao_detalhe', d.id) }}">{{ d.titulo }}</a>
               <div class="rowsub">{{ d.quadro_nome }} · {{ d.lista_nome }}</div>
@@ -119,7 +119,7 @@
       <header><h2>Últimas mexidas</h2><span class="hint">os cartões em que alguém mexeu por último</span></header>
       <div class="body">
         {% for d in demandas.recentes %}
-          <div class="resumo-card cartao-clicavel cor-{{ d.quadro_cor }} {{ linha }}">
+          <div class="resumo-card cartao-clicavel cor-{{ d.cor }} {{ linha }}">
             <div class="tw:min-w-0 tw:flex-1">
               <a class="rowmain abrir-cartao" href="{{ url('cartao_detalhe', d.id) }}">{{ d.titulo }}</a>
               <div class="rowsub">{{ d.quadro_nome }} · {{ d.lista_nome }}</div>

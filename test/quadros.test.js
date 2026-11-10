@@ -210,11 +210,12 @@ describe("os cartoes", () => {
   test("demanda e anotacao: cada uma com o seu formulario e o seu cartao", async () => {
     const formDemanda = (await ana.get(`/demandas/cartoes/novo/?lista=${aFazer}`)).texto;
     assert.match(formDemanda, /name="prazo"/);
-    assert.doesNotMatch(formDemanda, /name="cor"/);
+    assert.match(formDemanda, /name="cor" value="amarelo"\s+checked/, "a demanda oferece cor e inicia com o padrao amarelo");
     assert.doesNotMatch(formDemanda, /name="canal"/, "os canais sairam das demandas");
     assert.match(formDemanda, new RegExp(`<option value="${aFazer}" selected>`), "a lista do + ja vem escolhida");
     const formAnotacao = (await ana.get(`/demandas/cartoes/novo/?lista=${aFazer}&tipo=anotacao`)).texto;
     assert.match(formAnotacao, /name="cor"/);
+    assert.match(formAnotacao, /name="cor" value="amarelo"\s+checked/, "a anotacao conserva a cor padrao");
     assert.doesNotMatch(formAnotacao, /name="prazo"|name="prioridade"/);
 
     const nota = await novoCartao(ana, aFazer, { titulo: "Ideias soltas", cor: "rosa", texto: "Linha 1\nLinha <i>2</i>" }, "anotacao");

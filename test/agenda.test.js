@@ -62,6 +62,24 @@ after(async () => {
   rmSync(pasta, { recursive: true, force: true });
 });
 
+test("Evento pode ser criado e editado, e aparece com o mesmo tipo nas visoes da agenda", async () => {
+  const tela = await editor.get("/agenda/nova/");
+  assert.match(tela.texto, /<option value="evento"[^>]*>Evento<\/option>/);
+  const dados = { titulo: "Evento de lançamento", data: hoje, hora: "10:00", tipo: "evento", canal: "", visibilidade: "todos", equipe: "", observacoes: "" };
+  assert.equal((await editor.post("/agenda/nova/", dados)).status, 302);
+  const criado = await app.banco.um("SELECT * FROM core_itemagenda WHERE titulo = ?", [dados.titulo]);
+  assert.equal(criado.tipo, "evento");
+  for (const ver of ["mes", "semana", "lista"]) {
+    const agenda = await editor.get(`/agenda/?ver=${ver}`);
+    assert.match(agenda.texto, /Evento de lançamento/);
+    assert.match(agenda.texto, /tipo-evento/);
+  }
+  const editar = await editor.get(`/agenda/${criado.id}/editar/`);
+  assert.match(editar.texto, /<option value="evento" selected>Evento<\/option>/);
+  assert.equal((await editor.post(`/agenda/${criado.id}/editar/`, { ...dados, titulo: "Evento confirmado" })).status, 302);
+  assert.equal((await item(criado.id)).tipo, "evento");
+});
+
 describe("imagens do item da agenda", () => {
   test("imagem ao criar vira capa, fica em media/agenda/ e aparece no cartao da semana", async () => {
     await editor.get(`/agenda/nova/?data=${hoje}`);

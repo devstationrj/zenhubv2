@@ -55,7 +55,7 @@ export function registrarAgenda(app, ctx) {
     },
     podeMexer: (req, instancia) => itemVisivel(req, instancia.id),
     tituloNovo: "Novo item na agenda",
-    subtituloNovo: "gravação, live, publicação, reunião ou entrega",
+    subtituloNovo: "gravação, live, publicação, reunião, edição, entrega ou evento",
     // O "+ adicionar" de cada dia manda ?data=AAAA-MM-DD.
     iniciais: (req) => (dataValida(req.query.data) ? { data: req.query.data } : {}),
     texto: (o) => o.titulo,

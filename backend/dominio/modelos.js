@@ -39,6 +39,18 @@ export const TIPOS_CARTAO = [
   ["separador", "Separador"],
 ];
 
+/** A classificação do trabalho dentro de um cartão de demanda. */
+export const TIPOS_DEMANDA = [
+  ["geral", "Geral"],
+  ["gravacao", "Gravação"],
+  ["live", "Live"],
+  ["publicacao", "Publicação"],
+  ["reuniao", "Reunião"],
+  ["edicao", "Edição"],
+  ["entrega", "Entrega"],
+  ["evento", "Evento"],
+];
+
 export const CORES_ANOTACAO = [
   ["amarelo", "Amarelo"],
   ["laranja", "Laranja"],
@@ -94,6 +106,7 @@ export const TIPOS_AGENDA = [
   ["reuniao", "Reunião"],
   ["edicao", "Edição"],
   ["entrega", "Entrega"],
+  ["evento", "Evento"],
 ];
 
 // Quem ve um item da agenda (22/10/2026): todo mundo (como sempre foi), so uma
@@ -346,6 +359,7 @@ export const MODELOS = {
     campos: {
       titulo: texto("título", 200),
       tipo: escolha("tipo", TIPOS_CARTAO, { padrao: "demanda", sistema: true }),
+      tipo_demanda: escolha("tipo da demanda", TIPOS_DEMANDA, { padrao: "geral" }),
       lista: relacao("lista", "lista", "lista", { nulo: false }),
       texto: longo("descrição"),
       etiquetas: longo("etiquetas", { max: 2000, padrao: "[]" }),

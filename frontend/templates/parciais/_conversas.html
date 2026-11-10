@@ -1,4 +1,6 @@
 {% from "parciais/_montanha.html" import montanha %}
+{% from "parciais/_pizza.html" import pizza %}
+{% from "parciais/_icones.html" import icone %}
 {#
   RD Station > Conversas: o atendimento do mês, no geral e por setor
   (integracoes/rd_conversas.js). Só contagens e tempos médios — os nomes que
@@ -22,11 +24,13 @@
   {% if p %}
     <div class="metricas-numeros">
       <div class="metricas-numero heroi">
+        <span class="metricas-numero-icone">{{ icone("chat") }}</span>
         <span>Atendimentos no mês</span>
         <b>{{ p.atendimentos_texto }}</b>
         <small>somando todos os setores, desde o dia 1º</small>
       </div>
       <div class="metricas-numero">
+        <span class="metricas-numero-icone">{{ icone("agenda") }}</span>
         <span>Espera média</span>
         <b>{{ p.tme_texto }}</b>
         <small>até um atendente responder (TME)</small>
@@ -150,24 +154,13 @@
       {% endif %}
     </div>
     <div class="metricas-grade dois">
-      <section class="panel funil">
-        <div class="body">
-          <div class="funil-colunas">
-            <div class="funil-lista">
-              <h3>Por canal</h3>
-              {% for c in rel.canais %}
-                <div class="funil-linha">
-                  <span class="funil-nome" title="{{ c.nome }}">{{ c.nome }}{% if c.chatbot %} <small class="atendentes-extra">{{ c.chatbot_texto }} só chatbot</small>{% endif %}</span>
-                  <span class="funil-barra" aria-hidden="true"><i style="width:{{ c.pct }}%"></i></span>
-                  <b>{{ c.total_texto }}</b>
-                </div>
-              {% else %}
-                <p class="vazio">Nenhuma conversa no mês ainda.</p>
-              {% endfor %}
-            </div>
-          </div>
-        </div>
-      </section>
+      {% if rel.pizza_canais.vazio %}
+        <section class="panel funil"><div class="body"><h3>Por canal</h3><p class="vazio">Nenhuma conversa no mês ainda.</p></div></section>
+      {% else %}
+        {% set so_chatbot = [] %}
+        {% for c in rel.canais %}{% if c.chatbot %}{% set so_chatbot = (so_chatbot.push(c.nome ~ " " ~ c.chatbot_texto), so_chatbot) %}{% endif %}{% endfor %}
+        {{ pizza(rel.pizza_canais, "Por canal", "por onde as conversas do mês chegaram", ("Só chatbot: " ~ (so_chatbot | join(", ")) ~ ".") if so_chatbot | length else "") }}
+      {% endif %}
       <section class="panel funil">
         <div class="body">
           <div class="funil-colunas">
@@ -198,23 +191,10 @@
         {{ montanha(p.contatos.entradas, "conversas-entradas", "Contatos novos por dia", "quem falou com a Zen pela primeira vez") }}
         {{ montanha(p.contatos.acumulado, "conversas-acumulado", "Acumulado no mês", "contatos novos até cada dia", p.contatos.total) }}
       </div>
-      {% if p.contatos.origens | length %}
-        <section class="panel funil">
-          <div class="body">
-            <div class="funil-colunas">
-              <div class="funil-lista">
-                <h3>De onde vieram</h3>
-                {% for o in p.contatos.origens %}
-                  <div class="funil-linha">
-                    <span class="funil-nome" title="{{ o.nome }}">{{ o.nome }}</span>
-                    <span class="funil-barra" aria-hidden="true"><i style="width:{{ o.pct }}%"></i></span>
-                    <b>{{ o.n }}</b>
-                  </div>
-                {% endfor %}
-              </div>
-            </div>
-          </div>
-        </section>
+      {% if not p.contatos.pizza_origens.vazio %}
+        <div class="metricas-grade dois">
+          {{ pizza(p.contatos.pizza_origens, "De onde vieram", "os contatos novos do mês, por origem") }}
+        </div>
       {% endif %}
     {% endif %}
     {% if p.incompleto %}<p class="tip">Mais de 80 atendentes no RD Conversas: a tabela parou aí.</p>{% endif %}

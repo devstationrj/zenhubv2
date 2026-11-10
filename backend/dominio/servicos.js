@@ -5,6 +5,7 @@
 // para um, muda para todos" — nenhuma tela precisa lembrar de avisar.
 
 import { randomUUID } from "node:crypto";
+import { ehVideo } from "../arquivos.js";
 
 import { autorAtual } from "./autor.js";
 import { MODELOS } from "./modelos.js";
@@ -112,8 +113,9 @@ export function criarServicos({ banco, hub }) {
             [im.coluna]: donoId, arquivo: a.arquivo, nome: a.nome, criado_em: agoraParaBanco(), usuario_id: usuarioId ?? null,
           }));
         }
-        if (arquivos.length) {
-          await tx.executar(`UPDATE ${im.dono} SET imagem = ? WHERE id = ? AND imagem = ''`, [arquivos[0].arquivo, donoId]);
+        const capa = arquivos.find((a) => !ehVideo(a.arquivo));
+        if (capa) {
+          await tx.executar(`UPDATE ${im.dono} SET imagem = ? WHERE id = ? AND imagem = ''`, [capa.arquivo, donoId]);
         }
         return criados;
       });
@@ -127,7 +129,7 @@ export function criarServicos({ banco, hub }) {
       let arquivo = "";
       if (anexoId) {
         const anexo = await banco.um(`SELECT arquivo FROM ${im.tabela} WHERE id = ? AND ${im.coluna} = ?`, [anexoId, donoId]);
-        if (!anexo) return false;
+        if (!anexo || ehVideo(anexo.arquivo)) return false;
         arquivo = anexo.arquivo;
       }
       const r = await banco.executar(`UPDATE ${im.dono} SET imagem = ? WHERE id = ?`, [arquivo, donoId]);

@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% from "parciais/_pizza.html" import pizza %}
+{#
+  Resultados da pesquisa anônima (10/11/2026), só para quem administra.
+  Com menos de 3 respostas no mês, nenhum número aparece. Os comentários vêm
+  embaralhados e sem as notas ao lado: numa equipe pequena, isso entregaria quem escreveu.
+#}
+{% block conteudo %}
+<div class="sectionhead centro">
+  <p>Respostas sem nome, sem conta e sem data. Só aparece com {{ r.minimo }} respostas ou mais no mês.</p>
+  {% if r.mostrar %}<a class="btn" href="{{ url('pesquisa_csv') }}?ciclo={{ r.ciclo }}">Baixar dados (CSV)</a>{% endif %}
+</div>
+
+{% if r.ciclos | length > 1 %}
+<nav class="seletor-ciclos" aria-label="Escolher o mês">
+  {% for c in r.ciclos %}
+    <a class="pill {% if c.ciclo == r.ciclo %}accent{% endif %}" href="?ciclo={{ c.ciclo }}" {% if c.ciclo == r.ciclo %}aria-current="true"{% endif %}>{{ c.nome }} · {{ c.n }}</a>
+  {% endfor %}
+</nav>
+{% endif %}
+
+{% if not r.mostrar %}
+  <section class="panel"><div class="body">
+    <p><b>{{ r.total }} resposta{% if r.total != 1 %}s{% endif %} em {{ r.nome }}.</b></p>
+    <p>Poucas respostas para mostrar sem identificar ninguém.</p>
+    <p class="hint">O link da pesquisa fica no canto de cima da tela de entrar: <a href="{{ url('pesquisa') }}">{{ url('pesquisa') }}</a></p>
+  </div></section>
+{% else %}
+  <div class="kpis">
+    <div class="kpi"><div class="k">Respostas</div><div class="v">{{ r.total }}</div><div class="n">em {{ r.nome }}</div></div>
+    <div class="kpi"><div class="k">Satisfação média</div><div class="v">{{ r.satisfacao_texto }}</div><div class="n">de 1 a 5 estrelas</div></div>
+    <div class="kpi {% if r.enps < 0 %}alert{% endif %}"><div class="k">eNPS</div><div class="v">{{ r.enps_texto }}</div><div class="n">{{ r.promotores }} promotores, {{ r.neutros }} neutros, {{ r.detratores }} detratores</div></div>
+    <div class="kpi"><div class="k">Índice de clima</div><div class="v">{{ r.clima }}</div><div class="n">média das 4 notas, de 0 a 100</div></div>
+  </div>
+
+  <div class="pesquisa-grade">
+    <section class="panel">
+      <div class="body">
+        <h3>Notas por dimensão</h3>
+        <table class="atendentes pesquisa-notas">
+          <thead><tr><th>Dimensão</th><th>Média</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead>
+          <tbody>
+          {% for d in r.dimensoes %}
+            <tr>
+              <th scope="row">{{ d.nome }}<meter min="1" max="5" value="{{ d.media }}">{{ d.media_texto }}</meter></th>
+              <td><b>{{ d.media_texto }}</b></td>
+              {% for x in d.distribuicao %}<td>{{ x.n }}</td>{% endfor %}
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        <p class="hint">Quantas pessoas deram cada nota (de 1 a 5 estrelas).</p>
+      </div>
+    </section>
+    {{ pizza(r.pizza_plano, "Plano de saúde", "quem participa, de " ~ r.total ~ " respostas") }}
+  </div>
+
+  <section class="panel">
+    <div class="body">
+      <h3>Indicaria a Zen? (0 a 10)</h3>
+      <table class="atendentes"><thead><tr>{% for x in r.escala %}<th>{{ x.nota }}</th>{% endfor %}</tr></thead>
+        <tbody><tr>{% for x in r.escala %}<td>{{ x.n }}</td>{% endfor %}</tr></tbody></table>
+      <p class="hint">eNPS = % de promotores (9 e 10) menos % de detratores (0 a 6).</p>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="body">
+      <h3>O que faria o trabalho ficar melhor</h3>
+      <p class="hint">{{ r.comentarios | length }} comentário{% if r.comentarios | length != 1 %}s{% endif %}, em ordem aleatória</p>
+      {% if r.comentarios | length %}
+        <ul class="pesquisa-comentarios">{% for c in r.comentarios %}<li>{{ c }}</li>{% endfor %}</ul>
+      {% else %}<p>Ninguém escreveu comentário neste mês.</p>{% endif %}
+    </div>
+  </section>
+{% endif %}
+{% endblock %}

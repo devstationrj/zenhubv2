@@ -19,6 +19,7 @@ import { ROTAS } from "../rotas.js";
 import { exigirEdicao } from "../seguranca.js";
 import {
   apagarImagem, conferirImagem, guardarImagem, IMAGENS_POR_ENVIO, nomeParaMostrar, TAMANHO_MAXIMO_DA_ARTE,
+  TAMANHO_MAXIMO_DO_VIDEO,
 } from "../uploads.js";
 import { idDe, naoEncontrado } from "./comum.js";
 
@@ -26,10 +27,11 @@ import { idDe, naoEncontrado } from "./comum.js";
 // Recusa e sempre do envio inteiro — nada de "anexei 3 das 5", que obriga a
 // pessoa a descobrir quais faltaram.
 export const AVISOS_DE_IMAGEM = {
-  formato: "Só dá para anexar imagem PNG, JPEG, GIF ou WebP. Nada foi anexado.",
-  grande: `Alguma imagem passa de ${TAMANHO_MAXIMO_DA_ARTE / 1024 / 1024} MB. Nada foi anexado.`,
-  muitas: `Envie no máximo ${IMAGENS_POR_ENVIO} imagens por vez. Nada foi anexado.`,
-  nenhuma: "Escolha pelo menos uma imagem.",
+  formato: "Anexe imagens PNG, JPEG, GIF ou WebP e vídeos MP4, MOV ou WebM. Nada foi anexado.",
+  grande: `Imagens podem ter até ${TAMANHO_MAXIMO_DA_ARTE / 1024 / 1024} MB e vídeos até ${TAMANHO_MAXIMO_DO_VIDEO / 1024 / 1024} MB. Nada foi anexado.`,
+  muitas: `Envie no máximo ${IMAGENS_POR_ENVIO} imagens ou vídeos por vez. Nada foi anexado.`,
+  nenhuma: "Escolha pelo menos uma imagem ou vídeo.",
+  falha: "Não foi possível guardar os arquivos. Nada foi anexado; tente novamente.",
 };
 
 /** O que o bloco de imagens (parciais/_imagens.html) precisa para montar os formularios. */
@@ -49,11 +51,13 @@ export function registrarImagens(app, ctx, cfg) {
     const voltar = (codigo) => res.redirect(`${cfg.detalhe(id)}${codigo ? `?imagens=${codigo}` : ""}#imagens`);
 
     if (req.motivoDaRecusa) return voltar(req.motivoDaRecusa);
-    if (!req.arquivos.length) return voltar("nenhuma");
+    if (!req.arquivos.length && !req.anexos?.length) return voltar("nenhuma");
     const conferidas = req.arquivos.map((a) => ({ ...a, ...conferirImagem(a.buffer) }));
     if (conferidas.some((a) => a.erro)) return voltar("formato");
+    if (res.destroyed) return;
 
-    const guardadas = [];
+    const guardadas = [...(req.anexos ?? [])];
+    req.midiasEmGravacao = true;
     try {
       for (const a of conferidas) {
         guardadas.push({
@@ -62,9 +66,12 @@ export function registrarImagens(app, ctx, cfg) {
         });
       }
       await servicos.anexarImagens(cfg.chave, id, req.usuario.id, guardadas);
+      req.midiasConsumidas = true;
+      req.midiasEmGravacao = false;
     } catch (erro) {
       // Registro apagado no meio, disco cheio...: nada fica pela metade no disco.
       for (const g of guardadas) await apagarImagem(config.pastaMidia, g.arquivo);
+      req.midiasEmGravacao = false;
       throw erro;
     }
 

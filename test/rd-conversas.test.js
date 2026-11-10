@@ -74,7 +74,8 @@ describe("a tela", () => {
     assert.match(html, /O mês em detalhes/);
     assert.match(html, /Conversas abertas no mês<\/span> <b>2<\/b> <small>1 encerradas · 1 ainda abertas/);
     assert.match(html, /Transferidas<\/span> <b>1<\/b> <small>50% passaram/);
-    assert.match(html, /Por canal[\s\S]*WhatsApp[\s\S]*1 só chatbot[\s\S]*<b>3<\/b>/);
+    // 10/11/2026: o canal virou pizza (rosca); o "só chatbot" vai na nota embaixo dela.
+    assert.match(html, /<figure class="pizza"[^>]*data-chave="Por canal[\s\S]*<span class="pizza-nome"[^>]*>WhatsApp<\/span> <b>3<\/b> <small>100%<\/small>[\s\S]*Só chatbot: WhatsApp 1\./);
     assert.match(html, /Por assunto[\s\S]*Ouvidoria: duvida resolvida[\s\S]*<b>1<\/b>/);
     assert.match(html, /1 sem tabulação/);
     assert.match(html, /Recusadas<\/span> <b>1<\/b>/);

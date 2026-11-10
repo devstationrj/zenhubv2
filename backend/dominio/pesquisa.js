@@ -1,0 +1,116 @@
+// Pesquisa anônima da equipe (10/11/2026): o "Pulso da equipe".
+//
+// Quem responde não entra com conta, e a linha gravada não diz quem foi nem
+// quando (só o mês). O painel só mostra números com 3 respostas ou mais no mês,
+// e os comentários saem embaralhados, sem as notas ao lado: numa equipe pequena,
+// a ordem de chegada ou a nota junto do texto entregariam quem escreveu.
+
+import { randomInt } from "node:crypto";
+
+import { hojeNoFuso } from "./tempo.js";
+
+export const PLANOS = ["Participo", "Não participo", "Quero participar", "Prefiro não responder"];
+const NOTAS = [
+  ["satisfacao", "Satisfação geral"],
+  ["clima", "Clima com a equipe"],
+  ["lideranca", "Clareza da liderança"],
+  ["reconhecimento", "Reconhecimento"],
+];
+const MINIMO_DE_RESPOSTAS = 3;
+export const TAMANHO_DO_COMENTARIO = 1500;
+
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
+export const cicloAtual = (fuso, agora = new Date()) => hojeNoFuso(fuso, agora).slice(0, 7);
+const nomeDoCiclo = (ciclo) => {
+  const [ano, mes] = String(ciclo).split("-");
+  return `${MESES[Number(mes) - 1] ?? mes} de ${ano}`;
+};
+
+function inteiro(valor, de, ate) {
+  const texto = String(valor ?? "").trim();
+  if (!/^\d{1,2}$/.test(texto)) return null;
+  const n = Number(texto);
+  return n >= de && n <= ate ? n : null;
+}
+
+/** Confere o envio. Devolve { valores, erros } — erros por campo, em frase. */
+export function validar(corpo = {}) {
+  const valores = {};
+  const erros = {};
+  for (const [campo] of NOTAS) {
+    valores[campo] = inteiro(corpo[campo], 1, 5);
+    if (valores[campo] === null) erros[campo] = "Escolha de 1 a 5 estrelas.";
+  }
+  valores.enps = inteiro(corpo.enps, 0, 10);
+  if (valores.enps === null) erros.enps = "Escolha uma nota de 0 a 10.";
+  valores.plano = PLANOS.includes(corpo.plano) ? corpo.plano : null;
+  if (!valores.plano) erros.plano = "Escolha uma das opções sobre o plano de saúde.";
+  const comentario = String(corpo.comentario ?? "").trim();
+  if (comentario.length > TAMANHO_DO_COMENTARIO) erros.comentario = `Escreva no máximo ${TAMANHO_DO_COMENTARIO} caracteres.`;
+  valores.comentario = comentario || null;
+  return { valores, erros };
+}
+
+export async function gravar(banco, ciclo, v) {
+  await banco.inserir("core_respostapesquisa", {
+    ciclo, satisfacao: v.satisfacao, enps: v.enps, clima: v.clima, lideranca: v.lideranca,
+    reconhecimento: v.reconhecimento, plano: v.plano, comentario: v.comentario,
+  });
+}
+
+function embaralhar(lista) {
+  const copia = [...lista];
+  for (let i = copia.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [copia[i], copia[j]] = [copia[j], copia[i]];
+  }
+  return copia;
+}
+
+const decimal = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const media = (linhas, campo) => linhas.reduce((s, l) => s + Number(l[campo]), 0) / linhas.length;
+
+/** Tudo o que o painel mostra de um mês. Com menos de 3 respostas, só a contagem. */
+export async function resultados(banco, ciclo) {
+  const ciclos = (await banco.consultar("SELECT ciclo, COUNT(*) AS n FROM core_respostapesquisa GROUP BY ciclo ORDER BY ciclo DESC"))
+    .map((c) => ({ ciclo: c.ciclo, nome: nomeDoCiclo(c.ciclo), n: Number(c.n) }));
+  const escolhido = ciclos.some((c) => c.ciclo === ciclo) ? ciclo : (ciclos[0]?.ciclo ?? ciclo);
+  const linhas = await banco.consultar(
+    "SELECT satisfacao, enps, clima, lideranca, reconhecimento, plano, comentario FROM core_respostapesquisa WHERE ciclo = ?",
+    [escolhido],
+  );
+  const base = { ciclos, ciclo: escolhido, nome: nomeDoCiclo(escolhido), total: linhas.length, minimo: MINIMO_DE_RESPOSTAS };
+  if (linhas.length < MINIMO_DE_RESPOSTAS) return { ...base, mostrar: false };
+
+  const n = linhas.length;
+  const promotores = linhas.filter((l) => Number(l.enps) >= 9).length;
+  const detratores = linhas.filter((l) => Number(l.enps) <= 6).length;
+  const enps = Math.round(((promotores - detratores) / n) * 100);
+  const dimensoes = NOTAS.map(([campo, nome]) => {
+    const m = media(linhas, campo);
+    const distribuicao = [1, 2, 3, 4, 5].map((nota) => ({ nota, n: linhas.filter((l) => Number(l[campo]) === nota).length }));
+    return { campo, nome, media: m, media_texto: decimal.format(m), distribuicao };
+  });
+  const clima = Math.round(dimensoes.reduce((s, d) => s + (d.media - 1) / 4, 0) / dimensoes.length * 100);
+  const contagemPlano = PLANOS.map((nome) => ({ nome, valor: linhas.filter((l) => l.plano === nome).length }));
+  const escala = Array.from({ length: 11 }, (_, nota) => ({ nota, n: linhas.filter((l) => Number(l.enps) === nota).length }));
+
+  return {
+    ...base,
+    mostrar: true,
+    satisfacao_texto: decimal.format(media(linhas, "satisfacao")),
+    enps, enps_texto: `${enps > 0 ? "+" : ""}${enps}`,
+    promotores, neutros: n - promotores - detratores, detratores,
+    clima,
+    dimensoes,
+    escala,
+    plano: contagemPlano,
+    comentarios: embaralhar(linhas.map((l) => l.comentario).filter(Boolean)),
+    // CSV: só as notas, embaralhadas e sem os comentários (que ficariam ao lado da nota).
+    csv: [
+      ["satisfacao", "enps", "clima", "lideranca", "reconhecimento", "plano"].join(";"),
+      ...embaralhar(linhas).map((l) => [l.satisfacao, l.enps, l.clima, l.lideranca, l.reconhecimento, `"${l.plano}"`].join(";")),
+    ].join("\r\n"),
+  };
+}

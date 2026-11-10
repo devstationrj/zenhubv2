@@ -429,15 +429,87 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
 .montanha-linha.zero{stroke:var(--line-strong)}
 .montanha-fim,.montanha-mira-ponto{fill:var(--accent); stroke:var(--white); stroke-width:2}
 .montanha-mira{stroke:var(--ink-2); stroke-width:1; vector-effect:non-scaling-stroke}
-.montanha-dica{position:absolute; left:0; top:0; pointer-events:none; z-index:2; background:var(--dica-bg); color:var(--dica-ink); border-radius:8px; padding:6px 10px; display:flex; flex-direction:column; gap:1px; white-space:nowrap; box-shadow:var(--sombra-2)}
+.montanha-dica{position:absolute; left:0; top:0; pointer-events:none; z-index:2; background:var(--dica-bg); color:var(--dica-ink); border-radius:8px; padding:6px 10px; display:flex; flex-direction:column; gap:1px; box-sizing:border-box; width:max-content; max-width:100%; white-space:normal; overflow-wrap:anywhere; box-shadow:var(--sombra-2)}
 .montanha-dica strong{font-size:14px; font-weight:500}
 .montanha-dica span{font-size:12px; color:var(--dica-muted)}
 .montanha-tabela{font-size:13px; color:var(--muted)}
 .montanha-tabela summary{cursor:pointer; width:max-content}
 .montanha-tabela summary:hover{color:var(--ink)}
 .montanha-tabela table{width:100%; margin-top:6px; border-collapse:collapse; min-width:0}
-.montanha-tabela th,.montanha-tabela td{padding:4px 6px; border-bottom:1px solid var(--line-soft); text-align:left; background:transparent; color:var(--ink); font-weight:400; text-transform:none; letter-spacing:0; font-size:13px}
+.montanha-tabela th,.montanha-tabela td{padding:4px 6px; border-bottom:1px solid var(--line-soft); text-align:left; background:transparent; color:var(--ink); font-weight:400; text-transform:none; letter-spacing:0; font-size:13px; overflow-wrap:anywhere}
 .montanha-tabela td:last-child,.montanha-tabela th:last-child{text-align:right; font-variant-numeric:tabular-nums}
+
+/* =====================================================================
+   GRÁFICOS INTERATIVOS (10/11/2026) — a ilha React frontend/react/graficos.jsx
+   assume montanhas, pizzas e números. Sem JavaScript, o desenho do servidor fica.
+   ===================================================================== */
+/* a montanha que se desenha: a linha corre da esquerda, a área sobe junto */
+.montanha .montanha-area,.montanha .montanha-linha{transition:d .6s cubic-bezier(.2,.9,.3,1)}
+.montanha-entrando .montanha-linha{stroke-dasharray:var(--comprimento); stroke-dashoffset:var(--comprimento); animation:montanha-traco .9s cubic-bezier(.3,.7,.2,1) forwards}
+.montanha-entrando .montanha-area{opacity:0; animation:montanha-area .7s ease-out .35s forwards}
+.montanha-entrando .montanha-fim{opacity:0; animation:montanha-area .3s ease-out .85s forwards}
+@keyframes montanha-traco{to{stroke-dashoffset:0}}
+@keyframes montanha-area{to{opacity:1}}
+.montanha-fim.pulsa{animation:montanha-pulso 1.2s ease-out}
+@keyframes montanha-pulso{0%{r:4}30%{r:7}100%{r:4}}
+.montanha-mira,.montanha-mira-ponto{transition:transform .12s ease-out}
+.montanha-dica{transition:transform .12s ease-out, opacity .12s}
+
+/* a pizza (rosca) */
+.pizza{background:var(--white); color:var(--ink); border-radius:var(--r); border:1px solid var(--line); min-width:0; margin:0; padding:20px 22px 14px; display:flex; flex-direction:column; gap:12px; container:grafico-pizza / inline-size}
+.pizza-corpo{display:grid; grid-template-columns:minmax(150px,200px) minmax(0,1fr); gap:20px; align-items:center}
+@media(max-width:560px){.pizza-corpo{grid-template-columns:1fr; justify-items:center}}
+/* A largura útil do cartão também conta: três gráficos em um monitor podem
+   ter menos espaço que um único gráfico no celular. */
+@container grafico-pizza (max-width:440px){.pizza-corpo{grid-template-columns:1fr; justify-items:center}}
+.pizza-rosca{display:block; width:100%; max-width:200px; height:auto; overflow:visible}
+.pizza-fatia{stroke:var(--white); stroke-width:2; stroke-linejoin:round; transition:transform .22s cubic-bezier(.2,.9,.3,1.3), opacity .2s; transform-origin:100px 100px; cursor:pointer}
+.pizza-fatia.apagada{opacity:.28}
+.pizza-fatia:focus{outline:none}
+.pizza-fatia:focus-visible{stroke:var(--ink); stroke-width:2.5}
+.cor-serie-1{fill:var(--serie-1); background:var(--serie-1)}
+.cor-serie-2{fill:var(--serie-2); background:var(--serie-2)}
+.cor-serie-3{fill:var(--serie-3); background:var(--serie-3)}
+.cor-serie-4{fill:var(--serie-4); background:var(--serie-4)}
+.cor-serie-5{fill:var(--serie-5); background:var(--serie-5)}
+.cor-serie-outros{fill:var(--serie-outros); background:var(--serie-outros)}
+.pizza-miolo-valor{fill:var(--ink); font-family:var(--sans); font-size:22px; font-weight:500; letter-spacing:-.02em; font-variant-numeric:tabular-nums}
+.pizza-miolo-rotulo{fill:var(--muted); font-family:var(--sans); font-size:11.5px}
+.pizza-legenda{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:2px; min-width:0; width:100%; max-width:440px; container:legenda-pizza / inline-size}
+.pizza-legenda li,.pizza-item{display:grid; grid-template-columns:12px minmax(0,1fr) minmax(0,max-content) 3.4em; align-items:center; gap:10px; font-size:13.5px; padding:5px 8px; border-radius:var(--r-xs); color:var(--ink)}
+.pizza-legenda li:has(> .pizza-item){display:block; padding:0}
+.pizza-item{all:unset; box-sizing:border-box; display:grid; grid-template-columns:12px minmax(0,1fr) minmax(0,max-content) 3.4em; align-items:center; gap:10px; width:100%; padding:5px 8px; border-radius:var(--r-xs); font-size:13.5px; color:inherit; cursor:pointer}
+.pizza-item:focus-visible{outline:2px solid var(--accent); outline-offset:-2px}
+.pizza-legenda li.realce{background:var(--surface-2); border-radius:var(--r-xs)}
+.pizza-legenda li.fora{color:var(--faint)}
+.pizza-legenda li.fora .pizza-cor{background:transparent; box-shadow:inset 0 0 0 1.5px var(--line-strong)}
+.pizza-legenda li.fora b{text-decoration:line-through}
+.pizza-cor{width:12px; height:12px; border-radius:3px; display:block}
+.pizza-nome{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.pizza-legenda b{font-weight:500; font-variant-numeric:tabular-nums; text-align:right; min-width:0; overflow-wrap:anywhere}
+.pizza-legenda small{color:var(--muted); font-size:12.5px; text-align:right; font-variant-numeric:tabular-nums}
+@container legenda-pizza (max-width:320px){
+  .pizza-legenda li:not(:has(> .pizza-item)),.pizza-item{grid-template-columns:12px minmax(0,1fr) 3.4em; row-gap:2px}
+  .pizza-cor{grid-column:1; grid-row:1 / span 2}
+  .pizza-nome{grid-column:2 / -1}
+  .pizza-legenda b{grid-column:2; text-align:left}
+  .pizza-legenda small{grid-column:3}
+}
+.pizza-vazio{color:var(--muted); font-size:14px; margin:0}
+.pizza-nota{margin:0}
+
+/* os números viram cartões (o StatsCard): ícone no canto e um passo para cima no mouse */
+.metricas-numero{position:relative; transition:transform .22s cubic-bezier(.2,.9,.3,1.3), border-color .22s}
+.metricas-numero:hover{transform:translateY(-4px); border-color:var(--line-accent)}
+.metricas-numero-icone{position:absolute; top:16px; right:16px; width:32px; height:32px; border-radius:8px; display:grid; place-items:center; background:var(--accent-soft); color:var(--accent)}
+.metricas-numero-icone svg{width:17px; height:17px}
+.chcard{transition:transform .22s cubic-bezier(.2,.9,.3,1.3), border-color .22s}
+.chcard:hover{transform:translateY(-4px); border-color:var(--line-accent)}
+@media(prefers-reduced-motion:reduce){
+  .metricas-numero,.chcard,.pizza-fatia{transition:none}
+  .metricas-numero:hover,.chcard:hover{transform:none}
+  .montanha-entrando .montanha-linha,.montanha-entrando .montanha-area,.montanha-entrando .montanha-fim{animation:none; opacity:1; stroke-dashoffset:0}
+}
 
 .atendentes{width:100%; border-collapse:collapse; font-size:13.5px; color:var(--ink); min-width:0}
 .atendentes th,.atendentes td{padding:10px 8px; border-bottom:1px solid var(--line-soft); text-align:left; background:transparent; color:var(--ink)}
@@ -1657,3 +1729,13 @@ a.chat-topo-quem:hover{background:var(--surface-2)}
 .chat-perfil-ficha footer form{display:contents}
 @media(max-width:900px){ .chat-perfil-ficha footer{justify-content:stretch} .chat-perfil-ficha footer .btn{flex:1 1 auto; justify-content:center} }
 @media (prefers-reduced-motion: reduce){ .chat-item-linha.chegou .chat-item{animation:none} }
+
+/* ===== PESQUISA ANÔNIMA (resultados, 10/11/2026) ===== */
+.seletor-ciclos{display:flex; flex-wrap:wrap; gap:8px; margin:0 0 16px}
+.seletor-ciclos .pill{text-decoration:none}
+.pesquisa-grade{display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:16px; margin:16px 0}
+.pesquisa-notas th[scope="row"]{display:grid; gap:4px; text-align:left; font-weight:500}
+.pesquisa-notas meter{width:100%; height:8px}
+.pesquisa-comentarios{list-style:none; margin:0; padding:0; display:grid; gap:10px}
+.pesquisa-comentarios li{background:var(--surface-2); border-radius:var(--r); padding:12px 14px; line-height:1.5; white-space:pre-line}
+@media (max-width:900px){ .pesquisa-grade{grid-template-columns:1fr} }

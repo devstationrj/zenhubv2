@@ -1,0 +1,83 @@
+// Pesquisa anônima (10/11/2026). A página é pública: quem responde não entra com
+// conta, e é isso que garante o anonimato. O painel de resultados é só de quem administra.
+//
+// Nada do envio vai para o log (nem as notas, nem o comentário). A trava de "uma
+// resposta por mês" é um cookie no navegador: guardar IP ou conta para conferir
+// quebraria o anonimato. O limite por IP (contra robô) fica só na memória.
+
+import * as pesquisa from "../../dominio/pesquisa.js";
+import { pizza } from "../graficos.js";
+import { ROTAS } from "../rotas.js";
+import { LimiteDeTentativas, exigirAdministracao, garantirSessao } from "../seguranca.js";
+
+const COOKIE = "pesquisa_respondida";
+const ERRO_DE_LIMITE = "Muitos envios seguidos deste endereço. Espere um pouco e tente de novo.";
+
+function cicloDoCookie(req) {
+  const achado = new RegExp(`(?:^|;\\s*)${COOKIE}=([0-9]{4}-[0-9]{2})`).exec(req.headers.cookie ?? "");
+  return achado?.[1] ?? null;
+}
+
+/** Segundos até a virada do mês (o cookie vence com o ciclo). */
+function ateOFimDoMes(ciclo) {
+  const [ano, mes] = ciclo.split("-").map(Number);
+  const fim = Date.UTC(ano, mes, 1, 3); // meia-noite de Brasília do dia 1 seguinte
+  return Math.max(60, Math.floor((fim - Date.now()) / 1000));
+}
+
+export function registrarPesquisa(app, ctx) {
+  const { banco, config } = ctx;
+  const limite = ctx.limiteDaPesquisa ?? new LimiteDeTentativas({ janelaMs: 60 * 60_000, porConta: 5, porIp: 5 });
+
+  const tela = async (req, res) => {
+    const sessao = await garantirSessao(req, res, { config, banco });
+    res.locals.csrf = sessao.csrf;
+    const ciclo = pesquisa.cicloAtual(config.fuso);
+    let erros = {};
+    let erroGeral = "";
+    let valores = {};
+    let feito = cicloDoCookie(req) === ciclo;
+    let agora = false;
+
+    if (req.method === "POST" && !feito) {
+      const r = pesquisa.validar(req.body);
+      valores = r.valores;
+      erros = r.erros;
+      if (limite.bloqueado(req.ip, "pesquisa")) {
+        erroGeral = ERRO_DE_LIMITE;
+      } else if (!Object.keys(erros).length) {
+        limite.falhou(req.ip, "pesquisa");
+        await pesquisa.gravar(banco, ciclo, valores);
+        const partes = [`${COOKIE}=${ciclo}`, "Path=/", "HttpOnly", "SameSite=Lax", `Max-Age=${ateOFimDoMes(ciclo)}`];
+        if (config.producao) partes.push("Secure");
+        res.append("Set-Cookie", partes.join("; "));
+        feito = true;
+        agora = true;
+      } else {
+        erroGeral = "Faltou responder alguma pergunta. Confira as marcadas abaixo.";
+      }
+    }
+
+    return res.status(erroGeral === ERRO_DE_LIMITE ? 429 : (erroGeral ? 400 : 200)).renderizar("contas/pesquisa.html", {
+      feito, agora, erros, erroGeral, valores, planos: pesquisa.PLANOS, limite_comentario: pesquisa.TAMANHO_DO_COMENTARIO,
+      erros_json: JSON.stringify(erros), valores_json: JSON.stringify(valores),
+    });
+  };
+  app.route(ROTAS.pesquisa).get(tela).post(tela);
+
+  app.get(ROTAS.pesquisa_resultados, exigirAdministracao, async (req, res) => {
+    const r = await pesquisa.resultados(banco, String(req.query.ciclo ?? pesquisa.cicloAtual(config.fuso)));
+    if (r.mostrar) r.pizza_plano = pizza(r.plano, { unidade: "respostas" });
+    return res.renderizar("paginas/pesquisa_resultados.html", {
+      aba: "metricas", titulo: "Pesquisa anônima", subtitulo: r.nome, r,
+    });
+  });
+
+  app.get(ROTAS.pesquisa_csv, exigirAdministracao, async (req, res) => {
+    const r = await pesquisa.resultados(banco, String(req.query.ciclo ?? ""));
+    if (!r.mostrar) return res.status(404).type("text/plain").send("Poucas respostas para mostrar sem identificar ninguém.");
+    res.set("Cache-Control", "private, no-store");
+    res.attachment(`pesquisa-${r.ciclo}.csv`);
+    return res.type("text/csv; charset=utf-8").send(`﻿${r.csv}`);
+  });
+}

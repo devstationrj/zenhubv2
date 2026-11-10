@@ -1,0 +1,86 @@
+/* ===== Botões de jogo: próprios do Pulso, não os da Central =====
+   Peça sólida com uma borda inferior de 4px, sem sombra borrada: ao apertar,
+   a peça desce e a borda some, como um botão físico. */
+:root{ --borda-acc:#0002a0; --borda-neutra:#cfcfcf; --peca:#ffffff; }
+:root[data-tema="noite"]{ --borda-acc:#1d47b8; --borda-neutra:#2c2c2c; --peca:#181818; }
+
+.botao{
+  --cor:var(--accent); --cor-hover:var(--accent-2); --texto:#fff; --borda:var(--borda-acc);
+  position:relative; display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  min-height:46px; padding:0 22px 0; border:0; border-radius:12px; cursor:pointer;
+  background:var(--cor); color:var(--texto); font-size:15px; font-weight:600; letter-spacing:-.005em;
+  box-shadow:0 4px 0 var(--borda); transform:translateY(0);
+  transition:transform .07s ease, box-shadow .07s ease, background-color .12s ease;
+  white-space:nowrap; user-select:none; -webkit-tap-highlight-color:transparent;
+}
+.botao:hover{background:var(--cor-hover)}
+.botao:active:not(:disabled){transform:translateY(4px); box-shadow:0 0 0 var(--borda)}
+.botao:disabled{--cor:var(--surface-3); --cor-hover:var(--surface-3); --texto:var(--faint); --borda:var(--surface-4); cursor:not-allowed}
+.botao.neutro{--cor:var(--peca); --cor-hover:var(--surface-2); --texto:var(--ink); --borda:var(--borda-neutra); box-shadow:inset 0 0 0 1.5px var(--borda-neutra), 0 4px 0 var(--borda)}
+.botao.neutro:active:not(:disabled){box-shadow:inset 0 0 0 1.5px var(--borda-neutra), 0 0 0 var(--borda)}
+.botao.leve{--cor:transparent; --cor-hover:var(--surface-2); --texto:var(--ink-2); box-shadow:none}
+.botao.leve:active:not(:disabled){transform:none}
+.botao.pequeno{min-height:34px; padding:0 14px; font-size:13px; border-radius:10px; box-shadow:0 3px 0 var(--borda)}
+.botao.neutro.pequeno{box-shadow:inset 0 0 0 1.5px var(--borda-neutra), 0 3px 0 var(--borda)}
+.botao.pequeno:active:not(:disabled){transform:translateY(3px)}
+.botao.grande{min-height:56px; padding:0 30px; font-size:17px; border-radius:14px}
+.botao svg{width:18px; height:18px}
+
+/* peças de resposta (escala 0–10, opções, cartas) */
+.peca{
+  border:0; border-radius:12px; cursor:pointer; background:var(--peca); color:var(--ink);
+  box-shadow:inset 0 0 0 1.5px var(--borda-neutra), 0 3px 0 var(--borda-neutra);
+  transition:transform .07s ease, box-shadow .07s ease, background-color .12s ease;
+  -webkit-tap-highlight-color:transparent; user-select:none;
+}
+.peca:hover{background:var(--surface-2)}
+.peca:active{transform:translateY(3px); box-shadow:inset 0 0 0 1.5px var(--borda-neutra), 0 0 0 var(--borda-neutra)}
+.peca.on{background:var(--accent); color:#fff; box-shadow:0 3px 0 var(--borda-acc)}
+.peca.on:active{box-shadow:0 0 0 var(--borda-acc)}
+.peca.on small{color:rgba(255,255,255,.8) !important}
+
+.escala{display:grid; grid-template-columns:repeat(11,1fr); gap:6px; max-width:640px}
+.escala .peca{min-height:46px; font-size:16px; font-weight:600}
+.opcoes{display:flex; flex-wrap:wrap; gap:10px}
+.opcoes .peca{min-height:42px; padding:9px 16px; font-size:14px; font-weight:500; text-align:left; display:inline-flex; align-items:center; gap:8px}
+.opcoes .peca .marca-sel{width:16px; height:16px; flex:none}
+.opcoes .peca small{display:block; font-weight:400; font-size:12.5px; color:var(--muted); margin-top:1px}
+.opcoes.cartas .peca{flex:1 1 180px; min-width:170px; padding:14px 16px; flex-direction:column; align-items:flex-start; gap:2px}
+.opcoes.cartas .peca b{font-weight:600}
+
+.estrelas button{border:0; background:none; padding:4px; cursor:pointer; line-height:0; border-radius:8px}
+
+/* topo: abas e tema também no idioma de jogo */
+.seletor{position:relative; display:inline-flex; gap:0; background:var(--surface-3); border-radius:12px; padding:4px}
+.seletor button{position:relative; z-index:1; border:0; background:transparent; color:var(--ink-2); min-height:32px; padding:0 14px; border-radius:9px; cursor:pointer; font-size:13.5px; font-weight:600}
+.seletor button[aria-selected="true"]{color:var(--ink)}
+.seletor .luz{position:absolute; z-index:0; inset:0; border-radius:9px; background:var(--peca); box-shadow:0 2px 0 var(--borda-neutra)}
+:root[data-tema="noite"] .seletor .luz{background:#2a2a2a; box-shadow:0 2px 0 #000}
+.tema-botao{border:0; background:var(--surface-3); color:var(--ink-2); border-radius:12px; width:40px; height:40px; display:grid; place-items:center; cursor:pointer}
+.tema-botao:hover{color:var(--ink)}
+.tema-botao svg{width:18px; height:18px}
+
+.marca{gap:10px}
+.marca .selo{width:26px; height:26px; border-radius:8px; background:var(--accent); color:#fff; display:grid; place-items:center}
+.marca .selo svg{width:15px; height:15px}
+.marca h1{font-size:15px; font-weight:600}
+
+/* números que sobem */
+.xp-num{display:inline-block}
+.nivel-num{display:inline-block}
+.subiu{position:absolute; inset:0; border-radius:var(--r); pointer-events:none; box-shadow:inset 0 0 0 2px var(--accent)}
+.hud{position:relative}
+.fase-palco{position:relative; max-width:780px; margin:0 auto}
+.xp-flutua,.toast{animation:none !important}
+@media (max-width:640px){
+  .escala .peca{font-size:13px;min-height:38px;border-radius:9px;box-shadow:inset 0 0 0 1.5px var(--borda-neutra),0 2px 0 var(--borda-neutra)}
+  .escala .peca.on{box-shadow:0 2px 0 var(--borda-acc)}
+  .botao.grande{width:100%}
+  .nav .botao{padding:0 16px}
+}
+.selos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px;margin:18px 0 0}
+.selo-info{display:flex;gap:12px;align-items:flex-start;background:var(--accent-soft);border:1px solid var(--line-accent);border-radius:var(--r);padding:14px 16px}
+.selo-info b{display:block;font-size:15px;font-weight:600;color:var(--ink);margin-bottom:2px}
+.selo-info span{font-size:13.5px;color:var(--ink-2);line-height:1.45}
+.selo-icone{flex:none;width:34px;height:34px;border-radius:10px;background:var(--accent);color:#fff;display:grid;place-items:center}
+.selo-icone svg{width:18px;height:18px}

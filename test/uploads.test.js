@@ -175,7 +175,7 @@ describe("imagens do cartao, como no Trello", () => {
     assert.equal(arquivosNaPasta().length, antes);
     assert.equal((await anexosDe(id)).length, 3);
     const t = (await editor.get(`${detalhe(id)}?imagens=formato`)).texto;
-    assert.match(t, /Só dá para anexar imagem PNG, JPEG, GIF ou WebP\. Nada foi anexado\./);
+    assert.match(t, /Anexe imagens PNG, JPEG, GIF ou WebP e vídeos MP4, MOV ou WebM\. Nada foi anexado\./);
   });
 
   test("sem arquivo, grande demais ou mais de 10 de uma vez: nada entra", async () => {

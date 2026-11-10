@@ -16,7 +16,7 @@ import { ROTAS, url } from "../rotas.js";
 import { exigirAba, exigirEdicao, exigirLogin } from "../seguranca.js";
 import { fluxoDeCriacao, fluxoDeEdicao, fluxoDeExclusao } from "./crud.js";
 import { hojeDaEmpresa, idDe, naoEncontrado, paginaOuBloco } from "./comum.js";
-import { montarConversas, montarMarketing, montarNumeros, montarYoutube } from "./numeros.js";
+import { montarConversas, montarMarketing, montarNumeros, montarYoutube, pizzasDosCanais } from "./numeros.js";
 
 export function registrarPaginas(app, ctx) {
   const { banco, config, env, coleta, funil, youtube, conversas, marketing } = ctx;
@@ -106,6 +106,7 @@ export function registrarPaginas(app, ctx) {
     const rdc = ve("rd_conversas") ? montarConversas(conversas?.atual() ?? { ligado: false }, config) : { ligado: false };
     const rdm = ve("rd_marketing") ? montarMarketing(marketing?.atual() ?? { ligado: false }, config) : { ligado: false };
     const plataformas = semCartao.map((p) => ({ ...p, cartao: cartoes.find((c) => c.chave === p.canal) ?? null }));
+    const pizzas_canais = pizzasDosCanais(cartoes, config);
 
     // O RD Station tem tres produtos, cada um com a sua secao: o "RD Station" do
     // seletor abre uma segunda escolha, entre eles (Comercial e o CRM de vendas).
@@ -154,6 +155,7 @@ export function registrarPaginas(app, ctx) {
         crm,
         canais,
         cartoes,
+        pizzas_canais,
         plataformas,
         yt,
         rdc,

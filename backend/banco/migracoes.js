@@ -7,6 +7,8 @@
 import { agoraParaBanco } from "../dominio/tempo.js";
 import { separarEsteirasExistentes } from "../dominio/projetos.js";
 import {
+  ddlAreasTrabalho,
+  ddlPesquisaAnonima,
   ddlAgendaConjunta,
   ddlChatFixadas,
   ddlChatArquivadas,
@@ -274,6 +276,23 @@ export const MIGRACOES = [
       await tx.executarDdl(ddlEquipeEditaMural());
       await marketingEditaOMural(tx);
     },
+  },
+  {
+    id: "0034_areas_de_trabalho",
+    descricao: "Áreas por equipe, importação de planilhas CSV e dashboards interativos.",
+    async aplicar(tx) { await tx.executarDdl(ddlAreasTrabalho(tx.dialeto)); },
+  },
+  {
+    id: "0035_tipo_da_demanda",
+    descricao: "Tipo da demanda, incluindo Evento, sem alterar os cartões e seus dados.",
+    async aplicar(tx) {
+      await tx.executarDdl(["ALTER TABLE core_cartao ADD COLUMN tipo_demanda varchar(20) NOT NULL DEFAULT 'geral'"]);
+    },
+  },
+  {
+    id: "0036_pesquisa_anonima",
+    descricao: "Pesquisa anônima da equipe: só as notas e o mês, sem conta, sem pessoa e sem data.",
+    async aplicar(tx) { await tx.executarDdl(ddlPesquisaAnonima(tx.dialeto)); },
   },
 ];
 

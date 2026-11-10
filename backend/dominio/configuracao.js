@@ -11,6 +11,7 @@ export const ABAS_DO_PAINEL = [
   { aba: "visao", rotulo: "Visão geral", grupo: "Operação", rota: "/" },
   { aba: "agenda", rotulo: "Agenda", grupo: "Operação", rota: "/agenda/" },
   { aba: "demandas", rotulo: "Demandas", grupo: "Operação", rota: "/demandas/" },
+  { aba: "areas", rotulo: "Áreas de trabalho", grupo: "Operação", rota: "/areas-de-trabalho/" },
   { aba: "projetos", rotulo: "Projetos", grupo: "Conteúdo", rota: "/projetos/" },
   { aba: "arquivos", rotulo: "Arquivos", grupo: "Conteúdo", rota: "/arquivos/" },
   { aba: "mural", rotulo: "Mural", grupo: "Comunicação", rota: "/mural/" },

@@ -1,5 +1,7 @@
 {% from "parciais/_montanha.html" import montanha %}
 {% from "parciais/_cartao_canal.html" import cartao_canal %}
+{% from "parciais/_pizza.html" import pizza %}
+{% from "parciais/_icones.html" import icone %}
 {#
   A aba Métricas: o RD Station (Marketing, o atendimento do Conversas e o
   funil de vendas do CRM, que é o Comercial) e os números que as plataformas
@@ -27,11 +29,13 @@
   {% if crm %}
     <div class="metricas-numeros">
       <div class="metricas-numero heroi">
+        <span class="metricas-numero-icone">{{ icone("vendas") }}</span>
         <span>Entraram no mês</span>
         <b>{{ crm.total }}</b>
         <small>negociações criadas desde o dia 1º</small>
       </div>
       <div class="metricas-numero">
+        <span class="metricas-numero-icone">{{ icone("check") }}</span>
         <span>Vendas no mês</span>
         <b>{{ crm.vendas.n }}</b>
         <small>{{ crm.vendas_valor }} em negócios ganhos</small>
@@ -52,6 +56,14 @@
       {{ montanha(crm.entradas, "entradas", "Entradas por dia", "negociações criadas em cada dia do mês") }}
       {{ montanha(crm.acumulado, "acumulado", "Acumulado no mês", "total de negociações até cada dia", crm.total) }}
     </div>
+
+    {% if not crm.pizza_origens.vazio or not crm.pizza_vendas.vazio %}
+      <h3 class="metricas-subtitulo">Como o mês se divide <small>passe o mouse numa fatia · clique na legenda para tirar uma parte da conta</small></h3>
+      <div class="metricas-grade dois">
+        {% if not crm.pizza_origens.vazio %}{{ pizza(crm.pizza_origens, "De onde vieram", "as negociações do mês, por origem no CRM") }}{% endif %}
+        {% if not crm.pizza_vendas.vazio %}{{ pizza(crm.pizza_vendas, "Quem vendeu quanto", "o valor dos negócios ganhos no mês, por atendente") }}{% endif %}
+      </div>
+    {% endif %}
 
     {% if crm.origens_graficos | length %}
       {% set n_origens = crm.origens_graficos | length %}
@@ -129,6 +141,12 @@
   {% if cartoes | length %}
     <div class="channels">
       {% for c in cartoes %}{{ cartao_canal(c) }}{% endfor %}
+    </div>
+  {% endif %}
+  {% if pizzas_canais and pizzas_canais.tem %}
+    <div class="metricas-grade dois">
+      {{ pizza(pizzas_canais.investimento, "Onde foi o investimento", "em " ~ pizzas_canais.mes ~ ", por plataforma") }}
+      {{ pizza(pizzas_canais.leads, "De onde vieram os leads", "em " ~ pizzas_canais.mes ~ ", por plataforma") }}
     </div>
   {% endif %}
   {% if canais.tem %}

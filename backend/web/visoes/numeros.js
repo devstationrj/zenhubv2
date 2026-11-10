@@ -10,7 +10,7 @@ import * as consultas from "../../dominio/consultas.js";
 import { CANAIS } from "../../dominio/modelos.js";
 import { estado, INTEGRACOES } from "../../integracoes/registro.js";
 import { CANAL_DA_INTEGRACAO } from "../../integracoes/servico.js";
-import { maiorDe, montanha } from "../graficos.js";
+import { maiorDe, montanha, pizza } from "../graficos.js";
 import { formatarData } from "../templates.js";
 import { hojeDaEmpresa } from "./comum.js";
 
@@ -63,6 +63,9 @@ export async function montarNumeros({ banco, config, env, funil, fontes = null }
     };
     // Quem mais vendeu: a lista ja vem ordenada por vendas.
     crm.lider = crm.atendentes.find((a) => a.vendas > 0) ?? null;
+    // As roscas: de onde vieram as negociacoes do mes, e como o valor vendido se divide.
+    crm.pizza_origens = pizza(origens.map((o) => ({ nome: o.nome, valor: o.total })), { formatar: formatarInteiro, unidade: "negociações" });
+    crm.pizza_vendas = pizza(r.atendentes.map((a) => ({ nome: a.nome, valor: a.valor })), { formatar: formatarReais, unidade: "vendidos", formato: "reais" });
   }
 
   const hoje = hojeDaEmpresa(config);
@@ -170,6 +173,7 @@ export function montarConversas(estado, config) {
         total_texto: formatarInteiro(r.contatos.total),
         entradas: contagemPorDia(r.contatos.dias, "n", config.fuso),
         acumulado: contagemPorDia(r.contatos.dias, "acumulado", config.fuso),
+        pizza_origens: pizza((r.contatos.origens ?? []).map((o) => ({ nome: o.nome, valor: o.n })), { formatar: formatarInteiro, unidade: "contatos" }),
       },
       relatorio: r.relatorio && {
         ...r.relatorio,
@@ -187,6 +191,7 @@ export function montarConversas(estado, config) {
           por_atendimento: r.relatorio.total ? decimal.format((r.relatorio.mensagens.enviadas + r.relatorio.mensagens.recebidas) / r.relatorio.total) : "—",
         },
         canais: r.relatorio.canais.map((c) => ({ ...c, n_texto: formatarInteiro(c.n), chatbot_texto: formatarInteiro(c.chatbot), total_texto: formatarInteiro(c.total) })),
+        pizza_canais: pizza(r.relatorio.canais.map((c) => ({ nome: c.nome, valor: c.total })), { formatar: formatarInteiro, unidade: "conversas" }),
         tabulacoes: r.relatorio.tabulacoes.map((t) => ({ ...t, n_texto: formatarInteiro(t.n) })),
       },
       setores: r.setores.map(comTempos),
@@ -247,5 +252,22 @@ export function montarMarketing(estado, config) {
       fluxos: r.fluxos.map(comEmail),
       email: comEmail(r.email),
     },
+  };
+}
+
+/**
+ * As roscas do mes nas plataformas de anuncio: onde foi o investimento e de onde
+ * vieram os leads. So entram os canais com numero do mes mais recente (um cartao
+ * velho por falha de API nao se mistura com os do mes).
+ */
+export function pizzasDosCanais(cartoes, config) {
+  const periodos = cartoes.map((c) => String(c.atual?.periodo ?? "")).filter(Boolean).sort();
+  const mes = periodos.at(-1);
+  const doMes = cartoes.filter((c) => mes && String(c.atual?.periodo) === mes);
+  return {
+    tem: doMes.length > 1,
+    mes: mes ? formatarData(mes, "F/Y", config.fuso) : "",
+    investimento: pizza(doMes.map((c) => ({ nome: c.canal, valor: Number(c.atual.investimento) || 0 })), { formatar: formatarReais, unidade: "investidos", formato: "reais" }),
+    leads: pizza(doMes.map((c) => ({ nome: c.canal, valor: Number(c.atual.leads) || 0 })), { formatar: formatarInteiro, unidade: "leads" }),
   };
 }

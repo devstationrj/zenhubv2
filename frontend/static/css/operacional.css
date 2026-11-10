@@ -131,6 +131,17 @@ body.arrastando-lista,body.arrastando-lista *{cursor:grabbing!important;user-sel
 .cor-amarelo{--eq:#9b7300;--eq-soft:#fff0b3}
 .cor-ciano{--postit:#bce4ec}.cor-laranja{--postit:#fedec8}
 
+/* A cor escolhida acompanha a demanda e sua ficha, mantendo os estados escritos. */
+.pagina-quadro .cartao-trello.cartao-demanda{border-top:4px solid var(--eq,var(--area));background:color-mix(in srgb,var(--eq-soft) 35%,var(--card));min-width:0}
+.cartao-painel-cor{--area:var(--eq);border-top:3px solid var(--eq,var(--line));min-width:0}
+.cartao-painel-cor>header{background:color-mix(in srgb,var(--eq-soft) 35%,var(--surface))}
+.cartao-cor{border-left:4px solid var(--eq,var(--area))}
+.cartao-painel-cor .ficha dd{min-width:0;overflow-wrap:anywhere}
+.etiqueta.tipo-evento{background:var(--eq-roxo-soft);color:var(--eq-roxo)}
+.cartao-mini.tipo-evento{--tipo:var(--eq-roxo)}
+.anexo-video{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:var(--surface-3);border-radius:var(--r-sm)}
+.anexo figcaption{overflow-wrap:anywhere}
+
 /* Detalhe e colaboracao no mesmo cartao. */
 .pagina-cartao .content{max-width:1380px}
 .pagina-cartao .detalhe{grid-template-columns:minmax(0,1fr) 300px;gap:28px;align-items:start}

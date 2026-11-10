@@ -127,6 +127,7 @@ export function registrarDemandas(app, ctx) {
   formEmPagina(ROTAS.criar_quadro, async (req, res) => {
     const enviado = req.method === "POST";
     const form = new Formulario(banco, DEFINICOES.quadro, { dados: enviado ? { ...req.body, cor: req.body.cor || "azul" } : null, usuario: req.usuario });
+    await form.carregar();
     if (enviado && (await form.validar())) {
       const plano = await capaDoQuadro(req, form);
       if (plano) {
@@ -168,10 +169,11 @@ export function registrarDemandas(app, ctx) {
       ?? opcoes.find((o) => String(o[2]) === doQuadro)?.[0]
       ?? (opcoes.length === 1 ? opcoes[0][0] : null);
     const form = new Formulario(banco, definicaoDoCartao(tipo, opcoes), {
-      dados: enviado ? req.body : null,
+      dados: enviado ? { tipo_demanda: "geral", ...req.body, cor: req.body.cor || "amarelo" } : null,
       usuario: req.usuario,
       iniciais: lista ? { lista } : {},
     });
+    await form.carregar();
 
     if (enviado && (await form.validar())) {
       // A imagem de capa e opcional; so vai para o disco depois de o resto estar certo.
@@ -213,7 +215,7 @@ export function registrarDemandas(app, ctx) {
       dados: {
         aba: "demandas",
         titulo: cartao.titulo,
-        subtitulo: `${cartao.tipo_rotulo.toLowerCase()} · ${acesso.quadro.nome} · ${cartao.lista_nome}`,
+        subtitulo: `${cartao.tipo_rotulo.toLowerCase()}${cartao.demanda && cartao.tipo_demanda !== "geral" ? ` · ${cartao.tipo_demanda_rotulo}` : ""} · ${acesso.quadro.nome} · ${cartao.lista_nome}`,
         cartao,
         quadro: acesso.quadro,
         recebido_no_chat: acesso.recebido_no_chat ?? false,
@@ -248,8 +250,9 @@ export function registrarDemandas(app, ctx) {
     instancia = { ...instancia, etiquetas: etiquetasDoCartao(instancia.etiquetas).map((e) => e.nome).join(", ") };
     const enviado = req.method === "POST";
     const form = new Formulario(banco, definicaoDoCartao(instancia.tipo, opcoes), {
-      dados: enviado ? req.body : null, instancia, usuario: req.usuario,
+      dados: enviado ? { tipo_demanda: instancia.tipo_demanda, ...req.body, cor: req.body.cor || instancia.cor } : null, instancia, usuario: req.usuario,
     });
+    await form.carregar();
 
     let conflitou = false;
     if (enviado && (await form.validar())) {
@@ -345,6 +348,7 @@ export function registrarDemandas(app, ctx) {
     let instancia = acesso.lista;
     const enviado = req.method === "POST";
     const form = new Formulario(banco, DEFINICOES.lista, { dados: enviado ? { ...req.body, cor: req.body.cor || instancia.cor || "cinza" } : null, instancia, usuario: req.usuario });
+    await form.carregar();
     let conflitou = false;
     if (enviado && (await form.validar())) {
       const r = await gravar.renomearLista(id, form.valores.nome, req.body.versao || null, form.valores.cor);
@@ -457,6 +461,7 @@ export function registrarDemandas(app, ctx) {
     let instancia = acesso.quadro;
     const enviado = req.method === "POST";
     const form = new Formulario(banco, DEFINICOES.quadro, { dados: enviado ? { ...req.body, cor: req.body.cor || instancia.cor || "azul" } : null, instancia, usuario: req.usuario });
+    await form.carregar();
     let conflitou = false;
     if (enviado && (await form.validar())) {
       const plano = await capaDoQuadro(req, form, instancia.capa);
@@ -602,6 +607,7 @@ export function registrarDemandas(app, ctx) {
     if (!confere(req, res, acesso, "editar")) return;
     const enviado = req.method === "POST";
     const form = new Formulario(banco, DEFINICOES.lista, { dados: enviado ? { ...req.body, cor: req.body.cor || "cinza" } : null, usuario: req.usuario });
+    await form.carregar();
     if (enviado && (await form.validar())) {
       await gravar.criarLista(id, form.valores.nome, form.valores.cor);
       return res.redirect(url("quadro", id));

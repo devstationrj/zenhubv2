@@ -17,8 +17,9 @@ import { randomUUID } from "node:crypto";
 import { autorAtual } from "./autor.js";
 import { enriquecerCartoes, registrarAtividade } from "./cartoes.js";
 import { avisarDemandasRecebidas, CARTOES_RECEBIDOS_NO_CHAT, destinatariosDeDemandas } from "./demandas-chat.js";
-import { CORES_ANOTACAO, LISTAS_INICIAIS, PRIORIDADES, TIPOS_CARTAO, rotuloDe } from "./modelos.js";
+import { CORES_ANOTACAO, LISTAS_INICIAIS, PRIORIDADES, TIPOS_CARTAO, TIPOS_DEMANDA, rotuloDe } from "./modelos.js";
 import { notificarDemanda } from "./notificacoes.js";
+import { coresPersonalizadas, rotuloDaCor } from "./paleta.js";
 import { papelNoQuadro, podeEditarNoQuadro, podeGerirQuadro } from "./permissoes.js";
 import * as repositorio from "./repositorio.js";
 import { agoraParaBanco, bancoParaDate, diferencaDias, hojeNoFuso, inicioDaSemana, instanteParaBanco, somarDias } from "./tempo.js";
@@ -171,9 +172,11 @@ function decorarCartao(c, hoje) {
   return {
     ...c,
     demanda,
+    tipo_demanda: c.tipo_demanda || "geral",
     concluida,
     anexos: Number(c.anexos ?? 0),
     tipo_rotulo: rotuloDe(TIPOS_CARTAO, c.tipo),
+    tipo_demanda_rotulo: rotuloDe(TIPOS_DEMANDA, c.tipo_demanda || "geral"),
     prioridade_rotulo: rotuloDe(PRIORIDADES, c.prioridade),
     cor_rotulo: rotuloDe(CORES_ANOTACAO, c.cor),
     dias_ate_prazo: dias,
@@ -287,7 +290,9 @@ export async function detalheDoCartao(banco, id, hoje) {
     [id],
   );
   if (!linha) return null;
-  return (await enriquecerCartoes(banco, [decorarCartao(linha, hoje)]))[0];
+  const cartao = (await enriquecerCartoes(banco, [decorarCartao(linha, hoje)]))[0];
+  if (/^p\d+$/.test(cartao.cor)) cartao.cor_rotulo = rotuloDaCor(cartao.cor, await coresPersonalizadas(banco));
+  return cartao;
 }
 
 /** O mesmo cartao, uma vez so, mesmo quando foi enviado em varias mensagens. */

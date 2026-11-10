@@ -5,6 +5,7 @@
 // aberto (?editando=demanda:12). Quem trata a conexao e o Hub.
 
 import { podeEditar } from "../../dominio/permissoes.js";
+import { areaPorId } from "../../dominio/areas-trabalho.js";
 import { alcanceDaAgenda, detalheDoItem } from "../../dominio/consultas.js";
 import * as chat from "../../dominio/chat.js";
 import { ehAssuntoDeNotificacao } from "../../dominio/notificacoes.js";
@@ -29,6 +30,7 @@ export function registrarEventos(app, ctx) {
     for (const a of pedidos) {
       const aba = abaDoAssunto(a);
       if (aba && !req.veAba(aba)) continue;
+      if (/^area:\d+$/.test(a) && !(await areaPorId(ctx.banco, req.usuario, Number(a.split(":")[1])))) continue;
       if (a === "online" && !req.veAba("equipe") && !req.veAba("chat")) continue;
       if (/^(?:itemagenda|agenda):\d+$/.test(a) && !(await detalheDoItem(ctx.banco, Number(a.split(":")[1]), alcanceDaAgenda(req.usuario)))) continue;
       // O sino (notificacoes:<conta>) so para a propria conta.
@@ -45,6 +47,7 @@ export function registrarEventos(app, ctx) {
     const abaEditando = abaDoAssunto(pedido);
     let editando = REGISTRO.test(pedido) && podeEditar(req.usuario) && (!abaEditando || req.veAba(abaEditando)) ? pedido : null;
     if (editando && /^(?:itemagenda|agenda):\d+$/.test(editando) && !(await detalheDoItem(ctx.banco, Number(editando.split(":")[1]), alcanceDaAgenda(req.usuario)))) editando = null;
+    if (editando && /^area:\d+$/.test(editando) && !(await areaPorId(ctx.banco, req.usuario, Number(editando.split(":")[1])))) editando = null;
 
     ctx.hub.abrir({ req, res, usuario: req.usuario, sessao: req.sessao, assuntos, editando });
 

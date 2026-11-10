@@ -109,3 +109,45 @@ describe("aba YouTube das Metricas", () => {
     }
   });
 });
+
+describe("graficos interativos das Metricas (10/11/2026)", () => {
+  test("com duas plataformas no mes, aparecem as roscas de investimento e de leads, com legenda e tabela", async () => {
+    const mes = new Date().toISOString().slice(0, 7);
+    const linha = (canal, investimento, leads) => app.banco.inserir("core_metrica", {
+      canal, periodo: `${mes}-01`, investimento, alcance: 100, leads, conversas: 0, observacoes: "",
+      origem: "meta_ads", atualizado_em: new Date().toISOString().replace("T", " ").replace("Z", "000"),
+    });
+    await app.banco.executar("DELETE FROM core_metrica"); // os testes de cima deixam numeros
+    await linha("trafego", 3000, 60);
+    await linha("google_ads", 1000, 20);
+    const { texto } = await leitor.get("/metricas/");
+    try {
+      assert.match(texto, /<figure class="pizza" data-pizza="[^"]+" data-chave="Onde foi o investimento/);
+      assert.match(texto, /<figure class="pizza" data-pizza="[^"]+" data-chave="De onde vieram os leads/);
+      // a cor nunca fala sozinha: nome, valor e porcentagem na legenda, e a tabela embaixo
+      assert.match(texto, /<span class="pizza-nome"[^>]*>[^<]+<\/span>\s*<b>R\$\s?3\.000<\/b>\s*<small>75%<\/small>/);
+      assert.match(texto, /<details class="montanha-tabela">\s*<summary>Ver os números<\/summary>\s*<table>\s*<thead><tr><th scope="col">Parte<\/th>/);
+      // a ilha React e carregada, e o script antigo da montanha nao
+      assert.match(texto, /<script src="\/static\/js\/graficos-react\.js[^"]*" defer><\/script>/);
+      assert.ok(!/js\/graficos\.js/.test(texto));
+      assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/.test(texto), "nenhum script inline (a CSP barraria)");
+    } finally {
+      await app.banco.executar("DELETE FROM core_metrica");
+    }
+  });
+
+  test("as montanhas levam a moldura para a ilha React redesenhar", async () => {
+    const mes = new Date().toISOString().slice(0, 7);
+    await app.banco.executar("DELETE FROM core_metrica");
+    await app.banco.inserir("core_metrica", {
+      canal: "trafego", periodo: `${mes}-01`, investimento: 10, alcance: 10, leads: 3, conversas: 0, observacoes: "",
+      origem: "meta_ads", atualizado_em: new Date().toISOString().replace("T", " ").replace("Z", "000"),
+    });
+    try {
+      const { texto } = await leitor.get("/metricas/");
+      assert.match(texto, /<figure class="montanha" data-montanha="[^"]+" data-montanha-moldura="[^"]*&quot;largura&quot;:640[^"]*" data-chave="leads">/);
+    } finally {
+      await app.banco.executar("DELETE FROM core_metrica");
+    }
+  });
+});

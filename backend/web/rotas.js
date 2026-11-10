@@ -9,6 +9,14 @@ export const ROTAS = {
   visao_geral: "/",
   preferencia_visao: "/visao/preferencia/",
 
+  areas_trabalho: "/areas-de-trabalho/",
+  criar_area_trabalho: "/areas-de-trabalho/nova/",
+  area_trabalho: "/areas-de-trabalho/:pk/",
+  editar_area_trabalho: "/areas-de-trabalho/:pk/editar/",
+  excluir_area_trabalho: "/areas-de-trabalho/:pk/excluir/",
+  importar_planilha_area: "/areas-de-trabalho/:pk/importar/",
+  excluir_base_area: "/areas-de-trabalho/:pk/bases/:base/excluir/",
+
   agenda: "/agenda/",
   criar_item_agenda: "/agenda/nova/",
   editar_item_agenda: "/agenda/:pk/editar/",
@@ -163,6 +171,10 @@ export const ROTAS = {
 
   entrar: "/contas/entrar/",
   pedir_acesso: "/contas/pedir-acesso/",
+  // Pesquisa anônima: a página é pública (sem login); o painel é só de quem administra.
+  pesquisa: "/pesquisa/",
+  pesquisa_resultados: "/pesquisa/resultados/",
+  pesquisa_csv: "/pesquisa/resultados/dados.csv",
   sair: "/contas/sair/",
   senha_propria: "/contas/senha/",
   usuario_proprio: "/contas/usuario/",

@@ -66,9 +66,11 @@ export const DEFINICOES = {
     modelo: "cartao",
     campos: [
       { nome: "titulo", placeholder: "Ex.: Carrossel sobre seguro residencial" },
+      { nome: "tipo_demanda" },
       { nome: "lista", tipo: "escolha", opcoes: [], rotulo: "lista" },
       { nome: "prazo" },
       { nome: "prioridade" },
+      { nome: "cor", ajuda: "A cor identifica a demanda no quadro e na ficha." },
       { nome: "etiquetas", tipo: "texto", max: 300, ajuda: "Separe por vírgulas. Ex.: Instagram, Campanha, Revisão." },
       { nome: "concluida", ajuda: "Marque quando estiver pronta. Dá para marcar direto no quadro também." },
       {

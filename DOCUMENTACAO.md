@@ -1089,6 +1089,79 @@ anterior ou `antes`, `ordem` (IDs visíveis antes do gesto) e `arquivadas` (0/1)
 ocultas preservam suas posições; cartões e permissões não mudam. O bloco fica segurado
 até a resposta, depois confirma a ordem por SSE. Falha devolve a coluna e mostra aviso.
 
+## Áreas de trabalho e planilhas das equipes (10/11/2026)
+
+**Correção do pedido (10/11/2026): Evento é tipo da demanda.** O formulário de criar/editar
+demanda tem **Tipo da demanda** (Geral, Gravação, Live, Publicação, Reunião, Edição, Entrega e
+Evento), mostrado também no card e na ficha. Migração **0035_tipo_da_demanda** adiciona
+`core_cartao.tipo_demanda`, padrão `geral` para dados anteriores e criação rápida. O `tipo`
+estrutural do cartão continua demanda/anotação/separador: prazo, prioridade, conclusão,
+compartilhamento e contagens mantêm as regras existentes. Editar por uma tela antiga que
+omita o campo preserva o valor atual. Nenhum filtro Evento foi criado nos dashboards.
+
+- **Áreas de trabalho** no menu de Operação (`/areas-de-trabalho/`): criar, editar nome,
+  descrição e cor, escolher a equipe dona e excluir. Membros só veem áreas da própria equipe;
+  Administração vê todas. O nível Editor cria/importa/edita; Diretoria acompanha. Abas por equipe
+  também controla esta seção, incluindo URLs diretas e SSE. Sem equipe, a área fica só com a
+  Administração até ser reatribuída. Migração **0034_areas_de_trabalho** cria
+  `core_areatrabalho` e `core_basearea`, preservando o restante do banco.
+- **Importar planilha CSV**: aceita arquivos exportados de Excel/Google Planilhas, até 2 MB,
+  10.000 linhas de dados, 50 colunas e 2.000 caracteres por célula. Vírgula, ponto e vírgula,
+  tabulação, UTF-8/BOM, Windows-1252, aspas e quebras dentro das células são reconhecidos.
+  A primeira linha contém títulos distintos. Uma prévia mostra tipos e oito linhas antes de
+  confirmar; token da conta, da área, com 30 minutos, até dez prévias simultâneas no processo.
+  Repetir o mesmo conteúdo na área não duplica dados. Cada CSV vira uma base separada;
+  importar outra versão cria outra base, sem sobrescrever a anterior. Não há sincronização
+  automática com Excel/Drive. O texto original das células é preservado; fórmulas não executam.
+- **Dashboard** da base: agrupar por coluna, somar, contar ou tirar média dos preenchidos,
+  buscar em todas as colunas e filtrar um valor exato. Números brasileiros e datas são
+  identificados automaticamente. Gráficos reaproveitam a ilha React existente (com decimais),
+  com legenda interativa e navegação por teclado; dados originais aparecem em páginas de
+  50 linhas. Valores negativos e médias permanecem nas tabelas; pizza não representa esses
+  casos, e a montanha só desenha séries não negativas. Alterações chegam por SSE protegido.
+  Tabelas têm rolagem própria para não alargar a página.
+- **Evento** passou a ser uma opção de tipo da Agenda. **Cor da demanda** usa a paleta
+  existente no formulário e acompanha card, ficha, descrição, recebidas e Visão geral.
+  Não há mudança de esquema para esses campos.
+- **Vídeos nas galerias de demandas e agenda**: MP4/MOV/WebM até 40 MB, imagens até 8 MB,
+  até dez arquivos por envio (também mistos). Upload em fluxo, assinatura validada, player,
+  download e remoção. Só imagens viram capa. MOV depende do codec do navegador; download
+  continua disponível. Mídias em `quadros/` agora também conferem o acesso ao cartão ao abrir
+  diretamente, com cache privado desativado; exclusões recolhem arquivos de ambos os tipos.
+- **Build**: `frontend/react/construir.mjs` prepara React e Tailwind antes de publicar;
+  falha de compilação mantém os bundles anteriores. Cada arquivo pronto substitui o anterior
+  por rename do temporário no mesmo diretório, evitando saídas truncadas. Erro de disco durante
+  a publicação não oferece transação do conjunto. Catálogo inclui o pacote de gráficos.
+
+## Pesquisa anônima (10/11/2026, migração `0036_pesquisa_anonima`)
+
+O botão **Pesquisa anônima** fica no canto superior direito da tela de entrar e do pedido de acesso
+(`.login-pesquisa`, pílula azul por cima do céu; no celular só o ícone, com `aria-label`). Ele leva a
+`/pesquisa/` (`visoes/pesquisa.js`, `dominio/pesquisa.js`, `contas/pesquisa.html`), **pública, sem login**:
+quem responde não entra com conta, e é isso que garante o anonimato. Sete perguntas em três fases
+(Ponto de partida: satisfação 1–5 e eNPS 0–10; Equipe: clima, liderança, reconhecimento; Mensagem
+final: plano de saúde e comentário opcional até 1.500 caracteres). Sem JavaScript o formulário inteiro
+funciona (rádios e POST comum com CSRF); a ilha React `frontend/react/pesquisa.jsx` →
+`static/js/pesquisa-react.js` põe o jogo por cima (mapa das fases, XP, nível, "+100 XP", conquistas e a
+chuva de estrelas no fim), mandando os mesmos campos no mesmo POST. Referência visual em
+`docs/pesquisa-anonima/`; CSS próprio em `static/css/pesquisa.css`.
+
+**O anonimato**: `core_respostapesquisa` tem só `ciclo` (AAAA-MM) e as respostas — **sem** conta, pessoa,
+IP, navegador nem data. `test/pesquisa.test.js` confere a lista de colunas: acrescentar uma que identifique
+ou date a resposta quebra o teste. O envio não vai para o log. **Uma resposta por mês** é uma trava leve,
+de propósito: o cookie `pesquisa_respondida=<ciclo>` (HttpOnly, SameSite=Lax, vence na virada do mês)
+faz a página dizer "Você já respondeu este mês". Quem apaga o cookie consegue responder de novo; guardar
+IP ou conta para impedir isso quebraria o anonimato. Contra robô, `LimiteDeTentativas` por IP só na
+memória (5 envios por hora).
+
+**Resultados** em `/pesquisa/resultados/` (botão "Pesquisa anônima" no topo das Métricas), só para quem
+administra (`exigirAdministracao`). Filtro por mês; régua com Respostas, Satisfação média, **eNPS**
+(% promotores 9–10 − % detratores 0–6) e **Índice de clima** (média das 4 notas levada a 0–100); notas
+por dimensão com a distribuição 1–5; a pizza do plano de saúde; a escala 0–10. **Com menos de 3 respostas
+no mês, nenhum número aparece** ("Poucas respostas para mostrar sem identificar ninguém"). Comentários
+saem **embaralhados e sem as notas ao lado**. O CSV (`dados.csv`) leva só as notas, embaralhadas e sem os
+comentários.
+
 ## Auditoria de uso do código
 
 Revisão de 23/10/2026 em `docs/auditoria-codigo.md`: mapeamento dos 90 módulos do backend,

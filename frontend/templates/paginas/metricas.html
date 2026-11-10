@@ -11,6 +11,8 @@
     #}
     <button class="btn" type="button" data-atualizar-canais="{{ url('atualizar_canais') }}">Atualizar agora</button>
   {% endif %}
+  {# A pesquisa anônima da equipe (10/11/2026): os resultados são só de quem administra. #}
+  {% if pode_administrar %}<a class="btn" href="{{ url('pesquisa_resultados') }}">Pesquisa anônima</a>{% endif %}
 </div>
 
 {# Avisos da busca nas plataformas: o servidor manda pelo canal de tempo real. #}

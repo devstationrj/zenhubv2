@@ -24,6 +24,7 @@ import { lerCorpo, nomeParaMostrar } from "./uploads.js";
 import { registrarAdministracao } from "./visoes/administracao.js";
 import { registrarAgenda } from "./visoes/agenda.js";
 import { registrarContas } from "./visoes/contas.js";
+import { registrarPesquisa } from "./visoes/pesquisa.js";
 import { registrarPerfil } from "./visoes/perfil.js";
 import { registrarDemandas } from "./visoes/demandas.js";
 import { registrarEsteira } from "./visoes/esteira.js";
@@ -39,6 +40,7 @@ import { contaEditaOMural } from "../dominio/mural.js";
 import { registrarEventos } from "./visoes/eventos.js";
 import { registrarInicio } from "./visoes/inicio.js";
 import { registrarPaginas } from "./visoes/paginas.js";
+import { registrarAreasTrabalho } from "./visoes/areas-trabalho.js";
 
 /**
  * @param {object} deps  { config, banco, hub, coleta, env, registrar, limiteDeLogin? }
@@ -191,12 +193,18 @@ export function criarApp(deps) {
       // Uma mudança de compartilhamento vale também para links já conhecidos.
       res.set("Cache-Control", "private, no-store");
     }
+    if (normalizado.toLowerCase().startsWith("quadros/")) {
+      const donos = await banco.consultar("SELECT cartao_id AS id FROM core_anexocartao WHERE arquivo = ? UNION SELECT id FROM core_cartao WHERE imagem = ?", [normalizado, normalizado]);
+      let autorizado = false;
+      for (const dono of donos) if (await acessoPeloCartao(banco, req.usuario, dono.id)) { autorizado = true; break; }
+      if (!autorizado) return res.status(404).end();
+    }
     let anexo;
     if (normalizado.toLowerCase().startsWith("trello/")) {
       anexo = await banco.um("SELECT cartao_id, nome, nome_download, tipo FROM core_cartaolink WHERE arquivo = ? AND estado = 'pronto'", [normalizado]);
       if (!anexo || !(await acessoPeloCartao(banco, req.usuario, anexo.cartao_id))) return res.status(404).end();
     }
-    res.set("Cache-Control", normalizado.toLowerCase().startsWith("agenda/") ? "private, no-store" : "private, max-age=86400");
+    res.set("Cache-Control", /^(?:agenda|quadros|trello)\//i.test(normalizado) ? "private, no-store" : "private, max-age=86400");
     res.set("Content-Disposition", "inline");
     if (anexo?.tipo === "arquivo") res.attachment(anexo.nome_download || nomeParaMostrar(anexo.nome));
     res.sendFile(relativo, { root: path.resolve(config.pastaMidia), dotfiles: "deny" }, (erro) => {
@@ -205,6 +213,7 @@ export function criarApp(deps) {
   });
 
   registrarContas(app, ctx);
+  registrarPesquisa(app, ctx);
   registrarPerfil(app, ctx);
   registrarEventos(app, ctx);
   registrarInicio(app, ctx);
@@ -217,6 +226,7 @@ export function criarApp(deps) {
   registrarPush(app, ctx);
   registrarAjusteDeImagem(app, ctx);
   registrarPaginas(app, ctx);
+  registrarAreasTrabalho(app, ctx);
   registrarAdministracao(app, ctx);
 
   app.use((req, res) => {

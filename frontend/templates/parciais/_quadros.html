@@ -62,10 +62,11 @@
     <h2 class="quadros-titulo">Recebidas pelo chat</h2>
     <div class="quadros-grade">
       {% for c in recebidas_chat %}
-        <a class="quadro-bloco compartilhado demanda-recebida" href="{{ url('cartao_detalhe', c.id) }}" data-quadro-nome="{{ c.titulo }} {{ c.quadro_nome }}">
+        <a class="quadro-bloco compartilhado demanda-recebida cartao-cor cor-{{ c.cor }}" href="{{ url('cartao_detalhe', c.id) }}" data-quadro-nome="{{ c.titulo }} {{ c.quadro_nome }}">
           <b>{{ c.titulo }}</b>
           <span class="quadro-bloco-quem">{{ c.quadro_nome }} · {{ c.lista_nome }}</span>
           <span class="quadro-bloco-numeros">
+            {% if c.demanda and c.tipo_demanda != "geral" %}<span class="pill">{{ c.tipo_demanda_rotulo }}</span>{% endif %}
             {% if c.concluida %}<span class="pill ok">Concluída</span>{% else %}<span>Em aberto</span>{% endif %}
             {% if c.prazo %}<span class="{% if c.atrasada %}pill crit{% endif %}">Prazo {{ c.prazo | data("d/m/Y") }}</span>{% endif %}
           </span>

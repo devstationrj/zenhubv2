@@ -16,6 +16,11 @@ export function conferirImagem(buffer) {
   return achada ? { ext: achada.ext } : { erro: "Envie uma imagem PNG, JPEG, GIF ou WebP." };
 }
 
+/** O tipo dos anexos já validados e gravados com extensão escolhida pelo servidor. */
+export function ehVideo(arquivo) {
+  return /\.(?:mp4|mov|webm)$/i.test(String(arquivo ?? ""));
+}
+
 // Extensoes aceitas como "arquivo" (pelo nome, ja que nao tem assinatura confiavel). Nada que o navegador execute.
 const EXTENSOES_DE_ARQUIVO = new Set(["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "csv", "txt", "zip", "rar", "mp3", "wav", "m4a", "psd", "ai", "srt", "key", "numbers", "pages", "odt", "ods"]);
 
@@ -27,7 +32,9 @@ export function tipoDoAnexo(cabeca, nome) {
   const ftyp = b.length > 12 && b.subarray(4, 8).toString("latin1") === "ftyp";
   if (ftyp) {
     const marca = b.subarray(8, 12).toString("latin1");
-    return { tipo: "video", ext: /^qt/.test(marca) ? "mov" : "mp4" };
+    if (/^qt/.test(marca)) return { tipo: "video", ext: "mov" };
+    // O mesmo contêiner também guarda AVIF, HEIC e áudio; não são vídeos MP4.
+    if (/^(?:isom|iso[2-9]|mp4[12]|avc1|M4V |MSNV|dash)$/.test(marca)) return { tipo: "video", ext: "mp4" };
   }
   if (b.length > 4 && b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return { tipo: "video", ext: "webm" };
   const ext = String(nome ?? "").split(".").pop().toLowerCase();

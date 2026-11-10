@@ -51,7 +51,7 @@
 
     <div class="stack" {% if pode_mexer %}data-soltar-em="{{ l.id }}"{% endif %}>
       {% for c in l.cartoes %}
-        <div class="card cartao-trello cartao-clicavel {% if c.tipo == 'separador' %}cartao-separador cor-{{ c.cor }}{% elif c.demanda %}p-{{ c.prioridade }}{% if c.concluida %} concluida{% endif %}{% else %}cartao-anotacao cor-{{ c.cor }}{% endif %}"
+        <div class="card cartao-trello cartao-clicavel {% if c.tipo == 'separador' %}cartao-separador cor-{{ c.cor }}{% elif c.demanda %}cartao-demanda cor-{{ c.cor }} p-{{ c.prioridade }}{% if c.concluida %} concluida{% endif %}{% else %}cartao-anotacao cor-{{ c.cor }}{% endif %}"
              data-cartao="{{ c.id }}"
              {% if pode_mexer %}data-arrastar data-mover="{{ url('mover_cartao', c.id) }}" data-de="{{ l.id }}"{% endif %}>
           {% if c.tipo == "separador" %}
@@ -65,6 +65,7 @@
 
           {% if c.etiquetas_lista | length %}<div class="cartao-etiquetas">{% for e in c.etiquetas_lista %}<span class="etiqueta etiqueta-equipe cor-{{ e.cor }}">{{ e.nome }}</span>{% endfor %}</div>{% endif %}
           {% if c.demanda %}
+            {% if c.tipo_demanda != "geral" %}<div class="cartao-etiquetas"><span class="etiqueta">{{ c.tipo_demanda_rotulo }}</span></div>{% endif %}
             {% if c.prioridade == "alta" or c.concluida %}
               <div class="cartao-etiquetas">
                 {% if c.concluida %}<span class="etiqueta etiqueta-feita">Concluída</span>{% endif %}

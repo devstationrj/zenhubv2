@@ -7,7 +7,7 @@
    "dev" enquanto não liberou; os outros só depois de liberadas. #}
 {% macro icone(nome) %}
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-  {%- if nome == "visao" -%}<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="11" width="8" height="10" rx="2"/><rect x="3" y="14" width="8" height="7" rx="2"/>
+  {%- if nome == "visao" or nome == "areas" -%}<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="11" width="8" height="10" rx="2"/><rect x="3" y="14" width="8" height="7" rx="2"/>
   {%- elif nome == "agenda" -%}<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>
   {%- elif nome == "demandas" -%}<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/>
   {%- elif nome == "projetos" -%}<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 13h8M8 17h5"/>
@@ -45,12 +45,13 @@
   <div class="navtopo-menu" id="menu-principal">
   <div class="menu-topo"><b>Menu</b><button class="menu-fechar" type="button" data-menu-fechar aria-label="Fechar o menu">×</button></div>
   <nav class="navtopo-abas" aria-label="Seções do painel">
-    {% if ve_aba('visao') or ve_aba('agenda') or ve_aba('demandas') %}<div class="aba-grupo" role="group" aria-label="Operação">
+    {% if ve_aba('visao') or ve_aba('agenda') or ve_aba('demandas') or ve_aba('areas') %}<div class="aba-grupo" role="group" aria-label="Operação">
       <span class="aba-grupo-nome" aria-hidden="true">Operação</span>
       <div class="aba-grupo-itens">
         {{ item("visao", "visao_geral", "Visão geral") }}
         {{ item("agenda", "agenda", "Agenda") }}
         {{ item("demandas", "demandas", "Demandas") }}
+        {{ item("areas", "areas_trabalho", "Áreas de trabalho") }}
       </div>
     </div>
     {% endif %}{% if ve_aba('projetos') or ve_aba('arquivos') %}<div class="aba-grupo" role="group" aria-label="Conteúdo">

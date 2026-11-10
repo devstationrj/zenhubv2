@@ -8,7 +8,7 @@
 {% set pode_imagens = imagens.pode_editar if (imagens.pode_editar is defined) else pode_editar %}
 <section class="panel" id="imagens">
   <header>
-    <h2>Imagens</h2>
+    <h2>Imagens e vídeos</h2>
     <span class="hint">{{ anexos | length }}</span>
   </header>
   <div class="body anexos-corpo">
@@ -16,22 +16,29 @@
     {% if anexos | length %}
       <div class="anexos">
         {% for a in anexos %}
+          {% set video = a.arquivo.endsWith('.mp4') or a.arquivo.endsWith('.mov') or a.arquivo.endsWith('.webm') %}
           <figure class="anexo {% if a.capa %}e-capa{% endif %}">
+            {% if video %}
+            <video class="anexo-video" src="/media/{{ a.arquivo }}" controls preload="metadata" playsinline aria-label="{{ a.nome }}"></video>
+            {% else %}
             <a class="anexo-miniatura" href="/media/{{ a.arquivo }}" target="_blank" rel="noopener"
                data-previa data-previa-nome="{{ a.nome }}" title="Ver em tela cheia">
               <img src="/media/{{ a.arquivo }}" alt="{{ a.nome }}" loading="lazy" decoding="async">
               {% if a.capa %}<span class="anexo-selo">capa</span>{% endif %}
             </a>
+            {% endif %}
             <figcaption>
               <span class="anexo-nome" title="{{ a.nome }}">{{ a.nome }}</span>
               <small>{% if a.quem %}{{ a.quem }} · {% endif %}{{ a.criado_em | data("d/m H:i") }}</small>
+              {% if video %}<a href="/media/{{ a.arquivo }}" download="{{ a.nome }}">Baixar vídeo</a>{% endif %}
               {% if pode_imagens %}
                 <span class="anexo-acoes">
-                  {{ acao("editar", "Tirar capa" if a.capa else "Pôr de capa", url(imagens.capa, imagens.dono, a.id), {
+                  {% if not video %}{{ acao("editar", "Tirar capa" if a.capa else "Pôr de capa", url(imagens.capa, imagens.dono, a.id), {
                        classe: "tiny ghost", metodo: "post", campos: { acao: "tirar" if a.capa else "por" } }) }}
+                  {% endif %}
                   {{ acao("excluir", "Remover", url(imagens.excluir, imagens.dono, a.id), {
-                       classe: "tiny ghost anexo-remover", metodo: "post", rotulo_aria: "Remover a imagem " ~ a.nome,
-                       confirmar: "Remover a imagem “" ~ a.nome ~ "”?", texto: "O arquivo é apagado. Não dá para desfazer." }) }}
+                       classe: "tiny ghost anexo-remover", metodo: "post", rotulo_aria: ("Remover o vídeo " if video else "Remover a imagem ") ~ a.nome,
+                       confirmar: "Remover “" ~ a.nome ~ "”?", texto: "O arquivo é apagado. Não dá para desfazer." }) }}
                 </span>
               {% endif %}
             </figcaption>
@@ -39,7 +46,7 @@
         {% endfor %}
       </div>
     {% elif not pode_imagens %}
-      <div class="empty">Nenhuma imagem anexada.</div>
+      <div class="empty">Nenhuma imagem ou vídeo anexado.</div>
     {% endif %}
 
     {% if pode_imagens %}
@@ -52,9 +59,9 @@
             action="{{ url(imagens.anexar, imagens.dono) }}" data-soltar-imagens>
         <input type="hidden" name="_csrf" value="{{ csrf }}">
         <label>
-          <input type="file" name="imagem" multiple accept="image/png,image/jpeg,image/gif,image/webp">
-          <b>Arraste imagens para cá</b>, cole um print com Ctrl+V ou <u>escolha no computador</u>
-          <small>PNG, JPEG, GIF ou WebP · até 8 MB cada · até 10 por vez</small>
+          <input type="file" name="imagem" multiple accept="image/png,image/jpeg,image/gif,image/webp,video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm">
+          <b>Arraste imagens ou vídeos para cá</b>, cole um print com Ctrl+V ou <u>escolha no computador</u>
+          <small>Imagens até 8 MB · vídeos MP4, MOV ou WebM até 40 MB · até 10 por vez</small>
         </label>
         <button class="btn tiny" type="submit">Anexar</button>
       </form>

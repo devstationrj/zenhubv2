@@ -1,9 +1,9 @@
-<section class="panel">
+<section class="panel cartao-painel-cor cor-{{ cartao.cor }}">
   <header><h2>Ficha</h2></header>
   <div class="body">
     <dl class="ficha">
-      <dt>Tipo</dt>
-      <dd>{{ cartao.tipo_rotulo }}</dd>
+      <dt>{% if cartao.demanda %}Tipo da demanda{% else %}Tipo{% endif %}</dt>
+      <dd>{{ cartao.tipo_demanda_rotulo if cartao.demanda else cartao.tipo_rotulo }}</dd>
 
       <dt>Quadro</dt>
       <dd>{% if recebido_no_chat %}{{ quadro.nome }}{% else %}<a href="{{ url('quadro', quadro.id) }}">{{ quadro.nome }}</a>{% endif %}</dd>
@@ -25,10 +25,10 @@
 
         <dt>Prioridade</dt>
         <dd>{{ cartao.prioridade_rotulo }}</dd>
-      {% else %}
-        <dt>Cor</dt>
-        <dd><span class="cor-amostra cor-{{ cartao.cor }}" aria-hidden="true"></span> {{ cartao.cor_rotulo }}</dd>
       {% endif %}
+
+      <dt>Cor</dt>
+      <dd><span class="cor-amostra cor-{{ cartao.cor }}" aria-hidden="true"></span> {{ cartao.cor_rotulo }}</dd>
 
       <dt>Criado por</dt>
       <dd>{{ cartao.criado_por_nome or "—" }}</dd>
