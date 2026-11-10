@@ -195,7 +195,7 @@ a:hover{text-decoration-color:var(--accent)}
    1px e cantos de 16px, 8px afastada da direita e de baixo. Nada tem sombra.
    ===================================================================== */
 /* A barra lateral fica à esquerda e pode ser RECOLHIDA (22/10/2026): só os ícones,
-   com a seta branca redonda na borda para abrir e fechar (static/js/paginas.js põe
+   com a seta azul redonda no meio da borda para abrir e fechar (static/js/paginas.js põe
    .nav-recolhida no <html>; tema.js restaura a escolha antes de pintar). */
 .app{display:flex; min-height:100vh; background:var(--app-bg)}
 .navtopo{
@@ -204,15 +204,18 @@ a:hover{text-decoration-color:var(--accent)}
   background:var(--nav-bg); color:var(--nav-ink);
   transition:flex-basis .22s cubic-bezier(.2,.8,.2,1);
 }
-/* A seta: um círculo branco com borda fina, metade para fora da barra. */
+/* A seta (10/11/2026): um círculo azul no MEIO da altura, metade para fora da barra,
+   com a seta branca grossa e um anel na cor do fundo para descolar da borda. O
+   `translate` centraliza; o `transform` fica livre para girar quando a barra recolhe. */
 .nav-alternar{
-  position:absolute; top:calc(var(--barra-topo) + 6px); right:-14px; z-index:31;
-  width:28px; height:28px; border-radius:50%; border:1px solid var(--line-strong); background:var(--white); color:var(--ink);
-  display:none; align-items:center; justify-content:center; cursor:pointer; padding:0; box-shadow:0 1px 3px rgba(11,18,48,.12);
-  transition:transform .22s cubic-bezier(.2,.8,.2,1), background-color .12s;
+  position:absolute; top:50%; translate:0 -50%; right:-18px; z-index:31;
+  width:36px; height:36px; border-radius:50%; border:3px solid var(--app-bg); background:var(--accent); color:var(--on-accent);
+  display:none; align-items:center; justify-content:center; cursor:pointer; padding:0;
+  box-shadow:0 2px 8px var(--accent-sub);
+  transition:transform .22s cubic-bezier(.2,.8,.2,1), background-color .12s, scale .12s;
 }
-.nav-alternar svg{width:14px; height:14px}
-.nav-alternar:hover{background:var(--surface-2)}
+.nav-alternar svg{width:18px; height:18px}
+.nav-alternar:hover{background:var(--accent-2); scale:1.08}
 .com-nav-alternar .nav-alternar{display:flex}
 .nav-recolhida .nav-alternar{transform:rotate(180deg)}
 .nav-recolhida .navtopo{flex-basis:64px}

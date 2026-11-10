@@ -1026,7 +1026,8 @@ Com isso, **todas as abas do operacional novo têm tela**; o que decide quem as 
 **Marca e lado** (22/10/2026): o painel se chama **Zen Plus** (desde 09/11/2026; antes, Central Zen) e o logotipo é só "Zen"
 (`static/img/zen.png`, recortado do original — a palavra "Seguros" saiu de todos os nomes e
 logotipos). A **barra lateral fica à esquerda e recolhe** (22/10/2026, depois de um dia à
-direita): a seta branca redonda na borda (`.nav-alternar`, `data-nav-alternar` em `paginas.js`)
+direita): a seta na borda (`.nav-alternar`, `data-nav-alternar` em `paginas.js`; desde 10/11/2026 um
+círculo azul de 36px no **meio da altura**, com a seta branca grossa e um anel na cor do fundo)
 deixa só os ícones (64px, classe `.nav-recolhida` no `<html>`; cada `.aba` leva `title` para o
 nome aparecer ao passar o mouse) e abre de novo. A escolha fica no navegador
 (`central-zen:nav`) e `tema.js` a restaura antes de pintar, como faz com o tema. No celular a
