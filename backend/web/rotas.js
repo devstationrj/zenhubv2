@@ -175,6 +175,7 @@ export const ROTAS = {
   pesquisa: "/pesquisa/",
   pesquisa_resultados: "/pesquisa/resultados/",
   pesquisa_csv: "/pesquisa/resultados/dados.csv",
+  pesquisa_visibilidade: "/administracao/pesquisa/",
   sair: "/contas/sair/",
   senha_propria: "/contas/senha/",
   usuario_proprio: "/contas/usuario/",

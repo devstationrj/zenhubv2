@@ -118,4 +118,34 @@ describe("pesquisa anônima", () => {
     assert.match(csv.texto, /satisfacao;enps/);
     assert.doesNotMatch(csv.texto, /comentário/);
   });
+
+  test("quem administra oculta e mostra a pesquisa; oculta, nada é gravado", async () => {
+    const ana = app.navegador();
+    await ana.entrar("ana");
+    await ana.get("/administracao/");
+    assert.equal((await ana.post("/administracao/pesquisa/", { aberta: "0" })).status, 403);
+
+    const chefe = app.navegador();
+    await chefe.entrar("chefe");
+    const adm = await chefe.get("/administracao/");
+    assert.match(adm.texto, /Ocultar pesquisa/);
+    assert.equal((await chefe.post("/administracao/pesquisa/", { aberta: "0" }, { comCsrf: false })).status, 403);
+    assert.equal((await chefe.post("/administracao/pesquisa/", { aberta: "0" })).status, 302);
+    assert.match((await chefe.get("/administracao/")).texto, /Mostrar pesquisa/);
+
+    const visitante = app.navegador();
+    for (const caminho of ["/contas/entrar/", "/contas/pedir-acesso/"]) {
+      assert.doesNotMatch((await visitante.get(caminho)).texto, /login-pesquisa/);
+    }
+    const fechada = await visitante.get("/pesquisa/");
+    assert.match(fechada.texto, /A pesquisa está fechada/);
+    const antes = (await app.banco.consultar("SELECT id FROM core_respostapesquisa")).length;
+    const r = await visitante.post("/pesquisa/", RESPOSTA);
+    assert.match(r.texto, /A pesquisa está fechada/);
+    assert.equal((await app.banco.consultar("SELECT id FROM core_respostapesquisa")).length, antes);
+    assert.equal((await chefe.get("/pesquisa/resultados/")).status, 200);
+
+    await chefe.post("/administracao/pesquisa/", { aberta: "1", volta: "resultados" });
+    assert.match((await app.navegador().get("/contas/entrar/")).texto, /login-pesquisa/);
+  });
 });

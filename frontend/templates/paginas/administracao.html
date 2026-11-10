@@ -187,6 +187,31 @@
   </section>
 {% endif %}
 
+{# ------------------------------------------------------ pesquisa anônima #}
+<section class="panel" id="pesquisa">
+  <header><h2>Pesquisa anônima</h2>
+    <span class="hint">{% if pesquisa_aberta %}aberta: o botão aparece na tela de entrar{% else %}oculta: o botão sumiu da entrada e ninguém responde{% endif %}</span>
+  </header>
+  <div class="body">
+    <ul class="abas-dev">
+      <li>
+        <div>
+          <div class="rowmain">Pulso da equipe <span class="pill {% if pesquisa_aberta %}ok{% endif %}">{% if pesquisa_aberta %}Aberta{% else %}Oculta{% endif %}</span></div>
+          <div class="rowsub">Ocultar não apaga respostas: os resultados continuam nas Métricas.</div>
+        </div>
+        <span class="acao-inline">
+          <a class="btn tiny" href="{{ url('pesquisa_resultados') }}">Ver resultados</a>
+          <form method="post" action="{{ url('pesquisa_visibilidade') }}" class="acao-inline">
+            <input type="hidden" name="_csrf" value="{{ csrf }}">
+            <input type="hidden" name="aberta" value="{% if pesquisa_aberta %}0{% else %}1{% endif %}">
+            <button class="btn tiny {% if not pesquisa_aberta %}primary{% endif %}" type="submit">{% if pesquisa_aberta %}Ocultar pesquisa{% else %}Mostrar pesquisa{% endif %}</button>
+          </form>
+        </span>
+      </li>
+    </ul>
+  </div>
+</section>
+
 {# ------------------------------------------------ abas em desenvolvimento #}
 {% if abas | length %}
 <section class="panel">

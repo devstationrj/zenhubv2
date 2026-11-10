@@ -25,7 +25,7 @@
 {#
   A pesquisa anônima (10/11/2026): pública, sem login. Sem JavaScript o formulário
   abaixo funciona inteiro (um POST comum). A ilha React (frontend/react/pesquisa.jsx)
-  assume o [data-pesquisa-react] e acrescenta o jogo: fases, XP, conquistas e a chuva
+  assume o [data-pesquisa-react] e acrescenta o jogo: fases em esteira, conquistas e a chuva
   de estrelas no fim. Mudou as perguntas aqui? Mude lá também.
 #}
 <body class="pagina-acesso pagina-pesquisa" data-ceu="forte">
@@ -38,7 +38,13 @@
     <a class="pq-voltar" href="{{ url('entrar') }}">Voltar para a entrada</a>
   </header>
 
-  {% if feito %}
+  {% if fechada %}
+    <section class="pq-folha pq-fim" role="status">
+      <h1>A pesquisa está fechada.</h1>
+      <p>Ela não está recebendo respostas agora. Quando abrir de novo, o botão volta a aparecer na tela de entrar.</p>
+      <p><a class="btn primary" href="{{ url('entrar') }}">Voltar para a entrada</a></p>
+    </section>
+  {% elif feito %}
     <section class="pq-folha pq-fim" data-pesquisa-fim="{{ 'agora' if agora else 'antes' }}" role="status">
       <div class="pq-selo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2.6l2.8 6 6.6.7-4.9 4.5 1.4 6.5L12 17l-5.9 3.3 1.4-6.5L2.6 9.3l6.6-.7z"/></svg></div>
       {% if agora %}

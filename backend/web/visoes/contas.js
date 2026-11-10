@@ -1,6 +1,7 @@
 // Entrar, sair e trocar a propria senha e o proprio nome de usuario.
 
 import * as contas from "../../dominio/contas.js";
+import { estaAberta as pesquisaAberta } from "../../dominio/pesquisa.js";
 import { conferirSenha, hashSenha } from "../../dominio/senhas.js";
 import { DEFINICAO_PEDIR_ACESSO, DEFINICAO_SENHA_PROPRIA, DEFINICAO_USUARIO_PROPRIO } from "../definicoes.js";
 import { Formulario } from "../formulario.js";
@@ -32,6 +33,7 @@ export function registrarContas(app, ctx) {
     return res.status(status).renderizar("contas/entrar.html", {
       erro,
       proximo: caminhoSeguro(req.body?.next || req.query.next, ""),
+      pesquisa_aberta: await pesquisaAberta(banco),
     });
   }
 
@@ -96,6 +98,7 @@ export function registrarContas(app, ctx) {
     }
     return res.renderizar("contas/pedir_acesso.html", {
       form, campos: form.campos(), enviado: feito, nome: form.valores.nome ?? "",
+      pesquisa_aberta: await pesquisaAberta(banco),
     });
   };
   app.route(ROTAS.pedir_acesso).get(pedirAcesso).post(pedirAcesso);

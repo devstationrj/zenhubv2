@@ -8,7 +8,15 @@
 {% block conteudo %}
 <div class="sectionhead centro">
   <p>Respostas sem nome, sem conta e sem data. Só aparece com {{ r.minimo }} respostas ou mais no mês.</p>
-  {% if r.mostrar %}<a class="btn" href="{{ url('pesquisa_csv') }}?ciclo={{ r.ciclo }}">Baixar dados (CSV)</a>{% endif %}
+  <span class="acao-inline">
+    {% if r.mostrar %}<a class="btn" href="{{ url('pesquisa_csv') }}?ciclo={{ r.ciclo }}">Baixar dados (CSV)</a>{% endif %}
+    <form method="post" action="{{ url('pesquisa_visibilidade') }}" class="acao-inline">
+      <input type="hidden" name="_csrf" value="{{ csrf }}">
+      <input type="hidden" name="volta" value="resultados">
+      <input type="hidden" name="aberta" value="{% if aberta %}0{% else %}1{% endif %}">
+      <button class="btn {% if not aberta %}primary{% endif %}" type="submit">{% if aberta %}Ocultar pesquisa{% else %}Mostrar pesquisa{% endif %}</button>
+    </form>
+  </span>
 </div>
 
 {% if r.ciclos | length > 1 %}

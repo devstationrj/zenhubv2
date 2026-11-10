@@ -1158,6 +1158,12 @@ faz a página dizer "Você já respondeu este mês". Quem apaga o cookie consegu
 IP ou conta para impedir isso quebraria o anonimato. Contra robô, `LimiteDeTentativas` por IP só na
 memória (5 envios por hora).
 
+**Ocultar a pesquisa** (11/11/2026): em Administração → **Pesquisa anônima** (e no topo do painel de
+resultados), quem administra clica **Ocultar pesquisa** / **Mostrar pesquisa** (`POST /administracao/pesquisa/`,
+CSRF, `estaAberta`/`definirAberta` em `dominio/pesquisa.js`, chave `pesquisa_aberta` em `core_configuracao`,
+sem migração; sem a chave, está aberta). Oculta, o botão some da entrada e do pedido de acesso e `/pesquisa/`
+diz que está fechada, sem gravar nada. As respostas e os resultados continuam.
+
 **Resultados** em `/pesquisa/resultados/` (botão "Pesquisa anônima" no topo das Métricas), só para quem
 administra (`exigirAdministracao`). Filtro por mês; régua com Respostas, Satisfação média, **eNPS**
 (% promotores 9–10 − % detratores 0–6) e **Índice de clima** (média das 4 notas levada a 0–100); notas

@@ -6,6 +6,8 @@ Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMEN
 
 ### Pesquisa anônima no login (10/11/2026, Claude)
 
+- **11/11/2026**: **Ocultar/Mostrar pesquisa** na Administração (e no painel de resultados); oculta, o
+  botão some do login e `/pesquisa/` não grava. Sem migração (chave em `core_configuracao`). Subido direto.
 - **11/11/2026**: plano de saúde só com "Quero participar" / "Não quero participar" + observações
   (migração **0037**); fases em esteira (não pula para a frente); XP e nível retirados. Subido direto.
 

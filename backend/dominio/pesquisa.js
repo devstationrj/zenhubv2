@@ -7,6 +7,7 @@
 
 import { randomInt } from "node:crypto";
 
+import { gravarConfiguracao } from "./configuracao.js";
 import { hojeNoFuso } from "./tempo.js";
 
 // 11/11/2026: só duas escolhas, mais as observações (`plano_obs`). Respostas antigas
@@ -22,6 +23,18 @@ const MINIMO_DE_RESPOSTAS = 3;
 export const TAMANHO_DO_COMENTARIO = 1500;
 
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
+// Aberta ou oculta (11/11/2026): quem administra fecha a pesquisa na Administração.
+// Oculta, o botão some da entrada e /pesquisa/ não aceita resposta; os resultados ficam.
+// Sem linha em core_configuracao, está aberta (era assim antes da chave existir).
+const CHAVE_ABERTA = "pesquisa_aberta";
+
+export async function estaAberta(banco) {
+  const linha = await banco.um("SELECT valor FROM core_configuracao WHERE chave = ?", [CHAVE_ABERTA]);
+  return linha ? linha.valor === "1" : true;
+}
+
+export const definirAberta = (banco, aberta) => gravarConfiguracao(banco, CHAVE_ABERTA, aberta ? "1" : "0");
 
 export const cicloAtual = (fuso, agora = new Date()) => hojeNoFuso(fuso, agora).slice(0, 7);
 const nomeDoCiclo = (ciclo) => {

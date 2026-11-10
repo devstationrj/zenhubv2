@@ -77,7 +77,7 @@ export async function fontesDaConta(banco, usuario) {
   return vistas;
 }
 
-async function gravarConfiguracao(banco, chave, valor) {
+export async function gravarConfiguracao(banco, chave, valor) {
   const agora = agoraParaBanco();
   const r = await banco.executar("UPDATE core_configuracao SET valor = ?, atualizado_em = ? WHERE chave = ?", [String(valor), agora, chave]);
   if (!r.alterados) await banco.inserir("core_configuracao", { chave, valor: String(valor), atualizado_em: agora }, { retorno: null });

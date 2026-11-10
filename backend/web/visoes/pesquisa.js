@@ -7,7 +7,7 @@
 
 import * as pesquisa from "../../dominio/pesquisa.js";
 import { pizza } from "../graficos.js";
-import { ROTAS } from "../rotas.js";
+import { ROTAS, url } from "../rotas.js";
 import { LimiteDeTentativas, exigirAdministracao, garantirSessao } from "../seguranca.js";
 
 const COOKIE = "pesquisa_respondida";
@@ -38,6 +38,8 @@ export function registrarPesquisa(app, ctx) {
     let valores = {};
     let feito = cicloDoCookie(req) === ciclo;
     let agora = false;
+    // Oculta pela Administração: a página diz que está fechada e nada é gravado.
+    if (!(await pesquisa.estaAberta(banco))) return res.renderizar("contas/pesquisa.html", { fechada: true });
 
     if (req.method === "POST" && !feito) {
       const r = pesquisa.validar(req.body);
@@ -69,8 +71,18 @@ export function registrarPesquisa(app, ctx) {
     const r = await pesquisa.resultados(banco, String(req.query.ciclo ?? pesquisa.cicloAtual(config.fuso)));
     if (r.mostrar) r.pizza_plano = pizza(r.plano, { unidade: "respostas" });
     return res.renderizar("paginas/pesquisa_resultados.html", {
-      aba: "metricas", titulo: "Pesquisa anônima", subtitulo: r.nome, r,
+      aba: "metricas", titulo: "Pesquisa anônima", subtitulo: r.nome, r, aberta: await pesquisa.estaAberta(banco),
     });
+  });
+
+  // Mostrar ou ocultar a pesquisa (botão na Administração e no painel de resultados).
+  app.post(ROTAS.pesquisa_visibilidade, exigirAdministracao, async (req, res) => {
+    const aberta = req.body.aberta === "1";
+    await pesquisa.definirAberta(banco, aberta);
+    ctx.registrar.log(`[administracao] ${req.usuario.username} ${aberta ? "abriu" : "ocultou"} a pesquisa anônima`);
+    ctx.hub.publicar("administracao");
+    const volta = req.body.volta === "resultados" ? url("pesquisa_resultados") : `${url("administracao")}#pesquisa`;
+    return res.redirect(volta);
   });
 
   app.get(ROTAS.pesquisa_csv, exigirAdministracao, async (req, res) => {
