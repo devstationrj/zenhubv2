@@ -5,12 +5,13 @@
 // frontend/react/mural.jsx.
 //
 // É a aba da empresa inteira: toda conta logada entra. Publicar é de quem faz
-// parte do Corporativo (vê essa aba) ou administra; mexer num aviso é de quem o
-// escreveu ou de quem administra (404 para os outros).
+// parte do Corporativo (vê essa aba) ou cuida do Mural (administra, ou está numa
+// equipe que edita o Mural); mexer num aviso é de quem o escreveu ou de quem cuida
+// (404 para os outros); fixar, só de quem cuida.
 
 import * as mural from "../../dominio/mural.js";
 import { ROTAS, url } from "../rotas.js";
-import { exigirAba, exigirAdministracao, exigirLogin } from "../seguranca.js";
+import { exigirAba, exigirLogin } from "../seguranca.js";
 import { formatarData } from "../templates.js";
 import { fluxoDeCriacao, fluxoDeEdicao, fluxoDeExclusao } from "./crud.js";
 import { idDe, naoEncontrado, paginaOuBloco } from "./comum.js";
@@ -19,7 +20,14 @@ import { idDe, naoEncontrado, paginaOuBloco } from "./comum.js";
 const exigirPublicacao = (req, res, next) => {
   if (!req.usuario) return exigirLogin(req, res, next);
   if (mural.podePublicarNoMural(req.usuario, req.veAba)) return next();
-  return res.status(403).renderizar("erros/403.html", { titulo: "Sem permissão", mensagem: "Só quem faz parte do Corporativo publica no Mural." });
+  return res.status(403).renderizar("erros/403.html", { titulo: "Sem permissão", mensagem: "Só quem faz parte do Corporativo ou de uma equipe que edita o Mural publica nele." });
+};
+
+/** Fixar é de quem cuida do Mural (quem administra ou está numa equipe que o edita). */
+const exigirCuidadoDoMural = (req, res, next) => {
+  if (!req.usuario) return exigirLogin(req, res, next);
+  if (mural.cuidaDoMural(req.usuario)) return next();
+  return res.status(403).renderizar("erros/403.html", { titulo: "Sem permissão", mensagem: "Só quem cuida do Mural fixa avisos." });
 };
 
 export function registrarMural(app, ctx) {
@@ -53,6 +61,7 @@ export function registrarMural(app, ctx) {
   const dadosComuns = (req) => ({
     aba: "mural",
     pode_publicar: mural.podePublicarNoMural(req.usuario, req.veAba),
+    cuida_do_mural: mural.cuidaDoMural(req.usuario),
   });
 
   app.get(ROTAS.mural, exigirAba("mural"), async (req, res) => {
@@ -92,7 +101,7 @@ export function registrarMural(app, ctx) {
   app.route(ROTAS.editar_aviso).all(exigirAba("mural"), exigirPublicacao, fluxoDeEdicao(ctx, ficha));
   app.route(ROTAS.excluir_aviso).all(exigirAba("mural"), exigirPublicacao, fluxoDeExclusao(ctx, ficha));
 
-  app.post(ROTAS.fixar_aviso, exigirAba("mural"), exigirAdministracao, async (req, res) => {
+  app.post(ROTAS.fixar_aviso, exigirAba("mural"), exigirCuidadoDoMural, async (req, res) => {
     const id = idDe(req.params.pk);
     const r = id ? await mural.alternarFixado(banco, id) : null;
     if (r === null) return naoEncontrado(res);

@@ -35,6 +35,7 @@ import { registrarAjusteDeImagem } from "./visoes/ajuste-imagem.js";
 import { todos as ajustesDeImagem } from "../dominio/ajuste-imagem.js";
 import * as notificacoes from "../dominio/notificacoes.js";
 import { mensagensNaoLidas } from "../dominio/chat.js";
+import { contaEditaOMural } from "../dominio/mural.js";
 import { registrarEventos } from "./visoes/eventos.js";
 import { registrarInicio } from "./visoes/inicio.js";
 import { registrarPaginas } from "./visoes/paginas.js";
@@ -114,6 +115,8 @@ export function criarApp(deps) {
       const efetivas = req.usuario ? await abasDaConta(banco, req.usuario, liberadas) : {};
       res.locals.ve_aba = (aba) => veAba(req.usuario, aba, efetivas);
       req.veAba = res.locals.ve_aba;
+      // Cuida do Mural quem esta numa equipe que o edita (dominio/mural.js, cuidaDoMural).
+      if (req.usuario && !podeAdministrar(req.usuario)) req.usuario.edita_mural = await contaEditaOMural(banco, req.usuario.id);
     } catch (erro) {
       return next(erro);
     }

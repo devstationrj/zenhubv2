@@ -72,6 +72,7 @@ export async function listarEquipes(banco) {
       cor_rotulo: rotuloDaCor(e.cor, criadas),
       pai_id: e.pai_id ?? null,
       sem_lider: Boolean(e.sem_lider),
+      edita_mural: Boolean(e.edita_mural),
       lider,
       membros: todos.filter((p) => p.id !== e.lider_id),
       total: todos.length,
@@ -188,7 +189,7 @@ export async function salvarEquipe(banco, valores, equipe = null) {
   if (lider) membros.add(lider);
 
   return banco.transacao(async (tx) => {
-    const dados = { nome: valores.nome, cor: valores.cor, descricao: valores.descricao ?? "", lider, sem_lider: semLider, pai: valores.pai ?? null };
+    const dados = { nome: valores.nome, cor: valores.cor, descricao: valores.descricao ?? "", lider, sem_lider: semLider, edita_mural: Boolean(valores.edita_mural), pai: valores.pai ?? null };
     let id = equipe?.id;
     if (equipe) await repositorio.atualizar(tx, "equipe", equipe.id, dados);
     else id = await repositorio.inserir(tx, "equipe", dados);

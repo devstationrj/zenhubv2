@@ -202,6 +202,8 @@ export const MODELOS = {
       lider: relacao("lider", "líder", "responsavel"),
       // Equipe sem lider de proposito (06/11/2026): nem a vaga "Sem lider" aparece.
       sem_lider: { tipo: "booleano", rotulo: "esta equipe não tem líder", padrao: false },
+      // Equipe que edita o Mural (10/11/2026): os membros cuidam de todos os avisos.
+      edita_mural: { tipo: "booleano", rotulo: "esta equipe edita o Mural", padrao: false },
       // A hierarquia do organograma (04/11/2026): a equipe de cima e a ordem entre irmas.
       pai: relacao("pai", "equipe de cima", "equipe"),
       posicao: inteiro("posição", INT),

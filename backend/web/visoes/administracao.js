@@ -103,7 +103,7 @@ export function registrarAdministracao(app, ctx) {
     const form = new Formulario(banco, definicaoDeEquipe(pessoas, pais), {
       dados: enviado ? req.body : null,
       usuario: req.usuario,
-      instancia: equipe ? { id: equipe.id, nome: equipe.nome, cor: equipe.cor, descricao: equipe.descricao, lider_id: equipe.lider?.id ?? null, sem_lider: Boolean(equipe.sem_lider), pai: equipe.pai_id ? String(equipe.pai_id) : "", membros: atuais } : null,
+      instancia: equipe ? { id: equipe.id, nome: equipe.nome, cor: equipe.cor, descricao: equipe.descricao, lider_id: equipe.lider?.id ?? null, sem_lider: Boolean(equipe.sem_lider), edita_mural: Boolean(equipe.edita_mural), pai: equipe.pai_id ? String(equipe.pai_id) : "", membros: atuais } : null,
     });
     await form.carregar(); // as cores da paleta no campo cor
 

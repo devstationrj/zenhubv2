@@ -61,6 +61,16 @@ export function ddlChatFixadas(dialeto) {
   return [`ALTER TABLE core_conversamembro ADD COLUMN fixada_em ${t.dataHora} NULL`];
 }
 
+/** Equipe que edita o Mural (0033): os membros publicam, editam, excluem e fixam qualquer aviso. */
+export function ddlEquipeEditaMural() {
+  return ["ALTER TABLE core_equipe ADD COLUMN edita_mural smallint NOT NULL DEFAULT 0"];
+}
+
+/** O pedido de 10/11/2026: a equipe Marketing edita o Mural (se existir; no banco local pode nao haver). */
+export async function marketingEditaOMural(tx) {
+  await tx.executar("UPDATE core_equipe SET edita_mural = 1 WHERE LOWER(nome) = 'marketing'");
+}
+
 /** Equipe que nao tem lider (0032): o organograma nao mostra a vaga "Sem lider". */
 export function ddlEquipeSemLider() {
   return ["ALTER TABLE core_equipe ADD COLUMN sem_lider smallint NOT NULL DEFAULT 0"];

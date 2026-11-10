@@ -11,6 +11,8 @@ import {
   ddlChatFixadas,
   ddlChatArquivadas,
   ddlEquipeSemLider,
+  ddlEquipeEditaMural,
+  marketingEditaOMural,
   ddlPushInscricoes,
   ddlAbasPorEquipe,
   ddlMidiasTrello,
@@ -264,6 +266,14 @@ export const MIGRACOES = [
     id: "0032_equipe_sem_lider",
     descricao: "Equipe que não tem líder: o organograma deixa de mostrar a vaga.",
     async aplicar(tx) { await tx.executarDdl(ddlEquipeSemLider()); },
+  },
+  {
+    id: "0033_equipe_edita_mural",
+    descricao: "Equipe que edita o Mural (publica, edita, exclui e fixa qualquer aviso); a Marketing já nasce marcada.",
+    async aplicar(tx) {
+      await tx.executarDdl(ddlEquipeEditaMural());
+      await marketingEditaOMural(tx);
+    },
   },
 ];
 

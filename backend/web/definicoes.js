@@ -9,6 +9,7 @@ import { equipesDaPessoa } from "../dominio/equipes.js";
 import { alcanceDaEquipe, filtroDeEquipe } from "../dominio/alcance-equipe.js";
 import { HEX_VALIDO } from "../dominio/paleta.js";
 import { NIVEIS, podeAdministrar } from "../dominio/permissoes.js";
+import { cuidaDoMural } from "../dominio/mural.js";
 import { validarSenha } from "../dominio/senhas.js";
 import * as contas from "../dominio/contas.js";
 import * as repositorio from "../dominio/repositorio.js";
@@ -204,7 +205,7 @@ export const DEFINICOES = {
     campos: [
       { nome: "titulo", placeholder: "Ex.: Reunião geral na sexta às 10h" },
       { nome: "capa", ajuda: "Opcional, em paisagem. Aparece no destaque, nos importantes e na esteira do mural." },
-      { nome: "fixado", somenteQuem: podeAdministrar, ajuda: "Vira o destaque do mural, em cima de todos os outros." },
+      { nome: "fixado", somenteQuem: cuidaDoMural, ajuda: "Vira o destaque do mural, em cima de todos os outros." },
       { nome: "texto", linhas: 8, placeholder: "O recado. Cada linha vira uma chamada embaixo do título." },
     ],
   },
@@ -401,6 +402,7 @@ export function definicaoDeEquipe(pessoas, pais = []) {
       { nome: "lider", tipo: "escolha", rotulo: "líder do setor", opcoes: opcoes.map(([v, r]) => [v, r]), branco: true,
         ajuda: "Escolha quem responde pelo setor. O líder entra automaticamente como membro. Isso não altera o nível de acesso da conta." },
       { nome: "sem_lider", ajuda: "Para grupos sem chefia, como os fundadores ou um comitê: o organograma deixa de mostrar a vaga \"Sem líder\". Marcar desfaz o líder escolhido acima." },
+      { nome: "edita_mural", ajuda: "Quem está na equipe publica, edita, exclui e fixa qualquer aviso do Mural." },
       { nome: "membros", tipo: "multipla", rotulo: "membros", opcoes, numerico: true, branco: true,
         ajuda: "Uma pessoa pode participar de vários setores. Administradores e superusuários também podem ser membros e líderes." },
       { nome: "descricao", linhas: 3, placeholder: "Ex.: Grava, edita e entrega os vídeos do podcast e das redes." },
@@ -409,6 +411,7 @@ export function definicaoDeEquipe(pessoas, pais = []) {
     async validar(form) {
       form.valores.pai = form.valores.pai ? Number(form.valores.pai) : null;
       form.valores.sem_lider = Boolean(form.valores.sem_lider);
+      form.valores.edita_mural = Boolean(form.valores.edita_mural);
       if (form.valores.lider && !form.valores.sem_lider) form.valores.lider = Number(form.valores.lider);
       else form.valores.lider = null;
     },

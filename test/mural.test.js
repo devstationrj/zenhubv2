@@ -191,4 +191,55 @@ describe("mural", () => {
     assert.equal(destaque(t), String(vaga.id));
     assert.deepEqual(naEsteira(t), [vaga.id, podcast.id, stories.id, metas.id, reuniao.id].map(String));
   });
+
+  test("a equipe que edita o Mural (10/11/2026): os membros publicam, editam, excluem e fixam qualquer aviso", async () => {
+    const reuniao = await porTitulo("Reunião geral na sexta"); // da Ana
+    const metas = await porTitulo("Metas do trimestre");       // do admin
+    const caioPessoa = (await app.banco.um("SELECT id FROM core_responsavel WHERE nome = 'Caio Reis'")).id;
+    const marcar = async (sim) => {
+      await admin.get(`/administracao/equipes/${fora.id}/editar/`);
+      const r = await admin.post(`/administracao/equipes/${fora.id}/editar/`, { nome: "Fora", cor: "azul", lider: String(caioPessoa), ...(sim ? { edita_mural: "on" } : {}) });
+      assert.equal(r.status, 302);
+    };
+
+    // A caixa aparece no formulario da equipe e grava.
+    assert.match((await admin.get(`/administracao/equipes/${fora.id}/editar/`)).texto, /name="edita_mural"/);
+    await marcar(true);
+    assert.equal((await app.banco.um("SELECT edita_mural FROM core_equipe WHERE id = ?", [fora.id])).edita_mural, 1);
+    assert.match((await admin.get(`/administracao/equipes/${fora.id}/editar/`)).texto, /name="edita_mural" id="id_edita_mural" checked/);
+
+    // O Caio nao ve o Corporativo, mas a equipe dele edita o Mural.
+    assert.match((await caio.get("/mural/")).texto, /\/mural\/novo\//);
+    assert.match((await caio.get("/mural/novo/")).texto, /name="fixado"/, "quem cuida do Mural fixa ao publicar");
+    assert.equal((await escrever(caio, { titulo: "Aviso do Caio", texto: "x" })).status, 302);
+    const folha = (await caio.get(`/mural/${reuniao.id}/`)).texto;
+    assert.match(folha, new RegExp(`/mural/${reuniao.id}/editar/`), "edita o aviso de outra pessoa");
+    assert.match(folha, new RegExp(`/mural/${reuniao.id}/fixar/`));
+    assert.equal((await caio.get(`/mural/${reuniao.id}/editar/`)).status, 200);
+    assert.equal((await caio.post(`/mural/${reuniao.id}/fixar/`)).status, 302);
+    assert.equal((await porTitulo("Reunião geral na sexta")).fixado, 1);
+    await caio.get(`/mural/${metas.id}/excluir/`);
+    assert.equal((await caio.post(`/mural/${metas.id}/excluir/`)).status, 302);
+    assert.equal(await porTitulo("Metas do trimestre"), undefined, "exclui o aviso do admin");
+
+    // Quem nao esta na equipe continua so com os proprios avisos.
+    assert.equal((await leitor.get(`/mural/${reuniao.id}/editar/`)).status, 404);
+    await leitor.get(`/mural/${reuniao.id}/`);
+    assert.equal((await leitor.post(`/mural/${reuniao.id}/fixar/`)).status, 403);
+
+    // Desmarcar devolve a regra de antes, na hora.
+    await marcar(false);
+    assert.equal((await caio.get("/mural/novo/")).status, 403);
+    assert.equal((await caio.get(`/mural/${reuniao.id}/editar/`)).status, 403);
+  });
+
+  test("a migracao 0033 marca a equipe Marketing (sem diferenciar maiusculas)", async () => {
+    const { marketingEditaOMural } = await import("../backend/banco/esquema.js");
+    const mkt = await app.banco.um("SELECT id FROM core_equipe WHERE nome = 'Marketing'");
+    await app.banco.executar("UPDATE core_equipe SET edita_mural = 0");
+    await marketingEditaOMural(app.banco);
+    const marcadas = await app.banco.consultar("SELECT id FROM core_equipe WHERE edita_mural = 1");
+    assert.deepEqual(marcadas.map((e) => e.id), [mkt.id], "so a Marketing");
+    await app.banco.executar("UPDATE core_equipe SET edita_mural = 0");
+  });
 });

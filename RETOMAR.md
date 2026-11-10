@@ -4,6 +4,38 @@
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
 
+### Gráficos interativos nas Métricas: montanha e pizza em React (10/11/2026, Claude)
+
+- Pedido: "atualizar os dashboards para ficarem interativos (os de integração primeiro)", com montanha e
+  pizza, pegando ideias de um `StatsCard` em React com framer-motion (cartão que sobe no hover, ícone,
+  variação). Depois: **dashboards personalizados por setor** (próximo passo, ainda não começado).
+- Nova ilha `frontend/react/graficos.jsx` → `static/js/graficos-react.js` (no `PACOTES` do
+  `construir.mjs`). Sem framer-motion: o movimento é CSS + `requestAnimationFrame`, para não pesar.
+  Gráfico novo: `pizza()` em `backend/web/graficos.js` e o macro `parciais/_pizza.html`. Detalhes em
+  DOCUMENTACAO.md ("Os gráficos são interativos, em React"). Sem migração.
+- Pizzas aplicadas: CRM (origem, valor vendido por atendente), Conversas (por canal, origem dos contatos
+  novos) e Anúncios (investimento e leads por plataforma no mês). "Por assunto" do Conversas continua em
+  barras (muitas categorias, nomes longos).
+- O antigo `frontend/static/js/graficos.js` foi apagado (a ilha React faz o que ele fazia).
+- **Pendente**: conferir no navegador com dados reais (a conferência foi com dados de exemplo) e rodar
+  o `npm test` inteiro na máquina do Guilherme (no ambiente do Claude o esbuild instalado é o do Windows,
+  então só o `test/react.test.js` "pacote em dia" não roda lá; os testes de Métricas, Visão geral,
+  canais, Conversas, CRM e alcance passaram).
+  O pacote foi gerado fora da máquina com as mesmas versões do `package-lock` (React 19.3.0, esbuild
+  0.28.2); se `test/react.test.js` acusar pacote velho, `npm run build` resolve.
+- Nada foi commitado: o push no `separa-backend-frontend` tira o Render do ar por 1–2 min.
+
+### A equipe Marketing edita o Mural (10/11/2026, Claude)
+
+- Pedido: "libera a edição do mural para toda equipe do marketing". Caixa **esta equipe edita o Mural**
+  no formulário da equipe (migração **0033_equipe_edita_mural**, `core_equipe.edita_mural`), que já
+  marca a equipe Marketing. Os membros publicam, editam, excluem e fixam qualquer aviso.
+- **Premissas assumidas**: "edição" inclui mexer nos avisos dos outros e fixar (tudo o que quem
+  administra faz no Mural); vale para qualquer membro da equipe, seja qual for o nível da conta.
+- Aplicada no SQLite local (lá não há equipe Marketing; backup em
+  `central-zen-backups/db-antes-equipe-edita-mural-*.sqlite3`). No Render roda sozinha ao subir e
+  marca a Marketing de lá.
+
 ### O nome passa a ser Zen Plus (09/11/2026, Claude)
 
 - Todo texto que se lê diz **Zen Plus** (no masculino: "no Zen Plus"). Ficaram com o nome antigo as
@@ -12,7 +44,7 @@ Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMEN
 - Um **servidor MCP** (assistentes de IA, feito com as skills de MCP baixadas) chegou a ser construído
   e foi **descartado pelo usuário**: não faz sentido no sistema. Nada dele foi para o git; a migração
   `0033_chaves_mcp` foi desfeita no SQLite local (backup em
-  `central-zen-backups/db-antes-descartar-mcp-*.sqlite3`). O número 0033 está livre.
+  `central-zen-backups/db-antes-descartar-mcp-*.sqlite3`). O número 0033 ficou com a equipe que edita o Mural.
 
 ### Todas as métricas do RD Conversas (06/11/2026, Claude)
 

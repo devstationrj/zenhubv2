@@ -4,8 +4,12 @@
 // Quem vê: toda conta logada — o Mural é a aba da empresa inteira, seja qual for o
 // nível ou a configuração das equipes, e todo aviso é para todo mundo (não se escolhe
 // equipe nem "tipo" ao publicar; a coluna equipe_id ficou no banco por histórico e é
-// ignorada na leitura). Quem publica: quem faz parte do Corporativo (vê essa aba), ou
-// quem administra. Quem mexe num aviso: quem o escreveu, ou quem administra.
+// ignorada na leitura). Quem publica: quem faz parte do Corporativo (vê essa aba), quem
+// CUIDA do Mural ou quem administra. Quem mexe num aviso: quem o escreveu, ou quem cuida.
+// Cuida do Mural (10/11/2026): quem administra e quem está numa equipe marcada com
+// "esta equipe edita o Mural" (core_equipe.edita_mural; a Marketing nasce marcada) —
+// publica, edita, exclui e fixa qualquer aviso. A marca vem em usuario.edita_mural,
+// posta a cada pedido pelo app.js (contaEditaOMural).
 //
 // O enquadramento (dadosDoPalco) divide os avisos sozinho, sem ninguém escolher:
 //   - o DESTAQUE, grande à esquerda: o fixado mais recente, ou o aviso mais novo;
@@ -20,20 +24,38 @@ import { agoraParaBanco } from "./tempo.js";
 const IMPORTANTES = 3;
 const NA_ESTEIRA = 30;
 
+/** A conta está numa equipe que edita o Mural? (Uma consulta; o app.js a faz a cada pedido.) */
+export async function contaEditaOMural(banco, usuarioId) {
+  const r = await banco.um(
+    `SELECT 1 AS sim FROM core_equipemembro m
+       JOIN core_responsavel r ON r.id = m.pessoa_id
+       JOIN core_equipe e ON e.id = m.equipe_id
+      WHERE r.usuario_id = ? AND e.edita_mural = 1 LIMIT 1`,
+    [usuarioId],
+  );
+  return Boolean(r);
+}
+
+/** Quem cuida do Mural: administra, ou está numa equipe que edita o Mural. Mexe em todo aviso e fixa. */
+export function cuidaDoMural(usuario) {
+  if (!usuario) return false;
+  return podeAdministrar(usuario) || Boolean(usuario.edita_mural);
+}
+
 /**
- * Publica no Mural quem faz parte do Corporativo — quem vê essa aba, pela
- * configuração das equipes — e quem administra. O nível de edição não entra:
- * a Diretoria que está no Corporativo publica; o Marketing que não está, não.
+ * Publica no Mural quem cuida dele e quem faz parte do Corporativo — quem vê essa
+ * aba, pela configuração das equipes. O nível de edição não entra: a Diretoria que
+ * está no Corporativo publica; quem não está nem cuida do Mural, não.
  */
 export function podePublicarNoMural(usuario, veAba) {
   if (!usuario) return false;
-  if (podeAdministrar(usuario)) return true;
+  if (cuidaDoMural(usuario)) return true;
   return Boolean(veAba?.("perfis"));
 }
 
 export function podeMexerNoAviso(usuario, aviso) {
   if (!usuario) return false;
-  if (podeAdministrar(usuario)) return true;
+  if (cuidaDoMural(usuario)) return true;
   return Boolean(aviso?.criado_por_id) && aviso.criado_por_id === usuario.id;
 }
 
@@ -102,7 +124,7 @@ export function dadosDoPalco(lista, urlDe) {
   };
 }
 
-/** Fixa ou desafixa (quem administra). */
+/** Fixa ou desafixa (quem cuida do Mural). */
 export async function alternarFixado(banco, id) {
   const a = await banco.um("SELECT fixado FROM core_aviso WHERE id = ?", [id]);
   if (!a) return null;

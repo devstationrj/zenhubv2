@@ -703,6 +703,16 @@ de edição não entra: a Diretoria que está no Corporativo publica, o Marketin
 (403). (4) O aviso ganhou **capa** (`core_aviso.capa`, `media/mural/`, via `imagemPropria`; excluir
 apaga o arquivo).
 
+**A equipe que edita o Mural** (10/11/2026, migração `0033_equipe_edita_mural`, pedida para "toda a equipe
+do Marketing"): a caixa **esta equipe edita o Mural** no formulário da equipe (`core_equipe.edita_mural`;
+a migração já marca a equipe chamada Marketing, sem diferenciar maiúsculas — no banco local não há
+Marketing, no Render há). Quem está numa equipe marcada **cuida do Mural** (`cuidaDoMural` em
+`dominio/mural.js`), como quem administra: publica mesmo sem ver o Corporativo, edita e exclui
+**qualquer** aviso e fixa (o botão Fixar da folha, a rota `fixar_aviso` e o campo "fixado" do formulário).
+A marca vem em `usuario.edita_mural`, posta a cada pedido pelo `app.js` (`contaEditaOMural`), então
+marcar, desmarcar ou mudar alguém de equipe vale na hora. Quem não cuida continua com os próprios
+avisos (404 nos outros, 403 em fixar). `test/mural.test.js` cobre a caixa, as permissões e a migração.
+
 **O enquadramento se divide sozinho** (`dadosDoPalco` em `dominio/mural.js`), sem ninguém escolher
 "tipo": a fila é fixados primeiro e depois do mais novo ao mais velho; o primeiro é o **destaque**
 (`.portal-principal`, grande à esquerda: a capa em cima se houver, o selo FIXADO que pulsa ou
@@ -1198,8 +1208,8 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   (carrega `tema.js`); usa as fontes e os tokens comuns, com fundo fixo para o céu. Sem degradê, sem vidro,
   sem brilho.
 - **Sem framework de frontend nas telas do painel.** Templates e CSS; JavaScript só onde
-  paga o custo. **As exceções são três ilhas React**: a caixa de entrar, os botões de ação e o
-  palco do Mural (mosaico e esteira, 03/11/2026). **A caixa de entrar é React** (desde 01/10/2026): o fonte é `frontend/react/login.jsx` e `npm run build` gera
+  paga o custo. **As exceções são quatro ilhas React**: a caixa de entrar, os botões de ação, o
+  palco do Mural (mosaico e esteira, 03/11/2026) e os gráficos das Métricas e da Visão geral (10/11/2026). **A caixa de entrar é React** (desde 01/10/2026): o fonte é `frontend/react/login.jsx` e `npm run build` gera
   `frontend/static/js/login-react.js`, que **vai para o git** — o servidor não precisa de
   React nem de esbuild (são `devDependencies`). O template continua mandando o formulário
   pronto: sem JavaScript ele funciona igual, e o envio segue sendo um POST comum. Mexeu no
@@ -1227,6 +1237,28 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   da tela: formulário continua em página própria. Confirmar é o mesmo POST da página de
   confirmação. Um `MutationObserver` monta os botões que o tempo real traz; com a janela
   aberta, o bloco de onde ela saiu fica `data-segurar`. O pacote tem ~70 KB comprimido.
+- **Os gráficos são interativos, em React** (10/11/2026, pedido: "dashboards interativos, montanha e
+  pizza", com o cartão que sobe no mouse como referência). O servidor continua fazendo a conta e o
+  desenho (`backend/web/graficos.js`: `montanha` e, novo, `pizza`; macros `parciais/_montanha.html` e
+  `parciais/_pizza.html`), e sem JavaScript tudo aparece, com a tabela "Ver os números". A ilha
+  `frontend/react/graficos.jsx` (→ `static/js/graficos-react.js`, só nas Métricas e na Visão geral; o
+  antigo `static/js/graficos.js` saiu do `base.html`) assume o miolo de cada gráfico:
+  - **montanha**: a linha se desenha da esquerda na primeira vez, a mira segue o mouse (ou ← → Home End)
+    com a caixinha do valor, e número novo do tempo real faz a linha escorregar do desenho velho para o novo;
+  - **pizza (rosca)**: as fatias se abrem do meio-dia, a fatia em foco salta e o miolo mostra nome, parte e
+    valor; **clicar num nome da legenda tira a parte da conta** (as porcentagens se refazem; sempre sobra uma).
+    Regras em `pizza()`: só partes de um todo, da maior para a menor, no máximo cinco cores
+    (`--serie-1..5`, uma escala por tema, ordem conferida para daltonismo) e o resto em "Outros"
+    (`--serie-outros`, cinza, sempre por último); a legenda sempre traz nome, valor e porcentagem;
+  - **números** (`.metricas-numero b`, `.chcard dd`, `.kpi .v`, destaque da montanha) contam até o valor;
+    com número novo, do velho para o novo. Nomes e tempos ("1h05") ficam como estão.
+  Os cartões de número (`.metricas-numero`, `.chcard`) sobem 4px no mouse e podem levar um ícone no canto
+  (`.metricas-numero-icone`, com o macro `icone`). O tempo real troca o bloco inteiro: a ilha desmonta em
+  `vivo:antes`, guarda o que estava na tela por chave (`data-chave`) e remonta em `vivo:depois`; a
+  animação de entrada é uma vez por gráfico na visita. `prefers-reduced-motion`: tudo aparece pronto.
+  Onde há pizza: CRM ("De onde vieram" por origem e "Quem vendeu quanto" por atendente), Conversas
+  ("Por canal" e a origem dos contatos novos) e Anúncios ("Onde foi o investimento" e "De onde vieram os
+  leads", só canais com número do mês mais recente, `pizzasDosCanais`). Pacote ~73 KB comprimido.
 - **Métricas tem um seletor de integrações** (Todas, RD Station e cada plataforma de
   `CANAL_DA_INTEGRACAO`). A escolha vai na URL (`?fonte=`), a tela traz sempre todas as
   seções e o atributo `data-fonte-ativa` decide qual aparece; `static/js/metricas.js` só

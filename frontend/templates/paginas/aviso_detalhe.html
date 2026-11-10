@@ -6,7 +6,7 @@
   <a class="btn tiny ghost" href="{{ url('mural') }}">&larr; Voltar ao mural</a>
   <div class="spacer"></div>
   {% if aviso.pode_mexer %}
-    {% if pode_administrar %}
+    {% if cuida_do_mural %}
       <form method="post" action="{{ url('fixar_aviso', aviso.id) }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn tiny ghost" type="submit">{% if aviso.fixado %}Desafixar{% else %}Fixar{% endif %}</button></form>
     {% endif %}
     {% if aviso.capa %}<a class="btn tiny ghost" href="{{ url('ajustar_imagem') }}?arquivo={{ aviso.capa | urlencode }}&amp;next={{ caminho | urlencode }}">Ajustar a capa</a>{% endif %}
