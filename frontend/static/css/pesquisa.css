@@ -46,6 +46,7 @@
 .pq-mapa .feita svg{fill:var(--pq-ouro)}
 .pq-mapa .atual button{color:var(--ink)}
 .pq-mapa .atual svg{box-shadow:inset 0 0 0 2px var(--accent); transform:scale(1.12)}
+.pq-mapa .travada button{cursor:not-allowed; opacity:.45}
 .pq-mapa button:focus-visible{outline:2px solid var(--accent); outline-offset:2px; border-radius:8px}
 
 .pq-palco{position:relative}
@@ -95,7 +96,7 @@
 .pq-conquista{min-height:1.4em; margin:0; text-align:center; font-weight:600; color:var(--accent-ink)}
 .pq-conquista:not(:empty){animation:pq-entra .3s cubic-bezier(.2,.8,.2,1)}
 
-.pq-flutua{position:absolute; pointer-events:none; font-weight:700; color:var(--accent); font-size:14px; transform:translate(-50%,-50%); animation:pq-sobe .9s ease-out forwards}
+
 
 .pq-fim{text-align:center; display:grid; justify-items:center; gap:6px}
 .pq-fim h1{font-size:28px; margin:8px 0 0}

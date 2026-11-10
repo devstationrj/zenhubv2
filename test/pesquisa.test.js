@@ -7,7 +7,7 @@ import { after, before, describe, test } from "node:test";
 import { cicloAtual } from "../backend/dominio/pesquisa.js";
 import { subir } from "./apoio-web.js";
 
-const RESPOSTA = { satisfacao: "4", enps: "9", clima: "5", lideranca: "3", reconhecimento: "4", plano: "Participo", comentario: "  Mais reuniões curtas.  " };
+const RESPOSTA = { satisfacao: "4", enps: "9", clima: "5", lideranca: "3", reconhecimento: "4", plano: "Quero participar", plano_obs: " Incluir dependentes. ", comentario: "  Mais reuniões curtas.  " };
 
 async function colunas(banco) {
   if (banco.dialeto === "sqlite") return (await banco.consultar("PRAGMA table_info(core_respostapesquisa)")).map((c) => c.name).sort();
@@ -35,7 +35,7 @@ describe("pesquisa anônima", () => {
 
   test("a tabela não tem nenhuma coluna que identifique ou date a resposta", async () => {
     assert.deepEqual(await colunas(app.banco),
-      ["ciclo", "clima", "comentario", "enps", "id", "lideranca", "plano", "reconhecimento", "satisfacao"]);
+      ["ciclo", "clima", "comentario", "enps", "id", "lideranca", "plano", "plano_obs", "reconhecimento", "satisfacao"]);
   });
 
   test("abre sem login, recusa sem CSRF e grava uma linha anônima", async () => {
@@ -59,6 +59,8 @@ describe("pesquisa anônima", () => {
     const ultima = linhas.at(-1);
     assert.equal(ultima.ciclo, cicloAtual(app.config.fuso));
     assert.equal(ultima.comentario, "Mais reuniões curtas.");
+    assert.equal(ultima.plano, "Quero participar");
+    assert.equal(ultima.plano_obs, "Incluir dependentes.");
     assert.equal(Number(ultima.enps), 9);
 
     const de_novo = await nav.get("/pesquisa/");
@@ -72,7 +74,7 @@ describe("pesquisa anônima", () => {
     const nav = app.navegador();
     await nav.get("/pesquisa/");
     const antes = (await app.banco.consultar("SELECT id FROM core_respostapesquisa")).length;
-    const r = await nav.post("/pesquisa/", { ...RESPOSTA, satisfacao: "6", enps: "11", plano: "Talvez", comentario: "x".repeat(1501) });
+    const r = await nav.post("/pesquisa/", { ...RESPOSTA, satisfacao: "6", enps: "11", plano: "Participo", comentario: "x".repeat(1501) });
     assert.equal(r.status, 400);
     assert.match(r.texto, /Escolha de 1 a 5 estrelas/);
     assert.match(r.texto, /Escolha uma nota de 0 a 10/);
@@ -93,7 +95,7 @@ describe("pesquisa anônima", () => {
     const chefe = app.navegador();
     await chefe.entrar("chefe");
     const inserir = (c) => app.banco.inserir("core_respostapesquisa", {
-      ciclo, satisfacao: 4, enps: 10, clima: 4, lideranca: 4, reconhecimento: 4, plano: "Participo", comentario: c,
+      ciclo, satisfacao: 4, enps: 10, clima: 4, lideranca: 4, reconhecimento: 4, plano: "Quero participar", plano_obs: c ? `obs ${c}` : null, comentario: c,
     });
     await inserir("um comentário");
     await inserir(null);
@@ -110,6 +112,7 @@ describe("pesquisa anônima", () => {
     assert.match(r.texto, /\+100/);
     assert.match(r.texto, /um comentário/);
     assert.match(r.texto, /Plano de saúde/);
+    assert.match(r.texto, /obs um comentário/);
     const csv = await chefe.get(`/pesquisa/resultados/dados.csv?ciclo=${ciclo}`);
     assert.equal(csv.status, 200);
     assert.match(csv.texto, /satisfacao;enps/);

@@ -90,7 +90,7 @@
 
           <h2 class="pq-fase">Mensagem final</h2>
           <fieldset class="pq-pergunta{% if erros.plano %} com-erro{% endif %}">
-            <legend>Você participa do plano de saúde da empresa?</legend>
+            <legend>Você quer participar do plano de saúde da empresa?</legend>
             <div class="pq-opcoes">
               {% for p in planos %}
                 <label><input type="radio" name="plano" value="{{ p }}" required {% if valores.plano == p %}checked{% endif %}><span>{{ p }}</span></label>
@@ -98,6 +98,11 @@
             </div>
             {% if erros.plano %}<p class="pq-erro">{{ erros.plano }}</p>{% endif %}
           </fieldset>
+          <label class="field pq-pergunta{% if erros.plano_obs %} com-erro{% endif %}" for="pq-plano-obs">
+            <span>Observações sobre o plano de saúde <small>(opcional)</small></span>
+            <textarea id="pq-plano-obs" name="plano_obs" rows="3" maxlength="{{ limite_comentario }}">{{ valores.plano_obs or "" }}</textarea>
+            {% if erros.plano_obs %}<p class="pq-erro">{{ erros.plano_obs }}</p>{% endif %}
+          </label>
           <label class="field pq-pergunta{% if erros.comentario %} com-erro{% endif %}" for="pq-comentario">
             <span>O que faria seu trabalho ficar melhor? <small>(opcional)</small></span>
             <textarea id="pq-comentario" name="comentario" rows="4" maxlength="{{ limite_comentario }}">{{ valores.comentario or "" }}</textarea>

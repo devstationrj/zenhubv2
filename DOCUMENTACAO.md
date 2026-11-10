@@ -1140,10 +1140,14 @@ O botão **Pesquisa anônima** fica no canto superior direito da tela de entrar 
 `/pesquisa/` (`visoes/pesquisa.js`, `dominio/pesquisa.js`, `contas/pesquisa.html`), **pública, sem login**:
 quem responde não entra com conta, e é isso que garante o anonimato. Sete perguntas em três fases
 (Ponto de partida: satisfação 1–5 e eNPS 0–10; Equipe: clima, liderança, reconhecimento; Mensagem
-final: plano de saúde e comentário opcional até 1.500 caracteres). Sem JavaScript o formulário inteiro
-funciona (rádios e POST comum com CSRF); a ilha React `frontend/react/pesquisa.jsx` →
-`static/js/pesquisa-react.js` põe o jogo por cima (mapa das fases, XP, nível, "+100 XP", conquistas e a
-chuva de estrelas no fim), mandando os mesmos campos no mesmo POST. Referência visual em
+final: plano de saúde — só **Quero participar** ou **Não quero participar** desde 11/11/2026, mais
+**observações** opcionais (`plano_obs`, migração `0037_pesquisa_observacoes_plano`) — e comentário opcional;
+textos até 1.500 caracteres). Sem JavaScript o formulário inteiro funciona (rádios e POST comum com CSRF);
+a ilha React `frontend/react/pesquisa.jsx` → `static/js/pesquisa-react.js` põe por cima o mapa das fases
+**como uma esteira** (uma fase por vez: volta-se às anteriores, mas as seguintes ficam travadas até
+responder a atual), a barra "N de 7 respondidas", conquistas e a chuva de estrelas no fim — **sem XP nem
+nível** (retirados a pedido em 11/11/2026) —, mandando os mesmos campos no mesmo POST. Respostas antigas
+com as opções de antes (Participo etc.) continuam contadas na pizza com o nome que tinham. Referência visual em
 `docs/pesquisa-anonima/`; CSS próprio em `static/css/pesquisa.css`.
 
 **O anonimato**: `core_respostapesquisa` tem só `ciclo` (AAAA-MM) e as respostas — **sem** conta, pessoa,
@@ -1157,7 +1161,7 @@ memória (5 envios por hora).
 **Resultados** em `/pesquisa/resultados/` (botão "Pesquisa anônima" no topo das Métricas), só para quem
 administra (`exigirAdministracao`). Filtro por mês; régua com Respostas, Satisfação média, **eNPS**
 (% promotores 9–10 − % detratores 0–6) e **Índice de clima** (média das 4 notas levada a 0–100); notas
-por dimensão com a distribuição 1–5; a pizza do plano de saúde; a escala 0–10. **Com menos de 3 respostas
+por dimensão com a distribuição 1–5; a pizza do plano de saúde e as observações dele (embaralhadas); a escala 0–10. **Com menos de 3 respostas
 no mês, nenhum número aparece** ("Poucas respostas para mostrar sem identificar ninguém"). Comentários
 saem **embaralhados e sem as notas ao lado**. O CSV (`dados.csv`) leva só as notas, embaralhadas e sem os
 comentários.

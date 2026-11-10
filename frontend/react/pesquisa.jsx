@@ -1,6 +1,6 @@
 // A pesquisa anônima em jeito de jogo (10/11/2026), sobre o formulário pronto de
-// templates/contas/pesquisa.html. Fases num mapa de constelação, XP, nível,
-// "+100 XP" a cada resposta, conquistas e a chuva de estrelas no fim.
+// templates/contas/pesquisa.html. Fases num mapa de constelação (uma por vez, como
+// uma esteira), conquistas e a chuva de estrelas no fim. Sem XP nem nível (11/11/2026).
 //
 // O envio continua sendo o POST do formulário, com o _csrf: este arquivo só
 // redesenha as perguntas e manda os mesmos campos. Sem framer-motion: CSS e
@@ -8,7 +8,7 @@
 //
 // Depois de mexer: `npm run build` (gera static/js/pesquisa-react.js).
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 
 const FASES = [
@@ -21,23 +21,22 @@ const FASES = [
     { id: "lideranca", tipo: "estrelas", texto: "A liderança deixa claro o que se espera de você?" },
     { id: "reconhecimento", tipo: "estrelas", texto: "Você se sente reconhecido pelo que entrega?" },
   ] },
-  { nome: "Mensagem final", desc: "Uma pergunta sobre o plano de saúde e, se quiser, uma mensagem: ela vale bônus.", perguntas: [
-    { id: "plano", tipo: "cartas", texto: "Você participa do plano de saúde da empresa?", opcoes: [
-      ["Participo", "Estou no plano hoje"], ["Não participo", "E não tenho interesse agora"],
-      ["Quero participar", "Gostaria de entrar no plano"], ["Prefiro não responder", "Tudo bem também"],
+  { nome: "Mensagem final", desc: "O plano de saúde e, se quiser, uma mensagem.", perguntas: [
+    { id: "plano", tipo: "cartas", texto: "Você quer participar do plano de saúde da empresa?", opcoes: [
+      ["Quero participar", "Gostaria de estar no plano"], ["Não quero participar", "Não tenho interesse agora"],
     ] },
+    { id: "plano_obs", tipo: "texto", opcional: true, texto: "Observações sobre o plano de saúde",
+      dica: "Dúvidas, dependentes, o que pesa na sua escolha." },
     { id: "comentario", tipo: "texto", opcional: true, texto: "O que faria seu trabalho ficar melhor?",
       dica: "Escreva 40 caracteres ou mais para ganhar a conquista Voz ativa." },
   ] },
 ];
 const TODAS = FASES.flatMap((f) => f.perguntas);
 const ROTULOS = ["Muito ruim", "Ruim", "Razoável", "Bom", "Excelente"];
-const XP_RESPOSTA = 100, XP_VOZ = 250, XP_NIVEL = 400;
 const ESTRELA = "M12 2.6l2.8 6 6.6.7-4.9 4.5 1.4 6.5L12 17l-5.9 3.3 1.4-6.5L2.6 9.3l6.6-.7z";
 
 const respondida = (p, r) => (p.tipo === "texto" ? (r[p.id] || "").trim().length > 0 : r[p.id] !== undefined && r[p.id] !== null && r[p.id] !== "");
 const voz = (r) => (r.comentario || "").trim().length >= 40;
-const xpDe = (r) => TODAS.filter((p) => respondida(p, r)).length * XP_RESPOSTA + (voz(r) ? XP_VOZ : 0);
 const CONQUISTAS = [
   ["Primeiro passo", (r) => TODAS.some((p) => respondida(p, r))],
   ["Sem rodeios", (r) => r.enps !== undefined && r.enps !== null],
@@ -47,27 +46,6 @@ const CONQUISTAS = [
 ];
 const faseCompleta = (i, r) => FASES[i].perguntas.filter((p) => !p.opcional).every((p) => respondida(p, r));
 const semMovimento = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-
-/** O número que conta até o valor novo. */
-function Contador({ valor }) {
-  const [mostrado, setMostrado] = useState(valor);
-  const de = useRef(valor);
-  useEffect(() => {
-    if (semMovimento()) { setMostrado(valor); de.current = valor; return undefined; }
-    const inicio = performance.now();
-    const origem = de.current;
-    let quadro;
-    const passo = (t) => {
-      const k = Math.min(1, (t - inicio) / 450);
-      setMostrado(Math.round(origem + (valor - origem) * (1 - (1 - k) ** 3)));
-      if (k < 1) quadro = requestAnimationFrame(passo);
-      else de.current = valor;
-    };
-    quadro = requestAnimationFrame(passo);
-    return () => cancelAnimationFrame(quadro);
-  }, [valor]);
-  return <>{mostrado}</>;
-}
 
 function Estrelas({ p, valor, escolher }) {
   const [sobre, setSobre] = useState(0);
@@ -126,28 +104,18 @@ function Pesquisa({ acao, csrf, erros, valoresIniciais, erroGeral, limite }) {
     const primeira = FASES.findIndex((f) => f.perguntas.some((p) => erros[p.id]));
     return primeira >= 0 ? primeira : 0;
   });
-  const [flutuantes, setFlutuantes] = useState([]);
   const [aviso, setAviso] = useState("");
   const [enviando, setEnviando] = useState(false);
   const ganhas = useRef(new Set(CONQUISTAS.filter(([, t]) => t(r)).map(([n]) => n)));
   const palco = useRef(null);
 
-  const xp = xpDe(r);
-  const nivel = Math.floor(xp / XP_NIVEL) + 1;
-  const noNivel = ((xp % XP_NIVEL) / XP_NIVEL) * 100;
+  const obrigatorias = TODAS.filter((p) => !p.opcional);
+  const feitas = obrigatorias.filter((p) => respondida(p, r)).length;
+  const progresso = (feitas / obrigatorias.length) * 100;
 
-  const escolher = (id, valor, evento) => {
+  const escolher = (id, valor) => {
     const novo = { ...r, [id]: valor };
-    const ganho = xpDe(novo) - xp;
     setR(novo);
-    if (ganho > 0 && evento && palco.current) {
-      const caixa = palco.current.getBoundingClientRect();
-      const x = evento.clientX ? evento.clientX - caixa.left : caixa.width / 2;
-      const y = evento.clientY ? evento.clientY - caixa.top : 40;
-      const chave = Math.random();
-      setFlutuantes((l) => [...l, { chave, x, y, texto: `+${ganho} XP` }]);
-      setTimeout(() => setFlutuantes((l) => l.filter((f) => f.chave !== chave)), 900);
-    }
     const nova = CONQUISTAS.find(([n, t]) => !ganhas.current.has(n) && t(novo));
     if (nova) {
       ganhas.current.add(nova[0]);
@@ -156,6 +124,9 @@ function Pesquisa({ acao, csrf, erros, valoresIniciais, erroGeral, limite }) {
     }
   };
 
+  // Como uma esteira: anda uma fase por vez. Volta-se a qualquer fase anterior;
+  // para a frente, só depois de responder a fase atual (o mapa trava as seguintes).
+  const alcancavel = (i) => i <= fase || FASES.slice(0, i).every((_, k) => faseCompleta(k, r));
   const ultima = fase === FASES.length - 1;
   const pronta = faseCompleta(fase, r);
   const tudo = FASES.every((_, i) => faseCompleta(i, r));
@@ -169,17 +140,17 @@ function Pesquisa({ acao, csrf, erros, valoresIniciais, erroGeral, limite }) {
       {erroGeral && <div className="login-erro" role="alert">{erroGeral}</div>}
 
       <div className="pq-hud">
-        <span className="pq-nivel">Nível <b><Contador valor={nivel} /></b></span>
-        <span className="pq-barra" role="progressbar" aria-label="XP no nível" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(noNivel)}>
-          <i style={{ width: `${noNivel}%` }} />
+        <span className="pq-barra" role="progressbar" aria-label="Perguntas respondidas" aria-valuemin={0} aria-valuemax={obrigatorias.length} aria-valuenow={feitas}>
+          <i style={{ width: `${progresso}%` }} />
         </span>
-        <span className="pq-xp"><b><Contador valor={xp} /></b> XP</span>
+        <span><b>{feitas}</b> de {obrigatorias.length} respondidas</span>
       </div>
 
       <ol className="pq-mapa" aria-label="Fases">
         {FASES.map((f, i) => (
-          <li key={f.nome} className={`${i === fase ? "atual" : ""}${faseCompleta(i, r) ? " feita" : ""}`}>
-            <button type="button" onClick={() => ir(i)} aria-current={i === fase ? "step" : undefined}>
+          <li key={f.nome} className={`${i === fase ? "atual" : ""}${faseCompleta(i, r) ? " feita" : ""}${alcancavel(i) ? "" : " travada"}`}>
+            <button type="button" onClick={() => ir(i)} disabled={!alcancavel(i)} aria-current={i === fase ? "step" : undefined}
+              title={alcancavel(i) ? undefined : "Responda a fase atual para seguir"}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ESTRELA} /></svg>
               <span>{f.nome}</span>
             </button>
@@ -197,9 +168,6 @@ function Pesquisa({ acao, csrf, erros, valoresIniciais, erroGeral, limite }) {
             <Pergunta key={p.id} p={p} r={r} escolher={escolher} erro={erros[p.id]} limite={limite} />
           ))}
         </div>
-        {flutuantes.map((f) => (
-          <span key={f.chave} className="pq-flutua" style={{ left: f.x, top: f.y }} aria-hidden="true">{f.texto}</span>
-        ))}
       </div>
 
       <div className="pq-nav">

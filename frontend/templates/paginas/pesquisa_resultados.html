@@ -66,6 +66,16 @@
 
   <section class="panel">
     <div class="body">
+      <h3>Observações sobre o plano de saúde</h3>
+      <p class="hint">{{ r.observacoes_plano | length }} observaç{% if r.observacoes_plano | length != 1 %}ões{% else %}ão{% endif %}, em ordem aleatória</p>
+      {% if r.observacoes_plano | length %}
+        <ul class="pesquisa-comentarios">{% for c in r.observacoes_plano %}<li>{{ c }}</li>{% endfor %}</ul>
+      {% else %}<p>Ninguém escreveu observação neste mês.</p>{% endif %}
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="body">
       <h3>O que faria o trabalho ficar melhor</h3>
       <p class="hint">{{ r.comentarios | length }} comentário{% if r.comentarios | length != 1 %}s{% endif %}, em ordem aleatória</p>
       {% if r.comentarios | length %}

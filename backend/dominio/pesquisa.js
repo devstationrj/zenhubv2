@@ -9,7 +9,9 @@ import { randomInt } from "node:crypto";
 
 import { hojeNoFuso } from "./tempo.js";
 
-export const PLANOS = ["Participo", "Não participo", "Quero participar", "Prefiro não responder"];
+// 11/11/2026: só duas escolhas, mais as observações (`plano_obs`). Respostas antigas
+// com as quatro opções de antes continuam contando no painel, com o nome que tinham.
+export const PLANOS = ["Quero participar", "Não quero participar"];
 const NOTAS = [
   ["satisfacao", "Satisfação geral"],
   ["clima", "Clima com a equipe"],
@@ -46,6 +48,9 @@ export function validar(corpo = {}) {
   if (valores.enps === null) erros.enps = "Escolha uma nota de 0 a 10.";
   valores.plano = PLANOS.includes(corpo.plano) ? corpo.plano : null;
   if (!valores.plano) erros.plano = "Escolha uma das opções sobre o plano de saúde.";
+  const obs = String(corpo.plano_obs ?? "").trim();
+  if (obs.length > TAMANHO_DO_COMENTARIO) erros.plano_obs = `Escreva no máximo ${TAMANHO_DO_COMENTARIO} caracteres.`;
+  valores.plano_obs = obs || null;
   const comentario = String(corpo.comentario ?? "").trim();
   if (comentario.length > TAMANHO_DO_COMENTARIO) erros.comentario = `Escreva no máximo ${TAMANHO_DO_COMENTARIO} caracteres.`;
   valores.comentario = comentario || null;
@@ -55,7 +60,7 @@ export function validar(corpo = {}) {
 export async function gravar(banco, ciclo, v) {
   await banco.inserir("core_respostapesquisa", {
     ciclo, satisfacao: v.satisfacao, enps: v.enps, clima: v.clima, lideranca: v.lideranca,
-    reconhecimento: v.reconhecimento, plano: v.plano, comentario: v.comentario,
+    reconhecimento: v.reconhecimento, plano: v.plano, plano_obs: v.plano_obs, comentario: v.comentario,
   });
 }
 
@@ -77,7 +82,7 @@ export async function resultados(banco, ciclo) {
     .map((c) => ({ ciclo: c.ciclo, nome: nomeDoCiclo(c.ciclo), n: Number(c.n) }));
   const escolhido = ciclos.some((c) => c.ciclo === ciclo) ? ciclo : (ciclos[0]?.ciclo ?? ciclo);
   const linhas = await banco.consultar(
-    "SELECT satisfacao, enps, clima, lideranca, reconhecimento, plano, comentario FROM core_respostapesquisa WHERE ciclo = ?",
+    "SELECT satisfacao, enps, clima, lideranca, reconhecimento, plano, plano_obs, comentario FROM core_respostapesquisa WHERE ciclo = ?",
     [escolhido],
   );
   const base = { ciclos, ciclo: escolhido, nome: nomeDoCiclo(escolhido), total: linhas.length, minimo: MINIMO_DE_RESPOSTAS };
@@ -93,7 +98,8 @@ export async function resultados(banco, ciclo) {
     return { campo, nome, media: m, media_texto: decimal.format(m), distribuicao };
   });
   const clima = Math.round(dimensoes.reduce((s, d) => s + (d.media - 1) / 4, 0) / dimensoes.length * 100);
-  const contagemPlano = PLANOS.map((nome) => ({ nome, valor: linhas.filter((l) => l.plano === nome).length }));
+  const nomesDoPlano = [...new Set([...PLANOS, ...linhas.map((l) => l.plano)])];
+  const contagemPlano = nomesDoPlano.map((nome) => ({ nome, valor: linhas.filter((l) => l.plano === nome).length }));
   const escala = Array.from({ length: 11 }, (_, nota) => ({ nota, n: linhas.filter((l) => Number(l.enps) === nota).length }));
 
   return {
@@ -106,6 +112,7 @@ export async function resultados(banco, ciclo) {
     dimensoes,
     escala,
     plano: contagemPlano,
+    observacoes_plano: embaralhar(linhas.map((l) => l.plano_obs).filter(Boolean)),
     comentarios: embaralhar(linhas.map((l) => l.comentario).filter(Boolean)),
     // CSV: só as notas, embaralhadas e sem os comentários (que ficariam ao lado da nota).
     csv: [

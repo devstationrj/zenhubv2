@@ -294,6 +294,11 @@ export const MIGRACOES = [
     descricao: "Pesquisa anônima da equipe: só as notas e o mês, sem conta, sem pessoa e sem data.",
     async aplicar(tx) { await tx.executarDdl(ddlPesquisaAnonima(tx.dialeto)); },
   },
+  {
+    id: "0037_pesquisa_observacoes_plano",
+    descricao: "Pesquisa anônima: observações sobre o plano de saúde (também sem nada que identifique).",
+    async aplicar(tx) { await tx.executarDdl(["ALTER TABLE core_respostapesquisa ADD COLUMN plano_obs text NULL"]); },
+  },
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */
