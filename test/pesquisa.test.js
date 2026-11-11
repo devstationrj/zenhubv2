@@ -148,4 +148,16 @@ describe("pesquisa anônima", () => {
     await chefe.post("/administracao/pesquisa/", { aberta: "1", volta: "resultados" });
     assert.match((await app.navegador().get("/contas/entrar/")).texto, /login-pesquisa/);
   });
+
+  test("o escritório inteiro responde do mesmo endereço: dez pessoas seguidas não são barradas", async () => {
+    // Todos os navegadores dos testes saem do mesmo IP, como a equipe no mesmo Wi-Fi.
+    const antes = (await app.banco.consultar("SELECT id FROM core_respostapesquisa")).length;
+    for (let i = 0; i < 10; i++) {
+      const pessoa = app.navegador();
+      await pessoa.get("/pesquisa/");
+      const r = await pessoa.post("/pesquisa/", RESPOSTA);
+      assert.equal(r.status, 200, `a pessoa ${i + 1} foi barrada`);
+    }
+    assert.equal((await app.banco.consultar("SELECT id FROM core_respostapesquisa")).length, antes + 10);
+  });
 });

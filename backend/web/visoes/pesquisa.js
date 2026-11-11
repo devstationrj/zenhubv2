@@ -10,6 +10,9 @@ import { pizza } from "../graficos.js";
 import { ROTAS, url } from "../rotas.js";
 import { LimiteDeTentativas, exigirAdministracao, garantirSessao } from "../seguranca.js";
 
+/** Respostas por hora vindas do mesmo endereço de internet (o escritório inteiro conta como um). */
+const LIMITE_POR_HORA = 60;
+
 const COOKIE = "pesquisa_respondida";
 const ERRO_DE_LIMITE = "Muitos envios seguidos deste endereço. Espere um pouco e tente de novo.";
 
@@ -27,7 +30,9 @@ function ateOFimDoMes(ciclo) {
 
 export function registrarPesquisa(app, ctx) {
   const { banco, config } = ctx;
-  const limite = ctx.limiteDaPesquisa ?? new LimiteDeTentativas({ janelaMs: 60 * 60_000, porConta: 5, porIp: 5 });
+  // 60 por hora por endereço: a equipe responde do mesmo Wi-Fi (o mesmo IP para todos), e
+  // com 5 a sexta pessoa do escritório ficava barrada. Continua segurando um robô.
+  const limite = ctx.limiteDaPesquisa ?? new LimiteDeTentativas({ janelaMs: 60 * 60_000, porConta: LIMITE_POR_HORA, porIp: LIMITE_POR_HORA });
 
   const tela = async (req, res) => {
     const sessao = await garantirSessao(req, res, { config, banco });
