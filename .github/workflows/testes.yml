@@ -1,0 +1,67 @@
+# Integracao continua do Zen Plus: a cada push e pull request, o GitHub instala o projeto
+# numa maquina limpa e roda a auditoria e os testes. Verde = pode publicar; vermelho = algo
+# quebrou, e o GitHub avisa por e-mail. O Render pode esperar este sinal antes de publicar
+# (Settings > Auto-Deploy > "After CI Checks Pass").
+
+name: Testes
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+# Um push novo no mesmo branch cancela a rodada anterior, que ja ficou velha.
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sqlite:
+    name: Auditoria e testes (SQLite)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Auditoria (lint, Knip e recursos)
+        run: npm run auditar
+      - name: Testes
+        run: npm test
+
+  postgres:
+    name: Testes no PostgreSQL 16 (o mesmo do Render)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: central
+          POSTGRES_PASSWORD: so-para-o-ci
+          POSTGRES_DB: central_teste
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U central"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Banco descartavel do proprio CI, que some quando o trabalho acaba: nao e segredo.
+      TESTE_BANCO: pg-real
+      TESTE_DATABASE_URL: postgres://central:so-para-o-ci@localhost:5432/central_teste
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Testes
+        run: npm test
