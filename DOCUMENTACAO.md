@@ -338,8 +338,12 @@ PNG/JPEG/GIF/WebP, conferido pelos primeiros bytes (SVG fica de fora de propósi
 8 MB cada e até 10 por envio; um arquivo ruim recusa o envio inteiro. Vai para `media/`,
 que **não** vai para o git e precisa de backup próprio: não dá para recriar a partir do
 código. Quem serve é o próprio servidor, só para quem está logado — não há link público
-para as artes (o endereço tem um UUID, impossível de adivinhar, mas qualquer conta logada que
-o tenha abre a imagem). O cartão carrega a imagem original (não há miniatura gerada).
+para as artes. O endereço tem um UUID, impossível de adivinhar, e desde 11/11/2026 **cada pasta com
+dono confere o dono a cada pedido** (`podeVerMidia` em `backend/web/midia.js`): `quadros/`, `fundos/`
+e `trello/` pelo quadro ou cartão, `agenda/` pelo alcance da agenda, `chat/` pela conversa,
+`projetos/` e `arquivos/` (inclusive `arquivos/docs/`) pela equipe. Quem não vê o registro recebe
+404 mesmo com o link. `equipe/`, `mural/` e `influenciadores/` são da empresa inteira. O cartão
+carrega a imagem original (não há miniatura gerada).
 
 **A tela Equipe tem foto e líder** (02/10/2026, migração `0005`). Cada pessoa tem uma foto só,
 guardada na própria linha (`core_responsavel.foto`, arquivo em `media/equipe/`): entra, troca e
@@ -1435,6 +1439,26 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
 - Em produção (`DEBUG=False`) o servidor liga sozinho HTTPS obrigatório (atrás do nginx,
   com `X-Forwarded-Proto`), cookie `__Host-sessao` seguro, HSTS e anti-clickjacking, e
   **não sobe** com `SECRET_KEY` vazia, curta ou de exemplo. Não desative.
+- **Revisão de segurança de 11/11/2026** (skill `project-review` + auditoria de todas as rotas;
+  `test/midia-acesso.test.js` e os testes acrescentados em `equipe`, `push-e-demandas` e
+  `compartilhar-estruturas-chat` guardam as regras). Corrigido: (1) o cadastro genérico de pessoas
+  (`/cadastro/responsavel/...`) deixava o Marketing renomear, desativar e excluir colegas e a pessoa
+  do superusuário — agora é só de quem administra (`somenteAdministracao` em `cadastros.js`), e a
+  pessoa ligada a um superusuário só é mexida por superusuário; (2) `/media/` confere o dono em
+  toda pasta com dono (`web/midia.js`), e o ajuste de enquadramento usa a mesma regra (404 igual ao
+  de arquivo inexistente, sem revelar nada); (3) projeto, arquivo, trabalho e etapa avisam o tempo
+  real **sem a frase com o título** (os assuntos são globais e a frase chegava a outras equipes), e
+  `projeto:`, `arquivo:` e `trabalho:` só são assinados — e a presença "editando" só conta — por
+  quem vê o registro (`veORegistro` em `visoes/eventos.js`); (4) inscrição de push só para os
+  serviços dos navegadores (`ehServicoDePush` em `integracoes/push.js`: FCM, Mozilla, Apple,
+  Microsoft), contra o servidor ser usado para chamar endereços internos; (5) teto de 40 MB por envio
+  na memória; (6) concluir uma demanda numa lista compartilhada deixa o cartão na lista. Conferido e
+  sem mudança: cabeçalhos (CSP sem script inline, HSTS, frame-ancestors none, nosniff), cookie
+  `__Host-` seguro, sessão trocada ao entrar, CSRF com token e origem, SQL sempre parametrizado,
+  HTML escapado por padrão, `..` recusado em `/media/`, permissões de quadros, chat, agenda e
+  Administração. **A conferir**: com `trust proxy = 1` (`app.js`), o IP que entra nos limites de
+  tentativa é o do último proxy; confirme num log `[acesso]` do Render que aparece o IP de quem
+  acessa, e não um da Cloudflare.
 - **Revisão de segurança de 20/10/2026** (`test/seguranca.test.js` guarda as regras): a sessão
   de quem ainda não entrou dura 2 horas (`DURACAO_ANONIMA_MS`), não 14 dias; toda resposta
   dinâmica sai com `Cache-Control: no-store` (estáticos e artes trocam o cabeçalho);
@@ -1447,8 +1471,10 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   liga `unattended-upgrades`. Mudou a cerca do systemd? Rode o `instalar.sh` de novo (ele
   reescreve a unit); o arquivo do nginx só é criado na primeira vez.
 - **Memória e disco no Render** (22/10/2026): o plano Starter tem **512 MB de RAM** e o disco das
-  artes tem **1 GB** (`render.yaml`). As artes dos cartões ainda passam pela memória (até 10 × 8 MB
-  por envio); os anexos do chat **não** (vão em fluxo para o disco). Sinais de que é hora de subir
+  artes tem **1 GB** (`render.yaml`). Os formulários com imagem ou documento passam pela memória,
+  com teto de **40 MB por envio** (`TETO_DO_ENVIO_NA_MEMORIA` em `web/uploads.js`, 11/11/2026; a
+  imagem acima de 8 MB é descartada enquanto chega); os anexos do chat e as galerias de demandas e
+  agenda **não** (vão em fluxo para o disco). Sinais de que é hora de subir
   de plano: o serviço reiniciando com "out of memory" nos logs, ou o uso de memória passando de
   ~400 MB no painel do Render; e o disco acima de ~800 MB (vídeos de 40 MB enchem 1 GB com 25
   envios). Nesse caso: Standard (2 GB) e disco de 5–10 GB. Para vídeos maiores que 40 MB, subir

@@ -33,6 +33,9 @@ export const CADASTROS = {
     artigo: "a",
     volta: "equipe",
     aba: "equipe",
+    // Pessoa da equipe e assunto de quem administra (11/11/2026): pelo cadastro generico o
+    // Marketing desativava, renomeava e excluia colegas (e a pessoa do superusuario).
+    somenteAdministracao: true,
     imagemPropria: { campo: "foto", pasta: "equipe" },
     texto: (o) => o.nome,
     descreve: (o) => o.area || "sem área",

@@ -36,6 +36,9 @@ const IMAGENS = {
   itemagenda: { tabela: "core_anexoagenda", coluna: "item_id", dono: "core_itemagenda" },
 };
 
+// Modelos que só os membros de uma equipe veem: o aviso de tempo real vai sem frase.
+const COM_EQUIPE = new Set(["projeto", "arquivo", "trabalho", "etapa"]);
+
 export function criarServicos({ banco, hub }) {
   /**
    * Avisa quem acompanha os assuntos do modelo. Com `acao` (e havendo alguem
@@ -53,7 +56,10 @@ export function criarServicos({ banco, hub }) {
     const nomes = NA_FRASE[chave];
     // Agenda e Visão geral têm assinantes de vários alcances. O título vai
     // somente pelo sino dos destinatários; aqui basta invalidar a leitura.
-    if (chave === "itemagenda" || !acao || !autor || !nomes) return hub.publicarVarios(assuntos);
+    // Projeto, arquivo, trabalho e etapa são de uma equipe (alcance-equipe.js), mas os
+    // assuntos deles ("projetos", "arquivos", "visao") são de todo mundo: a frase com o
+    // título chegava a quem não vê o registro (revisão de segurança de 11/11/2026).
+    if (chave === "itemagenda" || COM_EQUIPE.has(chave) || !acao || !autor || !nomes) return hub.publicarVarios(assuntos);
     const nome = String(acao.nome ?? "").trim();
     const oQue = nome ? `${nomes[0]} “${cortar(nome)}”` : nomes[1];
     const texto = `${autor.nome || autor.username} ${acao.verbo} ${oQue}${acao.complemento ? ` ${acao.complemento}` : ""}`;

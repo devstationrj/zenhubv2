@@ -309,10 +309,13 @@ export function registrarDemandas(app, ctx) {
     const id = idDe(req.params.pk);
     const acesso = id ? await quadros.acessoPeloCartao(banco, req.usuario, id) : null;
     if (!confere(req, res, acesso, "editar")) return;
-    // Quem so recebeu o cartao pelo chat nao move cartoes do quadro: conclui no lugar.
-    const ok = await gravar.alternarConcluida(id, { mover: !acesso.recebido_no_chat });
+    // Quem so recebeu o cartao pelo chat, ou so edita uma lista compartilhada, nao move
+    // cartoes do quadro: conclui no lugar (levar para "Feito" tiraria o cartao da lista
+    // dessa pessoa, para uma lista que ela nao ve).
+    const ok = await gravar.alternarConcluida(id, { mover: !acesso.recebido_no_chat && !acesso.lista_restrita });
     if (req.get("X-Requested-With") === "fetch") return res.status(ok ? 204 : 409).end();
-    return res.redirect(deOndeVeio(req, url(acesso.recebido_no_chat ? "cartao_detalhe" : "quadro", acesso.recebido_no_chat ? id : acesso.quadro.id)));
+    const volta = acesso.recebido_no_chat ? url("cartao_detalhe", id) : acesso.lista_restrita ? url("lista_detalhe", acesso.lista.id) : url("quadro", acesso.quadro.id);
+    return res.redirect(deOndeVeio(req, volta));
   });
 
   // As imagens do cartao: as mesmas tres rotas da agenda (imagens.js), com a

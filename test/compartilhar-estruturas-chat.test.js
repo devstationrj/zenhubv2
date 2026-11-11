@@ -144,3 +144,13 @@ test("excluir lista/quadro remove convites e posições sem quebrar as mensagens
   assert.equal((await beto.get(`/demandas/${q}/`)).status, 404);
   assert.match((await beto.get(`/chat/${conversa}/`)).texto, /Quadro indisponível/);
 });
+test("editor de lista conclui a demanda e ela fica na lista dele, sem ir para o Feito do quadro", async () => {
+  const { l, c } = await cenario(); await enviar("lista", l, true);
+  await beto.get(`/demandas/listas/${l}/`);
+  const r = await beto.post(`/demandas/cartoes/${c}/concluir/`, {});
+  assert.equal(r.status, 302);
+  assert.match(r.local, new RegExp(`/demandas/listas/${l}/`), "volta para a lista, não para o quadro que ele não vê");
+  const cartao = await app.banco.um("SELECT lista_id, concluida FROM core_cartao WHERE id = ?", [c]);
+  assert.equal(cartao.lista_id, l, "o cartão continua na lista compartilhada");
+  assert.equal(Boolean(cartao.concluida), true);
+});

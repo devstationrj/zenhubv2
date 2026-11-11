@@ -311,8 +311,8 @@ describe("cadastros genericos", () => {
   });
 
   test("nome repetido de pessoa da equipe e recusado (unico)", async () => {
-    await editor.get("/cadastro/responsavel/novo/");
-    const r = await editor.post("/cadastro/responsavel/novo/", { nome: "Thais Souza", area: "", ativo: "on" });
+    await admin.get("/cadastro/responsavel/novo/");
+    const r = await admin.post("/cadastro/responsavel/novo/", { nome: "Thais Souza", area: "", ativo: "on" });
     assert.match(r.texto, /Já existe uma pessoa na equipe com este nome\./);
   });
 
@@ -332,8 +332,8 @@ describe("cadastros genericos", () => {
     const item = await repo.inserir(app.banco, "itemagenda", { titulo: "Ligado", data: hoje, responsavel: p });
     const a = await repo.inserir(app.banco, "arquivo", { nome: "Ligado", projeto: proj });
 
-    await editor.get(`/cadastro/responsavel/${p}/excluir/`);
-    assert.equal((await editor.post(`/cadastro/responsavel/${p}/excluir/`)).status, 302);
+    await admin.get(`/cadastro/responsavel/${p}/excluir/`);
+    assert.equal((await admin.post(`/cadastro/responsavel/${p}/excluir/`)).status, 302);
     assert.equal((await app.banco.um("SELECT responsavel_id FROM core_itemagenda WHERE id = ?", [item])).responsavel_id, null);
     assert.equal((await app.banco.um("SELECT responsavel_id FROM core_projeto WHERE id = ?", [proj])).responsavel_id, null);
 

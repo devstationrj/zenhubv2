@@ -4,6 +4,17 @@
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
 
+### Segurança do site (11/11/2026, Claude)
+
+- Revisão completa (site no ar, sessão, CSRF, SQL, HTML, uploads e um subagente percorrendo todas as
+  rotas). Seis correções, todas com teste; detalhes em DOCUMENTACAO.md, "Revisão de segurança de
+  11/11/2026". A mais séria: **o Marketing editava, desativava e excluía colegas** pelo cadastro
+  genérico de pessoas (só por URL direta; nenhuma tela levava lá). Agora só Administração.
+- Mudança visível: projetos, arquivos e trabalhos não mostram mais o aviso "Fulano criou X" no canto
+  da tela dos colegas (a tela continua atualizando sozinha).
+- **Falta (usuário)**: confirmar num log `[acesso]` do Render que o IP é o de quem acessa.
+- Sem migração.
+
 ### Revisão do projeto e CI (11/11/2026, Claude)
 
 - Revisão com a skill `project-review` (instalada em `.claude/skills/`, fora do git). Corrigido:

@@ -10,8 +10,7 @@ import express from "express";
 import { abasDaConta, abasLiberadas, veAba } from "../dominio/configuracao.js";
 import { abasDoCaminho, primeiroDestino } from "./acesso-abas.js";
 import { criarServicos } from "../dominio/servicos.js";
-import { acessoPeloCartao } from "../dominio/quadros.js";
-import { alcanceDaAgenda, detalheDoItem } from "../dominio/consultas.js";
+import { podeVerMidia } from "./midia.js";
 import { registrarUso, secaoVisitada } from "../dominio/visao-pessoal.js";
 import { podeAdministrar, podeEditar, nivelDe } from "../dominio/permissoes.js";
 import { coresPersonalizadas, cssDaPaleta } from "../dominio/paleta.js";
@@ -185,26 +184,11 @@ export function criarApp(deps) {
     const raiz = path.resolve(config.pastaMidia);
     const normalizado = path.relative(raiz, path.resolve(raiz, relativo)).split(path.sep).join("/");
     if (!abasDoCaminho(`/media/${normalizado}`).every(req.veAba)) return res.status(404).end();
-    if (normalizado.toLowerCase().startsWith("agenda/")) {
-      const donos = await banco.consultar("SELECT item_id AS id FROM core_anexoagenda WHERE arquivo = ? UNION SELECT id FROM core_itemagenda WHERE imagem = ?", [normalizado, normalizado]);
-      let autorizado = false;
-      for (const dono of donos) if (await detalheDoItem(banco, dono.id, alcanceDaAgenda(req.usuario))) { autorizado = true; break; }
-      if (!autorizado) return res.status(404).end();
-      // Uma mudança de compartilhamento vale também para links já conhecidos.
-      res.set("Cache-Control", "private, no-store");
-    }
-    if (normalizado.toLowerCase().startsWith("quadros/")) {
-      const donos = await banco.consultar("SELECT cartao_id AS id FROM core_anexocartao WHERE arquivo = ? UNION SELECT id FROM core_cartao WHERE imagem = ?", [normalizado, normalizado]);
-      let autorizado = false;
-      for (const dono of donos) if (await acessoPeloCartao(banco, req.usuario, dono.id)) { autorizado = true; break; }
-      if (!autorizado) return res.status(404).end();
-    }
-    let anexo;
-    if (normalizado.toLowerCase().startsWith("trello/")) {
-      anexo = await banco.um("SELECT cartao_id, nome, nome_download, tipo FROM core_cartaolink WHERE arquivo = ? AND estado = 'pronto'", [normalizado]);
-      if (!anexo || !(await acessoPeloCartao(banco, req.usuario, anexo.cartao_id))) return res.status(404).end();
-    }
-    res.set("Cache-Control", /^(?:agenda|quadros|trello)\//i.test(normalizado) ? "private, no-store" : "private, max-age=86400");
+    // Cada pasta com dono confere o dono (web/midia.js); quem nao ve recebe 404.
+    const { pode, privado, anexo } = await podeVerMidia(banco, req.usuario, normalizado);
+    if (!pode) return res.status(404).end();
+    // Uma mudanca de compartilhamento vale tambem para links ja conhecidos.
+    res.set("Cache-Control", privado ? "private, no-store" : "private, max-age=86400");
     res.set("Content-Disposition", "inline");
     if (anexo?.tipo === "arquivo") res.attachment(anexo.nome_download || nomeParaMostrar(anexo.nome));
     res.sendFile(relativo, { root: path.resolve(config.pastaMidia), dotfiles: "deny" }, (erro) => {

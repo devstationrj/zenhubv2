@@ -35,6 +35,12 @@ const CAMPOS_DE_ARQUIVO = ["imagem", "foto", "capa"];
 // "arquivo" e o documento anexado na aba Arquivos (05/11/2026): PDF, planilha, apresentacao...
 const CAMPO_DE_DOCUMENTO = "arquivo";
 const TAMANHO_MAXIMO_DO_DOCUMENTO = 25 * 1024 * 1024;
+/**
+ * O teto de um envio inteiro na memoria (revisao de seguranca de 11/11/2026): um documento
+ * de 25 MB e algumas imagens cabem; antes, dez arquivos de 25 MB (250 MB) eram guardados
+ * antes de qualquer checagem, e o Render Starter tem 512 MB.
+ */
+const TETO_DO_ENVIO_NA_MEMORIA = 40 * 1024 * 1024;
 
 /** Grava a arte em media/<pasta>/AAAA/MM/<id>.<ext> e devolve o caminho relativo. */
 export async function guardarImagem(pastaMidia, buffer, ext, agora = new Date(), pasta = "quadros") {
@@ -326,13 +332,34 @@ function lerMultipart(req, res, next) {
 
   const documentos = [];
   let documentoRecusado = null;
+  let emMemoria = 0;
+  let viuDocumento = false;
   leitor.on("file", (nome, fluxo, info) => {
     const ehDocumento = nome === CAMPO_DE_DOCUMENTO;
     if (!CAMPOS_DE_ARQUIVO.includes(nome) && !ehDocumento) return fluxo.resume(); // so imagem (e o documento) e aceita
+    // Um documento por envio: o segundo nem e lido.
+    if (ehDocumento && viuDocumento) return fluxo.resume();
+    if (ehDocumento) viuDocumento = true;
     const pedacos = [];
     let grande = false;
     let tamanho = 0;
-    fluxo.on("data", (p) => { pedacos.push(p); tamanho += p.length; });
+    // Passou do teto, joga fora na hora: o resto do arquivo e lido e descartado, sem
+    // ficar na memoria esperando a recusa.
+    const descartar = (mensagem) => {
+      grande = true;
+      emMemoria -= pedacos.reduce((soma, p) => soma + p.length, 0);
+      pedacos.length = 0;
+      if (ehDocumento) documentoRecusado ??= mensagem;
+      else { recusado ??= mensagem; motivo ??= "grande"; }
+    };
+    fluxo.on("data", (p) => {
+      tamanho += p.length;
+      if (grande) return;
+      if (!ehDocumento && tamanho > TAMANHO_MAXIMO_DA_ARTE) return descartar(`A imagem passa de ${TAMANHO_MAXIMO_DA_ARTE / 1024 / 1024} MB.`);
+      if (emMemoria + p.length > TETO_DO_ENVIO_NA_MEMORIA) return descartar(`O envio passa de ${TETO_DO_ENVIO_NA_MEMORIA / 1024 / 1024} MB. Mande menos arquivos de uma vez.`);
+      pedacos.push(p);
+      emMemoria += p.length;
+    });
     fluxo.on("limit", () => {
       grande = true;
       if (ehDocumento) documentoRecusado ??= `O arquivo passa de ${limiteDocumento / 1024 / 1024} MB.`;
@@ -409,7 +436,7 @@ export function lerCorpo({ pastaMidia } = {}) {
     }
     const tipo = String(req.headers["content-type"] ?? "");
     if (tipo.startsWith("multipart/form-data")) {
-      // O corpo com arquivo vai para a memoria (ate 10 x 8 MB). Ler isso para
+      // O corpo com arquivo vai para a memoria (ate 40 MB por envio). Ler isso para
       // quem nem entrou deixaria qualquer um encher a memoria do servidor: o
       // token de CSRF so e conferido depois, porque vem dentro do corpo.
       if (!req.usuario) {

@@ -91,8 +91,12 @@ describe("os avisos no celular (Web Push)", () => {
     const chave = JSON.parse((await bia.get("/push/chave/", fundo)).texto);
     assert.equal(chave.ativo, true);
     assert.ok(chave.chave.length > 60);
-    assert.equal((await bia.post("/push/inscrever/", { endpoint: "https://push.exemplo.com/bia-celular", p256dh: "p256", auth: "auth" }, fundo)).status, 200);
+    assert.equal((await bia.post("/push/inscrever/", { endpoint: "https://fcm.googleapis.com/fcm/send/bia-celular", p256dh: "p256", auth: "auth" }, fundo)).status, 200);
     assert.equal((await bia.post("/push/inscrever/", { endpoint: "http://inseguro", p256dh: "p", auth: "a" }, fundo)).status, 422);
+    // So os servicos de push dos navegadores: nada de endereco interno ou de terceiros.
+    for (const endpoint of ["https://169.254.169.254/latest/meta-data/x", "https://intranet.zen.local/hook/abc", "https://fcm.googleapis.com.evil.com/x/y", "https://fcm.googleapis.com:8443/fcm/send/x"]) {
+      assert.equal((await bia.post("/push/inscrever/", { endpoint, p256dh: "p", auth: "a" }, fundo)).status, 422, endpoint);
+    }
     assert.equal((await app.banco.um("SELECT COUNT(*) AS n FROM core_pushinscricao WHERE usuario_id = ?", [contas.bia])).n, 1);
     const manifesto = await bia.get("/manifest.webmanifest");
     assert.equal(manifesto.status, 200);
@@ -106,7 +110,7 @@ describe("os avisos no celular (Web Push)", () => {
   });
 
   test("uma notificacao de demanda e uma mensagem no chat chegam ao aparelho; o cancelado e apagado; sair tira", async () => {
-    await caio.post("/push/inscrever/", { endpoint: "https://push.exemplo.com/cancelado", p256dh: "p256", auth: "auth" }, fundo);
+    await caio.post("/push/inscrever/", { endpoint: "https://fcm.googleapis.com/fcm/send/cancelado", p256dh: "p256", auth: "auth" }, fundo);
     entregas.length = 0;
     const cartao = await novoCartao(ana, { titulo: "Roteiro do reel", prazo: somarDias(hoje, 1) });
     await ana.post(`/demandas/cartoes/${cartao}/responsavel/`, { conta: String(contas.bia) }, fundo);
@@ -131,7 +135,7 @@ describe("os avisos no celular (Web Push)", () => {
     await new Promise((r) => setTimeout(r, 50));
     assert.equal((await app.banco.um("SELECT COUNT(*) AS n FROM core_pushinscricao WHERE usuario_id = ?", [contas.caio])).n, 0, "410 apaga a inscricao");
 
-    assert.equal((await bia.post("/push/sair/", { endpoint: "https://push.exemplo.com/bia-celular" }, fundo)).status, 204);
+    assert.equal((await bia.post("/push/sair/", { endpoint: "https://fcm.googleapis.com/fcm/send/bia-celular" }, fundo)).status, 204);
     assert.equal((await app.banco.um("SELECT COUNT(*) AS n FROM core_pushinscricao WHERE usuario_id = ?", [contas.bia])).n, 0);
   });
 
@@ -142,7 +146,7 @@ describe("os avisos no celular (Web Push)", () => {
       const conta = await outro.criarConta("dani", "Marketing", { pessoa: "Dani" });
       const n = outro.navegador(); await n.entrar("dani"); await n.get("/");
       assert.deepEqual(JSON.parse((await n.get("/push/chave/", fundo)).texto), { ativo: false, chave: "" });
-      assert.equal((await n.post("/push/inscrever/", { endpoint: "https://push.exemplo.com/x", p256dh: "p", auth: "a" }, fundo)).status, 503);
+      assert.equal((await n.post("/push/inscrever/", { endpoint: "https://fcm.googleapis.com/fcm/send/x", p256dh: "p", auth: "a" }, fundo)).status, 503);
       assert.match((await n.get("/notificacoes/?parcial=sino")).texto, /data-push-ativo="0"/);
       assert.equal(await outro.central.push.enviar([conta], { titulo: "x", texto: "y" }), 0);
     } finally { await outro.encerrar(); }

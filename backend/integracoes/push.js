@@ -14,6 +14,29 @@ import { agoraParaBanco } from "../dominio/tempo.js";
 
 const MAX_APARELHOS_POR_CONTA = 10;
 
+/**
+ * Os servicos de push dos navegadores (revisao de seguranca de 11/11/2026). O endereco
+ * vem do navegador da pessoa, e o servidor manda um POST para ele a cada aviso: sem esta
+ * lista, uma conta poderia inscrever um endereco interno ou de terceiros e fazer o
+ * servidor chama-lo. Chrome, Edge novo, Brave e Opera usam o FCM; Firefox, a Mozilla;
+ * Safari, a Apple; Edge antigo, o WNS da Microsoft.
+ */
+const HOSTS_DE_PUSH = [
+  /^fcm\.googleapis\.com$/, /^android\.googleapis\.com$/,
+  /^updates\.push\.services\.mozilla\.com$/,
+  /^web\.push\.apple\.com$/, /^[a-z0-9-]+\.push\.apple\.com$/,
+  /^[a-z0-9-]+\.notify\.windows\.com$/,
+];
+
+function ehServicoDePush(endereco) {
+  try {
+    const u = new URL(endereco);
+    return u.protocol === "https:" && !u.port && !u.username && HOSTS_DE_PUSH.some((h) => h.test(u.hostname));
+  } catch {
+    return false;
+  }
+}
+
 export function gerarChaves() {
   return webpush.generateVAPIDKeys();
 }
@@ -34,7 +57,7 @@ export function criarPush({ env, banco, registrar = console }) {
     /** Guarda (ou renova) a inscricao de um aparelho desta conta. */
     async inscrever(usuarioId, { endpoint, p256dh, auth, aparelho = "" }) {
       const e = String(endpoint ?? "").trim();
-      if (!/^https:\/\/\S{10,990}$/.test(e) || !p256dh || !auth) return false;
+      if (!/^https:\/\/\S{10,990}$/.test(e) || !ehServicoDePush(e) || !p256dh || !auth) return false;
       const ja = await banco.um("SELECT id FROM core_pushinscricao WHERE endpoint = ?", [e]);
       if (ja) {
         await banco.executar("UPDATE core_pushinscricao SET usuario_id = ?, p256dh = ?, auth = ?, aparelho = ? WHERE id = ?", [usuarioId, String(p256dh).slice(0, 200), String(auth).slice(0, 100), String(aparelho).slice(0, 200), ja.id]);
@@ -79,6 +102,8 @@ export function criarPush({ env, banco, registrar = console }) {
       });
       let entregues = 0;
       await Promise.all(inscricoes.map(async (i) => {
+        // Inscricao antiga fora dos servicos de push dos navegadores: nunca recebe.
+        if (!ehServicoDePush(i.endpoint)) return;
         try {
           await push.transportar({ endpoint: i.endpoint, keys: { p256dh: i.p256dh, auth: i.auth } }, corpo);
           entregues++;

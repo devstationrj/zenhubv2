@@ -14,6 +14,7 @@ import { avisosDaColeta, CANAL_DA_INTEGRACAO } from "../../integracoes/servico.j
 import { CADASTROS, cadastroDe } from "../cadastros.js";
 import { ROTAS, url } from "../rotas.js";
 import { exigirAba, exigirEdicao, exigirLogin } from "../seguranca.js";
+import { podeAdministrar, podeMexerNaConta } from "../../dominio/permissoes.js";
 import { fluxoDeCriacao, fluxoDeEdicao, fluxoDeExclusao } from "./crud.js";
 import { hojeDaEmpresa, idDe, naoEncontrado, paginaOuBloco } from "./comum.js";
 import { montarConversas, montarMarketing, montarNumeros, montarYoutube, pizzasDosCanais } from "./numeros.js";
@@ -278,6 +279,12 @@ export function registrarPaginas(app, ctx) {
     // Projeto e arquivo de outra equipe: 404, como se nao existissem (alcance-equipe.js).
     ...(tipo === "projeto" ? { podeMexer: async (req, instancia) => veProjeto(await alcanceDaEquipe(banco, req.usuario), instancia) } : {}),
     ...(tipo === "arquivo" ? { podeMexer: async (req, instancia) => veArquivo(banco, await alcanceDaEquipe(banco, req.usuario), instancia) } : {}),
+    // A pessoa ligada a uma conta segue a regra das contas: superusuario so por superusuario.
+    ...(tipo === "responsavel" ? { podeMexer: async (req, instancia) => {
+      if (!instancia.usuario_id) return true;
+      const conta = await banco.um("SELECT is_superuser FROM auth_user WHERE id = ?", [instancia.usuario_id]);
+      return podeMexerNaConta(req.usuario, { is_superuser: Boolean(conta?.is_superuser) });
+    } } : {}),
     ...(tipo === "cor" ? { aoExcluir: async ({ id }) => limparUsosDaCor(banco, `${PREFIXO}${id}`) } : {}),
   });
 
@@ -286,6 +293,7 @@ export function registrarPaginas(app, ctx) {
     if (!cadastro) return naoEncontrado(res, `Não existe cadastro chamado '${req.params.tipo}'.`);
     // O cadastro de uma aba escondida (os perfis do Corporativo) some junto com ela.
     if (!req.veAba(cadastro.aba)) return naoEncontrado(res, "Esta página não existe.");
+    if (cadastro.somenteAdministracao && !podeAdministrar(req.usuario)) return naoEncontrado(res, "Esta página não existe.");
     return fluxo(ctx, fichaDoCadastro(cadastro, req.params.tipo))(req, res, next);
   };
 

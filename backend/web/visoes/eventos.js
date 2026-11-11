@@ -13,9 +13,29 @@ import { ehAssuntoDeQuadro, podeAcompanhar } from "../../dominio/quadros.js";
 import { ROTAS } from "../rotas.js";
 import { abaDoAssunto } from "../acesso-abas.js";
 import { exigirLogin } from "../seguranca.js";
+import { alcanceDaEquipe, veArquivo, veProjeto } from "../../dominio/alcance-equipe.js";
 
 const ASSUNTO = /^[a-z0-9_:-]{1,40}$/;
 const REGISTRO = /^[a-z0-9_]{1,30}:\d{1,10}$/;
+
+/**
+ * Projeto, arquivo e trabalho de outra equipe (revisao de seguranca de 11/11/2026): sem esta
+ * checagem, quem nao ve o registro assinava `projeto:<id>` e via quem estava editando, ou
+ * aparecia como "tambem editando" na tela dos outros. true = este assunto nao e de registro
+ * com equipe, ou a conta ve o registro.
+ */
+async function veORegistro(banco, usuario, assunto) {
+  const m = /^(projeto|arquivo|trabalho):(\d+)$/.exec(assunto);
+  if (!m) return true;
+  const id = Number(m[2]);
+  const alcance = await alcanceDaEquipe(banco, usuario);
+  if (m[1] === "projeto") return veProjeto(alcance, await banco.um("SELECT id, equipe_id FROM core_projeto WHERE id = ?", [id]));
+  if (m[1] === "arquivo") return veArquivo(banco, alcance, await banco.um("SELECT id, projeto_id, equipe_id FROM core_arquivo WHERE id = ?", [id]));
+  const t = await banco.um("SELECT projeto_id FROM core_trabalho WHERE id = ?", [id]);
+  if (!t) return false;
+  if (!t.projeto_id) return alcance.tudo;
+  return veProjeto(alcance, await banco.um("SELECT id, equipe_id FROM core_projeto WHERE id = ?", [t.projeto_id]));
+}
 
 export function registrarEventos(app, ctx) {
   app.get(ROTAS.eventos, exigirLogin, async (req, res) => {
@@ -30,6 +50,7 @@ export function registrarEventos(app, ctx) {
     for (const a of pedidos) {
       const aba = abaDoAssunto(a);
       if (aba && !req.veAba(aba)) continue;
+      if (!(await veORegistro(ctx.banco, req.usuario, a))) continue;
       if (/^area:\d+$/.test(a) && !(await areaPorId(ctx.banco, req.usuario, Number(a.split(":")[1])))) continue;
       if (a === "online" && !req.veAba("equipe") && !req.veAba("chat")) continue;
       if (/^(?:itemagenda|agenda):\d+$/.test(a) && !(await detalheDoItem(ctx.banco, Number(a.split(":")[1]), alcanceDaAgenda(req.usuario)))) continue;
@@ -47,6 +68,9 @@ export function registrarEventos(app, ctx) {
     const abaEditando = abaDoAssunto(pedido);
     let editando = REGISTRO.test(pedido) && podeEditar(req.usuario) && (!abaEditando || req.veAba(abaEditando)) ? pedido : null;
     if (editando && /^(?:itemagenda|agenda):\d+$/.test(editando) && !(await detalheDoItem(ctx.banco, Number(editando.split(":")[1]), alcanceDaAgenda(req.usuario)))) editando = null;
+    if (editando && !(await veORegistro(ctx.banco, req.usuario, editando))) editando = null;
+    // O cartao e o quadro seguem a regra do quadro (quem nao esta nele nao consta).
+    if (editando && ehAssuntoDeQuadro(editando) && !(await podeAcompanhar(ctx.banco, req.usuario, editando))) editando = null;
     if (editando && /^area:\d+$/.test(editando) && !(await areaPorId(ctx.banco, req.usuario, Number(editando.split(":")[1])))) editando = null;
 
     ctx.hub.abrir({ req, res, usuario: req.usuario, sessao: req.sessao, assuntos, editando });

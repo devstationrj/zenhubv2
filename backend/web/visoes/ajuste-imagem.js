@@ -15,6 +15,8 @@ import { podePublicarNoMural } from "../../dominio/mural.js";
 import { podeEditar } from "../../dominio/permissoes.js";
 import { ROTAS, caminhoSeguro, url } from "../rotas.js";
 import { exigirLogin } from "../seguranca.js";
+import { abasDoCaminho } from "../acesso-abas.js";
+import { podeVerMidia } from "../midia.js";
 
 function podeAjustar(req, arquivo) {
   if (podeEditar(req.usuario)) return true;
@@ -26,7 +28,11 @@ export function registrarAjusteDeImagem(app, ctx) {
 
   async function abrir(req, res) {
     const arquivo = String(req.query.arquivo ?? req.body?.arquivo ?? "");
-    if (!ajustes.caminhoValido(arquivo)) return res.status(404).renderizar("erros/404.html", { titulo: "Não encontrado", mensagem: "Essa imagem não existe." });
+    const naoExiste = () => res.status(404).renderizar("erros/404.html", { titulo: "Não encontrado", mensagem: "Essa imagem não existe." });
+    if (!ajustes.caminhoValido(arquivo)) return naoExiste();
+    // Só ajusta quem vê a imagem (a mesma regra do /media/, web/midia.js); para os outros a
+    // resposta é a mesma de quem pede um arquivo que não existe, para a rota não revelar nada.
+    if (!abasDoCaminho(`/media/${arquivo}`).every(req.veAba) || !(await podeVerMidia(banco, req.usuario, arquivo)).pode) return naoExiste();
     if (!podeAjustar(req, arquivo)) return res.status(403).renderizar("erros/403.html", { titulo: "Sem permissão", mensagem: "Você não pode ajustar esta imagem." });
     try { await access(path.join(config.pastaMidia, arquivo)); } catch { return res.status(404).renderizar("erros/404.html", { titulo: "Não encontrado", mensagem: "Essa imagem não existe." }); }
     return arquivo;

@@ -10,9 +10,6 @@
 // pessoa dele faz parte; a Diretoria so ve. Etapas sao de quem administra.
 // A regra esta em podeMexerNoTrabalho e a rota a confere (403 para quem nao pode).
 
-import { randomUUID } from "node:crypto";
-
-import { autorAtual } from "./autor.js";
 import { iniciaisDe } from "./equipes.js";
 import { APROVACOES, CORES_EQUIPE, PRIORIDADES, TIPOS_TRABALHO, rotuloDe } from "./modelos.js";
 import { podeEditar } from "./permissoes.js";
@@ -192,11 +189,14 @@ export async function esteiraNaVisao(banco, hoje, alcance) {
 // --------------------------------------------------------------- gravacao
 
 export function criarGravacoesDaEsteira({ banco, hub }) {
-  function avisar(frase = null, trabalhoId = null) {
+  // Os assuntos da esteira ("esteira", "pauta", "visao"...) são de todo mundo, e o trabalho é
+  // da equipe do projeto: a frase ("Ana moveu “X” para Edição") ia a quem não vê o projeto.
+  // O aviso só invalida a leitura; cada tela recarrega o que a própria conta vê
+  // (revisão de segurança de 11/11/2026). `frase` fica no contrato para o dia em que o hub
+  // souber filtrar a novidade por conta.
+  function avisar(_frase = null, trabalhoId = null) {
     const assuntos = trabalhoId ? [...ASSUNTOS, `trabalho:${trabalhoId}`] : ASSUNTOS;
-    const autor = autorAtual();
-    if (!frase || !autor) return hub.publicarVarios(assuntos);
-    return hub.publicarVarios(assuntos, { novidade: { id: randomUUID(), por: autor.id, texto: `${autor.nome || autor.username} ${frase}` } });
+    return hub.publicarVarios(assuntos);
   }
   const aspas = (t) => `“${t.length > 60 ? `${t.slice(0, 59)}…` : t}”`;
 

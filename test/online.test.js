@@ -87,6 +87,7 @@ describe("na tela Equipe", () => {
   let app;
   let leitor;
   let editor;
+  let chefe;
   let contaDaAna;
   const cartao = (t, nome) => {
     const i = t.lastIndexOf("<article", t.indexOf(`<b>${nome}</b>`));
@@ -107,6 +108,9 @@ describe("na tela Equipe", () => {
     await leitor.entrar("leitor");
     editor = app.navegador();
     await editor.entrar("editor");
+    await app.criarConta("chefe", "Administracao", { pessoa: "Chefe" });
+    chefe = app.navegador();
+    await chefe.entrar("chefe");
   });
   after(() => app.encerrar());
 
@@ -134,13 +138,13 @@ describe("na tela Equipe", () => {
   test("a biografia se edita no formulario da pessoa e aparece no cartao; passou de 400 caracteres, recusa", async () => {
     const ana = await app.banco.um("SELECT id FROM core_responsavel WHERE nome = 'Ana'");
     const caminho = `/cadastro/responsavel/${ana.id}/editar/`;
-    await editor.get(caminho);
-    const longa = await editor.post(caminho, { nome: "Ana", area: "", ativo: "on", bio: "x".repeat(401) });
+    await chefe.get(caminho);
+    const longa = await chefe.post(caminho, { nome: "Ana", area: "", ativo: "on", bio: "x".repeat(401) });
     assert.equal(longa.status, 200);
     assert.match(longa.texto, /no máximo 400 caracteres/);
 
-    await editor.get(caminho);
-    assert.equal((await editor.post(caminho, { nome: "Ana", area: "", ativo: "on", bio: "Cuida das artes & dos <vídeos>." })).status, 302);
+    await chefe.get(caminho);
+    assert.equal((await chefe.post(caminho, { nome: "Ana", area: "", ativo: "on", bio: "Cuida das artes & dos <vídeos>." })).status, 302);
     const t = await tela();
     assert.match(cartao(t, "Ana"), /<p class="pessoa-bio">Cuida das artes &amp; dos &lt;vídeos&gt;\.<\/p>/);
     assert.ok(!cartao(t, "Caio").includes("pessoa-bio"), "sem biografia, sem paragrafo vazio");

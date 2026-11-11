@@ -241,8 +241,8 @@ describe("mudou para um, muda para todos", () => {
     await editor.post("/agenda/nova/", { titulo: "Item", data: "2026-10-01", tipo: "reuniao" });
     await editor.get("/cadastro/projeto/novo/");
     await editor.post("/cadastro/projeto/novo/", { nome: "Proj", status: "andamento", progresso: "0" });
-    await editor.get("/cadastro/responsavel/novo/");
-    await editor.post("/cadastro/responsavel/novo/", { nome: "Nova Pessoa", ativo: "on" });
+    await outro.get("/cadastro/responsavel/novo/");
+    await outro.post("/cadastro/responsavel/novo/", { nome: "Nova Pessoa", ativo: "on" });
     await editor.get("/cadastro/influenciador/novo/");
     await editor.post("/cadastro/influenciador/novo/", { nome: "Inf", status: "ativo", seguidores: "1", entregas_mes: "1" });
 
