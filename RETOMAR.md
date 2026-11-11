@@ -1,8 +1,20 @@
 # Retomar daqui — Central Zen
 
-Última sessão: 10/11/2026 (branch `separa-backend-frontend`, Render em https://central-1xxk.onrender.com).
+Última sessão: 11/11/2026 (branch `separa-backend-frontend`, Render em https://central-1xxk.onrender.com).
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
+
+### Revisão do projeto e CI (11/11/2026, Claude)
+
+- Revisão com a skill `project-review` (instalada em `.claude/skills/`, fora do git). Corrigido:
+  a pesquisa barrava a sexta resposta por hora do mesmo Wi-Fi (limite 5 → 60) e o teste das
+  migrações não tinha a 0036/0037 (a suíte estava vermelha no git).
+- **CI ligado** (`.github/workflows/testes.yml`): auditoria + testes no SQLite e a suíte inteira num
+  PostgreSQL 16 de verdade a cada push. Primeira execução verde nos dois.
+- **Falta (usuário)**: no Render, Settings → Auto-Deploy → "After CI Checks Pass", para não publicar
+  com teste quebrado; conferir os backups do banco e do disco no painel.
+- Ainda abertos da revisão: juntar o branch no `master`, limpar este arquivo, decidir hospedagem/LGPD.
+- Próximo pedido: **segurança do site**.
 
 ### Pesquisa anônima no login (10/11/2026, Claude)
 

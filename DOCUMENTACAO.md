@@ -1455,6 +1455,13 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   `LIMITES_DO_CHAT.video` só depois de ter disco para isso.
 - **Senha de superusuário de desenvolvimento** é fraca e existe no `db.sqlite3` local:
   trocar antes de qualquer deploy (`node backend/cli.js trocar-senha <usuario>`).
+- **Integração contínua** (11/11/2026, `.github/workflows/testes.yml`, GitHub Actions): a cada push
+  e pull request, o GitHub instala o projeto numa máquina limpa (Node 22, como o Render) e roda dois
+  trabalhos — `npm run auditar` + `npm test` no SQLite, e `npm test` num **PostgreSQL 16 de verdade**
+  (`TESTE_BANCO=pg-real`, banco descartável do próprio CI). Vermelho = algo quebrou, e o GitHub avisa
+  por e-mail. O Render publica a cada push mesmo com o CI vermelho, a menos que em Settings →
+  Auto-Deploy esteja escolhido "After CI Checks Pass". O sinal fica em
+  https://github.com/pooscam/central-zen/actions.
 - **Testes de PostgreSQL** têm dois modos. `TESTE_BANCO=pg` usa o `pg-mem`, um
   simulador: ele não tem o escape de `LIKE`, não desfaz `ROLLBACK`, perde microssegundos
   e aceita o caractere nulo em texto (o PostgreSQL recusa). `npm run test:pg` roda a
