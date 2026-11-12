@@ -82,14 +82,16 @@
     </div>
   </section>
 
-  <section class="panel">
-    <div class="body">
-      <h3>O que faria o trabalho ficar melhor</h3>
-      <p class="hint">{{ r.comentarios | length }} comentário{% if r.comentarios | length != 1 %}s{% endif %}, em ordem aleatória</p>
-      {% if r.comentarios | length %}
-        <ul class="pesquisa-comentarios">{% for c in r.comentarios %}<li>{{ c }}</li>{% endfor %}</ul>
-      {% else %}<p>Ninguém escreveu comentário neste mês.</p>{% endif %}
-    </div>
-  </section>
+  {% for p in r.percepcoes %}
+    <section class="panel" data-pesquisa-pergunta="{{ p.campo }}">
+      <div class="body">
+        <h3>{{ p.pergunta }}</h3>
+        <p class="hint">{{ p.respostas | length }} resposta{% if p.respostas | length != 1 %}s{% endif %}, em ordem aleatória</p>
+        {% if p.respostas | length %}
+          <ul class="pesquisa-comentarios">{% for resposta in p.respostas %}<li>{{ resposta }}</li>{% endfor %}</ul>
+        {% else %}<p>Ninguém respondeu a esta pergunta neste mês.</p>{% endif %}
+      </div>
+    </section>
+  {% endfor %}
 {% endif %}
 {% endblock %}

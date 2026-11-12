@@ -61,7 +61,7 @@ export function registrarPesquisa(app, ctx) {
         feito = true;
         agora = true;
       } else {
-        erroGeral = "Faltou responder alguma pergunta. Confira as marcadas abaixo.";
+        erroGeral = "Confira as respostas marcadas abaixo antes de enviar.";
       }
     }
 

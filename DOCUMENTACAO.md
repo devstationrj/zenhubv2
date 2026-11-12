@@ -1142,14 +1142,17 @@ omita o campo preserva o valor atual. Nenhum filtro Evento foi criado nos dashbo
 O botão **Pesquisa anônima** fica no canto superior direito da tela de entrar e do pedido de acesso
 (`.login-pesquisa`, pílula azul por cima do céu; no celular só o ícone, com `aria-label`). Ele leva a
 `/pesquisa/` (`visoes/pesquisa.js`, `dominio/pesquisa.js`, `contas/pesquisa.html`), **pública, sem login**:
-quem responde não entra com conta, e é isso que garante o anonimato. Sete perguntas em três fases
-(Ponto de partida: satisfação 1–5 e eNPS 0–10; Equipe: clima, liderança, reconhecimento; Mensagem
-final: plano de saúde — só **Quero participar** ou **Não quero participar** desde 11/11/2026, mais
-**observações** opcionais (`plano_obs`, migração `0037_pesquisa_observacoes_plano`) — e comentário opcional;
-textos até 1.500 caracteres). Sem JavaScript o formulário inteiro funciona (rádios e POST comum com CSRF);
+quem responde não entra com conta, e é isso que garante o anonimato. A pesquisa tem três fases:
+**Ponto de partida** (satisfação 1–5, eNPS 0–10, sentimento sobre a empresa e melhorias recentes),
+**Equipe** (clima, clareza da liderança e reconhecimento, mais relatos sobre ambiente de trabalho,
+liderança do setor e liderança corporativa) e **Mensagem final** (plano de saúde — só **Quero participar**
+ou **Não quero participar**, suas observações, melhorias gerais e pontos fortes que devem ser intensificados).
+As sete perguntas abertas são opcionais, com até 1.500 caracteres cada; a pergunta de melhorias gerais
+reutiliza o `comentario` anterior. A migração `0038_percepcoes_da_pesquisa` acrescenta seis colunas de
+texto nulas, preservando respostas antigas. Sem JavaScript o formulário inteiro funciona (rádios e POST comum com CSRF);
 a ilha React `frontend/react/pesquisa.jsx` → `static/js/pesquisa-react.js` põe por cima o mapa das fases
 **como uma esteira** (uma fase por vez: volta-se às anteriores, mas as seguintes ficam travadas até
-responder a atual), a barra "N de 7 respondidas", conquistas e a chuva de estrelas no fim — **sem XP nem
+responder a atual), a barra com a contagem das perguntas obrigatórias, conquistas e a chuva de estrelas no fim — **sem XP nem
 nível** (retirados a pedido em 11/11/2026) —, mandando os mesmos campos no mesmo POST. Respostas antigas
 com as opções de antes (Participo etc.) continuam contadas na pizza com o nome que tinham. Referência visual em
 `docs/pesquisa-anonima/`; CSS próprio em `static/css/pesquisa.css`.
@@ -1160,7 +1163,7 @@ ou date a resposta quebra o teste. O envio não vai para o log. **Uma resposta p
 de propósito: o cookie `pesquisa_respondida=<ciclo>` (HttpOnly, SameSite=Lax, vence na virada do mês)
 faz a página dizer "Você já respondeu este mês". Quem apaga o cookie consegue responder de novo; guardar
 IP ou conta para impedir isso quebraria o anonimato. Contra robô, `LimiteDeTentativas` por IP só na
-memória (5 envios por hora).
+memória (60 envios por hora).
 
 **Ocultar a pesquisa** (11/11/2026): em Administração → **Pesquisa anônima** (e no topo do painel de
 resultados), quem administra clica **Ocultar pesquisa** / **Mostrar pesquisa** (`POST /administracao/pesquisa/`,
@@ -1173,7 +1176,8 @@ administra (`exigirAdministracao`). Filtro por mês; régua com Respostas, Satis
 (% promotores 9–10 − % detratores 0–6) e **Índice de clima** (média das 4 notas levada a 0–100); notas
 por dimensão com a distribuição 1–5; a pizza do plano de saúde e as observações dele (embaralhadas); a escala 0–10. **Com menos de 3 respostas
 no mês, nenhum número aparece** ("Poucas respostas para mostrar sem identificar ninguém"). Comentários
-saem **embaralhados e sem as notas ao lado**. O CSV (`dados.csv`) leva só as notas, embaralhadas e sem os
+saem **agrupados por pergunta, embaralhados independentemente e sem as notas ao lado**; relatos de
+perguntas diferentes não formam uma ficha de quem respondeu. O CSV (`dados.csv`) leva só as notas, embaralhadas e sem os
 comentários.
 
 ## Auditoria de uso do código

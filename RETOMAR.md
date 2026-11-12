@@ -1,8 +1,32 @@
 # Retomar daqui — Central Zen
 
-Última sessão: 11/11/2026 (branch `separa-backend-frontend`, Render em https://central-1xxk.onrender.com).
+Última sessão: 12/11/2026 (branch `separa-backend-frontend`, Render em https://central-1xxk.onrender.com).
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
+
+### Sete perguntas abertas na pesquisa anônima (12/11/2026, Codex)
+
+- Ajuste posterior: removidos os blocos **Anônima** e **Temporária** do topo a pedido do usuário,
+  porque pareciam clicáveis. O formulário começa diretamente abaixo do título; CSS dos blocos retirado.
+- Estrelas da pesquisa azuis, seguindo `--accent` nos dois temas (avaliações, fases e conclusão).
+- Perguntas encaixadas nas três fases existentes: **Ponto de partida** (sentimento pela empresa e
+  melhorias recentes), **Equipe** (ambiente de trabalho, liderança do setor e corporativa) e
+  **Mensagem final** (melhorias gerais e pontos fortes a intensificar). Respostas abertas opcionais
+  de até 1.500 caracteres, no React e no formulário sem JavaScript; notas e plano preservados.
+- Migração **0038_percepcoes_da_pesquisa**: seis colunas de texto nulas. A pergunta de melhorias
+  gerais reutiliza `comentario`, preservando o histórico. Resultados da Administração mostram relatos
+  por pergunta, cada conjunto embaralhado independentemente, sem associação a notas e só após três
+  respostas no mês. CSV continua sem relatos; nenhum identificador foi acrescentado.
+- Validação: **23 testes** de pesquisa/banco, **10 da pesquisa no pg-mem**, **7 de React**,
+  build e auditoria aprovados. `scripts/verificar-pesquisa.mjs` conferiu preenchimento/envio real,
+  volta entre fases, sete textos preservados, resultados e HTML escapado em **15 capturas** de
+  360/1440 px, Dia/Noite, sem overflow ou exceções JavaScript.
+- **0035–0038 aplicadas no SQLite local**, com contagens anteriores preservadas e integridade OK.
+  Backup consistente: `C:\Users\guilh\AppData\Local\Temp\central-zen-antes-perguntas-pesquisa-2026-11-12-a393f065-a524-40a5-8139-51f045f97849.sqlite3`.
+  As migrações também são aplicadas pelo fluxo normal de inicialização.
+- Commit e push autorizados pelo usuário em 12/11/2026. Conferência antes do envio: **680 testes**
+  da suíte completa passaram e auditoria limpa. `npm run test:pg` foi executado, mas o PostgreSQL
+  local recusou a autenticação (`auth_failed`); a verificação no PostgreSQL 16 continua no CI.
 
 ### Segurança do site (11/11/2026, Claude)
 

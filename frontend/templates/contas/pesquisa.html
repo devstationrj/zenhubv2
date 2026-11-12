@@ -9,6 +9,15 @@
   {% if erro %}<p class="pq-erro">{{ erro }}</p>{% endif %}
 </fieldset>
 {% endmacro %}
+{% macro texto(nome, rotulo, valor, erro, limite, dica="") %}
+{% set id = "pq-" ~ (nome | replace("_", "-")) %}
+<label class="field pq-pergunta{% if erro %} com-erro{% endif %}" for="{{ id }}">
+  <span>{{ rotulo }} <small>(opcional)</small></span>
+  <textarea id="{{ id }}" name="{{ nome }}" rows="4" maxlength="{{ limite }}">{{ valor or "" }}</textarea>
+  {% if dica %}<span class="pq-dica">{{ dica }}</span>{% endif %}
+  {% if erro %}<p class="pq-erro">{{ erro }}</p>{% endif %}
+</label>
+{% endmacro %}
 <!doctype html>
 <html lang="pt-br">
 <head>
@@ -59,16 +68,6 @@
   {% else %}
     <section class="pq-folha">
       <h1 class="pq-chamada">Como está o seu trabalho por aqui?</h1>
-      <div class="pq-quadros">
-        <div class="pq-quadro">
-          <span class="pq-quadro-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7c3-1 6-1.5 9-1.5S18 6 21 7c0 6-3.5 10-9 10S3 13 3 7Z"/><path d="M7.5 10.5c.8-.6 2-.6 2.8 0M13.7 10.5c.8-.6 2-.6 2.8 0"/></svg></span>
-          <div><b>Anônima</b><span>A resposta é gravada sem o seu nome, sem a sua conta e sem data. Ninguém, nem a liderança, consegue saber quem respondeu o quê.</span></div>
-        </div>
-        <div class="pq-quadro">
-          <span class="pq-quadro-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg></span>
-          <div><b>Temporária</b><span>Esta pesquisa fica no ar só por um período. Depois ela sai, e o painel guarda apenas os números somados.</span></div>
-        </div>
-      </div>
 
       <div data-pesquisa-react data-acao="{{ url('pesquisa') }}" data-csrf="{{ csrf }}"
            data-erros="{{ erros_json }}" data-valores="{{ valores_json }}" data-erro-geral="{{ erroGeral }}"
@@ -88,10 +87,15 @@
             </div>
             {% if erros.enps %}<p class="pq-erro">{{ erros.enps }}</p>{% endif %}
           </fieldset>
+          {{ texto("sentimento_empresa", "Qual sentimento você tem em relação à empresa?", valores.sentimento_empresa, erros.sentimento_empresa, limite_comentario, "Conte o que mais influencia esse sentimento.") }}
+          {{ texto("melhorias_recentes", "Você percebeu alguma melhoria nos últimos meses? Se sim, o que percebeu?", valores.melhorias_recentes, erros.melhorias_recentes, limite_comentario, "Se percebeu mudanças, conte o que melhorou.") }}
 
           <h2 class="pq-fase">Equipe</h2>
           {{ estrelas("clima", "Como está o clima com a equipe?", valores.clima, erros.clima) }}
+          {{ texto("ambiente_trabalho", "Qual é a sua percepção em relação ao ambiente de trabalho? Detalhe com o que você não concorda e o que sugere de melhoria.", valores.ambiente_trabalho, erros.ambiente_trabalho, limite_comentario, "Fale do dia a dia e das melhorias que você sugere.") }}
           {{ estrelas("lideranca", "A liderança deixa claro o que se espera de você?", valores.lideranca, erros.lideranca) }}
+          {{ texto("lideranca_setor", "O que você enxerga da sua liderança de setor?", valores.lideranca_setor, erros.lideranca_setor, limite_comentario, "Comente a atuação de quem lidera seu setor.") }}
+          {{ texto("lideranca_corporativa", "O que você enxerga da sua liderança corporativa?", valores.lideranca_corporativa, erros.lideranca_corporativa, limite_comentario, "Comente a atuação da liderança da empresa.") }}
           {{ estrelas("reconhecimento", "Você se sente reconhecido pelo que entrega?", valores.reconhecimento, erros.reconhecimento) }}
 
           <h2 class="pq-fase">Mensagem final</h2>
@@ -104,16 +108,9 @@
             </div>
             {% if erros.plano %}<p class="pq-erro">{{ erros.plano }}</p>{% endif %}
           </fieldset>
-          <label class="field pq-pergunta{% if erros.plano_obs %} com-erro{% endif %}" for="pq-plano-obs">
-            <span>Observações sobre o plano de saúde <small>(opcional)</small></span>
-            <textarea id="pq-plano-obs" name="plano_obs" rows="3" maxlength="{{ limite_comentario }}">{{ valores.plano_obs or "" }}</textarea>
-            {% if erros.plano_obs %}<p class="pq-erro">{{ erros.plano_obs }}</p>{% endif %}
-          </label>
-          <label class="field pq-pergunta{% if erros.comentario %} com-erro{% endif %}" for="pq-comentario">
-            <span>O que faria seu trabalho ficar melhor? <small>(opcional)</small></span>
-            <textarea id="pq-comentario" name="comentario" rows="4" maxlength="{{ limite_comentario }}">{{ valores.comentario or "" }}</textarea>
-            {% if erros.comentario %}<p class="pq-erro">{{ erros.comentario }}</p>{% endif %}
-          </label>
+          {{ texto("plano_obs", "Observações sobre o plano de saúde", valores.plano_obs, erros.plano_obs, limite_comentario, "Dúvidas, dependentes, o que pesa na sua escolha.") }}
+          {{ texto("comentario", "O que você acha que falta na empresa para melhorar em um aspecto geral?", valores.comentario, erros.comentario, limite_comentario, "Que mudanças fariam mais diferença?") }}
+          {{ texto("pontos_fortes", "O que você acha que tem na empresa que é muito bom e precisa ser intensificado?", valores.pontos_fortes, erros.pontos_fortes, limite_comentario, "Conte o que vale fortalecer e manter.") }}
 
           <button class="btn primary" type="submit">Enviar resposta</button>
         </form>

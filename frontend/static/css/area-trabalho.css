@@ -1737,5 +1737,5 @@ a.chat-topo-quem:hover{background:var(--surface-2)}
 .pesquisa-notas th[scope="row"]{display:grid; gap:4px; text-align:left; font-weight:500}
 .pesquisa-notas meter{width:100%; height:8px}
 .pesquisa-comentarios{list-style:none; margin:0; padding:0; display:grid; gap:10px}
-.pesquisa-comentarios li{background:var(--surface-2); border-radius:var(--r); padding:12px 14px; line-height:1.5; white-space:pre-line}
+.pesquisa-comentarios li{background:var(--surface-2); border-radius:var(--r); padding:12px 14px; line-height:1.5; white-space:pre-line; min-width:0; overflow-wrap:anywhere}
 @media (max-width:900px){ .pesquisa-grade{grid-template-columns:1fr} }

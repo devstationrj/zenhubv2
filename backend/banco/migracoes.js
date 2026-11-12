@@ -299,6 +299,20 @@ export const MIGRACOES = [
     descricao: "Pesquisa anônima: observações sobre o plano de saúde (também sem nada que identifique).",
     async aplicar(tx) { await tx.executarDdl(["ALTER TABLE core_respostapesquisa ADD COLUMN plano_obs text NULL"]); },
   },
+  {
+    id: "0038_percepcoes_da_pesquisa",
+    descricao: "Perguntas abertas sobre empresa, ambiente, lideranças, melhorias e pontos fortes na pesquisa anônima.",
+    async aplicar(tx) {
+      await tx.executarDdl([
+        "ALTER TABLE core_respostapesquisa ADD COLUMN sentimento_empresa text NULL",
+        "ALTER TABLE core_respostapesquisa ADD COLUMN melhorias_recentes text NULL",
+        "ALTER TABLE core_respostapesquisa ADD COLUMN ambiente_trabalho text NULL",
+        "ALTER TABLE core_respostapesquisa ADD COLUMN lideranca_setor text NULL",
+        "ALTER TABLE core_respostapesquisa ADD COLUMN lideranca_corporativa text NULL",
+        "ALTER TABLE core_respostapesquisa ADD COLUMN pontos_fortes text NULL",
+      ]);
+    },
+  },
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

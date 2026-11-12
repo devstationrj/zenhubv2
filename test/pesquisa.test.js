@@ -4,10 +4,21 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 
-import { cicloAtual } from "../backend/dominio/pesquisa.js";
+import { cicloAtual, resultados, validar } from "../backend/dominio/pesquisa.js";
 import { subir } from "./apoio-web.js";
 
 const RESPOSTA = { satisfacao: "4", enps: "9", clima: "5", lideranca: "3", reconhecimento: "4", plano: "Quero participar", plano_obs: " Incluir dependentes. ", comentario: "  Mais reuniões curtas.  " };
+const PERCEPCOES = {
+  sentimento_empresa: " Sinto orgulho da empresa. ",
+  melhorias_recentes: " Percebi reuniões mais objetivas. ",
+  ambiente_trabalho: " Discordo de <script>alert('identificacao')</script> e sugiro mais diálogo. ",
+  lideranca_setor: " A liderança do setor acompanha as entregas. ",
+  lideranca_corporativa: " A liderança corporativa pode explicar melhor as decisões. ",
+  comentario: " Falta melhorar a comunicação entre setores. ",
+  pontos_fortes: " A colaboração é muito boa e merece ser intensificada. ",
+};
+const COLUNAS_NOVAS = Object.keys(PERCEPCOES).filter((campo) => campo !== "comentario");
+const CAMPOS_DE_TEXTO = Object.keys(PERCEPCOES);
 
 async function colunas(banco) {
   if (banco.dialeto === "sqlite") return (await banco.consultar("PRAGMA table_info(core_respostapesquisa)")).map((c) => c.name).sort();
@@ -35,7 +46,7 @@ describe("pesquisa anônima", () => {
 
   test("a tabela não tem nenhuma coluna que identifique ou date a resposta", async () => {
     assert.deepEqual(await colunas(app.banco),
-      ["ciclo", "clima", "comentario", "enps", "id", "lideranca", "plano", "plano_obs", "reconhecimento", "satisfacao"]);
+      ["ciclo", "clima", "comentario", "enps", "id", "lideranca", "plano", "plano_obs", "reconhecimento", "satisfacao", ...COLUNAS_NOVAS].sort());
   });
 
   test("abre sem login, recusa sem CSRF e grava uma linha anônima", async () => {
@@ -43,8 +54,6 @@ describe("pesquisa anônima", () => {
     const tela = await nav.get("/pesquisa/");
     assert.equal(tela.status, 200);
     assert.match(tela.texto, /data-pesquisa-react/);
-    assert.match(tela.texto, /Anônima/);
-    assert.match(tela.texto, /Temporária/);
 
     const semCsrf = await nav.post("/pesquisa/", RESPOSTA, { comCsrf: false });
     assert.equal(semCsrf.status, 403);
@@ -62,12 +71,56 @@ describe("pesquisa anônima", () => {
     assert.equal(ultima.plano, "Quero participar");
     assert.equal(ultima.plano_obs, "Incluir dependentes.");
     assert.equal(Number(ultima.enps), 9);
+    for (const campo of COLUNAS_NOVAS) assert.equal(ultima[campo], null, `${campo}: o formulário antigo continua válido`);
 
     const de_novo = await nav.get("/pesquisa/");
     assert.match(de_novo.texto, /Você já respondeu este mês/);
     const repetido = await nav.post("/pesquisa/", RESPOSTA);
     assert.match(repetido.texto, /Você já respondeu este mês/);
     assert.equal((await app.banco.consultar("SELECT id FROM core_respostapesquisa")).length, antes + 1);
+  });
+
+  test("as sete perguntas abertas aparecem no formulário público e suas respostas são gravadas separadamente", async () => {
+    const nav = app.navegador();
+    const tela = await nav.get("/pesquisa/");
+    for (const campo of CAMPOS_DE_TEXTO) assert.match(tela.texto, new RegExp(`name="${campo}"`), campo);
+    const antes = Number((await app.banco.um("SELECT COUNT(*) AS n FROM core_respostapesquisa")).n);
+    const resposta = await nav.post("/pesquisa/", { ...RESPOSTA, ...PERCEPCOES, usuario_id: "999", pessoa: "Não gravar identificação" });
+    assert.equal(resposta.status, 200);
+    assert.match(resposta.texto, /Missão cumprida/);
+    const linhas = await app.banco.consultar("SELECT * FROM core_respostapesquisa");
+    assert.equal(linhas.length, antes + 1);
+    const gravada = linhas.find((l) => l.comentario === PERCEPCOES.comentario.trim());
+    assert.ok(gravada);
+    for (const campo of CAMPOS_DE_TEXTO) assert.equal(gravada[campo], PERCEPCOES[campo].trim(), campo);
+    assert.equal(Number(gravada.satisfacao), 4);
+    assert.equal(Number(gravada.enps), 9);
+    assert.ok(!Object.hasOwn(gravada, "usuario_id"));
+    assert.ok(!Object.hasOwn(gravada, "pessoa"));
+  });
+
+  test("as perguntas abertas são opcionais, têm limite de 1500 e conservam o texto após erro", async () => {
+    const vazias = validar({ ...RESPOSTA, ...Object.fromEntries(CAMPOS_DE_TEXTO.map((campo) => [campo, "  "])) });
+    assert.deepEqual(vazias.erros, {});
+    for (const campo of CAMPOS_DE_TEXTO) assert.equal(vazias.valores[campo], null, campo);
+    for (const campo of CAMPOS_DE_TEXTO) {
+      assert.equal(validar({ ...RESPOSTA, [campo]: "a".repeat(1500) }).erros[campo], undefined, campo);
+      const nav = app.navegador();
+      await nav.get("/pesquisa/");
+      const antes = Number((await app.banco.um("SELECT COUNT(*) AS n FROM core_respostapesquisa")).n);
+      const r = await nav.post("/pesquisa/", { ...RESPOSTA, ...PERCEPCOES, [campo]: "x".repeat(1501) });
+      assert.equal(r.status, 400, campo);
+      assert.match(r.texto, /no máximo 1500/, campo);
+      const textarea = new RegExp(`<textarea\\b(?=[^>]*\\bname="${campo}")[^>]*>([\\s\\S]*?)<\\/textarea>`).exec(r.texto);
+      assert.ok(textarea, `o campo ${campo} continua disponível no formulário`);
+      assert.equal(textarea[1].trim(), "x".repeat(1501), campo);
+      assert.match(r.texto, campo === "lideranca_corporativa" ? /Sinto orgulho da empresa/ : /A liderança corporativa pode explicar melhor as decisões/);
+      assert.equal(Number((await app.banco.um("SELECT COUNT(*) AS n FROM core_respostapesquisa")).n), antes, campo);
+      if (campo !== "ambiente_trabalho") {
+        assert.match(r.texto, /&lt;script&gt;/);
+        assert.doesNotMatch(r.texto, /<script>alert\('identificacao'\)<\/script>/);
+      }
+    }
   });
 
   test("valores fora da faixa e plano desconhecido são recusados", async () => {
@@ -117,6 +170,56 @@ describe("pesquisa anônima", () => {
     assert.equal(csv.status, 200);
     assert.match(csv.texto, /satisfacao;enps/);
     assert.doesNotMatch(csv.texto, /comentário/);
+  });
+
+  test("resultados agrupam os relatos por pergunta sem associá-los às notas e o CSV continua sem textos", async () => {
+    const ciclo = "2026-02";
+    const inserir = (extras = {}) => app.banco.inserir("core_respostapesquisa", {
+      ciclo, satisfacao: 4, enps: 9, clima: 3, lideranca: 4, reconhecimento: 5,
+      plano: "Quero participar", plano_obs: null, comentario: null, ...extras,
+    });
+    const primeira = Object.fromEntries(CAMPOS_DE_TEXTO.map((campo) => [campo, `Primeiro relato sobre ${campo}.`]));
+    const terceira = Object.fromEntries(CAMPOS_DE_TEXTO.map((campo) => [campo, `Segundo relato sobre ${campo}.`]));
+    terceira.ambiente_trabalho = "Melhorar & acolher <script>ameaça()</script>";
+    await inserir(primeira);
+    await inserir(); // Resposta antiga, sem os novos campos, continua válida no mesmo ciclo.
+    const chefe = app.navegador();
+    await chefe.entrar("chefe");
+    const oculto = await resultados(app.banco, ciclo);
+    assert.equal(oculto.mostrar, false);
+    assert.equal(oculto.percepcoes, undefined);
+    const telaOculta = await chefe.get(`/pesquisa/resultados/?ciclo=${ciclo}`);
+    for (const texto of Object.values(primeira)) assert.ok(!telaOculta.texto.includes(texto));
+
+    await inserir(terceira);
+    const r = await resultados(app.banco, ciclo);
+    assert.equal(r.mostrar, true);
+    assert.deepEqual(r.percepcoes.map((p) => p.campo).sort(), [...CAMPOS_DE_TEXTO].sort());
+    for (const grupo of r.percepcoes) {
+      assert.deepEqual(Object.keys(grupo).sort(), ["campo", "pergunta", "respostas"]);
+      assert.equal(typeof grupo.pergunta, "string");
+      assert.ok(grupo.pergunta.trim().length > 20, grupo.campo);
+      assert.deepEqual([...grupo.respostas].sort(), [primeira[grupo.campo], terceira[grupo.campo]].sort(), grupo.campo);
+      assert.ok(grupo.respostas.every((resposta) => typeof resposta === "string"));
+    }
+    const tela = await chefe.get(`/pesquisa/resultados/?ciclo=${ciclo}`);
+    assert.equal(tela.status, 200);
+    for (const grupo of r.percepcoes) {
+      assert.ok(tela.texto.includes(grupo.pergunta), grupo.campo);
+      assert.ok(tela.texto.includes(primeira[grupo.campo]), grupo.campo);
+    }
+    assert.match(tela.texto, /Melhorar &amp; acolher &lt;script&gt;ameaça\(\)&lt;\/script&gt;/);
+    assert.doesNotMatch(tela.texto, /<script>ameaça\(\)<\/script>/);
+
+    const csv = await chefe.get(`/pesquisa/resultados/dados.csv?ciclo=${ciclo}`);
+    assert.equal(csv.status, 200);
+    assert.equal(csv.texto.replace(/^\uFEFF/, "").split("\r\n")[0], "satisfacao;enps;clima;lideranca;reconhecimento;plano");
+    for (const texto of [...Object.values(primeira), ...Object.values(terceira)]) assert.ok(!csv.texto.includes(texto));
+    for (const campo of COLUNAS_NOVAS) assert.ok(!csv.texto.includes(campo));
+    const ana = app.navegador();
+    await ana.entrar("ana");
+    assert.equal((await ana.get(`/pesquisa/resultados/?ciclo=${ciclo}`)).status, 403);
+    assert.equal((await ana.get(`/pesquisa/resultados/dados.csv?ciclo=${ciclo}`)).status, 403);
   });
 
   test("quem administra oculta e mostra a pesquisa; oculta, nada é gravado", async () => {

@@ -12,23 +12,35 @@ import { useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 
 const FASES = [
-  { nome: "Ponto de partida", desc: "Duas perguntas para medir a temperatura geral.", perguntas: [
+  { nome: "Ponto de partida", desc: "Como você se sente e o que percebe de mudança na empresa.", perguntas: [
     { id: "satisfacao", tipo: "estrelas", texto: "Quanto você está satisfeito em trabalhar aqui hoje?" },
     { id: "enps", tipo: "escala", texto: "De 0 a 10, quanto você indicaria a Zen para um amigo trabalhar?" },
+    { id: "sentimento_empresa", tipo: "texto", opcional: true, texto: "Qual sentimento você tem em relação à empresa?",
+      dica: "Conte o que mais influencia esse sentimento." },
+    { id: "melhorias_recentes", tipo: "texto", opcional: true, texto: "Você percebeu alguma melhoria nos últimos meses? Se sim, o que percebeu?",
+      dica: "Se percebeu mudanças, conte o que melhorou." },
   ] },
-  { nome: "Equipe", desc: "Como é o dia a dia com as pessoas ao seu redor.", perguntas: [
+  { nome: "Equipe", desc: "O ambiente, as relações e a atuação das lideranças.", perguntas: [
     { id: "clima", tipo: "estrelas", texto: "Como está o clima com a equipe?" },
+    { id: "ambiente_trabalho", tipo: "texto", opcional: true, texto: "Qual é a sua percepção em relação ao ambiente de trabalho? Detalhe com o que você não concorda e o que sugere de melhoria.",
+      dica: "Fale do dia a dia e das melhorias que você sugere." },
     { id: "lideranca", tipo: "estrelas", texto: "A liderança deixa claro o que se espera de você?" },
+    { id: "lideranca_setor", tipo: "texto", opcional: true, texto: "O que você enxerga da sua liderança de setor?",
+      dica: "Comente a atuação de quem lidera seu setor." },
+    { id: "lideranca_corporativa", tipo: "texto", opcional: true, texto: "O que você enxerga da sua liderança corporativa?",
+      dica: "Comente a atuação da liderança da empresa." },
     { id: "reconhecimento", tipo: "estrelas", texto: "Você se sente reconhecido pelo que entrega?" },
   ] },
-  { nome: "Mensagem final", desc: "O plano de saúde e, se quiser, uma mensagem.", perguntas: [
+  { nome: "Mensagem final", desc: "O plano de saúde, o que melhorar e o que fortalecer.", perguntas: [
     { id: "plano", tipo: "cartas", texto: "Você quer participar do plano de saúde da empresa?", opcoes: [
       ["Quero participar", "Gostaria de estar no plano"], ["Não quero participar", "Não tenho interesse agora"],
     ] },
     { id: "plano_obs", tipo: "texto", opcional: true, texto: "Observações sobre o plano de saúde",
       dica: "Dúvidas, dependentes, o que pesa na sua escolha." },
-    { id: "comentario", tipo: "texto", opcional: true, texto: "O que faria seu trabalho ficar melhor?",
-      dica: "Escreva 40 caracteres ou mais para ganhar a conquista Voz ativa." },
+    { id: "comentario", tipo: "texto", opcional: true, texto: "O que você acha que falta na empresa para melhorar em um aspecto geral?",
+      dica: "Que mudanças fariam mais diferença?" },
+    { id: "pontos_fortes", tipo: "texto", opcional: true, texto: "O que você acha que tem na empresa que é muito bom e precisa ser intensificado?",
+      dica: "Conte o que vale fortalecer e manter." },
   ] },
 ];
 const TODAS = FASES.flatMap((f) => f.perguntas);
@@ -36,7 +48,7 @@ const ROTULOS = ["Muito ruim", "Ruim", "Razoável", "Bom", "Excelente"];
 const ESTRELA = "M12 2.6l2.8 6 6.6.7-4.9 4.5 1.4 6.5L12 17l-5.9 3.3 1.4-6.5L2.6 9.3l6.6-.7z";
 
 const respondida = (p, r) => (p.tipo === "texto" ? (r[p.id] || "").trim().length > 0 : r[p.id] !== undefined && r[p.id] !== null && r[p.id] !== "");
-const voz = (r) => (r.comentario || "").trim().length >= 40;
+const voz = (r) => TODAS.some((p) => p.tipo === "texto" && (r[p.id] || "").trim().length >= 40);
 const CONQUISTAS = [
   ["Primeiro passo", (r) => TODAS.some((p) => respondida(p, r))],
   ["Sem rodeios", (r) => r.enps !== undefined && r.enps !== null],
@@ -66,7 +78,7 @@ function Estrelas({ p, valor, escolher }) {
 function Pergunta({ p, r, escolher, erro, limite }) {
   const valor = r[p.id];
   return (
-    <div className={`pq-cartao${erro ? " com-erro" : ""}`}>
+    <div className={`pq-cartao${erro ? " com-erro" : ""}`} data-pergunta={p.id}>
       <h3>{p.texto}{p.opcional && <small> (opcional)</small>}</h3>
       {p.tipo === "estrelas" && <Estrelas p={p} valor={valor} escolher={(v, e) => escolher(p.id, v, e)} />}
       {p.tipo === "escala" && (

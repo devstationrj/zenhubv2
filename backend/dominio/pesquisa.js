@@ -22,6 +22,17 @@ const NOTAS = [
 const MINIMO_DE_RESPOSTAS = 3;
 export const TAMANHO_DO_COMENTARIO = 1500;
 
+/** Percepções abertas, apresentadas no contexto de cada fase da pesquisa. */
+const PERGUNTAS_ABERTAS = [
+  ["sentimento_empresa", "Qual sentimento você tem em relação à empresa?"],
+  ["melhorias_recentes", "Você percebeu alguma melhoria nos últimos meses? Se sim, o que percebeu?"],
+  ["ambiente_trabalho", "Qual é a sua percepção em relação ao ambiente de trabalho? Detalhe com o que você não concorda e o que sugere de melhoria."],
+  ["lideranca_setor", "O que você enxerga da sua liderança de setor?"],
+  ["lideranca_corporativa", "O que você enxerga da sua liderança corporativa?"],
+  ["comentario", "O que você acha que falta na empresa para melhorar em um aspecto geral?"],
+  ["pontos_fortes", "O que você acha que tem na empresa que é muito bom e precisa ser intensificado?"],
+];
+
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
 // Aberta ou oculta (11/11/2026): quem administra fecha a pesquisa na Administração.
@@ -61,19 +72,19 @@ export function validar(corpo = {}) {
   if (valores.enps === null) erros.enps = "Escolha uma nota de 0 a 10.";
   valores.plano = PLANOS.includes(corpo.plano) ? corpo.plano : null;
   if (!valores.plano) erros.plano = "Escolha uma das opções sobre o plano de saúde.";
-  const obs = String(corpo.plano_obs ?? "").trim();
-  if (obs.length > TAMANHO_DO_COMENTARIO) erros.plano_obs = `Escreva no máximo ${TAMANHO_DO_COMENTARIO} caracteres.`;
-  valores.plano_obs = obs || null;
-  const comentario = String(corpo.comentario ?? "").trim();
-  if (comentario.length > TAMANHO_DO_COMENTARIO) erros.comentario = `Escreva no máximo ${TAMANHO_DO_COMENTARIO} caracteres.`;
-  valores.comentario = comentario || null;
+  for (const campo of ["plano_obs", ...PERGUNTAS_ABERTAS.map(([nome]) => nome)]) {
+    const texto = String(corpo[campo] ?? "").trim();
+    if (texto.length > TAMANHO_DO_COMENTARIO) erros[campo] = `Escreva no máximo ${TAMANHO_DO_COMENTARIO} caracteres.`;
+    valores[campo] = texto || null;
+  }
   return { valores, erros };
 }
 
 export async function gravar(banco, ciclo, v) {
   await banco.inserir("core_respostapesquisa", {
     ciclo, satisfacao: v.satisfacao, enps: v.enps, clima: v.clima, lideranca: v.lideranca,
-    reconhecimento: v.reconhecimento, plano: v.plano, plano_obs: v.plano_obs, comentario: v.comentario,
+    reconhecimento: v.reconhecimento, plano: v.plano, plano_obs: v.plano_obs,
+    ...Object.fromEntries(PERGUNTAS_ABERTAS.map(([campo]) => [campo, v[campo] ?? null])),
   });
 }
 
@@ -95,7 +106,9 @@ export async function resultados(banco, ciclo) {
     .map((c) => ({ ciclo: c.ciclo, nome: nomeDoCiclo(c.ciclo), n: Number(c.n) }));
   const escolhido = ciclos.some((c) => c.ciclo === ciclo) ? ciclo : (ciclos[0]?.ciclo ?? ciclo);
   const linhas = await banco.consultar(
-    "SELECT satisfacao, enps, clima, lideranca, reconhecimento, plano, plano_obs, comentario FROM core_respostapesquisa WHERE ciclo = ?",
+    `SELECT satisfacao, enps, clima, lideranca, reconhecimento, plano, plano_obs,
+      ${PERGUNTAS_ABERTAS.map(([campo]) => campo).join(", ")}
+      FROM core_respostapesquisa WHERE ciclo = ?`,
     [escolhido],
   );
   const base = { ciclos, ciclo: escolhido, nome: nomeDoCiclo(escolhido), total: linhas.length, minimo: MINIMO_DE_RESPOSTAS };
@@ -114,6 +127,9 @@ export async function resultados(banco, ciclo) {
   const nomesDoPlano = [...new Set([...PLANOS, ...linhas.map((l) => l.plano)])];
   const contagemPlano = nomesDoPlano.map((nome) => ({ nome, valor: linhas.filter((l) => l.plano === nome).length }));
   const escala = Array.from({ length: 11 }, (_, nota) => ({ nota, n: linhas.filter((l) => Number(l.enps) === nota).length }));
+  const percepcoes = PERGUNTAS_ABERTAS.map(([campo, pergunta]) => ({
+    campo, pergunta, respostas: embaralhar(linhas.map((l) => l[campo]).filter(Boolean)),
+  }));
 
   return {
     ...base,
@@ -126,7 +142,8 @@ export async function resultados(banco, ciclo) {
     escala,
     plano: contagemPlano,
     observacoes_plano: embaralhar(linhas.map((l) => l.plano_obs).filter(Boolean)),
-    comentarios: embaralhar(linhas.map((l) => l.comentario).filter(Boolean)),
+    percepcoes,
+    comentarios: percepcoes.find((p) => p.campo === "comentario").respostas,
     // CSV: só as notas, embaralhadas e sem os comentários (que ficariam ao lado da nota).
     csv: [
       ["satisfacao", "enps", "clima", "lideranca", "reconhecimento", "plano"].join(";"),
