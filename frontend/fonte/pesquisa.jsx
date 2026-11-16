@@ -15,19 +15,19 @@ const FASES = [
   { nome: "Ponto de partida", desc: "Como você se sente e o que percebe de mudança na empresa.", perguntas: [
     { id: "satisfacao", tipo: "estrelas", texto: "Quanto você está satisfeito em trabalhar aqui hoje?" },
     { id: "enps", tipo: "escala", texto: "De 0 a 10, quanto você indicaria a Zen para um amigo trabalhar?" },
-    { id: "sentimento_empresa", tipo: "texto", opcional: true, texto: "Qual sentimento você tem em relação à empresa?",
+    { id: "sentimento_empresa", tipo: "texto", texto: "Qual sentimento você tem em relação à empresa?",
       dica: "Conte o que mais influencia esse sentimento." },
-    { id: "melhorias_recentes", tipo: "texto", opcional: true, texto: "Você percebeu alguma melhoria nos últimos meses? Se sim, o que percebeu?",
+    { id: "melhorias_recentes", tipo: "texto", texto: "Você percebeu alguma melhoria nos últimos meses? Se sim, o que percebeu?",
       dica: "Se percebeu mudanças, conte o que melhorou." },
   ] },
   { nome: "Equipe", desc: "O ambiente, as relações e a atuação das lideranças.", perguntas: [
     { id: "clima", tipo: "estrelas", texto: "Como está o clima com a equipe?" },
-    { id: "ambiente_trabalho", tipo: "texto", opcional: true, texto: "Qual é a sua percepção em relação ao ambiente de trabalho? Detalhe com o que você não concorda e o que sugere de melhoria.",
+    { id: "ambiente_trabalho", tipo: "texto", texto: "Qual é a sua percepção em relação ao ambiente de trabalho? Detalhe com o que você não concorda e o que sugere de melhoria.",
       dica: "Fale do dia a dia e das melhorias que você sugere." },
     { id: "lideranca", tipo: "estrelas", texto: "A liderança deixa claro o que se espera de você?" },
-    { id: "lideranca_setor", tipo: "texto", opcional: true, texto: "O que você enxerga da sua liderança de setor?",
+    { id: "lideranca_setor", tipo: "texto", texto: "O que você enxerga da sua liderança de setor?",
       dica: "Comente a atuação de quem lidera seu setor." },
-    { id: "lideranca_corporativa", tipo: "texto", opcional: true, texto: "O que você enxerga da sua liderança corporativa?",
+    { id: "lideranca_corporativa", tipo: "texto", texto: "O que você enxerga da sua liderança corporativa?",
       dica: "Comente a atuação da liderança da empresa." },
     { id: "reconhecimento", tipo: "estrelas", texto: "Você se sente reconhecido pelo que entrega?" },
   ] },
@@ -37,10 +37,12 @@ const FASES = [
     ] },
     { id: "plano_obs", tipo: "texto", opcional: true, texto: "Observações sobre o plano de saúde",
       dica: "Dúvidas, dependentes, o que pesa na sua escolha." },
-    { id: "comentario", tipo: "texto", opcional: true, texto: "O que você acha que falta na empresa para melhorar em um aspecto geral?",
+    { id: "comentario", tipo: "texto", texto: "O que você acha que falta na empresa para melhorar em um aspecto geral?",
       dica: "Que mudanças fariam mais diferença?" },
-    { id: "pontos_fortes", tipo: "texto", opcional: true, texto: "O que você acha que tem na empresa que é muito bom e precisa ser intensificado?",
+    { id: "pontos_fortes", tipo: "texto", texto: "O que você acha que tem na empresa que é muito bom e precisa ser intensificado?",
       dica: "Conte o que vale fortalecer e manter." },
+    { id: "obstaculos", tipo: "texto", texto: "Existe algo no setor ou na empresa que atrapalhe o seu desempenho?",
+      dica: "Conte o que atrapalha. Se não houver nada, escreva que não." },
   ] },
 ];
 const TODAS = FASES.flatMap((f) => f.perguntas);
@@ -100,7 +102,7 @@ function Pergunta({ p, r, escolher, erro, limite }) {
       )}
       {p.tipo === "texto" && (
         <>
-          <textarea rows={4} maxLength={limite} value={valor || ""} aria-label={p.texto}
+          <textarea rows={4} maxLength={limite} value={valor || ""} aria-label={p.texto} required={!p.opcional}
             onChange={(e) => escolher(p.id, e.target.value, null)} />
           <p className="pq-dica">{p.dica} <span>{(valor || "").length}/{limite}</span></p>
         </>

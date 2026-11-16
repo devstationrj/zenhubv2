@@ -7,7 +7,7 @@ import { after, before, describe, test } from "node:test";
 import { cicloAtual, resultados, validar } from "../backend/dominio/pesquisa.js";
 import { subir } from "./apoio-web.js";
 
-const RESPOSTA = { satisfacao: "4", enps: "9", clima: "5", lideranca: "3", reconhecimento: "4", plano: "Quero participar", plano_obs: " Incluir dependentes. ", comentario: "  Mais reuniões curtas.  " };
+const NOTAS_E_PLANO = { satisfacao: "4", enps: "9", clima: "5", lideranca: "3", reconhecimento: "4", plano: "Quero participar", plano_obs: " Incluir dependentes. " };
 const PERCEPCOES = {
   sentimento_empresa: " Sinto orgulho da empresa. ",
   melhorias_recentes: " Percebi reuniões mais objetivas. ",
@@ -16,7 +16,10 @@ const PERCEPCOES = {
   lideranca_corporativa: " A liderança corporativa pode explicar melhor as decisões. ",
   comentario: " Falta melhorar a comunicação entre setores. ",
   pontos_fortes: " A colaboração é muito boa e merece ser intensificada. ",
+  obstaculos: " Falta de retorno rápido entre os setores atrapalha as entregas. ",
 };
+// Desde 16/11/2026 as oito perguntas abertas são obrigatórias: a resposta de base já as leva.
+const RESPOSTA = { ...NOTAS_E_PLANO, ...PERCEPCOES, comentario: "  Mais reuniões curtas.  " };
 const COLUNAS_NOVAS = Object.keys(PERCEPCOES).filter((campo) => campo !== "comentario");
 const CAMPOS_DE_TEXTO = Object.keys(PERCEPCOES);
 
@@ -71,7 +74,7 @@ describe("pesquisa anônima", () => {
     assert.equal(ultima.plano, "Quero participar");
     assert.equal(ultima.plano_obs, "Incluir dependentes.");
     assert.equal(Number(ultima.enps), 9);
-    for (const campo of COLUNAS_NOVAS) assert.equal(ultima[campo], null, `${campo}: o formulário antigo continua válido`);
+    for (const campo of COLUNAS_NOVAS) assert.equal(ultima[campo], PERCEPCOES[campo].trim(), `${campo}: a resposta aberta é gravada sem os espaços das pontas`);
 
     const de_novo = await nav.get("/pesquisa/");
     assert.match(de_novo.texto, /Você já respondeu este mês/);
@@ -80,7 +83,7 @@ describe("pesquisa anônima", () => {
     assert.equal((await app.banco.consultar("SELECT id FROM core_respostapesquisa")).length, antes + 1);
   });
 
-  test("as sete perguntas abertas aparecem no formulário público e suas respostas são gravadas separadamente", async () => {
+  test("as oito perguntas abertas aparecem no formulário público e suas respostas são gravadas separadamente", async () => {
     const nav = app.navegador();
     const tela = await nav.get("/pesquisa/");
     for (const campo of CAMPOS_DE_TEXTO) assert.match(tela.texto, new RegExp(`name="${campo}"`), campo);
@@ -99,10 +102,20 @@ describe("pesquisa anônima", () => {
     assert.ok(!Object.hasOwn(gravada, "pessoa"));
   });
 
-  test("as perguntas abertas são opcionais, têm limite de 1500 e conservam o texto após erro", async () => {
-    const vazias = validar({ ...RESPOSTA, ...Object.fromEntries(CAMPOS_DE_TEXTO.map((campo) => [campo, "  "])) });
-    assert.deepEqual(vazias.erros, {});
-    for (const campo of CAMPOS_DE_TEXTO) assert.equal(vazias.valores[campo], null, campo);
+  test("as perguntas abertas são obrigatórias, têm limite de 1500 e conservam o texto após erro", async () => {
+    const vazias = validar({ ...RESPOSTA, plano_obs: " ", ...Object.fromEntries(CAMPOS_DE_TEXTO.map((campo) => [campo, "  "])) });
+    assert.deepEqual(Object.keys(vazias.erros).sort(), [...CAMPOS_DE_TEXTO].sort(), "só as observações do plano continuam livres");
+    for (const campo of CAMPOS_DE_TEXTO) assert.equal(vazias.erros[campo], "Responda a esta pergunta.", campo);
+    assert.deepEqual(validar(RESPOSTA).erros, {});
+    const visitante = app.navegador();
+    const tela = await visitante.get("/pesquisa/");
+    for (const campo of CAMPOS_DE_TEXTO) assert.match(tela.texto, new RegExp(`<textarea[^>]*name="${campo}"[^>]*required`), campo);
+    assert.doesNotMatch(tela.texto, /<textarea[^>]*name="plano_obs"[^>]*required/);
+    const total = Number((await app.banco.um("SELECT COUNT(*) AS n FROM core_respostapesquisa")).n);
+    const semTexto = await visitante.post("/pesquisa/", { ...RESPOSTA, pontos_fortes: "   " });
+    assert.equal(semTexto.status, 400);
+    assert.match(semTexto.texto, /Responda a esta pergunta/);
+    assert.equal(Number((await app.banco.um("SELECT COUNT(*) AS n FROM core_respostapesquisa")).n), total, "resposta incompleta não é gravada");
     for (const campo of CAMPOS_DE_TEXTO) {
       assert.equal(validar({ ...RESPOSTA, [campo]: "a".repeat(1500) }).erros[campo], undefined, campo);
       const nav = app.navegador();

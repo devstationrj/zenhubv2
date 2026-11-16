@@ -1222,7 +1222,11 @@ quem responde não entra com conta, e é isso que garante o anonimato. A pesquis
 **Equipe** (clima, clareza da liderança e reconhecimento, mais relatos sobre ambiente de trabalho,
 liderança do setor e liderança corporativa) e **Mensagem final** (plano de saúde — só **Quero participar**
 ou **Não quero participar**, suas observações, melhorias gerais e pontos fortes que devem ser intensificados).
-As sete perguntas abertas são opcionais, com até 1.500 caracteres cada; a pergunta de melhorias gerais
+A **Mensagem final** ganhou em 16/11/2026 a pergunta "Existe algo no setor ou na empresa que atrapalhe o seu
+desempenho?" (`obstaculos`, migração `0039_obstaculos_na_pesquisa`, uma coluna de texto nula).
+As oito perguntas abertas são **obrigatórias** desde 16/11/2026 (`validar` responde "Responda a esta pergunta."; os
+campos levam `required`, e no React a fase só libera a seguinte com todas respondidas), com até 1.500 caracteres cada;
+só as observações do plano de saúde continuam opcionais. Respostas antigas sem texto continuam valendo; a pergunta de melhorias gerais
 reutiliza o `comentario` anterior. A migração `0038_percepcoes_da_pesquisa` acrescenta seis colunas de
 texto nulas, preservando respostas antigas. Sem JavaScript o formulário inteiro funciona (rádios e POST comum com CSRF);
 a ilha React `frontend/fonte/pesquisa.jsx` → `static/js/pesquisa-react.js` põe por cima o mapa das fases

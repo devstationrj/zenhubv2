@@ -21,6 +21,7 @@ const respostas = {
   lideranca_corporativa: "A liderança corporativa comunica os objetivos gerais. Gostaria de acompanhar melhor os próximos passos.",
   comentario: "Falta melhorar a comunicação entre áreas e tornar os processos mais claros para todos.",
   pontos_fortes: "A colaboração da equipe é muito boa e precisa ser intensificada. <em>Resposta de teste.</em>",
+  obstaculos: "A demora nas aprovações entre os setores atrapalha as entregas da equipe. Resposta de teste.",
 };
 let chrome, ws;
 try {
@@ -149,9 +150,10 @@ try {
   await escolher("plano", "Quero participar");
   await escrever("comentario");
   await escrever("pontos_fortes");
+  await escrever("obstaculos");
   await fotosDaFase("mensagem-final");
 
-  // Voltar a uma fase mantém tanto o campo visível como os sete valores do POST.
+  // Voltar a uma fase mantém tanto o campo visível como os oito valores do POST.
   await ir(0);
   assert.equal(await evaluate("document.querySelector('[data-pergunta=sentimento_empresa] textarea').value"), respostas.sentimento_empresa);
   assert.deepEqual(await evaluate(`Object.fromEntries(${JSON.stringify(Object.keys(respostas))}.map(campo => [campo, document.querySelector('input[type=hidden][name=' + campo + ']').value]))`), respostas);
@@ -196,7 +198,7 @@ try {
     await foto(`resultados-${width}`);
   }
   assert.deepEqual(erros, [], "Erros JavaScript no Chrome.");
-  console.log(`OK: sete perguntas, fases, preservação, envio anônimo e resultados; ${capturas} capturas em ${imagens}`);
+  console.log(`OK: oito perguntas, fases, preservação, envio anônimo e resultados; ${capturas} capturas em ${imagens}`);
 } finally {
   try { ws?.close(); } catch { /* Já fechado. */ }
   chrome?.kill();

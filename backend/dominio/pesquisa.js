@@ -22,7 +22,10 @@ const NOTAS = [
 const MINIMO_DE_RESPOSTAS = 3;
 export const TAMANHO_DO_COMENTARIO = 1500;
 
-/** Percepções abertas, apresentadas no contexto de cada fase da pesquisa. */
+/**
+ * Percepções abertas, apresentadas no contexto de cada fase da pesquisa. Desde 16/11/2026 são
+ * todas obrigatórias; só as observações do plano de saúde (`plano_obs`) continuam livres.
+ */
 const PERGUNTAS_ABERTAS = [
   ["sentimento_empresa", "Qual sentimento você tem em relação à empresa?"],
   ["melhorias_recentes", "Você percebeu alguma melhoria nos últimos meses? Se sim, o que percebeu?"],
@@ -31,6 +34,7 @@ const PERGUNTAS_ABERTAS = [
   ["lideranca_corporativa", "O que você enxerga da sua liderança corporativa?"],
   ["comentario", "O que você acha que falta na empresa para melhorar em um aspecto geral?"],
   ["pontos_fortes", "O que você acha que tem na empresa que é muito bom e precisa ser intensificado?"],
+  ["obstaculos", "Existe algo no setor ou na empresa que atrapalhe o seu desempenho?"],
 ];
 
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
@@ -75,6 +79,7 @@ export function validar(corpo = {}) {
   for (const campo of ["plano_obs", ...PERGUNTAS_ABERTAS.map(([nome]) => nome)]) {
     const texto = String(corpo[campo] ?? "").trim();
     if (texto.length > TAMANHO_DO_COMENTARIO) erros[campo] = `Escreva no máximo ${TAMANHO_DO_COMENTARIO} caracteres.`;
+    else if (!texto && campo !== "plano_obs") erros[campo] = "Responda a esta pergunta.";
     valores[campo] = texto || null;
   }
   return { valores, erros };

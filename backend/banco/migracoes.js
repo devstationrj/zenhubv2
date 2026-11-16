@@ -313,6 +313,11 @@ export const MIGRACOES = [
       ]);
     },
   },
+  {
+    id: "0039_obstaculos_na_pesquisa",
+    descricao: "Pesquisa anônima: o que atrapalha o desempenho no setor ou na empresa (também sem nada que identifique).",
+    async aplicar(tx) { await tx.executarDdl(["ALTER TABLE core_respostapesquisa ADD COLUMN obstaculos text NULL"]); },
+  },
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

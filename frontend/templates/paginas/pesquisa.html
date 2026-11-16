@@ -9,11 +9,11 @@
   {% if erro %}<p class="pq-erro">{{ erro }}</p>{% endif %}
 </fieldset>
 {% endmacro %}
-{% macro texto(nome, rotulo, valor, erro, limite, dica="") %}
+{% macro texto(nome, rotulo, valor, erro, limite, dica="", opcional=false) %}
 {% set id = "pq-" ~ (nome | replace("_", "-")) %}
 <label class="field pq-pergunta{% if erro %} com-erro{% endif %}" for="{{ id }}">
-  <span>{{ rotulo }} <small>(opcional)</small></span>
-  <textarea id="{{ id }}" name="{{ nome }}" rows="4" maxlength="{{ limite }}">{{ valor or "" }}</textarea>
+  <span>{{ rotulo }}{% if opcional %} <small>(opcional)</small>{% endif %}</span>
+  <textarea id="{{ id }}" name="{{ nome }}" rows="4" maxlength="{{ limite }}"{% if not opcional %} required{% endif %}>{{ valor or "" }}</textarea>
   {% if dica %}<span class="pq-dica">{{ dica }}</span>{% endif %}
   {% if erro %}<p class="pq-erro">{{ erro }}</p>{% endif %}
 </label>
@@ -108,9 +108,10 @@
             </div>
             {% if erros.plano %}<p class="pq-erro">{{ erros.plano }}</p>{% endif %}
           </fieldset>
-          {{ texto("plano_obs", "Observações sobre o plano de saúde", valores.plano_obs, erros.plano_obs, limite_comentario, "Dúvidas, dependentes, o que pesa na sua escolha.") }}
+          {{ texto("plano_obs", "Observações sobre o plano de saúde", valores.plano_obs, erros.plano_obs, limite_comentario, "Dúvidas, dependentes, o que pesa na sua escolha.", true) }}
           {{ texto("comentario", "O que você acha que falta na empresa para melhorar em um aspecto geral?", valores.comentario, erros.comentario, limite_comentario, "Que mudanças fariam mais diferença?") }}
           {{ texto("pontos_fortes", "O que você acha que tem na empresa que é muito bom e precisa ser intensificado?", valores.pontos_fortes, erros.pontos_fortes, limite_comentario, "Conte o que vale fortalecer e manter.") }}
+          {{ texto("obstaculos", "Existe algo no setor ou na empresa que atrapalhe o seu desempenho?", valores.obstaculos, erros.obstaculos, limite_comentario, "Conte o que atrapalha. Se não houver nada, escreva que não.") }}
 
           <button class="btn primary" type="submit">Enviar resposta</button>
         </form>

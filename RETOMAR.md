@@ -4,6 +4,17 @@
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
 
+### Pesquisa anônima: todas as perguntas obrigatórias (16/11/2026, Claude)
+
+- Pedido: "deixe todas as perguntas da pesquisa anônima obrigatórias". As perguntas abertas passaram a
+  ser exigidas no servidor, no formulário sem JavaScript e na ilha React.
+- Pergunta nova na última etapa: "Existe algo no setor ou na empresa que atrapalhe o seu desempenho?"
+  (`obstaculos`, migração **0039_obstaculos_na_pesquisa**; a redação do pedido foi só ajustada na gramática).
+  Também obrigatória; aparece nos resultados com as outras, embaralhada e sem notas ao lado.
+- **Premissa assumida**: "Observações sobre o plano de saúde" continua opcional (é um campo de observação,
+  não uma pergunta). Se for para exigir também, é tirar a exceção `plano_obs` em `validar` e o `opcional`
+  no template e no `.jsx`.
+
 ### Áreas de trabalho: qualquer planilha, gráficos e modelos (16/11/2026, Claude)
 
 - Print do usuário: "Cada coluna precisa de um título com até 100 caracteres" ao importar "Outubro".
