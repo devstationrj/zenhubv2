@@ -230,32 +230,28 @@ test(".xlsx do Excel: aba com dados, textos, numero, data, porcentagem e formula
   assert.match(html((await ana.get(`${caminho(id)}?base=${base}&dimensao=1&medida=2`)).texto), /Total · Valor<\/span><strong>1\.244,5<\/strong>/);
 });
 
-test("modelo de exemplo vira base com graficos prontos; leitor e outra equipe nao usam", async () => {
+test("modelo e so a estrutura em branco: nenhum dado de exemplo entra na area", async () => {
   const id = await criarArea();
   const vazia = (await ana.get(caminho(id))).texto;
-  assert.match(vazia, /Comece por um modelo/);
+  assert.match(vazia, /Baixar modelo em branco/);
   assert.match(vazia, /Vendas do mês/);
-  assert.doesNotMatch((await dora.get(caminho(id))).texto, /Usar este modelo/);
-  const usar = caminho(id, "modelos/vendas/usar/");
-  assert.equal((await ana.pedir(usar, { metodo: "POST", corpo: new URLSearchParams() })).status, 403, "sem CSRF");
-  assert.equal((await dora.post(usar, {})).status, 403);
-  assert.equal((await bia.post(usar, {})).status, 404);
-  assert.equal((await ana.post(caminho(id, "modelos/inexistente/usar/"), {})).status, 404);
+  assert.doesNotMatch(vazia, /Usar este modelo/);
+  assert.equal((await ana.post(caminho(id, "modelos/vendas/usar/"), {})).status, 404, "nao existe mais criar base a partir de modelo");
   assert.equal((await bases(id)).length, 0);
-  const criada = await ana.post(usar, {});
-  assert.equal(criada.status, 302);
-  const [base] = await bases(id);
-  assert.equal(base.nome, "Modelo · Vendas do mês");
-  assert.equal((await ana.post(usar, {})).local, criada.local, "usar de novo abre a mesma base");
-  assert.equal((await bases(id)).length, 1);
-  const painel = (await ana.get(criada.local)).texto;
-  assert.match(painel, /Gráficos prontos/);
-  assert.match(painel, /Valor por Data/);
-  assert.match(painel, /data-montanha|class="montanha/);
-  assert.match(painel, /Modelos de exemplo/);
   const csv = await ana.get(`${RAIZ}modelos/vendas/baixar/`);
   assert.equal(csv.status, 200);
-  assert.match(csv.texto, /^\uFEFF?Data;Vendedor;Canal;Produto;Quantidade;Valor\r\n/);
+  assert.equal(csv.texto.replace(/^\uFEFF/, ""), "Data;Vendedor;Canal;Produto;Quantidade;Valor\r\n", "so os titulos, sem linha nenhuma");
+  assert.equal((await ana.get(`${RAIZ}modelos/inexistente/baixar/`)).status, 404);
+  const emBranco = await previa(ana, id, csv.texto, { arquivo: "modelo-vendas-do-mes.csv" });
+  assert.equal(emBranco.status, 400);
+  assert.match(emBranco.texto, /pelo menos uma linha de dados/);
+  const base = await importar(ana, id, `${csv.texto}10/11/2026;Fernanda;Indicação;Plano A;1;830,95\r\n`, { arquivo: "modelo-vendas-do-mes.csv" });
+  const [gravada] = await bases(id);
+  assert.deepEqual(JSON.parse(gravada.linhas), [["10/11/2026", "Fernanda", "Indicação", "Plano A", "1", "830,95"]], "so o que estava na planilha");
+  const painel = (await ana.get(`${caminho(id)}?base=${base}`)).texto;
+  assert.match(painel, /Fernanda/);
+  assert.match(painel, /Gráficos prontos/);
+  assert.doesNotMatch(painel, /Bruno|Carla|Diego/);
 });
 
 test("tipo de grafico e escolha da pessoa; o que os dados nao permitem cai nas barras com aviso", async () => {

@@ -2,14 +2,14 @@ import { randomUUID } from "node:crypto";
 import { areaPorId, equipesDasAreas, importarBase, listarAreas } from "../../dominio/areas-trabalho.js";
 import { CORES_EQUIPE } from "../../dominio/modelos.js";
 import { podeEditar } from "../../dominio/permissoes.js";
-import { modelosDisponiveis, planilhaDoModelo } from "../../dominio/modelos-planilha.js";
+import { modeloEmBranco, modelosDisponiveis } from "../../dominio/modelos-planilha.js";
 import { explorarPlanilha, lerPlanilha, planilhaEmCsv } from "../../dominio/planilhas.js";
 import { agoraParaBanco } from "../../dominio/tempo.js";
 import { Formulario } from "../formulario.js";
 import { montanha, pizza } from "../graficos.js";
 import { ROTAS, url } from "../rotas.js";
 import { exigirAba, exigirEdicao } from "../seguranca.js";
-import { hojeDaEmpresa, idDe, naoEncontrado, paginaOuBloco } from "./comum.js";
+import { idDe, naoEncontrado, paginaOuBloco } from "./comum.js";
 
 const formatar = (n) => new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 }).format(n);
 const GRAFICOS = ["auto", "linha", "pizza", "barras", "tabela"];
@@ -46,7 +46,7 @@ function barrasDe(agregados) {
   return { itens: visiveis.map((g) => ({ nome: g.nome, texto: formatar(g.valor), pct: maior ? Math.max(1, Math.round((Math.abs(g.valor) / maior) * 100)) : 0, negativo: g.valor < 0 })), resto: agregados.length - visiveis.length };
 }
 
-export function registrarAreasTrabalho(app, { banco, hub, config }) {
+export function registrarAreasTrabalho(app, { banco, hub }) {
   // Prévias só em memória: expiram, pertencem à conta e nunca concedem acesso à área.
   const previas = new Map();
   const limparPrevias = () => {
@@ -195,24 +195,13 @@ export function registrarAreasTrabalho(app, { banco, hub, config }) {
     });
   });
 
-  // Um modelo de exemplo vira uma base comum da área. Usar o mesmo modelo duas vezes abre a que já existe.
-  app.post(ROTAS.usar_modelo_area, exigirAba("areas"), async (req, res) => {
-    const area = await exigirArea(req, res, true);
-    if (!area) return;
-    const modelo = planilhaDoModelo(String(req.params.modelo), hojeDaEmpresa(config));
-    if (!modelo) return naoEncontrado(res);
-    const r = await importarBase(banco, req.usuario, area.id, modelo.nome, modelo.planilha);
-    if (r.inexistente) return naoEncontrado(res);
-    if (r.id) sinalizar(area.id);
-    return res.redirect(`${url("area_trabalho", area.id)}?base=${r.id ?? r.repetida}`);
-  });
-
   const enviarCsv = (res, nome, planilha) => res.set("Cache-Control", "private, no-store").type("text/csv; charset=utf-8").attachment(nomeDeArquivo(nome)).send(planilhaEmCsv(planilha.colunas, planilha.linhas));
 
-  // O modelo em CSV, para preencher no Excel com os dados de verdade e importar.
+  // O modelo em branco: só os títulos das colunas, para preencher no Excel e importar.
+  // Nenhum dado de exemplo entra numa área: o que aparece vem sempre da planilha importada.
   app.get(ROTAS.baixar_modelo_area, exigirAba("areas"), (req, res) => {
-    const modelo = planilhaDoModelo(String(req.params.modelo), hojeDaEmpresa(config));
-    return modelo ? enviarCsv(res, modelo.nome, modelo.planilha) : naoEncontrado(res);
+    const modelo = modeloEmBranco(String(req.params.modelo));
+    return modelo ? enviarCsv(res, modelo.nome, { colunas: modelo.colunas, linhas: [] }) : naoEncontrado(res);
   });
 
   // A base em CSV: altera-se no Excel e importa-se de novo (vira uma base nova; a antiga fica).

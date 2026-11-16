@@ -52,7 +52,6 @@ body[data-area="areas"] .topbar h1 { overflow-wrap: anywhere; }
 .area-modelo p { color: var(--muted); }
 .area-modelo-colunas { font-size: 12.5px; }
 .area-modelo-acoes { margin-top: auto; display: flex; flex-wrap: wrap; gap: 8px; }
-.area-modelo-acoes form { margin: 0; }
 .area-mais-modelos { margin-top: 20px; }
 .area-mais-modelos .body { padding-top: 0; }
 .area-avisos { margin: 0; padding: 0 16px 16px 36px; color: var(--muted); display: grid; gap: 4px; }

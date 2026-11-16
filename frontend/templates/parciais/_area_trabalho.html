@@ -63,14 +63,14 @@
 </section>
 {% if pode_editar %}
 <details class="panel area-resultados area-mais-modelos">
-  <summary>Modelos de exemplo</summary>
-  <div class="body"><p class="tip">Cada modelo entra como mais uma base desta área, com dados fictícios.</p>{{ modelos_area(modelos, area) }}</div>
+  <summary>Modelos de planilha em branco</summary>
+  <div class="body"><p class="tip">Só os títulos das colunas: preencha com os seus dados e importe.</p>{{ modelos_area(modelos) }}</div>
 </details>
 {% endif %}
 {% else %}
-<div class="empty">Esta área está pronta para receber a primeira planilha.{% if pode_editar %} Use “Importar planilha” ou comece por um modelo.{% endif %}</div>
+<div class="empty">Esta área está pronta para receber a primeira planilha.{% if pode_editar %} Use “Importar planilha”: os gráficos são montados só com os dados dela.{% endif %}</div>
 {% if pode_editar %}
-<div class="sectionhead"><div><h2>Comece por um modelo</h2><p>Veja os gráficos funcionando e troque pelos seus dados.</p></div></div>
-{{ modelos_area(modelos, area) }}
+<div class="sectionhead"><div><h2>Não tem a planilha pronta?</h2><p>Baixe um modelo em branco, preencha com os seus dados e importe.</p></div></div>
+{{ modelos_area(modelos) }}
 {% endif %}
 {% endif %}

@@ -22,7 +22,11 @@ Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMEN
   colunas sem nome. Agora entra: a leitura arruma e a prévia avisa o que mudou. Também entra **.xlsx**
   (leitor próprio em `dominio/xlsx.js`), TSV e TXT, até 5 MB. Conferido com as duas planilhas reais da
   pasta Downloads (o CSV de outubro e `Controle_Estrategico_Gastos_Marketing.xlsx`), só leitura.
-- Cinco **modelos de exemplo** com um clique, **tipo de gráfico** (linha, pizza, barras, só tabela),
+- **Sem dados de exemplo** (correção do mesmo dia): o usuário importou o CSV de um modelo, viu vendedores
+  fictícios (Ana, Diego, Carla, Bruno) e pediu "somente os dados da planilha". Os modelos viraram só os
+  títulos das colunas ("Baixar modelo em branco") e "Usar este modelo" foi retirado. Se alguma base
+  "Modelo · …" foi criada no Render antes disso, apaga-se em Excluir esta base.
+- Cinco **modelos em branco**, **tipo de gráfico** (linha, pizza, barras, só tabela),
   **gráficos prontos** por base e **Baixar CSV** de cada base. Detalhes em DOCUMENTACAO.md,
   "Qualquer planilha, gráficos e modelos". Sem migração.
 - **Limites assumidos**: `.xls` antigo e `.ods` pedem "Salvar como"; de um `.xlsx` com várias abas entra a

@@ -1184,7 +1184,7 @@ omita o campo preserva o valor atual. Nenhum filtro Evento foi criado nos dashbo
   por rename do temporário no mesmo diretório, evitando saídas truncadas. Erro de disco durante
   a publicação não oferece transação do conjunto. Catálogo inclui o pacote de gráficos.
 
-**Qualquer planilha, gráficos e modelos** (16/11/2026, sem migração). O que mudou nas Áreas de trabalho:
+**Qualquer planilha, gráficos e modelos em branco** (16/11/2026, sem migração). O que mudou nas Áreas de trabalho:
 
 - **A importação aceita Excel (.xlsx/.xlsm), CSV, TSV e TXT**, até 5 MB, reconhecidos pelo conteúdo.
   O `.xlsx` é lido por `backend/dominio/xlsx.js`, sem dependência (ZIP + XML com o `zlib` do Node):
@@ -1198,11 +1198,11 @@ omita o campo preserva o valor atual. Nenhum filtro Evento foi criado nos dashbo
   texto; acima de 10.000 linhas ou 50 colunas entram as primeiras. **Tudo o que foi ajustado aparece na
   prévia** (`avisos`), antes de gravar. Uma coluna é número ou data quando 80% dos preenchidos são
   (uma linha "Total" não a rebaixa a texto); `R$830.95` e `1,234.56` também são números.
-- **Modelos de exemplo** (`dominio/modelos-planilha.js`): Vendas do mês, Leads e funil, Calendário de
-  conteúdo, Orçamento do setor e Atividades da equipe, com dados fictícios e fixos (só as datas seguem o
-  mês). Aparecem na área vazia ("Comece por um modelo") e, depois, em "Modelos de exemplo". **Usar este
-  modelo** (`POST /areas-de-trabalho/<id>/modelos/<chave>/usar/`, quem edita, CSRF) cria uma base comum
-  da área; usar de novo abre a mesma. **Baixar CSV** entrega o modelo para preencher no Excel.
+- **Modelos de planilha em branco** (`dominio/modelos-planilha.js`): Vendas do mês, Leads e funil, Calendário
+  de conteúdo, Orçamento do setor e Atividades da equipe. São **só os títulos das colunas**: "Baixar modelo em
+  branco" entrega o CSV vazio para preencher no Excel e importar. **Não existe dado de exemplo**: a primeira
+  versão criava bases com vendedores fictícios e foi retirada no mesmo dia, a pedido — o que aparece numa
+  área é sempre, e somente, o que veio da planilha importada. Não crie base que não venha de um arquivo.
 - **Gráficos personalizáveis**: o filtro ganhou **Tipo de gráfico** (`?grafico=auto|linha|pizza|barras|tabela`).
   As **barras** são novas (os 15 maiores grupos; servem também para média e valores negativos). Tipo que
   os dados não permitem cai nas barras, com uma frase explicando. **Gráficos prontos** são atalhos
