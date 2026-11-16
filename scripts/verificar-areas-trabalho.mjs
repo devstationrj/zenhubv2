@@ -12,6 +12,8 @@ const pasta = await mkdtemp(path.join(os.tmpdir(), "central-areas-visual-"));
 const imagens = path.join(pasta, "imagens");
 await mkdir(imagens, { recursive: true });
 const app = await subir({ equipeAutomatica: false, config: { pastaMidia: path.join(pasta, "media") } });
+// A aba está em desenvolvimento (só a Administração vê): o QA confere a aba liberada.
+await (await import("../backend/dominio/configuracao.js")).liberarAba(app.banco, "areas", true);
 let chrome, ws;
 try {
   const usuario = await app.criarConta("qa-areas", "Marketing", { pessoa: "Pessoa de teste" });

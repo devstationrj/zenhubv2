@@ -3,6 +3,7 @@ import { after, before, test } from "node:test";
 
 import { deflateRawSync } from "node:zlib";
 
+import { liberarAba } from "../backend/dominio/configuracao.js";
 import { lerPlanilha } from "../backend/dominio/planilhas.js";
 import { abrirEventos, subir } from "./apoio-web.js";
 
@@ -53,6 +54,9 @@ const bases = (id) => app.banco.consultar("SELECT * FROM core_basearea WHERE are
 
 before(async () => {
   app = await subir({ equipeAutomatica: false });
+  // A aba nasce em desenvolvimento (só a Administração vê). Os testes abaixo são os da aba
+  // já liberada; o último confere a aba trancada.
+  await liberarAba(app.banco, "areas", true);
   for (const [login, grupo] of [["ana", "Marketing"], ["bia", "Marketing"], ["caio", "Marketing"], ["dora", "Diretoria"], ["admin", "Administracao"]]) {
     await app.criarConta(login, grupo, { pessoa: login, superusuario: login === "admin" });
   }
@@ -434,4 +438,38 @@ test("SSE acompanha exclusao da base, mudanca de equipe e exclusao da area pelas
     await antigaEquipe.fechar();
     if (novaEquipe) await novaEquipe.fechar();
   }
+});
+
+test("em desenvolvimento: so a Administracao ve a aba, mesmo com a equipe marcada em Abas por equipe", async () => {
+  const id = await criarArea();
+  const base = await importar(ana, id);
+  await app.criarConta("gestora", "Administracao", { pessoa: "gestora" });
+  const gestora = app.navegador();
+  assert.equal((await gestora.entrar("gestora")).status, 302);
+  try {
+    await liberarAba(app.banco, "areas", false);
+    // A equipe com a aba marcada explicitamente continua sem ver.
+    await app.banco.executar("DELETE FROM core_equipeaba WHERE equipe_id = ? AND aba = 'areas'", [marketing]);
+    await app.banco.executar("INSERT INTO core_equipeaba (equipe_id, aba, liberada, atualizado_em) VALUES (?, ?, 1, ?)", [marketing, "areas", new Date().toISOString()]);
+    for (const quem of [ana, dora, bia]) {
+      assert.equal((await quem.get(RAIZ)).status, 404);
+      assert.equal((await quem.get(caminho(id))).status, 404);
+      assert.equal((await quem.get(caminho(id, `bases/${base}/baixar/`))).status, 404);
+      assert.equal((await quem.get(`${RAIZ}modelos/vendas/baixar/`)).status, 404);
+      assert.doesNotMatch((await quem.get("/agenda/")).texto, /href="\/areas-de-trabalho\/"/, "some do menu");
+    }
+    assert.equal((await previa(ana, id)).status, 404, "importar tambem e barrado");
+    for (const quem of [admin, gestora]) {
+      assert.equal((await quem.get(caminho(id))).status, 200);
+      assert.match((await quem.get("/agenda/")).texto, /href="\/areas-de-trabalho\/"/);
+    }
+    const abas = (await admin.get(`/administracao/equipes/${marketing}/abas/`)).texto;
+    assert.match(abas, /Em desenvolvimento: só a Administração vê/);
+    assert.match(abas, /<input type="checkbox" name="abas" value="areas"\s+disabled>/);
+    assert.match((await admin.get("/administracao/")).texto, /só a Administração vê, nenhuma equipe/);
+  } finally {
+    await app.banco.executar("DELETE FROM core_equipeaba WHERE equipe_id = ?", [marketing]);
+    await liberarAba(app.banco, "areas", true);
+  }
+  assert.equal((await ana.get(caminho(id))).status, 200, "liberada pelo superusuario, volta para a equipe");
 });

@@ -4,6 +4,14 @@
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
 
+### Áreas de trabalho em desenvolvimento: só a Administração vê (16/11/2026, Claude)
+
+- Pedido: "coloque a aba em desenvolvimento, precisa de muita atenção, oculte para todos e somente para
+  administradores". Feito sem migração: sem a chave `aba_areas_visivel`, a aba já nasce trancada no Render.
+- Para devolver à equipe: superusuário → Administração → Abas em desenvolvimento → liberar "Áreas de trabalho".
+- **A fazer antes de liberar** (o que o usuário apontou): revisar a experiência de importar e conferir a
+  planilha real do Comercial; decidir se os modelos em branco ficam; edição de dados dentro do painel.
+
 ### Pesquisa anônima: todas as perguntas obrigatórias (16/11/2026, Claude)
 
 - Pedido: "deixe todas as perguntas da pesquisa anônima obrigatórias". As perguntas abertas passaram a

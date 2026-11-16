@@ -144,7 +144,7 @@
         <li>
           <div>
             <div class="rowmain">{{ a.rotulo }}</div>
-            <div class="rowsub">{% if a.liberada %}liberada no padrão do painel{% else %}bloqueada no padrão; equipes podem ser liberadas acima{% endif %}</div>
+            <div class="rowsub">{% if a.liberada %}liberada no padrão do painel{% elif a.so_administracao %}em desenvolvimento: só a Administração vê, nenhuma equipe{% else %}bloqueada no padrão; equipes podem ser liberadas acima{% endif %}</div>
           </div>
           <form method="post" action="{{ url('liberar_aba', a.aba) }}" class="acao-inline">
             <input type="hidden" name="_csrf" value="{{ csrf }}">

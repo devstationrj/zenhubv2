@@ -27,6 +27,7 @@ export const abaPrincipal = (aba) => ["esteira", "pauta", "fluxo"].includes(aba)
 
 /** As abas que podem ficar escondidas: chave da aba -> rotulo. */
 export const ABAS_OCULTAVEIS = [
+  ["areas", "Áreas de trabalho"],
   ["chat", "Chat"],
   ["conexoes", "Conexões"],
   ["perfis", "Corporativo"],
@@ -39,6 +40,16 @@ const chaveDaAba = (aba) => `aba_${aba}_visivel`;
  * seja o nível ou a configuração das equipes. Nenhuma regra o esconde.
  */
 const ABAS_DE_TODOS = new Set(["mural"]);
+
+/**
+ * Abas em desenvolvimento que são SÓ da Administração (16/11/2026: Áreas de trabalho).
+ * Enquanto o superusuário não as libera em "Abas em desenvolvimento", quem administra
+ * as vê e mais ninguém — nem a equipe que tinha a aba marcada em "Abas por equipe"
+ * (nas outras abas ocultáveis, a regra da equipe vale mais que o padrão). Liberada,
+ * volta a ser uma aba comum, com as regras das equipes.
+ */
+const ABAS_SO_DA_ADMINISTRACAO = new Set(["areas"]);
+export const soDaAdministracao = (aba, globais) => ABAS_SO_DA_ADMINISTRACAO.has(aba) && !globais?.[aba];
 
 // As fontes das Metricas que uma equipe pode ver (04/11/2026): os tres produtos do RD
 // Station e cada canal de core_metrica (as plataformas integradas e os lancados a mao).
@@ -122,15 +133,17 @@ const padraoDasAbas = (globais) => Object.fromEntries(ABAS_DO_PAINEL.map(({ aba 
  */
 export async function abasDaConta(banco, usuario, globais) {
   const padrao = padraoDasAbas(globais);
-  if (!usuario || usuario.is_superuser || (Array.isArray(usuario.grupos) && podeAdministrar(usuario))) return padrao;
+  if (!usuario || usuario.is_superuser || (Array.isArray(usuario.grupos) && podeAdministrar(usuario))) {
+    return { ...padrao, ...Object.fromEntries([...ABAS_SO_DA_ADMINISTRACAO].map((aba) => [aba, true])) };
+  }
   const equipes = await banco.consultar(`SELECT m.equipe_id FROM core_equipemembro m JOIN core_responsavel r ON r.id = m.pessoa_id WHERE r.usuario_id = ?`, [usuario.id]);
   if (!equipes.length) return { ...Object.fromEntries(ABAS_DO_PAINEL.map(({ aba }) => [aba, false])), semEquipe: true };
   const ids = equipes.map((e) => e.equipe_id);
   const regras = await banco.consultar(`SELECT equipe_id, aba, liberada FROM core_equipeaba WHERE equipe_id IN (${ids.map(() => "?").join(",")})`, ids);
-  return Object.fromEntries(ABAS_DO_PAINEL.map(({ aba }) => [aba, ABAS_DE_TODOS.has(aba) || ids.some((id) => {
+  return Object.fromEntries(ABAS_DO_PAINEL.map(({ aba }) => [aba, ABAS_DE_TODOS.has(aba) || (!soDaAdministracao(aba, globais) && ids.some((id) => {
     const regra = regras.find((r) => r.equipe_id === id && r.aba === aba);
     return regra ? Boolean(regra.liberada) : padrao[aba];
-  })]));
+  }))]));
 }
 
 export async function acessosDaEquipe(banco, equipeId) {
@@ -142,11 +155,13 @@ export async function acessosDaEquipe(banco, equipeId) {
     fonte, rotulo, grupo,
     liberada: regrasDeFonte.length ? Boolean(regrasDeFonte.find((r) => r.fonte === fonte)?.liberada) : true,
   }));
-  const padrao = padraoDasAbas(await abasLiberadas(banco));
+  const globais = await abasLiberadas(banco);
+  const padrao = padraoDasAbas(globais);
   const abas = ABAS_DO_PAINEL.map((a) => ({
     ...a,
     de_todos: ABAS_DE_TODOS.has(a.aba),
-    liberada: ABAS_DE_TODOS.has(a.aba) || (regras.some((r) => r.aba === a.aba) ? Boolean(regras.find((r) => r.aba === a.aba).liberada) : padrao[a.aba]),
+    so_administracao: soDaAdministracao(a.aba, globais),
+    liberada: ABAS_DE_TODOS.has(a.aba) || (!soDaAdministracao(a.aba, globais) && regras.some((r) => r.aba === a.aba) ? Boolean(regras.find((r) => r.aba === a.aba).liberada) : padrao[a.aba]),
   }));
   const versao = createHash("sha256").update(JSON.stringify([regras, padrao, regrasDeFonte])).digest("hex");
   return { equipe, abas, fontes, versao, personalizada: regras.length > 0 || regrasDeFonte.length > 0 };
@@ -162,7 +177,7 @@ export async function salvarAbasDaEquipe(banco, equipeId, permitidas, versao, re
     if (!atual) return { inexistente: true };
     if (atual.versao !== versao) return { conflito: true };
     await tx.executar("DELETE FROM core_equipeaba WHERE equipe_id = ?", [equipeId]);
-    if (!restaurar) for (const { aba } of ABAS_DO_PAINEL) await tx.inserir("core_equipeaba", { equipe_id: equipeId, aba, liberada: Number(ABAS_DE_TODOS.has(aba) || permitidas.includes(aba)), atualizado_em: agoraParaBanco() }, { retorno: null });
+    if (!restaurar) for (const { aba } of ABAS_DO_PAINEL) await tx.inserir("core_equipeaba", { equipe_id: equipeId, aba, liberada: Number(ABAS_DE_TODOS.has(aba) || permitidas.includes(aba) || atual.abas.some((a) => a.aba === aba && a.so_administracao)), atualizado_em: agoraParaBanco() }, { retorno: null });
     // As fontes das Metricas: sem a lista (null) nao mexe; com ela, personaliza (ou restaura, apagando).
     if (restaurar || fontesPermitidas !== null) await tx.executar("DELETE FROM core_equipefonte WHERE equipe_id = ?", [equipeId]);
     if (!restaurar && fontesPermitidas !== null) for (const [fonte] of FONTES_DAS_METRICAS) await tx.inserir("core_equipefonte", { equipe_id: equipeId, fonte, liberada: Number(fontesPermitidas.includes(fonte)), atualizado_em: agoraParaBanco() }, { retorno: null });

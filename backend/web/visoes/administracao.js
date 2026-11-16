@@ -9,7 +9,7 @@
 // comum trocaria a senha da conta de socorro e passaria a ser o dono de tudo.
 
 import { estaAberta as pesquisaAberta } from "../../dominio/pesquisa.js";
-import { ABAS_OCULTAVEIS, abasLiberadas, liberarAba, acessosDaEquipe, salvarAbasDaEquipe } from "../../dominio/configuracao.js";
+import { ABAS_OCULTAVEIS, abasLiberadas, liberarAba, acessosDaEquipe, salvarAbasDaEquipe, soDaAdministracao } from "../../dominio/configuracao.js";
 import * as contas from "../../dominio/contas.js";
 import * as equipes from "../../dominio/equipes.js";
 import { NIVEIS, podeMexerNaConta } from "../../dominio/permissoes.js";
@@ -87,7 +87,7 @@ export function registrarAdministracao(app, ctx) {
       cores: await coresPersonalizadas(banco),
       pesquisa_aberta: await pesquisaAberta(banco),
       // So o superusuario libera abas: e a conta de desenvolvimento.
-      abas: req.usuario.is_superuser ? ABAS_OCULTAVEIS.map(([aba, rotulo]) => ({ aba, rotulo, liberada: liberadas[aba] })) : [],
+      abas: req.usuario.is_superuser ? ABAS_OCULTAVEIS.map(([aba, rotulo]) => ({ aba, rotulo, liberada: liberadas[aba], so_administracao: soDaAdministracao(aba, liberadas) })) : [],
     });
   });
 

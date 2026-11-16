@@ -1142,6 +1142,14 @@ até a resposta, depois confirma a ordem por SSE. Falha devolve a coluna e mostr
 
 ## Áreas de trabalho e planilhas das equipes (10/11/2026)
 
+**Em desenvolvimento desde 16/11/2026: só a Administração vê.** A aba entrou em `ABAS_OCULTAVEIS` e em
+`ABAS_SO_DA_ADMINISTRACAO` (`dominio/configuracao.js`). Enquanto o superusuário não a libera em Administração →
+Abas em desenvolvimento, quem administra (e o superusuário) a vê e **mais ninguém**: some do menu e toda rota
+responde 404, inclusive para a equipe que tinha a aba marcada em Abas por equipe (ali ela aparece travada, "Em
+desenvolvimento"). É mais dura que Conexões e Corporativo, em que a regra da equipe vale mais que o padrão.
+Nenhuma área nem base foi apagada. Liberada, volta a ser uma aba comum, com as regras descritas abaixo; os
+testes (`test/areas-trabalho.test.js`) e o QA liberam a aba antes de conferir e o último teste confere a trava.
+
 **Correção do pedido (10/11/2026): Evento é tipo da demanda.** O formulário de criar/editar
 demanda tem **Tipo da demanda** (Geral, Gravação, Live, Publicação, Reunião, Edição, Entrega e
 Evento), mostrado também no card e na ficha. Migração **0035_tipo_da_demanda** adiciona

@@ -51,7 +51,7 @@
         {{ item("visao", "visao_geral", "Visão geral") }}
         {{ item("agenda", "agenda", "Agenda") }}
         {{ item("demandas", "demandas", "Demandas") }}
-        {{ item("areas", "areas_trabalho", "Áreas de trabalho") }}
+        {{ item("areas", "areas_trabalho", "Áreas de trabalho", not abas_liberadas.areas) }}
       </div>
     </div>
     {% endif %}{% if ve_aba('projetos') or ve_aba('arquivos') %}<div class="aba-grupo" role="group" aria-label="Conteúdo">
