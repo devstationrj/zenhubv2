@@ -24,3 +24,8 @@ staticfiles/
 
 # Senhas iniciais das contas de desenvolvimento (ver docs/usuarios.md)
 docs/*.local.md
+
+# Rascunhos e caches das ferramentas de design usadas no desenvolvimento (so nesta maquina)
+.taste-skill/
+.impeccable/
+claude/

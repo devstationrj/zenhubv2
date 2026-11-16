@@ -48,8 +48,14 @@ central-zen/
 │   └── web/                rotas, segurança, formulários, uploads
 ├── frontend/               o que o navegador recebe
 │   ├── templates/          o HTML de cada tela (páginas, blocos e erros)
-│   └── static/             css, js e imagens
+│   ├── static/             css, js e imagens
+│   ├── react/              as ilhas React (npm run build gera static/js/*-react.js)
+│   └── tailwind/           o CSS da Visão geral (npm run build gera static/css/visao-tailwind.css)
 ├── test/                   testes (npm test)
+├── scripts/                conferências manuais e a auditoria (npm run auditar)
+├── deploy/                 instalar, atualizar e fazer backup no servidor
+├── docs/                   revisões e notas de apoio
+├── media/                  artes enviadas pelo time (fora do git)
 └── .env                    suas chaves. NUNCA vai para o git.
 ```
 
