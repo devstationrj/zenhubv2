@@ -1068,6 +1068,31 @@ se ele ainda for o atual: senão responde 409 e a tela volta o cartão. No celul
 preciso segurar o cartão um instante antes de arrastar. Sem JavaScript, o cartão abre o
 detalhe e continua mudando de dia ou de lista pelo formulário.
 
+**Escrever direto na tela** (15/11/2026, pedido dos usuários; `static/js/acoes-inline.js`, em toda
+tela logada). Vale para qualquer formulário com `data-envio-vivo="<chave>"`: o "+ Adicionar cartão"
+de cada lista (`cartao-<lista>`), a nova lista do quadro (`lista-nova`), o comentário e o item do
+checklist do cartão. Abriu o `<details>`, o cursor já está no campo; **Enter salva** (Shift+Enter
+quebra linha na `textarea`; Esc fecha a caixa); o envio é de fundo e, ao salvar, o campo limpa e
+fica aberto com o cursor dentro, pronto para o próximo. O quadro se atualiza pelo tempo real, que
+não troca HTML embaixo de quem tem o foco: por isso o script tira o foco por um instante, pede a
+conferência do bloco (`vivo:conferir`) e, quando ele volta (`vivo:depois`), reabre a caixa de mesma
+chave e foca. Um campo com `data-manter` (o nome do checklist) não é limpo. O servidor pode
+responder de dois jeitos: 204/422 com `{erro}` (rotas do cartão) ou redirecionar ao salvar e
+devolver a página do formulário com 200 quando algo está inválido (rotas de página); nesse caso, e
+sem rede, o formulário é enviado do jeito comum e a tela do servidor explica. Sem JavaScript tudo
+funciona como antes. `test/acoes-inline.test.js` guarda as marcações e as respostas das rotas.
+
+**Botão direito do mouse** (preparado em 15/11/2026, ainda sem ações; `static/js/menu-contexto.js`).
+O HTML marca o que tem menu com `data-menu-contexto="<tipo>"`: hoje o cartão (`cartao`) e a coluna
+(`lista`) do quadro. Cada tipo ganha um **provedor**, `window.ZenMenu.registrar(tipo, el => itens)`,
+que devolve `[{ rotulo, acao, perigoso?, desativado? }]` (`acao` é função ou endereço; `"-"` é
+separador). **Sem provedor, o menu nativo do navegador continua**: por isso o arquivo já está no
+ar antes das ações. Uma janela por vez; Esc, clique fora, rolagem e redimensionar fecham; setas
+andam e Enter aciona. Dentro de campo de texto o menu nativo é preservado. Só mouse: no celular,
+segurar o dedo já é pegar o cartão. O visual (`.menu-contexto`, `painel.css`) é o do menu ⋯ das
+listas. Próximo passo: registrar os provedores de `cartao` (abrir, concluir, mover, arquivar) e
+`lista` (renomear, mover, arquivar) reaproveitando as rotas que já existem.
+
 **Mouse nas Demandas** (22/10/2026): o cartão pode ser pego também pelo título, com cursor de
 arraste. O quadro captura o ponteiro durante o gesto; Esc, perda de foco/captura ou movimento
 sem o botão esquerdo cancelam e devolvem o cartão, sem POST. Um clique simples continua abrindo
@@ -1208,11 +1233,23 @@ backend/                o servidor (Node.js)
     visoes/             uma rota por assunto (demandas, agenda, administração...)
 frontend/               o que o navegador recebe
   templates/            base, páginas, blocos (parciais) e erros — Nunjucks
-  static/               css, js e imagens
+  static/               css, js e imagens (os *-react.js e o visao-tailwind.css são gerados pelo build)
+  react/                as ilhas React (.jsx) e construir.mjs, que gera static/js/*-react.js
+  tailwind/             o fonte Tailwind da Visão geral e construir.mjs, que gera static/css/visao-tailwind.css
 test/                   node:test; `npm test` (apoio-web.js e apoio-rede.js sao os ajudantes)
+scripts/                conferências manuais (verificar-*.mjs) e a auditoria de recursos (npm run auditar)
 deploy/                 instalar, atualizar, backup e teste no servidor (bash, Ubuntu)
+docs/                   revisões, referências e notas que não cabem neste arquivo
 media/                  artes enviadas pelo time (fora do git)
 ```
+
+Na raiz ficam só o que as ferramentas procuram ali: `package.json`, `eslint.config.js`,
+`knip.config.js`, `render.yaml`, `.env.example`, os textos (README, DOCUMENTACAO, RETOMAR) e
+`salvar.ps1` (commit e push num comando). Código de servidor é sempre `backend/`; o que o navegador
+recebe é sempre `frontend/`. As pastas `config/`, `core/` e `integracoes/` na raiz, se ainda
+existirem na sua máquina, são cache do Django antigo (só `__pycache__`), assim como `.venv/`: podem
+ser apagadas. `.taste-skill/`, `.impeccable/` e `claude/` são rascunhos das ferramentas de design,
+fora do git.
 
 Comandos: `npm start`, `npm run dev` (reinicia sozinho), `npm test`, `npm run test:pg`, `npm run migrar`,
 `npm run popular`, `npm run superusuario`, `npm run coletar`.

@@ -114,6 +114,8 @@
 {% if usuario %}<script src="{{ estatico('js/tempo-real.js') }}" defer></script>
 {# Os botões de adicionar, editar e excluir (frontend/react/acoes.jsx). #}
 <script src="{{ estatico('js/acoes-react.js') }}" defer></script>
+{# Escrever direto na tela: foco ao abrir, Enter salva e deixa pronto para o próximo; e o gancho do botão direito. #}
+<script src="{{ estatico('js/acoes-inline.js') }}" defer></script><script src="{{ estatico('js/menu-contexto.js') }}" defer></script>
 {# O enquadramento das imagens personalizadas (foco e zoom por arquivo, data-ajustes no body). #}
 <script src="{{ estatico('js/enquadramento.js') }}" defer></script><script src="{{ estatico('js/seletor-cor.js') }}" defer></script>{% endif %}
 {% if arquivo and ajuste %}<script src="{{ estatico('js/ajuste-imagem.js') }}" defer></script>{% endif %}

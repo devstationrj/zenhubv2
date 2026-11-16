@@ -12,7 +12,7 @@
   Sem JavaScript, o cartão muda de lista pelo formulário de editar.
 #}
 {% for l in listas %}
-  <div class="col lista cor-{{ l.cor }}" data-lista="{{ l.id }}">
+  <div class="col lista cor-{{ l.cor }}" data-lista="{{ l.id }}" data-menu-contexto="lista">
     <header {% if pode_mexer and not lista_restrita %}data-mover-lista="{{ url('mover_lista', l.id) }}" title="Arraste para mover esta lista. O menu também permite mudar de lugar."{% endif %}>
       {% if pode_mexer and not lista_restrita %}
         <button class="lista-alca" type="button" data-alca-lista aria-label="Mover lista {{ l.nome }}" aria-controls="lista-menu-{{ l.id }}" aria-expanded="false" title="Arraste para mover a coluna ou clique para abrir as opções">
@@ -52,7 +52,7 @@
     <div class="stack" {% if pode_mexer %}data-soltar-em="{{ l.id }}"{% endif %}>
       {% for c in l.cartoes %}
         <div class="card cartao-trello cartao-clicavel {% if c.tipo == 'separador' %}cartao-separador cor-{{ c.cor }}{% elif c.demanda %}cartao-demanda cor-{{ c.cor }} p-{{ c.prioridade }}{% if c.concluida %} concluida{% endif %}{% else %}cartao-anotacao cor-{{ c.cor }}{% endif %}"
-             data-cartao="{{ c.id }}"
+             data-menu-contexto="cartao" data-cartao="{{ c.id }}"
              {% if pode_mexer %}data-arrastar data-mover="{{ url('mover_cartao', c.id) }}" data-de="{{ l.id }}"{% endif %}>
           {% if c.tipo == "separador" %}
             <a class="t abrir-cartao" href="{{ url('cartao_detalhe', c.id) }}">{{ c.titulo }}</a>
@@ -126,7 +126,7 @@
 
     {% if pode_mexer and not l.arquivada %}
       <div class="lista-adicionar">
-        <details class="lista-criar"><summary>+ Adicionar cartão</summary><form method="post" action="{{ url('criar_cartao') }}?next={{ caminho_completo | urlencode }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="lista" value="{{ l.id }}"><input type="hidden" name="prioridade" value="media"><label><span class="sr-only">Título da demanda</span><textarea name="titulo" rows="2" maxlength="200" placeholder="O que precisa ser feito?" required></textarea></label><button class="btn tiny primary" type="submit">Adicionar</button></form></details>
+        <details class="lista-criar"><summary>+ Adicionar cartão</summary><form method="post" action="{{ url('criar_cartao') }}?next={{ caminho_completo | urlencode }}" data-envio-vivo="cartao-{{ l.id }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="lista" value="{{ l.id }}"><input type="hidden" name="prioridade" value="media"><label><span class="sr-only">Título da demanda</span><textarea name="titulo" rows="2" maxlength="200" placeholder="O que precisa ser feito?" required></textarea></label><button class="btn tiny primary" type="submit">Adicionar</button></form></details>
         {{ acao("adicionar", "Demanda", url("criar_cartao") ~ "?lista=" ~ l.id ~ "&next=" ~ (caminho_completo | urlencode), { base: "add", dica: "Nova demanda em " ~ l.nome }) }}
         {{ acao("adicionar", "Anotação", url("criar_cartao") ~ "?lista=" ~ l.id ~ "&tipo=anotacao&next=" ~ (caminho_completo | urlencode), { base: "add", dica: "Nova anotação em " ~ l.nome }) }}
         <a class="add" href="{{ url('criar_cartao') }}?lista={{ l.id }}&tipo=separador&next={{ caminho_completo | urlencode }}">+ Separador</a>
@@ -137,7 +137,7 @@
 
 {% if pode_mexer and not lista_restrita %}
   <div class="col lista-nova">
-    <form method="post" action="{{ url('criar_lista', quadro.id) }}">
+    <form method="post" action="{{ url('criar_lista', quadro.id) }}" data-envio-vivo="lista-nova">
       <input type="hidden" name="_csrf" value="{{ csrf }}">
       <input type="text" name="nome" maxlength="60" required placeholder="Nome da nova lista" aria-label="Nome da nova lista">
       <button class="btn tiny" type="submit">+ Lista</button>

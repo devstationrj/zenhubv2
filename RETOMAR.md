@@ -1,8 +1,24 @@
 # Retomar daqui — Central Zen
 
-Última sessão: 12/11/2026 (branch `separa-backend-frontend`, Render em https://central-1xxk.onrender.com).
+Última sessão: 15/11/2026 (branch `separa-backend-frontend`, Render em https://central-1xxk.onrender.com).
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
+
+### Escrever direto, Enter em todas as ações e o gancho do botão direito (15/11/2026, Claude)
+
+- Pedido dos usuários: "+ Adicionar cartão" já abre escrevendo, Enter salva e deixa pronto para o
+  próximo. Feito para todos os formulários inline (cartão, nova lista, comentário, checklist) em
+  `static/js/acoes-inline.js` (`data-envio-vivo`); detalhes em DOCUMENTACAO.md ("Escrever direto na tela").
+- `static/js/menu-contexto.js` é o **gancho do botão direito**, sem ações ainda: cartão e coluna do
+  quadro levam `data-menu-contexto`; sem provedor registrado o menu do navegador continua. **Próximo
+  passo**: registrar os provedores (`window.ZenMenu.registrar`) com as ações do cartão e da lista.
+- Limpeza de pastas: sobras do Django (`config/`, `core/`, `integracoes/`, `.venv/`) apagadas da
+  máquina; `.taste-skill/`, `.impeccable/` e `claude/` no `.gitignore`; estrutura documentada.
+- **Pendentes dos usuários, ainda sem decisão do Guilherme** (avaliados, não feitos): quadro novo ir
+  para o fim (ordenar os sem posição por `criado_em` em `quadrosDaConta`/`ordemDosQuadros`); ocultar
+  o painel "Descrição" vazio no cartão (deixar só "+ Adicionar descrição" para quem edita); ocultar o
+  seletor "Lista" do formulário de demanda quando a lista já veio do quadro.
+- Sem migração. `npm test` inteiro + lint + auditoria antes do push.
 
 ### Sete perguntas abertas na pesquisa anônima (12/11/2026, Codex)
 
