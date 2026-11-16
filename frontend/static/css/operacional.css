@@ -246,3 +246,5 @@ body.arrastando-lista,body.arrastando-lista *{cursor:grabbing!important;user-sel
 @media(prefers-reduced-motion:reduce){.quadro-bloco.quadro-resumo{transition:none}}
 .cartao-concluir-topo{display:inline-flex;margin:0}
 .cartao-concluir-topo .btn{white-space:nowrap}
+/* Demanda sem descrição: só a linha de acrescentar, no lugar do painel vazio (16/11/2026). */
+.cartao-adicionar-descricao{display:inline-block;font-size:13px;color:var(--accent-ink);padding:9px 0;text-decoration:none}.cartao-adicionar-descricao:hover{text-decoration:underline}

@@ -212,7 +212,8 @@ describe("os cartoes", () => {
     assert.match(formDemanda, /name="prazo"/);
     assert.match(formDemanda, /name="cor" value="amarelo"\s+checked/, "a demanda oferece cor e inicia com o padrao amarelo");
     assert.doesNotMatch(formDemanda, /name="canal"/, "os canais sairam das demandas");
-    assert.match(formDemanda, new RegExp(`<option value="${aFazer}" selected>`), "a lista do + ja vem escolhida");
+    assert.match(formDemanda, new RegExp(`<input type="hidden" name="lista" value="${aFazer}">`), "a lista do + ja vem escolhida, e fixa: sem seletor");
+    assert.doesNotMatch(formDemanda, /<select name="lista"/);
     const formAnotacao = (await ana.get(`/demandas/cartoes/novo/?lista=${aFazer}&tipo=anotacao`)).texto;
     assert.match(formAnotacao, /name="cor"/);
     assert.match(formAnotacao, /name="cor" value="amarelo"\s+checked/, "a anotacao conserva a cor padrao");

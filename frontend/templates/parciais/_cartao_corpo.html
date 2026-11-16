@@ -12,16 +12,16 @@
 {% endif %}
 
 {% if cartao.demanda %}
+  {# Sem descrição o painel não aparece (16/11/2026, pedido dos usuários): quem edita vê só
+     uma linha para acrescentar, que leva ao formulário; quem só lê não vê nada. #}
+  {% if cartao.texto %}
   <section class="panel cartao-painel-cor cor-{{ cartao.cor }}">
     <header><h2>Descrição</h2></header>
-    <div class="body">
-      {% if cartao.texto %}
-        <div class="detalhe-texto">{{ cartao.texto | linebreaks }}</div>
-      {% else %}
-        <div class="empty">Sem descrição. É aqui que entra o que precisa sair, para quem e com que tom.</div>
-      {% endif %}
-    </div>
+    <div class="body"><div class="detalhe-texto">{{ cartao.texto | linebreaks }}</div></div>
   </section>
+  {% elif pode_mexer %}
+  <a class="cartao-adicionar-descricao" href="{{ url('editar_cartao', cartao.id) }}?next={{ caminho | urlencode }}#id_texto">+ Adicionar descrição</a>
+  {% endif %}
 {% else %}
   <section class="anotacao-folha cor-{{ cartao.cor }}">
     {% if cartao.texto %}

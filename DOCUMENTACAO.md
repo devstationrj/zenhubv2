@@ -177,7 +177,10 @@ retira o acesso concedido pelo chat; manter outra mensagem mantém a permissão 
 **Organizar quadros e compartilhar a estrutura** (22/10/2026, migração `0021`). Na tela
 Demandas, arrastar o cartão de um quadro muda sua posição em **Meus quadros** ou
 **Compartilhados comigo**. `core_quadroordem` salva a ordem por conta: leitores também
-organizam seus convites, sem mudar a tela do dono ou de colegas. O menu ⋯ oferece mover
+organizam seus convites, sem mudar a tela do dono ou de colegas. Quadro sem posição salva
+(nunca arrastado) fica depois dos arrastados, **na ordem em que foi criado** (`criado_em`,
+16/11/2026; antes era por nome, e um quadro novo chamado "Atendimento" nascia no topo): o
+quadro novo entra sempre no fim. O menu ⋯ oferece mover
 para antes/depois pelo teclado, toque e sem JavaScript. Durante a busca, limpe o filtro
 para arrastar. Clique simples continua abrindo o quadro; Esc, perda de foco/captura e
 soltar fora cancelam. O POST `ordenar_quadros` valida os IDs, o grupo e a ordem anterior
@@ -317,7 +320,11 @@ descritor do modelo (`backend/dominio/modelos.js`) e da definição (`backend/we
 Modelo novo = uma entrada em `modelos.js`, uma em `definicoes.js` e uma em
 `cadastros.js` — nenhuma rota nem template novo. A lista de campos de cada formulário
 é escrita à mão: campo de integração (`trello_card_id`, `mlabs_post_id`, `origem`) é
-coisa de sistema e não aparece sozinho para quem cadastra.
+coisa de sistema e não aparece sozinho para quem cadastra. Um campo com `fixo: true` na
+definição (16/11/2026) vai **escondido** e a tela mostra só o texto do valor (`.campo-fixo`):
+é o que a rota faz com a **lista** da demanda criada pelo "+ Demanda" de uma coluna, para o
+seletor com todas as listas de todos os quadros não aparecer quando a escolha já foi feita. Do
+"Nova demanda" geral o seletor continua. O valor escondido é validado como qualquer outro.
 
 **Trava de edição.** O formulário carrega a "versão" (o `atualizado_em`) que a pessoa
 viu; gravar é um `UPDATE ... WHERE atualizado_em = <versão>` — uma instrução só. Se
@@ -1067,6 +1074,11 @@ outros deslizam, e o que muda por outra pessoa também desliza (o tempo-real avi
 se ele ainda for o atual: senão responde 409 e a tela volta o cartão. No celular, é
 preciso segurar o cartão um instante antes de arrastar. Sem JavaScript, o cartão abre o
 detalhe e continua mudando de dia ou de lista pelo formulário.
+
+**Demanda sem descrição** (16/11/2026, pedido dos usuários): o painel "Descrição" do cartão aberto
+só existe quando há texto. Sem texto, quem pode editar vê uma linha "+ Adicionar descrição"
+(`.cartao-adicionar-descricao`, leva ao formulário de edição, no campo do texto) e quem só lê não
+vê nada. A anotação continua com o post-it em branco.
 
 **Escrever direto na tela** (15/11/2026, pedido dos usuários; `static/js/acoes-inline.js`, em toda
 tela logada). Vale para qualquer formulário com `data-envio-vivo="<chave>"`: o "+ Adicionar cartão"

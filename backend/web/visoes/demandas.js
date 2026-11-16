@@ -149,9 +149,12 @@ export function registrarDemandas(app, ctx) {
   // As rotas fixas ("cartoes/novo", "listas/...") vem antes de "/demandas/:pk/".
 
   /** O formulario do cartao do tipo certo, com as listas que a pessoa pode escolher. */
-  function definicaoDoCartao(tipo, opcoes) {
+  // Com a lista ja decidida (veio do quadro), o seletor some: o campo vai fixo, so com o
+  // nome "Quadro · Lista" (16/11/2026, pedido dos usuarios). Do "Nova demanda" geral, sem
+  // quadro de origem, o seletor continua, porque ai ele e necessario.
+  function definicaoDoCartao(tipo, opcoes, fixa = false) {
     const base = tipo === "separador" ? DEFINICOES.cartao_separador : tipo === "anotacao" ? DEFINICOES.cartao_anotacao : DEFINICOES.cartao_demanda;
-    return { ...base, campos: base.campos.map((c) => (c.nome === "lista" ? { ...c, opcoes } : c)) };
+    return { ...base, campos: base.campos.map((c) => (c.nome === "lista" ? { ...c, opcoes, fixo: fixa } : c)) };
   }
 
   formEmPagina(ROTAS.criar_cartao, async (req, res) => {
@@ -168,7 +171,10 @@ export function registrarDemandas(app, ctx) {
     const lista = opcoes.find(([v]) => v === pedida)?.[0]
       ?? opcoes.find((o) => String(o[2]) === doQuadro)?.[0]
       ?? (opcoes.length === 1 ? opcoes[0][0] : null);
-    const form = new Formulario(banco, definicaoDoCartao(tipo, opcoes), {
+    // Fixa so quando a propria lista foi pedida (o "+ Demanda" da coluna): do topo do
+    // quadro ainda da para escolher a coluna.
+    const listaFixa = Boolean(lista) && opcoes.some(([v]) => v === pedida);
+    const form = new Formulario(banco, definicaoDoCartao(tipo, opcoes, listaFixa), {
       dados: enviado ? { tipo_demanda: "geral", ...req.body, cor: req.body.cor || "amarelo" } : null,
       usuario: req.usuario,
       iniciais: lista ? { lista } : {},

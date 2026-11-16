@@ -15,6 +15,11 @@
       {% if c.placeholder %}placeholder="{{ c.placeholder }}"{% endif %}
       {% if c.maxlength %}maxlength="{{ c.maxlength }}"{% endif %}>{{ c.valor }}</textarea>
 
+  {% elif c.widget == "fixo" %}
+    {# Já decidido antes de abrir o formulário (a lista do "+ Demanda" da coluna): só o texto, e o valor vai escondido. #}
+    <input type="hidden" name="{{ c.nome }}" value="{{ c.valor }}">
+    <span class="campo-fixo" id="{{ c.id }}">{{ c.valorRotulo }}</span>
+
   {% elif c.widget == "select" %}
     <select name="{{ c.nome }}" id="{{ c.id }}">
       {% for o in c.opcoes %}<option value="{{ o.valor }}" {% if o.selecionada %}selected{% endif %}>{{ o.rotulo }}</option>{% endfor %}

@@ -14,10 +14,11 @@ Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMEN
   passo**: registrar os provedores (`window.ZenMenu.registrar`) com as ações do cartão e da lista.
 - Limpeza de pastas: sobras do Django (`config/`, `core/`, `integracoes/`, `.venv/`) apagadas da
   máquina; `.taste-skill/`, `.impeccable/` e `claude/` no `.gitignore`; estrutura documentada.
-- **Pendentes dos usuários, ainda sem decisão do Guilherme** (avaliados, não feitos): quadro novo ir
-  para o fim (ordenar os sem posição por `criado_em` em `quadrosDaConta`/`ordemDosQuadros`); ocultar
-  o painel "Descrição" vazio no cartão (deixar só "+ Adicionar descrição" para quem edita); ocultar o
-  seletor "Lista" do formulário de demanda quando a lista já veio do quadro.
+- **16/11/2026, os outros três pedidos, autorizados pelo Guilherme e subidos direto**: quadro novo
+  entra no fim (os sem posição salva ordenam por `criado_em`); demanda sem descrição não mostra o
+  painel, só "+ Adicionar descrição" para quem edita; a demanda criada pelo "+ Demanda" da coluna
+  não mostra o seletor de lista (campo `fixo` do motor de formulários, novo). Testes em
+  `test/acoes-inline.test.js`.
 - Sem migração. `npm test` inteiro + lint + auditoria antes do push.
 
 ### Sete perguntas abertas na pesquisa anônima (12/11/2026, Codex)

@@ -120,7 +120,7 @@ export async function quadrosDaConta(banco, usuario, hoje) {
        LEFT JOIN core_quadroordem o ON o.quadro_id = q.id AND o.usuario_id = ?
        LEFT JOIN (SELECT quadro_id, COUNT(*) AS n FROM core_quadromembro GROUP BY quadro_id) mm ON mm.quadro_id = q.id
       WHERE ${QUADROS_DA_CONTA}
-      ORDER BY CASE WHEN o.posicao IS NULL THEN 1 ELSE 0 END, o.posicao, q.nome, q.id`,
+      ORDER BY CASE WHEN o.posicao IS NULL THEN 1 ELSE 0 END, o.posicao, q.criado_em, q.id`,
     [usuario.id, usuario.id, usuario.id, usuario.id],
   );
   const contagens = await banco.consultar(
@@ -161,7 +161,7 @@ async function ordemDosQuadros(banco, usuario, grupo) {
   const parametros = grupo === "meus" ? [usuario.id, usuario.id] : [usuario.id, usuario.id, usuario.id];
   return (await banco.consultar(`SELECT q.id FROM core_quadro q
     LEFT JOIN core_quadroordem o ON o.quadro_id = q.id AND o.usuario_id = ? WHERE ${filtro}
-    ORDER BY CASE WHEN o.posicao IS NULL THEN 1 ELSE 0 END, o.posicao, q.nome, q.id`, parametros)).map((q) => q.id);
+    ORDER BY CASE WHEN o.posicao IS NULL THEN 1 ELSE 0 END, o.posicao, q.criado_em, q.id`, parametros)).map((q) => q.id);
 }
 
 function decorarCartao(c, hoje) {

@@ -13,8 +13,9 @@ before(async () => {
   await ana.entrar("ana"); await beto.entrar("beto"); await ana.get("/demandas/"); await beto.get("/demandas/");
 });
 after(() => app.encerrar());
-test("a ordem começa por nome, fica salva por conta e funciona sem JavaScript", async () => {
-  const z = await g.criarQuadro({ id: a }, "Zeta"), x = await g.criarQuadro({ id: a }, "Alfa"), y = await g.criarQuadro({ id: a }, "Beta");
+test("a ordem começa pela criação (o quadro novo entra no fim), fica salva por conta e funciona sem JavaScript", async () => {
+  // Criados nesta ordem, com nomes fora da ordem alfabética: o que manda é a criação (16/11/2026).
+  const x = await g.criarQuadro({ id: a }, "Zeta"), y = await g.criarQuadro({ id: a }, "Alfa"), z = await g.criarQuadro({ id: a }, "Beta");
   assert.deepEqual(await ordemDe(a), [x, y, z]);
   assert.equal((await ordenar(ana, [x, y, z], z, x)).status, 204);
   assert.deepEqual(await ordemDe(a), [z, x, y]);

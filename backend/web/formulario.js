@@ -21,6 +21,9 @@ const TIPO_HTML = {
 };
 
 function tipoDeWidget(d) {
+  // Campo ja decidido pela rota (ex.: a lista do cartao criado de dentro do quadro):
+  // vai escondido e a tela mostra so o texto do valor.
+  if (d.fixo) return "fixo";
   if (d.imagem) return "arquivo";
   if (d.documento) return "documento";
   if (d.paleta) return "paleta";
@@ -216,6 +219,11 @@ export class Formulario {
           ...(temVazio ? [{ valor: ID_VAZIO, rotulo: vazio }] : []),
           ...lista.filter((o) => !(d.opcoesOcultas || []).includes(o.valor)),
         ].map((o) => ({ ...o, selecionada: String(o.valor) === String(valor ?? "") }));
+      }
+
+      if (widget === "fixo") {
+        const escolhida = (d.opcoes ?? []).find(([v]) => String(v) === String(valor ?? ""));
+        campo.valorRotulo = escolhida ? escolhida[1] : String(valor ?? "");
       }
 
       // Varias caixas: as opcoes vem da definicao ([valor, rotulo, extra?]); as marcadas
