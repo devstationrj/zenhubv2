@@ -30,7 +30,7 @@ export function registrarContas(app, ctx) {
   async function telaDeEntrada(req, res, { erro = null, status = 200 } = {}) {
     const sessao = await garantirSessao(req, res, { config, banco });
     res.locals.csrf = sessao.csrf;
-    return res.status(status).renderizar("contas/entrar.html", {
+    return res.status(status).renderizar("paginas/entrar.html", {
       erro,
       proximo: caminhoSeguro(req.body?.next || req.query.next, ""),
       pesquisa_aberta: await pesquisaAberta(banco),
@@ -96,7 +96,7 @@ export function registrarContas(app, ctx) {
         feito = true;
       }
     }
-    return res.renderizar("contas/pedir_acesso.html", {
+    return res.renderizar("paginas/pedir_acesso.html", {
       form, campos: form.campos(), enviado: feito, nome: form.valores.nome ?? "",
       pesquisa_aberta: await pesquisaAberta(banco),
     });

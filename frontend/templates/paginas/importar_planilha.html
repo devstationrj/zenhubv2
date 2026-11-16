@@ -4,16 +4,17 @@
 {% if erro %}<div class="form-erro-geral" role="alert">{{ erro }}</div>{% endif %}
 {% if previa %}
 <section class="panel area-dados"><div class="sectionhead"><div><h2>Conferir {{ previa.nome }}</h2><p>{{ previa.quantidade }} linhas · {{ previa.colunas | length }} colunas · primeiras 8 linhas abaixo.</p></div></div>
-  <div class="area-tabela" tabindex="0" role="region" aria-label="Prévia do CSV"><table><thead><tr>{% for c in previa.colunas %}<th scope="col">{{ c.titulo }}<small>{% if c.tipo == "numero" %}Número{% elif c.tipo == "data" %}Data{% else %}Texto{% endif %}</small></th>{% endfor %}</tr></thead><tbody>{% for linha in previa.linhas %}<tr>{% for valor in linha %}<td>{{ valor }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+  {% if previa.avisos | length %}<ul class="area-avisos">{% for a in previa.avisos %}<li>{{ a }}</li>{% endfor %}</ul>{% endif %}
+  <div class="area-tabela" tabindex="0" role="region" aria-label="Prévia da planilha"><table><thead><tr>{% for c in previa.colunas %}<th scope="col">{{ c.titulo }}<small>{% if c.tipo == "numero" %}Número{% elif c.tipo == "data" %}Data{% else %}Texto{% endif %}</small></th>{% endfor %}</tr></thead><tbody>{% for linha in previa.linhas %}<tr>{% for valor in linha %}<td>{{ valor }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
 </section>
-<form method="post" class="area-acoes"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="confirmar" value="1"><button class="btn primary" type="submit">Confirmar importação</button><a class="btn" href="{{ url('importar_planilha_area', area.id) }}">Escolher outro CSV</a></form>
+<form method="post" class="area-acoes"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="confirmar" value="1"><button class="btn primary" type="submit">Confirmar importação</button><a class="btn" href="{{ url('importar_planilha_area', area.id) }}">Escolher outra planilha</a></form>
 {% else %}
 <section class="panel"><div class="body">
-  <p class="tip">Exporte a planilha como CSV com a primeira linha contendo os títulos das colunas.</p>
+  <p class="tip">Envie a planilha do Excel (.xlsx) ou um CSV. A prévia mostra como ela foi lida antes de gravar.</p>
   <form method="post" enctype="multipart/form-data" class="area-importar">
     <input type="hidden" name="_csrf" value="{{ csrf }}">
     <div class="campo"><label for="base-nome">Nome da base (opcional)</label><input id="base-nome" name="nome" maxlength="100" value="{{ nome }}" placeholder="Ex.: Resultados de novembro"></div>
-    <div class="campo"><label for="base-arquivo">Planilha CSV</label><input id="base-arquivo" name="arquivo" type="file" accept=".csv,text/csv" required aria-describedby="csv-limites"><p id="csv-limites" class="muted">Até 2 MB, 10.000 linhas e 50 colunas. Aceita vírgula, ponto e vírgula e tabulação.</p></div>
+    <div class="campo"><label for="base-arquivo">Planilha</label><input id="base-arquivo" name="arquivo" type="file" accept=".xlsx,.xlsm,.csv,.tsv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required aria-describedby="csv-limites"><p id="csv-limites" class="muted">Excel (.xlsx), CSV, TSV ou TXT, até 5 MB. Entram até 10.000 linhas e 50 colunas; colunas sem título recebem um nome.</p></div>
     <button class="btn primary" type="submit">Conferir planilha</button>
   </form>
 </div></section>

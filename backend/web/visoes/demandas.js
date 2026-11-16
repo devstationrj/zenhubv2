@@ -58,7 +58,7 @@ export function registrarDemandas(app, ctx) {
     const pode = nivel === "ver" || (nivel === "editar" ? acesso.pode_editar : acesso.pode_gerir);
     if (pode) return true;
     if (ehChamadaDeFundo(req)) res.status(403).json({ ok: false, erro: MENSAGEM[nivel] });
-    else res.status(403).renderizar("erros/403.html", { titulo: "Sem permissão", mensagem: MENSAGEM[nivel] });
+    else res.status(403).renderizar("paginas/403.html", { titulo: "Sem permissão", mensagem: MENSAGEM[nivel] });
     return false;
   }
 

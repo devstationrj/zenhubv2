@@ -16,6 +16,9 @@ export const ROTAS = {
   excluir_area_trabalho: "/areas-de-trabalho/:pk/excluir/",
   importar_planilha_area: "/areas-de-trabalho/:pk/importar/",
   excluir_base_area: "/areas-de-trabalho/:pk/bases/:base/excluir/",
+  baixar_base_area: "/areas-de-trabalho/:pk/bases/:base/baixar/",
+  usar_modelo_area: "/areas-de-trabalho/:pk/modelos/:modelo/usar/",
+  baixar_modelo_area: "/areas-de-trabalho/modelos/:modelo/baixar/",
 
   agenda: "/agenda/",
   criar_item_agenda: "/agenda/nova/",

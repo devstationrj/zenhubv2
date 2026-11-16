@@ -27,7 +27,7 @@ export function registrarEsteira(app, ctx) {
   function confere(req, res, a, trabalho) {
     if (esteira.podeMexerNoTrabalho(a, trabalho)) return true;
     if (ehChamadaDeFundo(req)) res.status(403).json({ ok: false, erro: SEM_PERMISSAO });
-    else res.status(403).renderizar("erros/403.html", { titulo: "Sem permissão", mensagem: SEM_PERMISSAO });
+    else res.status(403).renderizar("paginas/403.html", { titulo: "Sem permissão", mensagem: SEM_PERMISSAO });
     return false;
   }
 

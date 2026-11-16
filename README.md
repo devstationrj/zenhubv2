@@ -44,17 +44,14 @@ central-zen/
 │   ├── banco/              SQLite e PostgreSQL, esquema, migrações
 │   ├── dominio/            modelos, validação, consultas, contas, permissões
 │   ├── integracoes/        Meta Ads, Google Ads, YouTube, Trello + a coleta e o agendador
-│   ├── tempo-real/hub.js   o canal de eventos e a presença ("fulano está editando")
-│   └── web/                rotas, segurança, formulários, uploads
+│   └── web/                rotas, segurança, formulários, uploads e o hub.js (tempo real e presença)
 ├── frontend/               o que o navegador recebe
-│   ├── templates/          o HTML de cada tela (páginas, blocos e erros)
-│   ├── static/             css, js e imagens
-│   ├── react/              as ilhas React (npm run build gera static/js/*-react.js)
-│   └── tailwind/           o CSS da Visão geral (npm run build gera static/css/visao-tailwind.css)
-├── test/                   testes (npm test)
-├── scripts/                conferências manuais e a auditoria (npm run auditar)
-├── deploy/                 instalar, atualizar e fazer backup no servidor
-├── docs/                   revisões e notas de apoio
+│   ├── templates/          base.html, paginas/ (telas, entrada e erros) e parciais/ (blocos)
+│   ├── fonte/              o que o `npm run build` compila: as ilhas React (.jsx) e o Tailwind
+│   └── static/             css, js e imagens
+├── test/                   testes (npm test), todos numa pasta só
+├── scripts/                auditoria, conferências de tela (.mjs) e os scripts da VPS (.sh)
+├── docs/                   referências e revisões
 ├── media/                  artes enviadas pelo time (fora do git)
 └── .env                    suas chaves. NUNCA vai para o git.
 ```
@@ -161,18 +158,18 @@ O servidor é um **VPS simples da HostGator** (sem cPanel) com **Ubuntu 22.04 LT
 data center no Brasil — os dados ficam no país (LGPD) e o painel responde rápido para
 a equipe. A HostGator **não** faz backup desse plano: o backup é nosso (passo 5).
 
-Os scripts da pasta `deploy/` fazem o trabalho. Na primeira vez:
+Os scripts `.sh` da pasta `scripts/` fazem o trabalho. Na primeira vez:
 
 1. No computador: envie o código para o GitHub (`git push`).
 2. No servidor, como root, baixe e rode o instalador, com o domínio do painel:
 
    ```bash
-   curl -fsSLO https://raw.githubusercontent.com/pooscam/central-zen/master/deploy/instalar.sh
+   curl -fsSLO https://raw.githubusercontent.com/pooscam/central-zen/master/scripts/instalar.sh
    bash instalar.sh central.suaempresa.com.br
    ```
 
    Se o repositório for privado, o `curl` não baixa: copie o arquivo para o servidor
-   (por exemplo, `scp deploy/instalar.sh root@IP-DO-SERVIDOR:`) e rode do mesmo jeito.
+   (por exemplo, `scp scripts/instalar.sh root@IP-DO-SERVIDOR:`) e rode do mesmo jeito.
 
    Ele instala Node 22, PostgreSQL, nginx e o firewall; cria o usuário `central`, o
    banco com senha nova e o `.env` de produção com uma `SECRET_KEY` nova; baixa o
@@ -182,14 +179,14 @@ Os scripts da pasta `deploy/` fazem o trabalho. Na primeira vez:
    `certbot --nginx -d central.suaempresa.com.br --redirect`.
    Em produção o painel **só abre por HTTPS**.
 4. Crie a primeira conta: `sudo -u central node /srv/central/backend/cli.js criar-superusuario`.
-5. Backup: `deploy/backup.sh` roda todo dia às 02:30 e guarda 14 dias do banco e da
+5. Backup: `scripts/backup.sh` roda todo dia às 02:30 e guarda 14 dias do banco e da
    pasta `media/` (as imagens dos cartões e da agenda — não dá para recriar a partir do código) em
    `/var/backups/central`. **Leve essas cópias para fora do servidor.**
 6. Antes de liberar para a equipe, rode a suíte contra o PostgreSQL de verdade (num banco
-   de teste separado): `bash /srv/central/deploy/testar-postgres.sh`.
+   de teste separado): `bash /srv/central/scripts/testar-postgres.sh`.
 
 Depois, para cada versão nova: envie para o GitHub e rode no servidor
-`bash /srv/central/deploy/atualizar.sh` (faz backup, baixa, aplica migrações e reinicia).
+`bash /srv/central/scripts/atualizar.sh` (faz backup, baixa, aplica migrações e reinicia).
 
 O painel roda como **um processo só** (`systemctl status central`); o nginx aceita
 envios de até 90 MB (10 imagens de 8 MB) e não segura o tempo real (`/eventos/`).
@@ -237,4 +234,4 @@ O health check é `/saude/`.
   testes.
 - Se um dia o painel precisar de mais de um servidor, a lista de "quem está com qual tela
   aberta" e as conexões de tempo real (hoje na memória de um processo) precisam ser
-  compartilhadas — `backend/tempo-real/hub.js` tem a nota de como.
+  compartilhadas — `backend/web/hub.js` tem a nota de como.

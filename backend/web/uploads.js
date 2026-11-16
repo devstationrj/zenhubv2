@@ -307,7 +307,7 @@ function lerMidiasParaODisco(pastaMidia, pasta) {
 
 function lerMultipart(req, res, next) {
   const corpo = Object.create(null);
-  const limiteDocumento = /^\/areas-de-trabalho\/\d+\/importar\/$/.test(req.path) ? 2 * 1024 * 1024 : TAMANHO_MAXIMO_DO_DOCUMENTO;
+  const limiteDocumento = /^\/areas-de-trabalho\/\d+\/importar\/$/.test(req.path) ? 5 * 1024 * 1024 : TAMANHO_MAXIMO_DO_DOCUMENTO;
   const arquivos = [];
   let recusado = null;
   let motivo = null; // "grande" | "muitas": para quem so precisa do codigo
@@ -441,7 +441,7 @@ export function lerCorpo({ pastaMidia } = {}) {
       // token de CSRF so e conferido depois, porque vem dentro do corpo.
       if (!req.usuario) {
         res.set("Connection", "close");
-        return res.status(403).renderizar("erros/403.html", {
+        return res.status(403).renderizar("paginas/403.html", {
           titulo: "Envio não confirmado",
           mensagem: "Sua sessão expirou. Entre de novo e repita o envio.",
         });

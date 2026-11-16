@@ -19,7 +19,7 @@ export function destinoSeguro(req, padrao) {
 }
 
 export function naoEncontrado(res, mensagem = "Não achei o que você procurava.") {
-  return res.status(404).renderizar("erros/404.html", { titulo: "Não encontrado", mensagem });
+  return res.status(404).renderizar("paginas/404.html", { titulo: "Não encontrado", mensagem });
 }
 
 /**

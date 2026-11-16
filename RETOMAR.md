@@ -4,6 +4,53 @@
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
 
+### Áreas de trabalho: qualquer planilha, gráficos e modelos (16/11/2026, Claude)
+
+- Print do usuário: "Cada coluna precisa de um título com até 100 caracteres" ao importar "Outubro".
+  A planilha dele (`Comercial Interno - Outubro _2026.csv`) tem um título solto na primeira linha e duas
+  colunas sem nome. Agora entra: a leitura arruma e a prévia avisa o que mudou. Também entra **.xlsx**
+  (leitor próprio em `dominio/xlsx.js`), TSV e TXT, até 5 MB. Conferido com as duas planilhas reais da
+  pasta Downloads (o CSV de outubro e `Controle_Estrategico_Gastos_Marketing.xlsx`), só leitura.
+- Cinco **modelos de exemplo** com um clique, **tipo de gráfico** (linha, pizza, barras, só tabela),
+  **gráficos prontos** por base e **Baixar CSV** de cada base. Detalhes em DOCUMENTACAO.md,
+  "Qualquer planilha, gráficos e modelos". Sem migração.
+- **Limites assumidos**: `.xls` antigo e `.ods` pedem "Salvar como"; de um `.xlsx` com várias abas entra a
+  primeira com dados; não há edição de célula no painel (baixa-se o CSV, altera-se e importa-se).
+- Validação: 19 testes da área (6 novos), suíte inteira e auditoria; `scripts/verificar-areas-trabalho.mjs`
+  com 28 capturas.
+- `salvar.ps1` saiu da raiz (ninguém o usava; os commits são feitos pelas sessões).
+
+### Pastas enxutas (16/11/2026, Claude)
+
+- Pedido: o mínimo de pastas, cada coisa no seu contexto, sem quebrar a operação. Oito pastas a menos;
+  só endereço de arquivo mudou (nenhuma rota, URL, tabela ou comando). Mapa em DOCUMENTACAO.md, "Estrutura".
+- `backend/tempo-real/hub.js` → `backend/web/hub.js`; `integracoes/fontes/` achatada (`fontes.js` é a
+  lista); fotos da equipe ao lado do `equipe.json`; `frontend/react/` + `frontend/tailwind/` →
+  `frontend/fonte/` (`tailwind.mjs`); `templates/erros/` e `templates/contas/` → `templates/paginas/`;
+  `test/integracoes/` → `test/`; `docs/pesquisa-anonima/` → arquivos soltos em `docs/`.
+- Segunda rodada (usuário autorizou): `.next/` e `.venv/` apagadas; `deploy/*.sh` → `scripts/`. Raiz com
+  cinco pastas do projeto: `backend`, `frontend`, `test`, `scripts`, `docs` (+ `media/` e `node_modules/`).
+- **Ficaram de propósito**: `static/css|js|img` (URLs públicas), `web/visoes/`, `dominio/`, `banco/`.
+- **Se existir VPS já instalada**: o cron `/etc/cron.d/central-backup` aponta para `deploy/backup.sh`;
+  trocar para `scripts/backup.sh`. O Render não é afetado.
+- Validação: **692 testes** SQLite e auditoria limpa. Commitado junto com a lista compacta da
+  Administração e com as Áreas de trabalho, a pedido do usuário.
+
+### Lista de usuários compacta na Administração (12/11/2026, Codex)
+
+- Referência: tabela enviada pelo usuário, com busca, situação, tamanho de página e navegação.
+  Foto à esquerda do nome (ou iniciais), perfil, setor, e-mail, registro e opções compactas.
+  Vários setores aparecem como primeiro setor + menu dos restantes. Sem matrícula inventada.
+- Filtros GET `q`, `situacao`, `por_pagina`, `pagina`, restritos à lista Pessoas e acessos;
+  padrão Todos e seis por página (também 10/20/50). Busca ignora acentos/caixa e inclui login,
+  e-mail, área, perfil e equipe. Paginação após filtrar, sem repetir membros de várias equipes.
+  Editar, senha, bloquear e excluir aceitam `next` seguro para manter filtros ao voltar.
+- Permissões existentes preservadas, inclusive superusuário e a própria conta. Sem migração.
+- Validação: **692 testes** da suíte completa aprovados; **12 testes** da lista também no
+  pg-mem e auditoria limpa. `scripts/verificar-administracao.mjs` conferiu busca, filtros,
+  paginação, foto à esquerda, permissões e cancelamento da exclusão em **14 capturas**,
+  larguras 360/390/1024/1440 px, Dia/Noite, sem overflow da página ou erros JavaScript.
+
 ### Escrever direto, Enter em todas as ações e o gancho do botão direito (15/11/2026, Claude)
 
 - Pedido dos usuários: "+ Adicionar cartão" já abre escrevendo, Enter salva e deixa pronto para o
@@ -130,7 +177,7 @@ Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMEN
 - Pedido: "atualizar os dashboards para ficarem interativos (os de integração primeiro)", com montanha e
   pizza, pegando ideias de um `StatsCard` em React com framer-motion (cartão que sobe no hover, ícone,
   variação). Depois: **dashboards personalizados por setor** (próximo passo, ainda não começado).
-- Nova ilha `frontend/react/graficos.jsx` → `static/js/graficos-react.js` (no `PACOTES` do
+- Nova ilha `frontend/fonte/graficos.jsx` → `static/js/graficos-react.js` (no `PACOTES` do
   `construir.mjs`). Sem framer-motion: o movimento é CSS + `requestAnimationFrame`, para não pesar.
   Gráfico novo: `pizza()` em `backend/web/graficos.js` e o macro `parciais/_pizza.html`. Detalhes em
   DOCUMENTACAO.md ("Os gráficos são interativos, em React"). Sem migração.
@@ -298,7 +345,7 @@ Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMEN
   com o enquadramento do desenho do usuário (retângulo grande à esquerda e três à direita) e o
   carrossel **em cima**, passando todos os avisos (ajuste pedido depois da primeira tela); publica quem faz parte do Corporativo; aparece para todos.
   As duas tentativas anteriores (carrossel de slides; mosaico com texto sobre a foto) foram
-  recusadas e substituídas. Animações em **React** (`frontend/react/mural.jsx`).
+  recusadas e substituídas. Animações em **React** (`frontend/fonte/mural.jsx`).
 - **Divisão automática** (sem "tipo" no formulário): fixado (ou o mais novo) = destaque; os três
   seguintes = importantes; a esteira passa todos. Cada linha do texto vira uma chamada com bolinha.
   Ações ficam na folha do aviso (`/mural/<id>/`).

@@ -167,7 +167,7 @@ export function criarApp(deps) {
     if (/^\/administracao(?:\/|$)/i.test(req.path) && req.usuario && !podeAdministrar(req.usuario)) return next(); // preserva o 403 de nível
     if (!req.usuario || abasDoCaminho(req.path).every(req.veAba)) return next();
     if (req.path === "/" && req.method === "GET" && !req.query.parcial) return res.redirect(primeiroDestino(req.veAba));
-    return res.status(404).renderizar("erros/404.html", { titulo: "Não encontrado", mensagem: "Esta página não está disponível para sua equipe." });
+    return res.status(404).renderizar("paginas/404.html", { titulo: "Não encontrado", mensagem: "Esta página não está disponível para sua equipe." });
   });
 
   app.use(lerCorpo({ pastaMidia: config.pastaMidia }));
@@ -214,7 +214,7 @@ export function criarApp(deps) {
   registrarAdministracao(app, ctx);
 
   app.use((req, res) => {
-    if (req.usuario) return res.status(404).renderizar("erros/404.html", { titulo: "Não encontrado", mensagem: "Esta página não existe." });
+    if (req.usuario) return res.status(404).renderizar("paginas/404.html", { titulo: "Não encontrado", mensagem: "Esta página não existe." });
     return res.status(404).type("text/plain").send("Não encontrado.");
   });
 
@@ -228,7 +228,7 @@ export function criarApp(deps) {
     ctx.registrar.error(`[erro] ${req.method} ${req.originalUrl}: ${erro.stack ?? erro}`);
     if (res.headersSent) return res.end();
     if (req.usuario && !req.query?.parcial) {
-      return res.status(500).renderizar("erros/500.html", {
+      return res.status(500).renderizar("paginas/500.html", {
         titulo: "Algo deu errado",
         mensagem: "Não consegui completar isto agora. Nada foi perdido; tente de novo em instantes.",
       });

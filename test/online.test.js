@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { after, before, describe, test } from "node:test";
 
-import { ASSUNTO_ONLINE, Hub } from "../backend/tempo-real/hub.js";
+import { ASSUNTO_ONLINE, Hub } from "../backend/web/hub.js";
 import { subir } from "./apoio-web.js";
 import { salvarEquipe } from "../backend/dominio/equipes.js";
 

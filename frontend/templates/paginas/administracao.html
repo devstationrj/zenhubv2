@@ -6,7 +6,7 @@
   desenvolvimento, num lugar só.
 
   Espera: equipes (com lider e membros), raiz (quem administra e desenvolve),
-  sem_equipe, linhas (pessoa, conta, nivel, bloqueada, pode_mexer, sou_eu), soltas,
+  sem_equipe, linhas (pessoa, conta, nivel, equipes, iniciais, permissões), usuarios, soltas,
   pedidos, niveis, abas (só para o superusuário).
 #}
 
@@ -76,87 +76,7 @@
   </div>
 </section>
 
-<div class="sectionhead centro">
-  <h2>Pessoas e acessos</h2>
-  <p>Quem é do time e com que acesso entra.</p>
-  <div class="spacer"></div>
-  {{ acao("adicionar", "Pessoa", url("criar_pessoa"), { classe: "primary", dica: "Cadastrar uma pessoa" }) }}
-</div>
-
-<section class="panel">
-  <div class="tablewrap">
-    <table>
-      <thead>
-        <tr>
-          <th>Pessoa</th><th>Usuário</th><th>Nível</th><th>Último acesso</th><th></th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for l in linhas %}
-          <tr class="{% if not l.pessoa.ativo %}linha-apagada{% endif %}">
-            <td>
-              <div class="rowmain">{{ l.pessoa.nome }}</div>
-              <div class="rowsub">
-                {{ l.pessoa.area or "sem área" }}
-                {% if not l.pessoa.ativo %} · fora da equipe{% endif %}
-              </div>
-            </td>
-
-            <td>
-              {% if l.conta %}
-                <code class="envvar">{{ l.conta.username }}</code>
-                {% if l.bloqueada %}<span class="pill crit">bloqueada</span>{% endif %}
-              {% else %}
-                <span class="rowsub">não entra no painel</span>
-              {% endif %}
-            </td>
-
-            <td>
-              {% if l.conta %}
-                <span class="pill {% if l.nivel == 'Administrador' or l.nivel == 'Superusuário' %}accent{% endif %}">{{ l.nivel }}</span>
-              {% else %}—{% endif %}
-            </td>
-
-            <td>
-              {% if l.conta and l.conta.last_login %}
-                {{ l.conta.last_login | data("d/m/Y H:i") }}
-              {% elif l.conta %}
-                <span class="rowsub">nunca entrou</span>
-              {% else %}—{% endif %}
-            </td>
-
-            <td class="acoes-tabela">
-              <div class="acts">
-              {% if l.pode_mexer %}
-                <a class="btn tiny ghost" href="{{ url('foto_pessoa', l.pessoa.id) }}" aria-label="Editar foto de {{ l.pessoa.nome }}">Foto</a>
-                {{ acao("editar", "Editar", url("editar_pessoa", l.pessoa.id), { classe: "tiny ghost", rotulo_aria: "Editar " ~ l.pessoa.nome }) }}
-                {% if l.conta %}
-                  {{ acao("editar", "Senha", url("trocar_senha", l.pessoa.id), { classe: "tiny ghost", dica: "Trocar a senha de " ~ l.pessoa.nome }) }}
-                  {% if not l.sou_eu %}
-                    <form method="post" action="{{ url('alternar_acesso', l.pessoa.id) }}" class="acao-inline">
-                      <input type="hidden" name="_csrf" value="{{ csrf }}">
-                      <button class="btn tiny ghost" type="submit">
-                        {% if l.bloqueada %}Liberar{% else %}Bloquear{% endif %}
-                      </button>
-                    </form>
-                  {% endif %}
-                {% endif %}
-                {% if not l.sou_eu %}
-                  {{ acao("excluir", "Excluir", url("excluir_pessoa", l.pessoa.id), { classe: "tiny ghost", confirmar: "Excluir " ~ l.pessoa.nome ~ "?", texto: ("Some a conta, os quadros de que ela é dona, as mensagens dela no chat e a foto. O que ela criou para os outros fica, sem autor. Para quem só saiu da empresa, prefira Bloquear." if l.conta else "Some a pessoa da equipe e dos setores; o que estava com ela fica sem responsável."), rotulo_aria: "Excluir " ~ l.pessoa.nome }) }}
-                {% endif %}
-              {% else %}
-                <span class="rowsub" title="Só um superusuário mexe na conta de outro superusuário">conta de socorro</span>
-              {% endif %}
-              </div>
-            </td>
-          </tr>
-        {% else %}
-          <tr><td colspan="5"><div class="empty">Ninguém cadastrado ainda.</div></td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</section>
+{% include "parciais/_pessoas_administracao.html" %}
 
 {% if soltas | length %}
   <section class="panel">

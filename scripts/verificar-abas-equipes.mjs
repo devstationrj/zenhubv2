@@ -88,7 +88,7 @@ try {
   await admin.esperar(`location.pathname===${JSON.stringify(rotaFoto)} && document.readyState==='complete'`);
   const { root } = await admin.call("DOM.getDocument");
   const { nodeId } = await admin.call("DOM.querySelector", { nodeId: root.nodeId, selector: '[name="foto"]' });
-  await admin.call("DOM.setFileInputFiles", { nodeId, files: [fileURLToPath(new URL("../backend/banco/equipe/fotos/thais.jpg", import.meta.url))] });
+  await admin.call("DOM.setFileInputFiles", { nodeId, files: [fileURLToPath(new URL("../backend/banco/equipe/thais.jpg", import.meta.url))] });
   await admin.esperar("document.querySelector('img[data-perfil-retrato]')?.src.startsWith('data:image/')");
   await admin.captura("foto-usuario-previa-desktop");
   await admin.clicar('.form-acoes button[type="submit"]');

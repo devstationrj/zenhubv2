@@ -13,7 +13,7 @@ import { criarFunilDoCrm } from "./integracoes/rd_crm.js";
 import { criarPush } from "./integracoes/push.js";
 import { criarServicoDeColeta } from "./integracoes/servico.js";
 import { criarPainelDoYoutube } from "./integracoes/youtube_canal.js";
-import { Hub } from "./tempo-real/hub.js";
+import { Hub } from "./web/hub.js";
 import { criarApp } from "./web/app.js";
 
 /**

@@ -1,6 +1,6 @@
 /* A pesquisa anônima (10/11/2026): só a página /pesquisa/. Toda cor sai de token.
    Os botões de jogo (a peça que afunda ao clicar) vêm da referência
-   docs/pesquisa-anonima/jogo-referencia.css. */
+   docs/pesquisa-anonima-jogo-referencia.css. */
 :root{ --pq-borda-acc:#0002a0; --pq-borda-neutra:#cfcfcf; --pq-peca:var(--surface); --pq-estrela:var(--accent); }
 :root[data-tema="noite"]{ --pq-borda-acc:#1d47b8; --pq-borda-neutra:#3a3a3a; --pq-peca:var(--surface-2); }
 

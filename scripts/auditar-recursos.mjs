@@ -38,7 +38,7 @@ const apontar = (origem, destino) => {
 
 for (const [arquivo, texto] of fontes) {
   // Includes/imports/extends literais e caminhos de páginas/blocos nas visões.
-  for (const m of texto.matchAll(/["']((?:(?:paginas|parciais|contas|erros)\/)?[\w-]+\.html)["']/g)) apontar(arquivo, pastaTemplates + m[1]);
+  for (const m of texto.matchAll(/["']((?:(?:paginas|parciais)\/)?[\w-]+\.html)["']/g)) apontar(arquivo, pastaTemplates + m[1]);
   for (const m of texto.matchAll(/estatico\(\s*['"]([^'"]+)['"]\s*\)/g)) apontar(arquivo, pastaEstatica + m[1]);
   // Um arquivo estatico servido por caminho pelo backend (res.sendFile(path.join(pastaEstatica, "js", "sw.js"))).
   for (const m of texto.matchAll(/sendFile\(\s*path\.join\(\s*[\w.]*pastaEstatica\s*,\s*((?:['"][^'"]+['"]\s*,?\s*)+)\)/g)) apontar(arquivo, pastaEstatica + m[1].match(/['"]([^'"]+)['"]/g).map((x) => x.slice(1, -1)).join("/"));

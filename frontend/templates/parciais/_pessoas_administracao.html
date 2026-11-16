@@ -1,0 +1,135 @@
+{# A lista de pessoas usa busca e paginação no servidor; continua útil sem JavaScript. #}
+{% from "parciais/_acoes.html" import acao with context %}
+
+<section class="usuarios-administracao" id="pessoas-acessos" aria-labelledby="pessoas-titulo">
+  <div class="sectionhead centro">
+    <h2 id="pessoas-titulo">Pessoas e acessos</h2>
+    <div class="spacer"></div>
+    {{ acao("adicionar", "Pessoa", url("criar_pessoa") ~ "?next=" ~ (usuarios.volta | urlencode), { classe: "primary", dica: "Cadastrar uma pessoa" }) }}
+  </div>
+
+  <div class="panel usuarios-painel">
+    <form class="usuarios-filtros" method="get" action="{{ url('administracao') }}#pessoas-acessos" role="search" aria-label="Buscar pessoas">
+      <label class="usuarios-quantidade" for="usuarios-por-pagina">
+        <span>Resultados por página</span>
+        <select name="por_pagina" id="usuarios-por-pagina" data-auto-enviar>
+          {% for quantidade in [6, 10, 20, 50] %}
+          <option value="{{ quantidade }}"{% if usuarios.por_pagina == quantidade %} selected{% endif %}>{{ quantidade }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <div class="usuarios-busca-filtros">
+        <label class="usuarios-situacao" for="usuarios-situacao">
+          <span class="sr-only">Situação das pessoas</span>
+          <select name="situacao" id="usuarios-situacao" data-auto-enviar>
+            <option value="todos"{% if usuarios.situacao == 'todos' %} selected{% endif %}>Todas as situações</option>
+            <option value="ativos"{% if usuarios.situacao == 'ativos' %} selected{% endif %}>Ativos</option>
+            <option value="bloqueados"{% if usuarios.situacao == 'bloqueados' %} selected{% endif %}>Bloqueados</option>
+            <option value="inativos"{% if usuarios.situacao == 'inativos' %} selected{% endif %}>Fora da equipe</option>
+            <option value="sem_acesso"{% if usuarios.situacao == 'sem_acesso' %} selected{% endif %}>Sem acesso</option>
+          </select>
+        </label>
+        <div class="usuarios-busca">
+          <label class="sr-only" for="usuarios-busca">Buscar por nome, usuário, e-mail ou setor</label>
+          <input type="search" name="q" id="usuarios-busca" value="{{ usuarios.busca }}" placeholder="Buscar pessoas" maxlength="120" autocomplete="off">
+          <button type="submit" class="usuarios-buscar" aria-label="Buscar pessoas" title="Buscar pessoas">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+          </button>
+        </div>
+        {% if usuarios.busca or usuarios.situacao != 'todos' %}<a class="usuarios-limpar" href="{{ url('administracao') }}?por_pagina={{ usuarios.por_pagina }}#pessoas-acessos">Limpar</a>{% endif %}
+      </div>
+    </form>
+
+    <div class="tablewrap usuarios-rolagem" role="region" aria-label="Lista de pessoas e acessos" tabindex="0">
+      <table class="usuarios-tabela">
+        <caption class="sr-only">Pessoas da equipe, perfis de acesso e setores</caption>
+        <colgroup>
+          <col class="usuarios-col-nome"><col class="usuarios-col-perfil"><col class="usuarios-col-setor">
+          <col><col class="usuarios-col-registro"><col class="usuarios-col-opcoes">
+        </colgroup>
+        <thead><tr><th scope="col">Nome</th><th scope="col">Perfil</th><th scope="col">Setor</th><th scope="col">E-mail</th><th scope="col">Registro</th><th scope="col" class="usuarios-opcoes-titulo">Opções</th></tr></thead>
+        <tbody>
+          {% for l in linhas %}
+          <tr data-pessoa="{{ l.pessoa.id }}"{% if not l.pessoa.ativo %} class="linha-apagada"{% endif %}>
+            <td>
+              <div class="usuarios-identidade">
+                {% if l.pode_mexer %}<a class="usuarios-avatar" href="{{ url('foto_pessoa', l.pessoa.id) }}" aria-label="Editar foto de {{ l.pessoa.nome }}" title="Editar foto de {{ l.pessoa.nome }}">{% else %}<span class="usuarios-avatar" aria-hidden="true">{% endif %}
+                  {% if l.pessoa.foto %}<img class="usuarios-foto" src="/media/{{ l.pessoa.foto }}" alt="" width="36" height="36" loading="lazy">{% else %}<span class="usuarios-iniciais" aria-hidden="true">{{ l.iniciais }}</span>{% endif %}
+                {% if l.pode_mexer %}</a>{% else %}</span>{% endif %}
+                <div class="usuarios-texto">
+                  <span class="usuarios-nome" title="{{ l.pessoa.nome }}">{{ l.pessoa.nome }}</span>
+                  <span class="usuarios-login" title="{{ l.conta.username if l.conta else 'Não entra no painel' }}">{% if l.conta %}{{ l.conta.username }}{% else %}Sem acesso ao painel{% endif %}</span>
+                  {% if not l.pessoa.ativo %}<span class="usuarios-estado">Fora da equipe</span>{% elif l.bloqueada %}<span class="usuarios-estado bloqueada">Acesso bloqueado</span>{% endif %}
+                </div>
+              </div>
+            </td>
+            <td>{% if l.conta %}<span class="pill usuarios-perfil{% if l.nivel == 'Administrador' or l.nivel == 'Superusuário' %} accent{% endif %}" title="{{ l.nivel }}">{{ l.nivel }}</span>{% else %}<span class="usuarios-sem-dado">Sem acesso</span>{% endif %}</td>
+            <td>
+              {% if l.equipes | length %}
+              <div class="usuarios-setores">
+                <span class="pill usuarios-setor cor-{{ l.equipes[0].cor }}" title="{{ l.equipes[0].nome }}">{{ l.equipes[0].nome }}</span>
+                {% if l.equipes | length > 1 %}
+                <details class="usuarios-equipes-mais">
+                  <summary aria-label="Ver outros setores de {{ l.pessoa.nome }}" title="Ver outros setores">+{{ (l.equipes | length) - 1 }}</summary>
+                  <ul class="usuarios-equipes-lista">
+                    {% for equipe in l.equipes %}{% if not loop.first %}<li><span class="pill usuarios-setor cor-{{ equipe.cor }}" title="{{ equipe.nome }}">{{ equipe.nome }}</span></li>{% endif %}{% endfor %}
+                  </ul>
+                </details>
+                {% endif %}
+              </div>
+              {% else %}<span class="usuarios-sem-dado">Sem setor atribuído</span>{% endif %}
+            </td>
+            <td>{% if l.conta and l.conta.email %}<span class="usuarios-email" title="{{ l.conta.email }}">{{ l.conta.email }}</span>{% else %}<span class="usuarios-sem-dado">—</span>{% endif %}</td>
+            <td>{% if l.conta and l.conta.date_joined %}<time class="usuarios-registro" datetime="{{ l.conta.date_joined | data('Y-m-d') }}"{% if l.conta.last_login %} title="Último acesso em {{ l.conta.last_login | data('d/m/Y H:i') }}"{% else %} title="Nunca entrou no painel"{% endif %}>{{ l.conta.date_joined | data("d/m/Y") }}</time>{% else %}<span class="usuarios-sem-dado">—</span>{% endif %}</td>
+            <td>
+              {% if l.pode_mexer %}
+              <details class="usuarios-opcoes">
+                <summary aria-label="Opções de {{ l.pessoa.nome }}" title="Opções de {{ l.pessoa.nome }}"><span aria-hidden="true">⋯</span></summary>
+                <div class="usuarios-menu">
+                  {{ acao("editar", "Editar", url("editar_pessoa", l.pessoa.id) ~ "?next=" ~ (usuarios.volta | urlencode), { classe: "tiny ghost", rotulo_aria: "Editar " ~ l.pessoa.nome }) }}
+                  {% if l.conta %}
+                    {{ acao("editar", "Senha", url("trocar_senha", l.pessoa.id) ~ "?next=" ~ (usuarios.volta | urlencode), { classe: "tiny ghost", dica: "Trocar a senha de " ~ l.pessoa.nome, rotulo_aria: "Trocar a senha de " ~ l.pessoa.nome }) }}
+                    {% if not l.sou_eu %}
+                    <form method="post" action="{{ url('alternar_acesso', l.pessoa.id) }}" class="acao-inline">
+                      <input type="hidden" name="_csrf" value="{{ csrf }}">
+                      <input type="hidden" name="next" value="{{ usuarios.volta }}">
+                      <button class="btn tiny ghost" type="submit" aria-label="{% if l.bloqueada %}Liberar{% else %}Bloquear{% endif %} acesso de {{ l.pessoa.nome }}">{% if l.bloqueada %}Liberar{% else %}Bloquear{% endif %}</button>
+                    </form>
+                    {% endif %}
+                  {% endif %}
+                  {% if not l.sou_eu %}
+                    {{ acao("excluir", "Excluir", url("excluir_pessoa", l.pessoa.id) ~ "?next=" ~ (usuarios.volta | urlencode), {
+                      classe: "tiny ghost", campos: { next: usuarios.volta },
+                      confirmar: "Excluir " ~ l.pessoa.nome ~ "?",
+                      texto: ("Some a conta, os quadros de que ela é dona, as mensagens dela no chat e a foto. O que ela criou para os outros fica, sem autor. Para quem só saiu da empresa, prefira Bloquear." if l.conta else "Some a pessoa da equipe e dos setores; o que estava com ela fica sem responsável."),
+                      rotulo_aria: "Excluir " ~ l.pessoa.nome
+                    }) }}
+                  {% endif %}
+                </div>
+              </details>
+              {% else %}<span class="usuarios-sem-dado" title="Só um superusuário mexe na conta de outro superusuário">conta de socorro</span>{% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6"><div class="usuarios-vazio">{% if usuarios.total_geral %}Nenhuma pessoa encontrada. Ajuste a busca ou a situação.{% else %}Ninguém cadastrado ainda.{% endif %}</div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <footer class="usuarios-rodape">
+      <p class="usuarios-resumo" role="status">{% if usuarios.total %}<b>{{ usuarios.inicio }}–{{ usuarios.fim }}</b> de <b>{{ usuarios.total }}</b> pessoa{{ usuarios.total | pluralize }} · {{ usuarios.paginas }} página{{ usuarios.paginas | pluralize }}{% else %}0 pessoas encontradas{% endif %}</p>
+      {% if usuarios.paginas > 1 %}
+      <nav class="usuarios-paginacao" aria-label="Páginas de pessoas">
+        {% if usuarios.primeira_url %}<a class="usuarios-pagina usuarios-primeira" href="{{ usuarios.primeira_url }}" aria-label="Primeira página" title="Primeira página">«</a>{% else %}<span class="usuarios-pagina usuarios-primeira desabilitada" aria-hidden="true">«</span>{% endif %}
+        {% if usuarios.anterior_url %}<a class="usuarios-pagina" href="{{ usuarios.anterior_url }}" aria-label="Página anterior" title="Página anterior">‹</a>{% else %}<span class="usuarios-pagina desabilitada" aria-hidden="true">‹</span>{% endif %}
+        {% for pagina in usuarios.paginacao %}
+          {% if not pagina.numero %}<span class="usuarios-reticencias" aria-hidden="true">…</span>{% elif pagina.atual %}<span class="usuarios-pagina atual" aria-current="page" aria-label="Página {{ pagina.numero }}">{{ pagina.numero }}</span>{% else %}<a class="usuarios-pagina{% if not pagina.perto %} usuarios-distante{% endif %}" href="{{ pagina.url }}" aria-label="Página {{ pagina.numero }}">{{ pagina.numero }}</a>{% endif %}
+        {% endfor %}
+        {% if usuarios.proxima_url %}<a class="usuarios-pagina" href="{{ usuarios.proxima_url }}" aria-label="Próxima página" title="Próxima página">›</a>{% else %}<span class="usuarios-pagina desabilitada" aria-hidden="true">›</span>{% endif %}
+        {% if usuarios.ultima_url %}<a class="usuarios-pagina usuarios-ultima" href="{{ usuarios.ultima_url }}" aria-label="Última página" title="Última página">»</a>{% else %}<span class="usuarios-pagina usuarios-ultima desabilitada" aria-hidden="true">»</span>{% endif %}
+      </nav>
+      {% endif %}
+    </footer>
+  </div>
+</section>

@@ -389,8 +389,8 @@ export async function perfis(banco) {
 
 export async function pessoasEContas(banco) {
   const pessoas = await banco.consultar(
-    `SELECT r.id, r.nome, r.area, r.ativo, r.usuario_id,
-            u.username, u.is_active, u.is_superuser, u.last_login, u.email
+    `SELECT r.id, r.nome, r.area, r.foto, r.ativo, r.usuario_id,
+            u.username, u.is_active, u.is_superuser, u.last_login, u.email, u.date_joined
        FROM core_responsavel r LEFT JOIN auth_user u ON u.id = r.usuario_id
       ORDER BY r.ativo DESC, r.nome`,
   );
@@ -417,6 +417,8 @@ export async function pessoasEContas(banco) {
         ? {
             id: p.usuario_id,
             username: p.username,
+            email: p.email,
+            date_joined: p.date_joined,
             is_active: Boolean(p.is_active),
             is_superuser: Boolean(p.is_superuser),
             last_login: p.last_login,

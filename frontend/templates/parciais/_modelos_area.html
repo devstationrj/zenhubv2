@@ -1,0 +1,22 @@
+{#
+  Modelos de exemplo de uma área de trabalho (backend/dominio/modelos-planilha.js): bases
+  prontas, com dados fictícios. "Usar" cria a base na área; "Baixar CSV" entrega a planilha
+  para preencher no Excel e importar. Uso: {{ modelos_area(modelos, area) }}
+#}
+{% macro modelos_area(modelos, area) %}
+<div class="area-modelos">
+  {% for m in modelos %}
+  <article class="panel area-modelo">
+    <div class="body">
+      <h3><span aria-hidden="true">{{ m.icone }}</span> {{ m.nome }}</h3>
+      <p>{{ m.descricao }}</p>
+      <p class="area-modelo-colunas">{{ m.titulos | join(" · ") }}</p>
+      <div class="area-modelo-acoes">
+        <form method="post" action="{{ url('usar_modelo_area', area.id, m.chave) }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn primary" type="submit">Usar este modelo</button></form>
+        <a class="btn" href="{{ url('baixar_modelo_area', m.chave) }}">Baixar CSV</a>
+      </div>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% endmacro %}

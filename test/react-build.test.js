@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { construir, construirPacotes } from "../frontend/react/construir.mjs";
+import { construir, construirPacotes } from "../frontend/fonte/construir.mjs";
 
 // O esbuild consulta os diretórios acima da entrada para resolver pacotes. As
 // entradas ficam no projeto, onde essa leitura também funciona no sandbox.

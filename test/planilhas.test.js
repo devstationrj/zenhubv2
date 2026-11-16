@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { dataDaPlanilha, explorarPlanilha, lerPlanilha, LIMITE_CSV, numeroDaPlanilha } from "../backend/dominio/planilhas.js";
+import { dataDaPlanilha, explorarPlanilha, lerPlanilha, LIMITE_PLANILHA, montarPlanilha, numeroDaPlanilha, planilhaEmCsv } from "../backend/dominio/planilhas.js";
 
 const ler = (texto, nome = "equipe.csv") => lerPlanilha(Buffer.from(texto, "utf8"), nome);
 
@@ -57,42 +57,71 @@ describe("CSV das equipes", () => {
     assert.deepEqual(ler("Nome\nAna").linhas, [["Ana"]]);
   });
 
-  test("recusa extensao, arquivo vazio, binario e tamanho acima de 2 MB", () => {
-    assert.throws(() => ler("a\nb", "equipe.xlsx"), /CSV exportado/);
+  test("recusa o que nao e planilha: extensao estranha, vazio, binario, .xls antigo e acima de 5 MB", () => {
+    assert.throws(() => ler("a\nb", "equipe.exe"), /Escolha uma planilha/);
+    assert.throws(() => ler("a\nb", "equipe.ods"), /Salve a planilha como/);
     assert.throws(() => ler(""), /vazio/);
-    assert.throws(() => ler("a\nb\u0000"), /CSV de texto/);
-    assert.throws(() => lerPlanilha(Buffer.alloc(LIMITE_CSV + 1, 65), "grande.csv"), /2 MB/);
-  });
-
-  test("recusa aspas abertas, aspas em campo livre e texto depois do fechamento", () => {
-    for (const texto of ['Nome;Valor\nAna;"aberto', 'Nome;Valor\nA"na;10', 'Nome;Valor\n"Ana"x;10']) {
-      assert.throws(() => ler(texto), /aspas/);
-    }
-  });
-
-  test("recusa cabecalhos ausentes, repetidos, vazios ou longos e linhas irregulares", () => {
+    assert.throws(() => ler("a\nb\u0000"), /não é uma planilha/);
+    assert.throws(() => lerPlanilha(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0, 0]), "antiga.xls"), /formato antigo/);
+    assert.throws(() => lerPlanilha(Buffer.alloc(LIMITE_PLANILHA + 1, 65), "grande.csv"), /5 MB/);
     assert.throws(() => ler("Nome;Valor"), /pelo menos uma linha/);
-    assert.throws(() => ler("Nome;nome\nAna;Bia"), /diferentes/);
-    assert.throws(() => ler("Nome;\nAna;10"), /título/);
-    assert.throws(() => ler(`${"x".repeat(101)}\nAna`), /100 caracteres/);
-    assert.throws(() => ler("Nome;Valor\nAna;10;extra"), /quantidade diferente/);
-    assert.throws(() => ler("Nome;Valor\nAna"), /quantidade diferente/);
+    assert.deepEqual(ler("Nome;Valor\nAna;10", "sem-extensao").linhas, [["Ana", "10"]], "texto tabular entra pelo conteudo");
+    assert.deepEqual(ler("Nome;Valor\nAna;10", "exportado.xlsx").linhas, [["Ana", "10"]], "CSV salvo com nome .xlsx tambem");
   });
 
-  test("limites de colunas, caracteres e registros sao aplicados antes de guardar a base", () => {
+  test("aspas fora de lugar viram texto em vez de recusar a planilha", () => {
+    assert.deepEqual(ler('Nome;Valor\nA"na;10').linhas, [['A"na', "10"]]);
+    assert.deepEqual(ler('Nome;Valor\n"Ana"x;10').linhas, [["Anax", "10"]]);
+    assert.deepEqual(ler('Nome;Valor\nAna;"aberto').linhas, [["Ana", "aberto"]]);
+  });
+
+  test("cabecalho vazio, repetido ou longo e linhas irregulares sao arrumados, com aviso", () => {
+    const repetido = ler("Nome;nome;NOME\nAna;Bia;Caio");
+    assert.deepEqual(repetido.colunas.map((c) => c.titulo), ["Nome", "nome (2)", "NOME (3)"]);
+    assert.match(repetido.avisos.join(" "), /2 títulos repetidos foram numerados/);
+    const vazio = ler("Nome;;Valor\nAna;x;10");
+    assert.deepEqual(vazio.colunas.map((c) => c.titulo), ["Nome", "Coluna 2", "Valor"]);
+    assert.match(vazio.avisos.join(" "), /1 coluna sem título recebeu um nome/);
+    assert.equal(ler(`${"x".repeat(150)};B\nAna;1`).colunas[0].titulo.length, 100);
+    assert.deepEqual(ler("Nome;Valor\nAna;10;extra\nBia").linhas, [["Ana", "10", "extra"], ["Bia", "", ""]]);
+    assert.deepEqual(ler("Nome;Valor;;\nAna;10;;\n").colunas.length, 2, "colunas inteiras vazias saem");
+    assert.deepEqual(ler("Nome;Valor\nAna;10").avisos, [], "planilha certa nao gera aviso");
+  });
+
+  test("titulo solto e observacoes acima do cabecalho sao ignorados", () => {
+    const base = ler("Relatório de outubro;;;\nGerado em 01/11;;;\nNr;Nome;Consultor;Valor\n1;Ana;Bruno;10\n2;Bia;Caio;20");
+    assert.deepEqual(base.colunas.map((c) => c.titulo), ["Nr", "Nome", "Consultor", "Valor"]);
+    assert.equal(base.linhas.length, 2);
+    assert.match(base.avisos.join(" "), /2 linhas acima dos títulos foram ignoradas/);
+  });
+
+  test("acima dos limites entram as primeiras colunas, linhas e caracteres, com aviso", () => {
     const tabela = (n) => `${Array.from({ length: n }, (_, i) => `C${i}`).join(";")}\n${Array(n).fill("0").join(";")}`;
     assert.equal(ler(tabela(50)).colunas.length, 50);
-    assert.throws(() => ler(tabela(51)), /50 colunas/);
+    const larga = ler(tabela(51));
+    assert.equal(larga.colunas.length, 50);
+    assert.match(larga.avisos.join(" "), /51 colunas: entraram as 50 primeiras/);
     assert.equal(ler(`Nome\n${"x".repeat(2000)}`).linhas[0][0].length, 2000);
-    assert.throws(() => ler(`Nome\n${"x".repeat(2001)}`), /2000 caracteres/);
+    const longa = ler(`Nome\n${"x".repeat(2001)}`);
+    assert.equal(longa.linhas[0][0].length, 2000);
+    assert.match(longa.avisos.join(" "), /1 célula muito longa foi cortada/);
     assert.equal(ler(`Nome\n${Array(10000).fill("Ana").join("\n")}`).linhas.length, 10000);
-    assert.throws(() => ler(`Nome\n${Array(10001).fill("Ana").join("\n")}`), /10\.000 linhas/);
+    const comprida = ler(`Nome\n${Array(10500).fill("Ana").join("\n")}`);
+    assert.equal(comprida.linhas.length, 10000);
+    assert.match(comprida.avisos.join(" "), /passa de 10\.000 linhas/);
+  });
+
+  test("CSV para baixar: ponto e virgula, aspas, BOM e formula neutralizada; volta igual ao importar", () => {
+    const base = montarPlanilha([["Nome", "Conta"], ["Ana; B", "=1+1"], ['Di"z', "-5,5"]]);
+    const csv = planilhaEmCsv(base.colunas, base.linhas);
+    assert.equal(csv, '\uFEFFNome;Conta\r\n"Ana; B";\'=1+1\r\n"Di""z";-5,5\r\n');
+    assert.deepEqual(ler(csv).linhas, [["Ana; B", "'=1+1"], ['Di"z', "-5,5"]]);
   });
 });
 
 describe("valores das planilhas", () => {
   test("numeros brasileiros, moeda, percentuais e negativos mantem o valor", () => {
-    for (const [texto, esperado] of [["1.234,56", 1234.56], ["R$ -2.000,50", -2000.5], ["15,5%", 15.5], ["1.234", 1234], ["12.50", 12.5], ["-0,25", -0.25], [" R$\u00a010,00 ", 10], ["0", 0]]) {
+    for (const [texto, esperado] of [["1,234.56", 1234.56], ["R$830.95", 830.95], ["1.234,56", 1234.56], ["R$ -2.000,50", -2000.5], ["15,5%", 15.5], ["1.234", 1234], ["12.50", 12.5], ["-0,25", -0.25], [" R$\u00a010,00 ", 10], ["0", 0]]) {
       assert.equal(numeroDaPlanilha(texto), esperado, texto);
     }
     for (const texto of ["", "  ", "R$", "1.23,45", "1,2,3", "1e3", "Infinity", "1000000000000001", "=1+1", "10 unidades"]) assert.equal(numeroDaPlanilha(texto), null, texto);

@@ -1,0 +1,95 @@
+/* Lista compacta de pessoas. Cores e estados acompanham os dois temas do painel. */
+.usuarios-administracao{display:grid; gap:14px; min-width:0; scroll-margin-top:72px}
+.usuarios-painel{padding:8px 10px; min-width:0}
+.usuarios-filtros{display:flex; align-items:center; justify-content:space-between; gap:12px 24px; flex-wrap:wrap; padding:14px 14px 10px; margin:0}
+.usuarios-quantidade{display:inline-flex; align-items:center; flex:none; gap:4px; padding:0 5px 0 12px; min-height:34px; border:1px solid var(--line-accent); border-radius:var(--r-pill); background:var(--accent-soft); color:var(--accent-ink); font-size:12px; font-weight:500; white-space:nowrap}
+.usuarios-quantidade select{width:54px; min-height:32px; padding:3px 24px 3px 5px; border:0; border-radius:var(--r-pill); background-color:transparent; background-position:calc(100% - 7px) 50%; color:inherit; font-size:12px; font-weight:600}
+.usuarios-busca-filtros{display:flex; align-items:center; justify-content:flex-end; flex:0 1 450px; flex-wrap:wrap; gap:8px; min-width:0}
+.usuarios-situacao{display:block; flex:0 1 170px; min-width:0}
+.usuarios-situacao select{min-height:34px; padding:5px 32px 5px 12px; border-radius:var(--r-pill); background-position:calc(100% - 11px) 50%; background-color:var(--surface); font-size:12px; color:var(--muted)}
+.usuarios-busca{position:relative; display:flex; flex:0 1 240px; min-width:160px}
+.usuarios-busca input{min-height:34px; padding:5px 42px 5px 13px; border-radius:var(--r-pill); background:var(--surface); font-size:12px}
+.usuarios-buscar{position:absolute; right:2px; top:0; display:grid; place-items:center; width:36px; height:34px; padding:0; border:0; border-radius:var(--r-pill); background:transparent; color:var(--muted); cursor:pointer}
+.usuarios-buscar:hover{background:var(--surface-2); color:var(--accent)}
+.usuarios-limpar{display:inline-flex; align-items:center; min-height:34px; padding:0 4px; font-size:12px}
+.usuarios-rolagem{min-width:0; max-width:100%; border-radius:var(--r-sm)}
+.usuarios-rolagem:focus-visible{outline-offset:-2px}
+.usuarios-tabela{table-layout:fixed; min-width:920px; font-size:12.5px}
+.usuarios-col-nome{width:26%}
+.usuarios-col-perfil{width:16%}
+.usuarios-col-setor{width:18%}
+.usuarios-col-registro{width:108px}
+.usuarios-col-opcoes{width:116px}
+.usuarios-tabela th,.usuarios-tabela td{padding:9px 12px}
+.usuarios-tabela th{height:40px; color:var(--ink-2); font-size:12px; font-weight:500}
+.usuarios-tabela td{height:57px; color:var(--muted)}
+.usuarios-identidade{display:flex; align-items:center; gap:10px; min-width:0}
+.usuarios-avatar{display:grid; place-items:center; flex:none; width:36px; height:36px; border-radius:50%; text-decoration:none; color:var(--accent-ink)}
+a.usuarios-avatar:hover{outline:2px solid var(--line-accent); outline-offset:2px}
+.usuarios-foto,.usuarios-iniciais{display:grid; place-items:center; width:36px; height:36px; border:1px solid var(--line); border-radius:50%; object-fit:cover; background:var(--accent-soft); color:var(--accent-ink); font-size:11px; font-weight:600}
+.usuarios-texto{display:grid; gap:1px; min-width:0}
+.usuarios-nome,.usuarios-login,.usuarios-email{display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.usuarios-nome{font-size:13px; font-weight:500; color:var(--ink)}
+.usuarios-login{font-size:11px; color:var(--muted)}
+.usuarios-estado{font-size:10.5px; color:var(--muted)}
+.usuarios-estado.bloqueada{color:var(--crit-ink)}
+.usuarios-perfil,.usuarios-setor{max-width:100%; padding:3px 8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:10.5px; font-weight:600; display:block; width:fit-content}
+.usuarios-setor{background:var(--eq-soft,var(--surface-3)); color:var(--eq,var(--ink-2))}
+.usuarios-setores{display:flex; align-items:center; flex-wrap:wrap; gap:6px; min-width:0}
+.usuarios-setores>.usuarios-setor{max-width:calc(100% - 38px)}
+.usuarios-setores>.usuarios-setor:only-child{max-width:100%}
+.usuarios-equipes-mais{flex:none; min-width:0; max-width:100%}
+.usuarios-equipes-mais[open]{flex-basis:100%}
+.usuarios-equipes-mais>summary,.usuarios-opcoes>summary{display:grid; place-items:center; flex:none; padding:0; list-style:none; cursor:pointer; color:var(--muted)}
+.usuarios-equipes-mais>summary::-webkit-details-marker,.usuarios-opcoes>summary::-webkit-details-marker{display:none}
+.usuarios-equipes-mais>summary{min-width:30px; height:28px; padding:0 5px; border:1px solid transparent; border-radius:var(--r-pill); background:var(--surface-3); color:var(--ink-2); font-size:10.5px; font-weight:500}
+.usuarios-equipes-mais>summary:hover,.usuarios-equipes-mais[open]>summary{border-color:var(--line-accent); color:var(--accent-ink); background:var(--accent-soft)}
+.usuarios-equipes-lista{display:grid; gap:5px; flex:0 0 100%; min-width:0; padding:6px 0 0; margin:0; list-style:none}
+.usuarios-equipes-mais:not([open])>.usuarios-equipes-lista,.usuarios-opcoes:not([open])>.usuarios-menu{display:none}
+.usuarios-equipes-lista li{min-width:0}
+.usuarios-sem-dado{font-size:11.5px; color:var(--muted)}
+.usuarios-registro{white-space:nowrap; font-size:12px}
+.usuarios-opcoes{display:flex; flex-direction:column; align-items:flex-end}
+.usuarios-opcoes>summary{width:36px; height:32px; margin-left:auto; border:1px solid transparent; border-radius:var(--r-sm); font-size:24px; line-height:1}
+.usuarios-opcoes>summary:hover,.usuarios-opcoes[open]>summary{background:var(--accent-soft); color:var(--accent-ink); border-color:var(--line-accent)}
+.usuarios-opcoes-titulo{text-align:right}
+.usuarios-menu{display:grid; gap:2px; width:100%; padding:6px 0 2px; margin:0}
+.usuarios-menu .btn,.usuarios-menu .acao-inline{width:100%; min-width:0; margin:0}
+.usuarios-menu .btn{justify-content:flex-start; min-height:32px; padding:5px 6px; font-size:11.5px; text-align:left}
+.usuarios-menu .acao-icone{width:14px; height:14px}
+.usuarios-vazio{padding:28px 12px; color:var(--muted); font-size:13px}
+.usuarios-rodape{display:flex; align-items:center; justify-content:space-between; gap:12px 24px; flex-wrap:wrap; padding:18px 14px 12px; border-top:1px solid var(--line-soft)}
+.usuarios-resumo{margin:0; font-size:12px; color:var(--muted)}
+.usuarios-resumo b{font-weight:500; color:var(--ink-2)}
+.usuarios-paginacao{display:flex; align-items:center; justify-content:center; gap:4px; flex-wrap:wrap; margin-left:auto}
+.usuarios-pagina{display:grid; place-items:center; width:32px; height:32px; border:1px solid transparent; border-radius:50%; font-size:12px; color:var(--ink-2); text-decoration:none}
+a.usuarios-pagina:hover{background:var(--surface-2); border-color:var(--line); color:var(--accent)}
+.usuarios-pagina.atual{border-color:var(--accent); color:var(--accent); background:var(--accent-soft)}
+.usuarios-pagina.desabilitada{color:var(--line-strong)}
+.usuarios-reticencias{display:grid; place-items:center; width:24px; color:var(--muted)}
+@media(max-width:700px){
+  .usuarios-painel{padding:6px}
+  .usuarios-filtros{align-items:stretch; gap:12px; padding:10px 8px}
+  .usuarios-quantidade{min-height:44px; margin-right:auto}
+  .usuarios-quantidade select{min-height:42px}
+  .usuarios-busca-filtros{width:100%; flex:1 1 100%; justify-content:flex-start}
+  .usuarios-situacao{flex:1 1 140px}
+  .usuarios-situacao select,.usuarios-busca input{min-height:44px}
+  .usuarios-busca{flex:1 1 180px}
+  .usuarios-buscar{width:44px; height:44px; right:0}
+  .usuarios-busca input{padding-right:50px}
+  .usuarios-limpar{min-height:44px; padding:0 8px}
+  .usuarios-avatar{width:44px; height:44px}
+  .usuarios-opcoes>summary{width:44px; height:44px}
+  .usuarios-equipes-mais>summary{min-width:44px; height:44px}
+  .usuarios-setores>.usuarios-setor{max-width:calc(100% - 50px)}
+  .usuarios-setores>.usuarios-setor:only-child{max-width:100%}
+  .usuarios-menu .btn{min-height:44px}
+  .usuarios-tabela td{height:62px}
+  .usuarios-rodape{padding:14px 8px 8px; gap:12px}
+  .usuarios-resumo{width:100%; text-align:center}
+  .usuarios-paginacao{width:100%; margin:0; gap:2px}
+  .usuarios-pagina{width:44px; height:44px}
+  .usuarios-reticencias{width:16px}
+  .usuarios-paginacao .usuarios-primeira,.usuarios-paginacao .usuarios-ultima,.usuarios-paginacao .usuarios-distante,.usuarios-paginacao .usuarios-reticencias{display:none}
+}

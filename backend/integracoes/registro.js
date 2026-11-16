@@ -10,7 +10,7 @@
 // As variaveis das integracoes que ja tem codigo vem do proprio modulo — uma
 // lista so, que nao tem como divergir do que o codigo realmente le.
 
-import { FONTES } from "./fontes/index.js";
+import { FONTES } from "./fontes.js";
 import { VARIAVEIS as VARIAVEIS_RD_CONVERSAS } from "./rd_conversas.js";
 import { VARIAVEIS as VARIAVEIS_RD_CRM } from "./rd_crm.js";
 import { VARIAVEIS as VARIAVEIS_RD_MARKETING } from "./rd_marketing.js";

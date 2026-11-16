@@ -1,7 +1,7 @@
 // Graficos de montanha (area de uma serie so), desenhados no servidor.
 //
 // A conta fica aqui; o template so desenha o SVG com o que sai daqui, e
-// a ilha React (frontend/react/graficos.jsx) acrescenta a linha que segue o mouse e a caixinha com
+// a ilha React (frontend/fonte/graficos.jsx) acrescenta a linha que segue o mouse e a caixinha com
 // o valor. Sem JavaScript o grafico continua la, e a tabela logo abaixo dele
 // traz todos os numeros.
 //
@@ -81,7 +81,7 @@ export function montanha(pontos, { maximo = null, formatar = (n) => String(n), r
     eixoX,
     ultimo,
     pontos: coords,
-    // O que a ilha React (frontend/react/graficos.jsx) precisa para redesenhar e
+    // O que a ilha React (frontend/fonte/graficos.jsx) precisa para redesenhar e
     // animar: os pontos [x, y, rotulo, valor] e a moldura (grade, eixo, margens).
     dados: JSON.stringify(coords.map((c) => [c.x, c.y, c.rotulo, c.texto])),
     moldura: JSON.stringify({

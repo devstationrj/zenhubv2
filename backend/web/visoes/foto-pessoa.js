@@ -16,7 +16,7 @@ export function registrarFotoDePessoa(app, { banco, config, hub, registrar }) {
     if (!pessoa) return naoEncontrado(res);
     const conta = pessoa.usuario_id ? await contas.carregarUsuario(banco, pessoa.usuario_id) : null;
     if (conta && !podeMexerNaConta(req.usuario, conta)) {
-      return res.status(403).renderizar("erros/403.html", { titulo: "Sem permissão", mensagem: "Só um superusuário mexe na conta de outro superusuário." });
+      return res.status(403).renderizar("paginas/403.html", { titulo: "Sem permissão", mensagem: "Só um superusuário mexe na conta de outro superusuário." });
     }
     const erros = [];
     let conflitou = false;

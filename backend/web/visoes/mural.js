@@ -2,7 +2,7 @@
 // (03/11/2026): o destaque grande à esquerda, três importantes à direita e a
 // esteira passando embaixo do destaque. Ler mora em dominio/mural.js; gravar passa
 // por servicos (o aviso é um cadastro comum); o movimento é da ilha React
-// frontend/react/mural.jsx.
+// frontend/fonte/mural.jsx.
 //
 // É a aba da empresa inteira: toda conta logada entra. Publicar é de quem faz
 // parte do Corporativo (vê essa aba) ou cuida do Mural (administra, ou está numa
@@ -20,14 +20,14 @@ import { idDe, naoEncontrado, paginaOuBloco } from "./comum.js";
 const exigirPublicacao = (req, res, next) => {
   if (!req.usuario) return exigirLogin(req, res, next);
   if (mural.podePublicarNoMural(req.usuario, req.veAba)) return next();
-  return res.status(403).renderizar("erros/403.html", { titulo: "Sem permissão", mensagem: "Só quem faz parte do Corporativo ou de uma equipe que edita o Mural publica nele." });
+  return res.status(403).renderizar("paginas/403.html", { titulo: "Sem permissão", mensagem: "Só quem faz parte do Corporativo ou de uma equipe que edita o Mural publica nele." });
 };
 
 /** Fixar é de quem cuida do Mural (quem administra ou está numa equipe que o edita). */
 const exigirCuidadoDoMural = (req, res, next) => {
   if (!req.usuario) return exigirLogin(req, res, next);
   if (mural.cuidaDoMural(req.usuario)) return next();
-  return res.status(403).renderizar("erros/403.html", { titulo: "Sem permissão", mensagem: "Só quem cuida do Mural fixa avisos." });
+  return res.status(403).renderizar("paginas/403.html", { titulo: "Sem permissão", mensagem: "Só quem cuida do Mural fixa avisos." });
 };
 
 export function registrarMural(app, ctx) {

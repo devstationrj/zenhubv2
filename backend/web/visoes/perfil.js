@@ -60,7 +60,7 @@ export function registrarPerfil(app, { banco, config, hub }) {
     // O perfil e a unica tela dela, entao e aqui que se explica.
     const semEquipe = !req.usuario.is_superuser && !podeAdministrar(req.usuario)
       && !(pessoa && (await banco.um("SELECT 1 AS um FROM core_equipemembro WHERE pessoa_id = ?", [pessoa.id])));
-    return res.renderizar("contas/perfil.html", {
+    return res.renderizar("paginas/perfil.html", {
       titulo: "Meu perfil", subtitulo: "Sua identidade na equipe, nos quadros e nas conversas",
       aba: "", pessoa: pessoa ?? instancia, form, campos: form.campos(),
       salvo: req.query.salvo === "1", versao: pessoa?.atualizado_em ?? "", conflitou, sem_equipe: semEquipe,

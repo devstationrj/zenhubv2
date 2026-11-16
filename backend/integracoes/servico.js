@@ -15,7 +15,7 @@
 
 import { instanteParaBanco, agoraParaBanco, corteEmMinutos, dataValida, hojeNoFuso, primeiroDoMes } from "../dominio/tempo.js";
 import { coletar as buscarNasApis } from "./coleta.js";
-import { FONTES } from "./fontes/index.js";
+import { FONTES } from "./fontes.js";
 import { INTEGRACOES } from "./registro.js";
 
 const VALIDADE_MINUTOS = 5;

@@ -44,7 +44,7 @@ export function registrarPesquisa(app, ctx) {
     let feito = cicloDoCookie(req) === ciclo;
     let agora = false;
     // Oculta pela Administração: a página diz que está fechada e nada é gravado.
-    if (!(await pesquisa.estaAberta(banco))) return res.renderizar("contas/pesquisa.html", { fechada: true });
+    if (!(await pesquisa.estaAberta(banco))) return res.renderizar("paginas/pesquisa.html", { fechada: true });
 
     if (req.method === "POST" && !feito) {
       const r = pesquisa.validar(req.body);
@@ -65,7 +65,7 @@ export function registrarPesquisa(app, ctx) {
       }
     }
 
-    return res.status(erroGeral === ERRO_DE_LIMITE ? 429 : (erroGeral ? 400 : 200)).renderizar("contas/pesquisa.html", {
+    return res.status(erroGeral === ERRO_DE_LIMITE ? 429 : (erroGeral ? 400 : 200)).renderizar("paginas/pesquisa.html", {
       feito, agora, erros, erroGeral, valores, planos: pesquisa.PLANOS, limite_comentario: pesquisa.TAMANHO_DO_COMENTARIO,
       erros_json: JSON.stringify(erros), valores_json: JSON.stringify(valores),
     });

@@ -12,7 +12,7 @@
 // Elas rodam ao mesmo tempo — quem espera a resposta e uma pessoa olhando a
 // tela de Canais.
 
-import { FONTES } from "./fontes/index.js";
+import { FONTES } from "./fontes.js";
 
 // Variaveis com esses nomes sao segredo e nao podem aparecer em mensagem.
 const NOME_DE_SEGREDO = /TOKEN|SECRET|KEY/;

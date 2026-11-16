@@ -159,7 +159,7 @@ export function registrarChat(app, ctx) {
     if (conversa.tipo !== "grupo") { naoEncontrado(res); return null; }
     if (!grupos.podeGerir(req.usuario, conversa)) {
       if (ehChamadaDeFundo(req)) res.status(403).json({ ok: false, erro: "Só quem criou o grupo (ou quem administra) mexe nele." });
-      else res.status(403).renderizar("erros/403.html", { titulo: "Sem permissão", mensagem: "Só quem criou o grupo (ou quem administra) mexe nele." });
+      else res.status(403).renderizar("paginas/403.html", { titulo: "Sem permissão", mensagem: "Só quem criou o grupo (ou quem administra) mexe nele." });
       return null;
     }
     return conversa;
@@ -374,7 +374,7 @@ export function registrarChat(app, ctx) {
     const conversa = m ? await chat.acessoAConversa(banco, req.usuario, m.conversa_id) : null;
     if (!conversa) return naoEncontrado(res);
     const arquivo = await gravar.apagar(req.usuario, id);
-    if (arquivo === null) return ehChamadaDeFundo(req) ? res.status(403).end() : res.status(403).renderizar("erros/403.html", { titulo: "Sem permissão", mensagem: "Só quem escreveu a mensagem (ou quem administra) a apaga." });
+    if (arquivo === null) return ehChamadaDeFundo(req) ? res.status(403).end() : res.status(403).renderizar("paginas/403.html", { titulo: "Sem permissão", mensagem: "Só quem escreveu a mensagem (ou quem administra) a apaga." });
     if (arquivo) await apagarImagem(config.pastaMidia, arquivo);
     return responder(req, res, true, conversa.id);
   });

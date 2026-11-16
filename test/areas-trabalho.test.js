@@ -1,7 +1,47 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 
+import { deflateRawSync } from "node:zlib";
+
+import { lerPlanilha } from "../backend/dominio/planilhas.js";
 import { abrirEventos, subir } from "./apoio-web.js";
+
+/** Um .xlsx de verdade (ZIP com os XML do Excel), montado à mão para o teste. */
+function xlsx(arquivos) {
+  const locais = [], centrais = [];
+  let posicao = 0;
+  for (const [nome, texto] of Object.entries(arquivos)) {
+    const nomeBytes = Buffer.from(nome), dados = deflateRawSync(Buffer.from(texto));
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4); local.writeUInt16LE(8, 8);
+    local.writeUInt32LE(dados.length, 18); local.writeUInt32LE(Buffer.byteLength(texto), 22); local.writeUInt16LE(nomeBytes.length, 26);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0); central.writeUInt16LE(20, 6); central.writeUInt16LE(8, 10);
+    central.writeUInt32LE(dados.length, 20); central.writeUInt32LE(Buffer.byteLength(texto), 24); central.writeUInt16LE(nomeBytes.length, 28); central.writeUInt32LE(posicao, 42);
+    locais.push(local, nomeBytes, dados); centrais.push(central, nomeBytes);
+    posicao += 30 + nomeBytes.length + dados.length;
+  }
+  const diretorio = Buffer.concat(centrais), fim = Buffer.alloc(22);
+  fim.writeUInt32LE(0x06054b50, 0); fim.writeUInt16LE(Object.keys(arquivos).length, 8); fim.writeUInt16LE(Object.keys(arquivos).length, 10);
+  fim.writeUInt32LE(diretorio.length, 12); fim.writeUInt32LE(posicao, 16);
+  return Buffer.concat([...locais, diretorio, fim]);
+}
+
+// Duas abas: a primeira vazia, a segunda com um título solto, cabeçalho com coluna sem nome,
+// texto compartilhado e embutido, número, data (estilo 1), porcentagem (estilo 2) e fórmula.
+const EXCEL = xlsx({
+  "xl/workbook.xml": '<?xml version="1.0"?><workbook xmlns:r="x"><sheets><sheet name="Capa" sheetId="1" r:id="rId1"/><sheet name="Vendas &amp; metas" sheetId="2" r:id="rId2"/></sheets></workbook>',
+  "xl/_rels/workbook.xml.rels": '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Target="worksheets/sheet2.xml"/></Relationships>',
+  "xl/styles.xml": '<styleSheet><numFmts count="1"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/></numFmts><cellXfs count="3"><xf numFmtId="0"/><xf numFmtId="164"/><xf numFmtId="10"/></cellXfs></styleSheet>',
+  "xl/sharedStrings.xml": '<sst><si><t>Relatório de vendas</t></si><si><t>Data</t></si><si><t>Vendedor</t></si><si><t>Valor</t></si><si><r><t>Ana </t></r><r><t>&amp; Bia</t></r></si><si><t>Meta</t></si></sst>',
+  "xl/worksheets/sheet1.xml": '<worksheet><sheetData/></worksheet>',
+  "xl/worksheets/sheet2.xml": '<worksheet><sheetData>'
+    + '<row r="1"><c r="A1" t="s"><v>0</v></c></row><row r="2"/>'
+    + '<row r="3"><c r="A3" t="s"><v>1</v></c><c r="B3" t="s"><v>2</v></c><c r="C3" t="s"><v>3</v></c><c r="D3" t="s"><v>5</v></c><c r="F3" t="inlineStr"><is><t>Obs</t></is></c></row>'
+    + '<row r="4"><c r="A4" s="1"><v>46336</v></c><c r="B4" t="s"><v>4</v></c><c r="C4"><v>1234.5</v></c><c r="D4" s="2"><v>0.25</v></c><c r="E4"><v>7</v></c><c r="F4" t="str"><f>A1&amp;"x"</f><v>&lt;b&gt;ok</v></c></row>'
+    + '<row r="5"><c r="A5" s="1"><v>46337</v></c><c r="B5" t="inlineStr"><is><t>Caio</t></is></c><c r="C5"><v>10</v></c><c r="D5" s="2"><v>0.5</v></c></row>'
+    + '</sheetData></worksheet>',
+});
 
 const RAIZ = "/areas-de-trabalho/";
 const CSV = "Data;Equipe;Valor;Pessoa\r\n10/11/2026;Marketing;10,50;Ana\r\n11/11/2026;Comercial;20,25;Bia\r\n11/11/2026;Marketing;30,75;Caio\r\n12/11/2026;Marketing;;Ana";
@@ -132,14 +172,128 @@ test("token pertence a conta e area; confirmar uma vez nao permite duplicar nem 
   assert.equal((await bases(id)).length, 1);
 });
 
-test("CSV invalido ou documento disfarçado nao cria previa nem base", async () => {
+test("arquivo que nao e planilha nao cria previa nem base, e a mensagem diz o que enviar", async () => {
   const id = await criarArea();
-  for (const [texto, arquivo] of [["Nome;Valor\nAna", "ruim.csv"], [CSV, "planilha.xlsx"], ["Nome\n<script>malicioso</script>", "script.exe"]]) {
-    const resposta = await previa(ana, id, texto, { arquivo });
-    assert.equal(resposta.status, 400);
+  const casos = [
+    [Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 1, 2, 3, 4]), "antiga.xls", /Salvar como/],
+    [Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2, 3, 0, 0]), "foto.csv", /não é uma planilha/],
+    ["Nome\n<script>malicioso</script>", "script.exe", /Escolha uma planilha/],
+    ["Só o título", "curta.csv", /pelo menos uma linha de dados/],
+    [Buffer.from("PK\u0003\u0004isto nao e um zip"), "quebrada.xlsx", /Não foi possível ler/],
+  ];
+  for (const [conteudo, arquivo, mensagem] of casos) {
+    const resposta = await previa(ana, id, conteudo, { arquivo });
+    assert.equal(resposta.status, 400, arquivo);
+    assert.match(resposta.texto, mensagem, arquivo);
     assert.doesNotMatch(resposta.texto, /name="token"/);
     assert.equal((await bases(id)).length, 0);
   }
+});
+
+test("planilha baguncada entra: titulo solto, coluna sem nome, titulos repetidos e linhas desiguais", async () => {
+  const id = await criarArea();
+  const texto = "Comercial - Outubro;;;;\r\n;;;;\r\nNr;Nome;Valor;Valor;;\r\n1;Ana;R$830.95;10\r\n2;Bia;\"1.234,50\";20;obs;sobra\r\nTotal;;2065,45;30\r\n";
+  const resposta = await previa(ana, id, texto, { arquivo: "Comercial Interno - Outubro.csv", nome: "" });
+  const tela = html(resposta.texto);
+  assert.match(tela, /Conferir Comercial Interno - Outubro/);
+  assert.match(tela, /3 linhas · 6 colunas/);
+  assert.match(tela, /1 linha acima dos títulos foi ignorada/);
+  assert.match(tela, /2 colunas sem título receberam nomes/);
+  assert.match(tela, /1 título repetido foi numerado/);
+  assert.match(tela, /Valor \(2\)/);
+  const base = await importar(ana, id, texto, { arquivo: "outubro.txt" });
+  const painel = html((await ana.get(`${caminho(id)}?base=${base}&dimensao=1&medida=2`)).texto);
+  assert.match(painel, /Ana<\/td><td>830,95<\/td>/, "R$ com ponto decimal e lido como numero");
+  assert.match(painel, /Bia<\/td><td>1\.234,50<\/td>/);
+});
+
+test("leitor aceita aspas fora de lugar, tabulacao, barra vertical e UTF-16 do Excel", () => {
+  assert.deepEqual(lerPlanilha(Buffer.from('Nome,Frase\nAna,ele disse "oi" e saiu\nBia,"aberta\n'), "a.csv").linhas[0], ["Ana", 'ele disse "oi" e saiu']);
+  assert.deepEqual(lerPlanilha(Buffer.from("A\tB\n1\t2\n"), "a.tsv").colunas.map((c) => c.tipo), ["numero", "numero"]);
+  assert.equal(lerPlanilha(Buffer.from("A|B|C\n1|2|3\n"), "a.txt").colunas.length, 3);
+  const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from("Nome\tValor\r\nJoão\t1,5\r\n", "utf16le")]);
+  assert.deepEqual(lerPlanilha(utf16, "unicode.txt").linhas, [["João", "1,5"]]);
+  assert.equal(lerPlanilha(Buffer.from("Data;Valor\n10/11/2026;1\n11/11/2026;2\n12/11/2026;3\n13/11/2026;4\nTotal;10\n"), "t.csv").colunas[0].tipo, "data", "uma linha de total nao tira o tipo da coluna");
+});
+
+test(".xlsx do Excel: aba com dados, textos, numero, data, porcentagem e formula so pelo valor", async () => {
+  const planilha = lerPlanilha(EXCEL, "vendas.xlsx");
+  assert.deepEqual(planilha.colunas.map((c) => [c.titulo, c.tipo]), [["Data", "data"], ["Vendedor", "texto"], ["Valor", "numero"], ["Meta", "numero"], ["Coluna 5", "numero"], ["Obs", "texto"]]);
+  assert.deepEqual(planilha.linhas, [["10/11/2026", "Ana & Bia", "1234,5", "25%", "7", "<b>ok"], ["11/11/2026", "Caio", "10", "50%", "", ""]]);
+  assert.match(planilha.avisos.join(" "), /2 abas: foi usada “Vendas & metas”/);
+  const id = await criarArea();
+  const resposta = await previa(ana, id, EXCEL, { arquivo: "vendas.xlsx", nome: "" });
+  assert.match(html(resposta.texto), /Conferir vendas/);
+  assert.match(resposta.texto, /&lt;b&gt;ok/, "o conteudo da celula sai escapado");
+  assert.doesNotMatch(resposta.texto, /<b>ok/);
+  const base = await importar(ana, id, EXCEL, { arquivo: "vendas.xlsx" });
+  assert.match(html((await ana.get(`${caminho(id)}?base=${base}&dimensao=1&medida=2`)).texto), /Total · Valor<\/span><strong>1\.244,5<\/strong>/);
+});
+
+test("modelo de exemplo vira base com graficos prontos; leitor e outra equipe nao usam", async () => {
+  const id = await criarArea();
+  const vazia = (await ana.get(caminho(id))).texto;
+  assert.match(vazia, /Comece por um modelo/);
+  assert.match(vazia, /Vendas do mês/);
+  assert.doesNotMatch((await dora.get(caminho(id))).texto, /Usar este modelo/);
+  const usar = caminho(id, "modelos/vendas/usar/");
+  assert.equal((await ana.pedir(usar, { metodo: "POST", corpo: new URLSearchParams() })).status, 403, "sem CSRF");
+  assert.equal((await dora.post(usar, {})).status, 403);
+  assert.equal((await bia.post(usar, {})).status, 404);
+  assert.equal((await ana.post(caminho(id, "modelos/inexistente/usar/"), {})).status, 404);
+  assert.equal((await bases(id)).length, 0);
+  const criada = await ana.post(usar, {});
+  assert.equal(criada.status, 302);
+  const [base] = await bases(id);
+  assert.equal(base.nome, "Modelo · Vendas do mês");
+  assert.equal((await ana.post(usar, {})).local, criada.local, "usar de novo abre a mesma base");
+  assert.equal((await bases(id)).length, 1);
+  const painel = (await ana.get(criada.local)).texto;
+  assert.match(painel, /Gráficos prontos/);
+  assert.match(painel, /Valor por Data/);
+  assert.match(painel, /data-montanha|class="montanha/);
+  assert.match(painel, /Modelos de exemplo/);
+  const csv = await ana.get(`${RAIZ}modelos/vendas/baixar/`);
+  assert.equal(csv.status, 200);
+  assert.match(csv.texto, /^\uFEFF?Data;Vendedor;Canal;Produto;Quantidade;Valor\r\n/);
+});
+
+test("tipo de grafico e escolha da pessoa; o que os dados nao permitem cai nas barras com aviso", async () => {
+  const id = await criarArea();
+  const base = await importar(ana, id);
+  const ver = async (consulta) => (await ana.get(`${caminho(id)}?base=${base}&${consulta}`)).texto;
+  const barras = await ver("dimensao=1&medida=2&grafico=barras");
+  assert.match(barras, /class="panel area-barras"/);
+  assert.doesNotMatch(barras, /class="pizza"/);
+  assert.match(html(barras), /Marketing<\/span>.*?<b>41,25<\/b>/);
+  const pizza = await ver("dimensao=1&medida=2&grafico=pizza");
+  assert.match(pizza, /class="pizza"/);
+  assert.doesNotMatch(pizza, /area-barras/);
+  const automatico = await ver("dimensao=1&medida=2");
+  assert.match(automatico, /class="pizza"/);
+  assert.match(automatico, /area-barras/);
+  const trocado = await ver("dimensao=1&medida=2&grafico=linha");
+  assert.match(trocado, /precisa de “Agrupar por” numa coluna de data/);
+  assert.match(trocado, /area-barras/);
+  const tabela = await ver("dimensao=1&medida=2&grafico=tabela");
+  assert.doesNotMatch(tabela, /area-barras|class="pizza"/);
+  assert.match(tabela, /<option value="tabela" selected>/);
+  assert.match(await ver("dimensao=0&medida=2&grafico=xss"), /<option value="auto" selected>/);
+});
+
+test("baixar a base devolve o CSV para alterar e importar de novo, so para quem ve a area", async () => {
+  const id = await criarArea();
+  const base = await importar(ana, id, "Nome;Conta\nAna;=1+1\nBia;\"a;b\"\nCaio;-5");
+  const endereco = caminho(id, `bases/${base}/baixar/`);
+  const csv = await dora.get(endereco);
+  assert.equal(csv.status, 200);
+  assert.match(csv.cabecalhos?.get?.("content-disposition") ?? "attachment", /attachment/);
+  assert.equal(csv.texto.replace(/^\uFEFF/, ""), "Nome;Conta\r\nAna;'=1+1\r\nBia;\"a;b\"\r\nCaio;-5\r\n", "formula ganha apostrofo; numero negativo fica");
+  assert.equal((await bia.get(endereco)).status, 404);
+  assert.equal((await ana.get(caminho(id, "bases/999999/baixar/"))).status, 404);
+  const outra = await criarArea();
+  const voltou = await importar(ana, outra, csv.texto, { arquivo: "editada.csv" });
+  assert.ok(voltou);
 });
 
 test("dashboard soma e media preservam decimais, busca e filtro funcionam no servidor", async () => {

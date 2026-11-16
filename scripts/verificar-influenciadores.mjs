@@ -16,7 +16,7 @@ try {
   await app.criarConta("leitor", "Diretoria", { pessoa: "Leitor" });
   const nEditor = app.navegador(); await nEditor.entrar("editor"); const nLeitor = app.navegador(); await nLeitor.entrar("leitor");
   await mkdir(path.join(app.config.pastaMidia, "influenciadores"), { recursive: true });
-  for (const nome of ["guilherme", "thais"]) await copyFile(fileURLToPath(new URL(`../backend/banco/equipe/fotos/${nome}.jpg`, import.meta.url)), path.join(app.config.pastaMidia, "influenciadores", nome + ".jpg"));
+  for (const nome of ["guilherme", "thais"]) await copyFile(fileURLToPath(new URL(`../backend/banco/equipe/${nome}.jpg`, import.meta.url)), path.join(app.config.pastaMidia, "influenciadores", nome + ".jpg"));
   chrome = spawn(process.env.CHROME_BIN || "C:/Program Files/Google/Chrome/Application/chrome.exe", ["--headless=new", "--disable-gpu", "--no-first-run", "--remote-debugging-port=0", `--user-data-dir=${path.join(pasta, "chrome")}`, "about:blank"], { windowsHide: true, stdio: ["ignore", "ignore", "pipe"] });
   const endereco = await new Promise((resolve, reject) => { let t = ""; chrome.stderr.on("data", (d) => { t += d; const m = /DevTools listening on (ws:\/\/\S+)/.exec(t); if (m) resolve(m[1]); }); chrome.once("error", reject); setTimeout(() => reject(new Error("Chrome não iniciou")), 15000).unref(); });
   ws = new WebSocket(endereco); await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });

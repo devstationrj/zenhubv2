@@ -1,16 +1,23 @@
 {% from "parciais/_acoes.html" import acao with context %}
 {% from "parciais/_montanha.html" import montanha %}
 {% from "parciais/_pizza.html" import pizza %}
+{% from "parciais/_modelos_area.html" import modelos_area with context %}
 <div class="area-acoes">
   <a class="btn" href="{{ url('areas_trabalho') }}">Todas as áreas</a>
   {% if pode_editar %}
-  {{ acao("adicionar", "Importar planilha CSV", url("importar_planilha_area", area.id), {classe: "primary"}) }}
+  {{ acao("adicionar", "Importar planilha", url("importar_planilha_area", area.id), {classe: "primary"}) }}
   {{ acao("editar", "Editar área", url("editar_area_trabalho", area.id)) }}
   {{ acao("excluir", "Excluir área", url("excluir_area_trabalho", area.id), {confirmar: "Excluir esta área de trabalho?", texto: "Todas as bases importadas e os dashboards desta área serão apagados."}) }}
   {% endif %}
 </div>
 {% if area.descricao %}<p class="area-descricao">{{ area.descricao }}</p>{% endif %}
 {% if base %}
+{% if sugestoes | length %}
+<nav class="area-sugestoes" aria-label="Gráficos prontos">
+  <span class="muted">Gráficos prontos:</span>
+  {% for s in sugestoes %}<a class="area-sugestao" href="{{ s.url }}"><span aria-hidden="true">{% if s.grafico == "linha" %}📈{% elif s.grafico == "pizza" %}🥧{% else %}📊{% endif %}</span> {{ s.rotulo }}</a>{% endfor %}
+</nav>
+{% endif %}
 <section class="panel area-painel">
   <div class="body">
     <form method="get" class="area-filtros" data-area-filtros>
@@ -18,10 +25,11 @@
       <div class="campo"><label for="area-dimensao">Agrupar por</label><select id="area-dimensao" name="dimensao">{% for c in base.colunas %}<option value="{{ loop.index0 }}" {% if loop.index0 == painel.dimensao %}selected{% endif %}>{{ c.titulo }}</option>{% endfor %}</select></div>
       <div class="campo"><label for="area-medida">Medida</label><select id="area-medida" name="medida"><option value="contagem" {% if painel.medida == "contagem" %}selected{% endif %}>Contar registros</option>{% for c in base.colunas %}{% if c.tipo == "numero" %}<option value="{{ loop.index0 }}" {% if (loop.index0 ~ '') == painel.medida %}selected{% endif %}>{{ c.titulo }}</option>{% endif %}{% endfor %}</select></div>
       <div class="campo"><label for="area-operacao">Calcular</label><select id="area-operacao" name="operacao"><option value="soma" {% if painel.operacao == "soma" %}selected{% endif %}>Soma / contagem</option><option value="media" {% if painel.operacao == "media" %}selected{% endif %}>Média dos preenchidos</option></select></div>
+      <div class="campo"><label for="area-grafico">Tipo de gráfico</label><select id="area-grafico" name="grafico">{% for valor, rotulo in [["auto", "Automático"], ["linha", "Linha no tempo"], ["pizza", "Pizza"], ["barras", "Barras"], ["tabela", "Só a tabela"]] %}<option value="{{ valor }}" {% if grafico == valor %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}</select></div>
       <div class="campo"><label for="area-busca">Buscar nos dados</label><input id="area-busca" name="busca" type="search" maxlength="120" value="{{ painel.busca }}" placeholder="Pessoa, campanha, status…"></div>
       <div class="campo"><label for="area-coluna">Filtrar uma coluna</label><select id="area-coluna" name="coluna"><option value="">Todas</option>{% for c in base.colunas %}<option value="{{ loop.index0 }}" {% if (loop.index0 ~ '') == painel.coluna %}selected{% endif %}>{{ c.titulo }}</option>{% endfor %}</select></div>
       <div class="campo"><label for="area-valor">Valor exato</label><input id="area-valor" name="valor" list="area-valores" value="{{ painel.valor }}" placeholder="Todos os valores"><datalist id="area-valores">{% for valor in painel.opcoesFiltro %}<option value="{{ valor }}">{% endfor %}</datalist></div>
-      <div class="area-filtros-acoes"><button class="btn primary" type="submit">Aplicar filtros</button><a class="btn" href="{{ url('area_trabalho', area.id) }}?base={{ base.id }}">Limpar</a></div>
+      <div class="area-filtros-acoes"><button class="btn primary" type="submit">Atualizar gráfico</button><a class="btn" href="{{ url('area_trabalho', area.id) }}?base={{ base.id }}">Limpar</a></div>
     </form>
   </div>
 </section>
@@ -30,18 +38,39 @@
   <article class="panel"><div class="body"><span class="muted">{{ "Média" if painel.operacao == "media" else "Total" }} · {{ painel.rotulo }}</span><strong>{{ total_formatado }}</strong><small>{{ base.nome }}</small></div></article>
   <article class="panel"><div class="body"><span class="muted">Grupos encontrados</span><strong>{{ painel.agregados | length }}</strong><small>{{ base.colunas[painel.dimensao].titulo }}</small></div></article>
 </div>
-{% if linha or partes %}<div class="area-graficos">
+{% if aviso_grafico %}<p class="tip">{{ aviso_grafico }}</p>{% endif %}
+{% if linha or partes or barras %}<div class="area-graficos">
   {% if linha %}{{ montanha(linha, "area-" ~ area.id, painel.rotulo ~ " por data", "valores com os filtros atuais") }}{% endif %}
   {% if partes %}{{ pizza(partes, painel.rotulo ~ " por " ~ base.colunas[painel.dimensao].titulo, "clique na legenda para comparar as partes") }}{% endif %}
+  {% if barras %}
+  <figure class="panel area-barras">
+    <figcaption class="montanha-cabeca"><span><b>{{ "Média de " if painel.operacao == "media" else "" }}{{ painel.rotulo }} por {{ base.colunas[painel.dimensao].titulo }}</b><small>{% if barras.resto > 0 %}os 15 maiores · mais {{ barras.resto }} na tabela abaixo{% else %}do maior para o menor{% endif %}</small></span></figcaption>
+    <ol>
+      {% for b in barras.itens %}<li><span class="area-barra-nome" title="{{ b.nome }}">{{ b.nome }}</span><span class="area-barra-trilho"><i class="{% if b.negativo %}negativo{% endif %}" style="width:{{ b.pct }}%"></i></span><b>{{ b.texto }}</b></li>{% endfor %}
+    </ol>
+  </figure>
+  {% endif %}
 </div>{% endif %}
 {% if not painel.quantidade %}<p class="empty">Nenhuma linha corresponde aos filtros.</p>{% endif %}
-<details class="panel area-resultados" {% if not linha and not partes %}open{% endif %}>
+<details class="panel area-resultados" {% if not linha and not partes and not barras %}open{% endif %}>
   <summary>Resultado por {{ base.colunas[painel.dimensao].titulo }}</summary>
   <div class="area-tabela" tabindex="0" role="region" aria-label="Totais agrupados"><table><thead><tr><th scope="col">Grupo</th><th scope="col">{{ painel.rotulo }}</th></tr></thead><tbody>{% for g in painel.agregados %}<tr><td>{{ g.nome }}</td><td>{{ g.valor | floatformat(2) }}</td></tr>{% endfor %}</tbody></table></div>
 </details>
 <section class="panel area-dados">
-  <div class="sectionhead"><div><h2>{{ base.nome }}</h2><p>Dados originais preservados · até 50 linhas por página.</p></div>{% if pode_editar %}{{ acao("excluir", "Excluir esta base", url("excluir_base_area", area.id, base.id), {classe: "tiny", confirmar: "Excluir esta base?", texto: "Os dados desta importação serão apagados. As outras bases serão preservadas."}) }}{% endif %}</div>
+  <div class="sectionhead"><div><h2>{{ base.nome }}</h2><p>Dados originais preservados · até 50 linhas por página.</p></div><a class="btn tiny" href="{{ url('baixar_base_area', area.id, base.id) }}">Baixar CSV</a>{% if pode_editar %}{{ acao("excluir", "Excluir esta base", url("excluir_base_area", area.id, base.id), {classe: "tiny", confirmar: "Excluir esta base?", texto: "Os dados desta importação serão apagados. As outras bases serão preservadas."}) }}{% endif %}</div>
   <div class="area-tabela" tabindex="0" role="region" aria-label="Dados da planilha"><table><thead><tr>{% for c in base.colunas %}<th scope="col">{{ c.titulo }}</th>{% endfor %}</tr></thead><tbody>{% for linha in painel.linhas %}<tr>{% for valor in linha %}<td>{{ valor }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
   <nav class="area-paginacao" aria-label="Páginas da planilha">{% if anterior %}<a class="btn" href="{{ anterior }}">Anterior</a>{% endif %}<span>Página {{ painel.pagina }} de {{ painel.paginas }}</span>{% if proxima %}<a class="btn" href="{{ proxima }}">Próxima</a>{% endif %}</nav>
 </section>
-{% else %}<div class="empty">Esta área está pronta para receber a primeira planilha.{% if pode_editar %} Use “Importar planilha CSV”.{% endif %}</div>{% endif %}
+{% if pode_editar %}
+<details class="panel area-resultados area-mais-modelos">
+  <summary>Modelos de exemplo</summary>
+  <div class="body"><p class="tip">Cada modelo entra como mais uma base desta área, com dados fictícios.</p>{{ modelos_area(modelos, area) }}</div>
+</details>
+{% endif %}
+{% else %}
+<div class="empty">Esta área está pronta para receber a primeira planilha.{% if pode_editar %} Use “Importar planilha” ou comece por um modelo.{% endif %}</div>
+{% if pode_editar %}
+<div class="sectionhead"><div><h2>Comece por um modelo</h2><p>Veja os gráficos funcionando e troque pelos seus dados.</p></div></div>
+{{ modelos_area(modelos, area) }}
+{% endif %}
+{% endif %}

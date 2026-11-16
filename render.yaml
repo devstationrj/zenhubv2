@@ -7,7 +7,7 @@
 #
 # ATENCAO (LGPD): o Render nao tem regiao no Brasil. "virginia" e a mais perto; os
 # dados ficam nos EUA. A decisao registrada na DOCUMENTACAO.md e manter os dados no pais
-# (VPS da HostGator, deploy/). Use isto sabendo disso, ou enquanto a central nao
+# (VPS da HostGator, scripts/*.sh). Use isto sabendo disso, ou enquanto a central nao
 # encosta em dado de lead.
 #
 # O que o codigo ja faz sozinho: migra o banco ao subir (backend/iniciar.js), responde

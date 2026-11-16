@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { after, before, describe, test } from "node:test";
 
-import { construir, PACOTES } from "../frontend/react/construir.mjs";
+import { construir, PACOTES } from "../frontend/fonte/construir.mjs";
 import { subir } from "./apoio-web.js";
 
 let app;

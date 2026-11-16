@@ -3,7 +3,7 @@
 // Precisa de TRELLO_KEY, TRELLO_TOKEN e TRELLO_BOARD_ID no .env.
 // Chave e token: https://trello.com/power-ups/admin
 //
-// Nao e uma fonte de metrica: nao entra em fontes/index.js nem em Metrica.
+// Nao e uma fonte de metrica: nao entra em fontes.js nem em Metrica.
 // Devolve os cards como a API entrega. Ainda nao ha quem transforme card em
 // cartao por esta API. A importacao completa por JSON, com previa e original
 // preservado, mora em dominio/importacao-trello.js e tem tela nas Demandas.

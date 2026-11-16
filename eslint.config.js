@@ -15,7 +15,7 @@ const regras = {
 export default [
   { ignores: ["frontend/static/js/*-react.js", "node_modules/**", ".next/**", ".venv/**"] },
   {
-    files: ["backend/**/*.js", "scripts/*.mjs", "frontend/{react,tailwind}/construir.mjs", "*.config.js"],
+    files: ["backend/**/*.js", "scripts/*.mjs", "frontend/fonte/{construir,tailwind}.mjs", "*.config.js"],
     languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: globals.node },
     rules: regras,
   },

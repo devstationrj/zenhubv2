@@ -33,3 +33,26 @@ body[data-area="areas"] .topbar h1 { overflow-wrap: anywhere; }
 .area-paginacao { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 12px; padding: 16px; }
 .area-importar { display: grid; gap: 20px; max-width: 640px; }
 @media (max-width: 600px) { .area-indicadores { grid-template-columns: 1fr; } }
+
+/* Gráficos prontos, barras e modelos de exemplo (16/11/2026). */
+.area-sugestoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+.area-sugestao { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 13px; text-decoration: none; overflow-wrap: anywhere; }
+.area-sugestao:hover, .area-sugestao:focus-visible { border-color: var(--accent); color: var(--accent); }
+.area-barras { padding: 16px; }
+.area-barras ol { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 10px; }
+.area-barras li { display: grid; grid-template-columns: minmax(0, 32%) minmax(0, 1fr) auto; align-items: center; gap: 12px; font-size: 13.5px; }
+.area-barra-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.area-barra-trilho { display: block; height: 10px; border-radius: 5px; background: var(--line-soft); overflow: hidden; }
+.area-barra-trilho i { display: block; height: 100%; border-radius: 5px; background: var(--accent); }
+.area-barra-trilho i.negativo { background: var(--crit); }
+.area-barras li b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.area-modelos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px; margin-bottom: 20px; }
+.area-modelo .body { display: flex; flex-direction: column; gap: 10px; height: 100%; }
+.area-modelo h3, .area-modelo p { margin: 0; overflow-wrap: anywhere; }
+.area-modelo p { color: var(--muted); }
+.area-modelo-colunas { font-size: 12.5px; }
+.area-modelo-acoes { margin-top: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+.area-modelo-acoes form { margin: 0; }
+.area-mais-modelos { margin-top: 20px; }
+.area-mais-modelos .body { padding-top: 0; }
+.area-avisos { margin: 0; padding: 0 16px 16px 36px; color: var(--muted); display: grid; gap: 4px; }

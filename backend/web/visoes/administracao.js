@@ -12,7 +12,8 @@ import { estaAberta as pesquisaAberta } from "../../dominio/pesquisa.js";
 import { ABAS_OCULTAVEIS, abasLiberadas, liberarAba, acessosDaEquipe, salvarAbasDaEquipe } from "../../dominio/configuracao.js";
 import * as contas from "../../dominio/contas.js";
 import * as equipes from "../../dominio/equipes.js";
-import { NIVEIS, nivelDe, podeMexerNaConta } from "../../dominio/permissoes.js";
+import { NIVEIS, podeMexerNaConta } from "../../dominio/permissoes.js";
+import { listaDePessoas } from "../../dominio/lista-pessoas.js";
 import { pessoasEContas } from "../../dominio/consultas.js";
 import { contasDaEquipe, todasAsContas } from "../../dominio/notificacoes.js";
 import { aceitarPedidoDeAcesso, excluirPessoaEConta, oQueSaiComAPessoa, salvarPessoaComConta } from "../../dominio/pessoas.js";
@@ -22,7 +23,7 @@ import { DEFINICAO_TROCAR_SENHA, definicaoDeEquipe, definicaoDePessoa } from "..
 import { Formulario } from "../formulario.js";
 import { caminhoSeguro, ROTAS, url } from "../rotas.js";
 import { ehChamadaDeFundo, exigirAdministracao } from "../seguranca.js";
-import { idDe, naoEncontrado } from "./comum.js";
+import { destinoSeguro, idDe, naoEncontrado } from "./comum.js";
 import { registrarFotoDePessoa } from "./foto-pessoa.js";
 import { coresPersonalizadas } from "../../dominio/paleta.js";
 
@@ -54,21 +55,28 @@ export function registrarAdministracao(app, ctx) {
     const alocadas = new Set(lista.flatMap((e) => [e.lider?.id, ...e.membros.map((m) => m.id)]).filter(Boolean));
     const semEquipe = (await equipes.pessoasElegiveis(banco)).filter((p) => !alocadas.has(p.id));
     const liberadas = await abasLiberadas(banco);
-    const linhas = pessoas.map((p) => ({
-      pessoa: p,
-      conta: p.conta,
-      nivel: p.conta ? nivelDe(p.conta) : "sem acesso",
-      bloqueada: Boolean(p.conta && !p.conta.is_active),
-      // Botoes que a pessoa nao pode usar nem aparecem.
-      pode_mexer: !p.conta || podeMexerNaConta(req.usuario, p.conta),
-      sou_eu: p.conta?.id === req.usuario.id,
-    }));
+    const { linhas, usuarios } = listaDePessoas(pessoas, lista, req.usuario, req.query);
+    const endereco = (pagina) => {
+      const consulta = new URLSearchParams();
+      if (usuarios.busca) consulta.set("q", usuarios.busca);
+      consulta.set("situacao", usuarios.situacao);
+      consulta.set("por_pagina", String(usuarios.por_pagina));
+      consulta.set("pagina", String(pagina));
+      return `${url("administracao")}?${consulta}#pessoas-acessos`;
+    };
+    usuarios.volta = endereco(usuarios.pagina);
+    usuarios.paginacao = usuarios.paginacao.map((p) => ({ ...p, perto: p.numero !== null && Math.abs(p.numero - usuarios.pagina) <= 1, url: p.numero ? endereco(p.numero) : "" }));
+    usuarios.primeira_url = usuarios.pagina > 1 ? endereco(1) : "";
+    usuarios.anterior_url = usuarios.pagina > 1 ? endereco(usuarios.pagina - 1) : "";
+    usuarios.proxima_url = usuarios.pagina < usuarios.paginas ? endereco(usuarios.pagina + 1) : "";
+    usuarios.ultima_url = usuarios.pagina < usuarios.paginas ? endereco(usuarios.paginas) : "";
     return res.renderizar("paginas/administracao.html", {
       aba: "administracao",
       titulo: "Administração",
       foto_atualizada: req.query.foto === "salva",
       subtitulo: "pessoas da equipe, contas de acesso e níveis",
       linhas,
+      usuarios,
       soltas,
       pedidos,
       niveis: NIVEIS,
@@ -140,7 +148,7 @@ export function registrarAdministracao(app, ctx) {
     const clonar = req.body.modo === "clonar";
     const fundo = ehChamadaDeFundo(req);
     const volta = caminhoSeguro(req.body.next, `${url("equipe")}?ver=empresa`);
-    const recusar = (status, erro) => (fundo ? res.status(status).json({ ok: false, erro }) : res.status(status).renderizar("erros/404.html", { titulo: "Não deu para mover", mensagem: erro }));
+    const recusar = (status, erro) => (fundo ? res.status(status).json({ ok: false, erro }) : res.status(status).renderizar("paginas/404.html", { titulo: "Não deu para mover", mensagem: erro }));
     if (!pessoa || (req.body.de && !de) || (req.body.para && !para)) return recusar(400, "Pedido incompleto.");
     try {
       const afetadas = new Set([...(de ? await contasDaEquipe(banco, de) : []), ...(para ? await contasDaEquipe(banco, para) : [])]);
@@ -161,7 +169,7 @@ export function registrarAdministracao(app, ctx) {
     const alvo = req.body.alvo ? idDe(req.body.alvo) : null;
     const modo = ["dentro", "antes", "depois"].includes(req.body.modo) ? req.body.modo : "dentro";
     const fundo = ehChamadaDeFundo(req);
-    const recusar = (status, erro) => (fundo ? res.status(status).json({ ok: false, erro }) : res.status(status).renderizar("erros/404.html", { titulo: "Não deu para mover", mensagem: erro }));
+    const recusar = (status, erro) => (fundo ? res.status(status).json({ ok: false, erro }) : res.status(status).renderizar("paginas/404.html", { titulo: "Não deu para mover", mensagem: erro }));
     if (!equipe || (req.body.alvo && !alvo)) return recusar(400, "Pedido incompleto.");
     try {
       const r = await equipes.moverEquipe(banco, { equipe, alvo, modo });
@@ -180,7 +188,7 @@ export function registrarAdministracao(app, ctx) {
 
   app.route(ROTAS.abas_equipe).get(exigirAdministracao, abasDaEquipe).post(exigirAdministracao, abasDaEquipe);
   async function abasDaEquipe(req, res) {
-    if (!req.usuario.is_superuser) return res.status(403).renderizar("erros/403.html", { titulo: "Sem permissão", mensagem: "Só o superusuário define as abas de cada equipe." });
+    if (!req.usuario.is_superuser) return res.status(403).renderizar("paginas/403.html", { titulo: "Sem permissão", mensagem: "Só o superusuário define as abas de cada equipe." });
     const id = idDe(req.params.pk);
     let dados = id && await acessosDaEquipe(banco, id), erro = "";
     if (!dados) return naoEncontrado(res);
@@ -240,7 +248,7 @@ export function registrarAdministracao(app, ctx) {
 
   app.post(ROTAS.liberar_aba, exigirAdministracao, async (req, res) => {
     if (!req.usuario.is_superuser) {
-      return res.status(403).renderizar("erros/403.html", { titulo: "Sem permissão", mensagem: "Só o superusuário libera abas em desenvolvimento." });
+      return res.status(403).renderizar("paginas/403.html", { titulo: "Sem permissão", mensagem: "Só o superusuário libera abas em desenvolvimento." });
     }
     const aba = String(req.params.aba ?? "");
     if (!ABAS_OCULTAVEIS.some(([a]) => a === aba)) return naoEncontrado(res, "Esta aba não existe.");
@@ -263,7 +271,7 @@ export function registrarAdministracao(app, ctx) {
       const r = await salvarPessoaComConta(banco, form.valores, null);
       anotar(req, `criou a pessoa "${form.valores.nome}"${r.contaId ? ` com a conta "${form.valores.usuario}" (${form.valores.nivel})` : ""}`);
       hub.publicarVarios(["equipe", "agenda"]);
-      return res.redirect(url("administracao"));
+      return res.redirect(destinoSeguro(req, url("administracao")));
     }
     return res.renderizar("paginas/formulario.html", {
       aba: "administracao",
@@ -272,7 +280,7 @@ export function registrarAdministracao(app, ctx) {
       subtitulo: "cadastra a pessoa e, se ela entrar no painel, o acesso dela",
       form,
       campos: form.campos(),
-      voltar_para: url("administracao"),
+      voltar_para: destinoSeguro(req, url("administracao")),
     });
   };
   app.route(ROTAS.criar_pessoa).get(exigirAdministracao, criar).post(exigirAdministracao, criar);
@@ -285,7 +293,7 @@ export function registrarAdministracao(app, ctx) {
 
     const conta = pessoa.usuario_id ? await contas.carregarUsuario(banco, pessoa.usuario_id) : null;
     if (conta && !podeMexerNaConta(req.usuario, conta)) {
-      return res.status(403).renderizar("erros/403.html", { titulo: "Sem permissão", mensagem: MENSAGEM_DE_SUPERUSUARIO });
+      return res.status(403).renderizar("paginas/403.html", { titulo: "Sem permissão", mensagem: MENSAGEM_DE_SUPERUSUARIO });
     }
 
     const enviado = req.method === "POST";
@@ -317,7 +325,7 @@ export function registrarAdministracao(app, ctx) {
         ? `tirou o acesso de "${pessoa.nome}"`
         : `editou "${pessoa.nome}"${form.valores.usuario ? ` (conta "${form.valores.usuario}", ${form.valores.nivel})` : ""}`);
       hub.publicarVarios(["equipe", "agenda"]);
-      return res.redirect(url("administracao"));
+      return res.redirect(destinoSeguro(req, url("administracao")));
     }
     return res.renderizar("paginas/formulario.html", {
       aba: "administracao",
@@ -327,7 +335,7 @@ export function registrarAdministracao(app, ctx) {
       form,
       campos: form.campos(),
       objeto: pessoa,
-      voltar_para: url("administracao"),
+      voltar_para: destinoSeguro(req, url("administracao")),
     });
   };
   app.route(ROTAS.editar_pessoa).get(exigirAdministracao, editar).post(exigirAdministracao, editar);
@@ -339,7 +347,7 @@ export function registrarAdministracao(app, ctx) {
     const conta = pessoa?.usuario_id ? await contas.carregarUsuario(banco, pessoa.usuario_id) : null;
     if (!conta) return naoEncontrado(res, "Esta pessoa não tem conta de acesso.");
     if (!podeMexerNaConta(req.usuario, conta)) {
-      return res.status(403).renderizar("erros/403.html", { titulo: "Sem permissão", mensagem: MENSAGEM_DE_SUPERUSUARIO });
+      return res.status(403).renderizar("paginas/403.html", { titulo: "Sem permissão", mensagem: MENSAGEM_DE_SUPERUSUARIO });
     }
 
     const enviado = req.method === "POST";
@@ -351,7 +359,7 @@ export function registrarAdministracao(app, ctx) {
       // A senha antiga pode estar na mao de quem nao deveria: todas as sessoes caem.
       await derrubarAcesso(conta.id, { exceto: conta.id === req.usuario.id ? req.sessao.idHash : null });
       anotar(req, `trocou a senha de "${conta.username}"`);
-      return res.redirect(url("administracao"));
+      return res.redirect(destinoSeguro(req, url("administracao")));
     }
     return res.renderizar("paginas/formulario.html", {
       aba: "administracao",
@@ -359,7 +367,7 @@ export function registrarAdministracao(app, ctx) {
       subtitulo: `${pessoa.nome} · usuario ${conta.username}`,
       form,
       campos: form.campos(),
-      voltar_para: url("administracao"),
+      voltar_para: destinoSeguro(req, url("administracao")),
     });
   };
   app.route(ROTAS.trocar_senha).get(exigirAdministracao, trocarSenha).post(exigirAdministracao, trocarSenha);
@@ -379,10 +387,10 @@ export function registrarAdministracao(app, ctx) {
     // Ninguem se tranca fora sozinho: sem isso da para perder a unica conta que
     // administra o painel com um clique.
     if (conta.id === req.usuario.id) {
-      return res.status(403).renderizar("erros/403.html", { titulo: "Sem permissão", mensagem: "Você não pode desligar o próprio acesso." });
+      return res.status(403).renderizar("paginas/403.html", { titulo: "Sem permissão", mensagem: "Você não pode desligar o próprio acesso." });
     }
     if (!podeMexerNaConta(req.usuario, conta)) {
-      return res.status(403).renderizar("erros/403.html", { titulo: "Sem permissão", mensagem: MENSAGEM_DE_SUPERUSUARIO });
+      return res.status(403).renderizar("paginas/403.html", { titulo: "Sem permissão", mensagem: MENSAGEM_DE_SUPERUSUARIO });
     }
 
     const passaAAtiva = !conta.is_active;
@@ -390,7 +398,7 @@ export function registrarAdministracao(app, ctx) {
     if (!passaAAtiva) await derrubarAcesso(conta.id);
     anotar(req, `${passaAAtiva ? "liberou" : "bloqueou"} o acesso de "${conta.username}"`);
     hub.publicar("equipe");
-    return res.redirect(url("administracao"));
+    return res.redirect(destinoSeguro(req, url("administracao")));
   });
 
   /**
@@ -403,10 +411,10 @@ export function registrarAdministracao(app, ctx) {
     if (!pessoa) return naoEncontrado(res, "Esta pessoa não existe.");
     const conta = pessoa.usuario_id ? await contas.carregarUsuario(banco, pessoa.usuario_id) : null;
     if (conta && conta.id === req.usuario.id) {
-      return res.status(403).renderizar("erros/403.html", { titulo: "Sem permissão", mensagem: "Você não pode excluir a própria conta." });
+      return res.status(403).renderizar("paginas/403.html", { titulo: "Sem permissão", mensagem: "Você não pode excluir a própria conta." });
     }
     if (conta && !podeMexerNaConta(req.usuario, conta)) {
-      return res.status(403).renderizar("erros/403.html", { titulo: "Sem permissão", mensagem: MENSAGEM_DE_SUPERUSUARIO });
+      return res.status(403).renderizar("paginas/403.html", { titulo: "Sem permissão", mensagem: MENSAGEM_DE_SUPERUSUARIO });
     }
     if (req.method === "POST") {
       const afetadas = new Set();
@@ -419,12 +427,12 @@ export function registrarAdministracao(app, ctx) {
       anotar(req, `apagou ${conta ? `a conta "${conta.username}" e ` : ""}a pessoa "${pessoa.nome}"`);
       hub.recarregarContas([...afetadas].filter((c) => c !== conta?.id), { exceto: req.usuario.id });
       hub.publicarVarios(["equipe", "administracao", "chat", "online", "visao"]);
-      return res.redirect(url("administracao"));
+      return res.redirect(destinoSeguro(req, url("administracao")));
     }
     const sai = await oQueSaiComAPessoa(banco, pessoa);
     return res.renderizar("paginas/excluir_pessoa.html", {
       aba: "administracao", titulo: "Excluir pessoa", subtitulo: "confirme antes — não dá para desfazer",
-      pessoa, conta, sai, voltar_para: url("administracao"),
+      pessoa, conta, sai, voltar_para: destinoSeguro(req, url("administracao")),
     });
   };
   app.route(ROTAS.excluir_pessoa).get(exigirAdministracao, excluirPessoa).post(exigirAdministracao, excluirPessoa);
@@ -446,7 +454,7 @@ export function registrarAdministracao(app, ctx) {
 
     const nivel = String(req.body.nivel ?? "");
     if (!NIVEIS.some(([grupo]) => grupo === nivel)) {
-      return res.status(400).renderizar("erros/403.html", {
+      return res.status(400).renderizar("paginas/403.html", {
         titulo: "Escolha o nível", mensagem: "Diga o que esta pessoa pode fazer no painel antes de aceitar.",
       });
     }

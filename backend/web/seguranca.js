@@ -199,7 +199,7 @@ export function verificarCsrf() {
 
 function recusar(req, res) {
   if (ehChamadaDeFundo(req)) return res.status(403).json({ ok: false, erro: "Sessão inválida. Recarregue a página." });
-  return res.status(403).renderizar("erros/403.html", {
+  return res.status(403).renderizar("paginas/403.html", {
     titulo: "Envio não confirmado",
     mensagem: "Não deu para confirmar que este envio veio da sua tela — a página pode ter ficado aberta por muito tempo. Volte, recarregue e tente de novo.",
   });
@@ -228,7 +228,7 @@ function exigir(teste, mensagem) {
     if (!req.usuario) return exigirLogin(req, res, next);
     if (teste(req.usuario)) return next();
     if (ehChamadaDeFundo(req)) return res.status(403).json({ ok: false, erro: mensagem });
-    return res.status(403).renderizar("erros/403.html", { titulo: "Sem permissão", mensagem });
+    return res.status(403).renderizar("paginas/403.html", { titulo: "Sem permissão", mensagem });
   };
 }
 
@@ -246,7 +246,7 @@ export const exigirEdicao = exigir(podeEditar, "Sua conta só tem acesso de leit
 export const exigirAba = (aba) => (req, res, next) => {
   if (!req.usuario) return exigirLogin(req, res, next);
   if (req.veAba?.(aba)) return next();
-  return res.status(404).renderizar("erros/404.html", { titulo: "Não encontrado", mensagem: "Esta página não existe." });
+  return res.status(404).renderizar("paginas/404.html", { titulo: "Não encontrado", mensagem: "Esta página não existe." });
 };
 export const exigirAdministracao = exigir(
   podeAdministrar,

@@ -41,7 +41,7 @@ describe("equipe exportada", () => {
     assert.equal(exportadas.length, 2);
     assert.equal(exportadas[0].foto, "ana-lucia.png");
     assert.equal(exportadas[0].usuario, "ana");
-    assert.ok(existsSync(path.join(pasta, "fotos", "ana-lucia.png")));
+    assert.ok(existsSync(path.join(pasta, "ana-lucia.png")));
     assert.ok(existsSync(path.join(pasta, "equipe.json")));
 
     // No destino, a conta "ana" existe, "Bruno" ja esta cadastrado (sem foto) e ha outro lider marcado.
@@ -79,7 +79,7 @@ describe("equipe exportada", () => {
     const pasta = path.join(import.meta.dirname, "..", "backend", "banco", "equipe");
     const lista = JSON.parse(await readFile(path.join(pasta, "equipe.json"), "utf8"));
     assert.ok(lista.length > 0);
-    for (const p of lista) if (p.foto) assert.ok(existsSync(path.join(pasta, "fotos", p.foto)), `falta a foto ${p.foto}`);
+    for (const p of lista) if (p.foto) assert.ok(existsSync(path.join(pasta, p.foto)), `falta a foto ${p.foto}`);
     assert.equal(lista.filter((p) => p.lider).length, 1, "um lider so");
   });
 });

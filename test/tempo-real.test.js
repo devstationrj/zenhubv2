@@ -6,7 +6,7 @@ import { EventEmitter } from "node:events";
 import { after, before, describe, test } from "node:test";
 
 import * as repo from "../backend/dominio/repositorio.js";
-import { Hub } from "../backend/tempo-real/hub.js";
+import { Hub } from "../backend/web/hub.js";
 import { abrirEventos, subir } from "./apoio-web.js";
 
 // ---------------------------------------------------------------- o Hub sozinho

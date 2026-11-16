@@ -15,7 +15,7 @@ As equipes da Zen usam o Zen Plus para organizar o trabalho e acompanhar estas f
 | RD Station CRM (funil de vendas) | Métricas > RD Station > Comercial (e o resumo na Visão geral), `backend/integracoes/rd_crm.js`; **só contagens**, nenhum dado de cliente |
 | RD Station Conversas (atendimento) | Métricas > RD Station > Conversas, `backend/integracoes/rd_conversas.js`; geral, por setor, por atendente e o relatório do mês (canal, assunto, abertas/encerradas, transferidas, mensagens), **só contagens e tempos** |
 | RD Station Marketing | Métricas > RD Station > Marketing, `backend/integracoes/rd_marketing.js`; o mês: conversões por ativo, e-mails de campanha e de automação, **só contagens** |
-| Tráfego pago (Meta e Google Ads) | canal + `metrica`, busca em `backend/integracoes/fontes/` |
+| Tráfego pago (Meta e Google Ads) | canal + `metrica`, busca em `backend/integracoes/` (`fontes.js` é a lista) |
 | YouTube, Kwai, Podcast | canais + `metrica` |
 | Agenda (Pessoal, Da equipe e Conjunta; mês, semana ou lista) | `itemagenda`, `backend/dominio/agenda.js`, `backend/web/visoes/agenda.js` |
 | Influenciadores | `influenciador` |
@@ -45,8 +45,8 @@ futuro, ainda não implementado.
   LGPD não pesa (e vai pesar quando a central encostar nos leads), e a equipe, que está
   no Brasil, sente menos atraso. A empresa já é cliente da HostGator. A hospedagem
   **compartilhada** dela continua sem servir (não roda Node atual, nem conexão longa).
-  Instalação e atualização pelos scripts de `deploy/` (ver README). A HostGator não
-  faz backup desse plano: `deploy/backup.sh` faz, e a cópia precisa sair do servidor.
+  Instalação e atualização pelos scripts `.sh` de `scripts/` (ver README). A HostGator não
+  faz backup desse plano: `scripts/backup.sh` faz, e a cópia precisa sair do servidor.
   **Render como alternativa** (20/10/2026): `render.yaml` na raiz sobe
   o painel com um clique (web Starter + PostgreSQL + disco para as artes, região Virgínia).
   Serve para subir rápido, mas **os dados ficam nos EUA**: a ressalva da LGPD vale aqui.
@@ -240,6 +240,16 @@ também se exclui. A sessão da conta cai antes; `equipe`, `administracao`, `cha
 são publicados. Quem só saiu da empresa deve ser **bloqueado**, não excluído — a tela diz isso.
 `test/excluir-pessoa.test.js` cobre a exclusão e a conta sem equipe.
 
+**Lista compacta da Administração** (12/11/2026): Pessoas e acessos usa foto à esquerda do nome
+(iniciais quando não há foto), perfil, setores, e-mail e data real de criação da conta. Setores
+adicionais e ações ficam em menus expansíveis; permissões de superusuário e da própria conta
+continuam nas rotas. O formulário GET pesquisa nome, login, e-mail, área, perfil e equipe, sem
+distinguir acentos ou maiúsculas. Situação filtra todos, ativos, bloqueados, fora da equipe ou
+sem acesso. A lista começa com seis pessoas por página, com opções 10/20/50, contagem e navegação;
+filtros são aplicados antes da paginação e pessoas em várias equipes não se repetem. Os filtros
+afetam somente a tabela, preservados na URL e ao voltar das ações com `next` seguro. Não há
+migração: os dados vêm de `pessoasEContas`, e a seleção/paginação fica em `dominio/lista-pessoas.js`.
+
 **Foto de outras pessoas pela Administração** (22/10/2026): em Pessoas e acessos, a ação
 **Foto** abre `/administracao/<pessoa>/foto/` (`visoes/foto-pessoa.js`), com imagem atual,
 prévia do arquivo escolhido, substituição e remoção. Aceita PNG/JPEG/GIF/WebP até 8 MB,
@@ -364,7 +374,7 @@ ao organograma anterior: a liderança atual é atribuída em cada setor, por `co
 na Administração. Cada pessoa tem também uma **biografia** curta (migração `0006`,
 até 400 caracteres), editada no formulário e mostrada no cartão.
 **A equipe viaja com o código** (20/10/2026): `node backend/cli.js exportar-equipe` escreve
-`backend/banco/equipe/` (`equipe.json` + `fotos/`), que **vai para o git** — a única exceção a
+`backend/banco/equipe/` (`equipe.json` e as fotos, na mesma pasta), que **vai para o git** — a única exceção a
 "media/ fica fora do git", porque são cinco retratos pequenos de quem usa o painel. No servidor,
 `node backend/cli.js importar-equipe` (`backend/banco/equipe.js`) acha cada pessoa pelo nome,
 atualiza área/líder/biografia, só põe foto em quem não tem, liga a conta pelo nome de usuário se
@@ -737,7 +747,7 @@ comprimento em loop, duração medida pela largura; para com o mouse em cima ou 
 do portal; nenhuma cor fixa. As ações (fixar, editar, excluir) ficam na **folha do aviso**
 (`/mural/<id>/`, `aviso_detalhe.html`), e fixar volta para ela.
 
-**O palco é uma ilha React** (`frontend/react/mural.jsx` → `static/js/mural-react.js`, no
+**O palco é uma ilha React** (`frontend/fonte/mural.jsx` → `static/js/mural-react.js`, no
 `PACOTES` do `construir.mjs` e no `knip.config.js`; `npm run build` depois de mexer;
 `test/react.test.js` acusa pacote velho), a terceira do painel, pedida para as animações. O
 servidor continua mandando o palco pronto em `_mural.html` (sem JavaScript tudo aparece e cada
@@ -1169,16 +1179,44 @@ omita o campo preserva o valor atual. Nenhum filtro Evento foi criado nos dashbo
   download e remoção. Só imagens viram capa. MOV depende do codec do navegador; download
   continua disponível. Mídias em `quadros/` agora também conferem o acesso ao cartão ao abrir
   diretamente, com cache privado desativado; exclusões recolhem arquivos de ambos os tipos.
-- **Build**: `frontend/react/construir.mjs` prepara React e Tailwind antes de publicar;
+- **Build**: `frontend/fonte/construir.mjs` prepara React e Tailwind antes de publicar;
   falha de compilação mantém os bundles anteriores. Cada arquivo pronto substitui o anterior
   por rename do temporário no mesmo diretório, evitando saídas truncadas. Erro de disco durante
   a publicação não oferece transação do conjunto. Catálogo inclui o pacote de gráficos.
+
+**Qualquer planilha, gráficos e modelos** (16/11/2026, sem migração). O que mudou nas Áreas de trabalho:
+
+- **A importação aceita Excel (.xlsx/.xlsm), CSV, TSV e TXT**, até 5 MB, reconhecidos pelo conteúdo.
+  O `.xlsx` é lido por `backend/dominio/xlsx.js`, sem dependência (ZIP + XML com o `zlib` do Node):
+  só valores — fórmula vale pelo último resultado gravado, nada é executado —, datas viram
+  `dd/mm/aaaa`, números usam vírgula e porcentagem vira `25%`; entra a primeira aba com dados.
+  `.xls` antigo e `.ods` não são lidos: a tela pede "Salvar como .xlsx ou CSV".
+- **A leitura é tolerante** (`montarPlanilha` em `dominio/planilhas.js`): o erro "Cada coluna precisa de
+  um título" deixou de existir. Linhas soltas acima do cabeçalho são ignoradas (o cabeçalho é a primeira
+  linha "cheia" entre as 20 primeiras), coluna sem título vira "Coluna N", título repetido ganha "(2)",
+  linhas de tamanhos diferentes são completadas, colunas vazias saem, aspas fora de lugar ficam como
+  texto; acima de 10.000 linhas ou 50 colunas entram as primeiras. **Tudo o que foi ajustado aparece na
+  prévia** (`avisos`), antes de gravar. Uma coluna é número ou data quando 80% dos preenchidos são
+  (uma linha "Total" não a rebaixa a texto); `R$830.95` e `1,234.56` também são números.
+- **Modelos de exemplo** (`dominio/modelos-planilha.js`): Vendas do mês, Leads e funil, Calendário de
+  conteúdo, Orçamento do setor e Atividades da equipe, com dados fictícios e fixos (só as datas seguem o
+  mês). Aparecem na área vazia ("Comece por um modelo") e, depois, em "Modelos de exemplo". **Usar este
+  modelo** (`POST /areas-de-trabalho/<id>/modelos/<chave>/usar/`, quem edita, CSRF) cria uma base comum
+  da área; usar de novo abre a mesma. **Baixar CSV** entrega o modelo para preencher no Excel.
+- **Gráficos personalizáveis**: o filtro ganhou **Tipo de gráfico** (`?grafico=auto|linha|pizza|barras|tabela`).
+  As **barras** são novas (os 15 maiores grupos; servem também para média e valores negativos). Tipo que
+  os dados não permitem cai nas barras, com uma frase explicando. **Gráficos prontos** são atalhos
+  calculados para qualquer base (data × número → linha; coluna com 2 a 12 categorias → pizza ou barras).
+- **Alterar os dados**: **Baixar CSV** em cada base (`/areas-de-trabalho/<id>/bases/<base>/baixar/`, para
+  quem vê a área); altera-se no Excel e importa-se de novo, o que cria outra base e preserva a anterior.
+  Célula que começa com `=`, `+`, `-` ou `@` sai com apóstrofo, para o Excel não a executar. Não há
+  edição de célula dentro do painel.
 
 ## Pesquisa anônima (10/11/2026, migração `0036_pesquisa_anonima`)
 
 O botão **Pesquisa anônima** fica no canto superior direito da tela de entrar e do pedido de acesso
 (`.login-pesquisa`, pílula azul por cima do céu; no celular só o ícone, com `aria-label`). Ele leva a
-`/pesquisa/` (`visoes/pesquisa.js`, `dominio/pesquisa.js`, `contas/pesquisa.html`), **pública, sem login**:
+`/pesquisa/` (`visoes/pesquisa.js`, `dominio/pesquisa.js`, `paginas/pesquisa.html`), **pública, sem login**:
 quem responde não entra com conta, e é isso que garante o anonimato. A pesquisa tem três fases:
 **Ponto de partida** (satisfação 1–5, eNPS 0–10, sentimento sobre a empresa e melhorias recentes),
 **Equipe** (clima, clareza da liderança e reconhecimento, mais relatos sobre ambiente de trabalho,
@@ -1187,12 +1225,12 @@ ou **Não quero participar**, suas observações, melhorias gerais e pontos fort
 As sete perguntas abertas são opcionais, com até 1.500 caracteres cada; a pergunta de melhorias gerais
 reutiliza o `comentario` anterior. A migração `0038_percepcoes_da_pesquisa` acrescenta seis colunas de
 texto nulas, preservando respostas antigas. Sem JavaScript o formulário inteiro funciona (rádios e POST comum com CSRF);
-a ilha React `frontend/react/pesquisa.jsx` → `static/js/pesquisa-react.js` põe por cima o mapa das fases
+a ilha React `frontend/fonte/pesquisa.jsx` → `static/js/pesquisa-react.js` põe por cima o mapa das fases
 **como uma esteira** (uma fase por vez: volta-se às anteriores, mas as seguintes ficam travadas até
 responder a atual), a barra com a contagem das perguntas obrigatórias, conquistas e a chuva de estrelas no fim — **sem XP nem
 nível** (retirados a pedido em 11/11/2026) —, mandando os mesmos campos no mesmo POST. Respostas antigas
 com as opções de antes (Participo etc.) continuam contadas na pizza com o nome que tinham. Referência visual em
-`docs/pesquisa-anonima/`; CSS próprio em `static/css/pesquisa.css`.
+`docs/pesquisa-anonima.md` (e os dois `docs/pesquisa-anonima-*-referencia`); CSS próprio em `static/css/pesquisa.css`.
 
 **O anonimato**: `core_respostapesquisa` tem só `ciclo` (AAAA-MM) e as respostas — **sem** conta, pessoa,
 IP, navegador nem data. `test/pesquisa.test.js` confere a lista de colunas: acrescentar uma que identifique
@@ -1240,28 +1278,33 @@ backend/                o servidor (Node.js)
   banco/                SQLite (node:sqlite) e PostgreSQL (pg), esquema, migrações, semente
   dominio/              modelos, validação, repositório, consultas, contas, senhas, permissões
   integracoes/          fontes (Meta, Google Ads, YouTube), Trello, serviço de coleta, agendador
-  tempo-real/hub.js     o canal de eventos e a presença
   web/                  app Express, segurança, formulários, uploads, rotas nomeadas
+    hub.js              o canal de eventos e a presença (tempo real)
     visoes/             uma rota por assunto (demandas, agenda, administração...)
 frontend/               o que o navegador recebe
-  templates/            base, páginas, blocos (parciais) e erros — Nunjucks
-  static/               css, js e imagens (os *-react.js e o visao-tailwind.css são gerados pelo build)
-  react/                as ilhas React (.jsx) e construir.mjs, que gera static/js/*-react.js
-  tailwind/             o fonte Tailwind da Visão geral e construir.mjs, que gera static/css/visao-tailwind.css
-test/                   node:test; `npm test` (apoio-web.js e apoio-rede.js sao os ajudantes)
-scripts/                conferências manuais (verificar-*.mjs) e a auditoria de recursos (npm run auditar)
-deploy/                 instalar, atualizar, backup e teste no servidor (bash, Ubuntu)
-docs/                   revisões, referências e notas que não cabem neste arquivo
+  templates/            base.html, paginas/ (telas, entrada e erros) e parciais/ (blocos) — Nunjucks
+  fonte/                o que o build compila: ilhas React (.jsx), construir.mjs, tailwind.mjs e visao.css
+  static/               css, js e imagens
+test/                   node:test, numa pasta só; `npm test` (apoio-web.js e apoio-rede.js sao os ajudantes)
+scripts/                auditoria (`npm run auditar`), conferências de tela no Chrome headless (.mjs)
+                        e os scripts da VPS: instalar, atualizar, backup, testar-postgres (.sh)
+docs/                   referências e revisões (arquivos soltos, sem subpastas)
 media/                  artes enviadas pelo time (fora do git)
 ```
 
-Na raiz ficam só o que as ferramentas procuram ali: `package.json`, `eslint.config.js`,
-`knip.config.js`, `render.yaml`, `.env.example`, os textos (README, DOCUMENTACAO, RETOMAR) e
-`salvar.ps1` (commit e push num comando). Código de servidor é sempre `backend/`; o que o navegador
-recebe é sempre `frontend/`. As pastas `config/`, `core/` e `integracoes/` na raiz, se ainda
-existirem na sua máquina, são cache do Django antigo (só `__pycache__`), assim como `.venv/`: podem
-ser apagadas. `.taste-skill/`, `.impeccable/` e `claude/` são rascunhos das ferramentas de design,
-fora do git.
+**Pastas enxutas** (16/11/2026): saíram `backend/tempo-real/` (o `hub.js` foi para `web/`),
+`backend/integracoes/fontes/` (os três módulos e a lista `fontes.js` ficam em `integracoes/`),
+`backend/banco/equipe/fotos/` (as fotos ficam ao lado do `equipe.json`), `frontend/tailwind/` e
+`frontend/react/` (juntas em `frontend/fonte/`), `templates/erros/` e `templates/contas/` (tudo em
+`paginas/`), `test/integracoes/` e `docs/pesquisa-anonima/`. Só endereço de arquivo mudou: nenhuma
+rota, URL de estático, tabela ou comando. `deploy/` também saiu: os quatro `.sh` estão em `scripts/`. **Numa VPS instalada
+antes disso**, o cron `/etc/cron.d/central-backup` ainda aponta para `deploy/backup.sh`: troque para
+`scripts/backup.sh` (ou rode o `instalar.sh` de novo) e atualize por `bash /srv/central/scripts/atualizar.sh`.
+Na raiz ficam cinco pastas do projeto (`backend`, `frontend`, `test`, `scripts`, `docs`), mais `media/`
+e `node_modules/`, que não vão para o git. Não crie subpasta nova para um ou dois arquivos. Os arquivos
+da raiz são só o que as ferramentas procuram ali: `package.json`, `eslint.config.js`, `knip.config.js`,
+`render.yaml`, `.env.example` e os textos (README, DOCUMENTACAO, RETOMAR); o `salvar.ps1` saiu em
+16/11/2026. `.taste-skill/`, `.impeccable/` e `claude/` são rascunhos das ferramentas de design, fora do git.
 
 Comandos: `npm start`, `npm run dev` (reinicia sozinho), `npm test`, `npm run test:pg`, `npm run migrar`,
 `npm run popular`, `npm run superusuario`, `npm run coletar`.
@@ -1341,7 +1384,7 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   o fundo escuro `--ceu-fundo` e não herdam a preferência antiga de desligar o céu do painel.
   Campos e formulário continuam acompanhando Dia/Noite; a área de trabalho mantém seu fundo sólido.
   Respeita `prefers-reduced-motion` (estrelas paradas) e pausa com a aba em segundo plano.
-- **O login é a mesma casa do painel** (refeito em 21/10/2026, `contas/entrar.html`): a folha
+- **O login é a mesma casa do painel** (refeito em 21/10/2026, `paginas/entrar.html`): a folha
   branca sobre o fundo, dividida em dois. À esquerda o cartão preto (`.login-capa`) com a marca e a
   frase "Da ideia ao resultado, tudo em um só lugar." a 40px em DM Sans 600, duas linhas, mais uma
   frase de apoio; à direita a caixa de entrar com os campos e o botão azul, de altura mínima
@@ -1350,14 +1393,14 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   sem brilho.
 - **Sem framework de frontend nas telas do painel.** Templates e CSS; JavaScript só onde
   paga o custo. **As exceções são quatro ilhas React**: a caixa de entrar, os botões de ação, o
-  palco do Mural (mosaico e esteira, 03/11/2026) e os gráficos das Métricas e da Visão geral (10/11/2026). **A caixa de entrar é React** (desde 01/10/2026): o fonte é `frontend/react/login.jsx` e `npm run build` gera
+  palco do Mural (mosaico e esteira, 03/11/2026) e os gráficos das Métricas e da Visão geral (10/11/2026). **A caixa de entrar é React** (desde 01/10/2026): o fonte é `frontend/fonte/login.jsx` e `npm run build` gera
   `frontend/static/js/login-react.js`, que **vai para o git** — o servidor não precisa de
   React nem de esbuild (são `devDependencies`). O template continua mandando o formulário
   pronto: sem JavaScript ele funciona igual, e o envio segue sendo um POST comum. Mexeu no
   `.jsx`? Rode `npm run build`; um teste (`test/react.test.js`) acusa pacote velho. Levar
   React a outra tela é reescrevê-la (tempo real, trava de edição): não é troca de biblioteca.
 - **A Visão geral é a única tela em Tailwind** (desde 07/10/2026), com o mesmo
-  visual do resto. Fonte em `frontend/tailwind/visao.css`: sem o reset (preflight), com prefixo
+  visual do resto. Fonte em `frontend/fonte/visao.css`: sem o reset (preflight), com prefixo
   `tw:` em toda classe e lendo só `_visao.html` e `visao_geral.html` — classe `tw:` em outro
   template não sai no CSS. As cores apontam para as variáveis do `painel.css` (`tw:text-estrela`,
   `tw:text-apagado`). As grades e linhas usam `tw:`; as peças compartilhadas (panel, kpi, pill,
@@ -1371,7 +1414,7 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   pelo macro `acao` (`templates/parciais/_acoes.html`) — botão novo dessas três coisas é
   sempre por ele, nunca `<a class="btn">` à mão — e o que ele gera funciona sem JavaScript
   (link, ou formulário de POST; excluir cai na página de confirmação). O
-  `frontend/react/acoes.jsx` (→ `static/js/acoes-react.js`, carregado em toda tela logada)
+  `frontend/fonte/acoes.jsx` (→ `static/js/acoes-react.js`, carregado em toda tela logada)
   assume cada `data-acao`: ícone por tipo, excluir sempre em vermelho, "Abrindo…" que não deixa
   clicar duas vezes, e a **janela de confirmação** (`<dialog>`) para excluir e sair — com o que
   some, Cancelar em foco e, no quadro, o nome digitado para liberar. É a única janela por cima
@@ -1382,7 +1425,7 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   pizza", com o cartão que sobe no mouse como referência). O servidor continua fazendo a conta e o
   desenho (`backend/web/graficos.js`: `montanha` e, novo, `pizza`; macros `parciais/_montanha.html` e
   `parciais/_pizza.html`), e sem JavaScript tudo aparece, com a tabela "Ver os números". A ilha
-  `frontend/react/graficos.jsx` (→ `static/js/graficos-react.js`, só nas Métricas e na Visão geral; o
+  `frontend/fonte/graficos.jsx` (→ `static/js/graficos-react.js`, só nas Métricas e na Visão geral; o
   antigo `static/js/graficos.js` saiu do `base.html`) assume o miolo de cada gráfico:
   - **montanha**: a linha se desenha da esquerda na primeira vez, a mira segue o mouse (ou ← → Home End)
     com a caixinha do valor, e número novo do tempo real faz a linha escorregar do desenho velho para o novo;

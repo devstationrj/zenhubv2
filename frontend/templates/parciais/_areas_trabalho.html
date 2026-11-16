@@ -1,6 +1,6 @@
 {% from "parciais/_acoes.html" import acao with context %}
 <div class="sectionhead">
-  <div><h2>Dados da sua equipe</h2><p>Crie uma área e importe o CSV para explorar os números.</p></div>
+  <div><h2>Dados da sua equipe</h2><p>Crie uma área, importe a planilha ou comece por um modelo de exemplo.</p></div>
   {% if pode_editar %}{{ acao("adicionar", "Adicionar área de trabalho", url("criar_area_trabalho"), {classe: "primary"}) }}{% endif %}
 </div>
 <div class="areas-grade">

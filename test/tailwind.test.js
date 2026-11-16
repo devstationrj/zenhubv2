@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 
-import { construirTailwind, SAIDA } from "../frontend/tailwind/construir.mjs";
+import { construirTailwind, SAIDA } from "../frontend/fonte/tailwind.mjs";
 import { subir } from "./apoio-web.js";
 
 let app;

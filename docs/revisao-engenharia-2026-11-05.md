@@ -55,7 +55,7 @@ módulos, 2.701 de CSS, 85 templates, 29 migrações, 56 arquivos de teste (580 
 
 | # | Cat. | Onde | O que | I | R | E | Prio |
 |---|---|---|---|---|---|---|---|
-| 1 | Infra | `deploy/backup.sh`, `render.yaml` | Backup só existe no fluxo da VPS e fica no mesmo servidor. No Render, que é o destino em uso, não há rotina de backup do PostgreSQL nem do disco `media/` (artes irrecuperáveis). | 5 | 4 | 2 | **36** |
+| 1 | Infra | `scripts/backup.sh`, `render.yaml` | Backup só existe no fluxo da VPS e fica no mesmo servidor. No Render, que é o destino em uso, não há rotina de backup do PostgreSQL nem do disco `media/` (artes irrecuperáveis). | 5 | 4 | 2 | **36** |
 | 2 | Deps | `express` 5.2.1 | `npm audit --omit=dev`: **1 alta** (body-parser, DoS) + 1 moderada (qs). Corrige com `npm update express` (5.3.0). A documentação diz "zero avisos". | 3 | 4 | 1 | **35** |
 | 3 | Infra | `master` × `separa-backend-frontend` | 77 commits numa branch longa; `master` parado em 25/09 com o layout antigo. `render.yaml` tem `autoDeploy: true` sem dizer o branch. | 3 | 4 | 1 | **35** |
 | 4 | Infra | sem `.github/workflows` | Nenhum CI: testes, auditoria, build e a checagem de bundle velho só rodam na máquina de quem commita. | 4 | 4 | 2 | **32** |
@@ -163,5 +163,5 @@ branch ele segue e qual commit está no ar antes de qualquer outro passo.
   é preciso fazer o merge em `master` ou dar `git checkout separa-backend-frontend` antes do
   `npm ci`. `atualizar.sh` faz backup, `git pull --ff-only`, `npm ci`, `migrar` e restart.
 - O `.env` gerado não tem VAPID nem integrações: colar à mão.
-- Rodar `deploy/testar-postgres.sh` uma vez antes de liberar para a equipe.
+- Rodar `scripts/testar-postgres.sh` uma vez antes de liberar para a equipe.
 - Levar `/var/backups/central` para fora do servidor (cron só faz a cópia local).

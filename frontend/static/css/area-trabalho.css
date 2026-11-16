@@ -309,7 +309,7 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
 @media(max-width:600px){.week{grid-template-columns:1fr; overflow:visible}.day{min-height:120px}.board{grid-template-columns:repeat(5,minmax(270px,85vw))}}
 
 /* =====================================================================
-   BOTÕES DE AÇÃO (React, frontend/react/acoes.jsx) e a janela de confirmação.
+   BOTÕES DE AÇÃO (React, frontend/fonte/acoes.jsx) e a janela de confirmação.
    ===================================================================== */
 .acao-raiz{display:contents}
 .acao{display:inline-flex; align-items:center; justify-content:center; gap:6px}
@@ -440,7 +440,7 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
 .montanha-tabela td:last-child,.montanha-tabela th:last-child{text-align:right; font-variant-numeric:tabular-nums}
 
 /* =====================================================================
-   GRÁFICOS INTERATIVOS (10/11/2026) — a ilha React frontend/react/graficos.jsx
+   GRÁFICOS INTERATIVOS (10/11/2026) — a ilha React frontend/fonte/graficos.jsx
    assume montanhas, pizzas e números. Sem JavaScript, o desenho do servidor fica.
    ===================================================================== */
 /* a montanha que se desenha: a linha corre da esquerda, a área sobe junto */
