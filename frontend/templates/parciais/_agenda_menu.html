@@ -1,0 +1,12 @@
+{#
+  O botão direito no item da agenda (static/js/menu-agenda.js), para as três visões.
+  Só entram os endereços do que esta pessoa pode fazer; a demanda com prazo, que a
+  agenda mostra só para ler, ganha "Abrir" e mais nada. As rotas conferem de novo.
+
+  Uso: {% from "parciais/_agenda_menu.html" import menu_do_item with context %}
+       <article ... {{ menu_do_item(item) }}>
+#}
+{% macro menu_do_item(item) -%}
+data-menu-contexto="agenda" data-menu-abrir="{% if item.demanda %}{{ url('cartao_detalhe', item.cartao_id) }}{% else %}{{ url('item_agenda_detalhe', item.id) }}{{ agenda_destino }}{% endif %}"
+{%- if pode_editar and not item.demanda %} data-menu-editar="{{ url('editar_item_agenda', item.id) }}{{ agenda_destino }}" data-menu-duplicar="{{ url('duplicar_item_agenda', item.id) }}" data-menu-mudar-tipo="{{ url('tipo_item_agenda', item.id) }}" data-menu-tipo="{{ item.tipo }}" data-menu-excluir="{{ url('excluir_item_agenda', item.id) }}"{% endif %}
+{%- endmacro %}

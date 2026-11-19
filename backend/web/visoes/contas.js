@@ -1,13 +1,17 @@
 // Entrar, sair e trocar a propria senha e o proprio nome de usuario.
 
+import path from "node:path";
+
 import * as contas from "../../dominio/contas.js";
+import { iniciaisDe } from "../../dominio/equipes.js";
 import { estaAberta as pesquisaAberta } from "../../dominio/pesquisa.js";
 import { conferirSenha, hashSenha } from "../../dominio/senhas.js";
 import { DEFINICAO_PEDIR_ACESSO, DEFINICAO_SENHA_PROPRIA, DEFINICAO_USUARIO_PROPRIO } from "../definicoes.js";
 import { Formulario } from "../formulario.js";
 import { ROTAS, caminhoSeguro, url } from "../rotas.js";
 import {
-  LimiteDeTentativas, encerrarSessao, exigirLogin, garantirSessao, iniciarSessaoDe,
+  LimiteDeTentativas, darPasse, encerrarSessao, esquecerConta, exigirLogin, garantirSessao, idsLembrados,
+  iniciarSessaoDe, lembrarConta, passesDoNavegador,
 } from "../seguranca.js";
 
 const ERRO_DE_LOGIN = "Usuário ou senha não conferem. A senha diferencia maiúscula de minúscula.";
@@ -27,15 +31,90 @@ export function registrarContas(app, ctx) {
   let hashDeMentira = null;
   const mentira = async () => (hashDeMentira ??= await hashSenha("ninguem-usa-esta-senha"));
 
+  /**
+   * Quem ja entrou neste navegador (cookie assinado, seguranca.js), para a tela de
+   * entrar: a foto e o nome da escolhida em cima do botao, as outras em miniatura. A escolhida e a de `?conta=<id>` (ou a
+   * do formulario enviado); sem nada, a mais recente. `?conta=outra` nao escolhe
+   * ninguem e devolve o campo de usuario. `direto` = a conta tem um passe de 24
+   * horas valendo neste navegador: "Entrar" entra sem pedir a senha.
+   */
+  async function lembradasPara(req, proximo) {
+    const pedida = String(req.body?.conta ?? req.query.conta ?? "");
+    const passes = passesDoNavegador(req, config);
+    const lista = (await contas.contasLembradas(banco, idsLembrados(req, config))).map((c) => ({
+      id: c.id,
+      username: c.username,
+      nome: c.nome,
+      foto: c.foto,
+      direto: contas.passeVale(passes.get(c.id), c, config.segredo),
+    }));
+    const escolhida = pedida === "outra" ? null : lista.find((c) => String(c.id) === pedida) ?? lista[0] ?? null;
+    const sufixo = proximo ? `&next=${encodeURIComponent(proximo)}` : "";
+    const lembradas = lista.map((c) => ({
+        id: c.id,
+        nome: c.nome,
+        iniciais: iniciaisDe(c.nome),
+        foto: c.foto ? url("foto_lembrada", c.id) : "",
+        escolhida: c.id === escolhida?.id,
+        direto: c.direto,
+        entrar: `${url("entrar")}?conta=${c.id}${sufixo}`,
+    }));
+    return {
+      escolhida,
+      lembradas,
+      // As demais, em miniatura embaixo, para trocar de conta.
+      outras: lembradas.filter((c) => !c.escolhida),
+    };
+  }
+
   async function telaDeEntrada(req, res, { erro = null, status = 200 } = {}) {
     const sessao = await garantirSessao(req, res, { config, banco });
     res.locals.csrf = sessao.csrf;
+    const proximo = caminhoSeguro(req.body?.next || req.query.next, "");
     return res.status(status).renderizar("paginas/entrar.html", {
       erro,
-      proximo: caminhoSeguro(req.body?.next || req.query.next, ""),
+      proximo,
+      ...(await lembradasPara(req, proximo)),
       pesquisa_aberta: await pesquisaAberta(banco),
     });
   }
+
+  // A foto de quem ja entrou neste navegador. /media/ pede login; esta rota so
+  // entrega a foto de uma conta que esta no cookie assinado, e de mais ninguem.
+  app.get(ROTAS.foto_lembrada, async (req, res) => {
+    const id = Number(req.params.pk);
+    const [conta] = idsLembrados(req, config).includes(id) ? await contas.contasLembradas(banco, [id]) : [];
+    if (!conta?.foto) return res.status(404).end();
+    res.set("Cache-Control", "private, max-age=3600");
+    return res.sendFile(conta.foto, { root: path.resolve(config.pastaMidia), dotfiles: "deny" }, (erro) => {
+      if (erro && !res.headersSent) res.status(404).end();
+    });
+  });
+
+  // Entrar direto, sem senha: so com o passe de 24 horas que este navegador ganhou
+  // quando a senha foi digitada (dominio/contas.js). Sem passe, vencido, de outra
+  // senha ou de conta bloqueada, volta para a tela, que pede a senha.
+  app.post(ROTAS.entrar_direto, async (req, res) => {
+    const id = Number(req.body.conta);
+    const proximo = caminhoSeguro(req.body.next, "");
+    const [conta] = idsLembrados(req, config).includes(id) ? await contas.contasLembradas(banco, [id]) : [];
+    if (!conta || !contas.passeVale(passesDoNavegador(req, config).get(id), conta, config.segredo)) {
+      anotar(`passe de 24h recusado: conta ${id || "?"} (${req.ip})`);
+      const sufixo = proximo ? `&next=${encodeURIComponent(proximo)}` : "";
+      return res.redirect(`${url("entrar")}?conta=${id || "outra"}${sufixo}`);
+    }
+    await contas.registrarLogin(banco, conta.id);
+    await iniciarSessaoDe(req, res, { config, banco }, conta.id);
+    lembrarConta(req, res, config, conta.id);
+    anotar(`entrou sem senha, com o passe de 24h: ${conta.username} (${req.ip})`);
+    return res.redirect(proximo || url("visao_geral"));
+  });
+
+  // "Esquecer neste navegador": tira a conta da lista e o passe dela (os cookies), e so.
+  app.post(ROTAS.esquecer_conta, (req, res) => {
+    esquecerConta(req, res, config, Number(req.body.conta));
+    return res.redirect(url("entrar"));
+  });
 
   app.get(ROTAS.entrar, async (req, res) => {
     if (req.usuario) return res.redirect(caminhoSeguro(req.query.next, url("visao_geral")));
@@ -68,6 +147,8 @@ export function registrarContas(app, ctx) {
     limite.acertou(ip, login);
     await contas.registrarLogin(banco, conta.id);
     await iniciarSessaoDe(req, res, { config, banco }, conta.id);
+    lembrarConta(req, res, config, conta.id);
+    darPasse(req, res, config, { id: conta.id, hashDaSenha: conta.password });
     anotar(`entrou: ${conta.username} (${ip})`);
     return res.redirect(caminhoSeguro(req.body.next, url("visao_geral")));
   });

@@ -1,3 +1,4 @@
+{% from "parciais/_agenda_menu.html" import menu_do_item with context %}
 {#
   A lista: o que vem pela frente, de hoje em diante, um grupo por dia. Cada linha
   abre a tela do item. Sem arrastar aqui — a lista é para ler de cima a baixo.
@@ -11,7 +12,7 @@
     </header>
     <div class="lista-itens">
       {% for item in dia.itens %}
-        <a class="lista-item cartao-clicavel {% if item.visibilidade == 'equipe' %}cor-{{ item.equipe_cor }}{% endif %}" href="{% if item.demanda %}{{ url('cartao_detalhe', item.cartao_id) }}{% else %}{{ url('item_agenda_detalhe', item.id) }}{{ agenda_destino }}{% endif %}">
+        <a class="lista-item cartao-clicavel {% if item.visibilidade == 'equipe' %}cor-{{ item.equipe_cor }}{% endif %}" {{ menu_do_item(item) }} href="{% if item.demanda %}{{ url('cartao_detalhe', item.cartao_id) }}{% else %}{{ url('item_agenda_detalhe', item.id) }}{{ agenda_destino }}{% endif %}">
           <time>{% if item.demanda %}prazo{% else %}{{ item.hora | hora("H:i") or "—" }}{% endif %}</time>
           <span class="etiqueta tipo-{{ item.tipo }}">{{ item.tipo_rotulo }}</span>
           {% if item.demanda %}<span class="etiqueta etiqueta-quadro">{{ item.quadro }}</span>{% endif %}

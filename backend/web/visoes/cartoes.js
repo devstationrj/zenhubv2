@@ -1,6 +1,8 @@
 import * as chat from "../../dominio/chat.js";
 import { contasDoCartao, registrarAtividade } from "../../dominio/cartoes.js";
+import { CORES_ANOTACAO } from "../../dominio/modelos.js";
 import { notificarDemanda } from "../../dominio/notificacoes.js";
+import { paletaDeCores } from "../../dominio/paleta.js";
 import * as quadros from "../../dominio/quadros.js";
 import { agoraParaBanco } from "../../dominio/tempo.js";
 import { ROTAS, url } from "../rotas.js";
@@ -86,6 +88,54 @@ export function registrarColaboracao(app, { banco, hub }, { gravar, confere }) {
     });
     await avisar(a);
     return voltar(req, res, a.cartao.id);
+  });
+
+  // Trocar a cor sem abrir o formulario (o botao direito do quadro). So cor que
+  // existe: as fixas do cartao e as criadas na paleta.
+  app.post(ROTAS.cor_cartao, exigirLogin, async (req, res) => {
+    const a = await acesso(req, res);
+    if (!a) return;
+    const cor = String(req.body.cor ?? "");
+    const validas = (await paletaDeCores(banco, CORES_ANOTACAO)).map(([valor]) => valor);
+    if (!validas.includes(cor)) return voltar(req, res, a.cartao.id, "Escolha uma das cores da lista.");
+    await banco.executar("UPDATE core_cartao SET cor = ?, atualizado_em = ? WHERE id = ?", [cor, agoraParaBanco(), a.cartao.id]);
+    await registrarAtividade(banco, a.cartao.id, "mudou a cor do cartão");
+    await avisar(a);
+    return voltar(req, res, a.cartao.id);
+  });
+
+  /**
+   * Duplicar: uma copia logo abaixo do original, na mesma lista, com titulo
+   * "... (cópia)", texto, tipo, cor, prioridade, prazo, etiquetas e o checklist
+   * (desmarcado). Nao vao: imagens e anexos, comentarios, historico, responsavel,
+   * "concluida" e "arquivado" — a copia nasce aberta e de quem duplicou.
+   */
+  app.post(ROTAS.duplicar_cartao, exigirLogin, async (req, res) => {
+    const a = await acesso(req, res);
+    if (!a) return;
+    // Quem so recebeu o cartao pelo chat nao cria cartoes no quadro dos outros.
+    if (a.recebido_no_chat) return res.status(403).end();
+    const novo = await banco.transacao(async (tx) => {
+      const original = await tx.um("SELECT * FROM core_cartao WHERE id = ?", [a.cartao.id]);
+      if (!original) return null;
+      await tx.executar("UPDATE core_cartao SET posicao = posicao + 1 WHERE lista_id = ? AND posicao > ?", [original.lista_id, original.posicao]);
+      const agora = agoraParaBanco();
+      const { id: _id, ...campos } = original;
+      const id = await tx.inserir("core_cartao", {
+        ...campos,
+        titulo: `${String(original.titulo).slice(0, 192)} (cópia)`,
+        posicao: original.posicao + 1,
+        imagem: "", concluida: 0, arquivado: 0, responsavel_id: null,
+        criado_por_id: req.usuario.id, criado_em: agora, atualizado_em: agora,
+      });
+      const itens = await tx.consultar("SELECT grupo, texto, posicao FROM core_cartaoitem WHERE cartao_id = ? ORDER BY posicao, id", [original.id]);
+      for (const item of itens) await tx.inserir("core_cartaoitem", { cartao_id: id, grupo: item.grupo, texto: item.texto, feito: 0, posicao: item.posicao });
+      return id;
+    });
+    if (!novo) return naoEncontrado(res);
+    await registrarAtividade(banco, novo, `duplicou o cartão de “${a.cartao.titulo}”`);
+    await gravar.avisar(a.quadro.id, { cartaoId: novo });
+    return voltar(req, res, novo);
   });
 
   app.post(ROTAS.atribuir_cartao, exigirLogin, async (req, res) => {

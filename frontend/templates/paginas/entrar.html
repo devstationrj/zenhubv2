@@ -47,12 +47,39 @@
       e o que continua valendo sem JavaScript. Mudou um, mude o outro.
     #}
     <div class="login-lado">
+    {#
+      Quem já entrou neste navegador (17/11/2026): a foto e o nome no topo da parte
+      branca e um botão só, embaixo. Com o passe de 24 horas valendo (escolhida.direto)
+      o botão entra direto; sem ele, a senha é pedida antes do botão.
+    #}
+    {% for p in lembradas %}{% if p.escolhida %}
+    <div class="login-pessoa escolhida">
+      <span class="login-pessoa-foto">
+        {% if p.foto %}<img src="{{ p.foto }}" alt="" width="128" height="128">{% else %}<span aria-hidden="true">{{ p.iniciais }}</span>{% endif %}
+      </span>
+      <b>{{ p.nome }}</b>
+    </div>
+    {% endif %}{% endfor %}
+    {% if escolhida and escolhida.direto %}
+    {# Passe de 24 horas valendo: não há senha a pedir, então o React não assume esta caixa. #}
+    <div class="login-caixa">
+      <form method="post" action="{{ url('entrar_direto') }}" class="login-campos">
+        <input type="hidden" name="_csrf" value="{{ csrf }}">
+        <input type="hidden" name="conta" value="{{ escolhida.id }}">
+        <input type="hidden" name="next" value="{{ proximo }}">
+        <button class="btn primary" type="submit" autofocus>Entrar<span class="so-leitor"> como {{ escolhida.nome }}</span></button>
+      </form>
+    </div>
+    {% else %}
     <div class="login-caixa" data-login-react data-acao="{{ url('entrar') }}" data-csrf="{{ csrf }}"
-         data-proximo="{{ proximo }}" data-erro="{{ erro or '' }}">
+         data-proximo="{{ proximo }}" data-erro="{{ erro or '' }}"
+         {% if escolhida %}data-conta="{{ escolhida.id }}" data-usuario="{{ escolhida.username }}"{% endif %}>
 
+      {% if not escolhida %}
       <div class="login-marca">
         <b>Zen Plus</b>
       </div>
+      {% endif %}
 
       {% if erro %}
         <div class="login-erro" role="alert">{{ erro }}</div>
@@ -61,29 +88,56 @@
       <form method="post" action="{{ url('entrar') }}" class="login-campos">
         <input type="hidden" name="_csrf" value="{{ csrf }}">
 
+        {% if escolhida %}
+        {# A conta já está escolhida (a foto acima): o usuário vai escondido e só a senha é pedida. #}
+        <input type="hidden" name="conta" value="{{ escolhida.id }}">
+        <input type="text" name="username" id="id_username" value="{{ escolhida.username }}"
+               autocomplete="username" readonly hidden>
+        {% else %}
         <label class="field" for="id_username">
           <span>Usuário</span>
           <input type="text" name="username" id="id_username"
                  autocomplete="username" autocapitalize="none" autofocus required>
         </label>
+        {% endif %}
 
         <label class="field" for="id_password">
           <span>Senha</span>
           <input type="password" name="password" id="id_password"
-                 autocomplete="current-password" required>
+                 autocomplete="current-password" required{% if escolhida %} autofocus{% endif %}>
         </label>
 
         <input type="hidden" name="next" value="{{ proximo }}">
         <button class="btn primary" type="submit">Entrar</button>
       </form>
 
+      {% if not escolhida %}
       <p class="login-ajuda">
         Sem acesso? Fale com o administrador — as contas são criadas uma a uma.
       </p>
+      {% endif %}
 
     </div>
+    {% endif %}
     {# Fora da caixa do React, para o link continuar aqui depois que ele redesenha a caixa. #}
-    <p class="login-rodape">Ainda não tem conta? <a href="{{ url('pedir_acesso') }}">Pedir acesso</a>.</p>
+    {#
+      Com a pessoa escolhida a tela fica só com foto, nome e botão (pedido de 17/11/2026):
+      sem os textos de ajuda e sem os links. Entrar com outra conta continua em
+      ?conta=outra, e esquecer a conta, no POST de esquecer_conta.
+    #}
+    {% if outras.length %}
+    <ul class="login-pessoas" aria-label="Outras contas que já entraram neste navegador">
+      {% for p in outras %}
+      <li><a href="{{ p.entrar }}">
+        <span class="login-pessoa-foto">
+          {% if p.foto %}<img src="{{ p.foto }}" alt="" width="36" height="36">{% else %}<span aria-hidden="true">{{ p.iniciais }}</span>{% endif %}
+        </span>
+        <b>{{ p.nome }}</b>
+      </a></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if not escolhida %}<p class="login-rodape">Ainda não tem conta? <a href="{{ url('pedir_acesso') }}">Pedir acesso</a>.</p>{% endif %}
     </div>
   </div>
 </div>

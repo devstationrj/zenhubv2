@@ -4,6 +4,63 @@
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
 
+### Botão direito no quadro das Demandas (18/11/2026, Claude)
+
+- Pedido: "agora vamos trabalhar com o botão direito". Os provedores que faltavam desde 15/11 entraram:
+  cartão (abrir, nova aba, editar, concluir/reabrir, mover para cada lista, arquivar, excluir…) e coluna
+  (adicionar cartão + as opções do ⋯). Detalhes em DOCUMENTACAO.md, "Botão direito do mouse". Sem migração.
+- Em seguida, a pedido: **trocar a cor** (fileira de bolinhas, com as cores da paleta) e **duplicar** o
+  cartão, pelo mesmo menu. Duas rotas novas, `cor_cartao` e `duplicar_cartao` (`visoes/cartoes.js`).
+  Editar e apagar já estavam no menu ("Editar" e "Excluir…", que pede confirmação).
+- **Vai junto no próximo deploy** (ainda fora do git): `frontend/static/js/menu-quadro.js`,
+  `frontend/static/js/menu-contexto.js`, `frontend/static/css/painel.css`,
+  `frontend/templates/parciais/_quadro.html`, `frontend/templates/paginas/quadro.html`,
+  `frontend/templates/base.html`, `backend/web/rotas.js`, `backend/web/visoes/cartoes.js`,
+  `backend/web/visoes/demandas.js`, `scripts/verificar-menu-contexto.mjs`, `test/acoes-inline.test.js`.
+- **O mesmo menu na Agenda** (pedido seguinte): `menu-agenda.js`, o macro `parciais/_agenda_menu.html` nas
+  três visões e as rotas `duplicar_item_agenda` e `tipo_item_agenda` (`visoes/agenda.js`). Como o item da
+  agenda não tem cor própria (a cor é a do tipo), a fileira de bolinhas troca o **tipo**. Arquivos a mais
+  para o deploy: `frontend/static/js/menu-agenda.js`, `frontend/templates/parciais/_agenda_menu.html`,
+  `_agenda_mes.html`, `_agenda_semana.html`, `_agenda_lista.html`, `paginas/agenda.html`,
+  `backend/web/visoes/agenda.js`, `test/menu-agenda.test.js`. **A confirmar com o usuário**: se ele queria
+  uma cor livre por item (seria coluna nova, com migração).
+- **Premissa da cópia**: leva conteúdo e checklist (desmarcado); não leva imagens, comentários, histórico
+  nem responsável, e nasce aberta logo abaixo do original.
+- **Premissas assumidas**: "Mover para" põe o cartão no fim da lista escolhida; excluir sempre passa pela
+  confirmação; não há "Enviar no chat" no menu do cartão (continua no cartão aberto).
+- **Próximos candidatos** (não pedidos): botão direito no quadro da grade de Demandas, no item da agenda
+  e no trabalho da esteira.
+- O usuário decidiu em 18/11/2026 **deixar o CI rodar o PostgreSQL** antes de subir (o `npm run test:pg`
+  local continua recusando a senha do usuário `central`). Conferir no Render: Auto-Deploy "After CI Checks Pass".
+
+### PARA O PRÓXIMO DEPLOY: entrar com foto e sem senha por 24 horas (17/11/2026, Claude)
+
+**Pronto e testado no servidor local, ainda fora do git.** O usuário pediu em 18/11/2026 que fique
+registrado como atualização do próximo deploy: entra junto na próxima subida, não sobe sozinho.
+
+- **O que é**: a tela de entrar lembra, **por navegador**, quem já entrou ali. A parte branca mostra a
+  foto, o nome embaixo e **um botão Entrar só** (menor, retângulo de cantos arredondados, sem contorno);
+  a parte preta continua com a frase. Outras contas lembradas ficam em miniatura embaixo, para trocar.
+- **Passe de 24 horas**: quem digitou a senha num navegador entra com um clique pelas 24 horas seguintes;
+  depois a senha volta a ser pedida, entre o nome e o botão. Trocar a senha derruba o passe; "Sair" não.
+- **Escondido a pedido**: com a pessoa escolhida somem os textos de ajuda, "Pedir acesso" e os links
+  "Entrar com outra conta" e "Esquecer neste navegador". Continuam valendo sem link na tela:
+  `/contas/entrar/?conta=outra` e `POST /contas/entrar/esquecer/`.
+- Detalhes em DOCUMENTACAO.md, "Quem já entrou neste navegador". **Sem migração e sem variável nova.**
+- **Premissas assumidas**: as 24 horas contam da última senha digitada (o clique não renova); vale para
+  toda conta, inclusive superusuário; a sessão de quem não clica em Sair continua durando o de sempre.
+- **No deploy**: commitar os arquivos abaixo e subir. No Render os cookies passam a se chamar
+  `__Host-lembradas` e `__Host-passes` (HTTPS); ninguém aparece lembrado até entrar com a senha uma vez.
+  Arquivos: `backend/dominio/contas.js`, `backend/web/rotas.js`, `backend/web/seguranca.js`,
+  `backend/web/visoes/contas.js`, `frontend/fonte/login.jsx`, `frontend/static/js/login-react.js`,
+  `frontend/static/css/painel.css`, `frontend/templates/paginas/entrar.html`,
+  `test/contas-lembradas.test.js`, DOCUMENTACAO.md e RETOMAR.md.
+- **A decidir antes ou depois de subir**: num computador compartilhado, quem senta depois entra como a
+  pessoa por até 24 horas e não há botão para esquecer a conta. Opções: um link discreto "Não é você?",
+  ou "Sair" passar a cancelar o passe.
+- Validação: 718 testes SQLite (nove desta tela), auditoria limpa, clique real e capturas no Chrome
+  headless (uma e três pessoas, passe vencido, celular). Falta `npm run test:pg` antes de subir.
+
 ### Áreas de trabalho em desenvolvimento: só a Administração vê (16/11/2026, Claude)
 
 - Pedido: "coloque a aba em desenvolvimento, precisa de muita atenção, oculte para todos e somente para

@@ -12,7 +12,8 @@
   Sem JavaScript, o cartão muda de lista pelo formulário de editar.
 #}
 {% for l in listas %}
-  <div class="col lista cor-{{ l.cor }}" data-lista="{{ l.id }}" data-menu-contexto="lista">
+  <div class="col lista cor-{{ l.cor }}" data-lista="{{ l.id }}" data-menu-contexto="lista"
+       {%- if pode_mexer and (not lista_restrita or pode_gerir) %} data-menu-renomear="{{ url('editar_lista', l.id) }}" data-menu-excluir="{{ url('excluir_lista', l.id) }}"{% endif %}>
     <header {% if pode_mexer and not lista_restrita %}data-mover-lista="{{ url('mover_lista', l.id) }}" title="Arraste para mover esta lista. O menu também permite mudar de lugar."{% endif %}>
       {% if pode_mexer and not lista_restrita %}
         <button class="lista-alca" type="button" data-alca-lista aria-label="Mover lista {{ l.nome }}" aria-controls="lista-menu-{{ l.id }}" aria-expanded="false" title="Arraste para mover a coluna ou clique para abrir as opções">
@@ -53,7 +54,15 @@
       {% for c in l.cartoes %}
         <div class="card cartao-trello cartao-clicavel {% if c.tipo == 'separador' %}cartao-separador cor-{{ c.cor }}{% elif c.demanda %}cartao-demanda cor-{{ c.cor }} p-{{ c.prioridade }}{% if c.concluida %} concluida{% endif %}{% else %}cartao-anotacao cor-{{ c.cor }}{% endif %}"
              data-menu-contexto="cartao" data-cartao="{{ c.id }}"
-             {% if pode_mexer %}data-arrastar data-mover="{{ url('mover_cartao', c.id) }}" data-de="{{ l.id }}"{% endif %}>
+             {% if pode_mexer %}data-arrastar data-mover="{{ url('mover_cartao', c.id) }}" data-de="{{ l.id }}"{% endif %}
+             {#- O botão direito (static/js/menu-quadro.js): só os endereços do que esta pessoa pode fazer. #}
+             data-menu-abrir="{{ url('cartao_detalhe', c.id) }}"
+             {% if pode_mexer %}data-menu-editar="{{ url('editar_cartao', c.id) }}?next={{ caminho_completo | urlencode }}"
+             {% if c.demanda %}data-menu-concluir="{{ url('concluir_cartao', c.id) }}" data-menu-concluida="{% if c.concluida %}1{% else %}0{% endif %}"{% endif %}
+             data-menu-arquivar="{{ url('arquivar_cartao', c.id) }}" data-menu-arquivado="{% if c.arquivado %}1{% else %}0{% endif %}"
+             data-menu-duplicar="{{ url('duplicar_cartao', c.id) }}"
+             data-menu-mudar-cor="{{ url('cor_cartao', c.id) }}" data-menu-cor="{{ c.cor }}"
+             data-menu-excluir="{{ url('excluir_cartao', c.id) }}"{% endif %}>
           {% if c.tipo == "separador" %}
             <a class="t abrir-cartao" href="{{ url('cartao_detalhe', c.id) }}">{{ c.titulo }}</a>
           {% else %}

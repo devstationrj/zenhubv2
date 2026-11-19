@@ -1,3 +1,4 @@
+{% from "parciais/_agenda_menu.html" import menu_do_item with context %}
 {% from "parciais/_acoes.html" import acao with context %}
 {#
   A semana, um dia por coluna, com cartões no jeito do Trello: capa, etiquetas
@@ -14,7 +15,7 @@
     {% for item in dia.itens %}
       {% set item_href = url('cartao_detalhe', item.cartao_id) if item.demanda else (url('item_agenda_detalhe', item.id) ~ agenda_destino) %}
       <article class="slot cartao-trello cartao-clicavel {% if item.demanda %}cartao-demanda-agenda{% endif %}" data-cartao="{{ item.id }}"
-        {% if pode_editar and not item.demanda %}data-arrastar data-mover="{{ url('mover_item_agenda', item.id) }}" data-de="{{ item.data }}"{% endif %}>
+        {% if pode_editar and not item.demanda %}data-arrastar data-mover="{{ url('mover_item_agenda', item.id) }}" data-de="{{ item.data }}"{% endif %} {{ menu_do_item(item) }}>
         {% if item.imagem %}
           <a class="card-capa" href="{{ url('item_agenda_detalhe', item.id) }}{{ agenda_destino }}" tabindex="-1" aria-hidden="true">
             <img src="/media/{{ item.imagem }}" alt="" loading="lazy" decoding="async" draggable="false">

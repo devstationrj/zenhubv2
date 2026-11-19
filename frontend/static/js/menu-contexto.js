@@ -6,7 +6,10 @@
        (data-cartao, data-lista...) para o menu saber do que se trata.
      - Cada tipo tem um "provedor": uma função que recebe o elemento e devolve
        a lista de itens [{ rotulo, acao, perigoso?, desativado? }]. `acao` é
-       uma função (roda no clique) ou um endereço (abre como link).
+       uma função (roda no clique) ou um endereço (abre como link). Um item
+       { rotulo, cores: [{ valor, rotulo }], atual, aoEscolher, classe? } vira
+       uma fileira de bolinhas de cor (classe cor-<valor>, a mesma dos cartões;
+       `classe: "tipo-"` usa as cores dos tipos da agenda).
      - Sem provedor para o tipo, nada muda: o menu nativo do navegador aparece
        como sempre. Por isso este arquivo pode ir para o ar antes das ações.
 
@@ -45,6 +48,32 @@
         var sep = document.createElement("hr");
         sep.setAttribute("role", "separator");
         menu.appendChild(sep);
+        return;
+      }
+      if (item.cores) {
+        var grupo = document.createElement("div");
+        grupo.className = "menu-contexto-cores";
+        grupo.setAttribute("role", "group");
+        grupo.setAttribute("aria-label", item.rotulo);
+        var titulo = document.createElement("span");
+        titulo.className = "menu-contexto-rotulo";
+        titulo.textContent = item.rotulo;
+        grupo.appendChild(titulo);
+        item.cores.forEach(function (cor) {
+          var bolinha = document.createElement("button");
+          bolinha.type = "button";
+          bolinha.setAttribute("role", "menuitem");
+          bolinha.className = "menu-contexto-cor " + (item.classe || "cor-") + String(cor.valor).replace(/[^\w-]/g, "");
+          bolinha.title = cor.rotulo;
+          bolinha.setAttribute("aria-label", item.rotulo + ": " + cor.rotulo);
+          if (cor.valor === item.atual) bolinha.setAttribute("aria-current", "true");
+          bolinha.addEventListener("click", function () {
+            fechar();
+            item.aoEscolher(cor.valor, origem);
+          });
+          grupo.appendChild(bolinha);
+        });
+        menu.appendChild(grupo);
         return;
       }
       var el = typeof item.acao === "string" ? document.createElement("a") : document.createElement("button");
@@ -106,17 +135,38 @@
   document.addEventListener("keydown", function (evento) {
     if (!aberto) return;
     if (evento.key === "Escape") { evento.preventDefault(); fechar(); return; }
-    if (evento.key !== "ArrowDown" && evento.key !== "ArrowUp") return;
+    if (["ArrowDown", "ArrowUp", "ArrowRight", "ArrowLeft"].indexOf(evento.key) < 0) return;
     var itens = Array.prototype.filter.call(aberto.menu.querySelectorAll("[role=menuitem]"), function (el) { return !el.disabled; });
     if (!itens.length) return;
     evento.preventDefault();
     var i = itens.indexOf(document.activeElement);
-    var proximo = evento.key === "ArrowDown" ? (i + 1) % itens.length : (i - 1 + itens.length) % itens.length;
+    var frente = evento.key === "ArrowDown" || evento.key === "ArrowRight";
+    var proximo = frente ? (i + 1) % itens.length : (i - 1 + itens.length) % itens.length;
     itens[proximo].focus();
   });
   window.addEventListener("scroll", fechar, true);
   window.addEventListener("resize", fechar);
   window.addEventListener("blur", fechar);
 
-  window.ZenMenu = { registrar: registrar, fechar: fechar };
+  /* POST de fundo numa rota (com o token de CSRF); depois confere o bloco vivo onde o
+     elemento está, como o arraste faz. Os provedores usam isto para agir sem recarregar. */
+  function enviar(endereco, campos, origem) {
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    var bloco = (origem && origem.closest("[data-vivo]")) || null;
+    fetch(endereco, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "X-Requested-With": "fetch", "X-CSRF-Token": meta ? meta.getAttribute("content") : "", "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams(campos || {}).toString(),
+    }).then(function (resposta) {
+      // 409 = alguém mexeu antes; em qualquer caso a tela passa a mostrar o que o servidor tem.
+      if (!resposta.ok && resposta.status !== 409) throw new Error(String(resposta.status));
+      if (bloco && bloco.isConnected) bloco.dispatchEvent(new CustomEvent("vivo:conferir", { bubbles: true }));
+      else window.location.reload();
+    }).catch(function () {
+      window.location.reload();
+    });
+  }
+
+  window.ZenMenu = { registrar: registrar, fechar: fechar, enviar: enviar };
 })();

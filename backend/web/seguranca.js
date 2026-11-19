@@ -103,6 +103,67 @@ function gravarCookie(res, config, valor, segundos) {
   res.append("Set-Cookie", partes.join("; "));
 }
 
+// ---------------------------------------------------- contas lembradas (cookie)
+//
+// Quem ja entrou neste navegador (dominio/contas.js). Dura um ano e sobrevive ao
+// "Sair": e so a lista de quem mostrar na tela de entrar, nao uma sessao.
+
+const cookieDasLembradas = (config) => (config.producao ? "__Host-lembradas" : "lembradas");
+
+function gravarLembradas(res, config, ids) {
+  const partes = [
+    `${cookieDasLembradas(config)}=${ids.length ? encodeURIComponent(contas.selarLembradas(ids, config.segredo)) : ""}`,
+    "Path=/", "HttpOnly", "SameSite=Lax", `Max-Age=${ids.length ? 365 * 86_400 : 0}`,
+  ];
+  if (config.producao) partes.push("Secure");
+  res.append("Set-Cookie", partes.join("; "));
+}
+
+/** Os ids das contas que ja entraram neste navegador, a mais recente primeiro. */
+export function idsLembrados(req, config) {
+  return contas.abrirLembradas(lerCookies(req.headers.cookie)[cookieDasLembradas(config)], config.segredo);
+}
+
+/** Entrou: a conta vai para a frente da lista deste navegador. */
+export function lembrarConta(req, res, config, id) {
+  gravarLembradas(res, config, [id, ...idsLembrados(req, config).filter((outro) => outro !== id)]);
+}
+
+/** "Esquecer neste navegador": tira a conta da lista, e o passe dela junto. */
+export function esquecerConta(req, res, config, id) {
+  gravarLembradas(res, config, idsLembrados(req, config).filter((outro) => outro !== id));
+  const passes = passesDoNavegador(req, config);
+  passes.delete(id);
+  gravarPasses(res, config, passes);
+}
+
+// O passe de 24 horas (dominio/contas.js): quem digitou a senha neste navegador
+// entra direto ate ele vencer.
+
+const cookieDosPasses = (config) => (config.producao ? "__Host-passes" : "passes");
+
+function gravarPasses(res, config, passes) {
+  const valor = [...passes.values()].join("|");
+  const partes = [
+    `${cookieDosPasses(config)}=${encodeURIComponent(valor)}`,
+    "Path=/", "HttpOnly", "SameSite=Lax", `Max-Age=${valor ? Math.floor(contas.DURACAO_DO_PASSE_MS / 1000) : 0}`,
+  ];
+  if (config.producao) partes.push("Secure");
+  res.append("Set-Cookie", partes.join("; "));
+}
+
+/** Os passes guardados neste navegador, por conta (ainda sem conferir). */
+export function passesDoNavegador(req, config) {
+  return contas.lerPasses(lerCookies(req.headers.cookie)[cookieDosPasses(config)]);
+}
+
+/** A senha conferiu: esta conta entra direto neste navegador pelas proximas 24 horas. */
+export function darPasse(req, res, config, conta) {
+  const passes = passesDoNavegador(req, config);
+  passes.set(conta.id, contas.selarPasse(conta, config.segredo));
+  gravarPasses(res, config, passes);
+}
+
 // --------------------------------------------------------------------- sessao
 
 /** Carrega a sessao e a conta. Conta desligada ou apagada derruba a sessao na hora. */

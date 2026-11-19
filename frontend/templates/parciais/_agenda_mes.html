@@ -1,3 +1,4 @@
+{% from "parciais/_agenda_menu.html" import menu_do_item with context %}
 {% from "parciais/_acoes.html" import acao with context %}
 {#
   O mês em grade: sete colunas, uma linha por semana, os dias de fora do mês
@@ -22,7 +23,7 @@
       <div class="stack" {% if pode_editar %}data-soltar-em="{{ dia.data }}"{% endif %}>
         {% for item in dia.itens %}
           <article class="slot cartao-mini tipo-{{ item.tipo }} {% if item.visibilidade == 'equipe' %}cor-{{ item.equipe_cor }}{% endif %}" data-cartao="{{ item.id }}"
-            {% if pode_editar and not item.demanda %}data-arrastar data-mover="{{ url('mover_item_agenda', item.id) }}" data-de="{{ item.data }}"{% endif %}
+            {% if pode_editar and not item.demanda %}data-arrastar data-mover="{{ url('mover_item_agenda', item.id) }}" data-de="{{ item.data }}"{% endif %} {{ menu_do_item(item) }}
             title="{{ item.titulo }}{% if item.hora %} · {{ item.hora | hora('H:i') }}{% endif %} · {{ item.tipo_rotulo }}{% if item.demanda %} · {{ item.quadro }} · prazo{% elif item.equipe %} · {{ item.equipe }}{% elif item.visibilidade == 'pessoal' %} · só você{% endif %}">
             <a class="t abrir-cartao" href="{% if item.demanda %}{{ url('cartao_detalhe', item.cartao_id) }}{% else %}{{ url('item_agenda_detalhe', item.id) }}{{ agenda_destino }}{% endif %}">
               <i class="mini-cor" aria-hidden="true"></i>

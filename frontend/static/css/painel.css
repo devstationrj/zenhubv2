@@ -443,6 +443,16 @@ td.acoes-tabela .acts{justify-content:flex-end}
 .menu-contexto-item{display:block; width:100%; text-align:left; padding:8px 10px; border-radius:6px; border:0; background:none; color:var(--ink); font:inherit; font-size:13.5px; text-decoration:none; cursor:pointer}
 .menu-contexto-item:hover,.menu-contexto-item:focus-visible{background:var(--surface-2); outline:none}
 .menu-contexto-item.perigoso{color:var(--crit)}
+/* A fileira de cores do menu: bolinhas com a mesma classe cor-<valor> dos cartões. */
+.menu-contexto-cores{display:flex; flex-wrap:wrap; align-items:center; gap:5px; padding:6px 10px 8px; max-width:236px}
+.menu-contexto-rotulo{flex:0 0 100%; font-size:12.5px; color:var(--muted)}
+.menu-contexto-cor{width:22px; height:22px; padding:0; border-radius:50%; border:1px solid var(--line); background:var(--eq, var(--postit, var(--surface-3))); cursor:pointer}
+.menu-contexto-cor:hover,.menu-contexto-cor:focus-visible{outline:2px solid var(--ink); outline-offset:2px}
+/* Na agenda as bolinhas são os tipos (classe tipo-<valor>): as mesmas cores do calendário. */
+.menu-contexto-cor.tipo-gravacao{--eq:#e8893a}.menu-contexto-cor.tipo-live{--eq:#e5534b}.menu-contexto-cor.tipo-publicacao{--eq:#2fa36e}
+.menu-contexto-cor.tipo-reuniao{--eq:#3b7bff}.menu-contexto-cor.tipo-edicao{--eq:#2aa0bd}.menu-contexto-cor.tipo-entrega{--eq:#d4a017}
+.menu-contexto-cor.tipo-evento{--eq:var(--eq-roxo)}
+.menu-contexto-cor[aria-current="true"]{box-shadow:0 0 0 2px var(--flutuante), 0 0 0 4px var(--accent)}
 .menu-contexto-item[disabled]{color:var(--muted); cursor:default}
 .toast{position:fixed; left:50%; bottom:26px; transform:translateX(-50%); z-index:80; background:var(--dica-bg); color:var(--dica-ink); padding:10px 18px; border-radius:var(--r-pill); font-size:13.5px; box-shadow:var(--sombra-2)}
 
@@ -657,6 +667,23 @@ body.sem-ceu #ceu{display:none !important}
 .login-frase{margin:0; font-size:clamp(28px, 3.1vw, 40px); font-weight:600; line-height:1.08; letter-spacing:-.025em; max-width:24ch; text-wrap:balance}
 .login-frase-apoio{margin:18px 0 0; font-size:16px; line-height:1.5; color:var(--destaque-muted); max-width:38ch}
 .login-capa-pe{margin:0; font-size:13px; color:var(--destaque-muted)}
+/* Quem já entrou neste navegador (17/11/2026): na parte branca, a foto e o nome em cima do botão de entrar;
+   as outras contas lembradas ficam em miniatura embaixo, para trocar. */
+.login-pessoa{display:flex; flex-direction:column; align-items:center; gap:12px; margin:0 0 24px; text-align:center}
+.login-pessoa-foto{display:grid; place-items:center; flex:none; width:128px; height:128px; border-radius:50%; overflow:hidden; background:var(--surface-2, var(--line)); color:var(--ink); font-size:40px; font-weight:600; letter-spacing:-.02em}
+.login-pessoa-foto img{width:100%; height:100%; object-fit:cover; display:block}
+.login-pessoa b{font-size:20px; font-weight:600; line-height:1.25; letter-spacing:-.015em; color:var(--ink); overflow-wrap:anywhere}
+.login-pessoas{list-style:none; margin:18px 0 0; padding:16px 0 0; border-top:1px solid var(--line); display:flex; flex-wrap:wrap; gap:8px}
+.login-pessoas a{display:inline-flex; align-items:center; gap:8px; padding:4px 12px 4px 4px; border:1px solid var(--line); border-radius:var(--r-pill); color:var(--ink-2); text-decoration:none; font-size:13.5px}
+.login-pessoas a:hover{border-color:var(--accent); color:var(--ink)}
+.login-pessoas a:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.login-pessoas .login-pessoa-foto{width:28px; height:28px; font-size:11px}
+.login-pessoas b{font-weight:500}
+.so-leitor{position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap}
+/* Com a pessoa escolhida, o botão de entrar é menor, centrado embaixo do nome: retângulo de cantos
+   arredondados, sem borda nem contorno (o foco aparece no tom do botão, não num anel). */
+.login-pessoa ~ .login-caixa .btn.primary{align-self:center; width:auto; min-width:168px; min-height:38px; padding:8px 28px; font-size:14px; border:0; border-radius:10px; box-shadow:none; outline:none}
+.login-pessoa ~ .login-caixa .btn.primary:focus-visible{outline:none; box-shadow:none; background:var(--accent-2)}
 /* O lado direito: a caixa de entrar (ou o formulário de pedir acesso) e, embaixo, o atalho para o outro. */
 .login-lado{display:flex; flex-direction:column; justify-content:center; padding:44px 44px 40px; min-width:0}
 .login-caixa{display:flex; flex-direction:column; gap:20px; min-width:0}
@@ -697,5 +724,8 @@ body.sem-ceu #ceu{display:none !important}
   .login-frase{font-size:28px}
   .login-frase-apoio{font-size:15px; margin-top:12px}
   .login-capa-pe{display:none}
+  .login-pessoa{margin-bottom:18px}
+  .login-pessoa-foto{width:96px; height:96px; font-size:30px}
+  .login-pessoas .login-pessoa-foto{width:28px; height:28px; font-size:11px}
   .login-lado{padding:28px 24px}
 }

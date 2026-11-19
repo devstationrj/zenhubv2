@@ -1104,16 +1104,49 @@ devolver a página do formulário com 200 quando algo está inválido (rotas de 
 sem rede, o formulário é enviado do jeito comum e a tela do servidor explica. Sem JavaScript tudo
 funciona como antes. `test/acoes-inline.test.js` guarda as marcações e as respostas das rotas.
 
-**Botão direito do mouse** (preparado em 15/11/2026, ainda sem ações; `static/js/menu-contexto.js`).
-O HTML marca o que tem menu com `data-menu-contexto="<tipo>"`: hoje o cartão (`cartao`) e a coluna
-(`lista`) do quadro. Cada tipo ganha um **provedor**, `window.ZenMenu.registrar(tipo, el => itens)`,
-que devolve `[{ rotulo, acao, perigoso?, desativado? }]` (`acao` é função ou endereço; `"-"` é
-separador). **Sem provedor, o menu nativo do navegador continua**: por isso o arquivo já está no
-ar antes das ações. Uma janela por vez; Esc, clique fora, rolagem e redimensionar fecham; setas
-andam e Enter aciona. Dentro de campo de texto o menu nativo é preservado. Só mouse: no celular,
-segurar o dedo já é pegar o cartão. O visual (`.menu-contexto`, `painel.css`) é o do menu ⋯ das
-listas. Próximo passo: registrar os provedores de `cartao` (abrir, concluir, mover, arquivar) e
-`lista` (renomear, mover, arquivar) reaproveitando as rotas que já existem.
+**Botão direito do mouse** (gancho em 15/11/2026, ações em 18/11/2026; `static/js/menu-contexto.js` e
+`static/js/menu-quadro.js`). O HTML marca o que tem menu com `data-menu-contexto="<tipo>"`, e cada tipo
+ganha um **provedor**, `window.ZenMenu.registrar(tipo, el => itens)`, que devolve
+`[{ rotulo, acao, perigoso?, desativado? }]` (`acao` é função ou endereço; `"-"` é separador). **Sem
+provedor, ou com a lista vazia, o menu nativo do navegador continua.** Uma janela por vez; Esc, clique
+fora, rolagem e redimensionar fecham; setas andam e Enter aciona. Dentro de campo de texto o menu nativo
+é preservado. Só mouse: no celular, segurar o dedo já é pegar o cartão. O visual (`.menu-contexto`,
+`painel.css`) é o do menu ⋯ das listas.
+**No quadro das Demandas** (`menu-quadro.js`, carregado só nessa aba): o **cartão** oferece Abrir, Abrir
+em nova aba, Editar, **Duplicar**, Concluir/Reabrir, a **fileira de cores**, "Mover para <lista>" (uma
+linha por outra coluna da tela), Arquivar/Restaurar e Excluir…; a **coluna** oferece Adicionar cartão (abre o campo já com o cursor) e as
+mesmas opções do ⋯ dela (enviar no chat, arquivar, renomear, esquerda/direita, excluir). **O menu não cria
+permissão**: o servidor só põe no cartão os endereços do que a pessoa pode fazer (`data-menu-abrir`,
+`-editar`, `-concluir`, `-arquivar`, `-excluir` em `_quadro.html`; mover usa o `data-mover` do arraste),
+e o da coluna aciona os botões que já estão no ⋯ — menos Renomear e Excluir, que vêm de
+`data-menu-renomear` e `data-menu-excluir` da coluna (no ⋯ eles são botões que o React monta, e por um
+instante depois de o quadro se atualizar ainda não estão na tela). Quem só vê recebe "Abrir" no cartão e o menu do
+navegador na coluna; as rotas barram de novo (403). Concluir, mover e arquivar são as rotas de sempre,
+chamadas de fundo por `ZenMenu.enviar` (204; 409 se alguém mexeu antes), e depois o bloco do quadro é
+conferido (`vivo:conferir`), sem recarregar a página. **Trocar a cor** (`POST /demandas/cartoes/<id>/cor/`, `cor_cartao`): as bolinhas são as cores do cartão
+e as criadas na paleta, que o servidor manda no quadro em `data-menu-cores` (só para quem edita) e a rota
+confere de novo (cor que não existe: 422); a atual vem com anel. O menu ganhou para isso um tipo de item,
+`{ rotulo, cores: [{ valor, rotulo }], atual, aoEscolher }`, que qualquer provedor pode usar.
+**Duplicar** (`POST /demandas/cartoes/<id>/duplicar/`, `duplicar_cartao`, em `visoes/cartoes.js`): a
+cópia nasce **logo abaixo do original**, com título "… (cópia)", texto, tipo, cor, prioridade, prazo,
+etiquetas e o checklist desmarcado; **não vão** imagens e anexos, comentários, histórico, responsável,
+"concluída" e "arquivado" — ela nasce aberta, de quem duplicou, e não avisa o sino. Quem só recebeu o
+cartão pelo chat não duplica (403).
+**Excluir nunca é um clique só**: o cartão e a lista abrem a página de
+confirmação. `test/acoes-inline.test.js` guarda as marcações
+e as rotas; `node scripts/verificar-menu-contexto.mjs` faz o clique real no Chrome (editor e leitor).
+**Na Agenda** (`menu-agenda.js`, mesma data; mês, semana e lista): o item oferece Abrir, Abrir em nova
+aba, Editar, **Duplicar**, a fileira **Tipo e cor** e Excluir…. O item da agenda não tem cor própria: a
+cor é a do **tipo** (gravação, live, publicação…), então as bolinhas trocam o tipo
+(`POST /agenda/<id>/tipo/`, `tipo_item_agenda`; tipo que não existe: 422). **Duplicar**
+(`POST /agenda/<id>/duplicar/`, `duplicar_item_agenda`) cria outro compromisso no mesmo dia e hora, com
+"(cópia)" no título e o mesmo tipo, canal, observações e alcance (pessoal, equipe ou as equipes da
+conjunta); o responsável é quem duplicou, as imagens não vão, e a cópia avisa o sino como qualquer item
+novo. As duas rotas pedem o nível de edição e que a conta veja o item (403 para a Diretoria, 404 para
+quem não vê). A marcação é o macro `menu_do_item` (`parciais/_agenda_menu.html`), usado nas três visões;
+a demanda com prazo que a agenda mostra só para ler ganha "Abrir" e mais nada. `test/menu-agenda.test.js` cobre.
+Tipo novo = marcar o HTML e registrar um provedor; os próximos candidatos são o quadro na grade de
+Demandas e o trabalho da esteira.
 
 **Mouse nas Demandas** (22/10/2026): o cartão pode ser pego também pelo título, com cursor de
 arraste. O quadro captura o ponteiro durante o gesto; Esc, perda de foco/captura ou movimento
@@ -1403,6 +1436,31 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   de 44px e texto centralizado. O login continua sendo a frase, não o formulário. Segue os dois temas
   (carrega `tema.js`); usa as fontes e os tokens comuns, com fundo fixo para o céu. Sem degradê, sem vidro,
   sem brilho.
+- **Quem já entrou neste navegador aparece na tela de entrar** (17/11/2026). A **parte branca**
+  mostra a foto da pessoa (iniciais sem foto), o nome embaixo e **um botão só**, Entrar; o cartão preto
+  continua com a frase. A conta mais recente vem escolhida, e as outras lembradas ficam em miniatura
+  embaixo (`.login-pessoas`), para trocar. Navegador sem ninguém lembrado vê o campo de usuário, como
+  antes. (A primeira versão punha as fotos no cartão preto, com um segundo botão Entrar; o usuário pediu
+  a troca no mesmo dia.) A lista é **por navegador**: o cookie `lembradas` (`__Host-lembradas` em
+  produção; HttpOnly, assinado com a `SECRET_KEY`, um ano, até seis contas; `selarLembradas`/`abrirLembradas`
+  em `dominio/contas.js`, `lembrarConta`/`esquecerConta` em `web/seguranca.js`). Esse cookie sozinho só
+  diz quem mostrar. A foto sai por `/contas/entrar/foto/<conta>/`, sem login, mas só para conta que está
+  no cookie daquele navegador (404 para o resto); conta bloqueada ou excluída some sozinha. Com a pessoa
+  escolhida a tela tem **só foto, nome e botão**: os textos de ajuda, "Pedir acesso" e os links de trocar
+  e esquecer foram escondidos a pedido (17/11/2026). Continuam valendo, sem link na tela,
+  `/contas/entrar/?conta=outra` (devolve o campo de usuário, para uma conta que nunca entrou ali) e
+  `POST /contas/entrar/esquecer/` (CSRF; tira a conta da lista e o passe dela). Sem migração.
+  **O passe de 24 horas** (mesmo dia, decisão do usuário): quem digitou a senha num navegador **entra
+  direto, sem senha, pelas 24 horas seguintes** — o botão Entrar é um POST
+  em `/contas/entrar/direto/` (`entrar_direto`, CSRF), e a caixa nem mostra o campo de senha (por isso o
+  React não a assume). Passado o prazo, o campo de senha volta a aparecer entre o nome e o botão. O passe é o
+  cookie `passes` (`__Host-passes`; HttpOnly, 24 h): por conta, `id:vence:assinatura`, com a assinatura
+  feita sobre a conta, o vencimento e **o hash da senha atual** (`selarPasse`/`passeVale`). Por isso
+  trocar a senha derruba o passe em todo navegador, conta bloqueada não entra, e entrar com o passe **não
+  o renova** (as 24 horas contam da última senha digitada). **"Sair" não apaga o passe**: num computador
+  compartilhado, quem senta depois entra como a pessoa por até um dia — e hoje não há botão na tela
+  para esquecer a conta. Cada entrada sem senha vai para o log (`[acesso] entrou sem senha, com o passe de
+  24h`). A sessão de quem não sai continua durando o que durava (`diasDeSessao`). `test/contas-lembradas.test.js` cobre.
 - **Sem framework de frontend nas telas do painel.** Templates e CSS; JavaScript só onde
   paga o custo. **As exceções são quatro ilhas React**: a caixa de entrar, os botões de ação, o
   palco do Mural (mosaico e esteira, 03/11/2026) e os gráficos das Métricas e da Visão geral (10/11/2026). **A caixa de entrar é React** (desde 01/10/2026): o fonte é `frontend/fonte/login.jsx` e `npm run build` gera

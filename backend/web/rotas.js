@@ -25,6 +25,9 @@ export const ROTAS = {
   excluir_item_agenda: "/agenda/:pk/excluir/",
   item_agenda_detalhe: "/agenda/:pk/",
   mover_item_agenda: "/agenda/:pk/mover/",
+  // Do botao direito da agenda (static/js/menu-agenda.js): duplicar e trocar o tipo.
+  duplicar_item_agenda: "/agenda/:pk/duplicar/",
+  tipo_item_agenda: "/agenda/:pk/tipo/",
   anexar_imagens_agenda: "/agenda/:pk/imagens/",
   capa_imagem_agenda: "/agenda/:pk/imagens/:anexo/capa/",
   excluir_imagem_agenda: "/agenda/:pk/imagens/:anexo/excluir/",
@@ -68,6 +71,9 @@ export const ROTAS = {
   item_checklist_cartao: "/demandas/cartoes/:pk/checklist/:item/",
   excluir_item_cartao: "/demandas/cartoes/:pk/checklist/:item/excluir/",
   arquivar_cartao: "/demandas/cartoes/:pk/arquivar/",
+  // Do botao direito do quadro (static/js/menu-quadro.js): trocar a cor e duplicar.
+  cor_cartao: "/demandas/cartoes/:pk/cor/",
+  duplicar_cartao: "/demandas/cartoes/:pk/duplicar/",
   enviar_cartao_chat: "/demandas/cartoes/:pk/enviar-chat/",
   atribuir_cartao: "/demandas/cartoes/:pk/responsavel/",
   anexar_imagens_cartao: "/demandas/cartoes/:pk/imagens/",
@@ -172,6 +178,11 @@ export const ROTAS = {
   liberar_aba: "/administracao/abas/:aba/",
 
   entrar: "/contas/entrar/",
+  // Quem ja entrou neste navegador: a foto na tela de entrar e o "esquecer".
+  foto_lembrada: "/contas/entrar/foto/:pk/",
+  esquecer_conta: "/contas/entrar/esquecer/",
+  // Entrar sem senha, com o passe de 24 horas de quem ja digitou a senha neste navegador.
+  entrar_direto: "/contas/entrar/direto/",
   pedir_acesso: "/contas/pedir-acesso/",
   // Pesquisa anônima: a página é pública (sem login); o painel é só de quem administra.
   pesquisa: "/pesquisa/",

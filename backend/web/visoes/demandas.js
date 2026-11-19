@@ -11,6 +11,7 @@
 // autorizar o acesso ao restante do quadro (dominio/demandas-chat.js).
 
 import { CORES_ANOTACAO } from "../../dominio/modelos.js";
+import { paletaDeCores } from "../../dominio/paleta.js";
 import { agoraParaBanco } from "../../dominio/tempo.js";
 import { colaboracaoDoCartao, contasDoCartao, etiquetasDoCartao, etiquetasParaBanco } from "../../dominio/cartoes.js";
 import { contasParaConversar } from "../../dominio/chat.js";
@@ -450,6 +451,8 @@ export function registrarDemandas(app, ctx) {
         importado: req.query.importado,
         pessoas: listaUnica ? [] : await quadros.pessoasDoQuadro(banco, acesso.quadro),
         cores: CORES_ANOTACAO,
+        // As cores do botao direito do cartao: as fixas e as criadas na paleta.
+        cores_do_menu: acesso.pode_editar ? (await paletaDeCores(banco, CORES_ANOTACAO)).map(([valor, rotulo]) => ({ valor, rotulo })) : [],
       },
     });
   }

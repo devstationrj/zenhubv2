@@ -16,7 +16,7 @@ import * as repositorio from "../../dominio/repositorio.js";
 import { DEFINICOES } from "../definicoes.js";
 import { dataValida } from "../../dominio/tempo.js";
 import { ROTAS, url } from "../rotas.js";
-import { exigirEdicao, exigirLogin } from "../seguranca.js";
+import { ehChamadaDeFundo, exigirEdicao, exigirLogin } from "../seguranca.js";
 import { formatarData } from "../templates.js";
 import { fluxoDeCriacao, fluxoDeEdicao, fluxoDeExclusao } from "./crud.js";
 import { destinoSeguro, hojeDaEmpresa, idDe, naoEncontrado, paginaOuBloco } from "./comum.js";
@@ -134,7 +134,9 @@ export function registrarAgenda(app, ctx) {
     return paginaOuBloco(req, res, {
       pagina: "paginas/agenda.html",
       blocos: { principal: bloco },
-      dados: { aba: "agenda", titulo: "Agenda", ver, hoje, ...dados, agenda_contexto: contexto, agenda_sufixo: sufixo,
+      dados: { aba: "agenda", titulo: "Agenda", ver, hoje, ...dados,
+        // Os tipos do botao direito (cada um com a sua cor), so para quem edita.
+        tipos_do_menu: res.locals.pode_editar ? TIPOS_AGENDA.map(([valor, rotulo]) => ({ valor, rotulo })) : [], agenda_contexto: contexto, agenda_sufixo: sufixo,
         agenda_periodo: periodo.toString(), agenda_selecionadas: contexto.equipes.filter((e) => contexto.selecionadas.includes(e.id)),
         agenda_destino: contexto.contexto ? `?next=${encodeURIComponent(url("agenda") + dados.voltar)}` : "" },
     });
@@ -206,6 +208,44 @@ export function registrarAgenda(app, ctx) {
       moveu = para === de ? de === item.data : await servicos.moverItemAgenda(id, de, para);
     }
     return respostaDeMover(req, res, moveu, destinoSeguro(req, url("agenda")));
+  });
+
+  // ---------------------------------------- o botao direito (menu-agenda.js)
+
+  /** Depois de uma acao do menu: 204 para a chamada de fundo, senao de volta a agenda. */
+  const voltarDoMenu = (req, res) => (ehChamadaDeFundo(req) ? res.status(204).end() : res.redirect(destinoSeguro(req, url("agenda"))));
+
+  /**
+   * Duplicar: outro compromisso no mesmo dia e hora, com "(cópia)" no titulo, o mesmo
+   * tipo, canal, observacoes e alcance (pessoal, equipe ou as equipes da conjunta).
+   * O responsavel e quem duplicou, como em todo item criado; as imagens nao vao.
+   */
+  app.post(ROTAS.duplicar_item_agenda, exigirEdicao, async (req, res) => {
+    const id = idDe(req.params.pk);
+    if (!id || !(await itemVisivel(req, id))) return naoEncontrado(res);
+    const original = await repositorio.obter(banco, "itemagenda", id);
+    const r = await servicos.criar("itemagenda", {
+      titulo: `${String(original.titulo).slice(0, 192)} (cópia)`,
+      data: original.data, hora: original.hora, tipo: original.tipo, canal: original.canal,
+      visibilidade: original.visibilidade, equipe: original.equipe_id ?? null,
+      // As equipes da conjunta vão na mesma transação do item (repositorio.inserir).
+      equipes: original.equipes ?? [],
+      observacoes: original.observacoes, imagem: "",
+      responsavel: await pessoaDoUsuario(banco, servicos, req.usuario),
+    });
+    if (!r.ok) return res.status(409).end();
+    return voltarDoMenu(req, res);
+  });
+
+  /** Trocar o tipo (e com ele a cor do item) sem abrir o formulario. */
+  app.post(ROTAS.tipo_item_agenda, exigirEdicao, async (req, res) => {
+    const id = idDe(req.params.pk);
+    if (!id || !(await itemVisivel(req, id))) return naoEncontrado(res);
+    const tipo = String(req.body.tipo ?? "");
+    if (!TIPOS_AGENDA.some(([valor]) => valor === tipo)) return res.status(422).json({ ok: false, erro: "Escolha um dos tipos da lista." });
+    const r = await servicos.atualizar("itemagenda", id, { tipo });
+    if (!r.ok) return naoEncontrado(res);
+    return voltarDoMenu(req, res);
   });
 
   registrarImagens(app, ctx, IMAGENS_DO_ITEM);

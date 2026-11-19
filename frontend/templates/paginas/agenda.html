@@ -68,7 +68,7 @@
   servidor avisa pelo canal de tempo real e a tela pede este mesmo endereço de
   novo (com a mesma visão e o mesmo período) para trocar só o que mudou.
 #}
-<div class="{% if ver == 'semana' %}week{% elif ver == 'lista' %}agenda-lista{% else %}mes{% endif %}" {% if ver != "lista" %}data-quadro="data"{% endif %} data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="agenda">
+<div class="{% if ver == 'semana' %}week{% elif ver == 'lista' %}agenda-lista{% else %}mes{% endif %}" {% if ver != "lista" %}data-quadro="data"{% endif %} {% if tipos_do_menu | length %}data-menu-tipos="{{ tipos_do_menu | dump }}"{% endif %} data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="agenda">
   {% if ver == "semana" %}{% include "parciais/_agenda_semana.html" %}
   {% elif ver == "lista" %}{% include "parciais/_agenda_lista.html" %}
   {% else %}{% include "parciais/_agenda_mes.html" %}{% endif %}

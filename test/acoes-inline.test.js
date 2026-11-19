@@ -108,3 +108,120 @@ test("os scripts não têm manipulador inline e o menu só toma o clique quando 
   assert.match(menu, /if \(!provedor\) return;/, "sem provedor, o menu do navegador continua");
   assert.match(menu, /window\.ZenMenu = \{ registrar: registrar/);
 });
+
+// ------------------------------------------------- as ações do botão direito (18/11/2026)
+
+test("o cartão leva ao menu só os endereços do que a pessoa pode fazer; quem só vê só abre", async () => {
+  const html = (await dona.get(`/demandas/${quadroId}/`)).texto;
+  assert.match(html, /js\/menu-quadro\.js/);
+  const marca = new RegExp(`data-cartao="${cartaoId}"[^>]*`).exec(html)[0];
+  assert.match(marca, new RegExp(`data-menu-abrir="/demandas/cartoes/${cartaoId}/"`));
+  assert.match(marca, new RegExp(`data-menu-editar="/demandas/cartoes/${cartaoId}/editar/[?]next=`));
+  assert.match(marca, new RegExp(`data-menu-concluir="/demandas/cartoes/${cartaoId}/concluir/" data-menu-concluida="0"`));
+  assert.match(marca, new RegExp(`data-menu-arquivar="/demandas/cartoes/${cartaoId}/arquivar/" data-menu-arquivado="0"`));
+  assert.match(marca, new RegExp(`data-menu-excluir="/demandas/cartoes/${cartaoId}/excluir/"`));
+
+  const idLeitor = await app.criarConta("so-ve", "Marketing");
+  await app.banco.inserir("core_quadromembro", { quadro_id: quadroId, usuario_id: idLeitor, pode_editar: 0 });
+  const leitor = app.navegador();
+  await leitor.entrar("so-ve");
+  const doLeitor = new RegExp(`data-cartao="${cartaoId}"[^>]*`).exec((await leitor.get(`/demandas/${quadroId}/`)).texto)[0];
+  assert.match(doLeitor, /data-menu-abrir=/);
+  assert.doesNotMatch(doLeitor, /data-menu-(editar|concluir|arquivar|excluir)=|data-mover=/);
+  // E as rotas barram de qualquer jeito, mesmo com o endereço na mão.
+  await leitor.get(`/demandas/${quadroId}/`);
+  for (const [rota, corpo] of [["concluir", {}], ["arquivar", { arquivado: "1" }], ["mover", { lista: listaId }]]) {
+    assert.equal((await leitor.post(`/demandas/cartoes/${cartaoId}/${rota}/`, corpo, fetch)).status, 403, rota);
+  }
+});
+
+test("as rotas que o menu chama respondem ao envio de fundo: mover, concluir e arquivar", async () => {
+  const novo = await g.criarCartao({ lista: listaId, titulo: "Do menu", tipo: "demanda" }, { id: (await app.banco.um("SELECT id FROM auth_user WHERE username = 'dona'")).id });
+  const listas = await app.banco.consultar("SELECT id FROM core_lista WHERE quadro_id = ? ORDER BY posicao, id", [quadroId]);
+  const destino = listas[1].id;
+  await dona.get(`/demandas/${quadroId}/`);
+  const ver = () => app.banco.um("SELECT lista_id, concluida, arquivado FROM core_cartao WHERE id = ?", [novo]);
+
+  assert.equal((await dona.post(`/demandas/cartoes/${novo}/mover/`, { de: listaId, lista: destino }, fetch)).status, 204);
+  assert.equal((await ver()).lista_id, destino);
+  // "de" desatualizado (alguém moveu antes): 409, e nada muda.
+  assert.equal((await dona.post(`/demandas/cartoes/${novo}/mover/`, { de: listaId, lista: listaId }, fetch)).status, 409);
+  assert.equal((await ver()).lista_id, destino);
+
+  assert.equal((await dona.post(`/demandas/cartoes/${novo}/concluir/`, {}, fetch)).status, 204);
+  assert.equal(Number((await ver()).concluida), 1);
+  assert.equal((await dona.post(`/demandas/cartoes/${novo}/arquivar/`, { arquivado: "1" }, fetch)).status, 204);
+  assert.equal(Number((await ver()).arquivado), 1);
+  assert.equal((await dona.post(`/demandas/cartoes/${novo}/arquivar/`, { arquivado: "0" }, fetch)).status, 204);
+  assert.equal(Number((await ver()).arquivado), 0);
+});
+
+test("trocar a cor pelo menu: só cor que existe, e quem só vê não troca", async () => {
+  const html = (await dona.get(`/demandas/${quadroId}/`)).texto;
+  assert.match(html, /data-menu-cores="\[\{&quot;valor&quot;:&quot;amarelo&quot;,&quot;rotulo&quot;:&quot;Amarelo&quot;\}/);
+  assert.match(html, new RegExp(`data-menu-mudar-cor="/demandas/cartoes/${cartaoId}/cor/" data-menu-cor="amarelo"`));
+  const cor = async () => (await app.banco.um("SELECT cor FROM core_cartao WHERE id = ?", [cartaoId])).cor;
+
+  assert.equal((await dona.post(`/demandas/cartoes/${cartaoId}/cor/`, { cor: "roxo" }, fetch)).status, 204);
+  assert.equal(await cor(), "roxo");
+  for (const invalida of ["", "preto", "p999999", "roxo\" onload=\"x"]) {
+    assert.equal((await dona.post(`/demandas/cartoes/${cartaoId}/cor/`, { cor: invalida }, fetch)).status, 422, invalida);
+  }
+  assert.equal(await cor(), "roxo");
+  // Uma cor criada na paleta também vale.
+  const { garantirCor } = await import("../backend/dominio/paleta.js");
+  const criada = await garantirCor(app.banco, "#123456");
+  assert.equal((await dona.post(`/demandas/cartoes/${cartaoId}/cor/`, { cor: criada }, fetch)).status, 204);
+  assert.equal(await cor(), criada);
+
+  const leitor = app.navegador();
+  await leitor.entrar("so-ve");
+  const doLeitor = (await leitor.get(`/demandas/${quadroId}/`)).texto;
+  assert.doesNotMatch(doLeitor, /data-menu-cores=|data-menu-mudar-cor=|data-menu-duplicar=/);
+  assert.equal((await leitor.post(`/demandas/cartoes/${cartaoId}/cor/`, { cor: "azul" }, fetch)).status, 403);
+  assert.equal((await leitor.post(`/demandas/cartoes/${cartaoId}/duplicar/`, {}, fetch)).status, 403);
+  assert.equal((await leitor.post(`/demandas/cartoes/${cartaoId}/cor/`, { cor: "azul" }, { comCsrf: false })).status, 403);
+  assert.equal(await cor(), criada);
+});
+
+test("duplicar: a cópia nasce logo abaixo, aberta, com o conteúdo e o checklist desmarcado", async () => {
+  const idDona = (await app.banco.um("SELECT id FROM auth_user WHERE username = 'dona'")).id;
+  const original = await g.criarCartao({ lista: listaId, titulo: "Roteiro", texto: "Três blocos", tipo: "demanda", prioridade: "alta", prazo: "2026-12-01", cor: "azul" }, { id: idDona });
+  await app.banco.inserir("core_cartaoitem", { cartao_id: original, grupo: "Checklist", texto: "Gravar", feito: 1, posicao: 0 });
+  await app.banco.inserir("core_cartaocomentario", { cartao_id: original, usuario_id: idDona, autor_externo: "", texto: "não vai", criado_em: "2026-11-18 10:00:00.000000" });
+  await app.banco.executar("UPDATE core_cartao SET concluida = 1, responsavel_id = ?, imagem = 'quadros/x.png' WHERE id = ?", [idDona, original]);
+  const antes = Number((await app.banco.um("SELECT COUNT(*) AS n FROM core_cartao WHERE lista_id = ?", [listaId])).n);
+  await dona.get(`/demandas/${quadroId}/`);
+
+  assert.equal((await dona.post(`/demandas/cartoes/${original}/duplicar/`, {}, fetch)).status, 204);
+  const copia = await app.banco.um("SELECT * FROM core_cartao WHERE titulo = 'Roteiro (cópia)'");
+  const o = await app.banco.um("SELECT * FROM core_cartao WHERE id = ?", [original]);
+  assert.equal(Number((await app.banco.um("SELECT COUNT(*) AS n FROM core_cartao WHERE lista_id = ?", [listaId])).n), antes + 1);
+  assert.equal(copia.lista_id, listaId);
+  assert.equal(copia.posicao, o.posicao + 1, "logo abaixo do original");
+  assert.deepEqual([copia.texto, copia.tipo, copia.prioridade, copia.cor, String(copia.prazo).slice(0, 10)], ["Três blocos", "demanda", "alta", "azul", "2026-12-01"]);
+  assert.deepEqual([Number(copia.concluida), Number(copia.arquivado), copia.responsavel_id, copia.imagem, copia.criado_por_id], [0, 0, null, "", idDona]);
+  const itens = await app.banco.consultar("SELECT texto, feito FROM core_cartaoitem WHERE cartao_id = ?", [copia.id]);
+  assert.deepEqual(itens.map((i) => [i.texto, Number(i.feito)]), [["Gravar", 0]]);
+  assert.equal(Number((await app.banco.um("SELECT COUNT(*) AS n FROM core_cartaocomentario WHERE cartao_id = ?", [copia.id])).n), 0);
+  // As posições da lista continuam sem repetição.
+  const posicoes = (await app.banco.consultar("SELECT posicao FROM core_cartao WHERE lista_id = ?", [listaId])).map((c) => c.posicao);
+  assert.equal(new Set(posicoes).size, posicoes.length);
+  // O original não mudou.
+  assert.deepEqual([o.titulo, Number(o.concluida)], ["Roteiro", 1]);
+  // Título no limite: a cópia continua cabendo nos 200 caracteres.
+  const longo = await g.criarCartao({ lista: listaId, titulo: "T".repeat(200), tipo: "demanda" }, { id: idDona });
+  assert.equal((await dona.post(`/demandas/cartoes/${longo}/duplicar/`, {}, fetch)).status, 204);
+  assert.ok((await app.banco.um("SELECT titulo FROM core_cartao WHERE titulo LIKE ?", ["T%(cópia)"])).titulo.length <= 200);
+});
+
+test("o menu do quadro não monta HTML com texto de ninguém e manda o token de CSRF", () => {
+  const fonte = readFileSync(new URL("../frontend/static/js/menu-quadro.js", import.meta.url), "utf8");
+  assert.doesNotMatch(fonte, /innerHTML\s*=/);
+  assert.doesNotMatch(fonte, /eval\(/);
+  const menu = readFileSync(new URL("../frontend/static/js/menu-contexto.js", import.meta.url), "utf8");
+  assert.match(menu, /"X-Requested-With": "fetch", "X-CSRF-Token": /);
+  assert.match(fonte, /window\.ZenMenu\.enviar/);
+  assert.match(fonte, /ZenMenu\.registrar\("cartao"/);
+  assert.match(fonte, /ZenMenu\.registrar\("lista"/);
+});

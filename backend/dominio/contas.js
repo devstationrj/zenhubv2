@@ -173,6 +173,97 @@ function lerCookie(valor, segredo) {
   return a.length === b.length && timingSafeEqual(a, b) ? id : null;
 }
 
+// ------------------------------------------------- contas lembradas no navegador
+//
+// Quem ja entrou neste navegador aparece na tela de entrar com foto e nome
+// (17/11/2026). A lista de contas mora num cookie assinado, separado da sessao:
+// sozinha nao da acesso a nada, so diz quem mostrar. Quem da acesso sem senha, por
+// 24 horas, e o passe (mais abaixo).
+
+const MAXIMO_DE_LEMBRADAS = 6;
+const marcaDasLembradas = (corpo, segredo) =>
+  createHmac("sha256", segredo).update(`lembradas:${corpo}`).digest("base64url");
+
+/** O valor do cookie para esta lista de ids (a mais recente primeiro). */
+export function selarLembradas(ids, segredo) {
+  const corpo = ids.slice(0, MAXIMO_DE_LEMBRADAS).join("-");
+  return `${corpo}.${marcaDasLembradas(corpo, segredo)}`;
+}
+
+/** Os ids do cookie, se a assinatura confere; senao lista vazia. */
+export function abrirLembradas(valor, segredo) {
+  if (typeof valor !== "string" || !/^\d+(?:-\d+)*\.[\w-]+$/.test(valor)) return [];
+  const ponto = valor.indexOf(".");
+  const corpo = valor.slice(0, ponto);
+  const a = Buffer.from(marcaDasLembradas(corpo, segredo));
+  const b = Buffer.from(valor.slice(ponto + 1));
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return [];
+  return [...new Set(corpo.split("-").map(Number))].slice(0, MAXIMO_DE_LEMBRADAS);
+}
+
+/** Nome, login e foto das contas lembradas, na ordem dos ids. Conta bloqueada ou apagada some. */
+export async function contasLembradas(banco, ids) {
+  if (!ids.length) return [];
+  const linhas = await banco.consultar(
+    `SELECT u.id, u.username, u.password, u.first_name, u.last_name, u.is_active, r.nome, r.foto
+       FROM auth_user u LEFT JOIN core_responsavel r ON r.usuario_id = u.id
+      WHERE u.id IN (${ids.map(() => "?").join(", ")})`,
+    ids,
+  );
+  const porId = new Map(linhas.filter((l) => l.is_active).map((l) => [Number(l.id), l]));
+  return ids.filter((id) => porId.has(id)).map((id) => {
+    const l = porId.get(id);
+    return {
+      id,
+      username: l.username,
+      nome: l.nome || [l.first_name, l.last_name].filter(Boolean).join(" ") || l.username,
+      foto: l.foto || "",
+      // So para conferir o passe (abaixo); nunca vai para a tela.
+      hashDaSenha: l.password,
+    };
+  });
+}
+
+// ----------------------------------------------------- o passe de 24 horas
+//
+// Quem digitou a senha neste navegador entra direto, sem senha, pelas 24 horas
+// seguintes (17/11/2026, decisao do usuario): "Sair" nao o apaga, e passado o
+// prazo a senha volta a ser pedida. O passe mora num cookie HttpOnly e e uma
+// assinatura sobre a conta, a hora em que vence e o hash da senha de agora:
+// trocar a senha (ou a SECRET_KEY) invalida todos os passes da conta, e entrar
+// com o passe nao o renova — as 24 horas contam da ultima vez que a senha foi
+// digitada. Conta bloqueada nao entra: quem confere e a rota.
+
+export const DURACAO_DO_PASSE_MS = 24 * 3_600_000;
+const marcaDoPasse = (id, expira, hashDaSenha, segredo) =>
+  createHmac("sha256", segredo).update(`passe:${id}:${expira}:${hashDaSenha}`).digest("base64url");
+
+/** O passe desta conta, valendo 24 horas a partir de `agora`: "id:vence:assinatura". */
+export function selarPasse(conta, segredo, agora = Date.now()) {
+  const expira = agora + DURACAO_DO_PASSE_MS;
+  return `${conta.id}:${expira}:${marcaDoPasse(conta.id, expira, conta.hashDaSenha, segredo)}`;
+}
+
+/** Os passes do cookie (separados por "|"), por conta. Nao confere nada: e so a leitura. */
+export function lerPasses(valor) {
+  const passes = new Map();
+  for (const parte of String(valor ?? "").split("|").slice(0, MAXIMO_DE_LEMBRADAS)) {
+    const achado = /^(\d{1,12}):(\d{10,16}):([\w-]{20,64})$/.exec(parte);
+    if (achado) passes.set(Number(achado[1]), parte);
+  }
+  return passes;
+}
+
+/** O passe e desta conta, da senha de agora, e ainda nao venceu? */
+export function passeVale(passe, conta, segredo, agora = Date.now()) {
+  if (typeof passe !== "string" || !conta?.hashDaSenha) return false;
+  const [id, expira, marca] = passe.split(":");
+  if (Number(id) !== conta.id || !(Number(expira) > agora)) return false;
+  const a = Buffer.from(marcaDoPasse(conta.id, Number(expira), conta.hashDaSenha, segredo));
+  const b = Buffer.from(String(marca));
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 function emDias(dias, agora = new Date()) {
   return instanteParaBanco(new Date(agora.getTime() + dias * 86_400_000));
 }

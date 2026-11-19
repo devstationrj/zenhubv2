@@ -14,7 +14,7 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 
-function Login({ acao, csrf, proximo, erro, usuarioInicial, senhaInicial }) {
+function Login({ acao, csrf, proximo, erro, usuarioInicial, senhaInicial, conta }) {
   const [usuario, setUsuario] = useState(usuarioInicial);
   const [senha, setSenha] = useState(senhaInicial);
   const [senhaVisivel, setSenhaVisivel] = useState(false);
@@ -25,23 +25,34 @@ function Login({ acao, csrf, proximo, erro, usuarioInicial, senhaInicial }) {
 
   return (
     <>
-      <div className="login-marca">
-        <b>Zen Plus</b>
-      </div>
+      {/* Com a conta escolhida, a foto e o nome (que o servidor põe acima da caixa) fazem o papel do título. */}
+      {!conta && (
+        <div className="login-marca">
+          <b>Zen Plus</b>
+        </div>
+      )}
 
       {erro && <div className="login-erro" role="alert">{erro}</div>}
 
       <form method="post" action={acao} className="login-campos" onSubmit={() => setEnviando(true)}>
         <input type="hidden" name="_csrf" value={csrf} />
 
-        <label className="field" htmlFor="id_username">
-          <span>Usuário</span>
-          <input
-            type="text" name="username" id="id_username" value={usuario}
-            onChange={(e) => setUsuario(e.target.value)}
-            autoComplete="username" autoCapitalize="none" autoFocus={!usuarioInicial} required
-          />
-        </label>
+        {conta ? (
+          // A conta já está escolhida (quem já entrou neste navegador): só a senha.
+          <>
+            <input type="hidden" name="conta" value={conta} />
+            <input type="text" name="username" id="id_username" value={usuario} autoComplete="username" readOnly hidden />
+          </>
+        ) : (
+          <label className="field" htmlFor="id_username">
+            <span>Usuário</span>
+            <input
+              type="text" name="username" id="id_username" value={usuario}
+              onChange={(e) => setUsuario(e.target.value)}
+              autoComplete="username" autoCapitalize="none" autoFocus={!usuarioInicial} required
+            />
+          </label>
+        )}
 
         <label className="field" htmlFor="id_password">
           <span>Senha</span>
@@ -50,7 +61,7 @@ function Login({ acao, csrf, proximo, erro, usuarioInicial, senhaInicial }) {
               type={senhaVisivel ? "text" : "password"} name="password" id="id_password" value={senha}
               onChange={(e) => setSenha(e.target.value)} onKeyUp={olharCaps} onKeyDown={olharCaps}
               onBlur={() => setCapsLigado(false)}
-              autoComplete="current-password" required aria-describedby="aviso-caps"
+              autoComplete="current-password" required aria-describedby="aviso-caps" autoFocus={Boolean(conta)}
             />
             <button
               type="button" className="login-olho" aria-pressed={senhaVisivel}
@@ -70,9 +81,11 @@ function Login({ acao, csrf, proximo, erro, usuarioInicial, senhaInicial }) {
         </button>
       </form>
 
-      <p className="login-ajuda">
-        Sem acesso? Fale com o administrador — as contas são criadas uma a uma.
-      </p>
+      {!conta && (
+        <p className="login-ajuda">
+          Sem acesso? Fale com o administrador — as contas são criadas uma a uma.
+        </p>
+      )}
     </>
   );
 }
@@ -87,7 +100,8 @@ if (raiz) {
       proximo={dados.proximo ?? ""}
       erro={dados.erro ?? ""}
       // O que a pessoa (ou o gerenciador de senhas) já digitou antes de o React chegar.
-      usuarioInicial={raiz.querySelector("#id_username")?.value ?? ""}
+      usuarioInicial={dados.usuario ?? raiz.querySelector("#id_username")?.value ?? ""}
+      conta={dados.conta ?? ""}
       senhaInicial={raiz.querySelector("#id_password")?.value ?? ""}
     />,
   );
