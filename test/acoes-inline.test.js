@@ -62,7 +62,12 @@ test("quadro novo entra no fim, não na ordem do nome", async () => {
   const conta = (await app.banco.um("SELECT id FROM auth_user WHERE username = 'dona'")).id;
   const nomes = ["Zebra", "Abelha"];
   for (const nome of nomes) {
-    await app.banco.executar("UPDATE core_quadro SET criado_em = datetime(criado_em, '-1 minute') WHERE dono_id = ?", [conta]);
+    // Os quadros que já existem vão para o passado, na ordem em que estão. Datas escritas
+    // por extenso: datetime() só existe no SQLite e o CI roda no PostgreSQL.
+    const antigos = await app.banco.consultar("SELECT id FROM core_quadro WHERE dono_id = ? ORDER BY criado_em, id", [conta]);
+    for (const [i, quadro] of antigos.entries()) {
+      await app.banco.executar("UPDATE core_quadro SET criado_em = ? WHERE id = ?", [`2026-01-01 00:0${i}:00.000000`, quadro.id]);
+    }
     await g.criarQuadro({ id: conta }, nome);
   }
   const html = (await dona.get("/demandas/")).texto;
