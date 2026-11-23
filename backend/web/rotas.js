@@ -51,6 +51,8 @@ export const ROTAS = {
   quadro: "/demandas/:pk/",
   editar_quadro: "/demandas/:pk/editar/",
   excluir_quadro: "/demandas/:pk/excluir/",
+  // Do botao direito na lista de quadros (static/js/menu-quadro.js): trocar a cor.
+  cor_quadro: "/demandas/:pk/cor/",
   compartilhar_quadro: "/demandas/:pk/compartilhar/",
   remover_membro: "/demandas/:pk/compartilhar/:conta/remover/",
   sair_do_quadro: "/demandas/:pk/sair/",

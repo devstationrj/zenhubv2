@@ -2,6 +2,8 @@
 // duplicar, trocar a cor, concluir, mover de lista, arquivar, excluir) e o da coluna (adicionar cartão e as opções
 // do ⋯), para quem edita; quem só vê recebe "Abrir" no cartão e o menu do navegador na coluna.
 // E o da Agenda (mês, semana e lista): abrir, editar, duplicar, trocar o tipo e excluir.
+// E os de 20/11/2026: a lista de quadros (cor, sair, excluir), a esteira (aprovar, mover),
+// os arquivos e o chat (reagir, apagar a mensagem, as opções da conversa).
 // Chrome headless com banco temporário e contas fictícias: não toca no local.
 //
 //   node scripts/verificar-menu-contexto.mjs
@@ -11,6 +13,7 @@ import { spawn } from "node:child_process";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { liberarAba } from "../backend/dominio/configuracao.js";
 import { criarGravacoesDosQuadros } from "../backend/dominio/quadros.js";
 import * as repositorio from "../backend/dominio/repositorio.js";
 import { hojeNoFuso } from "../backend/dominio/tempo.js";
@@ -267,8 +270,140 @@ try {
   assert.ok(await app.banco.um("SELECT id FROM core_itemagenda WHERE id = ?", [compromisso]), "o item não some com um clique");
   passo("agenda: semana, lista e excluir com confirmação");
 
+  // --------------------------------------------------------- a lista de quadros (dono)
+  const corQuadro = async () => (await app.banco.um("SELECT cor FROM core_quadro WHERE id = ?", [quadro])).cor;
+  const Q = `[data-menu-contexto="quadro"][data-quadro-id="${quadro}"]`;
+  await t.navegar("/demandas/");
+  assert.equal(await t.direito(Q), true, "o menu abre no quadro da lista");
+  const doQuadro = await t.itens();
+  assert.deepEqual(doQuadro.slice(0, 4), ["Abrir", "Abrir em nova aba", "Personalizar", "Compartilhar"]);
+  assert.equal(doQuadro.at(-1), "Excluir…");
+  assert.ok(!doQuadro.includes("Sair do quadro…"), "o dono não sai do próprio quadro");
+  const coresQ = await t.cores();
+  assert.deepEqual(coresQ.map((b) => b.nome), ["Azul", "Verde", "Laranja", "Rosa", "Roxo", "Ciano", "Cinza"]);
+  assert.deepEqual(coresQ.filter((b) => b.atual).map((b) => b.nome), ["Azul"]);
+  assert.equal(new Set(coresQ.map((b) => b.fundo)).size, 7, `cada cor do quadro é uma: ${JSON.stringify(coresQ.map((b) => b.fundo))}`);
+  await t.foto("08-quadros-menu");
+  await t.evaluate("window.__mesmaPagina = true");
+  assert.ok(await t.pintar("Verde"));
+  await t.esperar(async () => (await corQuadro()) === "verde", "não trocou a cor do quadro");
+  await t.esperar(() => t.evaluate(`document.querySelector('${Q} .quadro-cor-verde') !== null`), "o quadro não mudou de cor na tela");
+  assert.equal(await t.evaluate("window.__mesmaPagina === true"), true, "a lista de quadros não recarregou");
+  await t.direito(Q);
+  assert.ok(await t.escolher("Excluir…"));
+  await t.esperar(() => t.evaluate(`location.pathname === "/demandas/${quadro}/excluir/" && document.readyState === "complete"`), "não abriu a confirmação do quadro");
+  assert.ok(await app.banco.um("SELECT id FROM core_quadro WHERE id = ?", [quadro]), "o quadro não some com um clique");
+  passo("lista de quadros: cor e excluir com confirmação");
+
+  // -------------------------------------------------------------------------- a esteira
+  const equipe = await app.equipeDeTeste("Conteúdo", ["ana"]);
+  const projeto = await repositorio.inserir(app.banco, "projeto", { nome: "Institucional", status: "andamento", equipe });
+  const etapas = await app.banco.consultar("SELECT id, nome FROM core_etapa WHERE projeto_id = ? ORDER BY posicao", [projeto]);
+  const trabalho = await repositorio.inserir(app.banco, "trabalho", { titulo: "Vídeo institucional", tipo: "video", etapa: etapas[0].id, projeto });
+  const doTrabalho = () => app.banco.um("SELECT etapa_id, aprovacao FROM core_trabalho WHERE id = ?", [trabalho]);
+  const T = `[data-menu-contexto="trabalho"][data-cartao="${trabalho}"]`;
+  await t.navegar(`/projetos/${projeto}/`);
+  assert.equal(await t.direito(T), true, "o menu abre no trabalho da esteira");
+  assert.deepEqual(await t.itens(), ["Abrir", "Abrir em nova aba", "Editar", "Aprovar", "Reprovar", "Deixar pendente",
+    ...etapas.slice(1).map((e) => `Mover para ${e.nome}`), "Excluir…"]);
+  await t.foto("09-esteira-menu");
+  await t.evaluate("window.__mesmaPagina = true");
+  assert.ok(await t.escolher("Aprovar"));
+  await t.esperar(async () => (await doTrabalho()).aprovacao === "aprovado", "não aprovou");
+  await t.esperar(() => t.evaluate(`document.querySelector('${T} .trab-aprovacao.aprovado') !== null`), "a faixa de aprovado não apareceu");
+  await t.direito(T);
+  const depois = await t.itens();
+  assert.ok(!depois.includes("Aprovar") && depois.includes("Tirar a aprovação"), JSON.stringify(depois));
+  assert.ok(await t.escolher(`Mover para ${etapas[1].nome}`));
+  await t.esperar(async () => (await doTrabalho()).etapa_id === etapas[1].id, "não mudou de etapa");
+  await t.esperar(() => t.evaluate(`document.querySelector('[data-soltar-em="${etapas[1].id}"] ${T}') !== null`), "o trabalho não mudou de coluna na tela");
+  assert.equal(await t.evaluate("window.__mesmaPagina === true"), true, "a esteira não recarregou");
+  await t.direito(T);
+  assert.ok(await t.escolher("Excluir…"));
+  await t.esperar(() => t.evaluate(`location.pathname === "/esteira/${trabalho}/excluir/" && document.readyState === "complete"`), "não abriu a confirmação do trabalho");
+  assert.ok(await doTrabalho(), "o trabalho não some com um clique");
+  passo("esteira: aprovar, mover e excluir com confirmação");
+
+  // ------------------------------------------------------------------------ os arquivos
+  const arquivo = await repositorio.inserir(app.banco, "arquivo", { nome: "Manual da marca", tipo: "pasta", projeto: null, equipe, url: "https://exemplo.com/manual", observacoes: "" });
+  await t.navegar("/arquivos/");
+  assert.equal(await t.direito('[data-menu-contexto="arquivo"]'), true, "o menu abre no arquivo");
+  const doArquivo = await t.itens();
+  assert.equal(doArquivo[0], "Abrir link");
+  assert.deepEqual(doArquivo.slice(-2), ["Editar", "Excluir…"]);
+  assert.ok(!doArquivo.includes("Baixar"), "sem arquivo anexado não há Baixar");
+  await t.foto("10-arquivos-menu");
+  assert.ok(await t.escolher("Excluir…"));
+  await t.esperar(() => t.evaluate(`location.pathname === "/cadastro/arquivo/${arquivo}/excluir/" && document.readyState === "complete"`), "não abriu a confirmação do arquivo");
+  assert.ok(await app.banco.um("SELECT id FROM core_arquivo WHERE id = ?", [arquivo]), "o arquivo não some com um clique");
+  passo("arquivos");
+
+  // ----------------------------------------------------------------------------- o chat
+  await liberarAba(app.banco, "chat", true);
+  await ana.get("/chat/1/");
+  await ana.post("/chat/1/enviar/", { texto: "Bom dia, pessoal" }, { cabecalhos: { "X-Requested-With": "fetch" } });
+  const mensagem = (await app.banco.um("SELECT id FROM core_mensagem WHERE texto = ?", ["Bom dia, pessoal"])).id;
+  const M = `[data-menu-contexto="mensagem"][data-mensagem="${mensagem}"]`;
+  await t.navegar("/chat/1/");
+  assert.equal(await t.direito(`${M} .msg-balao`), true, "o menu abre na mensagem");
+  const daMensagem = await t.itens();
+  assert.ok(daMensagem.includes("Copiar texto") && daMensagem.at(-1) === "Apagar mensagem…", JSON.stringify(daMensagem));
+  assert.deepEqual((await t.cores()).map((b) => b.nome), ["👍", "❤️", "😂", "🎉", "👀", "✅"]);
+  await t.foto("11-chat-mensagem");
+  assert.ok(await t.pintar("👍"));
+  await t.esperar(async () => Boolean(await app.banco.um("SELECT id FROM core_reacao WHERE mensagem_id = ? AND emoji = ?", [mensagem, "👍"])), "não reagiu");
+  await t.esperar(() => t.evaluate(`document.querySelector('${M} .msg-reacoes .reacao') !== null`), "a reação não apareceu na tela");
+  // Com um trecho selecionado no balão, vale o menu do navegador (para copiar o trecho).
+  await t.evaluate(`(() => { const r = document.createRange(); r.selectNodeContents(document.querySelector('${M} .msg-texto')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); return true; })()`);
+  assert.equal(await t.direito(`${M} .msg-texto`), false, "com texto selecionado, o menu nativo");
+  await t.evaluate("getSelection().removeAllRanges(); true");
+  assert.equal(await t.direito(".chat-escrever textarea"), false, "no campo de escrever, o menu nativo");
+  // Apagar pelo menu passa pela pergunta de sempre.
+  await t.evaluate("window.__perguntas = []; window.confirm = (p) => { window.__perguntas.push(p); return true; }; true");
+  await t.direito(`${M} .msg-balao`);
+  assert.ok(await t.escolher("Apagar mensagem…"));
+  await t.esperar(() => t.evaluate(`document.querySelector('${M}') === null`), "a mensagem não saiu da tela");
+  assert.equal(await t.evaluate("window.__perguntas.length"), 1, "apagar perguntou antes");
+  passo("chat: reagir, texto selecionado e apagar");
+
+  const K = '[data-menu-contexto="conversa"][data-conversa-item="1"]';
+  assert.equal(await t.direito(K), true, "o menu abre na conversa da lista");
+  const daConversa = await t.itens();
+  assert.deepEqual(daConversa.slice(0, 2), ["Abrir", "Abrir em nova aba"]);
+  const fixar = daConversa.find((i) => i === "Fixar no topo" || i === "Desafixar");
+  assert.ok(fixar && daConversa.includes("Arquivar conversa"), JSON.stringify(daConversa));
+  assert.equal(daConversa.at(-1), "Limpar conversa…");
+  await t.foto("12-chat-conversa");
+  assert.ok(await t.escolher(fixar));
+  const oposto = fixar === "Desafixar" ? "Fixar no topo" : "Desafixar";
+  await t.esperar(async () => { await t.direito(K); const agora = await t.itens(); await t.evaluate("window.ZenMenu.fechar(); true"); return agora.includes(oposto); }, "fixar/desafixar não virou");
+  await t.direito(K);
+  assert.ok(await t.escolher("Limpar conversa…"));
+  await t.esperar(() => t.evaluate('location.pathname === "/chat/1/apagar/" && document.readyState === "complete"'), "não abriu a confirmação da conversa");
+  passo("chat: conversa");
+
+  // ------------------------------------------------- a lista de quadros (quem recebeu)
+  for (const [name, value] of leo.cookies) await v.call("Network.setCookie", { name, value, url: app.base, httpOnly: true });
+  await v.call("Page.bringToFront");
+  await v.navegar("/demandas/");
+  assert.equal(await v.direito(Q), true);
+  assert.deepEqual(await v.itens(), ["Abrir", "Abrir em nova aba", "Sair do quadro…"], "quem recebeu o quadro abre e sai");
+  assert.deepEqual(await v.cores(), [], "quem recebeu não troca a cor");
+  await v.foto("13-quadros-membro");
+  // Recusar a pergunta não tira ninguém; aceitar tira.
+  await v.evaluate("window.confirm = () => false; true");
+  assert.ok(await v.escolher("Sair do quadro…"));
+  await new Promise((r) => setTimeout(r, 400));
+  assert.ok(await app.banco.um("SELECT id FROM core_quadromembro WHERE quadro_id = ? AND usuario_id = ?", [quadro, idLeo]), "sem confirmar, continua no quadro");
+  await v.evaluate("window.confirm = () => true; true");
+  await v.direito(Q);
+  assert.ok(await v.escolher("Sair do quadro…"));
+  await v.esperar(async () => !(await app.banco.um("SELECT id FROM core_quadromembro WHERE quadro_id = ? AND usuario_id = ?", [quadro, idLeo])), "não saiu do quadro");
+  await v.esperar(() => v.evaluate(`document.readyState === "complete" && document.querySelector('${Q}') === null`), "o quadro continuou na lista de quem saiu");
+  passo("lista de quadros: quem recebeu sai");
+
   assert.deepEqual(erros, [], "erros de JavaScript");
-  console.log(`OK: botão direito conferido no quadro (cartão e coluna, editor e leitor) e na agenda. Capturas em ${imagens}`);
+  console.log(`OK: botão direito conferido no quadro (cartão e coluna, editor e leitor), na agenda, na lista de quadros, na esteira, nos arquivos e no chat. Capturas em ${imagens}`);
 } finally {
   try { ws?.close(); } catch { /* nada */ }
   chrome?.kill();

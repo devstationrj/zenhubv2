@@ -453,6 +453,9 @@ td.acoes-tabela .acts{justify-content:flex-end}
 .menu-contexto-cor.tipo-reuniao{--eq:#3b7bff}.menu-contexto-cor.tipo-edicao{--eq:#2aa0bd}.menu-contexto-cor.tipo-entrega{--eq:#d4a017}
 .menu-contexto-cor.tipo-evento{--eq:var(--eq-roxo)}
 .menu-contexto-cor[aria-current="true"]{box-shadow:0 0 0 2px var(--flutuante), 0 0 0 4px var(--accent)}
+/* A fileira de reações do chat: o emoji no lugar da bolinha de cor. */
+.menu-contexto-emoji{width:30px; height:30px; border:0; border-radius:8px; background:none; font-size:18px; line-height:1}
+.menu-contexto-emoji:hover,.menu-contexto-emoji:focus-visible{background:var(--surface-2); outline:none}
 .menu-contexto-item[disabled]{color:var(--muted); cursor:default}
 .toast{position:fixed; left:50%; bottom:26px; transform:translateX(-50%); z-index:80; background:var(--dica-bg); color:var(--dica-ink); padding:10px 18px; border-radius:var(--r-pill); font-size:13.5px; box-shadow:var(--sombra-2)}
 

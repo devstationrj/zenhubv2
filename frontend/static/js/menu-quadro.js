@@ -1,11 +1,14 @@
 /* Zen Plus — o botão direito no quadro das Demandas (18/11/2026).
 
-   Registra no menu-contexto.js os dois provedores do quadro:
+   Registra no menu-contexto.js os provedores das Demandas:
 
      cartao   Abrir, Abrir em nova aba, Editar, Duplicar, Concluir/Reabrir,
               a fileira de cores, Mover para cada outra lista,
               Arquivar/Restaurar e Excluir.
      lista    Adicionar cartão e as mesmas opções do menu ⋯ da coluna.
+     quadro   Na lista de quadros: Abrir, Personalizar, Compartilhar, Enviar no
+              chat, a fileira de cores, mudar a posição, Sair e Excluir.
+     atalho   Lista compartilhada e demanda recebida pelo chat: só abrem.
 
    Nada aqui cria permissão: o servidor só põe no cartão os endereços do que a
    pessoa pode fazer (data-menu-*), e o menu da lista apenas aciona os botões
@@ -92,6 +95,61 @@
     }
     if (d.menuExcluir) itens.push({ rotulo: "Excluir…", acao: d.menuExcluir, perigoso: true });
     return itens;
+  });
+
+  /* A lista de quadros (a aba Demandas, 20/11/2026). O dono personaliza, compartilha,
+     troca a cor e exclui; quem recebeu o quadro pode sair dele. Mudar a posição
+     aciona os botões do ⋯ do próprio quadro. */
+  window.ZenMenu.registrar("quadro", function (quadro) {
+    var d = quadro.dataset;
+    var itens = [];
+    if (d.menuAbrir) {
+      itens.push({ rotulo: "Abrir", acao: d.menuAbrir });
+      itens.push({ rotulo: "Abrir em nova aba", acao: function () { window.open(d.menuAbrir, "_blank", "noopener"); } });
+    }
+    if (d.menuEditar) itens.push({ rotulo: "Personalizar", acao: d.menuEditar });
+    if (d.menuCompartilhar) itens.push({ rotulo: "Compartilhar", acao: d.menuCompartilhar });
+    if (d.menuEnviarChat) itens.push({ rotulo: "Enviar no chat", acao: d.menuEnviarChat });
+    var cores = d.menuMudarCor ? coresDoQuadro(quadro) : [];
+    if (cores.length) {
+      itens.push("-");
+      itens.push({
+        rotulo: "Cor",
+        cores: cores,
+        atual: d.menuCor || "",
+        aoEscolher: function (valor) { enviar(d.menuMudarCor, { cor: valor }, quadro); },
+      });
+    }
+    var posicao = quadro.querySelectorAll("[data-ordem-quadro-form] button:not([disabled])");
+    if (posicao.length) itens.push("-");
+    Array.prototype.forEach.call(posicao, function (botao) {
+      itens.push({ rotulo: botao.textContent.trim(), acao: function () { botao.click(); } });
+    });
+    if (d.menuSair) {
+      itens.push("-");
+      itens.push({
+        rotulo: "Sair do quadro…",
+        perigoso: true,
+        acao: function () {
+          if (window.confirm("Sair do quadro " + (d.menuNome || "") + "? Quem compartilhou pode chamar você de novo.")) enviar(d.menuSair, {}, quadro);
+        },
+      });
+    }
+    if (d.menuExcluir) {
+      itens.push("-");
+      itens.push({ rotulo: "Excluir…", acao: d.menuExcluir, perigoso: true });
+    }
+    return itens;
+  });
+
+  /* Os atalhos da mesma tela (lista compartilhada, demanda recebida pelo chat): só abrem. */
+  window.ZenMenu.registrar("atalho", function (link) {
+    var destino = link.getAttribute("href");
+    if (!destino) return [];
+    return [
+      { rotulo: "Abrir", acao: destino },
+      { rotulo: "Abrir em nova aba", acao: function () { window.open(destino, "_blank", "noopener"); } },
+    ];
   });
 
   window.ZenMenu.registrar("lista", function (coluna) {

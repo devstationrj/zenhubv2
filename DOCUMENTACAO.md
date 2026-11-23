@@ -1132,6 +1132,30 @@ cópia nasce **logo abaixo do original**, com título "… (cópia)", texto, tip
 etiquetas e o checklist desmarcado; **não vão** imagens e anexos, comentários, histórico, responsável,
 "concluída" e "arquivado" — ela nasce aberta, de quem duplicou, e não avisa o sino. Quem só recebeu o
 cartão pelo chat não duplica (403).
+**Nas outras áreas** (20/11/2026). A mesma regra vale em todas: o servidor só marca o endereço do que a
+pessoa pode fazer, as rotas conferem de novo, e excluir abre a confirmação.
+- **Lista de quadros** (`menu-quadro.js`, tipo `quadro`, em `_quadros.html`): Abrir, Abrir em nova aba,
+  Personalizar, Compartilhar, Enviar no chat, a **fileira de cores**, "Mover para antes/depois" (aciona os
+  botões do ⋯ do quadro) e Excluir… para o dono; quem recebeu o quadro tem Abrir e **Sair do quadro…**
+  (pergunta antes, com `window.confirm`). **Trocar a cor** é a rota nova `POST /demandas/<id>/cor/`
+  (`cor_quadro`, `visoes/demandas.js`; gravação `colorirQuadro` em `dominio/quadros.js`): só o dono (403
+  para quem edita, 404 para quem está fora), só cor das equipes ou da paleta (422). As cores vão em
+  `data-menu-cores` na grade "Meus quadros". Os blocos "Listas compartilhadas" e "Recebidas pelo chat"
+  têm o tipo `atalho`: só Abrir e Abrir em nova aba.
+- **Esteira dos projetos** (`menu-areas.js`, tipo `trabalho`, em `_cartao_trabalho.html`): Abrir, Abrir
+  em nova aba, Editar, a aprovação (Aprovar, Reprovar, Deixar pendente, Tirar a aprovação — o estado
+  atual não aparece), "Mover para <etapa>" e Excluir…. Usa as rotas de sempre (`aprovar_trabalho`,
+  `mover_trabalho`), chamadas de fundo. Só quem mexe no trabalho (`t.pode_mexer`) recebe mais que Abrir.
+- **Arquivos** (`menu-areas.js`, tipo `arquivo`, em `_arquivos.html`): Baixar (se há arquivo anexado),
+  Abrir link e Copiar link (se há link, e só `http(s)`), Editar e Excluir… (quem edita).
+- **Chat** (`menu-chat.js`): na **mensagem** (tipo `mensagem`), a fileira de **reações** (as seis rápidas
+  do `chat.js`; o item de cores aceita `texto` para mostrar emoji), Copiar texto, abrir a imagem / baixar
+  o arquivo / abrir a demanda, e Apagar mensagem… (só para quem pode; passa pela pergunta do `chat.js`).
+  Com **texto selecionado** no balão o menu do navegador aparece, para copiar o trecho. Na **conversa**
+  da lista (tipo `conversa`): Abrir, Abrir em nova aba, as opções do ⋯ (fixar, arquivar, ver perfil) e
+  Apagar/Limpar conversa…, que abre a página de confirmação (`data-menu-apagar`).
+`menu-areas.js` carrega nas telas de projeto e em Arquivos; `menu-chat.js`, no Chat. Testes em
+`test/menu-areas.test.js`; a conferência no Chrome (`scripts/verificar-menu-contexto.mjs`) cobre as quatro.
 **Excluir nunca é um clique só**: o cartão e a lista abrem a página de
 confirmação. `test/acoes-inline.test.js` guarda as marcações
 e as rotas; `node scripts/verificar-menu-contexto.mjs` faz o clique real no Chrome (editor e leitor).

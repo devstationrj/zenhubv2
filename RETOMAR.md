@@ -4,6 +4,24 @@
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
 
+### Botão direito na lista de quadros, na esteira, no chat e nos arquivos (20/11/2026, Claude)
+
+- Pedido: "agora vamos continuar com o botão direito"; o usuário escolheu as quatro áreas de uma vez.
+  Detalhes em DOCUMENTACAO.md, "Botão direito do mouse" > "Nas outras áreas". Sem migração.
+- **Uma rota nova**: `cor_quadro` (`POST /demandas/<id>/cor/`, só o dono). O resto usa rotas que já existiam.
+- **Arquivos novos**: `frontend/static/js/menu-areas.js` (esteira e arquivos), `frontend/static/js/menu-chat.js`,
+  `test/menu-areas.test.js`. **Alterados**: `menu-quadro.js`, `menu-contexto.js` (opção com emoji),
+  `painel.css`, `base.html`, `_quadros.html`, `_cartao_trabalho.html`, `_arquivos.html`, `_chat_lista.html`,
+  `_chat_mensagens.html`, `backend/web/rotas.js`, `backend/web/visoes/demandas.js`,
+  `backend/dominio/quadros.js`, `scripts/verificar-menu-contexto.mjs`.
+- **Premissas assumidas**: "Sair do quadro" pergunta com a janela do navegador (não há página de
+  confirmação para sair); no chat, botão direito com texto selecionado deixa o menu do navegador;
+  "Enviar no chat" só aparece no quadro se a aba Chat está liberada para a pessoa.
+- **Ficou de fora** (não pedido): botão direito no Mural, na Pauta (lista) dos projetos, nas etapas do
+  fluxo e na Administração.
+- O commit de 19/11 (`884da46`, login com foto + botão direito no quadro e na agenda) e o `6c04096`
+  (teste sem `datetime()`, que derrubava o CI no PostgreSQL) **já estão no GitHub, com o CI verde**.
+
 ### Botão direito no quadro das Demandas (18/11/2026, Claude)
 
 - Pedido: "agora vamos trabalhar com o botão direito". Os provedores que faltavam desde 15/11 entraram:

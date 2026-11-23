@@ -10,7 +10,7 @@
 // Um cartao recebido na conversa individual tambem abre para leitura, sem
 // autorizar o acesso ao restante do quadro (dominio/demandas-chat.js).
 
-import { CORES_ANOTACAO } from "../../dominio/modelos.js";
+import { CORES_ANOTACAO, CORES_EQUIPE } from "../../dominio/modelos.js";
 import { paletaDeCores } from "../../dominio/paleta.js";
 import { agoraParaBanco } from "../../dominio/tempo.js";
 import { colaboracaoDoCartao, contasDoCartao, etiquetasDoCartao, etiquetasParaBanco } from "../../dominio/cartoes.js";
@@ -106,6 +106,8 @@ export function registrarDemandas(app, ctx) {
         ...(await quadros.quadrosDaConta(banco, req.usuario, hoje())),
         recebidas_chat: await quadros.demandasRecebidasNoChat(banco, req.usuario, hoje()),
         listas_compartilhadas: await quadros.listasCompartilhadas(banco, req.usuario),
+        // As cores que o botao direito oferece nos quadros da pessoa (menu-quadro.js).
+        cores_do_quadro: (await paletaDeCores(banco, CORES_EQUIPE)).map(([valor, rotulo]) => ({ valor, rotulo })),
       },
     }));
 
@@ -497,6 +499,19 @@ export function registrarDemandas(app, ctx) {
       form, campos: form.campos(), objeto: instancia, versao: instancia.atualizado_em, conflitou,
       url_excluir: url("excluir_quadro", id), voltar_para: url("quadro", id),
     });
+  });
+
+  // Trocar a cor do quadro sem abrir o formulario (o botao direito na lista de
+  // quadros). So o dono, e so cor que existe: as fixas e as criadas na paleta.
+  app.post(ROTAS.cor_quadro, exigirLogin, async (req, res) => {
+    const id = idDe(req.params.pk);
+    const acesso = id ? await quadros.acessoAoQuadro(banco, req.usuario, id) : null;
+    if (!confere(req, res, acesso, "gerir")) return;
+    const cor = String(req.body.cor ?? "");
+    const validas = (await paletaDeCores(banco, CORES_EQUIPE)).map(([valor]) => valor);
+    if (!validas.includes(cor)) return ehChamadaDeFundo(req) ? res.status(422).end() : res.redirect(url("demandas"));
+    await gravar.colorirQuadro(id, cor);
+    return ehChamadaDeFundo(req) ? res.status(204).end() : res.redirect(url("demandas"));
   });
 
   /**

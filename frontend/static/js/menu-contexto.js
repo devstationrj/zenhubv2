@@ -9,7 +9,8 @@
        uma função (roda no clique) ou um endereço (abre como link). Um item
        { rotulo, cores: [{ valor, rotulo }], atual, aoEscolher, classe? } vira
        uma fileira de bolinhas de cor (classe cor-<valor>, a mesma dos cartões;
-       `classe: "tipo-"` usa as cores dos tipos da agenda).
+       `classe: "tipo-"` usa as cores dos tipos da agenda). Uma opção com
+       `texto` (um emoji) mostra o texto no lugar da cor: as reações do chat.
      - Sem provedor para o tipo, nada muda: o menu nativo do navegador aparece
        como sempre. Por isso este arquivo pode ir para o ar antes das ações.
 
@@ -63,7 +64,13 @@
           var bolinha = document.createElement("button");
           bolinha.type = "button";
           bolinha.setAttribute("role", "menuitem");
-          bolinha.className = "menu-contexto-cor " + (item.classe || "cor-") + String(cor.valor).replace(/[^\w-]/g, "");
+          // Com `texto` (um emoji) a opção mostra o texto em vez da bolinha de cor.
+          if (cor.texto) {
+            bolinha.className = "menu-contexto-cor menu-contexto-emoji";
+            bolinha.textContent = cor.texto;
+          } else {
+            bolinha.className = "menu-contexto-cor " + (item.classe || "cor-") + String(cor.valor).replace(/[^\w-]/g, "");
+          }
           bolinha.title = cor.rotulo;
           bolinha.setAttribute("aria-label", item.rotulo + ": " + cor.rotulo);
           if (cor.valor === item.atual) bolinha.setAttribute("aria-current", "true");

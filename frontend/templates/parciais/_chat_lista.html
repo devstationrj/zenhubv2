@@ -17,7 +17,7 @@
   </span>
 {% endmacro %}
 {% macro linha_conversa(c, busca) %}
-  <div class="chat-item-linha {% if atual and c.id == atual.id %}atual{% endif %}" data-conversa-item="{{ c.id }}" data-nome="{{ c.nome | lower }}" {% if busca %}data-busca="{{ busca | lower }}"{% endif %} {% if c.nao_lidas %}data-novas="{{ c.nao_lidas }}"{% endif %}>
+  <div class="chat-item-linha {% if atual and c.id == atual.id %}atual{% endif %}" data-conversa-item="{{ c.id }}" data-nome="{{ c.nome | lower }}" {% if busca %}data-busca="{{ busca | lower }}"{% endif %} {% if c.nao_lidas %}data-novas="{{ c.nao_lidas }}"{% endif %} data-menu-contexto="conversa" data-menu-abrir="{{ url('conversa', c.id) }}" data-menu-apagar="{{ url('apagar_conversa', c.id) }}" data-menu-apagar-rotulo="{% if c.tipo == 'direta' %}Apagar conversa{% else %}Limpar conversa{% endif %}">
     <a class="chat-item {% if atual and c.id == atual.id %}atual{% endif %} {% if c.nao_lidas %}com-novas{% endif %} {% if c.nova %}nova{% endif %}" href="{{ url('conversa', c.id) }}">
       {{ foto(c) }}
       <span class="chat-item-texto">

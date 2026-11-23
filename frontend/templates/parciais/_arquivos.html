@@ -35,7 +35,11 @@
   <h2>{% if g.projeto %}{{ g.projeto }}{% else %}Sem projeto{% endif %} <small>{{ g.arquivos | length }}</small></h2>
   <div class="registros arquivos">
     {% for a in g.arquivos %}
-    <article class="arquivo-card tipo-{{ a.tipo }} {% if pode_editar %}cartao-clicavel{% endif %}">
+    <article class="arquivo-card tipo-{{ a.tipo }} {% if pode_editar %}cartao-clicavel{% endif %}"
+             data-menu-contexto="arquivo" data-menu-nome="{{ a.nome }}"
+             {%- if a.arquivo %} data-menu-baixar="{{ url('baixar_arquivo', a.id) }}"{% endif %}
+             {%- if a.url %} data-menu-link="{{ a.url }}"{% endif %}
+             {%- if pode_editar %} data-menu-editar="{{ url('editar_cadastro', 'arquivo', a.id) }}?next={{ caminho_completo | urlencode }}" data-menu-excluir="{{ url('excluir_cadastro', 'arquivo', a.id) }}"{% endif %}>
       {% if a.capa %}<img class="arquivo-capa" src="/media/{{ a.capa }}" alt="" loading="lazy">
       {% else %}<div class="arquivo-capa arquivo-icone" aria-hidden="true">{{ icone_tipo(a.tipo) }}</div>{% endif %}
       <div class="arquivo-corpo">

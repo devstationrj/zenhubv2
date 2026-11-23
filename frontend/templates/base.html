@@ -133,7 +133,9 @@
 {% endif %}
 {% if aba == "demandas" %}<script src="{{ estatico('js/demandas.js') }}" defer></script><script src="{{ estatico('js/quadros-ordem.js') }}" defer></script><script src="{{ estatico('js/menu-quadro.js') }}" defer></script>{% endif %}
 {% if aba == "equipe" or aba == "administracao" %}<script src="{{ estatico('js/organograma.js') }}" defer></script>{% endif %}
-{% if aba == "chat" %}<script src="{{ estatico('js/chat.js') }}" defer></script><script src="{{ estatico('js/grupo.js') }}" defer></script>{% endif %}
+{% if aba == "chat" %}<script src="{{ estatico('js/chat.js') }}" defer></script><script src="{{ estatico('js/grupo.js') }}" defer></script><script src="{{ estatico('js/menu-chat.js') }}" defer></script>{% endif %}
+{# O botão direito na esteira dos projetos e na aba Arquivos (menu-areas.js). #}
+{% if projeto or aba == "arquivos" %}<script src="{{ estatico('js/menu-areas.js') }}" defer></script>{% endif %}
 {% if aba == "agenda" %}<script src="{{ estatico('js/agenda.js') }}" defer></script><script src="{{ estatico('js/menu-agenda.js') }}" defer></script>{% endif %}
 {% if aba == "influenciadores" %}<script src="{{ estatico('js/previa.js') }}" defer></script>{% endif %}
 {# O mosaico e a esteira do Mural (frontend/fonte/mural.jsx). #}

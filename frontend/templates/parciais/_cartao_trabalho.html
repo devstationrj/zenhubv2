@@ -6,7 +6,9 @@
 #}
 <article class="card cartao-trabalho {% if t.etapa_entregue %}entregue{% endif %} {% if t.atrasado %}atrasado{% elif t.em_risco %}risco{% endif %} {% if t.equipe_cor %}cor-{{ t.equipe_cor }}{% endif %} tipo-{{ t.tipo }}"
          data-cartao="{{ t.id }}"
-         {% if t.pode_mexer %}data-arrastar data-mover="{{ url('mover_trabalho', t.id) }}" data-de="{{ t.etapa_id }}"{% endif %}>
+         {% if t.pode_mexer %}data-arrastar data-mover="{{ url('mover_trabalho', t.id) }}" data-de="{{ t.etapa_id }}"{% endif %}
+         data-menu-contexto="trabalho" data-menu-abrir="{{ url('trabalho_detalhe', t.id) }}"
+         {%- if t.pode_mexer %} data-menu-editar="{{ url('editar_trabalho', t.id) }}" data-menu-aprovar="{{ url('aprovar_trabalho', t.id) }}" data-menu-aprovacao="{{ t.aprovacao }}" data-menu-excluir="{{ url('excluir_trabalho', t.id) }}"{% endif %}>
   <div class="trab-barras" aria-hidden="true"><i class="barra-tipo"></i>{% if t.equipe %}<i class="barra-equipe"></i>{% endif %}{% if t.prioridade == "alta" %}<i class="barra-alta"></i>{% endif %}</div>
   {% if t.aprovacao %}<div class="trab-aprovacao {{ t.aprovacao }}">{{ t.aprovacao_rotulo }}</div>{% endif %}
   <div class="trab-selos">

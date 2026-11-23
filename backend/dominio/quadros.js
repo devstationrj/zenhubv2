@@ -491,6 +491,13 @@ export function criarGravacoesDosQuadros({ banco, hub }) {
       return id;
     },
 
+    /** So a cor (o botao direito na lista de quadros); quem ve o quadro recebe o aviso de sempre. */
+    async colorirQuadro(id, cor) {
+      const r = await repositorio.atualizar(banco, "quadro", id, { cor });
+      if (r.ok) await avisar(id);
+      return r;
+    },
+
     async renomearQuadro(id, nome, versao, extras = {}) {
       const r = await repositorio.atualizar(banco, "quadro", id, { nome, ...extras }, { versao });
       if (r.ok) await avisar(id, { frase: `renomeou o quadro para ${aspas(nome)}` });

@@ -4,7 +4,12 @@
   Azul é quadro meu; vermelho, quadro que alguém compartilhou comigo.
 #}
 {% macro bloco(q, grupo, itens, indice) %}
-  <article class="quadro-item" data-quadro-id="{{ q.id }}" data-quadro-nome="{{ q.nome }} {{ q.descricao }}">
+  {# O botão direito (menu-quadro.js): só os endereços do que esta pessoa pode fazer; as rotas conferem de novo. #}
+  <article class="quadro-item" data-quadro-id="{{ q.id }}" data-quadro-nome="{{ q.nome }} {{ q.descricao }}"
+           data-menu-contexto="quadro" data-menu-abrir="{{ url('quadro', q.id) }}"
+           {%- if q.papel == 'dono' %} data-menu-editar="{{ url('editar_quadro', q.id) }}" data-menu-compartilhar="{{ url('compartilhar_quadro', q.id) }}" data-menu-mudar-cor="{{ url('cor_quadro', q.id) }}" data-menu-cor="{{ q.cor or 'azul' }}" data-menu-excluir="{{ url('excluir_quadro', q.id) }}"
+           {%- if ve_aba('chat') %} data-menu-enviar-chat="{{ url('enviar_quadro_chat', q.id) }}"{% endif %}
+           {%- else %} data-menu-sair="{{ url('sair_do_quadro', q.id) }}" data-menu-nome="{{ q.nome }}"{% endif %}>
   <a class="quadro-bloco quadro-resumo {% if q.papel != 'dono' %}compartilhado{% endif %}" href="{{ url('quadro', q.id) }}">
     <span class="quadro-capa quadro-cor-{{ q.cor or 'azul' }}" {% if q.capa %}style="background-image:url('/media/{{ q.capa }}')"{% endif %}><span class="quadro-privacidade">{% if q.papel == 'dono' and not q.n_membros %}Pessoal{% else %}Compartilhado{% endif %}</span>{% if not q.capa %}<span class="quadro-capa-inicial" aria-hidden="true">{{ q.nome | truncate(1, true, "") | upper }}</span>{% endif %}</span>
     <span class="quadro-resumo-corpo"><b>{{ q.nome }}</b>
@@ -38,7 +43,7 @@
 <section class="quadros-secao">
   <h2 class="quadros-titulo">Meus quadros</h2>
   {% if meus | length %}
-    <div class="quadros-grade" data-ordenar-quadros="meus" data-ordenar-url="{{ url('ordenar_quadros') }}">{% for q in meus %}{{ bloco(q, 'meus', meus, loop.index0) }}{% endfor %}</div>
+    <div class="quadros-grade" data-ordenar-quadros="meus" data-ordenar-url="{{ url('ordenar_quadros') }}" data-menu-cores="{{ cores_do_quadro | dump }}">{% for q in meus %}{{ bloco(q, 'meus', meus, loop.index0) }}{% endfor %}</div>
   {% else %}
     <div class="empty">Você ainda não tem quadro. Crie o primeiro: ele já vem com as listas A fazer, Fazendo e Feito.</div>
   {% endif %}
@@ -53,7 +58,7 @@
 
 {% if listas_compartilhadas | length %}
 <section class="quadros-secao"><h2 class="quadros-titulo">Listas compartilhadas comigo</h2><div class="quadros-grade">
-  {% for l in listas_compartilhadas %}<a class="quadro-bloco compartilhado demanda-recebida" href="{{ url('lista_detalhe', l.id) }}" data-quadro-nome="{{ l.nome }} {{ l.quadro_nome }}"><span class="pill">Lista{% if l.arquivada %} arquivada{% endif %}</span><b>{{ l.nome }}</b><span class="quadro-bloco-quem">{{ l.quadro_nome }} · {% if l.pode_editar %}você edita{% else %}você só vê{% endif %}</span></a>{% endfor %}
+  {% for l in listas_compartilhadas %}<a class="quadro-bloco compartilhado demanda-recebida" href="{{ url('lista_detalhe', l.id) }}" data-menu-contexto="atalho" data-quadro-nome="{{ l.nome }} {{ l.quadro_nome }}"><span class="pill">Lista{% if l.arquivada %} arquivada{% endif %}</span><b>{{ l.nome }}</b><span class="quadro-bloco-quem">{{ l.quadro_nome }} · {% if l.pode_editar %}você edita{% else %}você só vê{% endif %}</span></a>{% endfor %}
 </div></section>
 {% endif %}
 
@@ -62,7 +67,7 @@
     <h2 class="quadros-titulo">Recebidas pelo chat</h2>
     <div class="quadros-grade">
       {% for c in recebidas_chat %}
-        <a class="quadro-bloco compartilhado demanda-recebida cartao-cor cor-{{ c.cor }}" href="{{ url('cartao_detalhe', c.id) }}" data-quadro-nome="{{ c.titulo }} {{ c.quadro_nome }}">
+        <a class="quadro-bloco compartilhado demanda-recebida cartao-cor cor-{{ c.cor }}" href="{{ url('cartao_detalhe', c.id) }}" data-menu-contexto="atalho" data-quadro-nome="{{ c.titulo }} {{ c.quadro_nome }}">
           <b>{{ c.titulo }}</b>
           <span class="quadro-bloco-quem">{{ c.quadro_nome }} · {{ c.lista_nome }}</span>
           <span class="quadro-bloco-numeros">
