@@ -1,7 +1,7 @@
 # Zen Plus
 
 O sistema de trabalho das equipes da Zen: agenda semanal, quadros de demandas e anotações (de cada conta, compartilháveis), projetos e
-arquivos, métricas por canal, influenciadores e perfis dos diretores.
+arquivos, chat e mural, métricas por canal, influenciadores e perfis dos diretores.
 Tudo **em tempo real**: quando alguém muda algo, a tela dos outros muda na hora.
 
 **Node.js (22.13 ou mais novo) + Express + Nunjucks. SQLite em desenvolvimento,
@@ -97,6 +97,38 @@ as correções e as pendências da revisão em [docs/auditoria-codigo.md](docs/a
 - Se duas pessoas editam o mesmo registro e uma salva primeiro, a segunda **não**
   sobrescreve: a tela mostra o que ela digitou e explica o que aconteceu.
 - Nas Métricas, o número novo chega sozinho (veja abaixo).
+
+## Entrar com foto, sem digitar a senha toda vez
+
+A tela de entrar lembra quem já entrou **neste navegador**: mostra a foto e o nome da pessoa, com um
+botão **Entrar**. Depois de digitar a senha uma vez, a pessoa entra com um clique por **24 horas**;
+passado esse prazo, a senha é pedida de novo. Trocar a senha cancela o atalho na hora.
+
+- Vale por navegador, não por máquina: outro navegador ou uma janela anônima pedem a senha.
+- Até 6 contas ficam lembradas; as outras aparecem em miniatura, para trocar de pessoa.
+- Para entrar com uma conta que ainda não está na lista: `/contas/entrar/?conta=outra`.
+- Em computador compartilhado, lembre que quem abrir o navegador dentro das 24 horas entra sem senha.
+
+## Botão direito do mouse
+
+Clicar com o botão direito abre um menu com as ações daquele item, sem precisar abrir a tela dele:
+
+| Onde | O que o menu oferece |
+|---|---|
+| Cartão do quadro (Demandas) | abrir, editar, duplicar, concluir/reabrir, trocar a cor, mover para outra lista, arquivar, excluir |
+| Coluna do quadro | adicionar cartão, renomear, mover para os lados, arquivar, excluir a lista |
+| Lista de quadros | abrir, personalizar, compartilhar, trocar a cor, mudar a posição, sair do quadro, excluir |
+| Item da Agenda (mês, semana, lista) | abrir, editar, duplicar, trocar o tipo (e a cor), excluir |
+| Trabalho da esteira (Projetos) | abrir, editar, aprovar/reprovar, mover de etapa, excluir |
+| Mensagem do Chat | reagir, copiar o texto, abrir o anexo, apagar |
+| Conversa do Chat | abrir, fixar, arquivar, ver perfil, apagar ou limpar |
+| Arquivo | baixar, abrir ou copiar o link, editar, excluir |
+
+O menu só mostra o que a pessoa pode fazer (quem só lê recebe "Abrir"), e **excluir sempre pede
+confirmação**. Dentro de um campo de texto, e com texto selecionado numa mensagem, continua valendo o
+menu do navegador. No celular não há botão direito: tudo o que o menu faz também está nos botões da tela.
+
+Conferência com Chrome e dados fictícios: `node scripts/verificar-menu-contexto.mjs`.
 
 ## Quadros, perfil e importação do Trello
 
@@ -217,7 +249,9 @@ no Brasil**: só use sabendo que os dados ficam fora do país (ver LGPD em "Avis
 5. Domínio próprio: adicione em **Settings → Custom Domains** e acrescente-o em
    `ALLOWED_HOSTS` (separado por vírgula do endereço `.onrender.com`).
 
-Cada `git push` na branch escolhida faz um deploy novo. Backup: o Render guarda cópias
+Cada `git push` na branch escolhida faz um deploy novo. O GitHub roda a auditoria e a suíte inteira a cada
+push (`.github/workflows/testes.yml`), no SQLite e num PostgreSQL 16; para o deploy só sair com os testes
+verdes, deixe o **Auto-Deploy** do serviço em **After CI Checks Pass** (Settings → Build & Deploy). Backup: o Render guarda cópias
 diárias do banco (plano pago) e permite snapshots do disco; confira os dois antes de confiar.
 O health check é `/saude/`.
 
@@ -229,9 +263,10 @@ O health check é `/saude/`.
   para desenvolvimento; em produção, PostgreSQL.
 - **Troque a senha do superusuário de desenvolvimento** antes de qualquer deploy
   (`node backend/cli.js trocar-senha <usuario>`).
-- Antes de cada deploy, rode `npm run test:pg`: a suíte inteira contra um PostgreSQL de
-  verdade. O simulador (`TESTE_BANCO=pg npm test`) tem limites conhecidos, anotados nos
-  testes.
+- Antes de cada deploy, a suíte inteira precisa passar num PostgreSQL de verdade. O GitHub
+  faz isso a cada push (aba **Actions**); na sua máquina, é `npm run test:pg`. SQL que só
+  existe no SQLite (como `datetime()`) passa no `npm test` e quebra em produção. O simulador
+  (`TESTE_BANCO=pg npm test`) tem limites conhecidos, anotados nos testes.
 - Se um dia o painel precisar de mais de um servidor, a lista de "quem está com qual tela
   aberta" e as conexões de tempo real (hoje na memória de um processo) precisam ser
   compartilhadas — `backend/web/hub.js` tem a nota de como.
