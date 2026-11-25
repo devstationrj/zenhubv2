@@ -1669,7 +1669,7 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   (`TESTE_BANCO=pg-real`, banco descartável do próprio CI). Vermelho = algo quebrou, e o GitHub avisa
   por e-mail. O Render publica a cada push mesmo com o CI vermelho, a menos que em Settings →
   Auto-Deploy esteja escolhido "After CI Checks Pass". O sinal fica em
-  https://github.com/pooscam/central-zen/actions.
+  https://github.com/devstationrj/central-zen/actions.
 - **Testes de PostgreSQL** têm dois modos. `TESTE_BANCO=pg` usa o `pg-mem`, um
   simulador: ele não tem o escape de `LIKE`, não desfaz `ROLLBACK`, perde microssegundos
   e aceita o caractere nulo em texto (o PostgreSQL recusa). `npm run test:pg` roda a

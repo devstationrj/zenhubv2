@@ -9,7 +9,7 @@
 set -euo pipefail
 
 DOMINIO="${1:?Informe o dominio. Ex.: bash instalar.sh central.zenseguros.com.br}"
-REPO="${REPO:-git@github.com:pooscam/central-zen.git}"
+REPO="${REPO:-git@github.com:devstationrj/central-zen.git}"
 PASTA=/srv/central
 USUARIO=central
 BACKUPS=/var/backups/central
