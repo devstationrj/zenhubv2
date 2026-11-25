@@ -1,11 +1,86 @@
 # Zen Plus
 
-O sistema de trabalho das equipes da Zen: agenda semanal, quadros de demandas e anotações (de cada conta, compartilháveis), projetos e
-arquivos, chat e mural, métricas por canal, influenciadores e perfis dos diretores.
-Tudo **em tempo real**: quando alguém muda algo, a tela dos outros muda na hora.
+O sistema interno de trabalho da Zen. Num lugar só, as equipes organizam a agenda, as demandas e os
+projetos, guardam arquivos, conversam, leem os avisos da empresa e acompanham os números de marketing,
+vendas e atendimento.
 
-**Node.js (22.13 ou mais novo) + Express + Nunjucks. SQLite em desenvolvimento,
-PostgreSQL em produção.**
+Tudo funciona **em tempo real**: quando alguém move um cartão, manda uma mensagem ou muda um prazo, a
+tela dos outros muda na hora, sem recarregar.
+
+- **Tecnologia:** Node.js 22.13 ou mais novo, Express e Nunjucks, com algumas telas em React.
+- **Banco:** SQLite na sua máquina, PostgreSQL em produção.
+- **Onde roda:** no Render, com deploy automático a cada `git push`.
+
+---
+
+## O que tem dentro
+
+O menu é dividido em cinco grupos. Cada equipe vê só as abas liberadas para ela.
+
+### Operação
+
+| Aba | Para que serve |
+|---|---|
+| **Visão geral** | A página inicial, com o resumo do trabalho e dos números. |
+| **Agenda** | Compromissos e entregas, em três agendas (Pessoal, Da equipe e Conjunta) e três visões (mês, semana e lista). |
+| **Demandas** | Quadros no estilo kanban, de cada conta. Cartões com etiquetas, checklist, responsável, prazo, imagens, comentários e histórico. O quadro pode ser compartilhado para leitura ou edição, e aceita importação do Trello. |
+| **Áreas de trabalho** | Planilhas das equipes (CSV, XLSX, TSV) transformadas em tabela e gráfico. **Em desenvolvimento:** hoje só a Administração vê. |
+
+### Conteúdo
+
+| Aba | Para que serve |
+|---|---|
+| **Projetos** | Cada projeto tem a **esteira** (os trabalhos andando pelas etapas, com aprovação), a **pauta** (a lista) e o **fluxo** (as etapas). |
+| **Arquivos** | Arquivos e links organizados em pastas. |
+
+### Comunicação
+
+| Aba | Para que serve |
+|---|---|
+| **Mural** | Os avisos da empresa. Toda conta logada vê, qualquer que seja a equipe. |
+| **Chat** | Conversas entre as pessoas, com reações, anexos e o envio de demandas e quadros pela conversa. |
+
+### Audiência
+
+| Aba | Para que serve |
+|---|---|
+| **Métricas** | Os números por canal: tráfego pago (Meta Ads, Google Ads), YouTube, e o RD Station (Marketing, Comercial e Conversas). Kwai e Podcast são lançados à mão. |
+| **Influenciadores** | O cadastro dos influenciadores. |
+| **Corporativo** | Os perfis dos diretores. |
+
+### Sistema
+
+| Aba | Para que serve |
+|---|---|
+| **Equipe** | As pessoas, as equipes e o organograma. |
+| **Administração** | Contas, pedidos de acesso, abas de cada equipe, cores e a pesquisa anônima. |
+| **Conexões** | Quais integrações estão ligadas e o que falta em cada uma. |
+
+### O que vale no sistema inteiro
+
+- **Tempo real e presença.** Se outra pessoa abre o mesmo registro, aparece "fulano também está com esta
+  tela aberta". Se duas editam e uma salva primeiro, a segunda não sobrescreve: a tela mostra o que ela
+  digitou e explica o que aconteceu.
+- **Notificações.** O sino no topo e, para quem aceitar, avisos do navegador mesmo com a aba fechada.
+- **Botão direito do mouse.** Nos cartões, quadros, itens da agenda, trabalhos da esteira, mensagens e
+  arquivos, abre um menu com as ações daquele item. Mostra só o que a pessoa pode fazer, e excluir
+  sempre pede confirmação.
+- **Dia e noite, computador e celular.** As telas acompanham o tema escolhido e o tamanho da tela.
+
+---
+
+## Quem entra e o que vê
+
+- **Pedir acesso.** Quem não tem conta pede na tela de entrar; a Administração aprova e põe a pessoa
+  numa equipe. Conta sem equipe não vê nada até entrar em uma.
+- **Abas por equipe.** A Administração escolhe as abas e as fontes das Métricas de cada equipe.
+- **Entrar com foto.** A tela de entrar lembra quem já entrou naquele navegador. Depois de digitar a
+  senha uma vez, a pessoa entra com um clique por **24 horas**; depois a senha é pedida de novo.
+  Trocar a senha cancela o atalho na hora. Em computador compartilhado, lembre que quem abrir o
+  navegador dentro desse prazo entra sem senha.
+- **Pesquisa anônima.** Um botão na tela de entrar leva a uma pesquisa de clima que não pede login.
+  A resposta é gravada sem nome, sem conta e sem data, e o painel de resultados (só da Administração)
+  só mostra números com três respostas ou mais no mês.
 
 ---
 
@@ -17,256 +92,139 @@ No PowerShell, dentro da pasta do projeto:
 node --version                 # 22.13 ou mais novo
 npm install
 
-copy .env.example .env         # só na primeira vez; o .env de antes continua valendo
-npm run migrar                 # cria/atualiza as tabelas
+copy .env.example .env         # só na primeira vez
+npm run migrar                 # cria ou atualiza as tabelas
 npm run superusuario           # a primeira conta (pergunta usuário e senha)
 npm run popular                # opcional: equipe, projetos, pastas e a rotina da semana
 
-npm run dev                    # http://127.0.0.1:8000 — reinicia sozinho ao salvar arquivo
+npm run dev                    # http://127.0.0.1:8000, reinicia sozinho ao salvar
 ```
 
-Já tinha um `db.sqlite3` da versão em Django? `npm run migrar` o **adota**: as tabelas e
-as contas continuam como estavam (a senha antiga continua valendo), e só se acrescentam
-as tabelas novas. Nada é apagado.
-
-Para uso normal (sem reiniciar a cada mudança): `npm start`.
-
----
-
-## Como o projeto está organizado
-
-```
-central-zen/
-├── backend/                o servidor (Node.js)
-│   ├── servidor.js         liga o painel (npm start)
-│   ├── cli.js              comandos de manutenção
-│   ├── config.js           lê o .env (recusa subir em produção com a chave de exemplo)
-│   ├── banco/              SQLite e PostgreSQL, esquema, migrações
-│   ├── dominio/            modelos, validação, consultas, contas, permissões
-│   ├── integracoes/        Meta Ads, Google Ads, YouTube, Trello + a coleta e o agendador
-│   └── web/                rotas, segurança, formulários, uploads e o hub.js (tempo real e presença)
-├── frontend/               o que o navegador recebe
-│   ├── templates/          base.html, paginas/ (telas, entrada e erros) e parciais/ (blocos)
-│   ├── fonte/              o que o `npm run build` compila: as ilhas React (.jsx) e o Tailwind
-│   └── static/             css, js e imagens
-├── test/                   testes (npm test), todos numa pasta só
-├── scripts/                auditoria, conferências de tela (.mjs) e os scripts da VPS (.sh)
-├── docs/                   referências e revisões
-├── media/                  artes enviadas pelo time (fora do git)
-└── .env                    suas chaves. NUNCA vai para o git.
-```
-
-### Os arquivos que você mais vai abrir
-
-| Quero… | Abra |
-|---|---|
-| criar ou mudar um campo | `backend/dominio/modelos.js` + `backend/banco/migracoes.js` (uma migração nova) |
-| mudar que campos aparecem num formulário | `backend/web/definicoes.js` |
-| mudar o visual | `frontend/static/css/painel.css` e `frontend/static/css/area-trabalho.css` |
-| mudar o que aparece numa tela | `frontend/templates/paginas/` e `frontend/templates/parciais/` |
-| saber quem pode o quê | `backend/dominio/permissoes.js` |
+Sem `DATABASE_URL` no `.env`, o banco é o arquivo `db.sqlite3`, criado sozinho.
 
 ### Comandos
 
 | Comando | O que faz |
 |---|---|
-| `npm start` / `npm run dev` | liga o painel |
+| `npm start` / `npm run dev` | liga o sistema (o `dev` reinicia a cada arquivo salvo) |
 | `npm run migrar` | aplica as mudanças de tabela que faltam |
-| `npm run superusuario` | cria uma conta de superusuário (a senha é perguntada, não fica no histórico) |
+| `npm run superusuario` | cria uma conta de superusuário |
 | `node backend/cli.js trocar-senha <usuario>` | troca a senha de uma conta |
-| `npm run popular` | equipe, projetos, pastas e rotina da semana (pode repetir sem medo) |
+| `npm run popular` | dados iniciais (pode repetir sem medo) |
 | `npm run coletar` | busca os números nas plataformas agora |
-| `node backend/cli.js trello` | confere a chave do Trello (mostra os cards) |
-| `npm run build` | refaz os pacotes React e o CSS Tailwind a partir das fontes em `frontend/` |
-| `npm test` | roda todos os testes, sem internet |
-| `npm run test:pg` | roda os mesmos testes num PostgreSQL de verdade (endereço no `.env.teste`) |
-| `npm run lint` | confere nomes inexistentes, imports/variáveis sem uso e erros estáticos no backend e scripts do navegador |
-| `npm run auditar` | confere o lint, arquivos/exports/dependências sem uso e a ligação do backend com templates, rotas e assets |
+| `npm run build` | refaz os pacotes React e o CSS do Tailwind (depois de mexer em `frontend/fonte/`) |
+| `npm test` | roda todos os testes, sem internet (cerca de 2 minutos) |
+| `npm run test:pg` | os mesmos testes num PostgreSQL de verdade (endereço no `.env.teste`) |
+| `npm run auditar` | lint, código sem uso e a ligação entre rotas, templates e arquivos estáticos |
 
-A auditoria só lê código e não abre o banco nem as chaves de integração. Veja o escopo,
-as correções e as pendências da revisão em [docs/auditoria-codigo.md](docs/auditoria-codigo.md).
+Os scripts `scripts/verificar-*.mjs` abrem o Chrome com dados fictícios e conferem uma tela de ponta a
+ponta (por exemplo, `node scripts/verificar-menu-contexto.mjs`).
 
 ---
 
-## Tempo real
+## Como o código está organizado
 
-- Duas pessoas no mesmo quadro (compartilhado): quem move ou cria um cartão aparece na
-  tela do outro em instantes, sem recarregar.
-- Na tela de edição: se outra pessoa abrir o mesmo registro, aparece "fulano também está
-  com esta tela aberta". Quando ela fecha a aba, o aviso some na hora.
-- Se duas pessoas editam o mesmo registro e uma salva primeiro, a segunda **não**
-  sobrescreve: a tela mostra o que ela digitou e explica o que aconteceu.
-- Nas Métricas, o número novo chega sozinho (veja abaixo).
+```
+central-zen/
+├── backend/                o servidor
+│   ├── servidor.js         liga o sistema (npm start)
+│   ├── cli.js              comandos de manutenção
+│   ├── config.js           lê o .env
+│   ├── banco/              SQLite e PostgreSQL, esquema e migrações
+│   ├── dominio/            as regras: quadros, agenda, contas, permissões, pesquisa…
+│   ├── integracoes/        Meta Ads, Google Ads, YouTube, RD Station, Trello e a coleta
+│   └── web/                rotas, segurança, formulários, uploads
+│       ├── hub.js          o tempo real e a presença
+│       └── visoes/         um arquivo por assunto (demandas, agenda, chat…)
+├── frontend/               o que o navegador recebe
+│   ├── templates/          paginas/ (telas) e parciais/ (blocos), em Nunjucks
+│   ├── fonte/              o que o `npm run build` compila: React (.jsx) e Tailwind
+│   └── static/             css, js e imagens
+├── test/                   os testes
+├── scripts/                auditoria, conferências de tela (.mjs) e scripts de servidor (.sh)
+├── docs/                   referências e revisões
+└── media/                  imagens enviadas pelas pessoas (fora do git)
+```
 
-## Entrar com foto, sem digitar a senha toda vez
-
-A tela de entrar lembra quem já entrou **neste navegador**: mostra a foto e o nome da pessoa, com um
-botão **Entrar**. Depois de digitar a senha uma vez, a pessoa entra com um clique por **24 horas**;
-passado esse prazo, a senha é pedida de novo. Trocar a senha cancela o atalho na hora.
-
-- Vale por navegador, não por máquina: outro navegador ou uma janela anônima pedem a senha.
-- Até 6 contas ficam lembradas; as outras aparecem em miniatura, para trocar de pessoa.
-- Para entrar com uma conta que ainda não está na lista: `/contas/entrar/?conta=outra`.
-- Em computador compartilhado, lembre que quem abrir o navegador dentro das 24 horas entra sem senha.
-
-## Botão direito do mouse
-
-Clicar com o botão direito abre um menu com as ações daquele item, sem precisar abrir a tela dele:
-
-| Onde | O que o menu oferece |
+| Quero… | Abra |
 |---|---|
-| Cartão do quadro (Demandas) | abrir, editar, duplicar, concluir/reabrir, trocar a cor, mover para outra lista, arquivar, excluir |
-| Coluna do quadro | adicionar cartão, renomear, mover para os lados, arquivar, excluir a lista |
-| Lista de quadros | abrir, personalizar, compartilhar, trocar a cor, mudar a posição, sair do quadro, excluir |
-| Item da Agenda (mês, semana, lista) | abrir, editar, duplicar, trocar o tipo (e a cor), excluir |
-| Trabalho da esteira (Projetos) | abrir, editar, aprovar/reprovar, mover de etapa, excluir |
-| Mensagem do Chat | reagir, copiar o texto, abrir o anexo, apagar |
-| Conversa do Chat | abrir, fixar, arquivar, ver perfil, apagar ou limpar |
-| Arquivo | baixar, abrir ou copiar o link, editar, excluir |
+| criar ou mudar um campo | `backend/dominio/modelos.js` e uma migração **nova** em `backend/banco/migracoes.js` |
+| mudar os campos de um formulário | `backend/web/definicoes.js` |
+| mudar o que aparece numa tela | `frontend/templates/paginas/` e `frontend/templates/parciais/` |
+| mudar o visual | `frontend/static/css/painel.css` e `frontend/static/css/area-trabalho.css` |
+| saber quem pode o quê | `backend/dominio/permissoes.js` e `backend/dominio/configuracao.js` |
 
-O menu só mostra o que a pessoa pode fazer (quem só lê recebe "Abrir"), e **excluir sempre pede
-confirmação**. Dentro de um campo de texto, e com texto selecionado numa mensagem, continua valendo o
-menu do navegador. No celular não há botão direito: tudo o que o menu faz também está nos botões da tela.
-
-Conferência com Chrome e dados fictícios: `node scripts/verificar-menu-contexto.mjs`.
-
-## Quadros, perfil e importação do Trello
-
-Em **Demandas**, crie um quadro e escolha cor, descrição e uma imagem de capa. Dentro dele,
-use demandas, anotações e separadores (como MAIO/JUNHO), com texto no kanban, etiquetas,
-checklist, responsável, comentários e histórico. O botão **Compartilhar no chat**, no cartão,
-envia para uma pessoa com leitura ou edição apenas daquela demanda. Ela aparece automaticamente
-em **Recebidas pelo chat**. As opções de leitura/edição do quadro continuam independentes.
-
-No menu, **Meu perfil** permite editar foto, nome, área, biografia e e-mail de contato. Login e
-senha têm ações próprias na mesma página. As telas acompanham os temas Dia/Noite e o celular.
-
-Para trazer um quadro do Trello:
-
-1. No Trello, abra o menu do quadro → **Imprimir e exportar** → **Exportar como JSON**.
-2. Na Central, abra **Demandas → Trazer do Trello** e envie o `.json` (um quadro por vez, até 10 MB).
-3. Confira a prévia e confirme. A importação nasce privada na sua conta; compartilhe depois.
-
-Listas, cartões, descrições, etiquetas, prazos, checklists, comentários e arquivados presentes
-no arquivo são preservados. Membros e campos personalizados também ficam registrados. Os
-anexos ficam como **links para a origem**; esta etapa não copia seus arquivos binários.
-O JSON original pode ser baixado pelo dono do quadro. Reenviar o mesmo quadro abre a cópia já
-importada, preservando as alterações feitas na Central. [Instruções oficiais de exportação](https://support.atlassian.com/trello/docs/exporting-data-from-trello/).
-
-QA visual com dados fictícios: `node scripts/verificar-operacional.mjs` (requer Chrome;
-`CHROME_BIN` pode indicar o executável). Capturas são salvas numa pasta temporária.
+A explicação completa de cada parte está em [DOCUMENTACAO.md](DOCUMENTACAO.md); o que foi feito por
+último e o que ficou pendente, em [RETOMAR.md](RETOMAR.md).
 
 ---
 
-## Ligar as integrações
+## Integrações
 
-Cada uma é independente: preencha as chaves no `.env`, reinicie o servidor e ela passa a
-funcionar. As que estiverem em branco são simplesmente puladas. A tela **Conexões** mostra
-o que está ligado e o que falta.
+Cada uma é independente: preencha as chaves no `.env` (ou em **Environment**, no Render), reinicie e ela
+passa a funcionar. As que ficarem em branco são puladas. A aba **Conexões** mostra a situação de cada uma.
 
-| Integração | O que preencher no `.env` | Onde pegar |
+| Integração | O que traz | Chaves |
 |---|---|---|
-| Meta Ads | `META_ADS_TOKEN`, `META_ADS_ACCOUNT_ID` | Business Manager → Configurações → Usuários do sistema |
-| Google Ads | `GOOGLE_ADS_CLIENT_ID`, `_CLIENT_SECRET`, `_REFRESH_TOKEN`, `_DEVELOPER_TOKEN`, `_CUSTOMER_ID` | Google Ads → Centro de API (o developer token demora dias) |
-| YouTube | `YOUTUBE_API_KEY`, `YOUTUBE_CHANNEL_ID` | Google Cloud Console, com a YouTube Data API v3 habilitada |
-| Trello | `TRELLO_KEY`, `TRELLO_TOKEN`, `TRELLO_BOARD_ID` | https://trello.com/power-ups/admin |
+| Meta Ads | investimento e resultados dos anúncios | `META_ADS_TOKEN`, `META_ADS_ACCOUNT_ID` |
+| Google Ads | investimento e resultados dos anúncios | `GOOGLE_ADS_CLIENT_ID`, `_CLIENT_SECRET`, `_REFRESH_TOKEN`, `_DEVELOPER_TOKEN`, `_CUSTOMER_ID` |
+| YouTube | números do canal | `YOUTUBE_API_KEY`, `YOUTUBE_CHANNEL_ID` |
+| RD Station Marketing | conversões e e-mails do mês | `RD_CLIENT_ID`, `RD_CLIENT_SECRET`, `RD_REFRESH_TOKEN` |
+| RD Station CRM | o funil de vendas do mês | `RD_CRM_TOKEN` |
+| RD Station Conversas | o atendimento: volumes e tempos | `RD_CONVERSAS_TOKEN` |
+| Trello | leitura de um quadro pela API | `TRELLO_KEY`, `TRELLO_TOKEN`, `TRELLO_BOARD_ID` |
+| Avisos do navegador | notificação com a aba fechada | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` |
 
-**Quando o painel busca nas plataformas:** sozinho, enquanto alguém acompanha as Métricas, e
-uma vez por dia às 3h. Um número buscado há menos de 5 minutos não é buscado de novo, e
-nem o botão "Atualizar agora" busca duas vezes em 30 segundos (as plataformas cobram cota
-por chamada e só consolidam em horas). Ninguém olhando = nenhuma chamada.
-
-**Número lançado à mão vence a busca automática.** Se alguém digitar (ou corrigir) o número
-de um canal num mês, ele vira "manual" e a coleta não o sobrescreve. Para voltar ao
-automático, apague o lançamento.
-
-O Kwai não tem API de criador — esses números continuam sendo lançados à mão.
-
----
-
-## Subir no servidor (HostGator, VPS simples, Brasil)
-
-O servidor é um **VPS simples da HostGator** (sem cPanel) com **Ubuntu 22.04 LTS**, em
-data center no Brasil — os dados ficam no país (LGPD) e o painel responde rápido para
-a equipe. A HostGator **não** faz backup desse plano: o backup é nosso (passo 5).
-
-Os scripts `.sh` da pasta `scripts/` fazem o trabalho. Na primeira vez:
-
-1. No computador: envie o código para o GitHub (`git push`).
-2. No servidor, como root, baixe e rode o instalador, com o domínio do painel:
-
-   ```bash
-   curl -fsSLO https://raw.githubusercontent.com/pooscam/central-zen/master/scripts/instalar.sh
-   bash instalar.sh central.suaempresa.com.br
-   ```
-
-   Se o repositório for privado, o `curl` não baixa: copie o arquivo para o servidor
-   (por exemplo, `scp scripts/instalar.sh root@IP-DO-SERVIDOR:`) e rode do mesmo jeito.
-
-   Ele instala Node 22, PostgreSQL, nginx e o firewall; cria o usuário `central`, o
-   banco com senha nova e o `.env` de produção com uma `SECRET_KEY` nova; baixa o
-   código (pede para cadastrar uma *deploy key* de leitura no GitHub); aplica as
-   migrações; liga o painel como serviço e agenda o backup diário.
-3. Aponte o domínio para o IP do servidor (registro A) e ligue o HTTPS:
-   `certbot --nginx -d central.suaempresa.com.br --redirect`.
-   Em produção o painel **só abre por HTTPS**.
-4. Crie a primeira conta: `sudo -u central node /srv/central/backend/cli.js criar-superusuario`.
-5. Backup: `scripts/backup.sh` roda todo dia às 02:30 e guarda 14 dias do banco e da
-   pasta `media/` (as imagens dos cartões e da agenda — não dá para recriar a partir do código) em
-   `/var/backups/central`. **Leve essas cópias para fora do servidor.**
-6. Antes de liberar para a equipe, rode a suíte contra o PostgreSQL de verdade (num banco
-   de teste separado): `bash /srv/central/scripts/testar-postgres.sh`.
-
-Depois, para cada versão nova: envie para o GitHub e rode no servidor
-`bash /srv/central/scripts/atualizar.sh` (faz backup, baixa, aplica migrações e reinicia).
-
-O painel roda como **um processo só** (`systemctl status central`); o nginx aceita
-envios de até 90 MB (10 imagens de 8 MB) e não segura o tempo real (`/eventos/`).
-
-Com `DEBUG=False` o painel já liga sozinho HTTPS obrigatório, cookie de sessão seguro,
-HSTS e proteção contra clickjacking. Não precisa lembrar de nada disso — mas também não
-adianta subir com `DEBUG=True`.
+- **Do RD Station o sistema só lê contagens e tempos.** Nenhum dado de cliente é guardado.
+- **Quando os números são buscados:** enquanto alguém acompanha as Métricas e uma vez por dia, às 3h.
+  Um número com menos de 5 minutos não é buscado de novo. Ninguém olhando, nenhuma chamada.
+- **Número lançado à mão vence a busca automática.** Para voltar ao automático, apague o lançamento.
+- **Trazer um quadro do Trello** não precisa de chave: no Trello, exporte o quadro como JSON; em
+  **Demandas → Trazer do Trello**, envie o arquivo, confira a prévia e confirme.
+- O mLabs aparece em Conexões, mas ainda não tem integração.
 
 ---
 
-## Subir no Render (alternativa, dados nos EUA)
+## Publicar
 
-O `render.yaml` na raiz descreve tudo: um serviço web (plano Starter), um PostgreSQL
-(Basic) e um disco de 1 GB para as imagens, na região Virgínia. **O Render não tem região
-no Brasil**: só use sabendo que os dados ficam fora do país (ver LGPD em "Avisos").
+### Render (onde o sistema roda hoje)
 
-1. No Render: **New → Blueprint**, escolha este repositório e confirme. Ele cria o banco,
-   o serviço, o disco, gera a `SECRET_KEY` e liga a `DATABASE_URL`.
-2. Em **Environment** do serviço, cole as chaves das integrações que tiver (as mesmas do
-   `.env.example`). As que ficarem vazias são puladas.
-3. Espere o primeiro deploy (ele já aplica as migrações ao subir) e crie a primeira conta
-   pelo **Shell** do serviço:
-   `node backend/cli.js criar-superusuario`
-4. A Equipe (pessoas, fotos, líder, biografia) cadastrada em desenvolvimento vai junto com o
-   código, em `backend/banco/equipe/` (gerada por `node backend/cli.js exportar-equipe`). No
-   **Shell** do serviço, `node backend/cli.js importar-equipe` grava tudo no banco e no disco.
-   Pode rodar de novo: acha cada pessoa pelo nome e só põe foto em quem ainda não tem.
-5. Domínio próprio: adicione em **Settings → Custom Domains** e acrescente-o em
-   `ALLOWED_HOSTS` (separado por vírgula do endereço `.onrender.com`).
+O `render.yaml` descreve tudo: o serviço web, um PostgreSQL 16 e um disco para as imagens.
 
-Cada `git push` na branch escolhida faz um deploy novo. O GitHub roda a auditoria e a suíte inteira a cada
-push (`.github/workflows/testes.yml`), no SQLite e num PostgreSQL 16; para o deploy só sair com os testes
-verdes, deixe o **Auto-Deploy** do serviço em **After CI Checks Pass** (Settings → Build & Deploy). Backup: o Render guarda cópias
-diárias do banco (plano pago) e permite snapshots do disco; confira os dois antes de confiar.
-O health check é `/saude/`.
+1. **Cada `git push` publica uma versão nova.** As migrações são aplicadas sozinhas ao subir.
+2. Antes disso, o GitHub roda a auditoria e todos os testes, no SQLite e no PostgreSQL
+   (`.github/workflows/testes.yml`, aba **Actions**). Para o deploy só sair com os testes verdes, deixe
+   o **Auto-Deploy** do serviço em **After CI Checks Pass** (Settings → Build & Deploy).
+3. As chaves das integrações ficam em **Environment**, no serviço. Nunca no código.
+4. Para criar uma conta ou trocar uma senha, use o **Shell** do serviço:
+   `node backend/cli.js criar-superusuario`.
+
+O Render não tem região no Brasil: os dados ficam nos Estados Unidos.
+
+### Servidor próprio no Brasil (preparado, ainda não usado)
+
+Para manter os dados no país, a pasta `scripts/` instala o sistema num servidor Ubuntu 22.04
+(o plano é um VPS simples da HostGator):
+
+1. No servidor, como root, copie e rode o instalador com o domínio: `bash instalar.sh central.suaempresa.com.br`.
+   Ele instala Node 22, PostgreSQL, nginx e o firewall, cria o banco e o `.env` de produção, baixa o
+   código, aplica as migrações, liga o serviço e agenda o backup diário.
+2. Aponte o domínio para o IP do servidor e ligue o HTTPS: `certbot --nginx -d central.suaempresa.com.br --redirect`.
+   Em produção o sistema só abre por HTTPS.
+3. Crie a primeira conta: `sudo -u central node /srv/central/backend/cli.js criar-superusuario`.
+4. A cada versão nova: `bash /srv/central/scripts/atualizar.sh` (faz backup, baixa, migra e reinicia).
+
+O `backup.sh` roda todo dia e guarda 14 dias do banco e da pasta `media/` em `/var/backups/central`.
+Leve essas cópias para fora do servidor: a hospedagem não faz backup.
 
 ---
 
-## Avisos que valem dinheiro
+## Cuidados
 
-- O `.env` **nunca** entra no git. O `.gitignore` já cuida disso. O `db.sqlite3` é só
-  para desenvolvimento; em produção, PostgreSQL.
-- **Troque a senha do superusuário de desenvolvimento** antes de qualquer deploy
-  (`node backend/cli.js trocar-senha <usuario>`).
-- Antes de cada deploy, a suíte inteira precisa passar num PostgreSQL de verdade. O GitHub
-  faz isso a cada push (aba **Actions**); na sua máquina, é `npm run test:pg`. SQL que só
-  existe no SQLite (como `datetime()`) passa no `npm test` e quebra em produção. O simulador
-  (`TESTE_BANCO=pg npm test`) tem limites conhecidos, anotados nos testes.
-- Se um dia o painel precisar de mais de um servidor, a lista de "quem está com qual tela
-  aberta" e as conexões de tempo real (hoje na memória de um processo) precisam ser
-  compartilhadas — `backend/web/hub.js` tem a nota de como.
+- O `.env` **nunca** vai para o git. O `db.sqlite3` é só para desenvolvimento.
+- **Não edite uma migração que já foi aplicada.** Mudança de tabela é sempre uma migração nova.
+- **Os testes precisam passar no PostgreSQL.** SQL que só existe no SQLite (como `datetime()`) passa
+  no `npm test` e quebra em produção. O GitHub confere isso a cada push.
+- **Um processo só.** O tempo real e a presença vivem na memória do servidor; para rodar em mais de
+  um, veja a nota em `backend/web/hub.js`.
+- A pasta `media/` (imagens enviadas) não se recria a partir do código: ela precisa de backup.
