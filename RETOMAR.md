@@ -4,6 +4,65 @@
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
 
+### Privacidade do chat e dos dados pessoais (25/11/2026, Codex)
+
+- Pedido confirmado: proteger dados pelo **ID da conta autenticada**, sem acesso administrativo
+  automático a conteúdo pessoal. Revisão e limites em `docs/seguranca-dados-pessoais.md`.
+- Chat/grupos/anexos/referências exigem participação ou compartilhamento, inclusive para
+  superusuário. Só o criador gerencia grupo; mensagens só são apagadas pelo autor. Eventos da
+  lista usam `chat:<conta>`, sem anunciar atividade privada no canal global.
+- SSE revalida sessão/conta/abas/acesso antes da entrega; revogação fecha o canal sem conteúdo.
+  Sino/push conferem destinatários e acesso atual. Mídia nega órfãos/pastas desconhecidas;
+  mapa de imagens não revela caminhos privados. Logs usam eventos e IDs, sem nomes/conteúdo.
+- Administração não redefine senha alheia; troca própria pede senha atual. Vínculo pessoa/conta
+  não é removido/religado pela web, inclusive por formulário concorrente; agenda pessoal legada
+  sem conta não é herdada por novo cadastro.
+- Migração **0040_senha_inicial_provisoria**: senha inicial administrativa só permite escolher
+  senha pessoal diferente ou sair, sem acessar dados; pedido de acesso continua com senha da pessoa.
+- Migração **0041** materializa participantes atuais dos grupos entre equipes e preserva saídas;
+  inclui `core_conversapessoa.usuario_id`, evitando herança por nova conta na mesma pessoa.
+  Alterar equipe não adiciona pessoas ao histórico privado. Novos membros são incluídos pelo criador.
+- **Limites:** operadores de banco/disco/backups ainda leem conteúdo; não há E2EE. Senhas antigas
+  conhecidas por terceiros precisam ser trocadas pelo titular. Geral e canais de equipe continuam
+  corporativos; Arquivos/Projetos corporativos mantêm o alcance administrativo existente.
+- Sem commit, push ou deploy. Não foi aplicado schema em banco real. Mudanças anteriores do
+  workspace (saída da conta lembrada e retirada das Áreas de trabalho) foram preservadas.
+- Validação final: **727 testes na suíte completa SQLite**, build e `npm run auditar` passaram.
+  **89 cenários distintos** de privacidade/identidade/chat/mídia no PostgreSQL simulado foram
+  validados; o arquivo de chat foi reexecutado com 8/8 após ajustar uma limitação do pg-mem
+  com `CREATE TABLE IF NOT EXISTS` ao testar idempotência. PostgreSQL real não foi exercitado
+  nesta revisão; o CI existente deve verificá-lo antes do deploy.
+
+### PARA O PRÓXIMO DEPLOY (25/11/2026, Claude): ainda fora do git
+
+**Pronto e testado na máquina, sem commit e sem push.** O usuário pediu para juntar estas atualizações
+e subir depois, de uma vez. Quando ele mandar subir: `git add -A` dos arquivos abaixo (menos `.agents/` e
+`AGENTS.md`), commit, push e conferir o CI.
+
+1. **Sair desta conta, na tela de entrar.** Com a conta salva (foto + botão Entrar), aparece embaixo o
+   botão discreto **Sair desta conta**: tira a conta salva daquele navegador e o passe de 24 horas dela,
+   e a tela volta a pedir usuário e senha. Usa a rota que já existia (`POST /contas/entrar/esquecer/`).
+   Resolve a pendência de 17/11 ("não há botão para esquecer a conta"). Arquivos:
+   `frontend/templates/paginas/entrar.html`, `frontend/static/css/painel.css`,
+   `test/contas-lembradas.test.js`. Sem migração.
+   - **Premissa assumida**: "sair da conta salva" = esquecer a conta naquele navegador. O "Sair" de dentro
+     do sistema continua sem cancelar o passe; se for para cancelar também, é uma linha na rota `sair`.
+2. **Áreas de trabalho retiradas do código**, para refazer com uma biblioteca pronta (a escolher com o
+   usuário). Detalhes em DOCUMENTACAO.md, "Áreas de trabalho: retiradas em 25/11/2026".
+   - **Apagados**: `backend/dominio/areas-trabalho.js`, `planilhas.js`, `xlsx.js`, `modelos-planilha.js`,
+     `backend/web/visoes/areas-trabalho.js`, `frontend/static/css/areas.css`, `frontend/static/js/areas.js`,
+     `paginas/area_trabalho.html`, `areas_trabalho.html`, `importar_planilha.html`,
+     `parciais/_area_trabalho.html`, `_areas_trabalho.html`, `_modelos_area.html`,
+     `scripts/verificar-areas-trabalho.mjs`, `test/areas-trabalho.test.js`, `test/planilhas.test.js`.
+   - **Alterados**: `dominio/configuracao.js` (a aba saiu do catálogo), `web/acesso-abas.js`, `web/app.js`,
+     `web/rotas.js`, `web/uploads.js`, `web/visoes/eventos.js`, `base.html`, `parciais/_navegacao.html`,
+     README, DOCUMENTACAO.
+   - **Premissa assumida**: as tabelas `core_areatrabalho` e `core_basearea` e as planilhas já importadas
+     **ficam no banco** (sem migração). Apagar os dados é uma migração nova, só se o usuário pedir.
+   - **No deploy**: `/areas-de-trabalho/` passa a responder 404 e a aba some do menu da Administração.
+   - **A decidir antes de refazer**: qual biblioteca (tabela/planilha e gráficos) e se as bases antigas
+     serão reaproveitadas.
+
 ### Plano de saúde fora da pesquisa anônima (24/11/2026, Claude)
 
 - Pedido: "retire da pesquisa anônima tudo relacionado do plano de saúde". Saíram a pergunta e as

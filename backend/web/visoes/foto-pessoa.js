@@ -6,6 +6,7 @@ import { ROTAS, url } from "../rotas.js";
 import { exigirAdministracao } from "../seguranca.js";
 import { apagarImagem, conferirImagem, guardarImagem } from "../uploads.js";
 import { idDe, naoEncontrado } from "./comum.js";
+import { registrarAuditoria } from "../auditoria.js";
 
 /** Atualiza somente a foto, sem reenviar os dados de acesso da pessoa. */
 export function registrarFotoDePessoa(app, { banco, config, hub, registrar }) {
@@ -44,7 +45,7 @@ export function registrarFotoDePessoa(app, { banco, config, hub, registrar }) {
           if (r.ok) {
             persistida = true;
             if (anterior && anterior !== nova) await apagarImagem(config.pastaMidia, anterior);
-            registrar.log(`[administracao] ${req.usuario.username} (${req.ip}) ${nova ? "atualizou" : "removeu"} a foto de "${pessoa.nome}"`);
+            registrarAuditoria(registrar, "administracao", nova ? "foto_alterada" : "foto_removida", req.usuario.id, pessoa.id);
             hub.publicarVarios(["equipe", "chat", "online", "visao", "administracao"]);
             return res.redirect(`${url("administracao")}?foto=salva`);
           }

@@ -8,6 +8,7 @@ import { estaAberta as pesquisaAberta } from "../../dominio/pesquisa.js";
 import { conferirSenha, hashSenha } from "../../dominio/senhas.js";
 import { DEFINICAO_PEDIR_ACESSO, DEFINICAO_SENHA_PROPRIA, DEFINICAO_USUARIO_PROPRIO } from "../definicoes.js";
 import { Formulario } from "../formulario.js";
+import { registrarAuditoria } from "../auditoria.js";
 import { ROTAS, caminhoSeguro, url } from "../rotas.js";
 import {
   LimiteDeTentativas, darPasse, encerrarSessao, esquecerConta, exigirLogin, garantirSessao, idsLembrados,
@@ -21,10 +22,7 @@ const ERRO_PENDENTE = "Seu pedido de acesso ainda não foi liberado. Quem admini
 export function registrarContas(app, ctx) {
   const { banco, config, hub } = ctx;
   const limite = ctx.limiteDeLogin ?? new LimiteDeTentativas();
-  // Trilha de quem entrou, errou e mexeu na propria conta: vai para o log do
-  // servidor (journal), nunca para a tela. Sem senha, nunca.
-  const anotar = (texto) => ctx.registrar.log(`[acesso] ${texto}`);
-  const quem = (req) => `${req.usuario.username} (${req.ip})`;
+  const anotar = (evento, usuarioId = null) => registrarAuditoria(ctx.registrar, "acesso", evento, usuarioId);
 
   // Conferir uma senha custa tempo de CPU. Quando a conta nao existe, conferimos
   // contra um hash de mentira: o tempo da resposta nao entrega quais usuarios existem.
@@ -99,14 +97,14 @@ export function registrarContas(app, ctx) {
     const proximo = caminhoSeguro(req.body.next, "");
     const [conta] = idsLembrados(req, config).includes(id) ? await contas.contasLembradas(banco, [id]) : [];
     if (!conta || !contas.passeVale(passesDoNavegador(req, config).get(id), conta, config.segredo)) {
-      anotar(`passe de 24h recusado: conta ${id || "?"} (${req.ip})`);
+      anotar("passe_recusado");
       const sufixo = proximo ? `&next=${encodeURIComponent(proximo)}` : "";
       return res.redirect(`${url("entrar")}?conta=${id || "outra"}${sufixo}`);
     }
     await contas.registrarLogin(banco, conta.id);
     await iniciarSessaoDe(req, res, { config, banco }, conta.id);
     lembrarConta(req, res, config, conta.id);
-    anotar(`entrou sem senha, com o passe de 24h: ${conta.username} (${req.ip})`);
+    anotar("entrada_com_passe", conta.id);
     return res.redirect(proximo || url("visao_geral"));
   });
 
@@ -127,7 +125,7 @@ export function registrarContas(app, ctx) {
     const ip = req.ip;
 
     if (limite.bloqueado(ip, login)) {
-      anotar(`bloqueado por tentativas seguidas: "${login}" (${ip})`);
+      anotar("limite_de_tentativas");
       return telaDeEntrada(req, res, { erro: ERRO_DE_LIMITE, status: 429 });
     }
 
@@ -135,7 +133,7 @@ export function registrarContas(app, ctx) {
     const confere = await conferirSenha(senha, conta?.password ?? (await mentira()));
     if (!conta || !confere || !conta.is_active) {
       limite.falhou(ip, login);
-      anotar(`senha ou usuario errados: "${login}" (${ip})`);
+      anotar("entrada_recusada");
       // Quem pediu acesso e ainda nao foi liberado ouve isso, em vez de "senha
       // errada" — mas so se a senha for a do pedido: o aviso nao entrega a quem
       // chuta um e-mail que existe um pedido com ele.
@@ -149,7 +147,7 @@ export function registrarContas(app, ctx) {
     await iniciarSessaoDe(req, res, { config, banco }, conta.id);
     lembrarConta(req, res, config, conta.id);
     darPasse(req, res, config, { id: conta.id, hashDaSenha: conta.password });
-    anotar(`entrou: ${conta.username} (${ip})`);
+    anotar("entrada", conta.id);
     return res.redirect(caminhoSeguro(req.body.next, url("visao_geral")));
   });
 
@@ -173,7 +171,7 @@ export function registrarContas(app, ctx) {
         // Cada pedido conta como uma "tentativa": ninguem enche a lista de uma vez so.
         limite.falhou(req.ip, "pedido-de-acesso");
         await contas.criarPedidoDeAcesso(banco, { ...form.valores, ip: req.ip });
-        anotar(`pediu acesso: ${form.valores.email} (${req.ip})`);
+        anotar("pedido_de_acesso");
         feito = true;
       }
     }
@@ -187,7 +185,7 @@ export function registrarContas(app, ctx) {
   // Sair e POST: um link de GET deslogaria quem so passasse o mouse por uma imagem de fora.
   app.post(ROTAS.sair, exigirLogin, async (req, res) => {
     hub.fecharDaSessao(req.sessao.idHash);
-    anotar(`saiu: ${quem(req)}`);
+    anotar("saida", req.usuario.id);
     await encerrarSessao(req, res, { config, banco });
     return res.redirect(url("entrar"));
   });
@@ -211,7 +209,7 @@ export function registrarContas(app, ctx) {
       return true;
     }
     limite.falhou(ip, login);
-    anotar(`senha atual errada ao mexer na propria conta: ${quem(req)}`);
+    anotar("senha_atual_recusada", req.usuario.id);
     form.erros[campo] = [mensagem];
     return false;
   }
@@ -223,11 +221,13 @@ export function registrarContas(app, ctx) {
     const form = new Formulario(banco, DEFINICAO_SENHA_PROPRIA, { dados: enviado ? req.body : null, usuario: req.usuario });
 
     if (enviado && (await form.validar())) {
-      if (await senhaAtualConfere(req, form, "atual", "A senha atual não confere.")) {
+      if (req.usuario.senha_provisoria && form.valores.nova === form.valores.atual) {
+        form.erros.nova = ["Escolha uma senha diferente da senha inicial fornecida pela Administração."];
+      } else if (await senhaAtualConfere(req, form, "atual", "A senha atual não confere.")) {
         await contas.definirSenha(banco, req.usuario.id, form.valores.nova);
         await contas.destruirSessoesDoUsuario(banco, req.usuario.id, req.sessao.idHash);
         hub.fecharDaConta(req.usuario.id, { exceto: req.sessao.idHash });
-        anotar(`trocou a propria senha: ${quem(req)}`);
+        anotar("senha_propria_alterada", req.usuario.id);
         return res.redirect(url("visao_geral"));
       }
     }
@@ -252,7 +252,7 @@ export function registrarContas(app, ctx) {
     if (enviado && (await form.validar())) {
       if (await senhaAtualConfere(req, form, "atual", "A senha não confere.")) {
         await contas.definirUsername(banco, req.usuario.id, form.valores.novo);
-        anotar(`trocou o nome de usuario: ${quem(req)} -> ${form.valores.novo}`);
+        anotar("login_proprio_alterado", req.usuario.id);
         return res.redirect(url("visao_geral"));
       }
     }

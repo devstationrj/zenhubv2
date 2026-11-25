@@ -307,7 +307,7 @@ function lerMidiasParaODisco(pastaMidia, pasta) {
 
 function lerMultipart(req, res, next) {
   const corpo = Object.create(null);
-  const limiteDocumento = /^\/areas-de-trabalho\/\d+\/importar\/$/.test(req.path) ? 5 * 1024 * 1024 : TAMANHO_MAXIMO_DO_DOCUMENTO;
+
   const arquivos = [];
   let recusado = null;
   let motivo = null; // "grande" | "muitas": para quem so precisa do codigo
@@ -317,7 +317,7 @@ function lerMultipart(req, res, next) {
     leitor = busboy({
       headers: req.headers,
       defParamCharset: "utf8", // o nome do arquivo vem em UTF-8 ("relatório.pdf")
-      limits: { fileSize: limiteDocumento, files: IMAGENS_POR_ENVIO, fields: 60, fieldSize: 256 * 1024, parts: 80 },
+      limits: { fileSize: TAMANHO_MAXIMO_DO_DOCUMENTO, files: IMAGENS_POR_ENVIO, fields: 60, fieldSize: 256 * 1024, parts: 80 },
     });
   } catch {
     return res.status(400).type("text/plain").send("Formulário ilegível.");
@@ -362,11 +362,11 @@ function lerMultipart(req, res, next) {
     });
     fluxo.on("limit", () => {
       grande = true;
-      if (ehDocumento) documentoRecusado ??= `O arquivo passa de ${limiteDocumento / 1024 / 1024} MB.`;
+      if (ehDocumento) documentoRecusado ??= `O arquivo passa de ${TAMANHO_MAXIMO_DO_DOCUMENTO / 1024 / 1024} MB.`;
       else { recusado ??= `A imagem passa de ${TAMANHO_MAXIMO_DA_ARTE / 1024 / 1024} MB.`; motivo ??= "grande"; }
     });
     fluxo.on("end", () => {
-      if (ehDocumento && tamanho > limiteDocumento) { grande = true; documentoRecusado ??= `O arquivo passa de ${limiteDocumento / 1024 / 1024} MB.`; }
+      if (ehDocumento && tamanho > TAMANHO_MAXIMO_DO_DOCUMENTO) { grande = true; documentoRecusado ??= `O arquivo passa de ${TAMANHO_MAXIMO_DO_DOCUMENTO / 1024 / 1024} MB.`; }
       // A imagem tem o proprio teto (o busboy so conhece o maior, o do documento).
       if (!ehDocumento && tamanho > TAMANHO_MAXIMO_DA_ARTE) { grande = true; recusado ??= `A imagem passa de ${TAMANHO_MAXIMO_DA_ARTE / 1024 / 1024} MB.`; motivo ??= "grande"; }
       const buffer = Buffer.concat(pedacos);

@@ -27,6 +27,10 @@
 {% block classe_da_pagina %}pagina-formulario{% endblock %}
 
 {% block conteudo %}
+{% if senha_provisoria %}
+<h1>Defina sua senha pessoal</h1>
+<p>Escolha uma senha diferente da inicial para proteger seus dados. O painel será liberado depois desta troca.</p>
+{% endif %}
 {% if lideranca_setores_url %}<p class="tip formulario-lideranca">O líder é definido em cada setor. <a href="{{ lideranca_setores_url }}">Gerenciar líderes</a></p>{% endif %}
 
 {#
@@ -79,7 +83,7 @@
       {% if objeto %}Salvar alterações{% else %}Criar{% endif %}
     </button>
 
-    <a class="btn" href="{{ voltar_para or url('visao_geral') }}">Cancelar</a>
+    {% if not senha_provisoria %}<a class="btn" href="{{ voltar_para or url('visao_geral') }}">Cancelar</a>{% endif %}
 
     <div class="spacer"></div>
 
@@ -91,5 +95,12 @@
   </div>
 
 </form>
+
+{% if senha_provisoria %}
+<form method="post" action="{{ url('sair') }}">
+  <input type="hidden" name="_csrf" value="{{ csrf }}">
+  <button class="btn" type="submit">Sair</button>
+</form>
+{% endif %}
 
 {% endblock %}

@@ -26,6 +26,7 @@
 
 const BATIMENTO_MS = 20_000;
 const MAX_CONEXOES_POR_PESSOA = 12;
+const MAX_ENTREGAS_PENDENTES = 100;
 const CARENCIA_MS = 8_000;
 export const ASSUNTO_ONLINE = "online";
 
@@ -66,15 +67,39 @@ export class Hub {
   }
 
   #enviar(conexao, evento, dados) {
-    this.#escrever(conexao, `event: ${evento}\ndata: ${JSON.stringify(dados)}\n\n`);
+    const escrever = () => this.#escrever(conexao, `event: ${evento}\ndata: ${JSON.stringify(dados)}\n\n`);
+    // A assinatura pode ter sido aberta antes de uma retirada de acesso. Confere
+    // novamente antes de transmitir frases, nomes ou sinais de conversas privadas.
+    // Uma fila por conexao conserva a ordem mesmo com as consultas assincronas.
+    if (!conexao.autorizar || evento === "permissoes") return escrever();
+    // Um navegador lento ou uma consulta travada nao pode acumular promessas e
+    // copias de mensagens sem limite. Reconectar recarrega a tela pelo acesso atual.
+    if (conexao.pendentes >= MAX_ENTREGAS_PENDENTES) {
+      this.#escrever(conexao, "event: permissoes\ndata: {}\n\n");
+      return this.#remover(conexao, { fechar: true });
+    }
+    conexao.pendentes++;
+    conexao.entregas = conexao.entregas.then(async () => {
+      if (!this.#conexoes.has(conexao.id)) return;
+      let permitido = false;
+      try {
+        permitido = await conexao.autorizar(dados.assunto ?? dados.chave, { editando: evento === "presenca", dados });
+      } catch { /* Falha na consulta nunca libera conteudo pessoal. */ }
+      if (!this.#conexoes.has(conexao.id)) return;
+      if (permitido) escrever();
+      else {
+        this.#escrever(conexao, "event: permissoes\ndata: {}\n\n");
+        this.#remover(conexao, { fechar: true });
+      }
+    }).finally(() => { conexao.pendentes--; });
   }
 
   /**
    * Abre o canal para uma pagina.
-   * @param {object} p  { req, res, usuario, sessao, assuntos: string[], editando: string|null }
+   * @param {object} p  { req, res, usuario, sessao, assuntos: string[], editando: string|null, autorizar?: Function }
    * @returns {object|null} a conexao, ou null se recusou (limite de abas)
    */
-  abrir({ req, res, usuario, sessao, assuntos, editando }) {
+  abrir({ req, res, usuario, sessao, assuntos, editando, autorizar = null }) {
     const daPessoa = [...this.#conexoes.values()].filter((c) => c.usuario.id === usuario.id);
     if (daPessoa.length >= this.maxPorPessoa) {
       // Aba esquecida aberta ha dias: a mais antiga cede lugar para a nova.
@@ -83,7 +108,7 @@ export class Hub {
 
     res.writeHead(200, {
       "Content-Type": "text/event-stream; charset=utf-8",
-      "Cache-Control": "no-cache, no-transform",
+      "Cache-Control": "private, no-store, no-transform",
       Connection: "keep-alive",
       "X-Accel-Buffering": "no", // nginx nao pode segurar a resposta
     });
@@ -96,6 +121,9 @@ export class Hub {
       sessaoHash: sessao?.idHash ?? null,
       assuntos: new Set(assuntos),
       editando,
+      autorizar,
+      entregas: Promise.resolve(),
+      pendentes: 0,
     };
     this.#conexoes.set(conexao.id, conexao);
     req.on("close", () => this.#remover(conexao));

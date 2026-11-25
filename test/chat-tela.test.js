@@ -77,7 +77,7 @@ describe("novo grupo", () => {
   test("a Bia (pelo Design) e o Caio (avulso) entram; quem nao e membro recebe 404; a Diretoria conversa", async () => {
     assert.equal((await bia.get(`/chat/${grupo}/`)).status, 200);
     assert.equal((await caio.get(`/chat/${grupo}/`)).status, 200);
-    assert.equal((await admin.get(`/chat/${grupo}/`)).status, 200, "quem administra ve");
+    assert.equal((await admin.get(`/chat/${grupo}/`)).status, 404, "administracao nao concede acesso");
     await app.criarConta("dani", "Marketing", { pessoa: "Dani Rocha" });
     await app.equipeDeTeste("Equipe da Dani", ["dani"]);
     const dani = app.navegador();
@@ -93,8 +93,8 @@ describe("membros, renomear, encerrar, sair", () => {
   test("a pagina de membros mostra a equipe de cada um; so quem gerencia adiciona e remove", async () => {
     const pagina = html((await ana.get(`/chat/${grupo}/membros/`)).texto);
     assert.match(pagina, /Grupo entre equipes: <span class="etiqueta etiqueta-equipe cor-rosa">Design<\/span>/);
-    assert.match(pagina, /<b>Bia Costa<\/b> <small><span class="etiqueta etiqueta-equipe cor-rosa">Design<\/span> · pela equipe/);
-    assert.match(pagina, /<b>Caio Reis<\/b> <small><span class="etiqueta etiqueta-equipe cor-azul">Diretoria<\/span> · avulso/, "o Caio entrou avulso, nao pela equipe");
+    assert.match(pagina, /<b>Bia Costa<\/b> <small><span class="etiqueta etiqueta-equipe cor-rosa">Design<\/span> · participante/);
+    assert.match(pagina, /<b>Caio Reis<\/b> <small><span class="etiqueta etiqueta-equipe cor-azul">Diretoria<\/span> · participante/);
     assert.match(pagina, /id="adicionar"/);
     assert.match(pagina, /data-rotulo="Dani Rocha"/, "quem esta fora aparece para adicionar");
     const daBia = html((await bia.get(`/chat/${grupo}/membros/`)).texto);
@@ -109,9 +109,9 @@ describe("membros, renomear, encerrar, sair", () => {
     assert.match((await ana.get(`/chat/${grupo}/membros/`)).texto, /Dani Rocha/);
     assert.equal((await ana.post(`/chat/${grupo}/membros/${dani}/remover/`)).status, 302);
     assert.ok(!html((await ana.get(`/chat/${grupo}/membros/`)).texto).includes("<b>Dani Rocha</b> <small>"), "saiu da lista de membros (continua na de adicionar)");
-    // Quem administra tambem gerencia, mesmo sem ter criado.
+    // Administracao nao concede acesso nem permite adicionar a propria conta.
     await admin.get(`/chat/${grupo}/membros/`);
-    assert.equal((await admin.post(`/chat/${grupo}/membros/adicionar/`, { pessoas: String(dani) })).status, 302);
+    assert.equal((await admin.post(`/chat/${grupo}/membros/adicionar/`, { pessoas: String(dani) })).status, 404);
   });
 
   test("renomear e sair", async () => {

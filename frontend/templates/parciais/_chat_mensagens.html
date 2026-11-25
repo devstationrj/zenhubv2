@@ -34,17 +34,17 @@
           {% if m.texto %}<div class="msg-texto">{{ m.texto_html | safe }}</div>{% endif %}
         {% elif m.tipo == "quadro" or m.tipo == "lista" %}
           {% if m.ref %}<a class="msg-cartao cor-{{ m.ref.cor }}" href="{% if m.tipo == 'quadro' %}{{ url('quadro', m.ref.id) }}{% else %}{{ url('lista_detalhe', m.ref.id) }}{% endif %}">
-            <span class="msg-cartao-rotulo">{% if m.tipo == 'quadro' %}Quadro completo{% else %}Lista · {{ m.ref.quadro }}{% endif %}</span><b>{{ m.ref.titulo }}</b><small>Abrir {% if m.tipo == 'quadro' %}quadro{% else %}lista{% endif %}</small>
+            <span class="msg-cartao-rotulo">{% if m.tipo == 'quadro' %}Quadro completo{% else %}Lista{% if m.ref.quadro %} · {{ m.ref.quadro }}{% endif %}{% endif %}</span><b>{{ m.ref.titulo }}</b><small>Abrir {% if m.tipo == 'quadro' %}quadro{% else %}lista{% endif %}</small>
           </a>{% else %}<div class="msg-cartao apagado"><b>{% if m.tipo == 'quadro' %}Quadro indisponível{% else %}Lista indisponível{% endif %}</b></div>{% endif %}
           {% if m.texto %}<div class="msg-texto">{{ m.texto_html | safe }}</div>{% endif %}
         {% elif m.tipo == "cartao" %}
           {% if m.ref %}
             <a class="msg-cartao" href="{{ url('cartao_detalhe', m.ref.id) }}">
-              <span class="msg-cartao-rotulo">{% if m.ref.tipo == 'anotacao' %}Anotação{% elif m.ref.tipo == 'separador' %}Separador{% else %}Demanda{% endif %} · {{ m.ref.quadro }} · {{ m.ref.lista }}</span>
+              <span class="msg-cartao-rotulo">{% if m.ref.tipo == 'anotacao' %}Anotação{% elif m.ref.tipo == 'separador' %}Separador{% else %}Demanda{% endif %}{% if m.ref.quadro %} · {{ m.ref.quadro }}{% endif %}{% if m.ref.lista %} · {{ m.ref.lista }}{% endif %}</span>
               <b>{{ m.ref.titulo }}</b>
               <small>{% if m.ref.concluida %}concluída{% elif m.ref.prazo %}prazo {{ m.ref.prazo | data("d/m") }}{% else %}sem prazo{% endif %}</small>
             </a>
-          {% else %}<div class="msg-cartao apagado"><b>{% if m.ref_bloqueada %}Demandas desativadas para sua equipe{% else %}Demanda apagada{% endif %}</b></div>{% endif %}
+          {% else %}<div class="msg-cartao apagado"><b>{% if m.ref_bloqueada %}Demandas desativadas para sua equipe{% else %}Demanda indisponível{% endif %}</b></div>{% endif %}
           {% if m.texto %}<div class="msg-texto">{{ m.texto_html | safe }}</div>{% endif %}
         {% elif m.tipo == "trabalho" %}
           {% if m.ref %}
@@ -53,7 +53,7 @@
               <b>#{{ m.ref.id }} {{ m.ref.titulo }}</b>
               <small>{% if m.ref.prazo %}prazo {{ m.ref.prazo | data("d/m") }}{% else %}sem prazo{% endif %}{% if m.ref.aprovacao %} · {{ m.ref.aprovacao }}{% endif %}</small>
             </a>
-          {% else %}<div class="msg-cartao apagado"><b>{% if m.ref_bloqueada %}Projetos desativados para sua equipe{% else %}Trabalho apagado{% endif %}</b></div>{% endif %}
+          {% else %}<div class="msg-cartao apagado"><b>{% if m.ref_bloqueada %}Projetos desativados para sua equipe{% else %}Trabalho indisponível{% endif %}</b></div>{% endif %}
           {% if m.texto %}<div class="msg-texto">{{ m.texto_html | safe }}</div>{% endif %}
         {% else %}
           <div class="msg-texto">{{ m.texto_html | safe }}</div>

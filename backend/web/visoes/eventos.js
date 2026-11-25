@@ -5,11 +5,13 @@
 // aberto (?editando=demanda:12). Quem trata a conexao e o Hub.
 
 import { podeEditar } from "../../dominio/permissoes.js";
-import { areaPorId } from "../../dominio/areas-trabalho.js";
+import { carregarUsuario } from "../../dominio/contas.js";
+import { abasDaConta, abasLiberadas, veAba } from "../../dominio/configuracao.js";
+import { instanteParaBanco } from "../../dominio/tempo.js";
 import { alcanceDaAgenda, detalheDoItem } from "../../dominio/consultas.js";
 import * as chat from "../../dominio/chat.js";
 import { ehAssuntoDeNotificacao } from "../../dominio/notificacoes.js";
-import { ehAssuntoDeQuadro, podeAcompanhar } from "../../dominio/quadros.js";
+import { acessoAoQuadro, acessoPelaLista, acessoPeloCartao, ehAssuntoDeQuadro, podeAcompanhar } from "../../dominio/quadros.js";
 import { ROTAS } from "../rotas.js";
 import { abaDoAssunto } from "../acesso-abas.js";
 import { exigirLogin } from "../seguranca.js";
@@ -37,8 +39,30 @@ async function veORegistro(banco, usuario, assunto) {
   return veProjeto(alcance, await banco.um("SELECT id, equipe_id FROM core_projeto WHERE id = ?", [t.projeto_id]));
 }
 
+/** A mesma regra vale ao assinar e antes de cada entrega, inclusive depois de uma retirada. */
+async function podeAssinar(banco, usuario, ve, assunto) {
+  if (!ASSUNTO.test(assunto ?? "")) return false;
+  const aba = abaDoAssunto(assunto);
+  if (aba && !ve(aba)) return false;
+  if (!(await veORegistro(banco, usuario, assunto))) return false;
+  if (assunto === "online" && !ve("equipe") && !ve("chat")) return false;
+  if (/^(?:itemagenda|agenda):\d+$/.test(assunto) && !(await detalheDoItem(banco, Number(assunto.split(":")[1]), alcanceDaAgenda(usuario)))) return false;
+  if (ehAssuntoDeNotificacao(assunto)) return assunto === `notificacoes:${usuario.id}`;
+  if (chat.ehAssuntoDeConversa(assunto)) return chat.podeAcompanhar(banco, usuario, assunto);
+  if (chat.ehAssuntoDaConta(assunto)) return assunto === chat.assuntoDaConta(usuario.id);
+  return !ehAssuntoDeQuadro(assunto) || podeAcompanhar(banco, usuario, assunto);
+}
+
+async function podeConstarEditando(banco, usuario, ve, assunto) {
+  if (!REGISTRO.test(assunto) || !(await podeAssinar(banco, usuario, ve, assunto))) return false;
+  const [tipo, numero] = assunto.split(":");
+  const acesso = { quadro: acessoAoQuadro, lista: acessoPelaLista, cartao: acessoPeloCartao }[tipo];
+  return acesso ? Boolean((await acesso(banco, usuario, Number(numero)))?.pode_editar) : podeEditar(usuario);
+}
+
 export function registrarEventos(app, ctx) {
   app.get(ROTAS.eventos, exigirLogin, async (req, res) => {
+    if (req.usuario.senha_provisoria) return res.status(403).end();
     const pedidos = String(req.query.assuntos ?? "")
       .split(",")
       .map((a) => a.trim())
@@ -48,32 +72,30 @@ export function registrarEventos(app, ctx) {
     // para quem esta no quadro: o aviso leva o titulo do cartao na frase.
     const assuntos = [];
     for (const a of pedidos) {
-      const aba = abaDoAssunto(a);
-      if (aba && !req.veAba(aba)) continue;
-      if (!(await veORegistro(ctx.banco, req.usuario, a))) continue;
-      if (/^area:\d+$/.test(a) && !(await areaPorId(ctx.banco, req.usuario, Number(a.split(":")[1])))) continue;
-      if (a === "online" && !req.veAba("equipe") && !req.veAba("chat")) continue;
-      if (/^(?:itemagenda|agenda):\d+$/.test(a) && !(await detalheDoItem(ctx.banco, Number(a.split(":")[1]), alcanceDaAgenda(req.usuario)))) continue;
-      // O sino (notificacoes:<conta>) so para a propria conta.
-      if (ehAssuntoDeNotificacao(a)) { if (a === `notificacoes:${req.usuario.id}`) assuntos.push(a); }
-      else if (chat.ehAssuntoDeConversa(a)) { if (await chat.podeAcompanhar(ctx.banco, req.usuario, a)) assuntos.push(a); }
-      // Os avisos de mensagem nova (chat:<conta>) so para a propria conta.
-      else if (chat.ehAssuntoDaConta(a)) { if (a === chat.assuntoDaConta(req.usuario.id)) assuntos.push(a); }
-      else if (!ehAssuntoDeQuadro(a) || (await podeAcompanhar(ctx.banco, req.usuario, a))) assuntos.push(a);
+      if (await podeAssinar(ctx.banco, req.usuario, req.veAba, a)) assuntos.push(a);
     }
 
     // So quem edita "consta" como editando: quem so le nunca aparece no aviso
     // de ninguem, e nao da para inventar presenca de mentira.
     const pedido = String(req.query.editando ?? "");
-    const abaEditando = abaDoAssunto(pedido);
-    let editando = REGISTRO.test(pedido) && podeEditar(req.usuario) && (!abaEditando || req.veAba(abaEditando)) ? pedido : null;
-    if (editando && /^(?:itemagenda|agenda):\d+$/.test(editando) && !(await detalheDoItem(ctx.banco, Number(editando.split(":")[1]), alcanceDaAgenda(req.usuario)))) editando = null;
-    if (editando && !(await veORegistro(ctx.banco, req.usuario, editando))) editando = null;
-    // O cartao e o quadro seguem a regra do quadro (quem nao esta nele nao consta).
-    if (editando && ehAssuntoDeQuadro(editando) && !(await podeAcompanhar(ctx.banco, req.usuario, editando))) editando = null;
-    if (editando && /^area:\d+$/.test(editando) && !(await areaPorId(ctx.banco, req.usuario, Number(editando.split(":")[1])))) editando = null;
+    const editando = await podeConstarEditando(ctx.banco, req.usuario, req.veAba, pedido) ? pedido : null;
 
-    ctx.hub.abrir({ req, res, usuario: req.usuario, sessao: req.sessao, assuntos, editando });
+    const autorizar = async (assunto, { editando: presenca, dados }) => {
+      const sessao = await ctx.banco.um("SELECT usuario_id, expira_em FROM sessoes WHERE id_hash = ?", [req.sessao.idHash]);
+      if (!sessao || sessao.usuario_id !== req.usuario.id || sessao.expira_em <= instanteParaBanco(new Date())) return false;
+      const usuario = await carregarUsuario(ctx.banco, req.usuario.id);
+      if (!usuario?.is_active || usuario.senha_provisoria) return false;
+      const efetivas = await abasDaConta(ctx.banco, usuario, await abasLiberadas(ctx.banco));
+      const ve = (aba) => veAba(usuario, aba, efetivas);
+      // A copia de uma mensagem em chat:<conta> tambem pode estar na fila quando
+      // a conta sai do grupo. Ser dona do canal nao abre a conversa da previa.
+      if (chat.ehAssuntoDaConta(assunto) && dados?.novidade?.conversa !== undefined) {
+        const conversaId = Number(dados.novidade.conversa);
+        if (!Number.isSafeInteger(conversaId) || conversaId <= 0 || !(await chat.acessoAConversa(ctx.banco, usuario, conversaId))) return false;
+      }
+      return presenca ? podeConstarEditando(ctx.banco, usuario, ve, assunto) : podeAssinar(ctx.banco, usuario, ve, assunto);
+    };
+    ctx.hub.abrir({ req, res, usuario: req.usuario, sessao: req.sessao, assuntos, editando, autorizar });
 
     // Quem abre as Metricas (assunto "canais") quer o numero de agora: a coleta so vai as APIs se o
     // que esta guardado ja tem mais de 5 minutos, e junta-se a uma que ja esteja

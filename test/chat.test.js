@@ -40,7 +40,7 @@ before(async () => {
 after(() => app.encerrar());
 
 describe("chat", () => {
-  test("a geral existe para todo mundo e abre por padrao; a de equipe nasce ao abrir e so a equipe (e quem administra) ve", async () => {
+  test("a geral existe para todo mundo; a de equipe nasce ao abrir e so a equipe ve", async () => {
     const entrada = await ana.get("/chat/");
     assert.equal(entrada.status, 302);
     assert.equal(entrada.local, "/chat/1/", "a geral abre por padrao");
@@ -50,12 +50,12 @@ describe("chat", () => {
     assert.match(deAna, /class="chat-item atual[^"]*" href="\/chat\/1\/"/);
     const deCaio = (await caio.get("/chat/1/")).texto;
     assert.ok(!deCaio.includes("<b>Design</b>"), "Caio nao e do Design");
-    assert.match((await admin.get("/chat/1/")).texto, /<b>Design<\/b>/);
+    assert.doesNotMatch((await admin.get("/chat/1/")).texto, /<b>Design<\/b>/);
     assert.match((await leitor.get("/chat/1/")).texto, /<b>Geral<\/b>/, "a Diretoria tambem conversa");
 
     const doDesign = await app.banco.um("SELECT id FROM core_conversa WHERE equipe_id = ?", [design.id]);
     assert.equal((await ana.get(`/chat/${doDesign.id}/`)).status, 200);
-    assert.equal((await admin.get(`/chat/${doDesign.id}/`)).status, 200);
+    assert.equal((await admin.get(`/chat/${doDesign.id}/`)).status, 404);
     assert.equal((await caio.get(`/chat/${doDesign.id}/`)).status, 404);
     assert.equal((await caio.post(`/chat/${doDesign.id}/enviar/`, { texto: "oi" }, fundo)).status, 404);
   });
@@ -65,7 +65,7 @@ describe("chat", () => {
     const conversa = await app.banco.um("SELECT id FROM core_conversa WHERE equipe_id = ?", [design.id]);
     await ana.get(`/chat/${conversa.id}/`);
     assert.equal((await ana.post(`/chat/${conversa.id}/enviar/`, { texto: "Bom dia, @Ana Lima! @Caio Reis é de outra equipe." }, fundo)).status, 204);
-    for (const quem of [ana, admin]) {
+    for (const quem of [ana]) {
       for (const sufixo of ["", "?parcial=mensagens", "?parcial=lista"]) {
         const r = await quem.get(`/chat/${conversa.id}/${sufixo}`);
         assert.equal(r.status, 200, `conversa preenchida ${sufixo || "página inteira"}`);
@@ -77,6 +77,7 @@ describe("chat", () => {
     }
     assert.equal((await caio.get(`/chat/${conversa.id}/`)).status, 404);
     assert.equal((await caio.get(`/chat/${conversa.id}/?parcial=mensagens`)).status, 404);
+    assert.equal((await admin.get(`/chat/${conversa.id}/?parcial=mensagens`)).status, 404);
     assert.deepEqual((await chat.mencionaveisDaConversa(app.banco, conversa.id)).map((c) => c.id), [contas.ana]);
   });
 
@@ -129,7 +130,12 @@ describe("chat", () => {
 
   test("'fulano esta digitando': um evento proprio, so para quem esta na conversa, e nunca para quem digita", async () => {
     const doDesign = await app.banco.um("SELECT id FROM core_conversa WHERE equipe_id = ?", [design.id]);
-    const colega = await abrirEventos(admin.base, admin.cookies, `assuntos=conversa:${doDesign.id}`);
+    await app.criarConta("bia", "Marketing", { pessoa: "Bia Costa" });
+    const pessoaBia = await app.banco.um("SELECT id FROM core_responsavel WHERE nome = 'Bia Costa'");
+    await app.banco.inserir("core_equipemembro", { equipe_id: design.id, pessoa_id: pessoaBia.id });
+    const bia = app.navegador();
+    await bia.entrar("bia");
+    const colega = await abrirEventos(bia.base, bia.cookies, `assuntos=conversa:${doDesign.id}`);
     const quemDigita = await abrirEventos(ana.base, ana.cookies, `assuntos=conversa:${doDesign.id}`);
     const intruso = await abrirEventos(caio.base, caio.cookies, `assuntos=conversa:${doDesign.id}`);
     await ana.get(`/chat/${doDesign.id}/`);
@@ -149,14 +155,16 @@ describe("chat", () => {
     const doDesign = await app.banco.um("SELECT id FROM core_conversa WHERE equipe_id = ?", [design.id]);
     assert.equal(await chat.podeAcompanhar(app.banco, { id: contas.caio, grupos: ["Marketing"], responsavel: { id: (await app.banco.um("SELECT id FROM core_responsavel WHERE nome = 'Caio Reis'")).id } }, `conversa:${doDesign.id}`), false);
 
-    const intruso = await abrirEventos(caio.base, caio.cookies, `assuntos=conversa:${doDesign.id},chat`);
-    const membro = await abrirEventos(ana.base, ana.cookies, `assuntos=conversa:${doDesign.id}`);
-    await admin.get(`/chat/${doDesign.id}/`);
-    await admin.post(`/chat/${doDesign.id}/enviar/`, { texto: "Só pro Design" }, fundo);
+    const intruso = await abrirEventos(caio.base, caio.cookies, `assuntos=conversa:${doDesign.id},chat,chat:${contas.caio}`);
+    const membro = await abrirEventos(ana.base, ana.cookies, `assuntos=conversa:${doDesign.id},chat:${contas.ana}`);
+    await ana.get(`/chat/${doDesign.id}/`);
+    await ana.post(`/chat/${doDesign.id}/enviar/`, { texto: "Só pro Design" }, fundo);
     assert.ok(await membro.esperar((ev) => ev.some((e) => e.evento === "mudou" && e.dados.assunto === `conversa:${doDesign.id}`), 3000));
     const novidade = membro.eventos.find((e) => e.dados?.novidade)?.dados.novidade;
-    assert.match(novidade.texto, /Admin Geral: Só pro Design/);
-    assert.ok(await intruso.esperar((ev) => ev.some((e) => e.evento === "mudou" && e.dados.assunto === "chat"), 3000), "a lista avisa todo mundo");
+    assert.match(novidade.texto, /Ana Lima: Só pro Design/);
+    assert.ok(await membro.esperar((ev) => ev.some((e) => e.evento === "mudou" && e.dados.assunto === `chat:${contas.ana}`), 3000), "a lista atualiza pelo canal pessoal");
+    await new Promise((ok) => setTimeout(ok, 150));
+    assert.ok(!intruso.eventos.some((e) => e.evento === "mudou"), "atividade privada nao publica sequer horario no canal global ou de outra conta");
     assert.ok(!intruso.eventos.some((e) => e.dados?.assunto === `conversa:${doDesign.id}`), "mas a conversa nao chega");
     await intruso.fechar();
     await membro.fechar();

@@ -1,5 +1,5 @@
 // Os grupos do chat (22/10/2026, etapa 1 — o modelo): membros por pessoa, grupos
-// entre equipes que acompanham quem entra e sai das equipes, avulsos, sair, encerrar
+// entre equipes com convidados iniciais, avulsos, sair, encerrar
 // (a mao ou na data), permissoes e os arquivados.
 
 import assert from "node:assert/strict";
@@ -47,7 +47,7 @@ describe("criar e quem entra", () => {
     const r = await grupos.criarGrupo(app.banco, conta("ana"), { nome: "Campanha de Natal", equipes: [design.id, video.id], pessoas: [pessoas.dani], hoje });
     assert.ok(r.id, r.erro);
     const membros = await grupos.membrosDoGrupo(app.banco, r.id);
-    assert.deepEqual(membros.map((m) => [m.nome, m.via]).sort(), [["Ana Lima", "avulso"], ["Bia Costa", "equipe"], ["Caio Reis", "equipe"], ["Dani Rocha", "avulso"]]);
+    assert.deepEqual(membros.map((m) => [m.nome, m.via]).sort(), [["Ana Lima", "convite"], ["Bia Costa", "convite"], ["Caio Reis", "convite"], ["Dani Rocha", "convite"]]);
     assert.deepEqual(membros.find((m) => m.nome === "Bia Costa").equipes.map((e) => e.nome), ["Design"]);
     assert.deepEqual((await grupos.equipesDoGrupo(app.banco, r.id)).map((e) => e.nome), ["Design", "Vídeo"]);
     const c = await app.banco.um("SELECT * FROM core_conversa WHERE id = ?", [r.id]);
@@ -57,23 +57,26 @@ describe("criar e quem entra", () => {
     assert.equal(c.encerrada_em, null);
   });
 
-  test("quem entra ou sai de uma equipe do grupo entra ou sai do grupo sozinho; quem saiu por conta propria nao volta pela equipe", async () => {
+  test("alterar uma equipe nao concede nem retira acesso ao grupo; entradas e saidas sao explicitas", async () => {
     const g = (await app.banco.um("SELECT id FROM core_conversa WHERE nome = 'Campanha de Natal'")).id;
     // Dani (avulsa) e a Bia (pelo Design) saem; a Bia nao volta nem estando no Design.
     await grupos.removerPessoa(app.banco, g, pessoas.dani);
     await grupos.removerPessoa(app.banco, g, pessoas.bia);
     let nomes = (await grupos.membrosDoGrupo(app.banco, g)).map((m) => m.nome);
     assert.deepEqual(nomes, ["Ana Lima", "Caio Reis"]);
-    // O Video ganha o Edu: ele entra no grupo pela equipe, sem ninguem mexer no grupo.
+    // O Video ganha o Edu: a equipe nao concede acesso ao grupo privado existente.
     await app.criarConta("edu", "Marketing", { pessoa: "Edu Pires" });
     const edu = (await app.banco.um("SELECT id FROM core_responsavel WHERE nome = 'Edu Pires'")).id;
     await equipes.salvarEquipe(app.banco, { nome: "Vídeo", cor: "verde", descricao: "", lider: pessoas.caio, membros: [edu] }, await equipes.equipePorId(app.banco, video.id));
     nomes = (await grupos.membrosDoGrupo(app.banco, g)).map((m) => m.nome);
-    assert.deepEqual(nomes, ["Ana Lima", "Caio Reis", "Edu Pires"]);
-    // O Edu sai do Video: sai do grupo junto. (A Dani, tirada do grupo, continua fora.)
+    assert.deepEqual(nomes, ["Ana Lima", "Caio Reis"]);
+    assert.equal(await chat.acessoAConversa(app.banco, { id: (await app.banco.um("SELECT usuario_id FROM core_responsavel WHERE id = ?", [edu])).usuario_id, responsavel: { id: edu } }, g, hoje), null);
+    // Quem criou convida o Edu explicitamente; sair da equipe nao remove esse convite.
+    assert.equal(await grupos.adicionarPessoas(app.banco, g, [edu]), 1);
     await equipes.salvarEquipe(app.banco, { nome: "Vídeo", cor: "verde", descricao: "", lider: pessoas.caio, membros: [] }, await equipes.equipePorId(app.banco, video.id));
     nomes = (await grupos.membrosDoGrupo(app.banco, g)).map((m) => m.nome);
-    assert.deepEqual(nomes, ["Ana Lima", "Caio Reis"]);
+    assert.deepEqual(nomes, ["Ana Lima", "Caio Reis", "Edu Pires"]);
+    await grupos.removerPessoa(app.banco, g, edu);
     // Adicionar de novo quem tinha saido: volta.
     assert.equal(await grupos.adicionarPessoas(app.banco, g, [pessoas.bia, pessoas.bia, 999999]), 1);
     assert.ok((await grupos.membrosDoGrupo(app.banco, g)).some((m) => m.nome === "Bia Costa"));
@@ -92,11 +95,11 @@ describe("criar e quem entra", () => {
 });
 
 describe("acesso, lista, mensagens e sino", () => {
-  test("so membro (ou quem administra) entra; o grupo aparece na lista e a mensagem atualiza a contagem", async () => {
+  test("so membro entra, inclusive administradores; o grupo aparece na lista e a mensagem atualiza a contagem", async () => {
     const g = (await app.banco.um("SELECT id FROM core_conversa WHERE nome = 'Campanha de Natal'")).id;
     assert.ok(await chat.acessoAConversa(app.banco, conta("ana"), g, hoje));
     assert.ok(await chat.acessoAConversa(app.banco, conta("caio"), g, hoje), "pelo Video");
-    assert.ok(await chat.acessoAConversa(app.banco, conta("admin"), g, hoje), "quem administra");
+    assert.equal(await chat.acessoAConversa(app.banco, conta("admin"), g, hoje), null, "administracao nao concede acesso");
     assert.equal(await chat.acessoAConversa(app.banco, conta("dani"), g, hoje), null, "a Dani saiu");
     assert.ok((await chat.conversasDaConta(app.banco, conta("bia"), { hoje })).some((c) => c.id === g && c.tipo === "grupo"));
     assert.ok(!(await chat.conversasDaConta(app.banco, conta("dani"), { hoje })).some((c) => c.id === g));
@@ -115,7 +118,7 @@ describe("acesso, lista, mensagens e sino", () => {
     const g = (await app.banco.um("SELECT id FROM core_conversa WHERE nome = 'Campanha de Natal'")).id;
     assert.equal(grupos.podeGerir(conta("bia"), await app.banco.um("SELECT * FROM core_conversa WHERE id = ?", [g])), false, "membro comum nao gerencia");
     assert.equal(grupos.podeGerir(conta("ana"), await app.banco.um("SELECT * FROM core_conversa WHERE id = ?", [g])), true, "quem criou");
-    assert.equal(grupos.podeGerir(conta("admin"), await app.banco.um("SELECT * FROM core_conversa WHERE id = ?", [g])), true, "quem administra");
+    assert.equal(grupos.podeGerir(conta("admin"), await app.banco.um("SELECT * FROM core_conversa WHERE id = ?", [g])), false, "administracao nao gerencia grupo alheio");
     assert.ok(await grupos.renomear(app.banco, g, "Natal 2026"));
     assert.equal(await grupos.renomear(app.banco, g, ""), false);
     await grupos.encerrar(app.banco, g);

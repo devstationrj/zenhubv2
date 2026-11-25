@@ -306,13 +306,11 @@ export const DEFINICOES = {
       { nome: "foto", ajuda: "Opcional. Aparece inteira no cartão da pessoa, em retrato — prefira uma foto em pé." },
       { nome: "bio", linhas: 4, placeholder: "Ex.: Cuida das artes e dos vídeos curtos. Na Zen desde 2024.",
         ajuda: "Opcional. Um parágrafo curto (até 400 caracteres), mostrado no cartão da pessoa." },
-      { nome: "usuario", somenteQuem: podeAdministrar },
       {
         nome: "ativo",
         ajuda: "Desmarque quando a pessoa sair: ela some das listas de escolha, mas o histórico dela fica.",
       },
     ],
-    vazio: { usuario: "sem conta de acesso" },
   },
 };
 
@@ -339,7 +337,7 @@ export function definicaoDePessoa(pessoa) {
       { nome: "area", tipo: "texto", rotulo: "área", max: 60, branco: true, placeholder: "Ex.: Design, Audiovisual",
         ajuda: "O setor da pessoa. Serve para leitura, não muda permissão." },
       { nome: "usuario", tipo: "texto", rotulo: "usuário de acesso", max: 150, branco: true, placeholder: "Ex.: thais",
-        ajuda: "Deixe em branco para quem não entra no painel — um freelancer, por exemplo." },
+        ajuda: semConta ? "Deixe em branco para quem não entra no painel — um freelancer, por exemplo." : "O vínculo da conta é permanente. Use Bloquear para suspender o acesso." },
       { nome: "email", tipo: "texto", email: true, rotulo: "e-mail", max: 254, branco: true },
       ...(semConta
         ? [{ nome: "senha", tipo: "senha", rotulo: "senha inicial", branco: true,
@@ -353,6 +351,13 @@ export function definicaoDePessoa(pessoa) {
     async validar(form) {
       const v = form.valores;
       const banco = form.banco;
+
+      if (!semConta && !v.usuario) {
+        form.erros.usuario = ["Não é permitido remover o vínculo da conta. Use Bloquear para suspender o acesso."];
+      }
+      if (semConta && pessoa && v.usuario && await banco.um("SELECT id FROM core_itemagenda WHERE responsavel_id = ? AND visibilidade = 'pessoal' LIMIT 1", [pessoa.id])) {
+        form.erros.usuario = ["Este cadastro possui dados pessoais antigos. Não é permitido atribuí-los a uma nova conta."];
+      }
 
       if (!form.erros.nome && (await repositorio.jaExiste(banco, "responsavel", ["nome"], { nome: v.nome }, pessoa?.id ?? null))) {
         form.erros.nome = ["Já existe uma pessoa na equipe com este nome."];
@@ -419,23 +424,6 @@ export function definicaoDeEquipe(pessoas, pais = []) {
     },
   };
 }
-
-export const DEFINICAO_TROCAR_SENHA = {
-  campos: [
-    { nome: "senha", tipo: "senha", rotulo: "senha nova",
-      ajuda: "Combine com a pessoa e peça para ela trocar depois de entrar." },
-    { nome: "repetir", tipo: "senha", rotulo: "repita a senha nova" },
-  ],
-  async validar(form) {
-    const v = form.valores;
-    if (v.senha && v.repetir && v.senha !== v.repetir) form.erros.repetir = ["As duas não conferem."];
-    if (v.senha && !form.erros.senha) {
-      const alvo = form.contexto.alvo ?? {};
-      const motivos = validarSenha(v.senha, { usuario: alvo.username, email: alvo.email, nome: alvo.nome });
-      if (motivos.length) form.erros.senha = motivos;
-    }
-  },
-};
 
 /** "Trocar a minha senha": pede a atual, para uma sessao esquecida aberta nao virar sequestro de conta. */
 export const DEFINICAO_SENHA_PROPRIA = {

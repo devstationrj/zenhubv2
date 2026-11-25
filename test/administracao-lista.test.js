@@ -230,7 +230,7 @@ test("a lista continua exclusiva da Administração e protege as ações própri
   const eu = pessoas.get("admin").id;
   const propria = linhasDe(await lista("q=admin"))[0].html;
   assert.ok(propria.includes(`/administracao/${eu}/editar/`));
-  assert.ok(propria.includes(`/administracao/${eu}/senha/`));
+  assert.ok(propria.includes("/contas/senha/"));
   assert.ok(!propria.includes(`/administracao/${eu}/acesso/`));
   assert.ok(!propria.includes(`/administracao/${eu}/excluir/`));
 

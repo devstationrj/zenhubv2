@@ -22,6 +22,7 @@ function montarUsuario(linha, grupos, responsavel) {
     last_name: linha.last_name,
     is_superuser: Boolean(linha.is_superuser),
     is_active: Boolean(linha.is_active),
+    senha_provisoria: Boolean(linha.senha_provisoria),
     last_login: linha.last_login,
     // Como a pessoa aparece para os outros ("Thais esta editando"): o nome da
     // pessoa da equipe, quando a conta esta ligada a alguem; senao o nome da
@@ -73,9 +74,10 @@ export async function loginEmUso(banco, username, exceto = null) {
 }
 
 /** `senhaHash`: a senha ja em hash (um pedido de acesso aceito); senao `senha` em texto, ou nenhuma. */
-export async function criarUsuario(banco, { username, email = "", senha, senhaHash = null, superusuario = false, grupo = null }) {
+export async function criarUsuario(banco, { username, email = "", senha, senhaHash = null, senhaProvisoria = false, superusuario = false, grupo = null }) {
   const id = await banco.inserir("auth_user", {
     password: senhaHash ?? (senha ? await hashSenha(senha) : SEM_SENHA),
+    senha_provisoria: senhaProvisoria ? 1 : 0,
     last_login: null,
     is_superuser: superusuario,
     username,
@@ -100,7 +102,7 @@ export async function definirGrupo(banco, usuarioId, grupo) {
 }
 
 export async function definirSenha(banco, usuarioId, senha) {
-  await banco.executar("UPDATE auth_user SET password = ? WHERE id = ?", [await hashSenha(senha), usuarioId]);
+  await banco.executar("UPDATE auth_user SET password = ?, senha_provisoria = 0 WHERE id = ?", [await hashSenha(senha), usuarioId]);
 }
 
 export async function definirUsername(banco, usuarioId, username) {
@@ -205,7 +207,7 @@ export function abrirLembradas(valor, segredo) {
 export async function contasLembradas(banco, ids) {
   if (!ids.length) return [];
   const linhas = await banco.consultar(
-    `SELECT u.id, u.username, u.password, u.first_name, u.last_name, u.is_active, r.nome, r.foto
+    `SELECT u.id, u.username, u.password, u.senha_provisoria, u.first_name, u.last_name, u.is_active, r.nome, r.foto
        FROM auth_user u LEFT JOIN core_responsavel r ON r.usuario_id = u.id
       WHERE u.id IN (${ids.map(() => "?").join(", ")})`,
     ids,
@@ -218,6 +220,7 @@ export async function contasLembradas(banco, ids) {
       username: l.username,
       nome: l.nome || [l.first_name, l.last_name].filter(Boolean).join(" ") || l.username,
       foto: l.foto || "",
+      senha_provisoria: Boolean(l.senha_provisoria),
       // So para conferir o passe (abaixo); nunca vai para a tela.
       hashDaSenha: l.password,
     };
@@ -256,7 +259,7 @@ export function lerPasses(valor) {
 
 /** O passe e desta conta, da senha de agora, e ainda nao venceu? */
 export function passeVale(passe, conta, segredo, agora = Date.now()) {
-  if (typeof passe !== "string" || !conta?.hashDaSenha) return false;
+  if (typeof passe !== "string" || !conta?.hashDaSenha || conta.senha_provisoria) return false;
   const [id, expira, marca] = passe.split(":");
   if (Number(id) !== conta.id || !(Number(expira) > agora)) return false;
   const a = Buffer.from(marcaDoPasse(conta.id, Number(expira), conta.hashDaSenha, segredo));

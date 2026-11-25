@@ -152,14 +152,14 @@ export function registrarChat(app, ctx) {
     if (!conversa) naoEncontrado(res);
     return conversa;
   }
-  /** O grupo que esta conta GERENCIA (quem criou, ou quem administra); senao 404/403. */
+  /** O grupo que esta conta criou e ainda integra; senao 404/403. */
   async function grupoGerido(req, res) {
     const conversa = await conversaDe(req, res);
     if (!conversa) return null;
     if (conversa.tipo !== "grupo") { naoEncontrado(res); return null; }
     if (!grupos.podeGerir(req.usuario, conversa)) {
-      if (ehChamadaDeFundo(req)) res.status(403).json({ ok: false, erro: "Só quem criou o grupo (ou quem administra) mexe nele." });
-      else res.status(403).renderizar("paginas/403.html", { titulo: "Sem permissão", mensagem: "Só quem criou o grupo (ou quem administra) mexe nele." });
+      if (ehChamadaDeFundo(req)) res.status(403).json({ ok: false, erro: "Só quem criou o grupo mexe nele." });
+      else res.status(403).renderizar("paginas/403.html", { titulo: "Sem permissão", mensagem: "Só quem criou o grupo mexe nele." });
       return null;
     }
     return conversa;
@@ -201,7 +201,7 @@ export function registrarChat(app, ctx) {
         nome: dados.nome, equipes: dados.equipes, pessoas: dados.contas.map(pessoaDaConta).filter(Boolean), encerra_em: dados.encerra_em, hoje: hoje(),
       });
       if (r.id) {
-        hub.publicar(chat.ASSUNTO_LISTA);
+        await chat.avisarListasDaConversa(banco, hub, r.id);
         return res.redirect(url("conversa", r.id));
       }
       erro = r.erro;
@@ -270,7 +270,7 @@ export function registrarChat(app, ctx) {
     const conversa = await grupoGerido(req, res);
     if (!conversa) return;
     const n = await grupos.adicionarPessoas(banco, conversa.id, listaDeIds(req.body.pessoas));
-    if (n) { hub.publicar(chat.ASSUNTO_LISTA); hub.publicar(chat.assuntoDa(conversa.id)); }
+    if (n) { await chat.avisarListasDaConversa(banco, hub, conversa.id); hub.publicar(chat.assuntoDa(conversa.id)); }
     return res.redirect(url("membros_do_grupo", conversa.id));
   });
 
@@ -279,8 +279,9 @@ export function registrarChat(app, ctx) {
     if (!conversa) return;
     const pessoaId = idDe(req.params.pessoa);
     if (!pessoaId) return naoEncontrado(res);
+    const anteriores = (await chat.mencionaveisDaConversa(banco, conversa.id)).map((c) => c.id);
     await grupos.removerPessoa(banco, conversa.id, pessoaId);
-    hub.publicar(chat.ASSUNTO_LISTA);
+    await chat.avisarListasDaConversa(banco, hub, conversa.id, anteriores);
     hub.publicar(chat.assuntoDa(conversa.id));
     return res.redirect(url("membros_do_grupo", conversa.id));
   });
@@ -291,7 +292,7 @@ export function registrarChat(app, ctx) {
     let erro = null;
     if (req.method === "POST") {
       if (await grupos.renomear(banco, conversa.id, req.body.nome)) {
-        hub.publicar(chat.ASSUNTO_LISTA);
+        await chat.avisarListasDaConversa(banco, hub, conversa.id);
         hub.publicar(chat.assuntoDa(conversa.id));
         return res.redirect(url("conversa", conversa.id));
       }
@@ -304,7 +305,7 @@ export function registrarChat(app, ctx) {
     const conversa = await grupoGerido(req, res);
     if (!conversa) return;
     await grupos.encerrar(banco, conversa.id);
-    hub.publicar(chat.ASSUNTO_LISTA);
+    await chat.avisarListasDaConversa(banco, hub, conversa.id);
     hub.publicar(chat.assuntoDa(conversa.id));
     if (ehChamadaDeFundo(req)) return res.status(204).end();
     return res.redirect(url("chat"));
@@ -317,7 +318,7 @@ export function registrarChat(app, ctx) {
     const pessoa = req.usuario.responsavel?.id ?? null;
     if (conversa.tipo !== "grupo" || !pessoa) return naoEncontrado(res);
     await grupos.removerPessoa(banco, conversa.id, pessoa);
-    hub.publicar(chat.ASSUNTO_LISTA);
+    await chat.avisarListasDaConversa(banco, hub, conversa.id, [req.usuario.id]);
     hub.publicar(chat.assuntoDa(conversa.id));
     if (ehChamadaDeFundo(req)) return res.status(204).end();
     return res.redirect(url("chat"));
@@ -338,7 +339,7 @@ export function registrarChat(app, ctx) {
   app.post(ROTAS.conversar_com, exigirAba("chat"), async (req, res) => {
     const id = await gravar.abrirDireta(req.usuario, idDe(req.params.conta));
     if (!id) return naoEncontrado(res);
-    hub.publicar(chat.ASSUNTO_LISTA);
+    await chat.avisarListasDaConversa(banco, hub, id);
     return res.redirect(url("conversa", id));
   });
 
@@ -374,7 +375,7 @@ export function registrarChat(app, ctx) {
     const conversa = m ? await chat.acessoAConversa(banco, req.usuario, m.conversa_id) : null;
     if (!conversa) return naoEncontrado(res);
     const arquivo = await gravar.apagar(req.usuario, id);
-    if (arquivo === null) return ehChamadaDeFundo(req) ? res.status(403).end() : res.status(403).renderizar("paginas/403.html", { titulo: "Sem permissão", mensagem: "Só quem escreveu a mensagem (ou quem administra) a apaga." });
+    if (arquivo === null) return ehChamadaDeFundo(req) ? res.status(403).end() : res.status(403).renderizar("paginas/403.html", { titulo: "Sem permissão", mensagem: "Só quem escreveu a mensagem a apaga." });
     if (arquivo) await apagarImagem(config.pastaMidia, arquivo);
     return responder(req, res, true, conversa.id);
   });

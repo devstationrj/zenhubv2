@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf }}">
   {# Instalável na tela inicial (26/10/2026): é o que o iPhone exige para entregar os avisos (Web Push). #}
-  <link rel="manifest" href="{{ url('manifesto') }}">
+  {% if not senha_provisoria %}<link rel="manifest" href="{{ url('manifesto') }}">{% endif %}
   <meta name="theme-color" content="#101114">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -27,14 +27,13 @@
   <link rel="stylesheet" href="{{ estatico('css/operacional.css') }}">
   <link rel="stylesheet" href="{{ estatico('css/identidade.css') }}">
   {% if aba == "administracao" %}<link rel="stylesheet" href="{{ estatico('css/administracao.css') }}">{% endif %}
-  {% if aba == "areas" %}<link rel="stylesheet" href="{{ estatico('css/areas.css') }}">{% endif %}
   {# CSS próprio de uma tela só (hoje, o Tailwind da Visão geral): vem depois, para valer sobre o do painel. #}
   {% block estilos %}{% endblock %}
   {% if paleta_css %}<style>{{ paleta_css | safe }}</style>{% endif %}
 </head>
 <body class="area-trabalho {% block classe_da_pagina %}{% endblock %}" data-area="{{ aba }}"{% if ajustes_imagens and ajustes_imagens != "{}" %} data-ajustes="{{ ajustes_imagens }}"{% endif %}>
 
-{% if usuario %}
+{% if usuario and not senha_provisoria %}
 {#
   O esqueleto (21/10/2026, "moldura e folha"): a barra lateral e a
   barra do topo formam um L na cor do fundo, sem linha entre elas; a tela vive numa
@@ -63,7 +62,7 @@
           <span class="topo-contador" data-contador hidden>0</span>
         </button>
         <div class="topo-painel" hidden>
-          <div class="topo-painel-corpo" data-vivo data-vivo-url="{{ url('balao_do_chat') }}?parcial=balao" data-vivo-assunto="chat notificacoes:{{ usuario.id }}" data-gaveta-bloco><div class="empty">Carregando…</div></div>
+          <div class="topo-painel-corpo" data-vivo data-vivo-url="{{ url('balao_do_chat') }}?parcial=balao" data-vivo-assunto="chat:{{ usuario.id }} notificacoes:{{ usuario.id }}" data-gaveta-bloco><div class="empty">Carregando…</div></div>
         </div>
       </div>
       {% endif %}
@@ -73,7 +72,7 @@
           <span class="topo-contador" data-contador {% if not sino_nao_lidas %}hidden{% endif %}>{{ sino_nao_lidas }}</span>
         </button>
         <div class="topo-painel" hidden>
-          <div class="topo-painel-corpo" data-vivo data-vivo-url="{{ url('notificacoes') }}?parcial=sino" data-vivo-assunto="notificacoes:{{ usuario.id }}{% if ve_aba('chat') %} chat{% endif %}" data-gaveta-bloco><div class="empty">Carregando…</div></div>
+          <div class="topo-painel-corpo" data-vivo data-vivo-url="{{ url('notificacoes') }}?parcial=sino" data-vivo-assunto="notificacoes:{{ usuario.id }}{% if ve_aba('chat') %} chat:{{ usuario.id }}{% endif %}" data-gaveta-bloco><div class="empty">Carregando…</div></div>
         </div>
       </div>
       {# Todo mundo tem os próprios quadros (até quem só lê o resto do painel): o
@@ -101,7 +100,7 @@
 
       {% block conteudo %}{% endblock %}
 
-{% if usuario %}
+{% if usuario and not senha_provisoria %}
     </div>
   </main>
   </div>
@@ -112,7 +111,7 @@
 
 <script src="{{ estatico('js/cartoes.js') }}" defer></script>
 <script src="{{ estatico('js/paginas.js') }}" defer></script>
-{% if usuario %}<script src="{{ estatico('js/tempo-real.js') }}" defer></script>
+{% if usuario and not senha_provisoria %}<script src="{{ estatico('js/tempo-real.js') }}" defer></script>
 {# Os botões de adicionar, editar e excluir (frontend/fonte/acoes.jsx). #}
 <script src="{{ estatico('js/acoes-react.js') }}" defer></script>
 {# Escrever direto na tela: foco ao abrir, Enter salva e deixa pronto para o próximo; e o gancho do botão direito. #}
@@ -120,13 +119,12 @@
 {# O enquadramento das imagens personalizadas (foco e zoom por arquivo, data-ajustes no body). #}
 <script src="{{ estatico('js/enquadramento.js') }}" defer></script><script src="{{ estatico('js/seletor-cor.js') }}" defer></script>{% endif %}
 {% if arquivo and ajuste %}<script src="{{ estatico('js/ajuste-imagem.js') }}" defer></script>{% endif %}
-{% if aba == "metricas" or aba == "visao" or aba == "areas" %}
+{% if aba == "metricas" or aba == "visao" %}
 <script src="{{ estatico('js/graficos-react.js') }}" defer></script>
 {% endif %}
 {% if aba == "metricas" or aba == "visao" %}
 <script src="{{ estatico('js/metricas.js') }}" defer></script>
 {% endif %}
-{% if aba == "areas" %}<script src="{{ estatico('js/areas.js') }}" defer></script>{% endif %}
 {% if aba == "demandas" or aba == "agenda" or aba == "esteira" or aba == "chat" or projeto %}
 <script src="{{ estatico('js/previa.js') }}" defer></script>
 <script src="{{ estatico('js/quadro.js') }}" defer></script>
@@ -140,7 +138,7 @@
 {% if aba == "influenciadores" %}<script src="{{ estatico('js/previa.js') }}" defer></script>{% endif %}
 {# O mosaico e a esteira do Mural (frontend/fonte/mural.jsx). #}
 {% if aba == "mural" %}<script src="{{ estatico('js/mural-react.js') }}" defer></script>{% endif %}
-{% if usuario %}<script src="{{ estatico('js/topo.js') }}" defer></script>{% endif %}
+{% if usuario and not senha_provisoria %}<script src="{{ estatico('js/topo.js') }}" defer></script>{% endif %}
 <script src="{{ estatico('js/perfil.js') }}" defer></script>
 </body>
 </html>

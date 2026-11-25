@@ -24,7 +24,6 @@ O menu é dividido em cinco grupos. Cada equipe vê só as abas liberadas para e
 | **Visão geral** | A página inicial, com o resumo do trabalho e dos números. |
 | **Agenda** | Compromissos e entregas, em três agendas (Pessoal, Da equipe e Conjunta) e três visões (mês, semana e lista). |
 | **Demandas** | Quadros no estilo kanban, de cada conta. Cartões com etiquetas, checklist, responsável, prazo, imagens, comentários e histórico. O quadro pode ser compartilhado para leitura ou edição, e aceita importação do Trello. |
-| **Áreas de trabalho** | Planilhas das equipes (CSV, XLSX, TSV) transformadas em tabela e gráfico. **Em desenvolvimento:** hoje só a Administração vê. |
 
 ### Conteúdo
 
@@ -76,7 +75,8 @@ O menu é dividido em cinco grupos. Cada equipe vê só as abas liberadas para e
 - **Abas por equipe.** A Administração escolhe as abas e as fontes das Métricas de cada equipe.
 - **Entrar com foto.** A tela de entrar lembra quem já entrou naquele navegador. Depois de digitar a
   senha uma vez, a pessoa entra com um clique por **24 horas**; depois a senha é pedida de novo.
-  Trocar a senha cancela o atalho na hora. Em computador compartilhado, lembre que quem abrir o
+  Trocar a senha cancela o atalho na hora, e **Sair desta conta**, na própria tela de entrar, tira a
+  conta salva daquele navegador. Em computador compartilhado, lembre que quem abrir o
   navegador dentro desse prazo entra sem senha.
 - **Pesquisa anônima.** Um botão na tela de entrar leva a uma pesquisa de clima que não pede login.
   A resposta é gravada sem nome, sem conta e sem data, e o painel de resultados (só da Administração)

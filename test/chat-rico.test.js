@@ -150,12 +150,12 @@ describe("compartilhar e apagar", () => {
     assert.equal((await caio.post("/chat/1/compartilhar/", { tipo: "trabalho", ref: 999999 }, fundo)).status, 404);
 
     const t = (await caio.get("/chat/1/")).texto.replace(/\s+/g, " ");
-    assert.match(t, new RegExp(`<a class="msg-cartao" href="/demandas/cartoes/${cartao}/"> <span class="msg-cartao-rotulo">Demanda · Quadro da Ana · A fazer</span> <b>Carrossel do mês</b> <small>prazo 01/12</small>`));
+    assert.doesNotMatch(t, /Carrossel do mês|Quadro da Ana/, "um link na geral nao revela o cartao privado");
     assert.match(t, new RegExp(`href="/esteira/${trabalho}/"[^>]*> <span class="msg-cartao-rotulo">Trabalho · <span class="pill pill-eq">Pedido</span></span> <b>#${trabalho} Vídeo institucional</b>`));
     assert.match(t, /<p>vê essa<\/p>/);
   });
 
-  test("apagar: o autor e quem administra apagam (o anexo sai do disco); outro nao", async () => {
+  test("apagar: so o autor apaga (o anexo sai do disco), inclusive contra administradores", async () => {
     const msgs = await ultimas();
     const foto = msgs.find((m) => m.tipo === "imagem");
     const deAna = msgs.find((m) => m.tipo === "figurinha");
@@ -164,8 +164,9 @@ describe("compartilhar e apagar", () => {
     assert.equal((await ana.post(`/chat/mensagens/${foto.id}/apagar/`, {}, fundo)).status, 204);
     assert.ok(!existsSync(path.join(pasta, foto.arquivo)), "o arquivo saiu do disco");
     await admin.get("/chat/1/");
-    assert.equal((await admin.post(`/chat/mensagens/${deAna.id}/apagar/`, {}, fundo)).status, 204);
-    assert.equal(await app.banco.um("SELECT id FROM core_mensagem WHERE id = ?", [deAna.id]), undefined);
+    assert.equal((await admin.post(`/chat/mensagens/${deAna.id}/apagar/`, {}, fundo)).status, 403);
+    assert.ok(await app.banco.um("SELECT id FROM core_mensagem WHERE id = ?", [deAna.id]));
+    assert.equal((await ana.post(`/chat/mensagens/${deAna.id}/apagar/`, {}, fundo)).status, 204);
     assert.equal((await admin.post("/chat/mensagens/999999/apagar/", {}, fundo)).status, 404);
   });
 });

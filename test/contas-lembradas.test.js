@@ -82,6 +82,26 @@ describe("contas lembradas no navegador", () => {
     assert.match(outra.texto, /<span>Usuário<\/span>/);
   });
 
+  test("a conta salva tem o botao Sair desta conta, com CSRF, e sem ninguem salvo ele nao aparece", async () => {
+    const n = app.navegador();
+    assert.doesNotMatch((await n.get("/contas/entrar/")).texto, /Sair desta conta/);
+    await n.entrar("thais");
+    await n.get("/");
+    await n.post("/contas/sair/");
+    const tela = (await n.get("/contas/entrar/")).texto;
+    const form = /<form method="post" action="\/contas\/entrar\/esquecer\/" class="login-sair">([\s\S]*?)<\/form>/.exec(tela);
+    assert.ok(form, "o formulario de sair da conta salva esta na tela");
+    assert.match(form[1], /name="_csrf" value="[^"]+"/);
+    assert.match(form[1], /name="conta" value="\d+"/);
+    assert.match(form[1], /<button type="submit">Sair desta conta<\/button>/);
+    const conta = /name="conta" value="(\d+)"/.exec(form[1])[1];
+    assert.equal((await n.post("/contas/entrar/esquecer/", { conta })).status, 302);
+    const depois = (await n.get("/contas/entrar/")).texto;
+    assert.doesNotMatch(depois, /Sair desta conta/);
+    assert.match(depois, /name="username" id="id_username"[^>]*required/, "volta a pedir o usuario");
+    assert.doesNotMatch(depois, /entrar\/direto/, "o passe de 24 horas foi junto");
+  });
+
   test("esquecer tira a conta deste navegador; conta bloqueada some sozinha", async () => {
     const n = app.navegador();
     await n.entrar("thais");

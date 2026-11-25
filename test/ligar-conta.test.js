@@ -7,6 +7,8 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 
 import * as equipes from "../backend/dominio/equipes.js";
+import * as grupos from "../backend/dominio/grupos.js";
+import * as contas from "../backend/dominio/contas.js";
 import { ligarContaAPessoa } from "../backend/dominio/pessoas.js";
 import * as repo from "../backend/dominio/repositorio.js";
 import { subir } from "./apoio-web.js";
@@ -18,12 +20,14 @@ let duplicata;
 let design;
 let video;
 let ids;
+let grupoPrivado;
 
 before(async () => {
   app = await subir();
   conta = await app.criarConta("guilherme", null, { superusuario: true });
   verdadeira = await repo.inserir(app.banco, "responsavel", { nome: "Guilherme", area: "Marketing", ativo: true, foto: "equipe/2026/10/foto.jpg", lider: true });
   duplicata = await repo.inserir(app.banco, "responsavel", { nome: "Guilherme (guilherme)", area: "", ativo: true, usuario: conta });
+  grupoPrivado = (await grupos.criarGrupo(app.banco, await contas.carregarUsuario(app.banco, conta), { nome: "Grupo da identidade" })).id;
   const thais = await repo.inserir(app.banco, "responsavel", { nome: "Thais", area: "Design", ativo: true });
   // A duplicata lidera o Design e e membro do Video; a verdadeira ja e membro do Design.
   // (salvarEquipe nunca poria uma pessoa de conta superusuario numa equipe — e por isso
@@ -48,6 +52,7 @@ describe("ligar-conta", () => {
     assert.equal(await app.banco.um("SELECT id FROM core_responsavel WHERE id = ?", [duplicata]), undefined, "a duplicata sumiu");
     const pessoa = await app.banco.um("SELECT * FROM core_responsavel WHERE id = ?", [verdadeira]);
     assert.equal(pessoa.usuario_id, conta);
+    assert.ok(await grupos.ehMembro(app.banco, grupoPrivado, verdadeira, conta), "unificar a pessoa no CLI conserva o convite ligado à conta");
     assert.equal(pessoa.foto, "equipe/2026/10/foto.jpg", "a foto ficou");
     const u = await app.banco.um("SELECT is_active, is_superuser FROM auth_user WHERE id = ?", [conta]);
     assert.equal(Boolean(u.is_active), true);

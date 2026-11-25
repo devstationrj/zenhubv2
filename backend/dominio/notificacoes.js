@@ -7,6 +7,7 @@
 // permanecem no banco, fora da lista/contador.
 
 import { enviarPush } from "./push.js";
+import { carregarUsuario } from "./contas.js";
 import { agoraParaBanco } from "./tempo.js";
 
 export const TIPOS_NO_SINO = ["agenda", "demanda"];
@@ -21,6 +22,32 @@ export const assuntoDe = (usuarioId) => `notificacoes:${usuarioId}`;
 export const ehAssuntoDeNotificacao = (assunto) => /^notificacoes:\d+$/.test(assunto);
 
 const cortar = (texto, n) => (texto.length > n ? `${texto.slice(0, n - 1)}…` : texto);
+
+/** O sino nao preserva uma porta de leitura depois que o acesso ao conteudo foi retirado. */
+async function visiveisPara(banco, usuarioId, linhas) {
+  if (!linhas.length) return [];
+  const usuario = await carregarUsuario(banco, usuarioId);
+  if (!usuario?.is_active) return [];
+  const acessos = new Map();
+  const visiveis = [];
+  for (const n of linhas) {
+    const demanda = n.tipo === "demanda" && /^\/demandas\/cartoes\/(\d+)\/$/.exec(n.link);
+    const agenda = n.tipo === "agenda" && /^\/agenda\/(\d+)\/$/.exec(n.link);
+    const chave = demanda ? `cartao:${demanda[1]}` : agenda ? `agenda:${agenda[1]}` : null;
+    if (chave && !acessos.has(chave)) {
+      if (demanda) {
+        // Carregamento tardio: quadros tambem usa notificarDemanda.
+        const { acessoPeloCartao } = await import("./quadros.js");
+        acessos.set(chave, Boolean(await acessoPeloCartao(banco, usuario, Number(demanda[1]))));
+      } else {
+        const { alcanceDaAgenda, detalheDoItem } = await import("./consultas.js");
+        acessos.set(chave, Boolean(await detalheDoItem(banco, Number(agenda[1]), alcanceDaAgenda(usuario))));
+      }
+    }
+    if (!chave || acessos.get(chave)) visiveis.push(n);
+  }
+  return visiveis;
+}
 
 /**
  * Cria a mesma notificacao para varias contas (ids repetidos e o autor ficam de fora).
@@ -42,14 +69,15 @@ export async function notificar(banco, hub, contas, { tipo, texto, link = "" }, 
 /** As ultimas notificacoes da conta (nao lidas primeiro). */
 export async function listar(banco, usuarioId, { limite = 30, tipos = null } = {}) {
   const linhas = await banco.consultar(
-    `SELECT * FROM core_notificacao WHERE usuario_id = ? AND ${soTipos(tipos)} ORDER BY lida, id DESC LIMIT ${Number(limite)}`,
+    `SELECT * FROM core_notificacao WHERE usuario_id = ? AND ${soTipos(tipos)} ORDER BY lida, id DESC`,
     [usuarioId],
   );
-  return linhas.map((n) => ({ ...n, lida: Boolean(n.lida) }));
+  return (await visiveisPara(banco, usuarioId, linhas)).slice(0, Number(limite)).map((n) => ({ ...n, lida: Boolean(n.lida) }));
 }
 
 export async function naoLidas(banco, usuarioId, { tipos = null } = {}) {
-  return Number((await banco.um(`SELECT COUNT(*) AS n FROM core_notificacao WHERE usuario_id = ? AND ${soTipos(tipos)} AND lida = 0`, [usuarioId])).n);
+  const linhas = await banco.consultar(`SELECT tipo, link FROM core_notificacao WHERE usuario_id = ? AND ${soTipos(tipos)} AND lida = 0`, [usuarioId]);
+  return (await visiveisPara(banco, usuarioId, linhas)).length;
 }
 
 /** Marca como lidas: uma (id) ou todas. */
@@ -61,8 +89,8 @@ export async function marcarLidas(banco, hub, usuarioId, id = null) {
 
 /** Abre uma notificacao: marca como lida e devolve o link (ou null se nao e desta conta). */
 export async function abrir(banco, hub, usuarioId, id, { tipos = null } = {}) {
-  const n = await banco.um(`SELECT link FROM core_notificacao WHERE usuario_id = ? AND id = ? AND ${soTipos(tipos)}`, [usuarioId, id]);
-  if (!n) return null;
+  const n = await banco.um(`SELECT tipo, link FROM core_notificacao WHERE usuario_id = ? AND id = ? AND ${soTipos(tipos)}`, [usuarioId, id]);
+  if (!n || !(await visiveisPara(banco, usuarioId, [n])).length) return null;
   await marcarLidas(banco, hub, usuarioId, id);
   return n.link || "/";
 }
@@ -149,5 +177,10 @@ async function contasQueAcompanhamADemanda(banco, cartaoId) {
 export async function notificarDemanda(banco, hub, { cartaoId, autor, frase, contas = null }) {
   if (!autor || !cartaoId) return 0;
   const destino = contas ?? await contasQueAcompanhamADemanda(banco, cartaoId);
-  return notificar(banco, hub, destino, { tipo: "demanda", texto: `${autor.nome || autor.username} ${frase}`, link: `/demandas/cartoes/${cartaoId}/` }, { exceto: autor.id });
+  const dados = { tipo: "demanda", texto: `${autor.nome || autor.username} ${frase}`, link: `/demandas/cartoes/${cartaoId}/` };
+  const permitidas = [];
+  for (const conta of [...new Set(destino)]) {
+    if ((await visiveisPara(banco, conta, [dados])).length) permitidas.push(conta);
+  }
+  return notificar(banco, hub, permitidas, dados, { exceto: autor.id });
 }

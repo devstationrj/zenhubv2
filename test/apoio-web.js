@@ -34,7 +34,7 @@ async function limparMidiaProvisoria(pasta) {
 /**
  * @returns {Promise<object>} { base, banco, central, hub, coleta, criarConta, navegador, encerrar }
  */
-export async function subir({ env = {}, config: extraConfig = {}, limiteDeLogin, equipeAutomatica = true } = {}) {
+export async function subir({ env = {}, config: extraConfig = {}, limiteDeLogin, equipeAutomatica = true, registrar = silencioso } = {}) {
   const config = {
     ...montarConfig({
       DEBUG: "True", SECRET_KEY: "chave-de-teste-com-bem-mais-de-32-caracteres", PORT: "0", HOST: "127.0.0.1",
@@ -58,7 +58,7 @@ export async function subir({ env = {}, config: extraConfig = {}, limiteDeLogin,
   // (o iniciar() ja migra — migrar duas vezes so incomoda o pg-mem)
   let central;
   try {
-    central = await iniciar({ config, banco, env, registrar: silencioso, agendar: false, limiteDeLogin });
+    central = await iniciar({ config, banco, env, registrar, agendar: false, limiteDeLogin });
   } catch (erro) {
     await banco.fechar();
     if (esquema) await comCliente((c) => c.query(`DROP SCHEMA ${esquema} CASCADE`));

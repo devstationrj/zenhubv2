@@ -5,7 +5,6 @@ import { cadastroDe } from "./cadastros.js";
 export function abasDoCaminho(caminho) {
   const p = caminho.toLowerCase();
   if (p === "/" || /^\/visao(?:\/|$)/.test(p)) return ["visao"];
-  if (/^\/areas-de-trabalho(?:\/|$)/.test(p)) return ["areas"];
   const cadastro = /^\/cadastro\/([^/]+)/.exec(p);
   if (cadastro) {
     let tipo; try { tipo = decodeURIComponent(cadastro[1]); } catch { return []; }
@@ -24,7 +23,6 @@ export function primeiroDestino(ve) {
 
 /** Assuntos podem carregar frases privadas. Só a sinalização de configuração é universal. */
 export function abaDoAssunto(assunto) {
-  if (assunto === "areas" || assunto.startsWith("area:")) return "areas";
   if (/^(?:quadro|cartao|lista|meus-quadros):/.test(assunto)) return "demandas";
   if (/^(?:conversa|chat):/.test(assunto) || assunto === "chat") return "chat";
   const chave = assunto.split(":")[0];

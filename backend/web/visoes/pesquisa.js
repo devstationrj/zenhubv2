@@ -8,6 +8,7 @@
 import * as pesquisa from "../../dominio/pesquisa.js";
 import { ROTAS, url } from "../rotas.js";
 import { LimiteDeTentativas, exigirAdministracao, garantirSessao } from "../seguranca.js";
+import { registrarAuditoria } from "../auditoria.js";
 
 /** Respostas por hora vindas do mesmo endereço de internet (o escritório inteiro conta como um). */
 const LIMITE_POR_HORA = 60;
@@ -82,7 +83,7 @@ export function registrarPesquisa(app, ctx) {
   app.post(ROTAS.pesquisa_visibilidade, exigirAdministracao, async (req, res) => {
     const aberta = req.body.aberta === "1";
     await pesquisa.definirAberta(banco, aberta);
-    ctx.registrar.log(`[administracao] ${req.usuario.username} ${aberta ? "abriu" : "ocultou"} a pesquisa anônima`);
+    registrarAuditoria(ctx.registrar, "administracao", aberta ? "pesquisa_aberta" : "pesquisa_ocultada", req.usuario.id);
     ctx.hub.publicar("administracao");
     const volta = req.body.volta === "resultados" ? url("pesquisa_resultados") : `${url("administracao")}#pesquisa`;
     return res.redirect(volta);

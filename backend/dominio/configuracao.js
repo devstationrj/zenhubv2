@@ -11,7 +11,6 @@ export const ABAS_DO_PAINEL = [
   { aba: "visao", rotulo: "Visão geral", grupo: "Operação", rota: "/" },
   { aba: "agenda", rotulo: "Agenda", grupo: "Operação", rota: "/agenda/" },
   { aba: "demandas", rotulo: "Demandas", grupo: "Operação", rota: "/demandas/" },
-  { aba: "areas", rotulo: "Áreas de trabalho", grupo: "Operação", rota: "/areas-de-trabalho/" },
   { aba: "projetos", rotulo: "Projetos", grupo: "Conteúdo", rota: "/projetos/" },
   { aba: "arquivos", rotulo: "Arquivos", grupo: "Conteúdo", rota: "/arquivos/" },
   { aba: "mural", rotulo: "Mural", grupo: "Comunicação", rota: "/mural/" },
@@ -27,7 +26,6 @@ export const abaPrincipal = (aba) => ["esteira", "pauta", "fluxo"].includes(aba)
 
 /** As abas que podem ficar escondidas: chave da aba -> rotulo. */
 export const ABAS_OCULTAVEIS = [
-  ["areas", "Áreas de trabalho"],
   ["chat", "Chat"],
   ["conexoes", "Conexões"],
   ["perfis", "Corporativo"],
@@ -42,13 +40,15 @@ const chaveDaAba = (aba) => `aba_${aba}_visivel`;
 const ABAS_DE_TODOS = new Set(["mural"]);
 
 /**
- * Abas em desenvolvimento que são SÓ da Administração (16/11/2026: Áreas de trabalho).
+ * Abas em desenvolvimento que são SÓ da Administração. Hoje não há nenhuma: a única era
+ * Áreas de trabalho, retirada em 25/11/2026 para ser refeita. Uma aba posta aqui (e em
+ * ABAS_OCULTAVEIS) nasce trancada:
  * Enquanto o superusuário não as libera em "Abas em desenvolvimento", quem administra
  * as vê e mais ninguém — nem a equipe que tinha a aba marcada em "Abas por equipe"
  * (nas outras abas ocultáveis, a regra da equipe vale mais que o padrão). Liberada,
  * volta a ser uma aba comum, com as regras das equipes.
  */
-const ABAS_SO_DA_ADMINISTRACAO = new Set(["areas"]);
+const ABAS_SO_DA_ADMINISTRACAO = new Set();
 export const soDaAdministracao = (aba, globais) => ABAS_SO_DA_ADMINISTRACAO.has(aba) && !globais?.[aba];
 
 // As fontes das Metricas que uma equipe pode ver (04/11/2026): os tres produtos do RD

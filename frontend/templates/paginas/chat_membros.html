@@ -11,7 +11,7 @@
   {% if pode_gerir %}<a class="btn tiny" href="{{ url('renomear_grupo', grupo.id) }}">Renomear</a>{% endif %}
 </div>
 {% if grupo.equipes | length %}
-<p class="membros-equipes">Grupo entre equipes: {% for e in grupo.equipes %}<span class="etiqueta etiqueta-equipe cor-{{ e.cor }}">{{ e.nome }}</span> {% endfor %}— quem entra ou sai dessas equipes entra ou sai daqui sozinho.</p>
+<p class="membros-equipes">Grupo entre equipes: {% for e in grupo.equipes %}<span class="etiqueta etiqueta-equipe cor-{{ e.cor }}">{{ e.nome }}</span> {% endfor %}— os integrantes foram convidados ao criar o grupo. Alterar as equipes não muda os participantes daqui.</p>
 {% endif %}
 {% if grupo.encerrado %}<p class="aviso-leitura">Grupo encerrado: só leitura.</p>{% endif %}
 
@@ -24,7 +24,7 @@
           {% if m.foto %}<img class="avatar avatar-foto" src="/media/{{ m.foto }}" alt="" width="32" height="32">{% else %}<span class="avatar">{{ m.nome | truncate(2, true, "") | upper }}</span>{% endif %}
           <span class="membro-texto">
             <b>{{ m.nome }}{% if m.id == minha_pessoa %} <small>(você)</small>{% endif %}</b>
-            <small>{% for e in m.equipes %}<span class="etiqueta etiqueta-equipe cor-{{ e.cor }}">{{ e.nome }}</span> {% else %}sem equipe {% endfor %}{% if m.via == "equipe" %}· pela equipe{% else %}· avulso{% endif %}{% if not m.usuario_id %} · sem conta no painel{% endif %}</small>
+            <small>{% for e in m.equipes %}<span class="etiqueta etiqueta-equipe cor-{{ e.cor }}">{{ e.nome }}</span> {% else %}sem equipe {% endfor %}· participante{% if not m.usuario_id %} · sem conta no painel{% endif %}</small>
           </span>
           {% if pode_gerir and not grupo.encerrado %}
             <form method="post" action="{{ url('remover_membro_do_grupo', grupo.id, m.id) }}" data-confirmar="Tirar {{ m.nome }} do grupo?"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn tiny ghost" type="submit">Remover</button></form>

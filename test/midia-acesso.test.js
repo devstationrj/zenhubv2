@@ -8,6 +8,7 @@ import path from "node:path";
 import { after, before, describe, test } from "node:test";
 
 import { liberarAba } from "../backend/dominio/configuracao.js";
+import * as ajustes from "../backend/dominio/ajuste-imagem.js";
 import * as repositorio from "../backend/dominio/repositorio.js";
 import { abrirEventos, subir } from "./apoio-web.js";
 
@@ -18,6 +19,7 @@ let ana;
 let bia;
 let caio;
 let chefe;
+let raiz;
 let equipeA;
 
 function gravarArquivo(relativo, conteudo) {
@@ -31,10 +33,11 @@ before(async () => {
   await app.criarConta("bia", "Marketing", { pessoa: "Bia" });
   await app.criarConta("caio", "Marketing", { pessoa: "Caio" });
   await app.criarConta("chefe", "Administracao", { pessoa: "Chefe" });
+  await app.criarConta("raiz", null, { superusuario: true });
   equipeA = await app.equipeDeTeste("Equipe A", ["ana"]);
   await app.equipeDeTeste("Equipe B", ["bia", "caio"]);
   await liberarAba(app.banco, "chat", true);
-  [ana, bia, caio, chefe] = await Promise.all(["ana", "bia", "caio", "chefe"].map(async (login) => {
+  [ana, bia, caio, chefe, raiz] = await Promise.all(["ana", "bia", "caio", "chefe", "raiz"].map(async (login) => {
     const nav = app.navegador();
     await nav.entrar(login);
     return nav;
@@ -81,12 +84,59 @@ describe("arquivos de media/ conferem o dono", () => {
     assert.equal((await caio.get(`/media/${arquivo}`)).status, 200, "quem recebeu abre");
     assert.equal((await ana.get(`/media/${arquivo}`)).status, 404, "uma terceira pessoa não abre");
     assert.equal((await chefe.get(`/media/${arquivo}`)).status, 404, "nem quem administra lê a conversa alheia");
+    assert.equal((await raiz.get(`/media/${arquivo}`)).status, 404, "nem o superusuário lê a conversa alheia");
   });
 
   test("arquivo solto numa pasta com dono, sem registro, não abre", async () => {
     const rel = "chat/2026/11/33333333-2222-3333-4444-555555555555.pdf";
     gravarArquivo(rel, "%PDF-1.4 sem dono");
     assert.equal((await ana.get(`/media/${rel}`)).status, 404);
+  });
+
+  test("pastas desconhecidas, anexos antigos e imagens órfãs não abrem nem para administradores", async () => {
+    for (const pasta of ["desconhecida", "demandas", "equipe", "mural", "influenciadores"]) {
+      const rel = `${pasta}/2026/11/sem-registro.png`;
+      gravarArquivo(rel, PNG);
+      for (const nav of [ana, chefe, raiz]) {
+        assert.equal((await nav.get(`/media/${rel}`)).status, 404, pasta);
+      }
+    }
+  });
+
+  test("o mapa de enquadramento respeita convites e não revela caminhos de imagens privadas", async () => {
+    await ana.get("/demandas/novo/");
+    const criado = await ana.post("/demandas/novo/", { nome: "Caderno pessoal com capa" });
+    assert.equal(criado.status, 302);
+    const quadro = Number(/\/demandas\/(\d+)\//.exec(criado.local)[1]);
+    const privada = "fundos/2026/11/capa-pessoal-privada.png";
+    const publica = "equipe/2026/11/foto-publicada.png";
+    const orfa = "fundos/2026/11/capa-antiga-sem-quadro.png";
+    gravarArquivo(privada, PNG);
+    gravarArquivo(publica, PNG);
+    gravarArquivo(orfa, PNG);
+    await app.banco.executar("UPDATE core_quadro SET capa = ? WHERE id = ?", [privada, quadro]);
+    const dona = await app.banco.um("SELECT id FROM auth_user WHERE username = 'ana'");
+    const admin = await app.banco.um("SELECT id FROM auth_user WHERE username = 'chefe'");
+    await app.banco.executar("UPDATE core_responsavel SET foto = ? WHERE usuario_id = ?", [publica, dona.id]);
+    for (const arquivo of [privada, publica, orfa]) await ajustes.salvar(app.banco, arquivo, { foco_x: 20, foco_y: 30, zoom: 120 });
+
+    const mapa = async (nav) => /data-ajustes="([^"]*)"/.exec((await nav.get("/contas/perfil/")).texto)?.[1] ?? "";
+    assert.ok((await mapa(ana)).includes(privada), "a dona recebe os próprios ajustes");
+    for (const nav of [bia, chefe, raiz]) {
+      const recebido = await mapa(nav);
+      assert.ok(!recebido.includes(privada), "a capa privada não aparece nos metadados de terceiros");
+      assert.ok(!recebido.includes(orfa), "nem capas órfãs aparecem");
+      assert.ok(recebido.includes(publica), "a foto publicada da equipe continua visível");
+      assert.equal((await nav.get(`/media/${privada}`)).status, 404);
+    }
+    assert.match((await ana.get(`/media/${privada}`)).cabecalhos.get("cache-control"), /no-store/);
+
+    await app.banco.inserir("core_quadromembro", { quadro_id: quadro, usuario_id: admin.id, pode_editar: 0 });
+    assert.ok((await mapa(chefe)).includes(privada), "convite explícito autoriza os metadados");
+    assert.equal((await chefe.get(`/media/${privada}`)).status, 200);
+    await app.banco.executar("DELETE FROM core_quadromembro WHERE quadro_id = ? AND usuario_id = ?", [quadro, admin.id]);
+    assert.ok(!(await mapa(chefe)).includes(privada), "retirar o convite também retira os metadados");
+    assert.equal((await chefe.get(`/media/${privada}`)).status, 404);
   });
 
   test("ajustar o enquadramento de uma imagem que a conta não vê dá 404", async () => {

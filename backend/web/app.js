@@ -9,6 +9,7 @@ import express from "express";
 
 import { abasDaConta, abasLiberadas, veAba } from "../dominio/configuracao.js";
 import { abasDoCaminho, primeiroDestino } from "./acesso-abas.js";
+import { registrarErroWeb } from "./auditoria.js";
 import { criarServicos } from "../dominio/servicos.js";
 import { podeVerMidia } from "./midia.js";
 import { registrarUso, secaoVisitada } from "../dominio/visao-pessoal.js";
@@ -17,6 +18,7 @@ import { coresPersonalizadas, cssDaPaleta } from "../dominio/paleta.js";
 import { ROTAS, caminhoSeguro } from "./rotas.js";
 import {
   carregarSessao, cabecalhosDeSeguranca, exigirLogin, verificarCsrf, verificarHost,
+  ehChamadaDeFundo,
 } from "./seguranca.js";
 import { criarMotorDeTemplates } from "./templates.js";
 import { lerCorpo, nomeParaMostrar } from "./uploads.js";
@@ -39,7 +41,6 @@ import { contaEditaOMural } from "../dominio/mural.js";
 import { registrarEventos } from "./visoes/eventos.js";
 import { registrarInicio } from "./visoes/inicio.js";
 import { registrarPaginas } from "./visoes/paginas.js";
-import { registrarAreasTrabalho } from "./visoes/areas-trabalho.js";
 
 /**
  * @param {object} deps  { config, banco, hub, coleta, env, registrar, limiteDeLogin? }
@@ -102,37 +103,58 @@ export function criarApp(deps) {
 
   app.use(carregarSessao({ config, banco }));
 
+  // Uma senha conhecida por quem criou a conta só permite definir a senha pessoal.
+  // Esta barreira vem antes de contadores, metadados e leitura de qualquer conteúdo.
+  app.use((req, res, next) => {
+    if (!req.usuario?.senha_provisoria || [ROTAS.senha_propria, ROTAS.sair].includes(req.path)) return next();
+    if (ehChamadaDeFundo(req) || !["GET", "HEAD"].includes(req.method)) {
+      return res.status(403).json({ ok: false, erro: "Defina sua senha pessoal antes de continuar." });
+    }
+    return res.redirect(303, ROTAS.senha_propria);
+  });
+
   // O que toda tela precisa saber de quem esta olhando.
   app.use(async (req, res, next) => {
     res.locals.usuario = req.usuario;
+    res.locals.senha_provisoria = Boolean(req.usuario?.senha_provisoria);
     res.locals.pode_editar = podeEditar(req.usuario);
     res.locals.pode_administrar = podeAdministrar(req.usuario);
     res.locals.nivel = req.usuario ? nivelDe(req.usuario) : "";
     // As abas em desenvolvimento (Conexoes, Corporativo): o superusuario sempre as ve;
     // os outros, so depois de liberadas na Administracao. A rota confere de novo.
     try {
-      const liberadas = req.usuario ? await abasLiberadas(banco) : {};
+      const liberadas = req.usuario && !req.usuario.senha_provisoria ? await abasLiberadas(banco) : {};
       res.locals.abas_liberadas = liberadas;
-      const efetivas = req.usuario ? await abasDaConta(banco, req.usuario, liberadas) : {};
-      res.locals.ve_aba = (aba) => veAba(req.usuario, aba, efetivas);
+      const efetivas = req.usuario && !req.usuario.senha_provisoria ? await abasDaConta(banco, req.usuario, liberadas) : {};
+      res.locals.ve_aba = (aba) => !req.usuario?.senha_provisoria && veAba(req.usuario, aba, efetivas);
       req.veAba = res.locals.ve_aba;
       // Cuida do Mural quem esta numa equipe que o edita (dominio/mural.js, cuidaDoMural).
-      if (req.usuario && !podeAdministrar(req.usuario)) req.usuario.edita_mural = await contaEditaOMural(banco, req.usuario.id);
+      if (req.usuario && !req.usuario.senha_provisoria && !podeAdministrar(req.usuario)) req.usuario.edita_mural = await contaEditaOMural(banco, req.usuario.id);
     } catch (erro) {
       return next(erro);
     }
     // O enquadramento das imagens personalizadas: o mapa vai no <body> e o
     // static/js/enquadramento.js aplica em cada <img> de media/ (so paginas inteiras).
     try {
-      res.locals.ajustes_imagens = req.usuario && !req.query.parcial ? JSON.stringify(await ajustesDeImagem(banco)) : "";
+      res.locals.ajustes_imagens = "";
+      if (req.usuario && !req.usuario.senha_provisoria && !req.query.parcial) {
+        const ajustes = Object.entries(await ajustesDeImagem(banco));
+        const visiveis = await Promise.all(ajustes.map(async ([arquivo, ajuste]) => {
+          if (!abasDoCaminho(`/media/${arquivo}`).every(req.veAba)) return null;
+          return (await podeVerMidia(banco, req.usuario, arquivo)).pode ? [arquivo, ajuste] : null;
+        }));
+        // O nome do arquivo também é um dado privado: nem o mapa de foco deve
+        // revelar anexos, capas ou imagens de registros que esta conta não vê.
+        res.locals.ajustes_imagens = JSON.stringify(Object.fromEntries(visiveis.filter(Boolean)));
+      }
       // A paleta de cores criadas (dominio/paleta.js): as classes .cor-p<id> vao num <style> do base.html.
-      res.locals.paleta_css = req.usuario && !req.query.parcial ? cssDaPaleta(await coresPersonalizadas(banco)) : "";
+      res.locals.paleta_css = req.usuario && !req.usuario.senha_provisoria && !req.query.parcial ? cssDaPaleta(await coresPersonalizadas(banco)) : "";
     } catch (erro) {
       return next(erro);
     }
     // O sino do topo: quantas notificacoes nao lidas (o balao do chat vem pelo bloco vivo).
     try {
-      if (req.usuario && !req.query.parcial) {
+      if (req.usuario && !req.usuario.senha_provisoria && !req.query.parcial) {
         const [agenda, chat] = await Promise.all([
           notificacoes.naoLidas(banco, req.usuario.id, { tipos: notificacoes.TIPOS_NO_SINO.filter((t) => req.veAba(t === "demanda" ? "demandas" : "agenda")) }),
           req.veAba("chat") ? mensagensNaoLidas(banco, req.usuario) : 0,
@@ -210,7 +232,6 @@ export function criarApp(deps) {
   registrarPush(app, ctx);
   registrarAjusteDeImagem(app, ctx);
   registrarPaginas(app, ctx);
-  registrarAreasTrabalho(app, ctx);
   registrarAdministracao(app, ctx);
 
   app.use((req, res) => {
@@ -225,7 +246,7 @@ export function criarApp(deps) {
     if (erro.type === "entity.too.large") return res.status(413).type("text/plain").send("Envio grande demais.");
     if (erro.status && erro.status < 500) return res.status(erro.status).type("text/plain").send("Pedido inválido.");
 
-    ctx.registrar.error(`[erro] ${req.method} ${req.originalUrl}: ${erro.stack ?? erro}`);
+    registrarErroWeb(ctx.registrar, req);
     if (res.headersSent) return res.end();
     if (req.usuario && !req.query?.parcial) {
       return res.status(500).renderizar("paginas/500.html", {

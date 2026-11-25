@@ -5,7 +5,8 @@
 //   equipe   uma por equipe, criada na primeira vez que alguem da equipe abre o chat;
 //   direta   entre duas contas (os membros ficam em core_conversamembro).
 // Quem entra: na geral, qualquer conta logada; na de equipe, os membros da
-// equipe e quem administra; na direta, so os dois. Quem nao entra recebe 404
+// equipe; na direta, so os dois. Administracao nao concede acesso ao chat alheio.
+// Quem nao entra recebe 404
 // (nem a existencia vaza), como nos quadros. O que cada pessoa ja leu fica em
 // core_conversamembro.lido_em (na geral e nas de equipe a linha nasce ao abrir).
 
@@ -16,13 +17,11 @@ import { avisarDemandasRecebidas, CARTOES_RECEBIDOS_NO_CHAT, destinatariosDeDema
 import { equipesDaPessoa, iniciaisDe } from "./equipes.js";
 import * as grupos from "./grupos.js";
 import { assuntoDe as assuntoDoSino, contasDaEquipe } from "./notificacoes.js";
-import { podeAdministrar } from "./permissoes.js";
 import { alcanceDaEquipe, filtroDeEquipe } from "./alcance-equipe.js";
 import { enviarPush } from "./push.js";
 import { acessoAoQuadro, acessoPelaLista, acessoPeloCartao, nomeDaConta } from "./quadros.js";
 import { agoraParaBanco } from "./tempo.js";
 
-export const ASSUNTO_LISTA = "chat";
 export const assuntoDa = (conversaId) => `conversa:${conversaId}`;
 export const ehAssuntoDeConversa = (assunto) => /^conversa:\d+$/.test(assunto);
 // "chat:<conta>": o aviso de mensagem nova de CADA conta (a frase "Fulano: texto"),
@@ -30,15 +29,20 @@ export const ehAssuntoDeConversa = (assunto) => /^conversa:\d+$/.test(assunto);
 export const assuntoDaConta = (contaId) => `chat:${contaId}`;
 export const ehAssuntoDaConta = (assunto) => /^chat:\d+$/.test(assunto);
 
+/** Atualiza somente as listas de participantes, sem revelar atividade ao restante da empresa. */
+export async function avisarListasDaConversa(banco, hub, conversaId, anteriores = []) {
+  const atuais = await mencionaveisDaConversa(banco, conversaId);
+  hub.publicarVarios([...new Set([...atuais.map((c) => c.id), ...anteriores])].map(assuntoDaConta));
+}
+
 const MAX_TEXTO = 2000;
 // "Hoje" para saber se um grupo temporario ja encerrou (encerra_em e so data).
 const hojePadrao = () => new Date().toISOString().slice(0, 10);
 
 // ---------------------------------------------------------------- acesso
 
-/** As equipes cujas conversas esta conta ve: null = todas (administra). */
+/** As equipes cujas conversas esta conta ve, inclusive para administradores. */
 async function equipesDe(banco, usuario) {
-  if (podeAdministrar(usuario)) return null;
   const pessoa = usuario?.responsavel?.id;
   return pessoa ? (await equipesDaPessoa(banco, pessoa)).map((e) => e.id) : [];
 }
@@ -46,17 +50,17 @@ async function equipesDe(banco, usuario) {
 /** A conversa, se esta conta entra nela; senao null. */
 export async function acessoAConversa(banco, usuario, id, hoje = hojePadrao()) {
   const c = await banco.um("SELECT c.*, q.nome AS equipe, q.cor AS equipe_cor FROM core_conversa c LEFT JOIN core_equipe q ON q.id = c.equipe_id WHERE c.id = ?", [id]);
-  if (!c || !usuario) return null;
+  if (!c || !usuario?.id) return null;
   if (c.tipo === "geral") return c;
-  // Grupo: os membros (pela equipe ou avulsos) e quem administra. Encerrado continua
+  // Grupo: somente os membros (pela equipe ou avulsos). Encerrado continua
   // abrindo (o historico fica), mas vem marcado — ninguem escreve nele.
   if (c.tipo === "grupo") {
-    const entra = podeAdministrar(usuario) || (await grupos.ehMembro(banco, c.id, usuario.responsavel?.id ?? null));
+    const entra = await grupos.ehMembro(banco, c.id, usuario.responsavel?.id ?? null, usuario.id);
     return entra ? { ...c, encerrado: grupos.estaEncerrado(c, hoje) } : null;
   }
   if (c.tipo === "equipe") {
     const minhas = await equipesDe(banco, usuario);
-    return minhas === null || minhas.includes(c.equipe_id) ? c : null;
+    return minhas.includes(c.equipe_id) ? c : null;
   }
   const membro = await banco.um("SELECT id FROM core_conversamembro WHERE conversa_id = ? AND usuario_id = ?", [id, usuario.id]);
   return membro ? c : null;
@@ -74,8 +78,8 @@ export async function podeAcompanhar(banco, usuario, assunto) {
 async function garantirConversasDasEquipes(banco, usuario) {
   const minhas = await equipesDe(banco, usuario);
   const equipes = await banco.consultar(
-    minhas === null ? "SELECT id, nome FROM core_equipe" : `SELECT id, nome FROM core_equipe WHERE id IN (${minhas.length ? minhas.map(() => "?").join(",") : "0"})`,
-    minhas ?? [],
+    `SELECT id, nome FROM core_equipe WHERE id IN (${minhas.length ? minhas.map(() => "?").join(",") : "0"})`,
+    minhas,
   );
   for (const e of equipes) {
     const ja = await banco.um("SELECT id FROM core_conversa WHERE equipe_id = ?", [e.id]);
@@ -97,14 +101,14 @@ function previaDe(m) {
 export async function conversasDaConta(banco, usuario, { hoje = hojePadrao(), arquivados = false, soContagem = false } = {}) {
   if (!soContagem) await garantirConversasDasEquipes(banco, usuario);
   const minhas = await equipesDe(banco, usuario);
-  // Os grupos de que a pessoa e membro (ou todos, para quem administra): os ativos
+  // Os grupos de que a pessoa e membro: os ativos
   // entram na lista comum; os encerrados so em Arquivados — junto com as conversas
   // que ESTA conta arquivou (arquivada_em, por conta, como no WhatsApp).
   const gruposAtivos = await grupos.idsDosGruposDaConta(banco, usuario, hoje);
   const gruposEncerrados = await grupos.idsDosGruposDaConta(banco, usuario, hoje, { arquivados: true });
   const meusGrupos = [...gruposAtivos, ...gruposEncerrados];
   const filtroGrupo = `(c.tipo = 'grupo' AND c.id IN (${meusGrupos.length ? meusGrupos.map(() => "?").join(",") : "0"}))`;
-  const filtroEquipe = minhas === null ? "c.tipo = 'equipe'" : `(c.tipo = 'equipe' AND c.equipe_id IN (${minhas.length ? minhas.map(() => "?").join(",") : "0"}))`;
+  const filtroEquipe = `(c.tipo = 'equipe' AND c.equipe_id IN (${minhas.length ? minhas.map(() => "?").join(",") : "0"}))`;
   // Em passos simples, sem subconsulta correlacionada (o pg-mem nao a entende):
   // as conversas, depois a ultima mensagem de cada uma, depois as nao lidas.
   const encerrados = new Set(gruposEncerrados);
@@ -115,7 +119,7 @@ export async function conversasDaConta(banco, usuario, { hoje = hojePadrao(), ar
        LEFT JOIN core_conversamembro m ON m.conversa_id = c.id AND m.usuario_id = ?
       WHERE c.tipo = 'geral' OR ${filtroEquipe} OR (c.tipo = 'direta' AND m.id IS NOT NULL) OR ${filtroGrupo}
       ORDER BY c.atualizado_em DESC, c.id`,
-    [usuario.id, ...(minhas ?? []), ...meusGrupos],
+    [usuario.id, ...minhas, ...meusGrupos],
   )).filter((c) => (Boolean(c.arquivada_em) || encerrados.has(c.id)) === arquivados);
   const ids = conversas.map((c) => c.id);
   const marcas = ids.length ? ids.map(() => "?").join(",") : "0";
@@ -310,6 +314,7 @@ function htmlDaMensagem(texto, contas) {
 
 /** As mensagens de uma conversa (as ultimas `limite`), com quem mandou, os anexos, as referencias e as reacoes. */
 export async function mensagens(banco, conversaId, usuario, { limite = 200 } = {}) {
+  if (!(await acessoAConversa(banco, usuario, conversaId))) return [];
   // Quem apagou a conversa ve so o que veio depois.
   const membro = await banco.um("SELECT apagado_em FROM core_conversamembro WHERE conversa_id = ? AND usuario_id = ?", [conversaId, usuario.id]);
   const corte = membro?.apagado_em ?? null;
@@ -346,26 +351,39 @@ export async function mensagens(banco, conversaId, usuario, { limite = 200 } = {
       cartaoIds,
     )
     : [];
+  const filtroTrabalho = trabalhoIds.length ? filtroDeEquipe(await alcanceDaEquipe(banco, usuario), "p.equipe_id") : null;
   const trabalhos = trabalhoIds.length
     ? await banco.consultar(
       `SELECT t.id, t.titulo, t.prazo, t.tipo, t.aprovacao, e.nome AS etapa, e.cor AS etapa_cor
-         FROM core_trabalho t JOIN core_etapa e ON e.id = t.etapa_id
-        WHERE t.id IN (${trabalhoIds.map(() => "?").join(",")})`,
-      trabalhoIds,
+         FROM core_trabalho t JOIN core_etapa e ON e.id = t.etapa_id LEFT JOIN core_projeto p ON p.id = t.projeto_id
+        WHERE t.id IN (${trabalhoIds.map(() => "?").join(",")}) AND ${filtroTrabalho.sql}`,
+      [...trabalhoIds, ...filtroTrabalho.parametros],
     )
     : [];
   const quadroIds = [...new Set(refs("quadro"))], listaIds = [...new Set(refs("lista"))];
   const quadros = quadroIds.length ? await banco.consultar(`SELECT id, nome AS titulo, cor FROM core_quadro WHERE id IN (${quadroIds.map(() => "?").join(",")})`, quadroIds) : [];
   const listas = listaIds.length ? await banco.consultar(`SELECT l.id, l.nome AS titulo, q.nome AS quadro, q.cor FROM core_lista l JOIN core_quadro q ON q.id = l.quadro_id WHERE l.id IN (${listaIds.map(() => "?").join(",")})`, listaIds) : [];
+  // Um link no historico nao concede acesso ao conteudo atual de outro escopo.
+  // Convites individuais continuam passando pelas permissoes normais do cartao/lista.
+  const cartoesVisiveis = new Map(), quadrosVisiveis = new Map(), listasVisiveis = new Map();
+  for (const cartao of cartoes) {
+    const acesso = await acessoPeloCartao(banco, usuario, cartao.id);
+    if (acesso) cartoesVisiveis.set(cartao.id, { ...cartao, lista: acesso.recebido_no_chat ? "" : cartao.lista, quadro: acesso.recebido_no_chat || acesso.lista_restrita ? "" : cartao.quadro });
+  }
+  for (const quadro of quadros) if (await acessoAoQuadro(banco, usuario, quadro.id)) quadrosVisiveis.set(quadro.id, quadro);
+  for (const lista of listas) {
+    const acesso = await acessoPelaLista(banco, usuario, lista.id);
+    if (acesso) listasVisiveis.set(lista.id, { ...lista, quadro: acesso.lista_restrita ? "" : lista.quadro });
+  }
 
   return linhas.map((m) => {
     const nome = nomeDaConta(m) || "alguém";
     const tipo = TIPOS_DE_MENSAGEM.includes(m.tipo) ? m.tipo : "texto";
     let ref = null;
-    if (tipo === "cartao") ref = cartoes.find((c) => c.id === m.ref_id) ?? null;
+    if (tipo === "cartao") ref = cartoesVisiveis.get(m.ref_id) ?? null;
     if (tipo === "trabalho") ref = trabalhos.find((t) => t.id === m.ref_id) ?? null;
-    if (tipo === "quadro") ref = quadros.find((q) => q.id === m.ref_id) ?? null;
-    if (tipo === "lista") ref = listas.find((l) => l.id === m.ref_id) ?? null;
+    if (tipo === "quadro") ref = quadrosVisiveis.get(m.ref_id) ?? null;
+    if (tipo === "lista") ref = listasVisiveis.get(m.ref_id) ?? null;
     return {
       id: m.id,
       tipo,
@@ -381,7 +399,7 @@ export async function mensagens(banco, conversaId, usuario, { limite = 200 } = {
       iniciais: iniciaisDe(nome),
       foto: m.foto ?? "",
       minha: m.usuario_id === usuario.id,
-      pode_apagar: m.usuario_id === usuario.id || podeAdministrar(usuario),
+      pode_apagar: m.usuario_id === usuario.id,
       reacoes: reacoes.filter((r) => r.mensagem_id === m.id).map((r) => ({ emoji: r.emoji, n: Number(r.n), minha: Number(r.minha) > 0 })),
     };
   });
@@ -456,21 +474,22 @@ export function criarGravacoesDoChat({ banco, hub }) {
      * dois sai da lista ate alguem mandar mensagem nova. Nada e apagado do banco.
      */
     async apagarParaMim(usuario, conversaId) {
+      if (!(await acessoAConversa(banco, usuario, conversaId))) return false;
       const agora = agoraParaBanco();
       const r = await banco.executar("UPDATE core_conversamembro SET apagado_em = ?, lido_em = ? WHERE conversa_id = ? AND usuario_id = ?", [agora, agora, conversaId, usuario.id]);
       if (!r.alterados) await banco.inserir("core_conversamembro", { conversa_id: conversaId, usuario_id: usuario.id, lido_em: agora, apagado_em: agora }, { retorno: null });
-      hub.publicar(ASSUNTO_LISTA);
-      hub.publicar(assuntoDa(conversaId));
+      hub.publicar(assuntoDaConta(usuario.id));
     },
 
     /** Fixa (ou solta) a conversa no topo da lista — so para esta conta. Devolve se ficou fixada. */
     async fixar(usuario, conversaId) {
+      if (!(await acessoAConversa(banco, usuario, conversaId))) return false;
       const membro = await banco.um("SELECT id, fixada_em FROM core_conversamembro WHERE conversa_id = ? AND usuario_id = ?", [conversaId, usuario.id]);
       const fixada = !membro?.fixada_em;
       const quando = fixada ? agoraParaBanco() : null;
       if (membro) await banco.executar("UPDATE core_conversamembro SET fixada_em = ? WHERE id = ?", [quando, membro.id]);
       else await banco.inserir("core_conversamembro", { conversa_id: conversaId, usuario_id: usuario.id, lido_em: null, fixada_em: quando }, { retorno: null });
-      hub.publicar(ASSUNTO_LISTA);
+      hub.publicar(assuntoDaConta(usuario.id));
       return fixada;
     },
 
@@ -480,17 +499,19 @@ export function criarGravacoesDoChat({ banco, hub }) {
      * nao a tira de la (como o "manter arquivadas" do WhatsApp). Devolve se ficou arquivada.
      */
     async arquivar(usuario, conversaId) {
+      if (!(await acessoAConversa(banco, usuario, conversaId))) return false;
       const membro = await banco.um("SELECT id, arquivada_em FROM core_conversamembro WHERE conversa_id = ? AND usuario_id = ?", [conversaId, usuario.id]);
       const arquivada = !membro?.arquivada_em;
       const quando = arquivada ? agoraParaBanco() : null;
       if (membro) await banco.executar("UPDATE core_conversamembro SET arquivada_em = ? WHERE id = ?", [quando, membro.id]);
       else await banco.inserir("core_conversamembro", { conversa_id: conversaId, usuario_id: usuario.id, lido_em: null, arquivada_em: quando }, { retorno: null });
-      hub.publicar(ASSUNTO_LISTA);
+      hub.publicar(assuntoDaConta(usuario.id));
       return arquivada;
     },
 
     /** Esta conta leu a conversa ate agora. */
     async marcarLida(usuario, conversaId) {
+      if (!(await acessoAConversa(banco, usuario, conversaId))) return false;
       const agora = agoraParaBanco();
       const r = await banco.executar("UPDATE core_conversamembro SET lido_em = ? WHERE conversa_id = ? AND usuario_id = ?", [agora, conversaId, usuario.id]);
       if (!r.alterados) await banco.inserir("core_conversamembro", { conversa_id: conversaId, usuario_id: usuario.id, lido_em: agora }, { retorno: null });
@@ -503,7 +524,8 @@ export function criarGravacoesDoChat({ banco, hub }) {
      * conversa recebe a mensagem em tempo real e atualiza sua contagem de nao lidas.
      */
     async enviar(usuario, conversa, textoBruto, extra = {}) {
-      if (conversa.encerrado) return null; // grupo encerrado: so leitura
+      conversa = await acessoAConversa(banco, usuario, conversa?.id);
+      if (!conversa || conversa.encerrado) return null; // acesso atual; encerrado: so leitura
       const tipo = TIPOS_DE_MENSAGEM.includes(extra.tipo) ? extra.tipo : "texto";
       const texto = String(textoBruto ?? "").replace(/\r\n?/g, "\n").trim();
       if ([...texto].length > MAX_TEXTO) return null;
@@ -511,6 +533,15 @@ export function criarGravacoesDoChat({ banco, hub }) {
       if (tipo === "figurinha" && !ehEmoji(texto)) return null;
       if (["imagem", "video", "arquivo"].includes(tipo) && !extra.arquivo) return null;
       if (["cartao", "trabalho", "quadro", "lista"].includes(tipo) && !extra.ref_id) return null;
+      if (tipo === "cartao") {
+        const acesso = await acessoPeloCartao(banco, usuario, extra.ref_id);
+        if (!acesso || (extra.ref_edicao && !acesso.pode_editar)) return null;
+      }
+      if (tipo === "trabalho") {
+        const filtro = filtroDeEquipe(await alcanceDaEquipe(banco, usuario), "p.equipe_id");
+        const trabalho = await banco.um(`SELECT t.id FROM core_trabalho t LEFT JOIN core_projeto p ON p.id = t.projeto_id WHERE t.id = ? AND ${filtro.sql}`, [extra.ref_id, ...filtro.parametros]);
+        if (!trabalho) return null;
+      }
 
       const agora = agoraParaBanco();
       const dados = {
@@ -553,7 +584,7 @@ export function criarGravacoesDoChat({ banco, hub }) {
       hub.publicar(assuntoDa(conversa.id), { novidade });
       const destinatarios = (await mencionaveisDaConversa(banco, conversa.id)).filter((c) => c.id !== usuario.id);
       hub.publicarVarios(destinatarios.map((c) => assuntoDaConta(c.id)), { novidade });
-      hub.publicar(ASSUNTO_LISTA);
+      hub.publicar(assuntoDaConta(usuario.id));
       // O celular de quem nao esta com o Zen Plus aberto (o service worker confere isso la).
       const tituloDoPush = conversa.tipo === "direta" ? nome : `${nome} · ${conversa.nome || "Geral"}`;
       enviarPush(destinatarios.map((c) => c.id), { titulo: tituloDoPush, texto: resumo, link: `/chat/${conversa.id}/`, tag: `conversa:${conversa.id}` });
@@ -572,7 +603,7 @@ export function criarGravacoesDoChat({ banco, hub }) {
       const e = String(emoji ?? "").trim();
       if (!ehEmoji(e)) return false;
       const m = await banco.um("SELECT conversa_id FROM core_mensagem WHERE id = ?", [mensagemId]);
-      if (!m) return false;
+      if (!m || !(await acessoAConversa(banco, usuario, m.conversa_id))) return false;
       const ja = await banco.um("SELECT id FROM core_reacao WHERE mensagem_id = ? AND usuario_id = ? AND emoji = ?", [mensagemId, usuario.id, e]);
       if (ja) await banco.executar("DELETE FROM core_reacao WHERE id = ?", [ja.id]);
       else await banco.inserir("core_reacao", { mensagem_id: mensagemId, usuario_id: usuario.id, emoji: e }, { retorno: null });
@@ -580,16 +611,16 @@ export function criarGravacoesDoChat({ banco, hub }) {
       return true;
     },
 
-    /** Apaga a mensagem (o autor, ou quem administra). Devolve o arquivo a apagar do disco ("" se nao havia), ou null. */
+    /** Apaga a propria mensagem, se ainda participa. Devolve o arquivo a apagar do disco ("" se nao havia), ou null. */
     async apagar(usuario, mensagemId) {
       const m = await banco.um("SELECT conversa_id, usuario_id, arquivo, tipo, ref_id FROM core_mensagem WHERE id = ?", [mensagemId]);
       if (!m) return null;
-      if (m.usuario_id !== usuario.id && !podeAdministrar(usuario)) return null;
+      if (m.usuario_id !== usuario?.id || !(await acessoAConversa(banco, usuario, m.conversa_id))) return null;
       const recebidas = m.tipo === "cartao" && m.ref_id ? await destinatariosDeDemandas(banco, { cartaoId: m.ref_id }) : [];
       await banco.executar("DELETE FROM core_reacao WHERE mensagem_id = ?", [mensagemId]);
       await banco.executar("DELETE FROM core_mensagem WHERE id = ?", [mensagemId]);
       hub.publicar(assuntoDa(m.conversa_id));
-      hub.publicar(ASSUNTO_LISTA);
+      await avisarListasDaConversa(banco, hub, m.conversa_id);
       avisarDemandasRecebidas(hub, recebidas, m.tipo === "cartao" ? m.ref_id : null);
       return m.arquivo ?? "";
     },

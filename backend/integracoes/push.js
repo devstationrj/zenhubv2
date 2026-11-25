@@ -110,7 +110,9 @@ export function criarPush({ env, banco, registrar = console }) {
         } catch (erro) {
           const codigo = erro?.statusCode;
           if (codigo === 404 || codigo === 410) await banco.executar("DELETE FROM core_pushinscricao WHERE id = ?", [i.id]).catch(() => {});
-          else registrar.warn(`[push] entrega falhou para a conta ${i.usuario_id}: ${codigo ?? erro?.message ?? erro}`);
+          // Bibliotecas podem incluir endpoint, chaves e corpo na mensagem do erro.
+          // O log operacional guarda somente a conta e um codigo HTTP valido.
+          else registrar.warn(`[push] entrega falhou para a conta ${i.usuario_id}: ${Number.isInteger(codigo) && codigo >= 100 && codigo <= 599 ? codigo : "erro de transporte"}`);
         }
       }));
       return entregues;

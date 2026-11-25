@@ -37,6 +37,7 @@ const ONDE_A_CONTA_APARECE = [
   ["core_trabalho", "criado_por_id", "trabalhos criados", null],
   ["core_aviso", "criado_por_id", "avisos do mural", null],
   ["core_conversa", "criado_por_id", "grupos criados", null],
+  ["core_conversapessoa", "usuario_id", "participações de grupos", "conversa_id"],
   ["core_conversamembro", "usuario_id", "conversas", "conversa_id"],
   ["core_mensagem", "usuario_id", "mensagens", null],
   ["core_reacao", "usuario_id", "reações", "mensagem_id"],
@@ -84,6 +85,8 @@ export async function transferirConta(banco, { de, para }) {
       await tx.executar("UPDATE core_responsavel SET usuario_id = ? WHERE id = ?", [destino.id, pessoaDe.id]);
       relato.push(`pessoa "${pessoaDe.nome}" passou a ser de "${destino.username}"`);
     } else if (pessoaDe && pessoaPara) {
+      await tx.executar("DELETE FROM core_conversapessoa WHERE pessoa_id = ? AND conversa_id IN (SELECT conversa_id FROM core_conversapessoa WHERE pessoa_id = ?)", [pessoaDe.id, pessoaPara.id]);
+      await tx.executar("UPDATE core_conversapessoa SET pessoa_id = ? WHERE pessoa_id = ?", [pessoaPara.id, pessoaDe.id]);
       for (const [tabela, coluna, rotulo] of ONDE_A_PESSOA_APARECE) {
         if (tabela === "core_equipemembro") {
           await tx.executar(
@@ -153,6 +156,7 @@ export async function transferirConta(banco, { de, para }) {
  */
 const O_QUE_SAI_COM_A_CONTA = [
   ["core_reacao", "usuario_id"], ["core_conversamembro", "usuario_id"], ["core_notificacao", "usuario_id"],
+  ["core_conversapessoa", "usuario_id"],
   ["core_pushinscricao", "usuario_id"], ["core_usosecao", "usuario_id"], ["core_preferenciavisao", "usuario_id"],
   ["core_quadromembro", "usuario_id"], ["core_listamembro", "usuario_id"], ["core_quadroordem", "usuario_id"],
   ["core_previatrello", "usuario_id"], ["core_importacaotrello", "usuario_id"], ["sessoes", "usuario_id"], ["auth_user_groups", "user_id"],
@@ -236,6 +240,9 @@ export async function ligarContaAPessoa(banco, { username, nomeDaPessoa }) {
   return banco.transacao(async (tx) => {
     const relato = [];
     if (duplicata) {
+      // Convites continuam sendo da mesma conta quando sua pessoa duplicada é unificada.
+      await tx.executar("DELETE FROM core_conversapessoa WHERE pessoa_id = ? AND conversa_id IN (SELECT conversa_id FROM core_conversapessoa WHERE pessoa_id = ?)", [duplicata.id, alvo.id]);
+      await tx.executar("UPDATE core_conversapessoa SET pessoa_id = ? WHERE pessoa_id = ?", [alvo.id, duplicata.id]);
       for (const [tabela, coluna, rotulo] of ONDE_A_PESSOA_APARECE) {
         if (tabela === "core_equipemembro") {
           // A pessoa de verdade ja pode estar na equipe: nesse caso a linha da duplicata so sai.
@@ -273,8 +280,21 @@ export async function ligarContaAPessoa(banco, { username, nomeDaPessoa }) {
  */
 export async function salvarPessoaComConta(banco, valores, pessoa = null) {
   return banco.transacao(async (tx) => {
+    if (pessoa) {
+      // O UPDATE sem mudança serializa vínculos concorrentes também no PostgreSQL.
+      // O snapshot do formulário nunca pode substituir uma conta criada depois dele.
+      await tx.executar("UPDATE core_responsavel SET usuario_id = usuario_id WHERE id = ?", [pessoa.id]);
+      const atual = await tx.um("SELECT usuario_id FROM core_responsavel WHERE id = ?", [pessoa.id]);
+      if (!atual) throw Object.assign(new Error("Esta pessoa não existe."), { status: 404 });
+      if ((atual.usuario_id ?? null) !== (pessoa.usuario_id ?? null)) {
+        throw Object.assign(new Error("O vínculo da conta mudou. Atualize a página antes de continuar."), { status: 409 });
+      }
+    }
     let contaId = pessoa?.usuario_id ?? null;
-    let contaDesligada = null;
+    // Desvincular e recriar uma conta na mesma pessoa herdaria a agenda pessoal.
+    if (contaId && !valores.usuario) {
+      throw Object.assign(new Error("Não é permitido remover o vínculo da conta. Use Bloquear para suspender o acesso."), { status: 400 });
+    }
 
     if (valores.usuario) {
       if (contaId) {
@@ -284,16 +304,15 @@ export async function salvarPessoaComConta(banco, valores, pessoa = null) {
           valores.usuario, valores.email ?? "", contaId,
         ]);
       } else {
+        if (pessoa && await tx.um("SELECT id FROM core_itemagenda WHERE responsavel_id = ? AND visibilidade = 'pessoal' LIMIT 1", [pessoa.id])) {
+          throw Object.assign(new Error("Este cadastro possui dados pessoais antigos. Não é permitido atribuí-los a uma nova conta."), { status: 409 });
+        }
         contaId = await contas.criarUsuario(tx, {
           username: valores.usuario, email: valores.email ?? "", senha: valores.senha, senhaHash: valores.senhaHash ?? null,
+          senhaProvisoria: Boolean(valores.senha && !valores.senhaHash),
         });
       }
       await contas.definirGrupo(tx, contaId, valores.nivel || null);
-    } else if (contaId) {
-      // Tirou o usuario do formulario: a pessoa fica, o acesso sai.
-      await contas.definirAtivo(tx, contaId, false);
-      contaDesligada = contaId;
-      contaId = null;
     }
 
     // A foto tem fluxo próprio no perfil e na Administração (foto-pessoa.js),
@@ -306,7 +325,7 @@ export async function salvarPessoaComConta(banco, valores, pessoa = null) {
     if (pessoa) await repositorio.atualizar(tx, "responsavel", pessoa.id, dados);
     else pessoaId = await repositorio.inserir(tx, "responsavel", dados);
 
-    return { pessoaId, contaId, contaDesligada };
+    return { pessoaId, contaId, contaDesligada: null };
   });
 }
 

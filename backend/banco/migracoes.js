@@ -318,6 +318,31 @@ export const MIGRACOES = [
     descricao: "Pesquisa anônima: o que atrapalha o desempenho no setor ou na empresa (também sem nada que identifique).",
     async aplicar(tx) { await tx.executarDdl(["ALTER TABLE core_respostapesquisa ADD COLUMN obstaculos text NULL"]); },
   },
+  {
+    id: "0040_senha_inicial_provisoria",
+    descricao: "Senha inicial definida pela Administração exige uma senha pessoal antes de acessar o painel.",
+    async aplicar(tx) { await tx.executarDdl(["ALTER TABLE auth_user ADD COLUMN senha_provisoria smallint NOT NULL DEFAULT 0"]); },
+  },
+  {
+    id: "0041_grupos_com_participacao_explicita",
+    descricao: "Participantes de grupos privados ficam em convites individuais, sem acesso automático por alterações administrativas das equipes.",
+    async aplicar(tx) {
+      await tx.executarDdl(["ALTER TABLE core_conversapessoa ADD COLUMN usuario_id integer NULL REFERENCES auth_user (id) ON DELETE CASCADE"]);
+      const pessoas = await tx.consultar("SELECT id, usuario_id FROM core_responsavel WHERE usuario_id IS NOT NULL");
+      for (const pessoa of pessoas) await tx.executar("UPDATE core_conversapessoa SET usuario_id = ? WHERE pessoa_id = ?", [pessoa.usuario_id, pessoa.id]);
+      const atuais = await tx.consultar(`SELECT DISTINCT ce.conversa_id, m.pessoa_id, r.usuario_id, c.criada_em
+        FROM core_conversaequipe ce JOIN core_conversa c ON c.id = ce.conversa_id
+        JOIN core_equipemembro m ON m.equipe_id = ce.equipe_id
+        JOIN core_responsavel r ON r.id = m.pessoa_id WHERE c.tipo = 'grupo' AND r.ativo = 1 AND r.usuario_id IS NOT NULL`);
+      const existentes = new Set((await tx.consultar("SELECT conversa_id, pessoa_id FROM core_conversapessoa")).map((p) => `${p.conversa_id}:${p.pessoa_id}`));
+      for (const membro of atuais) {
+        const chave = `${membro.conversa_id}:${membro.pessoa_id}`;
+        if (existentes.has(chave)) continue; // inclusive saiu_em: nunca readmite quem saiu
+        await tx.inserir("core_conversapessoa", { conversa_id: membro.conversa_id, pessoa_id: membro.pessoa_id, usuario_id: membro.usuario_id, entrou_em: membro.criada_em ?? agoraParaBanco(), saiu_em: null }, { retorno: null });
+        existentes.add(chave);
+      }
+    },
+  },
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

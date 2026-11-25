@@ -138,7 +138,8 @@ test("limpar a conversa preserva a demanda; apagar a ultima mensagem de comparti
     fluxo.eventos.length = 0;
     await ana.get(`/demandas/cartoes/${cartao}/`);
     await ana.post(`/demandas/cartoes/${cartao}/concluir/`, {}, fundo);
-    assert.ok(await mudou(fluxo, `cartao:${cartao}`));
+    await new Promise((ok) => setTimeout(ok, 150));
+    assert.ok(!fluxo.eventos.some((e) => e.dados.assunto === `cartao:${cartao}`), "assinatura antiga nao recebe mais atividade depois da revogacao");
     assert.ok(!fluxo.eventos.some((e) => e.dados.novidade), "assinatura antiga nao recebe frases depois da revogacao");
   } finally { await fluxo.fechar(); }
 });

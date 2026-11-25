@@ -15,8 +15,8 @@
 {% if erro_chat %}<div class="form-erro-geral" role="alert"><p>{{ erro_chat }}</p></div>{% endif %}
 <div class="chat {% if not atual %}so-lista{% endif %}" data-chat {% if atual %}data-conversa="{{ atual.id }}"{% endif %}>
   <aside class="chat-lista" data-chat-lista aria-label="Conversas">
-    {# "chat:<conta>" (só escuta) traz o aviso "Fulano: texto" de mensagem nova em qualquer conversa minha: som e toast, sem recarregar a lista duas vezes. #}
-    <div class="chat-lista-vivo" data-vivo data-vivo-url="{{ url_do_bloco('lista') }}" data-vivo-assunto="chat" data-vivo-ouvir="chat:{{ usuario.id }}">
+    {# O canal da propria conta atualiza a lista e avisa mensagens sem expor atividade privada a outras contas. #}
+    <div class="chat-lista-vivo" data-vivo data-vivo-url="{{ url_do_bloco('lista') }}" data-vivo-assunto="chat:{{ usuario.id }}">
       {% include "parciais/_chat_lista.html" %}
     </div>
   </aside>

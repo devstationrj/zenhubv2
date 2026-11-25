@@ -121,10 +121,18 @@
     {% endif %}
     {# Fora da caixa do React, para o link continuar aqui depois que ele redesenha a caixa. #}
     {#
-      Com a pessoa escolhida a tela fica só com foto, nome e botão (pedido de 17/11/2026):
-      sem os textos de ajuda e sem os links. Entrar com outra conta continua em
-      ?conta=outra, e esquecer a conta, no POST de esquecer_conta.
+      Com a pessoa escolhida a tela fica só com foto, nome e botão (pedido de 17/11/2026),
+      sem os textos de ajuda. "Sair desta conta" (25/11/2026) tira a conta salva deste
+      navegador e o passe de 24 horas dela: a tela volta a pedir usuário e senha.
+      Entrar com outra conta sem esquecer esta continua em ?conta=outra.
     #}
+    {% if escolhida %}
+    <form method="post" action="{{ url('esquecer_conta') }}" class="login-sair">
+      <input type="hidden" name="_csrf" value="{{ csrf }}">
+      <input type="hidden" name="conta" value="{{ escolhida.id }}">
+      <button type="submit">Sair desta conta</button>
+    </form>
+    {% endif %}
     {% if outras.length %}
     <ul class="login-pessoas" aria-label="Outras contas que já entraram neste navegador">
       {% for p in outras %}

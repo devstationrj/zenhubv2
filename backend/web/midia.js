@@ -25,6 +25,7 @@ async function algum(linhas, teste) {
  * `anexo` = a linha do Trello, quando é documento para baixar.
  */
 export async function podeVerMidia(banco, usuario, caminho) {
+  if (!usuario?.id) return { pode: false, privado: true };
   const pasta = caminho.toLowerCase().split("/")[0];
   switch (pasta) {
     case "agenda": {
@@ -60,8 +61,14 @@ export async function podeVerMidia(banco, usuario, caminho) {
       const donos = await banco.consultar("SELECT id, projeto_id, equipe_id FROM core_arquivo WHERE capa = ? OR arquivo = ?", [caminho, caminho]);
       return { pode: await algum(donos, (a) => veArquivo(banco, alcance, a)), privado: true };
     }
+    case "equipe":
+      return { pode: Boolean(await banco.um("SELECT id FROM core_responsavel WHERE foto = ?", [caminho])), privado: false };
+    case "mural":
+      return { pode: Boolean(await banco.um("SELECT id FROM core_aviso WHERE capa = ?", [caminho])), privado: false };
+    case "influenciadores":
+      return { pode: Boolean(await banco.um("SELECT id FROM core_influenciador WHERE capa = ?", [caminho])), privado: false };
     default:
-      // equipe/, mural/, influenciadores/: da empresa inteira (a aba já foi conferida).
-      return { pode: true, privado: false };
+      // Pastas antigas, desconhecidas e arquivos órfãos não têm autorização implícita.
+      return { pode: false, privado: true };
   }
 }

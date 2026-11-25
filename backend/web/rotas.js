@@ -9,15 +9,6 @@ export const ROTAS = {
   visao_geral: "/",
   preferencia_visao: "/visao/preferencia/",
 
-  areas_trabalho: "/areas-de-trabalho/",
-  criar_area_trabalho: "/areas-de-trabalho/nova/",
-  area_trabalho: "/areas-de-trabalho/:pk/",
-  editar_area_trabalho: "/areas-de-trabalho/:pk/editar/",
-  excluir_area_trabalho: "/areas-de-trabalho/:pk/excluir/",
-  importar_planilha_area: "/areas-de-trabalho/:pk/importar/",
-  excluir_base_area: "/areas-de-trabalho/:pk/bases/:base/excluir/",
-  baixar_base_area: "/areas-de-trabalho/:pk/bases/:base/baixar/",
-  baixar_modelo_area: "/areas-de-trabalho/modelos/:modelo/baixar/",
 
   agenda: "/agenda/",
   criar_item_agenda: "/agenda/nova/",

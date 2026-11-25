@@ -8,6 +8,7 @@ import { after, before, describe, test } from "node:test";
 import * as chat from "../backend/dominio/chat.js";
 import * as contas from "../backend/dominio/contas.js";
 import * as quadros from "../backend/dominio/quadros.js";
+import * as grupos from "../backend/dominio/grupos.js";
 import { transferirConta } from "../backend/dominio/pessoas.js";
 import * as repo from "../backend/dominio/repositorio.js";
 import { preferenciasDaVisao, registrarUso, salvarPrioridade } from "../backend/dominio/visao-pessoal.js";
@@ -21,6 +22,7 @@ let quadro;
 let geral;
 let direta;
 let listaCompartilhada;
+let grupoPrivado;
 const hub = { publicar() {}, publicarVarios() {}, sinalizar() {}, estaOnline() { return false; } };
 
 before(async () => {
@@ -44,6 +46,7 @@ before(async () => {
   await app.banco.inserir("core_quadroordem", { quadro_id: quadro, usuario_id: velha, posicao: 0 });
 
   const c = chat.criarGravacoesDoChat({ banco: app.banco, hub });
+  grupoPrivado = (await grupos.criarGrupo(app.banco, uVelha, { nome: "Grupo que acompanha a conta", pessoas: [thais.responsavel.id] })).id;
   geral = (await app.banco.um("SELECT id FROM core_conversa WHERE tipo = 'geral'")).id;
   await c.marcarLida(uVelha, geral);
   await c.marcarLida(uNova, geral);
@@ -89,6 +92,8 @@ describe("transferir-conta", () => {
     assert.equal((await app.banco.um("SELECT criado_por_id FROM core_aviso WHERE titulo = 'Aviso'")).criado_por_id, nova);
     const uNova = await contas.carregarUsuario(app.banco, nova);
     assert.ok(await chat.acessoAConversa(app.banco, uNova, direta), "a Gui entra na conversa a dois que era da velha");
+    assert.ok(await chat.acessoAConversa(app.banco, uNova, grupoPrivado), "a identidade do convite privado acompanha a transferência autorizada no CLI");
+    assert.equal((await app.banco.um("SELECT usuario_id FROM core_conversapessoa WHERE conversa_id = ? AND pessoa_id = ?", [grupoPrivado, pessoaVelha])).usuario_id, nova);
     assert.ok(uNova.grupos.includes("Marketing"), "o grupo que ja tinha ficou");
     const pessoal = await preferenciasDaVisao(app.banco, nova);
     assert.equal(pessoal.prioridade, "demandas");

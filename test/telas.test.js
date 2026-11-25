@@ -350,7 +350,7 @@ describe("cadastros genericos", () => {
     await editor.post(`/cadastro/responsavel/${pessoa}/editar/`, { nome: "Sem Conta", area: "", ativo: "on", usuario: String(contaAlheia) });
     assert.equal((await app.banco.um("SELECT usuario_id FROM core_responsavel WHERE id = ?", [pessoa])).usuario_id, null);
 
-    assert.match((await admin.get(`/cadastro/responsavel/${pessoa}/editar/`)).texto, /name="usuario"/);
+    assert.doesNotMatch((await admin.get(`/cadastro/responsavel/${pessoa}/editar/`)).texto, /name="usuario"/);
   });
 
   test("REGRESSAO: ?next= de outro site ou javascript: nao vira link nem redirecionamento", async () => {

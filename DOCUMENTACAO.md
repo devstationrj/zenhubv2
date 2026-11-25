@@ -68,14 +68,15 @@ futuro, ainda não implementado.
 
 **Três níveis**, que são grupos (`auth_group`) criados pela migração, não à mão:
 
-- `Administracao` — faz o trabalho **e** gerencia quem entra: cria conta, troca senha,
+- `Administracao` — faz o trabalho **e** gerencia quem entra: cria conta,
   bloqueia acesso, exclui pessoa e conta.
 - `Marketing` — lê e edita o trabalho do dia (agenda, projetos, métricas).
   Não mexe em conta de ninguém.
 - `Diretoria` — só lê. Acompanha números e agenda sem risco de apagar algo. (Os quadros
   das Demandas são a exceção: são de cada conta, e a regra deles é outra — ver abaixo.)
 
-Superusuário passa por tudo e é a conta de socorro. **Só superusuário mexe na conta de
+Superusuário gerencia a operação e é a conta de socorro; dados pessoais exigem participação
+ou compartilhamento, como para qualquer conta. **Só superusuário mexe na conta de
 outro superusuário**: sem isso, um administrador comum trocaria a senha da conta de
 socorro e viraria dono de tudo (havia essa brecha no painel antigo).
 
@@ -790,8 +791,8 @@ Mural confere o foco e o zoom aplicados no destaque e o arraste na tela de ajust
 (uma só, nasce na migração), a de **equipe** (uma por equipe, criada na primeira vez que alguém da
 equipe abre o chat) e a **direta** (a dois; os membros em `core_conversamembro`). Mensagens em
 `core_mensagem`; o que cada um já leu é `core_conversamembro.lido_em` (a linha nasce ao abrir).
-Quem entra: na geral, qualquer conta (a Diretoria também); na de equipe, os membros e quem
-administra; na direta, só os dois — **nem o superusuário lê a conversa alheia** (404). `/chat/`
+Quem entra: na geral, qualquer conta (a Diretoria também); na de equipe, somente os membros;
+na direta, só os dois — **nem o superusuário lê a conversa alheia** (404). `/chat/`
 redireciona para a primeira conversa (`/chat/<id>/`), assim o endereço da página diz qual está
 aberta e o tempo real pede os blocos dela (`lista` e `mensagens`). Mandar é POST em
 `/chat/<id>/enviar/` (204 por fetch, redirect sem JavaScript); `static/js/chat.js` (carregado só
@@ -801,8 +802,8 @@ conversa rolada até o fim; "Conversar com alguém" é um botão no topo da list
 No celular são **duas telas** (`.so-lista` / `.mostrar-lista`): a lista e a conversa, com o botão
 "Conversas" no topo para voltar. As mensagens têm separador por dia e as seguidas da mesma pessoa
 se agrupam. O hub
-publica `conversa:<id>` (com a frase "Fulano: texto" para quem está na conversa) e `chat` (a
-lista de todo mundo); `visoes/eventos.js` só deixa acompanhar `conversa:<id>` quem entra nela
+publica `conversa:<id>` (com a frase "Fulano: texto" para quem está na conversa) e `chat:<conta>`
+(somente as listas dos participantes); `visoes/eventos.js` só deixa acompanhar `conversa:<id>` quem entra nela
 (`chat.podeAcompanhar`). Um bloco pedido com `?parcial=` **não** marca como lido. Tudo em
 `dominio/chat.js` e `visoes/chat.js`.
 
@@ -835,8 +836,8 @@ cartão nem migração: envios antigos também passam a funcionar e reenvios nã
 Limpar a conversa só para mim preserva o vínculo; apagar a última mensagem que compartilha o
 cartão o retira. Na geral, nas equipes e nos grupos, abrir continua exigindo acesso ao quadro.
 Envio, alteração do original e exclusão atualizam `meus-quadros:<destinatário>` por SSE; esses
-sinais não levam frases de outros cartões do quadro. Apagar é do autor ou
-de quem administra (o anexo sai do disco). `static/js/chat.js`: emojis no texto, figurinhas,
+sinais não levam frases de outros cartões do quadro. Apagar é somente do autor
+(o anexo sai do disco). `static/js/chat.js`: emojis no texto, figurinhas,
 clipe/arrastar/colar com barra de progresso (XHR), barra rápida de reações, apagar. Na lista, a
 prévia da última mensagem diz o que é o anexo (`previaDe`).
 
@@ -913,7 +914,7 @@ notificações/histórico, assim como envios urlencoded.
 O chat aparece no sino como **um único resumo da quantidade de mensagens não lidas**, sem
 autores, textos ou anexos. `mensagensNaoLidas` reaproveita as regras de acesso/leitura do chat,
 sem consultar prévias nem criar conversas. O contador do sino soma avisos não lidos e um resumo
-quando há mensagens; o balão mantém a contagem de mensagens. `chat` atualiza a chegada/exclusão;
+quando há mensagens; o balão mantém a contagem de mensagens. `chat:<conta>` atualiza a chegada/exclusão;
 `notificacoes:<conta>` também atualiza ao ler em outra aba. Marcar os avisos como lidos preserva
 a leitura do chat. Tipos antigos (mensagem, menção, trabalho, aprovação, mural, comentário e
 atribuição) ficam preservados no banco, fora da lista, da abertura e do contador; não são mais gerados.
@@ -972,13 +973,18 @@ está lendo o passado (não puxa a tela), e o ícone de grupo no avatar.
 `encerrada_em` (null = ativo) e `encerra_em` (data em que encerra sozinho, o chat temporário — vale
 até o fim daquele dia). Os **membros são pessoas** da equipe, em `core_conversapessoa`
 (`entrou_em`/`saiu_em`); um **grupo entre equipes** liga equipes inteiras em `core_conversaequipe`,
-e os membros dessas equipes são membros do grupo **por cálculo** (`membrosDoGrupo`): quem entra ou
-sai da equipe entra ou sai do grupo sozinho, sem linha própria. Avulsos entram à parte; quem sai
+e os membros atuais dessas equipes são registrados em `core_conversapessoa` na criação,
+vinculados também ao `usuario_id` da conta. Um cadastro sem conta não concede histórico a
+uma identidade criada depois. Desde a
+migração **0041** (25/11/2026), alterar a equipe não adiciona pessoas ao grupo: novos membros
+precisam ser incluídos pelo criador. Isso impede um administrador de se incluir na equipe para
+ler um grupo privado antigo. Avulsos entram à parte; quem sai
 (ou é tirado) ganha uma linha com `saiu_em`, que vale mesmo para quem estava lá pela equipe — e só
 volta se for adicionado de novo. Regras-padrão: qualquer conta logada conversa (a Diretoria
-também — chat não é edição de trabalho); qualquer um cria grupo; quem criou e quem administra
-gerenciam (`podeGerir`); grupo entre equipes só por quem está numa delas (quem administra pode
-sempre); quem administra vê todos os grupos. **Encerrado some da lista, mas o histórico fica**:
+também — chat não é edição de trabalho); qualquer um cria grupo; somente quem criou
+gerencia (`podeGerir`); grupo entre equipes só por quem está numa delas (quem administra pode
+criar um novo). Administradores e superusuários só veem grupos dos quais participam.
+**Encerrado some da lista, mas o histórico fica**:
 `acessoAConversa` devolve `encerrado: true`, `enviar` recusa, e `conversasDaConta(..., {arquivados:
 true})` lista só os encerrados. A conversa a dois pode ser com qualquer conta ativa. Mencionáveis e
 o sino de um grupo são os membros com conta. `equipesDe`/`garantirConversasDasEquipes` não
@@ -1197,15 +1203,28 @@ anterior ou `antes`, `ordem` (IDs visíveis antes do gesto) e `arquivadas` (0/1)
 ocultas preservam suas posições; cartões e permissões não mudam. O bloco fica segurado
 até a resposta, depois confirma a ordem por SSE. Falha devolve a coluna e mostra aviso.
 
-## Áreas de trabalho e planilhas das equipes (10/11/2026)
+## Áreas de trabalho: retiradas em 25/11/2026, para refazer
 
-**Em desenvolvimento desde 16/11/2026: só a Administração vê.** A aba entrou em `ABAS_OCULTAVEIS` e em
-`ABAS_SO_DA_ADMINISTRACAO` (`dominio/configuracao.js`). Enquanto o superusuário não a libera em Administração →
-Abas em desenvolvimento, quem administra (e o superusuário) a vê e **mais ninguém**: some do menu e toda rota
-responde 404, inclusive para a equipe que tinha a aba marcada em Abas por equipe (ali ela aparece travada, "Em
-desenvolvimento"). É mais dura que Conexões e Corporativo, em que a regra da equipe vale mais que o padrão.
-Nenhuma área nem base foi apagada. Liberada, volta a ser uma aba comum, com as regras descritas abaixo; os
-testes (`test/areas-trabalho.test.js`) e o QA liberam a aba antes de conferir e o último teste confere a trava.
+A aba **Áreas de trabalho** (planilhas das equipes viradas em tabela e gráfico, de 10/11/2026) **saiu do
+código inteira em 25/11/2026**, a pedido: ela vai ser refeita com uma biblioteca pronta. Saíram a aba do
+menu, as rotas `/areas-de-trabalho/...` (respondem 404), `dominio/areas-trabalho.js`, `dominio/planilhas.js`,
+`dominio/xlsx.js`, `dominio/modelos-planilha.js`, `visoes/areas-trabalho.js`, os seis templates, `areas.css`,
+`areas.js`, os dois arquivos de teste e o `scripts/verificar-areas-trabalho.mjs`. O código antigo está no
+histórico do git (último commit com ele: `cd79dc6`).
+
+**O que ficou, de propósito:**
+- As tabelas `core_areatrabalho` e `core_basearea` (migração `0034_areas_de_trabalho`) e o que já foi
+  importado nelas. Migração aplicada não se edita, e apagar os dados é uma decisão à parte: seria uma
+  migração nova. Nada no código lê essas tabelas hoje.
+- As chaves `aba_areas_visivel` (`core_configuracao`) e as linhas `areas` de `core_equipeaba`: ficam
+  sem efeito, porque a aba não está mais no catálogo `ABAS_DO_PAINEL`.
+- O mecanismo "aba em desenvolvimento só da Administração" (`ABAS_SO_DA_ADMINISTRACAO` em
+  `dominio/configuracao.js`), agora com a lista vazia: a aba nova pode nascer trancada pondo o nome dela ali
+  e em `ABAS_OCULTAVEIS`.
+- O gráfico de pizza, a montanha e a ilha `graficos-react.js`, que são das Métricas e da Visão geral.
+
+O que veio na mesma rodada de 10/11/2026 e **continua valendo**:
+
 
 **Correção do pedido (10/11/2026): Evento é tipo da demanda.** O formulário de criar/editar
 demanda tem **Tipo da demanda** (Geral, Gravação, Live, Publicação, Reunião, Edição, Entrega e
@@ -1215,27 +1234,6 @@ estrutural do cartão continua demanda/anotação/separador: prazo, prioridade, 
 compartilhamento e contagens mantêm as regras existentes. Editar por uma tela antiga que
 omita o campo preserva o valor atual. Nenhum filtro Evento foi criado nos dashboards.
 
-- **Áreas de trabalho** no menu de Operação (`/areas-de-trabalho/`): criar, editar nome,
-  descrição e cor, escolher a equipe dona e excluir. Membros só veem áreas da própria equipe;
-  Administração vê todas. O nível Editor cria/importa/edita; Diretoria acompanha. Abas por equipe
-  também controla esta seção, incluindo URLs diretas e SSE. Sem equipe, a área fica só com a
-  Administração até ser reatribuída. Migração **0034_areas_de_trabalho** cria
-  `core_areatrabalho` e `core_basearea`, preservando o restante do banco.
-- **Importar planilha CSV**: aceita arquivos exportados de Excel/Google Planilhas, até 2 MB,
-  10.000 linhas de dados, 50 colunas e 2.000 caracteres por célula. Vírgula, ponto e vírgula,
-  tabulação, UTF-8/BOM, Windows-1252, aspas e quebras dentro das células são reconhecidos.
-  A primeira linha contém títulos distintos. Uma prévia mostra tipos e oito linhas antes de
-  confirmar; token da conta, da área, com 30 minutos, até dez prévias simultâneas no processo.
-  Repetir o mesmo conteúdo na área não duplica dados. Cada CSV vira uma base separada;
-  importar outra versão cria outra base, sem sobrescrever a anterior. Não há sincronização
-  automática com Excel/Drive. O texto original das células é preservado; fórmulas não executam.
-- **Dashboard** da base: agrupar por coluna, somar, contar ou tirar média dos preenchidos,
-  buscar em todas as colunas e filtrar um valor exato. Números brasileiros e datas são
-  identificados automaticamente. Gráficos reaproveitam a ilha React existente (com decimais),
-  com legenda interativa e navegação por teclado; dados originais aparecem em páginas de
-  50 linhas. Valores negativos e médias permanecem nas tabelas; pizza não representa esses
-  casos, e a montanha só desenha séries não negativas. Alterações chegam por SSE protegido.
-  Tabelas têm rolagem própria para não alargar a página.
 - **Evento** passou a ser uma opção de tipo da Agenda. **Cor da demanda** usa a paleta
   existente no formulário e acompanha card, ficha, descrição, recebidas e Visão geral.
   Não há mudança de esquema para esses campos.
@@ -1248,34 +1246,6 @@ omita o campo preserva o valor atual. Nenhum filtro Evento foi criado nos dashbo
   falha de compilação mantém os bundles anteriores. Cada arquivo pronto substitui o anterior
   por rename do temporário no mesmo diretório, evitando saídas truncadas. Erro de disco durante
   a publicação não oferece transação do conjunto. Catálogo inclui o pacote de gráficos.
-
-**Qualquer planilha, gráficos e modelos em branco** (16/11/2026, sem migração). O que mudou nas Áreas de trabalho:
-
-- **A importação aceita Excel (.xlsx/.xlsm), CSV, TSV e TXT**, até 5 MB, reconhecidos pelo conteúdo.
-  O `.xlsx` é lido por `backend/dominio/xlsx.js`, sem dependência (ZIP + XML com o `zlib` do Node):
-  só valores — fórmula vale pelo último resultado gravado, nada é executado —, datas viram
-  `dd/mm/aaaa`, números usam vírgula e porcentagem vira `25%`; entra a primeira aba com dados.
-  `.xls` antigo e `.ods` não são lidos: a tela pede "Salvar como .xlsx ou CSV".
-- **A leitura é tolerante** (`montarPlanilha` em `dominio/planilhas.js`): o erro "Cada coluna precisa de
-  um título" deixou de existir. Linhas soltas acima do cabeçalho são ignoradas (o cabeçalho é a primeira
-  linha "cheia" entre as 20 primeiras), coluna sem título vira "Coluna N", título repetido ganha "(2)",
-  linhas de tamanhos diferentes são completadas, colunas vazias saem, aspas fora de lugar ficam como
-  texto; acima de 10.000 linhas ou 50 colunas entram as primeiras. **Tudo o que foi ajustado aparece na
-  prévia** (`avisos`), antes de gravar. Uma coluna é número ou data quando 80% dos preenchidos são
-  (uma linha "Total" não a rebaixa a texto); `R$830.95` e `1,234.56` também são números.
-- **Modelos de planilha em branco** (`dominio/modelos-planilha.js`): Vendas do mês, Leads e funil, Calendário
-  de conteúdo, Orçamento do setor e Atividades da equipe. São **só os títulos das colunas**: "Baixar modelo em
-  branco" entrega o CSV vazio para preencher no Excel e importar. **Não existe dado de exemplo**: a primeira
-  versão criava bases com vendedores fictícios e foi retirada no mesmo dia, a pedido — o que aparece numa
-  área é sempre, e somente, o que veio da planilha importada. Não crie base que não venha de um arquivo.
-- **Gráficos personalizáveis**: o filtro ganhou **Tipo de gráfico** (`?grafico=auto|linha|pizza|barras|tabela`).
-  As **barras** são novas (os 15 maiores grupos; servem também para média e valores negativos). Tipo que
-  os dados não permitem cai nas barras, com uma frase explicando. **Gráficos prontos** são atalhos
-  calculados para qualquer base (data × número → linha; coluna com 2 a 12 categorias → pizza ou barras).
-- **Alterar os dados**: **Baixar CSV** em cada base (`/areas-de-trabalho/<id>/bases/<base>/baixar/`, para
-  quem vê a área); altera-se no Excel e importa-se de novo, o que cria outra base e preserva a anterior.
-  Célula que começa com `=`, `+`, `-` ou `@` sai com apóstrofo, para o Excel não a executar. Não há
-  edição de célula dentro do painel.
 
 ## Pesquisa anônima (10/11/2026, migração `0036_pesquisa_anonima`)
 
@@ -1473,10 +1443,12 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   em `dominio/contas.js`, `lembrarConta`/`esquecerConta` em `web/seguranca.js`). Esse cookie sozinho só
   diz quem mostrar. A foto sai por `/contas/entrar/foto/<conta>/`, sem login, mas só para conta que está
   no cookie daquele navegador (404 para o resto); conta bloqueada ou excluída some sozinha. Com a pessoa
-  escolhida a tela tem **só foto, nome e botão**: os textos de ajuda, "Pedir acesso" e os links de trocar
-  e esquecer foram escondidos a pedido (17/11/2026). Continuam valendo, sem link na tela,
-  `/contas/entrar/?conta=outra` (devolve o campo de usuário, para uma conta que nunca entrou ali) e
-  `POST /contas/entrar/esquecer/` (CSRF; tira a conta da lista e o passe dela). Sem migração.
+  escolhida a tela tem **só foto, nome e botão**: os textos de ajuda e "Pedir acesso" foram escondidos a
+  pedido (17/11/2026). **Sair desta conta** (25/11/2026, pedido do usuário): embaixo do botão Entrar, um
+  botão discreto (`.login-sair`, um formulário fora da caixa do React) faz o `POST /contas/entrar/esquecer/`
+  (CSRF), que tira a conta salva deste navegador **e o passe de 24 horas dela**; a tela volta a pedir
+  usuário e senha (ou mostra a próxima conta lembrada). Continua valendo, sem link na tela,
+  `/contas/entrar/?conta=outra` (devolve o campo de usuário sem esquecer ninguém). Sem migração.
   **O passe de 24 horas** (mesmo dia, decisão do usuário): quem digitou a senha num navegador **entra
   direto, sem senha, pelas 24 horas seguintes** — o botão Entrar é um POST
   em `/contas/entrar/direto/` (`entrar_direto`, CSRF), e a caixa nem mostra o campo de senha (por isso o
@@ -1484,9 +1456,9 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   cookie `passes` (`__Host-passes`; HttpOnly, 24 h): por conta, `id:vence:assinatura`, com a assinatura
   feita sobre a conta, o vencimento e **o hash da senha atual** (`selarPasse`/`passeVale`). Por isso
   trocar a senha derruba o passe em todo navegador, conta bloqueada não entra, e entrar com o passe **não
-  o renova** (as 24 horas contam da última senha digitada). **"Sair" não apaga o passe**: num computador
-  compartilhado, quem senta depois entra como a pessoa por até um dia — e hoje não há botão na tela
-  para esquecer a conta. Cada entrada sem senha vai para o log (`[acesso] entrou sem senha, com o passe de
+  o renova** (as 24 horas contam da última senha digitada). **O "Sair" de dentro do sistema não apaga o passe**: num computador
+  compartilhado, quem senta depois entra como a pessoa por até um dia, a menos que ela clique em
+  **Sair desta conta** na tela de entrar. Cada entrada sem senha vai para o log (`[acesso] entrou sem senha, com o passe de
   24h`). A sessão de quem não sai continua durando o que durava (`diasDeSessao`). `test/contas-lembradas.test.js` cobre.
 - **Sem framework de frontend nas telas do painel.** Templates e CSS; JavaScript só onde
   paga o custo. **As exceções são quatro ilhas React**: a caixa de entrar, os botões de ação, o
@@ -1626,6 +1598,23 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   (`.sectionhead`; a classe `centro` ficou nos templates, mas hoje é o mesmo arranjo de barra).
 
 ## Cuidados
+
+- **Privacidade de dados pessoais (25/11/2026)**: acesso usa o ID da conta autenticada na sessão,
+  com participação/compartilhamento conferidos no servidor, inclusive para administração e
+  superusuário. A revisão e os limites estão em `docs/seguranca-dados-pessoais.md`.
+  Migração **0040_senha_inicial_provisoria**: contas novas com senha definida pela Administração
+  só podem escolher sua senha pessoal (diferente da inicial) ou sair, antes de acessar dados.
+  Pedidos de acesso mantêm a senha escolhida pela própria pessoa. A Administração não redefine
+  senha de outra conta; a própria conta deve confirmar a senha atual. O vínculo pessoa/conta
+  não pode ser removido pelo cadastro, nem substituído por formulário antigo concorrente;
+  bloquear o acesso conserva a identidade. Cadastros antigos sem conta mas com agenda pessoal
+  não recebem conta nova automaticamente. Logs operacionais guardam eventos e IDs, sem nomes,
+  e-mails, textos, anexos, query strings ou mensagens/SQL brutos de erro. SSE revalida acesso
+  antes de cada entrega; notificações também conferem o acesso atual. Arquivos desconhecidos
+  ou órfãos são negados e o mapa de imagens só inclui arquivos visíveis à conta.
+  **Limite:** operadores de servidor/banco/backups ainda leem o conteúdo armazenado; não há
+  criptografia ponta a ponta. Senhas antigas conhecidas por terceiros precisam ser trocadas
+  pelo titular; a migração não muda credenciais existentes.
 
 - **Migrações** ficam em `backend/banco/migracoes.js`. Nunca edite uma que já rodou em algum
   lugar: acrescente uma nova no fim da lista.

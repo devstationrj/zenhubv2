@@ -141,7 +141,7 @@ test("contador inclui mais de oito avisos; ler avisos nao marca mensagens como l
   assert.match(sino, new RegExp(`data-contador-valor="${naoLidas + 1}"`));
   assert.equal((sino.match(/tipo-agenda/g) ?? []).length, 8);
   assert.match((await caio.get("/")).texto, new RegExp(`data-contador >${naoLidas + 1}</span>`));
-  assert.match((await caio.get("/")).texto, /data-vivo-assunto="notificacoes:\d+ chat"/);
+  assert.match((await caio.get("/")).texto, new RegExp(`data-vivo-assunto="notificacoes:${contas.caio} chat:${contas.caio}"`));
   const primeira = (await notificacoes.listar(app.banco, contas.caio))[0];
   assert.equal((await caio.get(`/notificacoes/${primeira.id}/abrir/`)).local, primeira.link);
   assert.equal((await ana.get(`/notificacoes/${primeira.id}/abrir/`)).status, 404);

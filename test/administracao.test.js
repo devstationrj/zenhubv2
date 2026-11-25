@@ -51,6 +51,9 @@ describe("criar pessoa (com ou sem acesso)", () => {
 
     const dela = app.navegador();
     assert.equal((await dela.entrar("thais", "Uma-Senha-Boa-99")).status, 302);
+    assert.equal((await dela.get("/contas/perfil/")).local, "/contas/senha/");
+    await dela.get("/contas/senha/");
+    assert.equal((await dela.post("/contas/senha/", { atual: "Uma-Senha-Boa-99", nova: "Chave-Privada-Boa-2026!", repetir: "Chave-Privada-Boa-2026!" })).status, 302);
     // Conta sem equipe nao ve aba nenhuma (05/11/2026): a raiz cai no perfil.
     assert.equal((await dela.get("/agenda/nova/")).status, 404, "sem equipe ainda: nada abre");
     assert.ok((await dela.get("/contas/perfil/")).texto.includes("ainda não está em uma equipe"));
@@ -124,18 +127,19 @@ describe("editar pessoa e acesso", () => {
     assert.equal((await conta("thais.souza")).email, "t@zen.com");
   });
 
-  test("tirar o usuario desliga o acesso, derruba a sessao dela e mantem a pessoa", async () => {
+  test("tirar o usuario e recusado para impedir que outra conta herde dados pessoais", async () => {
     const dela = app.navegador();
-    await dela.entrar("thais.souza", "Uma-Senha-Boa-99");
+    await dela.entrar("thais.souza", "Chave-Privada-Boa-2026!");
     assert.equal((await dela.get("/contas/perfil/")).status, 200);
 
     const p = await pessoa("Thais S. Souza");
     await admin.get(`/administracao/${p.id}/editar/`);
-    await admin.post(`/administracao/${p.id}/editar/`, { nome: "Thais S. Souza", area: "Design", usuario: "", nivel: "", ativo: "on" });
+    const r = await admin.post(`/administracao/${p.id}/editar/`, { nome: "Thais S. Souza", area: "Design", usuario: "", nivel: "", ativo: "on" });
 
-    assert.equal((await pessoa("Thais S. Souza")).usuario_id, null);
-    assert.equal((await conta("thais.souza")).is_active, 0);
-    assert.equal((await dela.get("/contas/perfil/")).status, 302, "a sessao que ela tinha aberta caiu");
+    assert.match(r.texto, /Não é permitido remover o vínculo/);
+    assert.equal((await pessoa("Thais S. Souza")).usuario_id, p.usuario_id);
+    assert.equal((await conta("thais.souza")).is_active, 1);
+    assert.equal((await dela.get("/contas/perfil/")).status, 200);
   });
 
   test("ninguem tira o proprio acesso sem querer", async () => {
@@ -152,30 +156,29 @@ describe("trocar senha e bloquear", () => {
   before(async () => {
     await admin.get("/administracao/nova/");
     await admin.post("/administracao/nova/", { nome: "Erick Lima", usuario: "erick", senha: "Time-De-Marketing-2026", nivel: "Marketing", ativo: "on" });
-  });
-
-  test("a senha nova vale, a antiga nao, e as sessoes abertas caem", async () => {
     const erick = app.navegador();
     await erick.entrar("erick", "Time-De-Marketing-2026");
+    await erick.get("/contas/senha/");
+    assert.equal((await erick.post("/contas/senha/", { atual: "Time-De-Marketing-2026", nova: "Segredo-Definitivo-2026!", repetir: "Segredo-Definitivo-2026!" })).status, 302);
+  });
+
+  test("administrador nao pode definir uma senha conhecida para assumir a conta alheia", async () => {
+    const erick = app.navegador();
+    await erick.entrar("erick", "Segredo-Definitivo-2026!");
     assert.equal((await erick.get("/contas/perfil/")).status, 200);
 
     const p = await pessoa("Erick Lima");
-    await admin.get(`/administracao/${p.id}/senha/`);
-    const fraca = await admin.post(`/administracao/${p.id}/senha/`, { senha: "1234", repetir: "1234" });
-    assert.match(html(fraca.texto), /muito curta/);
-    const diferente = await admin.post(`/administracao/${p.id}/senha/`, { senha: "Nova-Chave-Do-Time-2026", repetir: "Nova-Chave-Do-Time-2027" });
-    assert.match(diferente.texto, /As duas não conferem/);
-
-    assert.equal((await admin.post(`/administracao/${p.id}/senha/`, { senha: "Nova-Chave-Do-Time-2026", repetir: "Nova-Chave-Do-Time-2026" })).status, 302);
-    assert.equal((await erick.get("/contas/perfil/")).status, 302, "a sessao velha caiu");
-    assert.equal((await app.navegador().entrar("erick", "Time-De-Marketing-2026")).status, 200, "senha antiga: recusada");
-    assert.equal((await app.navegador().entrar("erick", "Nova-Chave-Do-Time-2026")).status, 302);
+    assert.equal((await admin.get(`/administracao/${p.id}/senha/`)).status, 403);
+    assert.equal((await admin.post(`/administracao/${p.id}/senha/`, { senha: "Nova-Chave-Do-Time-2026", repetir: "Nova-Chave-Do-Time-2026" })).status, 403);
+    assert.equal((await erick.get("/contas/perfil/")).status, 200);
+    assert.equal((await app.navegador().entrar("erick", "Segredo-Definitivo-2026!")).status, 302);
+    assert.equal((await app.navegador().entrar("erick", "Nova-Chave-Do-Time-2026")).status, 200);
   });
 
   test("bloquear derruba na hora e liberar devolve o acesso", async () => {
     const p = await pessoa("Erick Lima");
     const erick = app.navegador();
-    await erick.entrar("erick", "Nova-Chave-Do-Time-2026");
+    await erick.entrar("erick", "Segredo-Definitivo-2026!");
     assert.equal((await erick.get("/contas/perfil/")).status, 200);
 
     await admin.get("/administracao/");
@@ -185,7 +188,7 @@ describe("trocar senha e bloquear", () => {
     assert.match((await admin.get("/administracao/")).texto, /bloqueada/);
 
     await admin.post(`/administracao/${p.id}/acesso/`);
-    assert.equal((await app.navegador().entrar("erick", "Nova-Chave-Do-Time-2026")).status, 302);
+    assert.equal((await app.navegador().entrar("erick", "Segredo-Definitivo-2026!")).status, 302);
   });
 
   test("ninguem bloqueia a propria conta, e o botao nem aparece", async () => {
@@ -244,7 +247,8 @@ describe("REGRESSAO: so superusuario mexe na conta de superusuario", () => {
     assert.equal((await pessoa("Dono do Painel")).area, "Diretoria");
 
     const erick = await pessoa("Erick Lima");
-    assert.equal((await dono.post(`/administracao/${erick.id}/senha/`, { senha: "Chave-Trocada-Pelo-Dono-1", repetir: "Chave-Trocada-Pelo-Dono-1" })).status, 302);
+    assert.equal((await dono.post(`/administracao/${erick.id}/senha/`, { senha: "Chave-Trocada-Pelo-Dono-1", repetir: "Chave-Trocada-Pelo-Dono-1" })).status, 403);
+    assert.equal((await dono.get(`/administracao/${p.id}/senha/`)).local, "/contas/senha/");
     void donoId;
   });
 });

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {#
   Novo grupo (22/10/2026): nome; quem entra, por equipes (uma ou mais — os membros
-  seguem as equipes) e/ou por pessoas (busca + caixas, viram chips); e "Encerrar em",
+  atuais recebem convites individuais) e/ou por pessoas (busca + caixas, viram chips); e "Encerrar em",
   opcional (o chat temporário). Criar abre a conversa já selecionada.
 #}
 {% block classe_da_pagina %}pagina-formulario{% endblock %}
@@ -18,7 +18,7 @@
 
     <div class="field wide">
       <span class="rotulo" id="rotulo_equipes">equipes</span>
-      <p class="ajuda">Equipes inteiras: quem entra ou sai delas acompanha sozinho.</p>
+      <p class="ajuda">Convida os integrantes atuais das equipes escolhidas. Depois, só quem criou o grupo adiciona ou remove participantes.</p>
       <div class="caixas" role="group" aria-labelledby="rotulo_equipes">
         {% for e in equipes %}
           <label class="caixa {% if not e.pode %}caixa-desligada{% endif %} cor-{{ e.cor }}">

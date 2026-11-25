@@ -2,8 +2,8 @@
 //
 // Tres niveis, e a linha que separa os dois primeiros importa:
 //
-//   Administracao  faz o trabalho E gerencia quem entra: cria conta, troca
-//                  senha, desliga acesso.
+//   Administracao  faz o trabalho E gerencia quem entra: cria conta,
+//                  desliga acesso. Cada titular altera a propria senha.
 //   Marketing      faz o trabalho do dia — cria e edita demanda, agenda,
 //                  projeto, metrica. Nao mexe em conta de ninguem.
 //   Diretoria      so le. Acompanha numeros e agenda sem risco de apagar algo.
@@ -11,11 +11,9 @@
 // Separar "mexer no trabalho" de "mexer em quem tem acesso" e o ponto: quem
 // edita uma demanda nao precisa poder dar login para alguem de fora.
 //
-// Superusuario passa por tudo — e a conta de socorro, e ela existe justamente
-// para quando a configuracao de grupo der errado. Justamente por isso so um
-// superusuario mexe na conta de outro superusuario: se um administrador
-// comum pudesse trocar a senha dela, "administrador" seria so outro nome para
-// "superusuario".
+// Superusuario socorre a configuracao de acesso; conteudo pessoal exige
+// participacao ou compartilhamento. So um superusuario gerencia a conta de
+// outro superusuario. Redefinir senha alheia nao e permitido nem para ele.
 //
 // As telas escondem botao por conveniencia; quem garante a regra e a rota.
 
