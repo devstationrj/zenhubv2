@@ -4,6 +4,18 @@
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
 
+### Plano de saúde fora da pesquisa anônima (24/11/2026, Claude)
+
+- Pedido: "retire da pesquisa anônima tudo relacionado do plano de saúde". Saíram a pergunta e as
+  observações (formulário e ilha React), a conquista "Bem cuidado", a pizza e a lista de observações do
+  painel e a coluna `plano` do CSV. Detalhes em DOCUMENTACAO.md, "Pesquisa anônima".
+- **Premissa assumida**: as respostas antigas **não foram apagadas**. As colunas `plano` e `plano_obs`
+  ficam em `core_respostapesquisa` (sem migração); resposta nova grava `plano` vazio e `plano_obs` nulo.
+  Apagar as colunas é uma migração nova, só se o usuário pedir.
+- **Alterados**: `backend/dominio/pesquisa.js`, `backend/web/visoes/pesquisa.js`, `frontend/fonte/pesquisa.jsx`
+  (+ `static/js/pesquisa-react.js`), `paginas/pesquisa.html`, `paginas/pesquisa_resultados.html`,
+  `pesquisa.css`, `area-trabalho.css`, `test/pesquisa.test.js`, `scripts/verificar-pesquisa.mjs`.
+
 ### Botão direito na lista de quadros, na esteira, no chat e nos arquivos (20/11/2026, Claude)
 
 - Pedido: "agora vamos continuar com o botão direito"; o usuário escolheu as quatro áreas de uma vez.

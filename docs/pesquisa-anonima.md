@@ -66,7 +66,8 @@ tabela; o visual já está nos tokens do `painel.css`.
 | Mensagem final | O que faria seu trabalho ficar melhor? | texto (até 1.500) | não |
 
 Saíram, a pedido do usuário: as fases **Arsenal** e **Power-ups** e a pergunta de **área**. Não as traga
-de volta.
+de volta. **Em 24/11/2026 saiu também tudo do plano de saúde** (a pergunta, as observações, a pizza do
+painel e a coluna do CSV); o que este documento diz sobre `plano` ficou só como histórico.
 
 **A abertura** mostra dois quadros, lado a lado:
 

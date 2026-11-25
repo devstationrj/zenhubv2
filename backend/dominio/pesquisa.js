@@ -10,9 +10,9 @@ import { randomInt } from "node:crypto";
 import { gravarConfiguracao } from "./configuracao.js";
 import { hojeNoFuso } from "./tempo.js";
 
-// 11/11/2026: só duas escolhas, mais as observações (`plano_obs`). Respostas antigas
-// com as quatro opções de antes continuam contando no painel, com o nome que tinham.
-export const PLANOS = ["Quero participar", "Não quero participar"];
+// 24/11/2026: a pergunta do plano de saúde saiu da pesquisa, do painel e do CSV. As colunas
+// `plano` e `plano_obs` ficam na tabela, com o que já foi respondido; resposta nova grava
+// `plano` vazio (a coluna é NOT NULL) e `plano_obs` nulo.
 const NOTAS = [
   ["satisfacao", "Satisfação geral"],
   ["clima", "Clima com a equipe"],
@@ -24,7 +24,7 @@ export const TAMANHO_DO_COMENTARIO = 1500;
 
 /**
  * Percepções abertas, apresentadas no contexto de cada fase da pesquisa. Desde 16/11/2026 são
- * todas obrigatórias; só as observações do plano de saúde (`plano_obs`) continuam livres.
+ * todas obrigatórias.
  */
 const PERGUNTAS_ABERTAS = [
   ["sentimento_empresa", "Qual sentimento você tem em relação à empresa?"],
@@ -74,12 +74,10 @@ export function validar(corpo = {}) {
   }
   valores.enps = inteiro(corpo.enps, 0, 10);
   if (valores.enps === null) erros.enps = "Escolha uma nota de 0 a 10.";
-  valores.plano = PLANOS.includes(corpo.plano) ? corpo.plano : null;
-  if (!valores.plano) erros.plano = "Escolha uma das opções sobre o plano de saúde.";
-  for (const campo of ["plano_obs", ...PERGUNTAS_ABERTAS.map(([nome]) => nome)]) {
+  for (const [campo] of PERGUNTAS_ABERTAS) {
     const texto = String(corpo[campo] ?? "").trim();
     if (texto.length > TAMANHO_DO_COMENTARIO) erros[campo] = `Escreva no máximo ${TAMANHO_DO_COMENTARIO} caracteres.`;
-    else if (!texto && campo !== "plano_obs") erros[campo] = "Responda a esta pergunta.";
+    else if (!texto) erros[campo] = "Responda a esta pergunta.";
     valores[campo] = texto || null;
   }
   return { valores, erros };
@@ -88,7 +86,7 @@ export function validar(corpo = {}) {
 export async function gravar(banco, ciclo, v) {
   await banco.inserir("core_respostapesquisa", {
     ciclo, satisfacao: v.satisfacao, enps: v.enps, clima: v.clima, lideranca: v.lideranca,
-    reconhecimento: v.reconhecimento, plano: v.plano, plano_obs: v.plano_obs,
+    reconhecimento: v.reconhecimento, plano: "", plano_obs: null,
     ...Object.fromEntries(PERGUNTAS_ABERTAS.map(([campo]) => [campo, v[campo] ?? null])),
   });
 }
@@ -111,7 +109,7 @@ export async function resultados(banco, ciclo) {
     .map((c) => ({ ciclo: c.ciclo, nome: nomeDoCiclo(c.ciclo), n: Number(c.n) }));
   const escolhido = ciclos.some((c) => c.ciclo === ciclo) ? ciclo : (ciclos[0]?.ciclo ?? ciclo);
   const linhas = await banco.consultar(
-    `SELECT satisfacao, enps, clima, lideranca, reconhecimento, plano, plano_obs,
+    `SELECT satisfacao, enps, clima, lideranca, reconhecimento,
       ${PERGUNTAS_ABERTAS.map(([campo]) => campo).join(", ")}
       FROM core_respostapesquisa WHERE ciclo = ?`,
     [escolhido],
@@ -129,8 +127,6 @@ export async function resultados(banco, ciclo) {
     return { campo, nome, media: m, media_texto: decimal.format(m), distribuicao };
   });
   const clima = Math.round(dimensoes.reduce((s, d) => s + (d.media - 1) / 4, 0) / dimensoes.length * 100);
-  const nomesDoPlano = [...new Set([...PLANOS, ...linhas.map((l) => l.plano)])];
-  const contagemPlano = nomesDoPlano.map((nome) => ({ nome, valor: linhas.filter((l) => l.plano === nome).length }));
   const escala = Array.from({ length: 11 }, (_, nota) => ({ nota, n: linhas.filter((l) => Number(l.enps) === nota).length }));
   const percepcoes = PERGUNTAS_ABERTAS.map(([campo, pergunta]) => ({
     campo, pergunta, respostas: embaralhar(linhas.map((l) => l[campo]).filter(Boolean)),
@@ -145,14 +141,12 @@ export async function resultados(banco, ciclo) {
     clima,
     dimensoes,
     escala,
-    plano: contagemPlano,
-    observacoes_plano: embaralhar(linhas.map((l) => l.plano_obs).filter(Boolean)),
     percepcoes,
     comentarios: percepcoes.find((p) => p.campo === "comentario").respostas,
     // CSV: só as notas, embaralhadas e sem os comentários (que ficariam ao lado da nota).
     csv: [
-      ["satisfacao", "enps", "clima", "lideranca", "reconhecimento", "plano"].join(";"),
-      ...embaralhar(linhas).map((l) => [l.satisfacao, l.enps, l.clima, l.lideranca, l.reconhecimento, `"${l.plano}"`].join(";")),
+      ["satisfacao", "enps", "clima", "lideranca", "reconhecimento"].join(";"),
+      ...embaralhar(linhas).map((l) => [l.satisfacao, l.enps, l.clima, l.lideranca, l.reconhecimento].join(";")),
     ].join("\r\n"),
   };
 }

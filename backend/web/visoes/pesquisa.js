@@ -6,7 +6,6 @@
 // quebraria o anonimato. O limite por IP (contra robô) fica só na memória.
 
 import * as pesquisa from "../../dominio/pesquisa.js";
-import { pizza } from "../graficos.js";
 import { ROTAS, url } from "../rotas.js";
 import { LimiteDeTentativas, exigirAdministracao, garantirSessao } from "../seguranca.js";
 
@@ -66,7 +65,7 @@ export function registrarPesquisa(app, ctx) {
     }
 
     return res.status(erroGeral === ERRO_DE_LIMITE ? 429 : (erroGeral ? 400 : 200)).renderizar("paginas/pesquisa.html", {
-      feito, agora, erros, erroGeral, valores, planos: pesquisa.PLANOS, limite_comentario: pesquisa.TAMANHO_DO_COMENTARIO,
+      feito, agora, erros, erroGeral, valores, limite_comentario: pesquisa.TAMANHO_DO_COMENTARIO,
       erros_json: JSON.stringify(erros), valores_json: JSON.stringify(valores),
     });
   };
@@ -74,7 +73,6 @@ export function registrarPesquisa(app, ctx) {
 
   app.get(ROTAS.pesquisa_resultados, exigirAdministracao, async (req, res) => {
     const r = await pesquisa.resultados(banco, String(req.query.ciclo ?? pesquisa.cicloAtual(config.fuso)));
-    if (r.mostrar) r.pizza_plano = pizza(r.plano, { unidade: "respostas" });
     return res.renderizar("paginas/pesquisa_resultados.html", {
       aba: "metricas", titulo: "Pesquisa anônima", subtitulo: r.nome, r, aberta: await pesquisa.estaAberta(banco),
     });

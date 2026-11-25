@@ -1285,20 +1285,23 @@ O botão **Pesquisa anônima** fica no canto superior direito da tela de entrar 
 quem responde não entra com conta, e é isso que garante o anonimato. A pesquisa tem três fases:
 **Ponto de partida** (satisfação 1–5, eNPS 0–10, sentimento sobre a empresa e melhorias recentes),
 **Equipe** (clima, clareza da liderança e reconhecimento, mais relatos sobre ambiente de trabalho,
-liderança do setor e liderança corporativa) e **Mensagem final** (plano de saúde — só **Quero participar**
-ou **Não quero participar**, suas observações, melhorias gerais e pontos fortes que devem ser intensificados).
+liderança do setor e liderança corporativa) e **Mensagem final** (melhorias gerais, pontos fortes que devem
+ser intensificados e o que atrapalha o desempenho).
+**O plano de saúde saiu da pesquisa em 24/11/2026**, a pedido: a pergunta, as observações, a pizza e a
+lista de observações do painel, a coluna do CSV e a conquista "Bem cuidado". As colunas `plano` e
+`plano_obs` **continuam na tabela** com o que já foi respondido (nada foi apagado e não houve migração);
+resposta nova grava `plano` vazio (a coluna é NOT NULL) e `plano_obs` nulo, e o painel não lê nenhuma das duas.
 A **Mensagem final** ganhou em 16/11/2026 a pergunta "Existe algo no setor ou na empresa que atrapalhe o seu
 desempenho?" (`obstaculos`, migração `0039_obstaculos_na_pesquisa`, uma coluna de texto nula).
 As oito perguntas abertas são **obrigatórias** desde 16/11/2026 (`validar` responde "Responda a esta pergunta."; os
-campos levam `required`, e no React a fase só libera a seguinte com todas respondidas), com até 1.500 caracteres cada;
-só as observações do plano de saúde continuam opcionais. Respostas antigas sem texto continuam valendo; a pergunta de melhorias gerais
+campos levam `required`, e no React a fase só libera a seguinte com todas respondidas), com até 1.500 caracteres cada.
+Respostas antigas sem texto continuam valendo; a pergunta de melhorias gerais
 reutiliza o `comentario` anterior. A migração `0038_percepcoes_da_pesquisa` acrescenta seis colunas de
 texto nulas, preservando respostas antigas. Sem JavaScript o formulário inteiro funciona (rádios e POST comum com CSRF);
 a ilha React `frontend/fonte/pesquisa.jsx` → `static/js/pesquisa-react.js` põe por cima o mapa das fases
 **como uma esteira** (uma fase por vez: volta-se às anteriores, mas as seguintes ficam travadas até
 responder a atual), a barra com a contagem das perguntas obrigatórias, conquistas e a chuva de estrelas no fim — **sem XP nem
-nível** (retirados a pedido em 11/11/2026) —, mandando os mesmos campos no mesmo POST. Respostas antigas
-com as opções de antes (Participo etc.) continuam contadas na pizza com o nome que tinham. Referência visual em
+nível** (retirados a pedido em 11/11/2026) —, mandando os mesmos campos no mesmo POST. Referência visual em
 `docs/pesquisa-anonima.md` (e os dois `docs/pesquisa-anonima-*-referencia`); CSS próprio em `static/css/pesquisa.css`.
 
 **O anonimato**: `core_respostapesquisa` tem só `ciclo` (AAAA-MM) e as respostas — **sem** conta, pessoa,
@@ -1318,7 +1321,7 @@ diz que está fechada, sem gravar nada. As respostas e os resultados continuam.
 **Resultados** em `/pesquisa/resultados/` (botão "Pesquisa anônima" no topo das Métricas), só para quem
 administra (`exigirAdministracao`). Filtro por mês; régua com Respostas, Satisfação média, **eNPS**
 (% promotores 9–10 − % detratores 0–6) e **Índice de clima** (média das 4 notas levada a 0–100); notas
-por dimensão com a distribuição 1–5; a pizza do plano de saúde e as observações dele (embaralhadas); a escala 0–10. **Com menos de 3 respostas
+por dimensão com a distribuição 1–5; a escala 0–10. **Com menos de 3 respostas
 no mês, nenhum número aparece** ("Poucas respostas para mostrar sem identificar ninguém"). Comentários
 saem **agrupados por pergunta, embaralhados independentemente e sem as notas ao lado**; relatos de
 perguntas diferentes não formam uma ficha de quem respondeu. O CSV (`dados.csv`) leva só as notas, embaralhadas e sem os

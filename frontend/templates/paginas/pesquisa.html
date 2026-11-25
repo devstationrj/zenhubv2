@@ -99,16 +99,6 @@
           {{ estrelas("reconhecimento", "Você se sente reconhecido pelo que entrega?", valores.reconhecimento, erros.reconhecimento) }}
 
           <h2 class="pq-fase">Mensagem final</h2>
-          <fieldset class="pq-pergunta{% if erros.plano %} com-erro{% endif %}">
-            <legend>Você quer participar do plano de saúde da empresa?</legend>
-            <div class="pq-opcoes">
-              {% for p in planos %}
-                <label><input type="radio" name="plano" value="{{ p }}" required {% if valores.plano == p %}checked{% endif %}><span>{{ p }}</span></label>
-              {% endfor %}
-            </div>
-            {% if erros.plano %}<p class="pq-erro">{{ erros.plano }}</p>{% endif %}
-          </fieldset>
-          {{ texto("plano_obs", "Observações sobre o plano de saúde", valores.plano_obs, erros.plano_obs, limite_comentario, "Dúvidas, dependentes, o que pesa na sua escolha.", true) }}
           {{ texto("comentario", "O que você acha que falta na empresa para melhorar em um aspecto geral?", valores.comentario, erros.comentario, limite_comentario, "Que mudanças fariam mais diferença?") }}
           {{ texto("pontos_fortes", "O que você acha que tem na empresa que é muito bom e precisa ser intensificado?", valores.pontos_fortes, erros.pontos_fortes, limite_comentario, "Conte o que vale fortalecer e manter.") }}
           {{ texto("obstaculos", "Existe algo no setor ou na empresa que atrapalhe o seu desempenho?", valores.obstaculos, erros.obstaculos, limite_comentario, "Conte o que atrapalha. Se não houver nada, escreva que não.") }}

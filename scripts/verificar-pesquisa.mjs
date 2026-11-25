@@ -147,7 +147,6 @@ try {
   await fotosDaFase("equipe-e-liderancas");
 
   await ir(2);
-  await escolher("plano", "Quero participar");
   await escrever("comentario");
   await escrever("pontos_fortes");
   await escrever("obstaculos");
@@ -177,7 +176,7 @@ try {
     const visitante = app.navegador();
     await visitante.get("/pesquisa/");
     const resposta = await visitante.post("/pesquisa/", {
-      satisfacao: "4", enps: "8", clima: "4", lideranca: "4", reconhecimento: "4", plano: "Não quero participar",
+      satisfacao: "4", enps: "8", clima: "4", lideranca: "4", reconhecimento: "4",
       ...Object.fromEntries(Object.keys(respostas).map((campo) => [campo, `Outra percepção ${i + 1}: ${campo}.`])),
     });
     assert.equal(resposta.status, 200);

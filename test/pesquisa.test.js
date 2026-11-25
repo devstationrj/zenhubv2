@@ -7,7 +7,8 @@ import { after, before, describe, test } from "node:test";
 import { cicloAtual, resultados, validar } from "../backend/dominio/pesquisa.js";
 import { subir } from "./apoio-web.js";
 
-const NOTAS_E_PLANO = { satisfacao: "4", enps: "9", clima: "5", lideranca: "3", reconhecimento: "4", plano: "Quero participar", plano_obs: " Incluir dependentes. " };
+// O plano de saúde saiu da pesquisa em 24/11/2026: mandar os campos antigos não grava nada deles.
+const NOTAS = { satisfacao: "4", enps: "9", clima: "5", lideranca: "3", reconhecimento: "4" };
 const PERCEPCOES = {
   sentimento_empresa: " Sinto orgulho da empresa. ",
   melhorias_recentes: " Percebi reuniões mais objetivas. ",
@@ -19,7 +20,7 @@ const PERCEPCOES = {
   obstaculos: " Falta de retorno rápido entre os setores atrapalha as entregas. ",
 };
 // Desde 16/11/2026 as oito perguntas abertas são obrigatórias: a resposta de base já as leva.
-const RESPOSTA = { ...NOTAS_E_PLANO, ...PERCEPCOES, comentario: "  Mais reuniões curtas.  " };
+const RESPOSTA = { ...NOTAS, ...PERCEPCOES, comentario: "  Mais reuniões curtas.  " };
 const COLUNAS_NOVAS = Object.keys(PERCEPCOES).filter((campo) => campo !== "comentario");
 const CAMPOS_DE_TEXTO = Object.keys(PERCEPCOES);
 
@@ -62,7 +63,8 @@ describe("pesquisa anônima", () => {
     assert.equal(semCsrf.status, 403);
 
     const antes = Number((await app.banco.um("SELECT COUNT(*) AS n FROM core_respostapesquisa")).n);
-    const r = await nav.post("/pesquisa/", RESPOSTA);
+    assert.doesNotMatch(tela.texto, /plano/i, "o plano de saúde saiu da pesquisa");
+    const r = await nav.post("/pesquisa/", { ...RESPOSTA, plano: "Quero participar", plano_obs: "Incluir dependentes." });
     assert.equal(r.status, 200);
     assert.match(r.texto, /Missão cumprida/);
     assert.match(r.cabecalhos.get("set-cookie"), /pesquisa_respondida=\d{4}-\d{2};.*HttpOnly/);
@@ -71,8 +73,8 @@ describe("pesquisa anônima", () => {
     const ultima = linhas.at(-1);
     assert.equal(ultima.ciclo, cicloAtual(app.config.fuso));
     assert.equal(ultima.comentario, "Mais reuniões curtas.");
-    assert.equal(ultima.plano, "Quero participar");
-    assert.equal(ultima.plano_obs, "Incluir dependentes.");
+    assert.equal(ultima.plano, "", "o campo antigo do plano é ignorado");
+    assert.equal(ultima.plano_obs, null);
     assert.equal(Number(ultima.enps), 9);
     for (const campo of COLUNAS_NOVAS) assert.equal(ultima[campo], PERCEPCOES[campo].trim(), `${campo}: a resposta aberta é gravada sem os espaços das pontas`);
 
@@ -103,14 +105,14 @@ describe("pesquisa anônima", () => {
   });
 
   test("as perguntas abertas são obrigatórias, têm limite de 1500 e conservam o texto após erro", async () => {
-    const vazias = validar({ ...RESPOSTA, plano_obs: " ", ...Object.fromEntries(CAMPOS_DE_TEXTO.map((campo) => [campo, "  "])) });
-    assert.deepEqual(Object.keys(vazias.erros).sort(), [...CAMPOS_DE_TEXTO].sort(), "só as observações do plano continuam livres");
+    const vazias = validar({ ...RESPOSTA, ...Object.fromEntries(CAMPOS_DE_TEXTO.map((campo) => [campo, "  "])) });
+    assert.deepEqual(Object.keys(vazias.erros).sort(), [...CAMPOS_DE_TEXTO].sort());
     for (const campo of CAMPOS_DE_TEXTO) assert.equal(vazias.erros[campo], "Responda a esta pergunta.", campo);
     assert.deepEqual(validar(RESPOSTA).erros, {});
     const visitante = app.navegador();
     const tela = await visitante.get("/pesquisa/");
     for (const campo of CAMPOS_DE_TEXTO) assert.match(tela.texto, new RegExp(`<textarea[^>]*name="${campo}"[^>]*required`), campo);
-    assert.doesNotMatch(tela.texto, /<textarea[^>]*name="plano_obs"[^>]*required/);
+    assert.doesNotMatch(tela.texto, /name="plano/);
     const total = Number((await app.banco.um("SELECT COUNT(*) AS n FROM core_respostapesquisa")).n);
     const semTexto = await visitante.post("/pesquisa/", { ...RESPOSTA, pontos_fortes: "   " });
     assert.equal(semTexto.status, 400);
@@ -136,15 +138,14 @@ describe("pesquisa anônima", () => {
     }
   });
 
-  test("valores fora da faixa e plano desconhecido são recusados", async () => {
+  test("valores fora da faixa são recusados", async () => {
     const nav = app.navegador();
     await nav.get("/pesquisa/");
     const antes = (await app.banco.consultar("SELECT id FROM core_respostapesquisa")).length;
-    const r = await nav.post("/pesquisa/", { ...RESPOSTA, satisfacao: "6", enps: "11", plano: "Participo", comentario: "x".repeat(1501) });
+    const r = await nav.post("/pesquisa/", { ...RESPOSTA, satisfacao: "6", enps: "11", comentario: "x".repeat(1501) });
     assert.equal(r.status, 400);
     assert.match(r.texto, /Escolha de 1 a 5 estrelas/);
     assert.match(r.texto, /Escolha uma nota de 0 a 10/);
-    assert.match(r.texto, /plano de saúde/);
     assert.match(r.texto, /no máximo 1500/);
     assert.equal((await app.banco.consultar("SELECT id FROM core_respostapesquisa")).length, antes);
   });
@@ -177,8 +178,9 @@ describe("pesquisa anônima", () => {
     assert.match(r.texto, /eNPS/);
     assert.match(r.texto, /\+100/);
     assert.match(r.texto, /um comentário/);
-    assert.match(r.texto, /Plano de saúde/);
-    assert.match(r.texto, /obs um comentário/);
+    assert.doesNotMatch(r.texto, /plano de saúde/i, "respostas antigas do plano não aparecem no painel");
+    assert.doesNotMatch(r.texto, /obs um comentário/);
+    assert.doesNotMatch(r.texto, /Quero participar/);
     const csv = await chefe.get(`/pesquisa/resultados/dados.csv?ciclo=${ciclo}`);
     assert.equal(csv.status, 200);
     assert.match(csv.texto, /satisfacao;enps/);
@@ -226,7 +228,8 @@ describe("pesquisa anônima", () => {
 
     const csv = await chefe.get(`/pesquisa/resultados/dados.csv?ciclo=${ciclo}`);
     assert.equal(csv.status, 200);
-    assert.equal(csv.texto.replace(/^\uFEFF/, "").split("\r\n")[0], "satisfacao;enps;clima;lideranca;reconhecimento;plano");
+    assert.equal(csv.texto.replace(/^\uFEFF/, "").split("\r\n")[0], "satisfacao;enps;clima;lideranca;reconhecimento");
+    assert.doesNotMatch(csv.texto, /participar/);
     for (const texto of [...Object.values(primeira), ...Object.values(terceira)]) assert.ok(!csv.texto.includes(texto));
     for (const campo of COLUNAS_NOVAS) assert.ok(!csv.texto.includes(campo));
     const ana = app.navegador();

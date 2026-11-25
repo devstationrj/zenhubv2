@@ -31,12 +31,7 @@ const FASES = [
       dica: "Comente a atuação da liderança da empresa." },
     { id: "reconhecimento", tipo: "estrelas", texto: "Você se sente reconhecido pelo que entrega?" },
   ] },
-  { nome: "Mensagem final", desc: "O plano de saúde, o que melhorar e o que fortalecer.", perguntas: [
-    { id: "plano", tipo: "cartas", texto: "Você quer participar do plano de saúde da empresa?", opcoes: [
-      ["Quero participar", "Gostaria de estar no plano"], ["Não quero participar", "Não tenho interesse agora"],
-    ] },
-    { id: "plano_obs", tipo: "texto", opcional: true, texto: "Observações sobre o plano de saúde",
-      dica: "Dúvidas, dependentes, o que pesa na sua escolha." },
+  { nome: "Mensagem final", desc: "O que melhorar, o que fortalecer e o que atrapalha.", perguntas: [
     { id: "comentario", tipo: "texto", texto: "O que você acha que falta na empresa para melhorar em um aspecto geral?",
       dica: "Que mudanças fariam mais diferença?" },
     { id: "pontos_fortes", tipo: "texto", texto: "O que você acha que tem na empresa que é muito bom e precisa ser intensificado?",
@@ -54,7 +49,6 @@ const voz = (r) => TODAS.some((p) => p.tipo === "texto" && (r[p.id] || "").trim(
 const CONQUISTAS = [
   ["Primeiro passo", (r) => TODAS.some((p) => respondida(p, r))],
   ["Sem rodeios", (r) => r.enps !== undefined && r.enps !== null],
-  ["Bem cuidado", (r) => Boolean(r.plano)],
   ["Voz ativa", voz],
   ["Zerou o mapa", (r) => TODAS.every((p) => respondida(p, r))],
 ];
@@ -90,14 +84,6 @@ function Pergunta({ p, r, escolher, erro, limite }) {
               onClick={(e) => escolher(p.id, n, e)}>{n}</button>
           ))}
           <span className="pq-escala-pe"><span>nada provável</span><span>muito provável</span></span>
-        </div>
-      )}
-      {p.tipo === "cartas" && (
-        <div className="pq-cartas" role="radiogroup" aria-label={p.texto}>
-          {p.opcoes.map(([v, d]) => (
-            <button key={v} type="button" role="radio" aria-checked={valor === v} className={`peca${valor === v ? " on" : ""}`}
-              onClick={(e) => escolher(p.id, v, e)}><b>{v}</b><small>{d}</small></button>
-          ))}
         </div>
       )}
       {p.tipo === "texto" && (

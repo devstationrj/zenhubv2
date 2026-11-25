@@ -1,5 +1,4 @@
 {% extends "base.html" %}
-{% from "parciais/_pizza.html" import pizza %}
 {#
   Resultados da pesquisa anônima (10/11/2026), só para quem administra.
   Com menos de 3 respostas no mês, nenhum número aparece. Os comentários vêm
@@ -41,8 +40,7 @@
     <div class="kpi"><div class="k">Índice de clima</div><div class="v">{{ r.clima }}</div><div class="n">média das 4 notas, de 0 a 100</div></div>
   </div>
 
-  <div class="pesquisa-grade">
-    <section class="panel">
+  <section class="panel">
       <div class="body">
         <h3>Notas por dimensão</h3>
         <table class="atendentes pesquisa-notas">
@@ -59,9 +57,7 @@
         </table>
         <p class="hint">Quantas pessoas deram cada nota (de 1 a 5 estrelas).</p>
       </div>
-    </section>
-    {{ pizza(r.pizza_plano, "Plano de saúde", "quem participa, de " ~ r.total ~ " respostas") }}
-  </div>
+  </section>
 
   <section class="panel">
     <div class="body">
@@ -69,16 +65,6 @@
       <table class="atendentes"><thead><tr>{% for x in r.escala %}<th>{{ x.nota }}</th>{% endfor %}</tr></thead>
         <tbody><tr>{% for x in r.escala %}<td>{{ x.n }}</td>{% endfor %}</tr></tbody></table>
       <p class="hint">eNPS = % de promotores (9 e 10) menos % de detratores (0 a 6).</p>
-    </div>
-  </section>
-
-  <section class="panel">
-    <div class="body">
-      <h3>Observações sobre o plano de saúde</h3>
-      <p class="hint">{{ r.observacoes_plano | length }} observaç{% if r.observacoes_plano | length != 1 %}ões{% else %}ão{% endif %}, em ordem aleatória</p>
-      {% if r.observacoes_plano | length %}
-        <ul class="pesquisa-comentarios">{% for c in r.observacoes_plano %}<li>{{ c }}</li>{% endfor %}</ul>
-      {% else %}<p>Ninguém escreveu observação neste mês.</p>{% endif %}
     </div>
   </section>
 
