@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<form method="post" class="form-pagina">
+  <input type="hidden" name="_csrf" value="{{ csrf }}">
+  <section class="panel"><header><h2>Identificação da raiz</h2></header><div class="body form-campos">
+    <label class="field"><span>Nome da empresa / raiz</span><input name="nome" required maxlength="80" value="{{ org_identidade.nome }}"></label>
+    <label class="field"><span>Sigla</span><input name="sigla" required maxlength="4" value="{{ org_identidade.sigla }}"></label>
+    <label class="field"><span>Subtítulo</span><input name="subtitulo" maxlength="160" value="{{ org_identidade.subtitulo }}"></label>
+  </div></section><div class="form-acoes"><button class="btn primary" type="submit">Salvar identificação</button><a class="btn" href="{{ url('equipe') }}?ver=empresa">Cancelar</a></div>
+</form>
+{% endblock %}

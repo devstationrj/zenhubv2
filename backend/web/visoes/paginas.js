@@ -211,7 +211,7 @@ export function registrarPaginas(app, ctx) {
     if (req.query.equipe !== undefined && !selecionada) return naoEncontrado(res);
     const minha = ver === "empresa" ? null : await organogramaDaConta(banco, req.usuario.id, selecionada);
     if (ver !== "empresa" && !minha) return naoEncontrado(res);
-    const dados = { ver, ...(ver === "empresa" ? await organogramaDaEmpresa() : minha) };
+    const dados = { ver, editar_estrutura: ver === "empresa" && req.podeOrganograma && req.query.modo !== "visualizar", ...(ver === "empresa" ? await organogramaDaEmpresa() : minha) };
     if (dados.equipe) {
       const todos = comEstado([dados.equipe.lider, ...dados.equipe.membros].filter(Boolean));
       dados.equipe.lider = todos.find((p) => p.id === dados.equipe.lider_id) ?? null;

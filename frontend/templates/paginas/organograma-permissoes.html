@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<section class="panel"><header><h2>Quem pode reorganizar a empresa</h2></header><div class="body">
+<p class="tip">Administradores e perfis corporativos plenos (Diretoria e Desenvolvimento) têm acesso automático. Autorize fundadores e outras pessoas individualmente. A delegação não permite gerenciar senhas, contas ou permissões administrativas. Alterar membros pode modificar acessos herdados de equipes.</p>
+<div class="tablewrap"><table><thead><tr><th>Pessoa</th><th>Login</th><th>Autorização</th><th>Ação</th></tr></thead><tbody>
+{% for u in usuarios %}<tr><td>{{ u.nome }}</td><td>{{ u.username }}</td><td>{% if u.automatico %}<span class="pill ok">Automática</span>{% elif u.delegado %}<span class="pill ok">Delegada</span>{% else %}<span class="pill">Consulta</span>{% endif %}</td><td>
+{% if not u.automatico or u.delegado %}<form method="post"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="usuario_id" value="{{ u.id }}"><input type="hidden" name="acao" value="{{ 'revogar' if u.delegado else 'conceder' }}"><button type="submit" class="btn tiny {% if not u.delegado %}primary{% endif %}">{{ "Revogar delegação" if u.delegado else "Autorizar edição" }}</button></form>{% else %}<small class="tip">Por perfil</small>{% endif %}
+</td></tr>{% endfor %}</tbody></table></div><a class="btn" href="{{ url('equipe') }}?ver=empresa">Voltar à estrutura</a>
+</div></section>
+{% endblock %}

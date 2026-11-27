@@ -25,6 +25,8 @@
     {% set nome = e.nome | replace("Demo — ", "") %}
     {% if nome == "Diretoria" %}{% set nome = "Corporativo / Diretoria" %}{% endif %}
   {% endif %}
+  {% set rota_editar = "org_editar" if opcoes.estrutura else "editar_equipe" %}
+  {% set rota_excluir = "org_excluir" if opcoes.estrutura else "excluir_equipe" %}
   <article class="org-equipe cor-{{ e.cor }}" data-org-equipe="{{ e.id }}" data-org-nome="{{ nome }}" data-org-pai="{{ e.pai_id or 'raiz' }}">
     <header class="org-equipe-topo"{% if opcoes.arrastar %} data-org-mover-equipe="{{ e.id }}" title="Arraste para pôr esta equipe dentro de outra ou mudar a ordem"{% endif %}>
       <span class="org-cor" aria-hidden="true"></span>
@@ -37,7 +39,7 @@
     {# Equipe sem lider de proposito (fundadores, comite): nem a vaga "Sem lider" aparece. #}
     {% if e.lider or not e.sem_lider %}
     {% if opcoes.administrar %}
-    <a class="org-lider org-lider-editar" href="{{ url('editar_equipe', e.id) }}#id_lider" aria-label="{% if e.lider %}Alterar{% else %}Definir{% endif %} líder do setor {{ e.nome }}" title="{% if e.lider %}Alterar{% else %}Definir{% endif %} líder do setor"{% if e.lider %} data-org-pessoa="{{ e.lider.id }}" data-org-pessoa-nome="{{ e.lider.nome }}"{% endif %}>
+    <a class="org-lider org-lider-editar" href="{{ url(rota_editar, e.id) }}#id_lider" aria-label="{% if e.lider %}Alterar{% else %}Definir{% endif %} líder do setor {{ e.nome }}" title="{% if e.lider %}Alterar{% else %}Definir{% endif %} líder do setor"{% if e.lider %} data-org-pessoa="{{ e.lider.id }}" data-org-pessoa-nome="{{ e.lider.nome }}"{% endif %}>
     {% else %}
     <div class="org-lider"{% if e.lider %} data-org-pessoa="{{ e.lider.id }}" data-org-pessoa-nome="{{ e.lider.nome }}"{% endif %}>
     {% endif %}
@@ -65,9 +67,9 @@
 
     {% if opcoes.administrar %}
     <footer class="org-acoes">
-      {% if usuario.is_superuser %}<a class="btn tiny org-acesso-abas" href="{{ url('abas_equipe', e.id) }}">Abas da equipe</a>{% endif %}
-      {{ acao("editar", "Editar", url("editar_equipe", e.id), { classe: "tiny ghost", rotulo_aria: "Editar a equipe " ~ e.nome }) }}
-      {{ acao("excluir", "Excluir", url("excluir_equipe", e.id), { classe: "tiny ghost", confirmar: "Excluir a equipe “" ~ e.nome ~ "”?", texto: "Ninguém é apagado: só a equipe deixa de existir; as equipes de dentro sobem um nível." }) }}
+      {% if usuario.is_superuser and not opcoes.estrutura %}<a class="btn tiny org-acesso-abas" href="{{ url('abas_equipe', e.id) }}">Abas da equipe</a>{% endif %}
+      {{ acao("editar", "Editar", url(rota_editar, e.id), { classe: "tiny ghost", rotulo_aria: "Editar a equipe " ~ e.nome }) }}
+      {{ acao("excluir", "Excluir", url(rota_excluir, e.id), { classe: "tiny ghost", confirmar: "Excluir a equipe “" ~ e.nome ~ "”?", texto: "As equipes filhas sobem um nível. Pessoas e contas não são apagadas. A exclusão pela estrutura bloqueia equipes com projetos, arquivos ou agenda vinculados." }) }}
     </footer>
     {% endif %}
   </article>
@@ -80,10 +82,10 @@
   <div class="org-arvore">
   <div class="org-raiz" data-org-raiz>
     <article class="org-no org-admin org-empresa">
-      <span class="org-foto grande sem-foto" aria-hidden="true">ZE</span>
+      <span class="org-foto grande sem-foto" aria-hidden="true">{{ org_identidade.sigla or "ZE" }}</span>
       <div class="org-no-texto">
-        <b>Zen</b>
-        <small>Administração e desenvolvimento</small>
+        <b>{{ org_identidade.nome or "Zen" }}</b>
+        <small>{{ org_identidade.subtitulo }}</small>
       </div>
     </article>
   </div>

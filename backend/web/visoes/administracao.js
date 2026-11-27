@@ -22,7 +22,9 @@ import { DEFINICAO_TROCAR_SENHA, definicaoDeEquipe, definicaoDePessoa } from "..
 import { Formulario } from "../formulario.js";
 import { registrarAuditoria } from "../auditoria.js";
 import { caminhoSeguro, ROTAS, url } from "../rotas.js";
-import { ehChamadaDeFundo, exigirAdministracao } from "../seguranca.js";
+import { ehChamadaDeFundo, exigirAdministracao, exigirOrganograma } from "../seguranca.js";
+import { agoraParaBanco } from "../../dominio/tempo.js";
+import { podeAdministrar } from "../../dominio/permissoes.js";
 import { destinoSeguro, idDe, naoEncontrado } from "./comum.js";
 import { registrarFotoDePessoa } from "./foto-pessoa.js";
 import { coresPersonalizadas } from "../../dominio/paleta.js";
@@ -100,6 +102,8 @@ export function registrarAdministracao(app, ctx) {
     return id ? equipes.equipePorId(banco, id) : null;
   }
 
+  const estrutura = req => req.path.startsWith("/equipe/estrutura/");
+  const voltaEquipe = req => estrutura(req) ? url("equipe")+"?ver=empresa" : url("administracao");
   const formularioDeEquipe = async (req, res, equipe) => {
     const enviado = req.method === "POST";
     const atuais = equipe ? [equipe.lider?.id, ...equipe.membros.map((m) => m.id)].filter(Boolean) : [];
@@ -109,7 +113,10 @@ export function registrarAdministracao(app, ctx) {
     const abaixo = new Set();
     if (equipe) { const pilha = [equipe.id]; while (pilha.length) { const id = pilha.pop(); abaixo.add(id); for (const e of todas) if (e.pai_id === id && !abaixo.has(e.id)) pilha.push(e.id); } }
     const pais = todas.filter((e) => !abaixo.has(e.id)).map((e) => [String(e.id), e.nome]);
-    const form = new Formulario(banco, definicaoDeEquipe(pessoas, pais), {
+    const definicao=definicaoDeEquipe(pessoas,pais);
+    // Permissão de publicação no Mural continua administrativa.
+    if(!podeAdministrar(req.usuario))definicao.campos=definicao.campos.filter(c=>c.nome!=="edita_mural");
+    const form = new Formulario(banco, definicao, {
       dados: enviado ? req.body : null,
       usuario: req.usuario,
       instancia: equipe ? { id: equipe.id, nome: equipe.nome, cor: equipe.cor, descricao: equipe.descricao, lider_id: equipe.lider?.id ?? null, sem_lider: Boolean(equipe.sem_lider), edita_mural: Boolean(equipe.edita_mural), pai: equipe.pai_id ? String(equipe.pai_id) : "", membros: atuais } : null,
@@ -118,21 +125,24 @@ export function registrarAdministracao(app, ctx) {
 
     if (enviado && (await form.validar())) {
       const contasAntes = equipe ? await contasDaEquipe(banco, equipe.id) : [];
-      const r = await equipes.salvarEquipe(banco, form.valores, equipe);
+      if(!podeAdministrar(req.usuario))form.valores.edita_mural=Boolean(equipe?.edita_mural);
+      let r;
+      try{r=await equipes.salvarEquipe(banco, form.valores, equipe);}
+      catch(erro){if(!erro.status)throw erro;return res.status(erro.status).type("text/plain").send(erro.message);}
       hub.recarregarContas([...new Set([...contasAntes, ...await contasDaEquipe(banco, r.id)])], { exceto: req.usuario.id });
       anotar(req, equipe ? "equipe_alterada" : "equipe_criada", r.id);
       hub.publicarVarios(["equipe", "administracao"]);
-      return res.redirect(url("administracao"));
+      return res.redirect(voltaEquipe(req));
     }
     return res.renderizar("paginas/formulario.html", {
-      aba: "administracao",
+      aba: estrutura(req) ? "equipe" : "administracao",
       titulo: equipe ? "Editar equipe" : "Nova equipe",
       subtitulo: equipe ? equipe.nome : "um setor ou grupo de trabalho, com líder e membros",
       form,
       campos: form.campos(),
       objeto: equipe,
-      url_excluir: equipe ? url("excluir_equipe", equipe.id) : null,
-      voltar_para: url("administracao"),
+      url_excluir: equipe ? url(estrutura(req)?"org_excluir":"excluir_equipe", equipe.id) : null,
+      voltar_para: voltaEquipe(req),
     });
   };
 
@@ -140,7 +150,7 @@ export function registrarAdministracao(app, ctx) {
   // pessoa, de (equipe de origem ou vazio), para (destino ou vazio), modo = mover | clonar.
   // Quem administra move; a tela dos outros so mostra. Pelo fetch responde 204/erro em
   // JSON; sem JavaScript, volta para a tela de origem (next).
-  app.post(ROTAS.mover_pessoa_equipe, exigirAdministracao, async (req, res) => {
+  app.post(ROTAS.mover_pessoa_equipe, exigirOrganograma, async (req, res) => {
     const pessoa = idDe(req.body.pessoa);
     const de = req.body.de ? idDe(req.body.de) : null;
     const para = req.body.para ? idDe(req.body.para) : null;
@@ -163,7 +173,7 @@ export function registrarAdministracao(app, ctx) {
   });
 
   // Arrastar uma equipe no organograma: dentro de outra, ou antes/depois de uma irma.
-  app.post(ROTAS.mover_equipe, exigirAdministracao, async (req, res) => {
+  app.post(ROTAS.mover_equipe, exigirOrganograma, async (req, res) => {
     const equipe = idDe(req.body.equipe);
     const alvo = req.body.alvo ? idDe(req.body.alvo) : null;
     const modo = ["dentro", "antes", "depois"].includes(req.body.modo) ? req.body.modo : "dentro";
@@ -184,6 +194,10 @@ export function registrarAdministracao(app, ctx) {
   app.route(ROTAS.criar_equipe)
     .get(exigirAdministracao, (req, res) => formularioDeEquipe(req, res, null))
     .post(exigirAdministracao, (req, res) => formularioDeEquipe(req, res, null));
+
+  app.route(ROTAS.org_nova)
+    .get(exigirOrganograma,(req,res)=>formularioDeEquipe(req,res,null))
+    .post(exigirOrganograma,(req,res)=>formularioDeEquipe(req,res,null));
 
   app.route(ROTAS.abas_equipe).get(exigirAdministracao, abasDaEquipe).post(exigirAdministracao, abasDaEquipe);
   async function abasDaEquipe(req, res) {
@@ -217,28 +231,63 @@ export function registrarAdministracao(app, ctx) {
     return formularioDeEquipe(req, res, equipe);
   };
   app.route(ROTAS.editar_equipe).get(exigirAdministracao, editarEquipe).post(exigirAdministracao, editarEquipe);
+  app.route(ROTAS.org_editar).get(exigirOrganograma, editarEquipe).post(exigirOrganograma, editarEquipe);
 
   const excluirEquipe = async (req, res) => {
     const equipe = await equipeDaRota(req);
     if (!equipe) return naoEncontrado(res, "Esta equipe não existe.");
     if (req.method === "POST") {
       const afetadas = await contasDaEquipe(banco, equipe.id);
-      await equipes.excluirEquipe(banco, equipe.id);
+      try{await equipes.excluirEquipe(banco, equipe.id, {preservarVinculos:estrutura(req)});}
+      catch(erro){if(!erro.status)throw erro;return res.status(erro.status).type("text/plain").send(erro.message);}
       hub.recarregarContas(afetadas, { exceto: req.usuario.id });
       anotar(req, "equipe_excluida", equipe.id);
       hub.publicarVarios(["equipe", "administracao"]);
-      return res.redirect(url("administracao"));
+      return res.redirect(voltaEquipe(req));
     }
     return res.renderizar("paginas/confirmar_exclusao.html", {
-      aba: "administracao",
+      aba: estrutura(req)?"equipe":"administracao",
       titulo: "Excluir equipe",
       subtitulo: "confirme antes — não dá para desfazer",
       objeto_texto: equipe.nome,
       descricao: `${equipe.total} pessoa(s). Ninguém é apagado: só a equipe deixa de existir.`,
-      voltar_para: url("editar_equipe", equipe.id),
+      voltar_para: url(estrutura(req)?"org_editar":"editar_equipe", equipe.id),
     });
   };
   app.route(ROTAS.excluir_equipe).get(exigirAdministracao, excluirEquipe).post(exigirAdministracao, excluirEquipe);
+  app.route(ROTAS.org_excluir).get(exigirOrganograma, excluirEquipe).post(exigirOrganograma, excluirEquipe);
+
+  app.route(ROTAS.org_identidade).get(exigirOrganograma,(req,res)=>{
+    res.renderizar("paginas/organograma-identidade.html",{aba:"equipe",titulo:"Identidade do organograma"});
+  }).post(exigirOrganograma,async(req,res)=>{
+    const campos=[["org_nome",req.body.nome,80],["org_subtitulo",req.body.subtitulo,160],["org_sigla",req.body.sigla,4]];
+    if(campos.some(([,v,n])=>typeof v!=="string"||v.trim().length>n)||!req.body.nome.trim()||!req.body.sigla.trim())return res.status(400).type("text/plain").send("Nome e sigla obrigatórios. Confira os limites.");
+    await banco.transacao(async tx=>{
+      for(const [chave,v] of campos)await tx.executar("INSERT INTO core_configuracao(chave,valor,atualizado_em) VALUES (?,?,?) ON CONFLICT(chave) DO UPDATE SET valor=excluded.valor,atualizado_em=excluded.atualizado_em",[chave,v.trim(),agoraParaBanco()]);
+    });
+    anotar(req,"organograma_identidade_alterada");hub.publicarVarios(["equipe","administracao"]);
+    return res.redirect(303,url("equipe")+"?ver=empresa");
+  });
+
+  // Só administração de contas delega/revoga. O editor delegado nunca se autoconcede administração.
+  app.route(ROTAS.org_permissoes).get(exigirAdministracao,async(req,res)=>{
+    const usuarios=await banco.consultar(`SELECT u.id,u.username,u.is_superuser,COALESCE(p.nome,u.username) nome,c.papel,
+      CASE WHEN e.usuario_id IS NULL THEN 0 ELSE 1 END delegado
+      FROM auth_user u LEFT JOIN core_responsavel p ON p.usuario_id=u.id
+      LEFT JOIN core_corp_perfil c ON c.usuario_id=u.id LEFT JOIN core_org_editor e ON e.usuario_id=u.id
+      WHERE u.is_active=1 ORDER BY nome`);
+    for(const u of usuarios){const conta=await contas.carregarUsuario(banco,u.id);u.automatico=podeAdministrar(conta)||["diretoria","desenvolvimento"].includes(u.papel);}
+    return res.renderizar("paginas/organograma-permissoes.html",{aba:"equipe",titulo:"Permissões do organograma",usuarios:usuarios.filter(u=>podeMexerNaConta(req.usuario,u))});
+  }).post(exigirAdministracao,async(req,res)=>{
+    const id=idDe(req.body.usuario_id),acao=req.body.acao;
+    const alvo=id?await contas.carregarUsuario(banco,id):null;
+    if(!alvo?.is_active||!podeMexerNaConta(req.usuario,alvo)||!["conceder","revogar"].includes(acao))return res.status(400).type("text/plain").send("Conta ou ação inválida.");
+    if(acao==="conceder")await banco.executar("INSERT INTO core_org_editor(usuario_id,concedido_por,criado_em) VALUES (?,?,?) ON CONFLICT(usuario_id) DO NOTHING",[id,req.usuario.id,agoraParaBanco()]);
+    else await banco.executar("DELETE FROM core_org_editor WHERE usuario_id=?",[id]);
+    anotar(req,acao==="conceder"?"organograma_autorizado":"organograma_revogado",id);
+    hub.recarregarContas([id],{exceto:req.usuario.id});hub.publicar("equipe");
+    return res.redirect(303,url("org_permissoes"));
+  });
 
   // ------------------------------------------------- abas em desenvolvimento
   //

@@ -351,6 +351,9 @@ export const MIGRACOES = [
     async aplicar(tx) { await tx.executarDdl(ddlChamados(tx.dialeto)); },
   },
   { id:"0043_expansao_corporativa", descricao:"Perfis explícitos, demandas intersetoriais e histórico.", async aplicar(tx){await tx.executarDdl(ddlCorporativo(tx.dialeto));} },
+  { id:"0044_organograma_delegado", descricao:"Permissão explícita para edição da estrutura organizacional.", async aplicar(tx){
+    await tx.executarDdl(["CREATE TABLE core_org_editor (usuario_id integer PRIMARY KEY REFERENCES auth_user(id) ON DELETE CASCADE, concedido_por integer REFERENCES auth_user(id) ON DELETE SET NULL, criado_em text NOT NULL)"]);
+  } },
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

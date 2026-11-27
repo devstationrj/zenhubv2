@@ -390,3 +390,11 @@ export class LimiteDeTentativas {
     this.#falhas.delete(`conta:${ip}|${String(usuario).toLowerCase()}`);
   }
 }
+
+/** Delegação da estrutura não libera as demais rotas administrativas. */
+export function exigirOrganograma(req,res,next){
+  if(!req.usuario)return exigirLogin(req,res,next);
+  if(req.podeOrganograma)return next();
+  const mensagem="Sua conta não tem autorização para editar o organograma.";
+  return ehChamadaDeFundo(req)?res.status(403).json({ok:false,erro:mensagem}):res.status(403).renderizar("paginas/403.html",{titulo:"Sem permissão",mensagem});
+}

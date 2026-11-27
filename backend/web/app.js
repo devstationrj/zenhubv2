@@ -26,6 +26,7 @@ import { registrarAdministracao } from "./visoes/administracao.js";
 import { registrarChamados } from "./visoes/chamados.js";
 import { acessosTI } from "../dominio/chamados.js";
 import { perfilCorporativo, pleno } from "../dominio/corporativo.js";
+import { acessoOrganograma, identidadeOrganograma } from "../dominio/organograma.js";
 import { registrarCorporativo } from "./visoes/corporativo.js";
 import { registrarAgenda } from "./visoes/agenda.js";
 import { registrarContas } from "./visoes/contas.js";
@@ -133,8 +134,12 @@ export function criarApp(deps) {
       req.corp = req.usuario && !req.usuario.senha_provisoria ? await perfilCorporativo(banco,req.usuario.id) : null;
       res.locals.corp = req.corp;
       res.locals.corp_pleno = pleno(req.corp);
+      req.podeOrganograma = await acessoOrganograma(banco,req.usuario,req.corp);
+      res.locals.pode_organograma = req.podeOrganograma;
+      res.locals.org_identidade = req.usuario ? await identidadeOrganograma(banco) : null;
       res.locals.ve_aba = (aba) => {
         if(!req.usuario || req.usuario.senha_provisoria)return false;
+        if(aba==="equipe"&&req.podeOrganograma)return true;
         if(req.corp&&!pleno(req.corp)&&req.corp.setor!=="marketing"&&["metricas","influenciadores","perfis"].includes(aba))return false;
         return veAba(req.usuario,aba,efetivas);
       };

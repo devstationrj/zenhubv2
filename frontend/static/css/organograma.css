@@ -38,3 +38,5 @@
 .org-contexto .org-contexto-setor{font-weight:600}
 .org-contexto .org-contexto-empresa{margin-left:auto}
 @media(max-width:760px){.organograma{--org-card:190px;--org-gap:12px;overflow-x:auto;overflow-y:hidden}.organograma .org-arvore{min-width:100%;width:max-content}.organograma .org-nivel{flex-wrap:nowrap;width:max-content;margin-top:38px}.organograma .org-pai-de{display:block;font-size:10px;color:var(--muted)}.org-contexto .org-contexto-empresa{margin-left:0}}
+
+.org-editor-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 16px;margin-bottom:16px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}.org-editor-bar>div:first-child{display:grid;gap:4px;max-width:480px}.org-editor-bar small{color:var(--muted);font-size:12px;line-height:1.5}.org-editor-acoes{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.org-editor-acoes .btn{white-space:normal}.organograma .org-empresa .org-no-texto{overflow-wrap:anywhere}.organograma .org-acoes{margin-top:0}

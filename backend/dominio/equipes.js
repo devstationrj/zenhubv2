@@ -189,7 +189,11 @@ export async function salvarEquipe(banco, valores, equipe = null) {
   if (lider) membros.add(lider);
 
   return banco.transacao(async (tx) => {
-    const dados = { nome: valores.nome, cor: valores.cor, descricao: valores.descricao ?? "", lider, sem_lider: semLider, edita_mural: Boolean(valores.edita_mural), pai: valores.pai ?? null };
+    const todos=await tx.consultar("SELECT id,pai_id FROM core_equipe");
+    const mapa=new Map(todos.map(e=>[Number(e.id),e]));
+    const pai=valores.pai==null?null:Number(valores.pai);
+    if(pai!==null&&(!mapa.has(pai)||equipe&&ehDescendente(mapa,pai,Number(equipe.id))))throw Object.assign(new Error("A equipe superior é inválida ou cria um ciclo."),{status:409});
+    const dados = { nome: valores.nome, cor: valores.cor, descricao: valores.descricao ?? "", lider, sem_lider: semLider, edita_mural: Boolean(valores.edita_mural), pai };
     let id = equipe?.id;
     if (equipe) await repositorio.atualizar(tx, "equipe", equipe.id, dados);
     else id = await repositorio.inserir(tx, "equipe", dados);
@@ -205,8 +209,13 @@ export async function salvarEquipe(banco, valores, equipe = null) {
   });
 }
 
-export async function excluirEquipe(banco, id) {
+export async function excluirEquipe(banco, id, {preservarVinculos=false}={}) {
   return banco.transacao(async (tx) => {
+    if(preservarVinculos){
+      for(const tabela of ["core_projeto","core_arquivo","core_agendaequipe"]){
+        if(await tx.um("SELECT equipe_id FROM "+tabela+" WHERE equipe_id=? LIMIT 1",[id]))throw Object.assign(new Error("Equipe possui registros vinculados. Transfira os registros antes de excluir."),{status:409});
+      }
+    }
     // As filhas sobem um nivel; o que era da equipe (projetos, arquivos) volta para a empresa inteira.
     const e = await tx.um("SELECT pai_id FROM core_equipe WHERE id = ?", [id]);
     await tx.executar("UPDATE core_equipe SET pai_id = ? WHERE pai_id = ?", [e?.pai_id ?? null, id]);
