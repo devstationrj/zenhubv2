@@ -66,6 +66,13 @@
         </div>
       </div>
       {% endif %}
+      {% if ve_aba("chamados") %}
+      <div class="topo-gaveta">
+        <a class="topo-botao" data-abrir-chamado href="{{ url('chamados') }}?aba=novo" aria-label="Abrir chamado" title="Abrir chamado">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13V11a8 8 0 0 1 16 0v2M4 13h3v7H4a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2zM20 13h-3v7h3a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2zM17 20c0 2-2 2-5 2"/></svg>
+        </a>
+      </div>
+      {% endif %}
       <div class="topo-gaveta" data-gaveta="sino">
         <button class="topo-botao" type="button" data-gaveta-abrir aria-haspopup="true" aria-expanded="false" aria-label="Notificações" title="Notificações">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/></svg>

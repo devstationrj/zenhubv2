@@ -5,6 +5,8 @@ Não é um redesign. Usa o base.html, a navegação recolhível, as folhas de es
 
 ## Permissões
 - O módulo Chamados é uma seção comum do Zen Plus para contas autorizadas a acessar o painel. Preserva a restrição existente de contas sem equipe.
+- O ícone de fone no cabeçalho, ao lado do Chat e das Notificações, abre a aba Novo chamado para qualquer conta com acesso ao módulo. Meus chamados e Histórico ficam nas abas do portal.
+- A entrada Chamados do menu lateral abre a fila Pendentes e só é renderizada para prestadores autorizados. Administradores sem autorização de suporte usam o ícone do cabeçalho e a aba Permissões para gerenciar prestadores.
 - A fila operacional só é visível a quem recebeu autorização em Chamados > Permissões. Setores autorizados: suporte técnico, desenvolvimento, infraestrutura, segurança e gestão de TI. Administração geral não libera automaticamente a fila.
 - Colaboradores veem chamados próprios, não problemas internos. As rotas exigem sessão, CSRF e autorização setorial.
 - As tabelas `core_ti_*` são criadas pela migração aditiva `0042_chamados_ti` (as 41 migrações da Central atual permanecem). A migração da primeira demo não deve ser confundida com esta.

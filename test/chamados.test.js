@@ -42,6 +42,13 @@ test("abas nativas, filas restritas por área, problema e histórico",async(t)=>
   assert.match(portal.texto,/Solicitação/);
   assert.match(portal.texto,/Incidente/);
   assert.doesNotMatch(portal.texto,/aba=pendentes/);
+  assert.match(portal.texto,/data-abrir-chamado href="\/chamados\/\?aba=novo"/);
+  assert.doesNotMatch(portal.texto,/data-operacao-chamados/);
+  assert.doesNotMatch((await admin.get("/chamados/")).texto,/data-operacao-chamados/);
+  assert.equal((await user.get("/chamados/?aba=novo")).status,200);
+  const devPortal=await dev.get("/chamados/");
+  assert.match(devPortal.texto,/data-abrir-chamado href="\/chamados\/\?aba=novo"/);
+  assert.match(devPortal.texto,/data-operacao-chamados href="\/chamados\/\?aba=pendentes"/);
   const criar=(browser,tipo,setor,titulo)=>browser.post("/chamados/novo/",{tipo,setor,titulo,descricao:"Descrição de demonstração para atendimento de TI."});
   const ticket=await criar(user,"incidente","desenvolvimento","Falha Demo Aplicação");
   assert.equal(ticket.status,302);
@@ -76,6 +83,9 @@ test("abas nativas, filas restritas por área, problema e histórico",async(t)=>
   await admin.post("/chamados/permissoes/",{usuario_id:String(devId),setor:"desenvolvimento",acao:"revogar"});
   assert.equal((await dev.get("/chamados/?aba=pendentes")).status,403);
   assert.equal((await dev.get(path)).status,404);
+  const revogado=await dev.get("/chamados/");
+  assert.match(revogado.texto,/data-abrir-chamado/);
+  assert.doesNotMatch(revogado.texto,/data-operacao-chamados/);
   // O administrador geral continua sem acesso à fila, até receber autorização própria.
   assert.equal((await admin.get("/chamados/?aba=pendentes")).status,403);
 });

@@ -46,13 +46,15 @@
   <div class="navtopo-menu" id="menu-principal">
   <div class="menu-topo"><b>Menu</b><button class="menu-fechar" type="button" data-menu-fechar aria-label="Fechar o menu">×</button></div>
   <nav class="navtopo-abas" aria-label="Seções do painel">
-    {% if ve_aba('visao') or ve_aba('agenda') or ve_aba('demandas') or ve_aba('chamados') %}<div class="aba-grupo" role="group" aria-label="Operação">
+    {% if ve_aba('visao') or ve_aba('agenda') or ve_aba('demandas') or prestador_chamados %}<div class="aba-grupo" role="group" aria-label="Operação">
       <span class="aba-grupo-nome" aria-hidden="true">Operação</span>
       <div class="aba-grupo-itens">
         {{ item("visao", "visao_geral", "Visão geral") }}
         {{ item("agenda", "agenda", "Agenda") }}
         {{ item("demandas", "demandas", "Demandas") }}
-        {{ item("chamados", "chamados", "Chamados") }}
+        {% if prestador_chamados %}
+        <a class="aba" data-operacao-chamados href="{{ url('chamados') }}?aba=pendentes" title="Chamados" {% if aba == "chamados" and (tab == "pendentes" or tab == "andamento" or tab == "problemas" or tab == "indicadores" or operar) %}aria-current="page"{% endif %}>{{ icone("chamados") }}<span>Chamados</span></a>
+        {% endif %}
       </div>
     </div>
     {% endif %}{% if ve_aba('projetos') or ve_aba('arquivos') %}<div class="aba-grupo" role="group" aria-label="Conteúdo">
