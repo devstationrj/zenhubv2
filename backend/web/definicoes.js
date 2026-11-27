@@ -425,6 +425,24 @@ export function definicaoDeEquipe(pessoas, pais = []) {
   };
 }
 
+/** Redefinicao administrativa: a senha precisa ser valida para a conta de destino. */
+export const DEFINICAO_TROCAR_SENHA = {
+  campos: [
+    { nome: "senha", tipo: "senha", rotulo: "senha nova",
+      ajuda: "Combine com a pessoa e peça para ela trocar depois de entrar." },
+    { nome: "repetir", tipo: "senha", rotulo: "repita a senha nova" },
+  ],
+  async validar(form) {
+    const v = form.valores;
+    if (v.senha && v.repetir && v.senha !== v.repetir) form.erros.repetir = ["As duas não conferem."];
+    if (v.senha && !form.erros.senha) {
+      const alvo = form.contexto.alvo ?? {};
+      const motivos = validarSenha(v.senha, { usuario: alvo.username, email: alvo.email, nome: alvo.nome });
+      if (motivos.length) form.erros.senha = motivos;
+    }
+  },
+};
+
 /** "Trocar a minha senha": pede a atual, para uma sessao esquecida aberta nao virar sequestro de conta. */
 export const DEFINICAO_SENHA_PROPRIA = {
   campos: [

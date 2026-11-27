@@ -4,6 +4,23 @@
 Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMENTACAO.md`
 (o CLAUDE.md inclui os dois) e `docs/referencia-runrun.md` (a referência de desenho).
 
+### Redefinição de senha pela Administração restaurada (27/11/2026, Codex)
+
+- Pedido expresso: devolver aos administradores a permissão de mudar senhas de outras contas.
+  Em **Administração → Pessoas e acessos → ⋯ → Senha**, administradores redefinem contas comuns,
+  inclusive de outros administradores; só superusuário redefine outro superusuário.
+- A própria conta segue `/contas/senha/`, com confirmação da senha atual. Redefinir outra conta
+  encerra todas as sessões e invalida passes antigos; a auditoria registra evento e IDs, sem senha.
+- A senha redefinida permite entrar normalmente, sem troca obrigatória. Quem a conhece pode
+  entrar como o titular; essa possibilidade faz parte da decisão solicitada. Contas novas
+  continuam com senha inicial provisória e troca obrigatória antes de acessar dados.
+- Substitui o bloqueio de redefinição administrativa registrado em 25/11 abaixo.
+- Validação: **65 testes SQLite** e **48 PostgreSQL simulado** passaram nas áreas de acesso,
+  Administração e senhas; ESLint e auditoria de recursos/rotas passaram. A auditoria completa
+  parou em dois exports sem uso de `dominio/chamados.js`, mudança alheia a esta tarefa.
+  Publicação no Git autorizada em 27/11 somente para esta alteração; as demais mudanças
+  do workspace ficam fora do commit.
+
 ### Privacidade do chat e dos dados pessoais (25/11/2026, Codex)
 
 - Pedido confirmado: proteger dados pelo **ID da conta autenticada**, sem acesso administrativo
@@ -14,7 +31,8 @@ Este arquivo é o ponto de partida da próxima conversa. Leia junto com `DOCUMEN
 - SSE revalida sessão/conta/abas/acesso antes da entrega; revogação fecha o canal sem conteúdo.
   Sino/push conferem destinatários e acesso atual. Mídia nega órfãos/pastas desconhecidas;
   mapa de imagens não revela caminhos privados. Logs usam eventos e IDs, sem nomes/conteúdo.
-- Administração não redefine senha alheia; troca própria pede senha atual. Vínculo pessoa/conta
+- O bloqueio de redefinição de senha alheia desta revisão foi substituído pela decisão de 27/11
+  acima; a troca própria continua pedindo senha atual. Vínculo pessoa/conta
   não é removido/religado pela web, inclusive por formulário concorrente; agenda pessoal legada
   sem conta não é herdada por novo cadastro.
 - Migração **0040_senha_inicial_provisoria**: senha inicial administrativa só permite escolher

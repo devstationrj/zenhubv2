@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 
 import { salvarEquipe } from "../backend/dominio/equipes.js";
+import { conferirSenha } from "../backend/dominio/senhas.js";
 import * as repo from "../backend/dominio/repositorio.js";
 import { subir } from "./apoio-web.js";
 
@@ -231,16 +232,27 @@ test("a lista continua exclusiva da Administração e protege as ações própri
   const propria = linhasDe(await lista("q=admin"))[0].html;
   assert.ok(propria.includes(`/administracao/${eu}/editar/`));
   assert.ok(propria.includes("/contas/senha/"));
+  assert.ok(!propria.includes(`/administracao/${eu}/senha/`), "a própria senha pede confirmação da atual");
   assert.ok(!propria.includes(`/administracao/${eu}/acesso/`));
   assert.ok(!propria.includes(`/administracao/${eu}/excluir/`));
+
+  const camila = pessoas.get("avila.login").id;
+  const outra = linhasDe(await lista("q=avila.login"))[0].html;
+  assert.equal(new URL(linkDaAcao(outra, camila, "senha"), app.base).pathname, `/administracao/${camila}/senha/`);
+  assert.ok(!outra.includes("/contas/senha/"), "a ação da outra pessoa redefine a conta selecionada");
 
   const superId = pessoas.get("dono").id;
   const socorro = linhasDe(await lista("q=Bruno Socorro"))[0].html;
   assert.match(socorro, /conta de socorro/);
   assert.ok(!socorro.includes(`/administracao/${superId}/`));
   const paraSuper = linhasDe(await lista("q=admin", dono))[0].html;
+  assert.equal(new URL(linkDaAcao(paraSuper, eu, "senha"), app.base).pathname, `/administracao/${eu}/senha/`);
   assert.ok(paraSuper.includes(`/administracao/${eu}/acesso/`));
   assert.ok(paraSuper.includes(`/administracao/${eu}/excluir/`));
+
+  const propriaSuper = linhasDe(await lista("q=Bruno Socorro", dono))[0].html;
+  assert.ok(propriaSuper.includes("/contas/senha/"));
+  assert.ok(!propriaSuper.includes(`/administracao/${superId}/senha/`));
 });
 
 test("editar, bloquear e excluir devolvem aos filtros e à página de onde a ação foi aberta", async () => {
@@ -318,4 +330,45 @@ test("next externo não redireciona para outro site ao editar, bloquear ou exclu
   assert.equal(excluido.status, 302);
   assert.equal(excluido.local, "/administracao/");
   assert.equal(await repo.obter(app.banco, "responsavel", id), undefined);
+});
+
+test("redefinir senha preserva os filtros do menu, do formulário e do retorno", async () => {
+  const diego = pessoas.get("diego");
+  const linha = linhasDe(await lista("q=diego&situacao=bloqueados&por_pagina=10&pagina=1"))[0].html;
+  const senha = linkDaAcao(linha, diego.id, "senha");
+  const volta = new URL(senha, app.base).searchParams.get("next");
+  assert.equal(volta, "/administracao/?q=diego&situacao=bloqueados&por_pagina=10&pagina=1#pessoas-acessos");
+
+  const formulario = await admin.get(senha);
+  assert.equal(formulario.status, 200);
+  assert.equal(campoEscondido(formulario.texto, "next"), volta);
+  assert.ok(formulario.texto.includes(`href="${volta.replace(/&/g, "&amp;")}"`), "Cancelar mantém os filtros");
+  const nova = "Chave-Redefinida-No-Menu-2026!";
+  const salvo = await admin.post(senha, { senha: nova, repetir: nova, next: campoEscondido(formulario.texto, "next") });
+  assert.equal(salvo.status, 302);
+  assert.equal(salvo.local, volta);
+  const conta = await app.banco.um("SELECT password, is_active FROM auth_user WHERE id = ?", [diego.conta]);
+  assert.ok(await conferirSenha(nova, conta.password));
+  assert.equal(conta.is_active, 0, "redefinir a senha não libera uma conta bloqueada");
+  const retorno = await admin.get(salvo.local);
+  assert.equal(retorno.status, 200);
+  assert.deepEqual(idsDe(retorno.texto), [diego.id]);
+  assert.equal(selecionado(retorno.texto, "situacao"), "bloqueados");
+  assert.equal(selecionado(retorno.texto, "por_pagina"), "10");
+});
+
+test("redefinir senha recusa next externo no formulário e depois de salvar", async () => {
+  const diego = pessoas.get("diego");
+  const nova = "Chave-De-Retorno-Seguro-2026!";
+  for (const next of ["https://externo.example/coletar", "//externo.example/coletar"]) {
+    const senha = `/administracao/${diego.id}/senha/?next=${encodeURIComponent(next)}`;
+    const formulario = await admin.get(senha);
+    assert.equal(formulario.status, 200);
+    assert.equal(campoEscondido(formulario.texto, "next"), "");
+    assert.ok(formulario.texto.includes('href="/administracao/">Cancelar</a>'));
+    const salvo = await admin.post(senha, { senha: nova, repetir: nova, next });
+    assert.equal(salvo.status, 302);
+    assert.equal(salvo.local, "/administracao/");
+  }
+  assert.ok(await conferirSenha(nova, (await app.banco.um("SELECT password FROM auth_user WHERE id = ?", [diego.conta])).password));
 });

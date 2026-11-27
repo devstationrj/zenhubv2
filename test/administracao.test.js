@@ -162,23 +162,89 @@ describe("trocar senha e bloquear", () => {
     assert.equal((await erick.post("/contas/senha/", { atual: "Time-De-Marketing-2026", nova: "Segredo-Definitivo-2026!", repetir: "Segredo-Definitivo-2026!" })).status, 302);
   });
 
-  test("administrador nao pode definir uma senha conhecida para assumir a conta alheia", async () => {
+  test("administrador redefine a senha alheia e derruba sessoes e passes anteriores", async () => {
     const erick = app.navegador();
     await erick.entrar("erick", "Segredo-Definitivo-2026!");
+    const outro = app.navegador();
+    await outro.entrar("erick", "Segredo-Definitivo-2026!");
     assert.equal((await erick.get("/contas/perfil/")).status, 200);
 
     const p = await pessoa("Erick Lima");
-    assert.equal((await admin.get(`/administracao/${p.id}/senha/`)).status, 403);
-    assert.equal((await admin.post(`/administracao/${p.id}/senha/`, { senha: "Nova-Chave-Do-Time-2026", repetir: "Nova-Chave-Do-Time-2026" })).status, 403);
-    assert.equal((await erick.get("/contas/perfil/")).status, 200);
-    assert.equal((await app.navegador().entrar("erick", "Segredo-Definitivo-2026!")).status, 302);
-    assert.equal((await app.navegador().entrar("erick", "Nova-Chave-Do-Time-2026")).status, 200);
+    const rota = `/administracao/${p.id}/senha/`;
+    const antes = (await conta("erick")).password;
+    const tela = await admin.get(rota);
+    assert.equal(tela.status, 200);
+    assert.match(tela.texto, /name="senha"/);
+    assert.doesNotMatch(tela.texto, /name="atual"/);
+    assert.equal((await conta("erick")).password, antes, "abrir o formulario nao altera a senha");
+
+    for (const [senha, repetir, erro] of [
+      ["123", "123", /muito curta/],
+      ["Nova-Chave-Do-Time-2026", "Outra-Chave-Do-Time-2026", /As duas não conferem/],
+      ["erick-erick-2026!", "erick-erick-2026!", /parecida/],
+    ]) {
+      const r = await admin.post(rota, { senha, repetir });
+      assert.equal(r.status, 200);
+      assert.match(r.texto, erro);
+      assert.equal((await conta("erick")).password, antes);
+    }
+    const nova = "Nova-Chave-Do-Time-2026";
+    assert.equal((await admin.post(rota, { senha: nova, repetir: nova }, { comCsrf: false })).status, 403);
+    assert.equal((await conta("erick")).password, antes);
+
+    // O corpo nao pode desviar a redefinicao para uma conta protegida.
+    const donoAntes = (await conta("dono")).password;
+    const r = await admin.post(rota, { senha: nova, repetir: nova, usuario_id: donoId, conta: donoId });
+    assert.equal(r.status, 302);
+    assert.equal(r.local, "/administracao/");
+    assert.ok(await conferirSenha(nova, (await conta("erick")).password));
+    assert.equal((await conta("erick")).senha_provisoria, 0);
+    assert.equal((await conta("dono")).password, donoAntes);
+    assert.equal((await erick.get("/contas/perfil/")).status, 302);
+    assert.equal((await outro.get("/contas/perfil/")).status, 302);
+    assert.equal((await admin.get("/administracao/")).status, 200, "a sessao do administrador continua");
+    await erick.get("/contas/entrar/");
+    assert.match((await erick.post("/contas/entrar/direto/", { conta: p.usuario_id })).local, /^\/contas\/entrar\//);
+    assert.equal((await app.navegador().entrar("erick", "Segredo-Definitivo-2026!")).status, 200);
+    const novaSessao = app.navegador();
+    assert.equal((await novaSessao.entrar("erick", nova)).status, 302);
+    assert.equal((await novaSessao.get("/contas/perfil/")).status, 200);
+  });
+
+  test("editor e leitor nao podem redefinir senhas por GET ou POST", async () => {
+    const p = await pessoa("Erick Lima");
+    const antes = (await conta("erick")).password;
+    for (const [login, grupo] of [["editor-senha", "Marketing"], ["leitor-senha", "Diretoria"]]) {
+      await app.criarConta(login, grupo);
+      const nav = app.navegador();
+      await nav.entrar(login);
+      assert.equal((await nav.get(`/administracao/${p.id}/senha/`)).status, 403);
+      assert.equal((await nav.post(`/administracao/${p.id}/senha/`, { senha: "Chave-Invalida-2026!", repetir: "Chave-Invalida-2026!" })).status, 403);
+    }
+    assert.equal((await conta("erick")).password, antes);
+  });
+
+  test("administrador redefine a senha de outro administrador, mas a propria exige senha atual", async () => {
+    await app.criarConta("admin-colega", "Administracao", { pessoa: "Admin Colega" });
+    const colega = await pessoa("Admin Colega");
+    const nova = "Outra-Chave-Recuperada-2026!";
+    await admin.get(`/administracao/${colega.id}/senha/`);
+    assert.equal((await admin.post(`/administracao/${colega.id}/senha/`, { senha: nova, repetir: nova })).status, 302);
+    assert.equal((await app.navegador().entrar("admin-colega", nova)).status, 302);
+
+    const eu = await pessoa("Admin da Silva");
+    const antes = (await conta("admin")).password;
+    assert.equal((await admin.get(`/administracao/${eu.id}/senha/`)).local, "/contas/senha/");
+    const propria = await admin.post(`/administracao/${eu.id}/senha/`, { senha: nova, repetir: nova });
+    assert.equal(propria.status, 303);
+    assert.equal(propria.local, "/contas/senha/");
+    assert.equal((await conta("admin")).password, antes);
   });
 
   test("bloquear derruba na hora e liberar devolve o acesso", async () => {
     const p = await pessoa("Erick Lima");
     const erick = app.navegador();
-    await erick.entrar("erick", "Segredo-Definitivo-2026!");
+    await erick.entrar("erick", "Nova-Chave-Do-Time-2026");
     assert.equal((await erick.get("/contas/perfil/")).status, 200);
 
     await admin.get("/administracao/");
@@ -188,7 +254,7 @@ describe("trocar senha e bloquear", () => {
     assert.match((await admin.get("/administracao/")).texto, /bloqueada/);
 
     await admin.post(`/administracao/${p.id}/acesso/`);
-    assert.equal((await app.navegador().entrar("erick", "Segredo-Definitivo-2026!")).status, 302);
+    assert.equal((await app.navegador().entrar("erick", "Nova-Chave-Do-Time-2026")).status, 302);
   });
 
   test("ninguem bloqueia a propria conta, e o botao nem aparece", async () => {
@@ -247,9 +313,20 @@ describe("REGRESSAO: so superusuario mexe na conta de superusuario", () => {
     assert.equal((await pessoa("Dono do Painel")).area, "Diretoria");
 
     const erick = await pessoa("Erick Lima");
-    assert.equal((await dono.post(`/administracao/${erick.id}/senha/`, { senha: "Chave-Trocada-Pelo-Dono-1", repetir: "Chave-Trocada-Pelo-Dono-1" })).status, 403);
+    assert.equal((await dono.post(`/administracao/${erick.id}/senha/`, { senha: "Chave-Trocada-Pelo-Dono-1", repetir: "Chave-Trocada-Pelo-Dono-1" })).status, 302);
     assert.equal((await dono.get(`/administracao/${p.id}/senha/`)).local, "/contas/senha/");
     void donoId;
+  });
+
+  test("superusuario redefine a senha de outro superusuario", async () => {
+    await app.criarConta("socorro-dois", null, { superusuario: true, pessoa: "Socorro Dois" });
+    const p = await pessoa("Socorro Dois");
+    const rota = `/administracao/${p.id}/senha/`;
+    assert.equal((await dono.get(rota)).status, 200);
+    const nova = "Chave-Alternativa-Forte-2026!";
+    assert.equal((await dono.post(rota, { senha: nova, repetir: nova })).status, 302);
+    assert.equal((await conta("socorro-dois")).is_superuser, 1);
+    assert.ok(await conferirSenha(nova, (await conta("socorro-dois")).password));
   });
 });
 

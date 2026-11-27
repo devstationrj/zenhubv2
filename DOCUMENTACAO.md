@@ -69,7 +69,7 @@ futuro, ainda não implementado.
 **Três níveis**, que são grupos (`auth_group`) criados pela migração, não à mão:
 
 - `Administracao` — faz o trabalho **e** gerencia quem entra: cria conta,
-  bloqueia acesso, exclui pessoa e conta.
+  redefine senha, bloqueia acesso, exclui pessoa e conta.
 - `Marketing` — lê e edita o trabalho do dia (agenda, projetos, métricas).
   Não mexe em conta de ninguém.
 - `Diretoria` — só lê. Acompanha números e agenda sem risco de apagar algo. (Os quadros
@@ -79,6 +79,15 @@ Superusuário gerencia a operação e é a conta de socorro; dados pessoais exig
 ou compartilhamento, como para qualquer conta. **Só superusuário mexe na conta de
 outro superusuário**: sem isso, um administrador comum trocaria a senha da conta de
 socorro e viraria dono de tudo (havia essa brecha no painel antigo).
+
+**Redefinir senha pela Administração** (restaurado em 27/11/2026, a pedido do usuário):
+em **Pessoas e acessos → ⋯ → Senha**, administradores definem uma senha nova para outras
+contas comuns, inclusive de administradores; contas de superusuário só são redefinidas por
+outro superusuário. A redefinição encerra todas as sessões e invalida os passes antigos da
+conta, com auditoria por evento e IDs, sem registrar senha. A senha nova permite entrar
+normalmente, sem troca obrigatória; quem a conhece pode entrar como o titular. A própria
+senha continua no fluxo que confirma a senha atual. Contas novas mantêm a senha inicial
+provisória e a escolha obrigatória da senha pessoal.
 
 A regra de "pode editar" mora num único lugar (`backend/dominio/permissoes.js`). Botão de
 editar e de excluir não é renderizado para quem não pode — **mas nunca esconda um botão
@@ -1604,8 +1613,10 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   superusuário. A revisão e os limites estão em `docs/seguranca-dados-pessoais.md`.
   Migração **0040_senha_inicial_provisoria**: contas novas com senha definida pela Administração
   só podem escolher sua senha pessoal (diferente da inicial) ou sair, antes de acessar dados.
-  Pedidos de acesso mantêm a senha escolhida pela própria pessoa. A Administração não redefine
-  senha de outra conta; a própria conta deve confirmar a senha atual. O vínculo pessoa/conta
+  Pedidos de acesso mantêm a senha escolhida pela própria pessoa. Em 27/11/2026, por decisão
+  expressa do usuário, a Administração voltou a redefinir senhas alheias; só superusuário
+  redefine outro superusuário. Isso permite entrar como o titular com a senha redefinida.
+  A troca da própria senha continua exigindo a senha atual. O vínculo pessoa/conta
   não pode ser removido pelo cadastro, nem substituído por formulário antigo concorrente;
   bloquear o acesso conserva a identidade. Cadastros antigos sem conta mas com agenda pessoal
   não recebem conta nova automaticamente. Logs operacionais guardam eventos e IDs, sem nomes,

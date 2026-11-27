@@ -4,8 +4,8 @@
 // ferramenta de programador: as acoes sao poucas e explicadas.
 //
 // Toda rota daqui usa exigirAdministracao: quem edita demanda nao mexe em quem
-// tem login. Conta de SUPERUSUARIO so e gerenciada por superusuario; nenhuma
-// conta pode redefinir senha alheia ou substituir o vinculo de identidade.
+// tem login. Conta de SUPERUSUARIO so e gerenciada por superusuario; o vinculo
+// de identidade nao pode ser substituido pelo cadastro.
 
 import { estaAberta as pesquisaAberta } from "../../dominio/pesquisa.js";
 import { ABAS_OCULTAVEIS, abasLiberadas, liberarAba, acessosDaEquipe, salvarAbasDaEquipe, soDaAdministracao } from "../../dominio/configuracao.js";
@@ -18,7 +18,7 @@ import { contasDaEquipe, todasAsContas } from "../../dominio/notificacoes.js";
 import { aceitarPedidoDeAcesso, excluirPessoaEConta, oQueSaiComAPessoa, salvarPessoaComConta } from "../../dominio/pessoas.js";
 import * as quadros from "../../dominio/quadros.js";
 import { apagarImagem } from "../uploads.js";
-import { definicaoDeEquipe, definicaoDePessoa } from "../definicoes.js";
+import { DEFINICAO_TROCAR_SENHA, definicaoDeEquipe, definicaoDePessoa } from "../definicoes.js";
 import { Formulario } from "../formulario.js";
 import { registrarAuditoria } from "../auditoria.js";
 import { caminhoSeguro, ROTAS, url } from "../rotas.js";
@@ -343,12 +343,31 @@ export function registrarAdministracao(app, ctx) {
     const pessoa = await pessoaDaRota(req);
     const conta = pessoa?.usuario_id ? await contas.carregarUsuario(banco, pessoa.usuario_id) : null;
     if (!conta) return naoEncontrado(res, "Esta pessoa não tem conta de acesso.");
-    // Redefinir a senha alheia permitiria assumir a identidade e ler dados privados.
-    // A própria conta usa o fluxo que confere a senha atual, inclusive superusuário.
+    if (!podeMexerNaConta(req.usuario, conta)) {
+      anotar(req, "redefinicao_de_senha_recusada", conta.id);
+      return res.status(403).renderizar("paginas/403.html", { titulo: "Sem permissão", mensagem: MENSAGEM_DE_SUPERUSUARIO });
+    }
+    // A própria conta continua confirmando a senha atual, inclusive superusuário.
     if (conta.id === req.usuario.id) return res.redirect(303, url("senha_propria"));
-    anotar(req, "redefinicao_de_senha_recusada", conta.id);
-    return res.status(403).renderizar("paginas/403.html", {
-      titulo: "Sem permissão", mensagem: "Cada pessoa altera a própria senha, confirmando a senha atual.",
+
+    const enviado = req.method === "POST";
+    const form = new Formulario(banco, DEFINICAO_TROCAR_SENHA, {
+      dados: enviado ? req.body : null, usuario: req.usuario, contexto: { alvo: conta },
+    });
+    if (enviado && (await form.validar())) {
+      await contas.definirSenha(banco, conta.id, form.valores.senha);
+      await derrubarAcesso(conta.id);
+      anotar(req, "senha_redefinida", conta.id);
+      return res.redirect(destinoSeguro(req, url("administracao")));
+    }
+    return res.renderizar("paginas/formulario.html", {
+      aba: "administracao",
+      titulo: "Trocar senha",
+      subtitulo: `${pessoa.nome} · usuário ${conta.username}`,
+      form,
+      campos: form.campos(),
+      objeto: pessoa,
+      voltar_para: destinoSeguro(req, url("administracao")),
     });
   };
   app.route(ROTAS.trocar_senha).get(exigirAdministracao, trocarSenha).post(exigirAdministracao, trocarSenha);

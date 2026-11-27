@@ -78,11 +78,15 @@ test("logs de acesso e administração usam IDs e eventos fixos, sem nomes, senh
   await admin.get("/administracao/");
   const pessoa = await app.banco.um("SELECT id FROM core_responsavel WHERE usuario_id = ?", [pessoalId]);
   await admin.get(`/administracao/${pessoa.id}/senha/`);
+  const nova = "Chave-Nova-Administrativa-2026!";
+  assert.equal((await admin.post(`/administracao/${pessoa.id}/senha/`, { senha: nova, repetir: nova })).status, 302);
+  await pessoal.entrar("pessoal-privacidade", nova);
   await app.navegador().entrar("login-inexistente\nconteudo-privado@example.test", "segredo-de-teste");
   const linhas = logs.filter((linha) => /^\[(acesso|administracao)\]/.test(linha));
   assert.ok(linhas.length >= 4);
   assert.ok(linhas.some((linha) => linha.includes(`"usuario_id":${adminId}`)));
   assert.ok(linhas.some((linha) => linha.includes(`"alvo_id":${pessoalId}`)));
+  assert.ok(linhas.some((linha) => linha.includes('"evento":"senha_redefinida"')));
   for (const linha of linhas) {
     assert.doesNotMatch(linha, /admin-privacidade|pessoal-privacidade|Pessoa Privada|example\.test|segredo-de-teste|Senha-Forte|Chave-Nova|127\.0\.0\.1/);
     assert.equal(linha.split("\n").length, 1);

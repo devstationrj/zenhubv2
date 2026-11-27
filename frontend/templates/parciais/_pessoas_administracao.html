@@ -88,7 +88,8 @@
                 <div class="usuarios-menu">
                   {{ acao("editar", "Editar", url("editar_pessoa", l.pessoa.id) ~ "?next=" ~ (usuarios.volta | urlencode), { classe: "tiny ghost", rotulo_aria: "Editar " ~ l.pessoa.nome }) }}
                   {% if l.conta %}
-                    {% if l.sou_eu %}{{ acao("editar", "Senha", url("senha_propria"), { classe: "tiny ghost", dica: "Trocar minha senha", rotulo_aria: "Trocar minha senha" }) }}{% endif %}
+                    {% if l.sou_eu %}{{ acao("editar", "Senha", url("senha_propria"), { classe: "tiny ghost", dica: "Trocar minha senha", rotulo_aria: "Trocar minha senha" }) }}
+                    {% else %}{{ acao("editar", "Senha", url("trocar_senha", l.pessoa.id) ~ "?next=" ~ (usuarios.volta | urlencode), { classe: "tiny ghost", rotulo_aria: "Trocar senha de " ~ l.pessoa.nome }) }}{% endif %}
                     {% if not l.sou_eu %}
                     <form method="post" action="{{ url('alternar_acesso', l.pessoa.id) }}" class="acao-inline">
                       <input type="hidden" name="_csrf" value="{{ csrf }}">

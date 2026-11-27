@@ -18,8 +18,13 @@ saber se a pessoa está online.
 
 - **Senhas iniciais**: estão em `docs/senhas-iniciais.local.md`, que fica **fora do git**.
   Foram sorteadas, uma por pessoa. Repasse cada uma em particular e apague o arquivo.
-- **Trocar a senha**: cada pessoa clica no próprio nome, no topo do painel. Quem administra
-  também troca pela tela Administração.
+- **Trocar a própria senha**: em Meu perfil → Trocar senha, confirmando a senha atual.
+- **Redefinir a senha de outra pessoa** (restaurado em 27/11/2026): em Administração → Pessoas e
+  acessos → ⋯ → Senha. Administradores redefinem contas comuns, inclusive de administradores;
+  só superusuário redefine outro superusuário. A redefinição encerra as sessões e invalida os
+  passes antigos da conta. A senha nova permite entrar normalmente, sem troca obrigatória;
+  quem a conhece pode entrar como o titular, conforme a decisão expressa do usuário.
+  Contas novas continuam exigindo a troca da senha inicial provisória pela senha pessoal.
 - **Nível**: todos entraram como Editor (criam e editam demandas, agenda e projetos, mas não
   mexem em conta de ninguém). O Matheus é líder da equipe na tela, mas **não** virou
   administrador do painel: se ele deve gerenciar contas, mude o nível dele em Administração.

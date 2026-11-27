@@ -4,6 +4,14 @@ Pedido: proteger chats, anexos e outros dados pessoais de administradores sem pa
 usando a chave da conta autenticada na sessão. Revisão do código e testes com bancos e mídias
 descartáveis; não houve leitura de conversas reais nem alteração em produção.
 
+**Atualização de 27/11/2026:** por decisão expressa do usuário, a redefinição administrativa
+de senhas foi restaurada em Administração → Pessoas e acessos → ⋯ → Senha. Administradores
+redefinem contas comuns, inclusive de outros administradores; só superusuário redefine outro
+superusuário. A própria conta continua confirmando a senha atual. A redefinição encerra todas
+as sessões e invalida passes antigos, com auditoria por evento e IDs, sem senha. A senha nova
+permite entrar normalmente, sem troca obrigatória, inclusive como o titular por quem a conhece.
+Contas novas mantêm a senha inicial provisória. Essa decisão substitui o bloqueio desta revisão.
+
 ## Resultado
 
 - Administração e superusuário não substituem participação, propriedade ou compartilhamento.
@@ -12,7 +20,8 @@ descartáveis; não houve leitura de conversas reais nem alteração em produç�
   entrada automática em grupos existentes. O convite inclui `usuario_id`: cadastrar uma conta
   em pessoa antiga sem vínculo não transfere histórico. Canais corporativos de equipe continuam seguindo a equipe.
 - Revogação de acesso vale para mídia, referências, notificações e próximas entregas de SSE.
-- A Administração não pode assumir uma conta redefinindo a senha ou trocando seu vínculo com a pessoa.
+- A Administração pode redefinir senhas dentro da hierarquia de contas e entrar como o titular
+  com a senha definida, conforme a decisão de 27/11. O vínculo pessoa/conta continua protegido.
 - Logs operacionais usam eventos fixos e IDs, preservando a auditoria sem copiar conteúdo pessoal.
 
 ## Achados e correções
@@ -21,7 +30,7 @@ descartáveis; não houve leitura de conversas reais nem alteração em produç�
 |---|---|---|---|---|
 | Alta | `backend/dominio/chat.js`, `grupos.js` | Administração tinha acesso a conversas de equipe e grupos sem participar, e podia apagar mensagens alheias. | ACL de participação, gestão do grupo pelo criador e exclusão de mensagem somente pelo autor; validação também nas operações do domínio. | Alta |
 | Alta | `backend/dominio/grupos.js`, migração `0041` | Adicionar a própria pessoa a uma equipe concedia histórico de grupos privados ligados à equipe. | Membros atuais são materializados em `core_conversapessoa`; novas entradas exigem inclusão pelo criador. A migração preserva saídas explícitas. | Alta |
-| Alta | `backend/web/visoes/administracao.js`, `dominio/pessoas.js`, `web/definicoes.js` | Redefinir senha alheia ou remover/recriar o vínculo pessoa/conta permitia assumir identidade ou herdar agenda pessoal. | Sem redefinição administrativa; vínculo permanente na web, conferido sob transação; cadastro genérico ignora campo de conta; legado pessoal sem vínculo não é atribuído a conta nova. | Alta |
+| Alta | `backend/web/visoes/administracao.js`, `dominio/pessoas.js`, `web/definicoes.js` | Redefinir senha alheia ou remover/recriar o vínculo pessoa/conta permitia assumir identidade ou herdar agenda pessoal. | Redefinição administrativa restaurada por decisão expressa em 27/11, respeitando a hierarquia de superusuários e encerrando sessões; vínculo permanente na web, conferido sob transação; cadastro genérico ignora campo de conta; legado pessoal sem vínculo não é atribuído a conta nova. | Alta |
 | Alta | `backend/dominio/contas.js`, migração `0040`, `web/app.js` | Senha inicial definida pela Administração era suficiente para ler conteúdo posteriormente criado pela pessoa. | Contas novas com senha administrativa só acessam troca de senha e saída até escolherem senha pessoal diferente; sessão antiga e passe inicial não abrem o conteúdo. | Alta |
 | Alta | `backend/web/visoes/eventos.js`, `web/hub.js` | Uma assinatura aberta antes da retirada de acesso continuava recebendo eventos privados. | Sessão, conta, abas e ACL são revalidadas antes de transmitir; perda de acesso encerra a conexão com aviso sem conteúdo. Cache desabilitado e fila limitada. | Alta |
 | Alta | `backend/web/app.js`, `web/midia.js` | O mapa de enquadramento expunha caminhos privados; pastas desconhecidas e arquivos órfãos tinham autorização implícita. | Mapa filtrado por arquivo e conta; autorização negada por padrão para mídia sem proprietário/referência reconhecidos. | Alta |

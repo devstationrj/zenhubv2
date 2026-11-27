@@ -3,7 +3,7 @@
 // Tres niveis, e a linha que separa os dois primeiros importa:
 //
 //   Administracao  faz o trabalho E gerencia quem entra: cria conta,
-//                  desliga acesso. Cada titular altera a propria senha.
+//                  desliga acesso e redefine senhas de outras contas.
 //   Marketing      faz o trabalho do dia — cria e edita demanda, agenda,
 //                  projeto, metrica. Nao mexe em conta de ninguem.
 //   Diretoria      so le. Acompanha numeros e agenda sem risco de apagar algo.
@@ -13,7 +13,7 @@
 //
 // Superusuario socorre a configuracao de acesso; conteudo pessoal exige
 // participacao ou compartilhamento. So um superusuario gerencia a conta de
-// outro superusuario. Redefinir senha alheia nao e permitido nem para ele.
+// outro superusuario. A troca da propria senha exige a senha atual.
 //
 // As telas escondem botao por conveniencia; quem garante a regra e a rota.
 
