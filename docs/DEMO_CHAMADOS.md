@@ -1,4 +1,4 @@
-# Chamados de TI — demonstração na versão atual do Zen Plus
+# Chamados — demonstração na versão atual do Zen Plus
 
 Esta branch pessoal, `demo-chamados-atual`, parte do commit corporativo `d6973ccb948c1379fd3d9318116103f63d027ec3` da branch `separa-backend-frontend` de 27/11/2026.
 Não é um redesign. Usa o base.html, a navegação recolhível, as folhas de estilo, as cores, a tipografia, o tema e os componentes nativos dessa versão. As abas do Service Desk reutilizam `.projeto-abas`.

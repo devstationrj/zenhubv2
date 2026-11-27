@@ -18,7 +18,7 @@ const baseSql=`SELECT c.*, COALESCE(p.nome,u.username,'Usuário excluído') soli
 const negado=(res)=>res.status(403).renderizar("paginas/403.html",{titulo:"Sem permissão",mensagem:"A fila e a operação são exclusivas dos prestadores de suporte autorizados para este setor."});
 const invalido=(res,m)=>res.status(400).type("text/plain").send(m);
 const rotuloSetor=s=>ACESSOS.find(x=>x.id===s)?.nome||s;
-const dadosComuns={aba:"chamados",titulo:"Chamados de TI",subtitulo:"Serviços internos, incidentes e acompanhamento de atendimento.",setores:SETORES,estados:ESTADOS,tipos:TIPOS};
+const dadosComuns={aba:"chamados",titulo:"Chamados",subtitulo:"Serviços internos, incidentes e acompanhamento de atendimento.",setores:SETORES,estados:ESTADOS,tipos:TIPOS};
 const evento=async(tx,id,autor,mensagem,interno=false)=>tx.inserir("core_ti_evento",{chamado_id:id,autor_id:autor,mensagem,interno:interno?1:0,criado_em:agora()});
 function enfeitar(c){return {...c,setor_nome:rotuloSetor(c.setor),status_nome:ESTADOS[c.status]||c.status,tipo_nome:TIPOS[c.tipo],codigo:"TI-"+String(c.id).padStart(5,"0"),finalizado:finalizado(c),atrasado:!finalizado(c)&&!!c.prazo_solucao&&c.prazo_solucao<agora()};}
 
