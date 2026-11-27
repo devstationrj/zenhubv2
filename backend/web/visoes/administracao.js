@@ -146,6 +146,31 @@ export function registrarAdministracao(app, ctx) {
     });
   };
 
+  // Alternativas ao arraste: formulários nativos para teclado, mouse e toque.
+  app.get(ROTAS.org_mover_equipe, exigirOrganograma, async(req,res)=>{
+    const equipe=await equipeDaRota(req);
+    if(!equipe)return naoEncontrado(res,"Esta equipe não existe.");
+    const todas=await equipes.listarEquipes(banco);
+    const abaixo=new Set([equipe.id]), pilha=[equipe.id];
+    while(pilha.length){
+      const id=pilha.pop();
+      for(const e of todas)if(e.pai_id===id&&!abaixo.has(e.id)){abaixo.add(e.id);pilha.push(e.id);}
+    }
+    return res.renderizar("paginas/organograma-mover.html",{aba:"equipe",titulo:"Mover equipe",subtitulo:equipe.nome,equipe,destinos:todas.filter(e=>!abaixo.has(e.id)),pai:todas.find(e=>e.id===equipe.pai_id),tipo:"equipe"});
+  });
+  app.get(ROTAS.org_mover_pessoa, exigirOrganograma, async(req,res)=>{
+    const id=idDe(req.params.pk),de=req.query.de?idDe(req.query.de):null;
+    if(!id||req.query.de&&!de)return naoEncontrado(res);
+    const pessoa=await banco.um("SELECT id,nome,ativo FROM core_responsavel WHERE id=?",[id]);
+    if(!pessoa)return naoEncontrado(res);
+    const vinculos=await equipes.equipesDaPessoa(banco,id);
+    const origem=de?vinculos.find(e=>e.id===de):null;
+    if(de&&!origem)return res.status(409).type("text/plain").send("A pessoa não está mais nesta equipe. Volte ao organograma.");
+    if(!de&&vinculos.length)return res.status(409).type("text/plain").send("Escolha a pessoa dentro de uma equipe de origem.");
+    const destinos=(await equipes.listarEquipes(banco)).filter(e=>e.id!==de);
+    return res.renderizar("paginas/organograma-mover.html",{aba:"equipe",titulo:"Mover pessoa",subtitulo:pessoa.nome,pessoa,origem,vinculos,destinos:pessoa.ativo?destinos:[],tipo:"pessoa"});
+  });
+
   // Arrastar uma pessoa no organograma (tela Equipe > Empresa e Administracao):
   // pessoa, de (equipe de origem ou vazio), para (destino ou vazio), modo = mover | clonar.
   // Quem administra move; a tela dos outros so mostra. Pelo fetch responde 204/erro em
@@ -158,9 +183,11 @@ export function registrarAdministracao(app, ctx) {
     const fundo = ehChamadaDeFundo(req);
     const volta = caminhoSeguro(req.body.next, `${url("equipe")}?ver=empresa`);
     const recusar = (status, erro) => (fundo ? res.status(status).json({ ok: false, erro }) : res.status(status).renderizar("paginas/404.html", { titulo: "Não deu para mover", mensagem: erro }));
-    if (!pessoa || (req.body.de && !de) || (req.body.para && !para)) return recusar(400, "Pedido incompleto.");
+    if (!pessoa || (req.body.de && !de) || (req.body.para && !para) || !["mover","clonar"].includes(req.body.modo) || (clonar && (!de||!para)) || (de&&de===para)) return recusar(400, "Escolha uma origem, um destino diferente ou desvincule a pessoa.");
     try {
       const afetadas = new Set([...(de ? await contasDaEquipe(banco, de) : []), ...(para ? await contasDaEquipe(banco, para) : [])]);
+      const conta=await banco.um("SELECT usuario_id FROM core_responsavel WHERE id=?",[pessoa]);
+      if(conta?.usuario_id)afetadas.add(conta.usuario_id);
       await equipes.moverPessoa(banco, { pessoa, de, para, clonar });
       hub.recarregarContas([...afetadas], { exceto: req.usuario.id });
       anotar(req, clonar ? "pessoa_incluida_em_equipe" : "pessoa_movida_de_equipe", pessoa);
@@ -176,10 +203,10 @@ export function registrarAdministracao(app, ctx) {
   app.post(ROTAS.mover_equipe, exigirOrganograma, async (req, res) => {
     const equipe = idDe(req.body.equipe);
     const alvo = req.body.alvo ? idDe(req.body.alvo) : null;
-    const modo = ["dentro", "antes", "depois"].includes(req.body.modo) ? req.body.modo : "dentro";
+    const modo = req.body.modo;
     const fundo = ehChamadaDeFundo(req);
     const recusar = (status, erro) => (fundo ? res.status(status).json({ ok: false, erro }) : res.status(status).renderizar("paginas/404.html", { titulo: "Não deu para mover", mensagem: erro }));
-    if (!equipe || (req.body.alvo && !alvo)) return recusar(400, "Pedido incompleto.");
+    if (!equipe || (req.body.alvo && !alvo) || !["dentro","antes","depois"].includes(modo) || (!alvo&&modo!=="dentro")) return recusar(400, "Escolha uma equipe de referência ou o primeiro nível.");
     try {
       await equipes.moverEquipe(banco, { equipe, alvo, modo });
       anotar(req, "equipe_movida", equipe);

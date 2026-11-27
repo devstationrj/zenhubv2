@@ -193,7 +193,7 @@ try {
   const alvoEq = await adm.centro(`[data-org-equipe="${corporativo}"] .org-equipe-topo`);
   await adm.mouse("mouseReleased", alvoEq.x, alvoEq.y);
   await adm.esperar(() => adm.evaluate("!!document.querySelector('.org-menu')"), "o menu dentro/antes/depois não abriu");
-  assert.match(await adm.evaluate("document.querySelector('.org-menu').textContent"), /Dentro de Corporativo[sS]*Antes de Corporativo[sS]*Depois de Corporativo/);
+  assert.match(await adm.evaluate("document.querySelector('.org-menu').textContent"), /Abaixo de Corporativo[\s\S]*Antes de Corporativo[\s\S]*Depois de Corporativo/);
   passo("09b-admin-menu-equipe");
   await adm.foto("09b-admin-menu-equipe");
   await adm.evaluate("document.querySelector('.org-menu [data-modo=\"dentro\"]').click(); true");

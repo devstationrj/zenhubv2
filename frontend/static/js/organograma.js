@@ -19,6 +19,7 @@
   var pegando = null; // { el, pessoa, nome, de, deNome, x0, y0, dx, dy, ativo, fantasma, temporizador, pointerId }
   var menu = null;
   var aviso = null;
+  var ultimoArraste = 0;
 
   function equipeDe(el) {
     var caixa = el.closest("[data-org-equipe]");
@@ -52,19 +53,20 @@
   }
 
   function enviar(dados) {
-    raiz.classList.add("org-gravando");
-    return fetch(raiz.getAttribute("data-org-arrastar"), {
+    var area = raiz;
+    area.classList.add("org-gravando");
+    return fetch(area.getAttribute("data-org-arrastar"), {
       method: "POST", credentials: "same-origin", body: new URLSearchParams(dados),
       headers: { "X-Requested-With": "fetch", "X-CSRF-Token": csrf(), "Content-Type": "application/x-www-form-urlencoded" },
     }).then(function (r) {
       if (r.status === 204) {
-        // A tela Equipe é um bloco vivo e recarrega pelo tempo real; a Administração, não.
-        if (!raiz.closest("[data-vivo]")) location.reload();
+        // Confirmação do servidor: atualizar mesmo se o SSE estiver desconectado.
+        location.reload();
         return;
       }
       return r.json().catch(function () { return {}; }).then(function (j) { avisar(j.erro || "Não deu para mover. Recarregue a tela."); });
     }).catch(function () { avisar("Sem conexão. Tente de novo."); })
-      .finally(function () { raiz.classList.remove("org-gravando"); });
+      .finally(function () { area.classList.remove("org-gravando"); });
   }
 
   function abrirMenu(p, alvo, dados) {
@@ -123,15 +125,16 @@
   }
 
   function enviarEquipe(dados) {
-    raiz.classList.add("org-gravando");
-    return fetch(raiz.getAttribute("data-org-arrastar-equipe"), {
+    var area = raiz;
+    area.classList.add("org-gravando");
+    return fetch(area.getAttribute("data-org-arrastar-equipe"), {
       method: "POST", credentials: "same-origin", body: new URLSearchParams(dados),
       headers: { "X-Requested-With": "fetch", "X-CSRF-Token": csrf(), "Content-Type": "application/x-www-form-urlencoded" },
     }).then(function (r) {
-      if (r.status === 204) { if (!raiz.closest("[data-vivo]")) location.reload(); return; }
+      if (r.status === 204) { location.reload(); return; }
       return r.json().catch(function () { return {}; }).then(function (j) { avisar(j.erro || "Não deu para mover a equipe. Recarregue a tela."); });
     }).catch(function () { avisar("Sem conexão. Tente de novo."); })
-      .finally(function () { raiz.classList.remove("org-gravando"); });
+      .finally(function () { area.classList.remove("org-gravando"); });
   }
 
   function menuDeEquipe(p, alvo) {
@@ -143,7 +146,7 @@
     var titulo = document.createElement("p");
     titulo.textContent = p.nome + " → " + alvo.nome;
     menu.appendChild(titulo);
-    [["dentro", "Dentro de " + alvo.nome, "btn primary tiny"],
+    [["dentro", "Abaixo de " + alvo.nome, "btn primary tiny"],
       ["antes", "Antes de " + alvo.nome, "btn tiny"],
       ["depois", "Depois de " + alvo.nome, "btn tiny"],
       ["cancelar", "Cancelar", "btn tiny ghost"]].forEach(function (b) {
@@ -217,8 +220,12 @@
     if (e.pointerType === "mouse" && e.button !== 0) return;
     var cabecalho = e.target.closest("[data-org-mover-equipe]");
     var el = cabecalho ? cabecalho.closest("[data-org-equipe]") : e.target.closest("[data-org-pessoa]");
-    if (!el || e.target.closest("a, button, input")) return;
-    e.preventDefault(); // nada de selecionar texto enquanto se arrasta
+    if (!el || pegando || r.classList.contains("org-gravando")) return;
+    var controle = e.target.closest("a, button, input, select, textarea");
+    // O próprio cartão do líder é um link; o clique simples continua abrindo a edição.
+    // Links de ação dentro dos chips não iniciam o arraste.
+    if (controle && !(controle === el && el.matches("a.org-lider-editar[data-org-pessoa]"))) return;
+    if(e.pointerType === "mouse") e.preventDefault();
     fecharMenu();
     raiz = r;
     var de = cabecalho ? null : equipeDe(el);
@@ -239,7 +246,7 @@
   });
 
   document.addEventListener("pointermove", function (e) {
-    if (!pegando) return;
+    if (!pegando || pegando.pointerId !== e.pointerId) return;
     if (!pegando.ativo) {
       var longe = Math.abs(e.clientX - pegando.x0) > LIMIAR || Math.abs(e.clientY - pegando.y0) > LIMIAR;
       if (!longe) return;
@@ -251,24 +258,24 @@
   });
 
   document.addEventListener("pointerup", function (e) {
-    if (!pegando) return;
+    if (!pegando || pegando.pointerId !== e.pointerId) return;
     var p = pegando;
     var ativo = p.ativo;
     var alvo = ativo ? (p.equipe ? alvoDeEquipeEm(e.clientX, e.clientY) : alvoEm(e.clientX, e.clientY)) : null;
     limpar();
     if (!ativo) return;
-    // O bloco do líder é um link na Administração: o clique que fecha um arraste não o abre.
-    p.el.setAttribute("data-org-soltou", "");
-    setTimeout(function () { p.el.removeAttribute("data-org-soltou"); }, 0);
+    // O clique sintético após pointerup não pode navegar nem fechar o menu recém-aberto.
+    ultimoArraste = Date.now();
     if (!alvo) return;
     if (p.equipe) return concluirEquipe(p, alvo);
     if (alvo.id === p.de) return;
     concluir(p, alvo);
   });
-  document.addEventListener("pointercancel", limpar);
+  document.addEventListener("pointercancel", function(e){if(pegando && e.pointerId===pegando.pointerId)limpar();});
   document.addEventListener("click", function (e) {
-    var el = e.target.closest("[data-org-soltou]");
-    if (el) { e.preventDefault(); e.stopPropagation(); }
+    if(ultimoArraste && Date.now()-ultimoArraste < 500 && e.detail !== 0 && !(menu && menu.contains(e.target))){
+      ultimoArraste=0; e.preventDefault();e.stopImmediatePropagation();
+    }
   }, true);
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;

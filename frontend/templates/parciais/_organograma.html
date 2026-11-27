@@ -33,7 +33,7 @@
       <h3>{{ nome }}</h3>
       <span class="org-total">{{ e.total }} pessoa{{ e.total | pluralize }}</span>
     </header>
-    {% if e.pai_nome %}<small class="org-pai-de">dentro de {{ e.pai_nome }}</small>{% endif %}
+    {% if e.pai_nome %}<small class="org-pai-de{% if opcoes.arrastar %} org-pai-editavel{% endif %}">Vinculada a {{ e.pai_nome }}</small>{% elif opcoes.arrastar %}<small class="org-pai-de org-pai-editavel">Primeiro nível</small>{% endif %}
     {% if e.descricao and e.descricao != "Equipe fictícia criada pelo comando usuarios-demo." %}<p class="org-descricao">{{ e.descricao }}</p>{% endif %}
 
     {# Equipe sem lider de proposito (fundadores, comite): nem a vaga "Sem lider" aparece. #}
@@ -54,11 +54,13 @@
     {% if opcoes.administrar %}</a>{% else %}</div>{% endif %}
     {% endif %}
 
+    {% if e.lider and opcoes.arrastar %}<a class="org-mover-lider" href="{{ url('org_mover_pessoa',e.lider.id) }}?de={{ e.id }}">Mover / desvincular líder</a>{% endif %}
     <ul class="org-membros">
       {% for m in e.membros %}
         <li {% if m.usuario_id == usuario.id %}class="org-voce"{% endif %} title="{{ m.nome }}{% if m.area %} · {{ m.area }}{% endif %}{% if m.usuario_id == usuario.id %} · Você{% endif %}" data-org-pessoa="{{ m.id }}" data-org-pessoa-nome="{{ m.nome }}">
           {{ retrato(m, "pequeno") }}
           <span>{{ m.nome }}</span>
+          {% if opcoes.arrastar %}<a class="org-pessoa-acao" href="{{ url('org_mover_pessoa',m.id) }}?de={{ e.id }}" aria-label="Mover ou desvincular {{ m.nome }}" title="Mover / desvincular">⋯</a>{% endif %}
         </li>
       {% else %}
         <li class="org-sem-membros">{% if e.lider %}Só o líder por enquanto.{% else %}Nenhuma pessoa atribuída ainda.{% endif %}</li>
@@ -67,6 +69,7 @@
 
     {% if opcoes.administrar %}
     <footer class="org-acoes">
+      {% if opcoes.arrastar %}<a class="btn tiny org-mover-equipe" href="{{ url('org_mover_equipe', e.id) }}">Mover / desvincular</a>{% endif %}
       {% if usuario.is_superuser and not opcoes.estrutura %}<a class="btn tiny org-acesso-abas" href="{{ url('abas_equipe', e.id) }}">Abas da equipe</a>{% endif %}
       {{ acao("editar", "Editar", url(rota_editar, e.id), { classe: "tiny ghost", rotulo_aria: "Editar a equipe " ~ e.nome }) }}
       {{ acao("excluir", "Excluir", url(rota_excluir, e.id), { classe: "tiny ghost", confirmar: "Excluir a equipe “" ~ e.nome ~ "”?", texto: "As equipes filhas sobem um nível. Pessoas e contas não são apagadas. A exclusão pela estrutura bloqueia equipes com projetos, arquivos ou agenda vinculados." }) }}
@@ -112,7 +115,7 @@
     <div class="org-sem-equipe" data-org-equipe="0" data-org-nome="Sem equipe">
       <span class="org-sem-equipe-rotulo">Sem equipe</span>
       <ul class="org-membros">
-        {% for m in sem_equipe %}<li title="{{ m.nome }}" data-org-pessoa="{{ m.id }}" data-org-pessoa-nome="{{ m.nome }}">{{ retrato(m, "pequeno") }}<span>{{ m.nome }}</span></li>
+        {% for m in sem_equipe %}<li title="{{ m.nome }}" data-org-pessoa="{{ m.id }}" data-org-pessoa-nome="{{ m.nome }}">{{ retrato(m, "pequeno") }}<span>{{ m.nome }}</span>{% if opcoes.arrastar %}<a class="org-pessoa-acao" href="{{ url('org_mover_pessoa',m.id) }}" aria-label="Vincular {{ m.nome }}" title="Vincular a uma equipe">⋯</a>{% endif %}</li>
         {% else %}<li class="org-sem-membros">Solte aqui quem deve sair de uma equipe.</li>{% endfor %}
       </ul>
     </div>

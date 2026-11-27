@@ -1,0 +1,38 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { subir } from "./apoio-web.js";
+import { salvarEquipe } from "../backend/dominio/equipes.js";
+
+test("ações de movimento e desvínculo independem de arraste",async t=>{
+  const s=await subir();t.after(()=>s.encerrar());
+  await s.criarConta("mov-admin","Administracao",{superusuario:true});
+  const uid=await s.criarConta("mov-editor","Marketing",{pessoa:"Pessoa de teste"});
+  await s.criarConta("mov-leitor","Marketing");
+  const p=(await s.banco.um("SELECT id FROM core_responsavel WHERE usuario_id=?",[uid])).id;
+  const a=(await salvarEquipe(s.banco,{nome:"Nível A",cor:"azul",lider:p,membros:[p]})).id;
+  const b=(await salvarEquipe(s.banco,{nome:"Nível B",cor:"verde",membros:[]})).id;
+  const c=(await salvarEquipe(s.banco,{nome:"Nível C",cor:"cinza",pai:a,membros:[]})).id;
+  const admin=s.navegador(),editor=s.navegador(),leitor=s.navegador();
+  await admin.entrar("mov-admin");await editor.entrar("mov-editor");await leitor.entrar("mov-leitor");
+  const perms="/equipe/estrutura/permissoes/",te="/equipe/estrutura/"+a+"/mover/",pe="/equipe/estrutura/pessoas/"+p+"/mover/?de="+a;
+  assert.equal((await admin.post(perms,{usuario_id:uid,acao:"conceder"})).status,303);
+  assert.equal((await leitor.get(te)).status,403);
+  assert.equal((await editor.get(te)).status,200);
+  assert.match((await editor.get(te)).texto,/Nenhum — primeiro nível/);
+  assert.equal((await editor.get(pe)).status,200);
+  assert.match((await editor.get(pe)).texto,/Desvincular desta equipe/);
+  assert.equal((await editor.post("/equipe/mover-equipe/",{equipe:a,alvo:b,modo:"dentro"})).status,303);
+  assert.equal((await s.banco.um("SELECT pai_id FROM core_equipe WHERE id=?",[a])).pai_id,b);
+  assert.equal((await s.banco.um("SELECT pai_id FROM core_equipe WHERE id=?",[c])).pai_id,a);
+  assert.equal((await editor.post("/equipe/mover-equipe/",{equipe:a,alvo:c,modo:"dentro"})).status,409);
+  assert.equal((await editor.post("/equipe/mover-equipe/",{equipe:a,alvo:"",modo:"dentro"})).status,303);
+  assert.equal((await s.banco.um("SELECT pai_id FROM core_equipe WHERE id=?",[a])).pai_id,null);
+  assert.equal((await editor.post("/equipe/mover/",{pessoa:p,de:a,para:b,modo:"clonar"})).status,303);
+  assert.equal((await editor.post("/equipe/mover/",{pessoa:p,de:a,para:"",modo:"mover"})).status,303);
+  assert.equal((await s.banco.um("SELECT lider_id FROM core_equipe WHERE id=?",[a])).lider_id,null);
+  assert.ok(await s.banco.um("SELECT pessoa_id FROM core_equipemembro WHERE equipe_id=? AND pessoa_id=?",[b,p]));
+  assert.equal((await s.banco.um("SELECT pessoa_id FROM core_equipemembro WHERE equipe_id=? AND pessoa_id=?",[a,p]))??null,null);
+  assert.ok(await s.banco.um("SELECT id FROM auth_user WHERE id=?",[uid]));
+  assert.equal((await admin.post(perms,{usuario_id:uid,acao:"revogar"})).status,303);
+  assert.equal((await editor.get(te)).status,403);
+});

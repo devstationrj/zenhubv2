@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block classe_da_pagina %}pagina-formulario{% endblock %}
+{% block conteudo %}
+{% if tipo == "equipe" %}
+<section class="panel"><header><h2>Posição de {{ equipe.nome }}</h2></header><div class="body">
+  <p class="tip">Vínculo atual: {{ pai.nome if pai else "Primeiro nível (raiz)" }}. Mover a equipe mantém os membros e todos os níveis abaixo dela.</p>
+  <form method="post" action="{{ url('mover_equipe') }}" class="form-pagina">
+    <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="equipe" value="{{ equipe.id }}"><input type="hidden" name="modo" value="dentro">
+    <label class="field"><span>Novo setor superior</span><select name="alvo"><option value="" {% if not pai %}selected{% endif %}>Nenhum — primeiro nível (desvincular)</option>{% for e in destinos %}<option value="{{ e.id }}" {% if e.id == equipe.pai_id %}selected{% endif %}>{{ e.nome }}</option>{% endfor %}</select></label>
+    <button class="btn primary" type="submit">Salvar novo vínculo</button>
+  </form>
+  {% if destinos | length %}<hr><form method="post" action="{{ url('mover_equipe') }}" class="form-pagina"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="equipe" value="{{ equipe.id }}">
+  <label class="field"><span>Equipe de referência</span><select name="alvo" required>{% for e in destinos %}<option value="{{ e.id }}">{{ e.nome }}</option>{% endfor %}</select></label>
+  <label class="field"><span>Posição no mesmo nível da referência</span><select name="modo"><option value="antes">Antes (à esquerda)</option><option value="depois">Depois (à direita)</option></select></label><button class="btn" type="submit">Reposicionar</button></form>{% endif %}
+</div></section>
+{% else %}
+<section class="panel"><header><h2>Vínculos de {{ pessoa.nome }}</h2></header><div class="body">
+  <p class="tip">Origem: {{ origem.nome if origem else "Sem equipe" }}. {% if origem and origem.lidera %}Ao sair desta equipe, a pessoa também deixa de ser líder dela. {% endif %}A conta e os demais vínculos são preservados.</p>
+  {% if destinos | length %}<form method="post" action="{{ url('mover_pessoa_equipe') }}" class="form-pagina"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="pessoa" value="{{ pessoa.id }}"><input type="hidden" name="de" value="{{ origem.id if origem else '' }}">
+    <label class="field"><span>Equipe de destino</span><select name="para" required><option value="">Selecione</option>{% for e in destinos %}<option value="{{ e.id }}">{{ e.nome }}</option>{% endfor %}</select></label>
+    <label class="field"><span>Tipo de movimentação</span><select name="modo"><option value="mover">Mover para a equipe de destino</option>{% if origem %}<option value="clonar">Manter na origem e vincular ao destino</option>{% endif %}</select></label>
+    <button class="btn primary" type="submit">Salvar movimentação</button></form>{% endif %}
+  {% if origem %}<hr><form method="post" action="{{ url('mover_pessoa_equipe') }}" class="form-pagina"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="pessoa" value="{{ pessoa.id }}"><input type="hidden" name="de" value="{{ origem.id }}"><input type="hidden" name="para" value=""><input type="hidden" name="modo" value="mover"><p>Retira apenas o vínculo com {{ origem.nome }}. Outros vínculos não serão removidos.</p><button class="btn" type="submit">Desvincular desta equipe</button></form>{% endif %}
+</div></section>
+{% endif %}
+<div class="form-acoes"><a class="btn" href="{{ url('equipe') }}?ver=empresa">Voltar ao organograma</a></div>
+{% endblock %}

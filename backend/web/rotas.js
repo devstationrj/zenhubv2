@@ -153,6 +153,8 @@ export const ROTAS = {
   mover_equipe: "/equipe/mover-equipe/",
   org_nova: "/equipe/estrutura/nova/",
   org_editar: "/equipe/estrutura/:pk/editar/",
+  org_mover_equipe: "/equipe/estrutura/:pk/mover/",
+  org_mover_pessoa: "/equipe/estrutura/pessoas/:pk/mover/",
   org_excluir: "/equipe/estrutura/:pk/excluir/",
   org_identidade: "/equipe/estrutura/identidade/",
   org_permissoes: "/equipe/estrutura/permissoes/",
