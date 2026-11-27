@@ -1,0 +1,44 @@
+# Zen Plus — expansão corporativa / protótipo funcional
+
+Branch pessoal `demo-expansao-corporativa`, derivada de `demo-chamados-atual`. Referência: proposta técnica v0.2 de 27/11/2026. Sem alteração na produção.
+
+## Rodar no Windows
+
+Pare o servidor anterior (Ctrl+C). Use um banco novo e não reutilize credenciais de produção. Em PowerShell:
+
+```powershell
+cd C:\projetos\central-zen
+git fetch origin
+git switch demo-expansao-corporativa
+git pull origin demo-expansao-corporativa
+npm.cmd ci
+$env:DEBUG = "True"
+$env:DATABASE_URL = "sqlite:///demo-corporativa.sqlite3"
+$env:HOST = "127.0.0.1"
+$env:PORT = "8000"
+$env:DEMO_PASSWORD = Read-Host "Senha de demonstração"
+npm.cmd run demo:corporativa
+Remove-Item Env:DEMO_PASSWORD
+npm.cmd run demo:servir
+```
+
+Acesse http://localhost:8000. O servidor dedicado não carrega o .env, não agenda coletas, recebe ambiente vazio para integrações e usa mídia local separada. O seed cria somente registros fictícios, 17 contas (dez setores, Diretoria, Desenvolvimento, Administração, três prestadores adicionais e gestor TI) e 50 demandas sintéticas. Executar novamente restaura perfis de demonstração sem duplicar demandas. A senha informada é usada por todas, com hash nativo; nunca usar em produção. O seed bloqueia PostgreSQL, Render, DEBUG desativado ou banco diferente.
+
+Logins setoriais: demo.sucesso, demo.marketing, demo.financeiro, demo.comercial, demo.cadastro, demo.cac, demo.sinistro, demo.faturas, demo.rastreamento, demo.ti. Perfis especiais: demo.diretoria, demo.dev, demo.admin, demo.suporte, demo.infra, demo.seguranca, demo.gestor.
+
+## Entrega
+
+- Área de trabalho nativa após login: visão geral, demandas da equipe, encaminhamentos, nova demanda.
+- Origem e destino veem somente o registro compartilhado; destino e papéis plenos operam atribuição, estados e validação. Comentários compartilhados, histórico com autor, reabertura, cancelamento, atualização com verificação de versão.
+- Insights calculados no servidor a partir dos registros: backlog, prazo, entregas, mediana, retrabalho, dependências, categorias/estados. Filtro setorial para Diretoria e Desenvolvimento e período de conclusão/criação. Estados atuais são fotografia atual, não série histórica.
+- Acesso pleno explícito na área corporativa e Insights. Perfis de teste Diretoria/Desenvolvimento também usam superusuário nativo para funções gerais. A operação global de chamados é acessível pela área global; menu lateral continua exigindo autorização de prestador efetiva. A administração geral não ganha escopo corporativo só pelo nível legado.
+- Menu de audiência (métricas/Influenciadores/Corporativo legado) restrito para perfis corporativos comuns fora do Marketing. Recursos nativos de agenda, demandas pessoais, projetos, arquivos, chat e mural são preservados; regras de registros privados, quadros pessoais e grupos de chat continuam vigentes. Não habilita leitura indiscriminada de mensagens privadas.
+- Migração aditiva 0043, sem CRM/carteira/SGA novos. Não reescreve integrações legadas de Marketing. Não há integração com ZenTracking nesta etapa.
+
+## Limites / antes de homologar
+
+MVP usa um setor principal por conta e papéis explícitos sem tela de gerenciamento desses perfis (seed). A tabela corporativa ainda é independente das equipes nativas; sincronização e administração granular devem ser projetadas. O controle de permissão legado de arquivos, projetos, pesquisas, APIs e exportações requer auditoria integral antes de qualquer adoção corporativa. Não substituir as Demandas pessoais já existentes; decidir convergência após avaliação. Aprovação especializada, anexos, checklist, notificações de encaminhamento, exportação e configuração granular de métricas ficam para etapas seguintes. Acesso pleno do protótipo não concede credenciais de terceiros, nem quebra a privacidade do chat. Não fazer deploy com o Blueprint da produção.
+
+## Homologação
+
+Teste demo.cac criando demanda para Cadastro, demo.cadastro atualizando o estado, demo.financeiro tentando abrir a URL de terceiro (404), demo.diretoria/demo.dev consultando todos os setores e Insights, demo.admin sem fila automática. Teste chamado pelo cabeçalho, fila no menu só para suporte, e valide os cálculos de Insights com as demandas reais. Rode `node --test test/corporativo.test.js`, `npm.cmd test` e a suíte PostgreSQL em ambiente isolado. Não confundir exemplos fictícios com dados de negócio.

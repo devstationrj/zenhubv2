@@ -1,0 +1,53 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { subir } from "./apoio-web.js";
+import { SETORES,pleno,ve,opera,indicadores } from "../backend/dominio/corporativo.js";
+test("escopo corporativo e métricas derivadas",()=>{
+  const d={origem:"cac",destino:"cadastro",estado:"concluida",prazo:"2026-11-25",criado_em:"2026-11-20T00:00:00Z",concluido_em:"2026-11-23T00:00:00Z",devolucoes:1,categoria:"Correção"};
+  assert.equal(SETORES.length,10);
+  assert.equal(ve({setor:"cac"},d),true);
+  assert.equal(opera({setor:"cac"},d),false);
+  assert.equal(ve({setor:"financeiro"},d),false);
+  assert.equal(pleno({papel:"administracao"}),false);
+  assert.equal(opera({papel:"diretoria"},d),true);
+  assert.equal(opera({papel:"desenvolvimento"},d),true);
+  const k=indicadores([d],"2026-11-27");
+  assert.equal(k.prazo,100);assert.equal(k.mediana,3);assert.equal(k.retrabalho,100);
+  assert.equal(indicadores([],"2026-11-27").prazo,null);
+});
+test("fluxo real: encaminhamento, escopo, atribuição, conclusão e Insights",async t=>{
+  const s=await subir();t.after(()=>s.encerrar());
+  const perfis=[["corp-cac","cac","colaborador"],["corp-cadastro","cadastro","colaborador"],["corp-fin","financeiro","colaborador"],["corp-diretoria",null,"diretoria"],["corp-dev","ti","desenvolvimento"],["corp-admin",null,"administracao"]];
+  const ids={};
+  for(const [login,setor,papel] of perfis){
+    const id=await s.criarConta(login,papel==="administracao"?"Administracao":"Marketing",{superusuario:["diretoria","desenvolvimento","administracao"].includes(papel)});
+    ids[login]=id;
+    await s.banco.inserir("core_corp_perfil",{usuario_id:id,setor,papel},{retorno:null});
+  }
+  const [cac,cad,fin,dir,dev,admin]=perfis.map(()=>s.navegador());
+  for(const [b,i] of [cac,cad,fin,dir,dev,admin].map((b,i)=>[b,i]))await b.entrar(perfis[i][0]);
+  assert.equal((await cac.get("/trabalho/?aba=nova")).status,200);
+  const r=await cac.post("/trabalho/nova/",{origem:"financeiro",destino:"cadastro",titulo:"Correção fictícia de procedimento",descricao:"Uma descrição fictícia para validar o encaminhamento.",categoria:"Correção",prioridade:"normal",prazo:"2026-12-01"});
+  assert.equal(r.status,303);
+  const path=r.local;
+  assert.equal((await cac.get(path)).status,200);
+  assert.equal((await cad.get(path)).status,200);
+  assert.equal((await fin.get(path)).status,404);
+  assert.equal((await admin.get(path)).status,404);
+  assert.equal((await dir.get(path)).status,200);
+  assert.equal((await dev.get(path)).status,200);
+  assert.equal((await cac.post(path+"atualizar/",{acao:"estado",versao:"1",estado:"execucao",mensagem:"Tentativa"})).status,403);
+  assert.equal((await cad.post(path+"atualizar/",{acao:"atribuir",versao:"1",responsavel_id:ids["corp-fin"]})).status,400);
+  assert.equal((await cad.post(path+"atualizar/",{acao:"atribuir",versao:"1",responsavel_id:ids["corp-cadastro"]})).status,303);
+  assert.equal((await cad.post(path+"atualizar/",{acao:"estado",versao:"1",estado:"execucao",mensagem:"Versão antiga"})).status,409);
+  assert.equal((await cad.post(path+"atualizar/",{acao:"estado",versao:"2",estado:"execucao",mensagem:"Iniciada conferência"})).status,303);
+  assert.equal((await cad.post(path+"atualizar/",{acao:"estado",versao:"3",estado:"concluida",mensagem:"Conferência finalizada"})).status,303);
+  assert.match((await cac.get(path)).texto,/Concluída/);
+  assert.equal((await fin.get("/insights/?setor=cadastro")).status,404);
+  assert.equal((await dir.get("/insights/?setor=cadastro")).status,200);
+  assert.equal((await dev.get("/insights/")).status,200);
+  assert.equal((await fin.get("/trabalho/?setor=cadastro")).status,404);
+  assert.equal((await admin.get("/insights/")).status,404);
+  const d=await s.banco.um("SELECT origem,estado FROM core_corp_demanda WHERE titulo=?",["Correção fictícia de procedimento"]);
+  assert.equal(d.origem,"cac");assert.equal(d.estado,"concluida");
+});

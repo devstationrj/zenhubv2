@@ -23,7 +23,7 @@ const evento=async(tx,id,autor,mensagem,interno=false)=>tx.inserir("core_ti_even
 function enfeitar(c){return {...c,setor_nome:rotuloSetor(c.setor),status_nome:ESTADOS[c.status]||c.status,tipo_nome:TIPOS[c.tipo],codigo:"TI-"+String(c.id).padStart(5,"0"),finalizado:finalizado(c),atrasado:!finalizado(c)&&!!c.prazo_solucao&&c.prazo_solucao<agora()};}
 
 export function registrarChamados(app,{banco,registrar}){
-  const acesso=async(req)=>acessosTI(banco,req.usuario.id);
+  const acesso=async(req)=>["diretoria","desenvolvimento"].includes(req.corp?.papel)?["gestao_ti"]:acessosTI(banco,req.usuario.id);
   const porId=async(id,tx=banco)=>id?tx.um(baseSql+" WHERE c.id = ?",[id]):null;
   const listar=async(req,roles)=>{
     const f=filtroVisivel(req.usuario,roles);

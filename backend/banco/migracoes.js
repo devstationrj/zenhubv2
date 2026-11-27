@@ -6,6 +6,7 @@
 
 import { agoraParaBanco } from "../dominio/tempo.js";
 import { ddlChamados } from "./esquema-ti.js";
+import { ddlCorporativo } from "./esquema-corporativo.js";
 import { separarEsteirasExistentes } from "../dominio/projetos.js";
 import {
   ddlAreasTrabalho,
@@ -349,6 +350,7 @@ export const MIGRACOES = [
     descricao: "Módulo nativo de chamados e autorizações de suporte por setor.",
     async aplicar(tx) { await tx.executarDdl(ddlChamados(tx.dialeto)); },
   },
+  { id:"0043_expansao_corporativa", descricao:"Perfis explícitos, demandas intersetoriais e histórico.", async aplicar(tx){await tx.executarDdl(ddlCorporativo(tx.dialeto));} },
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

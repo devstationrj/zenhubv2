@@ -46,10 +46,13 @@
   <div class="navtopo-menu" id="menu-principal">
   <div class="menu-topo"><b>Menu</b><button class="menu-fechar" type="button" data-menu-fechar aria-label="Fechar o menu">×</button></div>
   <nav class="navtopo-abas" aria-label="Seções do painel">
-    {% if ve_aba('visao') or ve_aba('agenda') or ve_aba('demandas') or prestador_chamados %}<div class="aba-grupo" role="group" aria-label="Operação">
+    {% if ve_aba('visao') or ve_aba('agenda') or ve_aba('demandas') or prestador_chamados or (corp and (corp.setor or corp_pleno)) %}<div class="aba-grupo" role="group" aria-label="Operação">
       <span class="aba-grupo-nome" aria-hidden="true">Operação</span>
       <div class="aba-grupo-itens">
-        {{ item("visao", "visao_geral", "Visão geral") }}
+        {% if corp and (corp.setor or corp_pleno) %}
+        <a class="aba" href="{{ url('corporativo') }}" title="Área de trabalho" {% if aba == "corporativo" %}aria-current="page"{% endif %}>{{ icone("visao") }}<span>Área de trabalho</span></a>
+        <a class="aba" href="{{ url('corp_insights') }}" title="Zen Insights" {% if aba == "insights" %}aria-current="page"{% endif %}>{{ icone("metricas") }}<span>Zen Insights</span></a>
+        {% else %}{{ item("visao", "visao_geral", "Visão geral") }}{% endif %}
         {{ item("agenda", "agenda", "Agenda") }}
         {{ item("demandas", "demandas", "Demandas") }}
         {% if prestador_chamados %}

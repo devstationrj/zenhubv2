@@ -48,7 +48,7 @@
         <span>Zen Plus</span><span class="trilha-sep" aria-hidden="true">/</span><span class="trilha-atual">{{ titulo }}</span>
       </nav>
       <div class="spacer"></div>
-      {% if not pode_editar and aba != "chamados" %}
+      {% if not pode_editar and aba != "chamados" and aba != "corporativo" and aba != "insights" %}
         {# Sem isso, quem só lê acha que o painel quebrou. #}
         <span class="pill" title="Sua conta acompanha, mas não altera">Somente leitura</span>
       {% endif %}

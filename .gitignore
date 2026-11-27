@@ -33,3 +33,7 @@ claude/
 # Bancos locais fictícios; não versionar contas nem sessões.
 demo-atual.sqlite3*
 demo.sqlite3*
+
+demo-corporativa.sqlite3*
+
+media-demo-corp/

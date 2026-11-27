@@ -1,0 +1,43 @@
+// Escopo explícito: o nível administrativo legado não concede acesso corporativo pleno.
+export const SETORES=[
+  {id:"sucesso",nome:"Sucesso do Cliente",categorias:["Retorno interno","Reclamações","Melhoria de procedimentos"],foco:"Tempo de retorno e reincidência"},
+  {id:"marketing",nome:"Marketing",categorias:["Peças e materiais","Campanhas","Aprovação de conteúdo"],foco:"Entregas, revisões e tempo de produção"},
+  {id:"financeiro",nome:"Financeiro",categorias:["Conferência","Solicitação de pagamento","Aprovação administrativa"],foco:"Pendências e prazo de conferência"},
+  {id:"comercial",nome:"Comercial",categorias:["Apoio comercial","Treinamento","Materiais"],foco:"Apoio interno e capacitações"},
+  {id:"cadastro",nome:"Cadastro",categorias:["Conferência","Correção","Pendência documental"],foco:"Devoluções e tempo de tratamento"},
+  {id:"cac",nome:"CAC",categorias:["Dúvida encaminhada","Procedimento","Treinamento"],foco:"Encaminhamentos e tempo de retorno"},
+  {id:"sinistro",nome:"Sinistro",categorias:["Pendência interna","Conferência documental","Alinhamento"],foco:"Pendências por etapa"},
+  {id:"faturas",nome:"Faturas",categorias:["Verificação de cobrança","Segunda via","Regularização"],foco:"Demandas por motivo e atraso"},
+  {id:"rastreamento",nome:"Rastreamento",categorias:["Alinhamento de instalação","Equipamento","Melhoria de processo"],foco:"Prazos internos e entregas"},
+  {id:"ti",nome:"TI",categorias:["Backlog de desenvolvimento","Documentação","Teste e manutenção"],foco:"Backlog, entregas e retrabalho"}
+];
+export const ESTADOS={recebida:"Recebida",execucao:"Em execução",dependencia:"Aguardando informação",validacao:"Em validação",concluida:"Concluída",cancelada:"Cancelada"};
+export const PRIORIDADES={baixa:"Baixa",normal:"Normal",alta:"Alta"};
+export const setorValido=id=>SETORES.some(s=>s.id===id);
+export const nomeSetor=id=>SETORES.find(s=>s.id===id)?.nome??id;
+export const pleno=p=>["diretoria","desenvolvimento"].includes(p?.papel);
+export const opera=(p,d)=>Boolean(p&&(pleno(p)||p.setor===d.destino));
+export const ve=(p,d)=>Boolean(p&&(opera(p,d)||p.setor===d.origem));
+export const ativo=d=>!["concluida","cancelada"].includes(d.estado);
+export const TRANSICOES={recebida:["execucao","dependencia","cancelada"],execucao:["dependencia","validacao","concluida","cancelada"],dependencia:["execucao","validacao","cancelada"],validacao:["execucao","concluida","cancelada"],concluida:["execucao"],cancelada:[]};
+export async function perfilCorporativo(banco,id){
+  return id?await banco.um("SELECT setor,papel FROM core_corp_perfil WHERE usuario_id=?",[id]):null;
+}
+export const dataValida=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
+export const dias=(a,b)=>Math.max(0,(Date.parse(b)-Date.parse(a))/86400000);
+export function indicadores(lista,hoje,inicio="",fim=""){
+  const noPeriodo=x=>x&&(!inicio||x.slice(0,10)>=inicio)&&(!fim||x.slice(0,10)<=fim);
+  const entregas=lista.filter(d=>d.estado==="concluida"&&noPeriodo(d.concluido_em));
+  const comPrazo=entregas.filter(d=>d.prazo);
+  const tempos=entregas.map(d=>dias(d.criado_em,d.concluido_em)).sort((a,b)=>a-b);
+  const meio=Math.floor(tempos.length/2);
+  const tratadas=lista.filter(d=>noPeriodo(d.criado_em));
+  const ab=lista.filter(ativo);
+  return {abertas:ab.length,entregas:entregas.length,vencidas:ab.filter(d=>d.prazo&&d.prazo<hoje).length,
+    semPrazo:ab.filter(d=>!d.prazo).length,prazo:comPrazo.length?Math.round(100*comPrazo.filter(d=>d.concluido_em.slice(0,10)<=d.prazo).length/comPrazo.length):null,
+    mediana:tempos.length?Math.round((tempos.length%2?tempos[meio]:(tempos[meio-1]+tempos[meio])/2)*10)/10:null,
+    retrabalho:tratadas.length?Math.round(100*tratadas.filter(d=>d.devolucoes>0).length/tratadas.length):null,
+    dependencias:ab.filter(d=>d.origem!==d.destino||d.estado==="dependencia").length,
+    categorias:[...new Set(lista.map(d=>d.categoria))].map(nome=>({nome,total:lista.filter(d=>d.categoria===nome).length})).sort((a,b)=>b.total-a.total),
+    estados:Object.entries(ESTADOS).map(([id,nome])=>({nome,total:lista.filter(d=>d.estado===id).length}))};
+}

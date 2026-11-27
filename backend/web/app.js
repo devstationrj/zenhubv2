@@ -25,6 +25,8 @@ import { lerCorpo, nomeParaMostrar } from "./uploads.js";
 import { registrarAdministracao } from "./visoes/administracao.js";
 import { registrarChamados } from "./visoes/chamados.js";
 import { acessosTI } from "../dominio/chamados.js";
+import { perfilCorporativo, pleno } from "../dominio/corporativo.js";
+import { registrarCorporativo } from "./visoes/corporativo.js";
 import { registrarAgenda } from "./visoes/agenda.js";
 import { registrarContas } from "./visoes/contas.js";
 import { registrarPesquisa } from "./visoes/pesquisa.js";
@@ -128,7 +130,14 @@ export function criarApp(deps) {
       const liberadas = req.usuario && !req.usuario.senha_provisoria ? await abasLiberadas(banco) : {};
       res.locals.abas_liberadas = liberadas;
       const efetivas = req.usuario && !req.usuario.senha_provisoria ? await abasDaConta(banco, req.usuario, liberadas) : {};
-      res.locals.ve_aba = (aba) => !req.usuario?.senha_provisoria && veAba(req.usuario, aba, efetivas);
+      req.corp = req.usuario && !req.usuario.senha_provisoria ? await perfilCorporativo(banco,req.usuario.id) : null;
+      res.locals.corp = req.corp;
+      res.locals.corp_pleno = pleno(req.corp);
+      res.locals.ve_aba = (aba) => {
+        if(!req.usuario || req.usuario.senha_provisoria)return false;
+        if(req.corp&&!pleno(req.corp)&&req.corp.setor!=="marketing"&&["metricas","influenciadores","perfis"].includes(aba))return false;
+        return veAba(req.usuario,aba,efetivas);
+      };
       req.veAba = res.locals.ve_aba;
       // Abrir chamados é geral; a entrada de operação no menu exige autorização de atendimento.
       res.locals.prestador_chamados = req.veAba("chamados") && (await acessosTI(banco, req.usuario.id)).length > 0;
@@ -226,6 +235,10 @@ export function criarApp(deps) {
   registrarPesquisa(app, ctx);
   registrarPerfil(app, ctx);
   registrarEventos(app, ctx);
+  app.get("/", (req,res,next)=>{
+    if(req.corp&&(req.corp.setor||pleno(req.corp))&&!req.query.parcial&&req.query.legado!=="1")return res.redirect(303,ROTAS.corporativo);
+    return next();
+  });
   registrarInicio(app, ctx);
   registrarAgenda(app, ctx);
   registrarDemandas(app, ctx);
@@ -238,6 +251,7 @@ export function criarApp(deps) {
   registrarPaginas(app, ctx);
   registrarAdministracao(app, ctx);
   registrarChamados(app, ctx);
+  registrarCorporativo(app, ctx);
 
   app.use((req, res) => {
     if (req.usuario) return res.status(404).renderizar("paginas/404.html", { titulo: "Não encontrado", mensagem: "Esta página não existe." });

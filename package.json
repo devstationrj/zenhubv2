@@ -13,6 +13,8 @@
     "migrar": "node backend/cli.js migrar",
     "popular": "node backend/cli.js popular-inicial",
     "demo:usuarios": "node backend/banco/usuarios-demo.js",
+    "demo:corporativa": "node backend/banco/corporativa-demo.js",
+    "demo:servir": "node backend/servidor-demo.js",
     "superusuario": "node backend/cli.js criar-superusuario",
     "coletar": "node backend/cli.js coletar",
     "test": "node --test --test-timeout=60000 \"test/**/*.test.js\"",
