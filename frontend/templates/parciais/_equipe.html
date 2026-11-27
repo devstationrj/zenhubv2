@@ -15,7 +15,7 @@
 {% if ver == 'empresa' %}
 {% if pode_organograma %}
 <div class="org-editor-bar">
-  <div><b>Editor da estrutura</b><small>Crie níveis, altere equipes e reorganize pessoas. A posição visual não concede perfis corporativos.</small></div>
+  <div><b>Editor da estrutura</b></div>
   <div class="org-editor-acoes">
   {% if editar_estrutura %}
     <a class="btn primary" href="{{ url('org_nova') }}">Nova equipe / nível</a>
@@ -27,7 +27,7 @@
 </div>
 {% endif %}
 {{ organograma(raiz, equipes, sem_equipe, { administrar: editar_estrutura, arrastar: editar_estrutura, estrutura: true }) }}
-{% if editar_estrutura %}<p class="tip">Arraste o título para alterar a subordinação ou a ordem. Arraste membros para mover ou manter em duas equipes. Vínculos com equipes podem alterar acessos nativos de equipe; confira antes de salvar.</p>{% endif %}
+{% if editar_estrutura %}<p class="tip">Arraste pelo título: abaixo de uma equipe = subordinada; ao lado = mesmo nível; no topo Zen = primeiro nível. Arraste pessoas entre setores ou para Sem equipe. Alt + arraste mantém também o vínculo de origem. A participação em equipes pode alterar acessos herdados.</p>{% endif %}
 {% else %}
 {% if minhas | length > 1 %}<nav class="minhas-equipes-seletor" aria-label="Suas equipes">{% for e in minhas %}<a class="btn {% if e.id == equipe.id %}primary{% endif %}" href="{{ url('equipe') }}?equipe={{ e.id }}" {% if e.id == equipe.id %}aria-current="page"{% endif %}>{{ e.nome }}</a>{% endfor %}</nav>{% endif %}
 {% if equipe %}

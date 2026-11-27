@@ -41,4 +41,21 @@
 
 .org-editor-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 16px;margin-bottom:16px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}.org-editor-bar>div:first-child{display:grid;gap:4px;max-width:480px}.org-editor-bar small{color:var(--muted);font-size:12px;line-height:1.5}.org-editor-acoes{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.org-editor-acoes .btn{white-space:normal}.organograma .org-empresa .org-no-texto{overflow-wrap:anywhere}.organograma .org-acoes{margin-top:0}
 
-.organograma .org-pai-editavel{display:block;color:var(--muted);font-size:10px;overflow-wrap:anywhere}.organograma .org-mover-equipe{grid-column:1/-1}.organograma .org-mover-lider{font-size:10.5px;color:var(--accent);text-decoration:none;margin-top:-5px}.organograma .org-mover-lider:hover{text-decoration:underline}.organograma .org-pessoa-acao{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:23px;min-height:23px;color:var(--ink-2);font-size:16px;text-decoration:none;border-radius:4px;line-height:1}.organograma .org-pessoa-acao:hover,.organograma .org-pessoa-acao:focus-visible{background:var(--surface-3);color:var(--ink)}.organograma [data-org-mover-equipe]{touch-action:pan-y}
+/* O cartão permanece limpo: as zonas aparecem somente durante o arraste. */
+.organograma .org-editar-discreto{display:flex;flex:none;align-items:center;justify-content:center;width:19px;height:19px;border-radius:4px;color:var(--muted);margin-top:-2px}
+.organograma .org-editar-discreto:hover,.organograma .org-editar-discreto:focus-visible{background:var(--surface-3);color:var(--ink)}
+.organograma .org-editar-discreto svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+[data-org-arrastar] [data-org-mover-equipe],[data-org-arrastar] [data-org-pessoa]{touch-action:none;cursor:grab;user-select:none}
+[data-org-arrastar] img{-webkit-user-drag:none}
+.org-arrastando .org-equipe.org-alvo{outline:none;background:var(--surface)}
+.org-arrastando .org-equipe.org-alvo[data-org-drop="dentro"]{outline:2px solid var(--accent);outline-offset:2px}
+.org-arrastando .org-equipe.org-alvo[data-org-drop="antes"]{box-shadow:-4px 0 0 var(--accent)}
+.org-arrastando .org-equipe.org-alvo[data-org-drop="depois"]{box-shadow:4px 0 0 var(--accent)}
+.org-arrastando .org-equipe.org-alvo[data-org-drop="pessoa"]{outline:2px solid var(--accent);outline-offset:2px}
+.org-arrastando .org-raiz.org-alvo,.org-arrastando .org-sem-equipe.org-alvo{outline:2px solid var(--accent);outline-offset:4px}
+.org-drop-indicador{position:fixed;z-index:1001;pointer-events:none;display:block;background:var(--accent);color:var(--surface);border-radius:3px;box-shadow:0 0 0 1px var(--surface)}
+.org-drop-legenda{position:fixed;z-index:1002;pointer-events:none;max-width:min(300px,90vw);padding:5px 10px;border-radius:6px;background:var(--surface);color:var(--ink);border:1px solid var(--accent);font-size:12px;box-shadow:0 4px 14px #0003;white-space:normal}
+.org-fantasma{z-index:1000!important;pointer-events:none!important;opacity:.9}
+.org-fantasma *{pointer-events:none!important}
+.org-editor-bar{padding:8px 10px;margin-bottom:8px;background:transparent;border:0}
+.org-editor-acoes .btn{font-size:12px;min-height:30px}

@@ -88,7 +88,7 @@ try {
     const tamanho = (largura, altura, movel = false) => call("Emulation.setDeviceMetricsOverride", { width: largura, height: altura, deviceScaleFactor: 1, mobile: movel });
     const tema = (t) => evaluate(`localStorage.setItem("central-zen:tema", ${JSON.stringify(t)}); document.documentElement.setAttribute("data-tema", ${JSON.stringify(t)}); true`);
     const centro = (seletor) => evaluate(`(() => { const r = document.querySelector(${JSON.stringify(seletor)}).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
-    const mouse = (type, x, y, button = "left") => call("Input.dispatchMouseEvent", { type, x, y, button, buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
+    const mouse = (type, x, y, button = "left", modifiers = 0) => call("Input.dispatchMouseEvent", { type, x, y, button, modifiers, buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
     async function arrastar(de, para) {
       const a = await centro(de), b = await centro(para);
       await mouse("mousePressed", a.x, a.y);
@@ -135,12 +135,7 @@ try {
   await adm.foto("06-admin-arrastando");
   const alvo = await adm.centro(`[data-org-equipe="${financeiro}"] .org-membros`);
   await adm.mouse("mouseReleased", alvo.x, alvo.y);
-  await adm.esperar(() => adm.evaluate("!!document.querySelector('.org-menu')"), "o menu mover/manter não abriu");
-  assert.match(await adm.evaluate("document.querySelector('.org-menu').textContent"), /Mover para Financeiro/);
-  assert.match(await adm.evaluate("document.querySelector('.org-menu').textContent"), /Manter em Marketing e em Financeiro/);
-  passo("07-admin-menu");
-  await adm.foto("07-admin-menu");
-  await adm.evaluate("document.querySelector('.org-menu [data-modo=\"mover\"]').click(); true");
+  assert.ok(await adm.evaluate("!document.querySelector('.org-menu')"),"movimento direto, sem menu");
   await adm.esperar(async () => (await membros(financeiro)).includes("Erichris"), "o banco não recebeu a mudança");
   assert.deepEqual(await membros(marketing), ["Matheus Passos", "Thais"]);
   // O bloco é vivo: a tela de quem administra e a de quem só lê recebem a mudança pelo SSE.
@@ -151,13 +146,11 @@ try {
   passo("08-admin-depois-de-mover");
   await adm.foto("08-admin-depois-de-mover");
 
-  // Thais (Marketing) para o Corporativo: "Manter nas duas" (clonar).
+  // Alt + arrastar mantém os dois vínculos, sem menu.
   const thais = await pessoa("Thais");
   await adm.arrastar(`[data-org-pessoa="${thais}"]`, `[data-org-equipe="${corporativo}"] .org-membros`);
   const alvo2 = await adm.centro(`[data-org-equipe="${corporativo}"] .org-membros`);
-  await adm.mouse("mouseReleased", alvo2.x, alvo2.y);
-  await adm.esperar(() => adm.evaluate("!!document.querySelector('.org-menu')"), "menu do clone");
-  await adm.evaluate("document.querySelector('.org-menu [data-modo=\"clonar\"]').click(); true");
+  await adm.mouse("mouseReleased", alvo2.x, alvo2.y, "left", 1);
   await adm.esperar(async () => (await membros(corporativo)).includes("Thais"), "clonar não gravou");
   assert.ok((await membros(marketing)).includes("Thais"), "clonar mantém na origem");
   await adm.esperar(() => adm.evaluate(`document.querySelectorAll('[data-org-pessoa="${thais}"]').length === 2`), "a tela não mostra a pessoa nas duas");
@@ -188,15 +181,14 @@ try {
 
   // A hierarquia (04/11/2026): arrastar o Financeiro pelo título para dentro do Corporativo.
   await adm.navegar("/equipe/?ver=empresa");
-  await adm.arrastar(`[data-org-mover-equipe="${financeiro}"]`, `[data-org-equipe="${corporativo}"] .org-equipe-topo`);
-  assert.ok(await adm.evaluate("!!document.querySelector('.org-fantasma.org-equipe')"), "o título da equipe viaja");
-  const alvoEq = await adm.centro(`[data-org-equipe="${corporativo}"] .org-equipe-topo`);
-  await adm.mouse("mouseReleased", alvoEq.x, alvoEq.y);
-  await adm.esperar(() => adm.evaluate("!!document.querySelector('.org-menu')"), "o menu dentro/antes/depois não abriu");
-  assert.match(await adm.evaluate("document.querySelector('.org-menu').textContent"), /Abaixo de Corporativo[\s\S]*Antes de Corporativo[\s\S]*Depois de Corporativo/);
-  passo("09b-admin-menu-equipe");
-  await adm.foto("09b-admin-menu-equipe");
-  await adm.evaluate("document.querySelector('.org-menu [data-modo=\"dentro\"]').click(); true");
+  const inicioEq = await adm.centro(`[data-org-mover-equipe="${financeiro}"]`);
+  const alvoEq = await adm.evaluate(`(() => {const r=document.querySelector('[data-org-equipe="${corporativo}"]').getBoundingClientRect();return {x:r.left+r.width/2,y:r.bottom+12};})()`);
+  await adm.mouse("mousePressed",inicioEq.x,inicioEq.y);
+  for(let i=1;i<=8;i++)await adm.mouse("mouseMoved",inicioEq.x+(alvoEq.x-inicioEq.x)*i/8,inicioEq.y+(alvoEq.y-inicioEq.y)*i/8);
+  assert.ok(await adm.evaluate("!!document.querySelector('.org-fantasma.org-equipe')"),"o título acompanha o mouse");
+  assert.equal(await adm.evaluate("document.querySelector('.org-drop-legenda')?.textContent"),"Abaixo de Corporativo");
+  await adm.mouse("mouseReleased",alvoEq.x,alvoEq.y);
+  assert.ok(await adm.evaluate("!document.querySelector('.org-menu')"),"subordinação direta");
   await adm.esperar(async () => (await app.banco.um("SELECT pai_id FROM core_equipe WHERE id = ?", [financeiro])).pai_id === corporativo, "a hierarquia não gravou");
   await adm.esperar(() => adm.evaluate(`document.querySelector('[data-org-equipe="${financeiro}"]')?.getAttribute('data-org-pai') === '${corporativo}'`), "a filha não apareceu abaixo da equipe de cima");
   await adm.esperar(() => adm.evaluate("(document.querySelector('[data-org-fios] path')?.getAttribute('d') || '').split('M').length > 3"), "os fios não foram desenhados");
@@ -210,6 +202,23 @@ try {
   passo("09d-leitor-hierarquia");
   await leitor.foto("09d-leitor-hierarquia");
   await frente(adm);
+
+  // Desvincular no topo e reordenar pela lateral.
+  await adm.arrastar(`[data-org-mover-equipe="${financeiro}"]`, '[data-org-raiz]');
+  const raiz = await adm.centro('[data-org-raiz]');
+  await adm.mouse("mouseReleased",raiz.x,raiz.y);
+  await adm.esperar(async () => (await app.banco.um("SELECT pai_id FROM core_equipe WHERE id=?", [financeiro])).pai_id == null, "raiz não desvinculou");
+  await adm.esperar(() => adm.evaluate(`document.querySelector('[data-org-equipe="${financeiro}"]')?.getAttribute('data-org-pai') === 'raiz'`),"tela não atualizou raiz");
+  const lateral = await adm.evaluate(`(() => {const r=document.querySelector('[data-org-equipe="${corporativo}"]').getBoundingClientRect();return {x:r.left+4,y:r.top+r.height/2};})()`);
+  const inicio = await adm.centro(`[data-org-mover-equipe="${financeiro}"]`);
+  await adm.mouse("mousePressed",inicio.x,inicio.y);
+  await adm.mouse("mouseMoved",lateral.x,lateral.y);
+  await adm.mouse("mouseReleased",lateral.x,lateral.y);
+  await adm.esperar(async () => {
+    const f=await app.banco.um("SELECT pai_id,posicao FROM core_equipe WHERE id=?",[financeiro]);
+    const c=await app.banco.um("SELECT posicao FROM core_equipe WHERE id=?",[corporativo]);
+    return f.pai_id==null&&f.posicao<c.posicao;
+  },"lateral não reordenou");
 
   // A paleta: uma cor nova em hexadecimal, usada na equipe do Marketing.
   await ale.get("/cadastro/cor/novo/");

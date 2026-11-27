@@ -1,293 +1,161 @@
-// Arrastar pessoas no organograma (04/11/2026): na tela Equipe > Toda a empresa e na
-// Administração. Pega-se uma pessoa (chip de membro ou o bloco do líder) e solta-se
-// numa equipe ou em "Sem equipe". Ao soltar numa equipe vinda de outra, um menu
-// pergunta: mover, ou manter nas duas (clonar). Grava em POST /equipe/mover/ (o
-// endereço vem em data-org-arrastar; só quem administra recebe o atributo — a rota
-// confere de novo). No celular, segure a pessoa um instante antes de arrastar.
-(function () {
+// Arraste direto: embaixo subordina, nas laterais reordena, na raiz desvincula.
+(function(){
   "use strict";
-
-  var LIMIAR = 6; // px até virar arraste
-  var ESPERA_TOQUE = 280; // ms segurando, no toque
-
-  function csrf() {
-    var meta = document.querySelector('meta[name="csrf-token"]');
-    return meta ? meta.getAttribute("content") : "";
+  var p=null, ocupado=false, indicador=null, legenda=null, aviso=null, quadro=0, suprimirClique=false;
+  function csrf(){return document.querySelector('meta[name="csrf-token"]')?.content||"";}
+  function avisar(texto){
+    if(!aviso){aviso=document.createElement("div");aviso.className="org-aviso";aviso.setAttribute("role","status");document.body.appendChild(aviso);}
+    aviso.textContent=texto;aviso.classList.add("visivel");clearTimeout(aviso._t);
+    aviso._t=setTimeout(()=>aviso.classList.remove("visivel"),4000);
   }
-
-  var raiz = null; // [data-org-arrastar] ativo
-  var pegando = null; // { el, pessoa, nome, de, deNome, x0, y0, dx, dy, ativo, fantasma, temporizador, pointerId }
-  var menu = null;
-  var aviso = null;
-  var ultimoArraste = 0;
-
-  function equipeDe(el) {
-    var caixa = el.closest("[data-org-equipe]");
-    return caixa ? { id: caixa.getAttribute("data-org-equipe"), nome: caixa.getAttribute("data-org-nome"), el: caixa } : null;
-  }
-
-  function alvoEm(x, y) {
-    var el = document.elementFromPoint(x, y);
-    if (!el || !raiz.contains(el)) return null;
-    return equipeDe(el);
-  }
-
-  function marcarAlvo(alvo) {
-    raiz.querySelectorAll(".org-alvo").forEach(function (e) { e.classList.remove("org-alvo"); });
-    if (alvo && (pegando.equipe || alvo.id !== pegando.de)) alvo.el.classList.add("org-alvo");
-  }
-
-  function fecharMenu() { if (menu) { menu.remove(); menu = null; } }
-
-  function avisar(texto) {
-    if (!aviso) {
-      aviso = document.createElement("div");
-      aviso.className = "org-aviso";
-      aviso.setAttribute("role", "status");
-      document.body.appendChild(aviso);
+  function equipe(el){return el?.closest("[data-org-equipe]");}
+  function id(el){return el?.getAttribute("data-org-equipe")||"";}
+  function nome(el){return el?.getAttribute("data-org-nome")||"";}
+  function dentro(x,y,r){return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;}
+  function visivel(el,r){return r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth;}
+  function elegivel(s,el){
+    if(id(el)===s.equipe||id(el)==="0")return false;
+    // Não oferecer os próprios descendentes, nem na faixa inferior nem nas laterais.
+    var pai=el.getAttribute("data-org-pai"),vistos=new Set();
+    while(pai&&pai!=="raiz"&&!vistos.has(pai)){
+      if(pai===s.equipe)return false;
+      vistos.add(pai);
+      var e=s.area.querySelector('[data-org-equipe="'+pai+'"]');
+      pai=e?.getAttribute("data-org-pai");
     }
-    aviso.textContent = texto;
-    aviso.classList.add("visivel");
-    clearTimeout(aviso._t);
-    aviso._t = setTimeout(function () { aviso.classList.remove("visivel"); }, 4000);
+    return true;
   }
-
-  function enviar(dados) {
-    var area = raiz;
-    area.classList.add("org-gravando");
-    return fetch(area.getAttribute("data-org-arrastar"), {
-      method: "POST", credentials: "same-origin", body: new URLSearchParams(dados),
-      headers: { "X-Requested-With": "fetch", "X-CSRF-Token": csrf(), "Content-Type": "application/x-www-form-urlencoded" },
-    }).then(function (r) {
-      if (r.status === 204) {
-        // Confirmação do servidor: atualizar mesmo se o SSE estiver desconectado.
-        location.reload();
-        return;
+  function alvo(s,x,y){
+    var ar=s.area.getBoundingClientRect();
+    if(!dentro(x,y,ar)||x<0||x>innerWidth||y<0||y>innerHeight)return null;
+    var hit=document.elementFromPoint(x,y);
+    if(!hit||!s.area.contains(hit))return null;
+    var root=hit.closest("[data-org-raiz]"),card=equipe(hit);
+    if(!s.equipe){
+      if(!card||id(card)===s.de)return null;
+      return {el:card,id:id(card),modo:"pessoa",texto:id(card)==="0"?"Desvincular de "+s.deNome:(s.alt&&s.de!=="0"?"Manter também em ":"Mover para ")+nome(card)};
+    }
+    if(root)return {el:root,id:"",modo:"dentro",texto:"Primeiro nível · desvincular"};
+    if(card&&id(card)!=="0"){
+      if(!elegivel(s,card))return null;
+      var r=card.getBoundingClientRect(), margem=Math.min(30,r.width*.19);
+      var modo=x<r.left+margem?"antes":x>r.right-margem?"depois":"dentro";
+      return {el:card,id:id(card),modo:modo,texto:modo==="antes"?"Antes de "+nome(card):modo==="depois"?"Depois de "+nome(card):"Abaixo de "+nome(card)};
+    }
+    // Espaço entre os cards: escolher apenas a zona vizinha ao cartão.
+    // Faixa inferior cria um filho; faixas laterais inserem um irmão.
+    var melhor=null,dist=Infinity;
+    s.area.querySelectorAll(".org-equipe[data-org-equipe]").forEach(function(el){
+      if(!elegivel(s,el))return;
+      var r=el.getBoundingClientRect();if(!visivel(el,r))return;
+      var modo=null,d=Infinity;
+      if(y>=r.bottom&&y<=r.bottom+34&&x>=r.left&&x<=r.right){modo="dentro";d=y-r.bottom;}
+      else if(y>=r.top&&y<=r.bottom&&x>=r.left-18&&x<r.left){modo="antes";d=r.left-x;}
+      else if(y>=r.top&&y<=r.bottom&&x>r.right&&x<=r.right+18){modo="depois";d=x-r.right;}
+      if(modo&&d<dist){dist=d;melhor={el:el,id:id(el),modo:modo,texto:modo==="dentro"?"Abaixo de "+nome(el):modo==="antes"?"Antes de "+nome(el):"Depois de "+nome(el)};}
+    });
+    return melhor;
+  }
+  function limparMarca(s){
+    s.area.querySelectorAll(".org-alvo").forEach(el=>{el.classList.remove("org-alvo");el.removeAttribute("data-org-drop");});
+    indicador?.remove();indicador=null;legenda?.remove();legenda=null;
+  }
+  function pintar(s,a){
+    limparMarca(s);
+    if(!a)return;
+    a.el.classList.add("org-alvo");a.el.setAttribute("data-org-drop",a.modo);
+    var r=a.el.getBoundingClientRect();
+    if(s.equipe&&a.id){
+      indicador=document.createElement("div");indicador.className="org-drop-indicador";
+      var lateral=a.modo!=="dentro";
+      Object.assign(indicador.style,{left:(lateral?(a.modo==="antes"?r.left-5:r.right+1):r.left)+"px",top:(lateral?r.top:r.bottom+6)+"px",width:(lateral?4:r.width)+"px",height:(lateral?r.height:4)+"px"});
+      document.body.appendChild(indicador);
+    }
+    legenda=document.createElement("div");legenda.className="org-drop-legenda";legenda.textContent=a.texto;
+    document.body.appendChild(legenda);
+    var w=legenda.offsetWidth,h=legenda.offsetHeight;
+    Object.assign(legenda.style,{left:Math.max(8,Math.min(innerWidth-w-8,s.x+14))+"px",top:Math.max(8,Math.min(innerHeight-h-8,s.y+18))+"px"});
+  }
+  function atualizar(s){
+    if(!s.ativo)return;
+    s.ghost.style.transform="translate("+(s.x-s.dx)+"px,"+(s.y-s.dy)+"px)";
+    pintar(s,alvo(s,s.x,s.y));
+  }
+  function iniciar(s){
+    s.ativo=true;window.getSelection()?.removeAllRanges();
+    var f=s.el.cloneNode(true);
+    f.classList.add("org-fantasma");f.removeAttribute("data-org-equipe");f.removeAttribute("data-org-pessoa");
+    f.querySelectorAll("a,button").forEach(el=>el.removeAttribute("href"));
+    if(s.equipe)f.querySelectorAll(".org-lider,.org-membros,.org-acoes,.org-descricao,.org-editar-discreto,.org-pai-de").forEach(el=>el.remove());
+    f.style.width=s.el.getBoundingClientRect().width+"px";f.setAttribute("aria-hidden","true");
+    document.body.appendChild(f);s.ghost=f;
+    s.el.classList.add("org-pegando");s.area.classList.add("org-arrastando");atualizar(s);
+    // Autoscroll contínuo para alcançar níveis distantes sem soltar o card.
+    function rolar(){
+      if(p!==s||!s.ativo)return;
+      var r=s.area.getBoundingClientRect(),mudou=false,vel=0;
+      if(s.x<Math.max(0,r.left)+32)vel=-12;
+      else if(s.x>Math.min(innerWidth,r.right)-32)vel=12;
+      if(vel){var antes=s.area.scrollLeft;s.area.scrollLeft+=vel;mudou=s.area.scrollLeft!==antes;}
+      var dy=s.y<80?-12:s.y>innerHeight-70?12:0;
+      if(dy){
+        var sc=s.area.parentElement;
+        while(sc&&sc!==document.body&&!(sc.scrollHeight>sc.clientHeight+2&&/auto|scroll/.test(getComputedStyle(sc).overflowY)))sc=sc.parentElement;
+        var container=sc&&sc!==document.body?sc:document.scrollingElement;
+        if(container){var ant=container.scrollTop;container.scrollTop+=dy;mudou=mudou||ant!==container.scrollTop;}
       }
-      return r.json().catch(function () { return {}; }).then(function (j) { avisar(j.erro || "Não deu para mover. Recarregue a tela."); });
-    }).catch(function () { avisar("Sem conexão. Tente de novo."); })
-      .finally(function () { area.classList.remove("org-gravando"); });
-  }
-
-  function abrirMenu(p, alvo, dados) {
-    fecharMenu();
-    menu = document.createElement("div");
-    menu.className = "org-menu";
-    menu.setAttribute("role", "dialog");
-    menu.setAttribute("aria-label", "O que fazer com " + p.nome);
-    var titulo = document.createElement("p");
-    titulo.textContent = p.nome + " → " + alvo.nome;
-    menu.appendChild(titulo);
-    [["mover", "Mover para " + alvo.nome, "btn primary tiny"],
-      ["clonar", "Manter em " + p.deNome + " e em " + alvo.nome, "btn tiny"],
-      ["cancelar", "Cancelar", "btn tiny ghost"]].forEach(function (b) {
-      var botao = document.createElement("button");
-      botao.type = "button";
-      botao.className = b[2];
-      botao.setAttribute("data-modo", b[0]);
-      botao.textContent = b[1];
-      menu.appendChild(botao);
-    });
-    document.body.appendChild(menu);
-    var r = alvo.el.getBoundingClientRect();
-    menu.style.left = Math.max(8, Math.min(window.innerWidth - menu.offsetWidth - 8, r.left + 12)) + "px";
-    menu.style.top = Math.max(8, Math.min(window.innerHeight - menu.offsetHeight - 8, r.top + 12)) + "px";
-    menu.addEventListener("click", function (e) {
-      var b = e.target.closest("[data-modo]");
-      if (!b) return;
-      var modo = b.getAttribute("data-modo");
-      fecharMenu();
-      if (modo === "cancelar") return;
-      dados.modo = modo;
-      enviar(dados);
-    });
-    menu.querySelector('[data-modo="mover"]').focus();
-  }
-
-  function concluir(p, alvo) {
-    var dados = { pessoa: p.pessoa, de: p.de === "0" ? "" : p.de, para: alvo.id === "0" ? "" : alvo.id, modo: "mover" };
-    if (!dados.de && !dados.para) return; // de "sem equipe" para "sem equipe"
-    if (dados.de && dados.para) return abrirMenu(p, alvo, dados); // mover ou manter nas duas?
-    enviar(dados);
-  }
-
-  // ---------------------------------------------------------------- equipes
-  // Arrastar uma equipe pelo titulo: solta-se na raiz (sobe para o primeiro nivel) ou
-  // em outra equipe, e o menu pergunta: dentro dela, antes ou depois dela.
-  function alvoDeEquipeEm(x, y) {
-    var el = document.elementFromPoint(x, y);
-    if (!el || !raiz.contains(el)) return null;
-    var r = el.closest("[data-org-raiz]");
-    if (r) return { id: "", nome: "o primeiro nível", el: r, raiz: true };
-    var caixa = el.closest("[data-org-equipe]");
-    if (!caixa || caixa.getAttribute("data-org-equipe") === "0" || pegando.el.contains(caixa)) return null;
-    return { id: caixa.getAttribute("data-org-equipe"), nome: caixa.getAttribute("data-org-nome"), el: caixa };
-  }
-
-  function enviarEquipe(dados) {
-    var area = raiz;
-    area.classList.add("org-gravando");
-    return fetch(area.getAttribute("data-org-arrastar-equipe"), {
-      method: "POST", credentials: "same-origin", body: new URLSearchParams(dados),
-      headers: { "X-Requested-With": "fetch", "X-CSRF-Token": csrf(), "Content-Type": "application/x-www-form-urlencoded" },
-    }).then(function (r) {
-      if (r.status === 204) { location.reload(); return; }
-      return r.json().catch(function () { return {}; }).then(function (j) { avisar(j.erro || "Não deu para mover a equipe. Recarregue a tela."); });
-    }).catch(function () { avisar("Sem conexão. Tente de novo."); })
-      .finally(function () { area.classList.remove("org-gravando"); });
-  }
-
-  function menuDeEquipe(p, alvo) {
-    fecharMenu();
-    menu = document.createElement("div");
-    menu.className = "org-menu";
-    menu.setAttribute("role", "dialog");
-    menu.setAttribute("aria-label", "Onde fica " + p.nome);
-    var titulo = document.createElement("p");
-    titulo.textContent = p.nome + " → " + alvo.nome;
-    menu.appendChild(titulo);
-    [["dentro", "Abaixo de " + alvo.nome, "btn primary tiny"],
-      ["antes", "Antes de " + alvo.nome, "btn tiny"],
-      ["depois", "Depois de " + alvo.nome, "btn tiny"],
-      ["cancelar", "Cancelar", "btn tiny ghost"]].forEach(function (b) {
-      var botao = document.createElement("button");
-      botao.type = "button";
-      botao.className = b[2];
-      botao.setAttribute("data-modo", b[0]);
-      botao.textContent = b[1];
-      menu.appendChild(botao);
-    });
-    document.body.appendChild(menu);
-    var r = alvo.el.getBoundingClientRect();
-    menu.style.left = Math.max(8, Math.min(window.innerWidth - menu.offsetWidth - 8, r.left + 12)) + "px";
-    menu.style.top = Math.max(8, Math.min(window.innerHeight - menu.offsetHeight - 8, r.top + 12)) + "px";
-    menu.addEventListener("click", function (e) {
-      var b = e.target.closest("[data-modo]");
-      if (!b) return;
-      var modo = b.getAttribute("data-modo");
-      fecharMenu();
-      if (modo === "cancelar") return;
-      enviarEquipe({ equipe: p.equipe, alvo: alvo.id, modo: modo });
-    });
-    menu.querySelector('[data-modo="dentro"]').focus();
-  }
-
-  function concluirEquipe(p, alvo) {
-    if (alvo.raiz) return enviarEquipe({ equipe: p.equipe, alvo: "", modo: "dentro" });
-    menuDeEquipe(p, alvo);
-  }
-
-  function limpar() {
-    if (!pegando) return;
-    clearTimeout(pegando.temporizador);
-    if (pegando.fantasma) pegando.fantasma.remove();
-    pegando.el.classList.remove("org-pegando");
-    if (raiz) {
-      raiz.classList.remove("org-arrastando");
-      raiz.querySelectorAll(".org-alvo").forEach(function (e) { e.classList.remove("org-alvo"); });
+      if(mudou)atualizar(s);
+      quadro=requestAnimationFrame(rolar);
     }
-    try { pegando.el.releasePointerCapture(pegando.pointerId); } catch (_) { /* sem captura */ }
-    pegando = null;
+    quadro=requestAnimationFrame(rolar);
   }
-
-  function mover(p, e) {
-    p.fantasma.style.transform = "translate(" + (e.clientX - p.dx) + "px, " + (e.clientY - p.dy) + "px) rotate(2deg)";
-    marcarAlvo(p.equipe ? alvoDeEquipeEm(e.clientX, e.clientY) : alvoEm(e.clientX, e.clientY));
+  function limpar(){
+    if(!p)return;
+    var s=p;p=null;cancelAnimationFrame(quadro);limparMarca(s);
+    s.ghost?.remove();s.el.classList.remove("org-pegando");s.area.classList.remove("org-arrastando");
+    try{s.el.releasePointerCapture(s.pointerId);}catch(_){}
   }
-
-  function comecar(p, e) {
-    p.ativo = true;
-    var sel = window.getSelection && window.getSelection();
-    if (sel && sel.removeAllRanges) sel.removeAllRanges();
-    var f = p.el.cloneNode(true);
-    f.classList.add("org-fantasma");
-    f.removeAttribute("data-org-pessoa");
-    f.removeAttribute("data-org-equipe");
-    if (p.equipe) { // da equipe, so o titulo viaja
-      f.querySelectorAll(".org-lider, .org-membros, .org-acoes, .org-descricao").forEach(function (n) { n.remove(); });
-      f.style.width = "";
-    } else f.style.width = p.el.getBoundingClientRect().width + "px";
-    document.body.appendChild(f);
-    p.fantasma = f;
-    p.el.classList.add("org-pegando");
-    raiz.classList.add("org-arrastando");
-    mover(p, e);
+  async function gravar(s,a){
+    if(ocupado)return;ocupado=true;s.area.classList.add("org-gravando");
+    var de=s.de==="0"?"":s.de,para=a.id==="0"?"":a.id;
+    var dados=s.equipe?{equipe:s.equipe,alvo:a.id,modo:a.modo}:{pessoa:s.pessoa,de:de,para:para,modo:s.alt&&de&&para?"clonar":"mover"};
+    var url=s.area.getAttribute(s.equipe?"data-org-arrastar-equipe":"data-org-arrastar");
+    try{
+      var r=await fetch(url,{method:"POST",credentials:"same-origin",body:new URLSearchParams(dados),headers:{"X-Requested-With":"fetch","X-CSRF-Token":csrf(),"Content-Type":"application/x-www-form-urlencoded"}});
+      if(r.status===204){location.reload();return;}
+      var j=await r.json().catch(()=>({}));avisar(j.erro||"Não foi possível mover. Recarregue a página.");
+    }catch(_){avisar("Sem conexão. Tente novamente.");}
+    finally{ocupado=false;s.area.classList.remove("org-gravando");}
   }
-
-  document.addEventListener("pointerdown", function (e) {
-    var r = e.target.closest("[data-org-arrastar]");
-    if (!r) return;
-    if (e.pointerType === "mouse" && e.button !== 0) return;
-    var cabecalho = e.target.closest("[data-org-mover-equipe]");
-    var el = cabecalho ? cabecalho.closest("[data-org-equipe]") : e.target.closest("[data-org-pessoa]");
-    if (!el || pegando || r.classList.contains("org-gravando")) return;
-    var controle = e.target.closest("a, button, input, select, textarea");
-    // O próprio cartão do líder é um link; o clique simples continua abrindo a edição.
-    // Links de ação dentro dos chips não iniciam o arraste.
-    if (controle && !(controle === el && el.matches("a.org-lider-editar[data-org-pessoa]"))) return;
-    if(e.pointerType === "mouse") e.preventDefault();
-    fecharMenu();
-    raiz = r;
-    var de = cabecalho ? null : equipeDe(el);
-    var caixa = el.getBoundingClientRect();
-    pegando = {
-      el: el,
-      equipe: cabecalho ? el.getAttribute("data-org-equipe") : null,
-      pessoa: cabecalho ? null : el.getAttribute("data-org-pessoa"),
-      nome: cabecalho ? el.getAttribute("data-org-nome") : el.getAttribute("data-org-pessoa-nome"),
-      de: de ? de.id : "0", deNome: de ? de.nome : "Sem equipe",
-      x0: e.clientX, y0: e.clientY, dx: e.clientX - caixa.left, dy: e.clientY - caixa.top,
-      ativo: false, pointerId: e.pointerId, fantasma: null, temporizador: 0,
-    };
-    try { el.setPointerCapture(e.pointerId); } catch (_) { /* sem captura */ }
-    if (e.pointerType !== "mouse") {
-      pegando.temporizador = setTimeout(function () { if (pegando && !pegando.ativo) comecar(pegando, e); }, ESPERA_TOQUE);
-    }
+  document.addEventListener("dragstart",e=>{if(e.target.closest("[data-org-arrastar]"))e.preventDefault();});
+  document.addEventListener("pointerdown",function(e){
+    if(p||ocupado||e.button!==0||!e.isPrimary)return;
+    var area=e.target.closest("[data-org-arrastar]");if(!area)return;
+    var cab=e.target.closest("[data-org-mover-equipe]"),el=cab?equipe(cab):e.target.closest("[data-org-pessoa]");
+    if(!el)return;
+    var controle=e.target.closest("a,button,input,select,textarea");
+    if(controle&&!(controle===el&&el.matches("a.org-lider-editar[data-org-pessoa]")))return;
+    var r=el.getBoundingClientRect(),origem=equipe(el);
+    p={el,area,equipe:cab?id(el):null,pessoa:cab?null:el.getAttribute("data-org-pessoa"),de:cab?"0":id(origem)||"0",deNome:nome(origem),pointerId:e.pointerId,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,dx:e.clientX-r.left,dy:e.clientY-r.top,alt:e.altKey,ativo:false};
+    try{el.setPointerCapture(e.pointerId);}catch(_){}
   });
-
-  document.addEventListener("pointermove", function (e) {
-    if (!pegando || pegando.pointerId !== e.pointerId) return;
-    if (!pegando.ativo) {
-      var longe = Math.abs(e.clientX - pegando.x0) > LIMIAR || Math.abs(e.clientY - pegando.y0) > LIMIAR;
-      if (!longe) return;
-      if (e.pointerType !== "mouse") { limpar(); return; } // no toque, mover antes de segurar é rolar a tela
-      comecar(pegando, e);
-    }
-    e.preventDefault();
-    mover(pegando, e);
+  document.addEventListener("pointermove",function(e){
+    if(!p||p.pointerId!==e.pointerId)return;
+    p.x=e.clientX;p.y=e.clientY;p.alt=e.altKey;
+    if(!p.ativo&&Math.hypot(p.x-p.x0,p.y-p.y0)>=5)iniciar(p);
+    if(p.ativo){e.preventDefault();atualizar(p);}
   });
-
-  document.addEventListener("pointerup", function (e) {
-    if (!pegando || pegando.pointerId !== e.pointerId) return;
-    var p = pegando;
-    var ativo = p.ativo;
-    var alvo = ativo ? (p.equipe ? alvoDeEquipeEm(e.clientX, e.clientY) : alvoEm(e.clientX, e.clientY)) : null;
+  document.addEventListener("pointerup",function(e){
+    if(!p||p.pointerId!==e.pointerId)return;
+    var s=p;s.alt=e.altKey;var a=s.ativo?alvo(s,e.clientX,e.clientY):null;
     limpar();
-    if (!ativo) return;
-    // O clique sintético após pointerup não pode navegar nem fechar o menu recém-aberto.
-    ultimoArraste = Date.now();
-    if (!alvo) return;
-    if (p.equipe) return concluirEquipe(p, alvo);
-    if (alvo.id === p.de) return;
-    concluir(p, alvo);
+    if(s.ativo){suprimirClique=true;setTimeout(()=>{suprimirClique=false;},250);if(a)gravar(s,a);}
   });
-  document.addEventListener("pointercancel", function(e){if(pegando && e.pointerId===pegando.pointerId)limpar();});
-  document.addEventListener("click", function (e) {
-    if(ultimoArraste && Date.now()-ultimoArraste < 500 && e.detail !== 0 && !(menu && menu.contains(e.target))){
-      ultimoArraste=0; e.preventDefault();e.stopImmediatePropagation();
-    }
-  }, true);
-  document.addEventListener("keydown", function (e) {
-    if (e.key !== "Escape") return;
-    if (menu) { fecharMenu(); return; }
-    if (pegando) limpar();
-  });
-  document.addEventListener("click", function (e) {
-    if (menu && !menu.contains(e.target)) fecharMenu();
-  });
-  // O tempo real troca o bloco: o menu aberto deixaria de fazer sentido.
-  document.addEventListener("vivo:antes", function () { fecharMenu(); limpar(); });
-
+  document.addEventListener("click",function(e){if(suprimirClique&&e.detail!==0){suprimirClique=false;e.preventDefault();e.stopImmediatePropagation();}},true);
+  document.addEventListener("pointercancel",e=>{if(p?.pointerId===e.pointerId)limpar();});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape")limpar();});
+  document.addEventListener("vivo:antes",limpar);
+  window.addEventListener("blur",limpar);
   // ---------------------------------------------------------------- os fios
   // As ligacoes do organograma (04/11/2026): cada nivel e uma fileira centrada, e de cada
   // equipe sai um cotovelo ate a de cima (data-org-pai; "raiz" = o bloco de quem
