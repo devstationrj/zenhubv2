@@ -27,3 +27,10 @@ npm.cmd run dev
 ```
 
 Não usar o arquivo da versão antiga nem credenciais ou dados da empresa. Criar conta e equipes de teste conforme o CLI. Para testes específicos, executar `node --test test/chamados.test.js`; para validar a aplicação inteira, `npm.cmd test` e `npm.cmd run test:pg`. Não misturar banco de produção com o ambiente demo. O banco Render pessoal existente é `central-zen-demo-db`; nenhum deploy desta branch está configurado. Não executar o Blueprint corporativo da raiz para a demo.
+
+
+## Usuários fictícios para homologação
+
+Com o servidor local parado, na mesma sessão do PowerShell configurada acima, defina `$env:DEMO_PASSWORD` com a senha de demonstração e execute `npm.cmd run demo:usuarios`. Remova a variável com `Remove-Item Env:DEMO_PASSWORD` e inicie `npm.cmd run dev`. O comando exige explicitamente `DEBUG=True`, `DATABASE_URL=sqlite:///demo-atual.sqlite3`, loopback e ausência de ambiente Render/produção. Não lê o .env. Não altera outras contas e pode ser executado novamente para recriar/restaurar os perfis fictícios. Todos têm a senha informada, armazenada via hash nativo e sem troca obrigatória inicial.
+
+Logins: `demo.admin` (admin sem fila), `demo.financeiro`, `demo.comercial`, `demo.suporte`, `demo.dev`, `demo.infra`, `demo.seguranca`, `demo.gestor` (todas as filas). Todas as equipes são fictícias e os endereços usam example.invalid. Nunca publique esse banco com senhas compartilhadas.

@@ -29,3 +29,7 @@ docs/*.local.md
 .taste-skill/
 .impeccable/
 claude/
+
+# Bancos locais fictícios; não versionar contas nem sessões.
+demo-atual.sqlite3*
+demo.sqlite3*
