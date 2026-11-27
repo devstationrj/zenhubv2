@@ -228,3 +228,8 @@ Leve essas cópias para fora do servidor: a hospedagem não faz backup.
 - **Um processo só.** O tempo real e a presença vivem na memória do servidor; para rodar em mais de
   um, veja a nota em `backend/web/hub.js`.
 - A pasta `media/` (imagens enviadas) não se recria a partir do código: ela precisa de backup.
+
+
+## Demonstração pessoal de Chamados
+
+Consulte [docs/DEMO_CHAMADOS.md](docs/DEMO_CHAMADOS.md).

@@ -21,6 +21,7 @@
   {%- elif nome == "influenciadores" -%}<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>
   {%- elif nome == "perfis" -%}<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2.2"/><path d="M5 18a4 4 0 0 1 8 0M14 9h4M14 13h4"/>
   {%- elif nome == "equipe" -%}<circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9" r="2.6"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M14 20a5 5 0 0 1 7.5-4.3"/>
+  {%- elif nome == "chamados" -%}<path d="M4 13V11a8 8 0 0 1 16 0v2M4 13h3v7H4a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2zM20 13h-3v7h3a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2zM17 20c0 2-2 2-5 2"/>
   {%- elif nome == "administracao" -%}<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>
   {%- elif nome == "conexoes" -%}<path d="M10 13a5 5 0 0 0 7 .5l3-3a5 5 0 0 0-7-7l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7-.5l-3 3a5 5 0 0 0 7 7L12.5 19"/>
   {%- elif nome == "usuario" -%}<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>
@@ -45,12 +46,13 @@
   <div class="navtopo-menu" id="menu-principal">
   <div class="menu-topo"><b>Menu</b><button class="menu-fechar" type="button" data-menu-fechar aria-label="Fechar o menu">×</button></div>
   <nav class="navtopo-abas" aria-label="Seções do painel">
-    {% if ve_aba('visao') or ve_aba('agenda') or ve_aba('demandas') %}<div class="aba-grupo" role="group" aria-label="Operação">
+    {% if ve_aba('visao') or ve_aba('agenda') or ve_aba('demandas') or ve_aba('chamados') %}<div class="aba-grupo" role="group" aria-label="Operação">
       <span class="aba-grupo-nome" aria-hidden="true">Operação</span>
       <div class="aba-grupo-itens">
         {{ item("visao", "visao_geral", "Visão geral") }}
         {{ item("agenda", "agenda", "Agenda") }}
         {{ item("demandas", "demandas", "Demandas") }}
+        {{ item("chamados", "chamados", "Chamados") }}
       </div>
     </div>
     {% endif %}{% if ve_aba('projetos') or ve_aba('arquivos') %}<div class="aba-grupo" role="group" aria-label="Conteúdo">

@@ -1,0 +1,81 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { subir } from "./apoio-web.js";
+import { atende, podeVer, prioridade, filtroVisivel } from "../backend/dominio/chamados.js";
+
+test("autorização TI é setorial e independente do administrador global",()=>{
+  const c={solicitante_id:5,setor:"desenvolvimento",tipo:"incidente"};
+  assert.equal(podeVer({id:7,is_superuser:true},[],c),false);
+  assert.equal(podeVer({id:7},["suporte"],c),false);
+  assert.equal(podeVer({id:7},["desenvolvimento"],c),true);
+  assert.equal(podeVer({id:5},[],c),true);
+  assert.equal(podeVer({id:5},[],{...c,tipo:"problema"}),false);
+  assert.equal(atende(["gestao_ti"],"infraestrutura"),true);
+  assert.deepEqual(filtroVisivel({id:7},["suporte"]).args,[7,"suporte"]);
+  assert.equal(prioridade("alto","alto"),"P1");
+});
+
+test("abas nativas, filas restritas por área, problema e histórico",async(t)=>{
+  const s=await subir();
+  t.after(()=>s.encerrar());
+  const adminId=await s.criarConta("admin-ti","Administracao",{superusuario:true});
+  const devId=await s.criarConta("dev-ti","Marketing",{pessoa:"Desenvolvedor Demo"});
+  const supportId=await s.criarConta("suporte-ti","Marketing",{pessoa:"Suporte Demo"});
+  await s.criarConta("solicitante","Diretoria");
+  await s.criarConta("outro","Diretoria");
+  const admin=s.navegador(),dev=s.navegador(),support=s.navegador(),user=s.navegador(),other=s.navegador();
+  for(const [browser,name] of [[admin,"admin-ti"],[dev,"dev-ti"],[support,"suporte-ti"],[user,"solicitante"],[other,"outro"]]){
+    await browser.entrar(name);
+    assert.equal((await browser.get("/chamados/")).status,200);
+  }
+  assert.equal((await admin.get("/chamados/?aba=pendentes")).status,403);
+  assert.equal((await user.get("/chamados/?aba=pendentes")).status,403);
+  assert.equal((await user.get("/chamados/?aba=permissoes")).status,403);
+  assert.equal((await user.post("/chamados/permissoes/",{usuario_id:String(devId),setor:"desenvolvimento",acao:"conceder"})).status,403);
+  const perf=await admin.get("/chamados/?aba=permissoes");
+  assert.equal(perf.status,200);
+  for(const [id,area] of [[devId,"desenvolvimento"],[supportId,"suporte"]]){
+    const resp=await admin.post("/chamados/permissoes/",{usuario_id:String(id),setor:area,acao:"conceder"});
+    assert.equal(resp.status,302);
+  }
+  const portal=await user.get("/chamados/");
+  assert.match(portal.texto,/Solicitação/);
+  assert.match(portal.texto,/Incidente/);
+  assert.doesNotMatch(portal.texto,/aba=pendentes/);
+  const criar=(browser,tipo,setor,titulo)=>browser.post("/chamados/novo/",{tipo,setor,titulo,descricao:"Descrição de demonstração para atendimento de TI."});
+  const ticket=await criar(user,"incidente","desenvolvimento","Falha Demo Aplicação");
+  assert.equal(ticket.status,302);
+  const path=ticket.local;
+  const id=Number(path.match(/\d+/)[0]);
+  assert.equal((await criar(user,"problema","desenvolvimento","Problema proibido")).status,403);
+  assert.equal((await criar(user,"solicitacao","suporte","Instalação Demo Plugin")).status,302);
+  const filaDev=await dev.get("/chamados/?aba=pendentes");
+  assert.equal(filaDev.status,200);
+  assert.match(filaDev.texto,/Falha Demo Aplicação/);
+  assert.doesNotMatch(filaDev.texto,/Instalação Demo Plugin/);
+  const filaSuporte=await support.get("/chamados/?aba=pendentes");
+  assert.match(filaSuporte.texto,/Instalação Demo Plugin/);
+  assert.doesNotMatch(filaSuporte.texto,/Falha Demo Aplicação/);
+  assert.equal((await support.get(path)).status,404);
+  assert.equal((await other.get(path)).status,404);
+  assert.equal((await user.post(path+"atualizar/",{acao:"assumir"})).status,403);
+  const problem=await criar(dev,"problema","desenvolvimento","Investigação Demo Aplicação");
+  assert.equal(problem.status,302);
+  const pId=Number(problem.local.match(/\d+/)[0]);
+  assert.equal((await dev.post(path+"atualizar/",{acao:"vincular",problema_id:String(pId)})).status,302);
+  assert.equal((await user.get(problem.local)).status,404);
+  assert.equal((await dev.post(path+"atualizar/",{acao:"classificar",impacto:"alto",urgencia:"alto",motivo:"Indisponibilidade da aplicação demonstrativa"})).status,302);
+  assert.equal((await dev.post(path+"atualizar/",{acao:"assumir"})).status,302);
+  assert.equal((await dev.post(path+"atualizar/",{acao:"status",status:"resolvido",solucao:"Corrigida a falha no ambiente fictício."})).status,302);
+  assert.doesNotMatch((await dev.get("/chamados/?aba=pendentes")).texto,/Falha Demo Aplicação/);
+  assert.match((await user.get("/chamados/?aba=historico")).texto,/Falha Demo Aplicação/);
+  assert.equal((await user.post(path+"atualizar/",{acao:"confirmar"})).status,302);
+  const saved=await s.banco.um("SELECT status,problema_id FROM core_ti_chamado WHERE id=?",[id]);
+  assert.equal(saved.status,"fechado");
+  assert.equal(Number(saved.problema_id),pId);
+  await admin.post("/chamados/permissoes/",{usuario_id:String(devId),setor:"desenvolvimento",acao:"revogar"});
+  assert.equal((await dev.get("/chamados/?aba=pendentes")).status,403);
+  assert.equal((await dev.get(path)).status,404);
+  // O administrador geral continua sem acesso à fila, até receber autorização própria.
+  assert.equal((await admin.get("/chamados/?aba=pendentes")).status,403);
+});

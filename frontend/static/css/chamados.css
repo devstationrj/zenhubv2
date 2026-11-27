@@ -1,0 +1,30 @@
+/* Layout local. A navegação usa .projeto-abas do Zen Plus; não redefine o visual global. */
+.ti-abas{overflow-x:auto;align-items:center;max-width:100%;width:max-content}
+.ti-abas a{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex:none}
+.ti-modulo{display:grid;gap:20px;min-width:0}
+.ti-contagem{font-size:11px;border-radius:99px;padding:2px 7px;background:var(--surface-2);color:var(--ink-2);font-variant-numeric:tabular-nums}
+.ti-contexto{font-size:12.5px;color:var(--muted);margin:0}
+.ti-opcoes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.ti-opcao{text-decoration:none;color:var(--ink);align-items:flex-start}
+.ti-opcao:hover,.ti-escolha:has(input:checked){border-color:var(--accent)}
+.ti-opcao h2,.ti-perfis h3,.ti-opcoes h2{font-size:16px;margin:0}
+.ti-acao{font-size:13px;font-weight:600;color:var(--ink)}
+.ti-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px}
+.ti-kpis a{text-decoration:none;color:var(--ink);gap:8px}
+.ti-kpis b{font-size:27px;line-height:1.1;font-variant-numeric:tabular-nums}
+.ti-form{display:grid;gap:14px;min-width:0}
+.ti-form input,.ti-form select,.ti-form textarea{min-width:0;width:100%}
+.ti-form input[type=radio],.ti-form input[type=checkbox]{width:auto;min-height:0;accent-color:var(--accent)}
+.ti-escolha{flex-direction:row;align-items:flex-start;cursor:pointer}
+.ti-escolha small{display:block;color:var(--muted);line-height:1.5;font-size:13px;margin-top:5px}
+.ti-acoes{display:flex;justify-content:center;gap:10px}
+.ti-ajudas{display:grid;gap:4px;padding:12px;background:var(--surface-2);border-radius:var(--r-sm)}
+.ti-perfis{display:grid;gap:12px}
+.ti-grants{display:flex;flex-wrap:wrap;gap:8px}
+.ti-concedido{border-color:var(--ok);color:var(--ok-ink);background:var(--ok-soft)}
+.ti-ficha{margin:18px 0;display:grid;grid-template-columns:minmax(120px,max-content) minmax(0,1fr);gap:10px 14px}
+.ti-ficha dd{margin:0;overflow-wrap:anywhere}
+.ti-checkbox,.ti-evento-topo{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.ti-evento{gap:8px;padding:14px}
+.ti-tabela{width:100%}
+@media(max-width:760px){.ti-opcoes{grid-template-columns:1fr}.ti-ficha{grid-template-columns:1fr}.ti-ficha dd{margin-bottom:7px}.ti-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -153,6 +153,12 @@ export const ROTAS = {
   mover_equipe: "/equipe/mover-equipe/",
   conexoes: "/conexoes/",
 
+  chamados: "/chamados/",
+  criar_chamado: "/chamados/novo/",
+  chamado_detalhe: "/chamados/:pk/",
+  chamado_atualizar: "/chamados/:pk/atualizar/",
+  chamado_mensagem: "/chamados/:pk/mensagem/",
+  chamados_permissoes: "/chamados/permissoes/",
   administracao: "/administracao/",
   criar_pessoa: "/administracao/nova/",
   editar_pessoa: "/administracao/:pk/editar/",

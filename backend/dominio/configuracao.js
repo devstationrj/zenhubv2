@@ -11,6 +11,7 @@ export const ABAS_DO_PAINEL = [
   { aba: "visao", rotulo: "Visão geral", grupo: "Operação", rota: "/" },
   { aba: "agenda", rotulo: "Agenda", grupo: "Operação", rota: "/agenda/" },
   { aba: "demandas", rotulo: "Demandas", grupo: "Operação", rota: "/demandas/" },
+  { aba: "chamados", rotulo: "Chamados", grupo: "Operação", rota: "/chamados/" },
   { aba: "projetos", rotulo: "Projetos", grupo: "Conteúdo", rota: "/projetos/" },
   { aba: "arquivos", rotulo: "Arquivos", grupo: "Conteúdo", rota: "/arquivos/" },
   { aba: "mural", rotulo: "Mural", grupo: "Comunicação", rota: "/mural/" },
@@ -37,7 +38,7 @@ const chaveDaAba = (aba) => `aba_${aba}_visivel`;
  * O Mural é da empresa inteira (03/11/2026): toda conta logada o vê, qualquer que
  * seja o nível ou a configuração das equipes. Nenhuma regra o esconde.
  */
-const ABAS_DE_TODOS = new Set(["mural"]);
+const ABAS_DE_TODOS = new Set(["mural", "chamados"]);
 
 /**
  * Abas em desenvolvimento que são SÓ da Administração. Hoje não há nenhuma: a única era

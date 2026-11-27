@@ -11,7 +11,7 @@ export function abasDoCaminho(caminho) {
     return cadastroDe(tipo) ? [cadastroDe(tipo).aba] : [];
   }
   if (/^\/projetos\/\d+\/arquivos(?:\/|$)/.test(p)) return ["projetos", "arquivos"];
-  const modulo = /^\/(agenda|demandas|projetos|arquivos|mural|chat|metricas|influenciadores|perfis|equipe|administracao|conexoes|esteira|pauta|fluxo|canais)(?:\/|$)/.exec(p)?.[1];
+  const modulo = /^\/(agenda|demandas|projetos|arquivos|mural|chat|metricas|influenciadores|perfis|equipe|administracao|conexoes|chamados|esteira|pauta|fluxo|canais)(?:\/|$)/.exec(p)?.[1];
   if (modulo) return [modulo === "canais" ? "metricas" : abaPrincipal(modulo)];
   const pasta = /^\/media\/(trello|quadros|fundos|agenda|projetos|arquivos|chat|influenciadores)(?:\/|$)/.exec(p)?.[1];
   return pasta ? [{ trello: "demandas", quadros: "demandas", fundos: "demandas" }[pasta] || pasta] : [];

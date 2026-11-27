@@ -5,6 +5,7 @@
 // nova no fim da lista; nunca edite uma que ja foi aplicada em algum lugar.
 
 import { agoraParaBanco } from "../dominio/tempo.js";
+import { ddlChamados } from "./esquema-ti.js";
 import { separarEsteirasExistentes } from "../dominio/projetos.js";
 import {
   ddlAreasTrabalho,
@@ -342,6 +343,11 @@ export const MIGRACOES = [
         existentes.add(chave);
       }
     },
+  },
+  {
+    id: "0042_chamados_ti",
+    descricao: "Módulo nativo de chamados e autorizações de suporte por setor.",
+    async aplicar(tx) { await tx.executarDdl(ddlChamados(tx.dialeto)); },
   },
 ];
 

@@ -23,6 +23,7 @@ import {
 import { criarMotorDeTemplates } from "./templates.js";
 import { lerCorpo, nomeParaMostrar } from "./uploads.js";
 import { registrarAdministracao } from "./visoes/administracao.js";
+import { registrarChamados } from "./visoes/chamados.js";
 import { registrarAgenda } from "./visoes/agenda.js";
 import { registrarContas } from "./visoes/contas.js";
 import { registrarPesquisa } from "./visoes/pesquisa.js";
@@ -233,6 +234,7 @@ export function criarApp(deps) {
   registrarAjusteDeImagem(app, ctx);
   registrarPaginas(app, ctx);
   registrarAdministracao(app, ctx);
+  registrarChamados(app, ctx);
 
   app.use((req, res) => {
     if (req.usuario) return res.status(404).renderizar("paginas/404.html", { titulo: "Não encontrado", mensagem: "Esta página não existe." });
