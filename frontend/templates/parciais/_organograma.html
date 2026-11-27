@@ -20,14 +20,19 @@
 {% endmacro %}
 
 {% macro equipe_card(e, opcoes) %}
-  <article class="org-equipe cor-{{ e.cor }}" data-org-equipe="{{ e.id }}" data-org-nome="{{ e.nome }}" data-org-pai="{{ e.pai_id or 'raiz' }}">
+  {% set nome = e.nome %}
+  {% if e.descricao == "Equipe fictícia criada pelo comando usuarios-demo." %}
+    {% set nome = e.nome | replace("Demo — ", "") %}
+    {% if nome == "Diretoria" %}{% set nome = "Corporativo / Diretoria" %}{% endif %}
+  {% endif %}
+  <article class="org-equipe cor-{{ e.cor }}" data-org-equipe="{{ e.id }}" data-org-nome="{{ nome }}" data-org-pai="{{ e.pai_id or 'raiz' }}">
     <header class="org-equipe-topo"{% if opcoes.arrastar %} data-org-mover-equipe="{{ e.id }}" title="Arraste para pôr esta equipe dentro de outra ou mudar a ordem"{% endif %}>
       <span class="org-cor" aria-hidden="true"></span>
-      <h3>{{ e.nome }}</h3>
+      <h3>{{ nome }}</h3>
       <span class="org-total">{{ e.total }} pessoa{{ e.total | pluralize }}</span>
     </header>
     {% if e.pai_nome %}<small class="org-pai-de">dentro de {{ e.pai_nome }}</small>{% endif %}
-    {% if e.descricao %}<p class="org-descricao">{{ e.descricao }}</p>{% endif %}
+    {% if e.descricao and e.descricao != "Equipe fictícia criada pelo comando usuarios-demo." %}<p class="org-descricao">{{ e.descricao }}</p>{% endif %}
 
     {# Equipe sem lider de proposito (fundadores, comite): nem a vaga "Sem lider" aparece. #}
     {% if e.lider or not e.sem_lider %}
@@ -49,7 +54,7 @@
 
     <ul class="org-membros">
       {% for m in e.membros %}
-        <li title="{{ m.nome }}{% if m.area %} · {{ m.area }}{% endif %}" data-org-pessoa="{{ m.id }}" data-org-pessoa-nome="{{ m.nome }}">
+        <li {% if m.usuario_id == usuario.id %}class="org-voce"{% endif %} title="{{ m.nome }}{% if m.area %} · {{ m.area }}{% endif %}{% if m.usuario_id == usuario.id %} · Você{% endif %}" data-org-pessoa="{{ m.id }}" data-org-pessoa-nome="{{ m.nome }}">
           {{ retrato(m, "pequeno") }}
           <span>{{ m.nome }}</span>
         </li>
@@ -74,17 +79,13 @@
   {# A árvore inteira (raiz, tronco e níveis) num bloco só, para a raiz ficar no centro da árvore mesmo quando ela é mais larga que a folha e rola. #}
   <div class="org-arvore">
   <div class="org-raiz" data-org-raiz>
-    {% for p in raiz %}
-      <article class="org-no org-admin">
-        {{ retrato(p, "grande") }}
-        <div class="org-no-texto">
-          <b>{{ p.nome }}</b>
-          <small>Administração e desenvolvimento</small>
-        </div>
-      </article>
-    {% else %}
-      <article class="org-no org-admin org-vazio"><div class="org-no-texto"><b>Sem superusuário ativo</b><small>crie um com <code>criar-superusuario</code></small></div></article>
-    {% endfor %}
+    <article class="org-no org-admin org-empresa">
+      <span class="org-foto grande sem-foto" aria-hidden="true">ZE</span>
+      <div class="org-no-texto">
+        <b>Zen</b>
+        <small>Administração e desenvolvimento</small>
+      </div>
+    </article>
   </div>
 
   {% if equipes | length %}
@@ -102,6 +103,9 @@
   {% endif %}
   </div>
 
+  {% if raiz | length %}
+    <div class="org-admin-nota"><span>Administração e desenvolvimento:</span> {% for p in raiz %}<b>{{ p.nome }}</b>{% if not loop.last %} · {% endif %}{% endfor %}</div>
+  {% endif %}
   {% if sem_equipe | length or opcoes.arrastar %}
     <div class="org-sem-equipe" data-org-equipe="0" data-org-nome="Sem equipe">
       <span class="org-sem-equipe-rotulo">Sem equipe</span>

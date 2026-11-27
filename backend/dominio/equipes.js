@@ -107,7 +107,7 @@ export function niveisDaArvore(arvore) {
   const niveis = [];
   const descer = (lista, nivel, pai) => {
     for (const e of lista) {
-      (niveis[nivel] ??= []).push({ ...e, pai_nome: pai?.nome ?? null });
+      (niveis[nivel] ??= []).push({ ...e, pai_id: pai?.id ?? null, pai_nome: pai?.nome ?? null });
       descer(e.filhas, nivel + 1, e);
     }
   };
@@ -232,7 +232,9 @@ export async function organogramaDaConta(banco, usuarioId, selecionada = null) {
   const pessoas = (await banco.consultar(`SELECT r.id, r.nome, r.area, r.bio, r.foto, r.ativo, r.usuario_id, u.is_active AS conta_ativa
     FROM core_equipemembro m JOIN core_responsavel r ON r.id = m.pessoa_id LEFT JOIN auth_user u ON u.id = r.usuario_id
     WHERE m.equipe_id = ? ORDER BY r.nome`, [id])).map((p) => ({ ...p, ativo: Boolean(p.ativo), iniciais: iniciaisDe(p.nome) }));
-  return { minhas, equipe: { ...equipe, sem_lider: Boolean(equipe.sem_lider), lider: pessoas.find((p) => p.id === equipe.lider_id) ?? null, membros: pessoas.filter((p) => p.id !== equipe.lider_id), total: pessoas.length } };
+  const pai = equipe.pai_id ? await banco.um("SELECT id,nome FROM core_equipe WHERE id=?", [equipe.pai_id]) : null;
+  const filhas = await banco.consultar("SELECT id,nome FROM core_equipe WHERE pai_id=? ORDER BY posicao,nome", [id]);
+  return { minhas, equipe: { ...equipe, pai, filhas, sem_lider: Boolean(equipe.sem_lider), lider: pessoas.find((p) => p.id === equipe.lider_id) ?? null, membros: pessoas.filter((p) => p.id !== equipe.lider_id), total: pessoas.length } };
 }
 
 /**

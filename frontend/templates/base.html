@@ -26,6 +26,7 @@
   <link rel="stylesheet" href="{{ estatico('css/area-trabalho.css') }}">
   <link rel="stylesheet" href="{{ estatico('css/operacional.css') }}">
   <link rel="stylesheet" href="{{ estatico('css/identidade.css') }}">
+  {% if aba == "equipe" or aba == "administracao" %}<link rel="stylesheet" href="{{ estatico('css/organograma.css') }}">{% endif %}
   {% if aba == "administracao" %}<link rel="stylesheet" href="{{ estatico('css/administracao.css') }}">{% endif %}
   {# CSS próprio de uma tela só (hoje, o Tailwind da Visão geral): vem depois, para valer sobre o do painel. #}
   {% block estilos %}{% endblock %}

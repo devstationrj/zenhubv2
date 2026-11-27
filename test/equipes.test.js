@@ -108,7 +108,8 @@ describe("equipes", () => {
     const org = html((await admin.get("/administracao/")).texto);
     assert.match(org, /class="org-equipe cor-verde"/);
     assert.match(org, /Erick Lima<\/b><small>Líder · Video|Erick Lima<\/b><small>Líder/);
-    assert.match(org, /org-admin[\s\S]*Guilherme[\s\S]*Administração e desenvolvimento/);
+    assert.match(org, /org-admin[\s\S]*Zen[\s\S]*Administração e desenvolvimento/);
+    assert.match(org, /org-admin-nota[\s\S]*Guilherme/);
     assert.match(org, /Sem equipe[\s\S]*Matsui/);
   });
 

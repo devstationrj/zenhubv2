@@ -18,8 +18,14 @@
 {% else %}
 {% if minhas | length > 1 %}<nav class="minhas-equipes-seletor" aria-label="Suas equipes">{% for e in minhas %}<a class="btn {% if e.id == equipe.id %}primary{% endif %}" href="{{ url('equipe') }}?equipe={{ e.id }}" {% if e.id == equipe.id %}aria-current="page"{% endif %}>{{ e.nome }}</a>{% endfor %}</nav>{% endif %}
 {% if equipe %}
+<div class="org-contexto" aria-label="Posição na estrutura da empresa">
+  {% if equipe.pai %}<span class="org-contexto-rotulo">Vinculada a</span><span class="org-contexto-setor">{{ equipe.pai.nome }}</span><span aria-hidden="true">→</span>{% endif %}
+  <span class="org-contexto-setor">{{ equipe.nome }}</span>
+  {% if equipe.filhas | length %}<span class="org-contexto-rotulo">· Equipes vinculadas:</span>{% for f in equipe.filhas %}<span class="pill">{{ f.nome }}</span>{% endfor %}{% endif %}
+  <a class="btn tiny ghost org-contexto-empresa" href="{{ url('equipe') }}?ver=empresa">Ver hierarquia completa</a>
+</div>
 <section class="minha-equipe cor-{{ equipe.cor }}" aria-label="Organograma de {{ equipe.nome }}">
-  <header class="minha-equipe-cabecalho"><div><span class="minha-equipe-identidade">Minha equipe</span><h2>{{ equipe.nome }}</h2>{% if equipe.descricao %}<p>{{ equipe.descricao }}</p>{% endif %}</div><span class="pill">{{ equipe.total }} pessoa{{ equipe.total | pluralize }}</span></header>
+  <header class="minha-equipe-cabecalho"><div><span class="minha-equipe-identidade">Minha equipe</span><h2>{{ equipe.nome }}</h2>{% if equipe.descricao and equipe.descricao != "Equipe fictícia criada pelo comando usuarios-demo." %}<p>{{ equipe.descricao }}</p>{% endif %}</div><span class="pill">{{ equipe.total }} pessoa{{ equipe.total | pluralize }}</span></header>
   {% if equipe.lider or not equipe.sem_lider %}<div class="minha-equipe-raiz">{% if equipe.lider %}{{ pessoa(equipe.lider, true) }}{% else %}<div class="minha-equipe-vaga"><b>Líder ainda não definido</b><span>A liderança é definida na Administração.</span></div>{% endif %}</div>{% endif %}
   {% if equipe.membros | length %}{% if equipe.lider or not equipe.sem_lider %}<div class="minha-equipe-ligacao" aria-hidden="true"></div>{% endif %}<div class="minha-equipe-membros">{% for p in equipe.membros %}{{ pessoa(p) }}{% endfor %}</div>{% else %}<p class="empty">A equipe ainda não tem outros membros.</p>{% endif %}
 </section>

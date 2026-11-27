@@ -291,23 +291,60 @@
       var arvore = svg.closest(".org-arvore");
       if (!arvore) return;
       var caixa = arvore.getBoundingClientRect();
-      var largura = arvore.scrollWidth, altura = arvore.scrollHeight;
+      // Medir a caixa real, não o SVG anterior: um SVG largo não deve alargar o layout.
+      var largura = arvore.offsetWidth, altura = arvore.offsetHeight;
       svg.setAttribute("width", largura);
       svg.setAttribute("height", altura);
       svg.setAttribute("viewBox", "0 0 " + largura + " " + altura);
-      var d = [];
       var raizNo = arvore.querySelector("[data-org-raiz] .org-no");
-      arvore.querySelectorAll("[data-org-pai]").forEach(function (filho) {
-        var pai = filho.getAttribute("data-org-pai");
-        var alvo = pai === "raiz" ? raizNo : arvore.querySelector('[data-org-equipe="' + pai + '"]');
-        if (!alvo) return;
-        var a = alvo.getBoundingClientRect(), f = filho.getBoundingClientRect();
-        var x1 = a.left + a.width / 2 - caixa.left, y1 = a.bottom - caixa.top;
-        var x2 = f.left + f.width / 2 - caixa.left, y2 = f.top - caixa.top;
-        var meio = Math.round(y1 + (y2 - y1) / 2) + 0.5;
-        d.push("M" + x1.toFixed(1) + " " + y1.toFixed(1) + "V" + meio + "H" + x2.toFixed(1) + "V" + y2.toFixed(1));
+      var nos = new Map();
+      arvore.querySelectorAll("[data-org-pai]").forEach(function (el) {
+        nos.set(el.getAttribute("data-org-equipe"),el);
       });
-      svg.innerHTML = d.length ? '<path d="' + d.join(" ") + '"/>' : "";
+      var caminho = [];
+      // Cada pai possui um único tronco e uma barra horizontal para todos os filhos.
+      // As barras passam na faixa entre fileiras, nunca através dos cartões.
+      arvore.querySelectorAll(".org-nivel").forEach(function (nivel) {
+        var grupos = new Map();
+        Array.from(nivel.children).filter(function (e) {return e.hasAttribute("data-org-pai");}).forEach(function (filho) {
+          var pai = filho.getAttribute("data-org-pai");
+          var alvo = pai === "raiz" ? raizNo : nos.get(pai);
+          if (!alvo) return;
+          if (!grupos.has(alvo)) grupos.set(alvo,[]);
+          grupos.get(alvo).push(filho);
+        });
+        if (!grupos.size) return;
+        var topo = nivel.getBoundingClientRect().top - caixa.top;
+        var anterior = nivel.previousElementSibling;
+        var base = anterior ? anterior.getBoundingClientRect().bottom - caixa.top : topo - 38;
+        var entradas = Array.from(grupos.entries()).sort(function (a,b) {
+          return a[0].getBoundingClientRect().left - b[0].getBoundingClientRect().left;
+        });
+        var faixas = [];
+        var fmt = function (n) {return n.toFixed(1);};
+        entradas.forEach(function (par) {
+          var r = par[0].getBoundingClientRect();
+          var x = r.left + r.width/2 - caixa.left;
+          var filhos = par[1].map(function (f) {
+            var fr=f.getBoundingClientRect();
+            return {x:fr.left+fr.width/2-caixa.left,y:fr.top-caixa.top};
+          });
+          var xs=[x].concat(filhos.map(function(f){return f.x;}));
+          var min=Math.min.apply(null,xs),max=Math.max.apply(null,xs);
+          var faixa=faixas.findIndex(function (fim) {return fim+6<min;});
+          if(faixa<0)faixa=faixas.length;
+          faixas[faixa]=max;
+          par._linha={x:x,y:r.bottom-caixa.top,filhos:filhos,min:min,max:max,faixa:faixa};
+        });
+        entradas.forEach(function (par) {
+          var l=par._linha;
+          var meio=base+(topo-base)*(l.faixa+1)/(faixas.length+1);
+          caminho.push("M"+fmt(l.x)+" "+fmt(l.y)+"V"+fmt(meio));
+          if(l.min!==l.max)caminho.push("M"+fmt(l.min)+" "+fmt(meio)+"H"+fmt(l.max));
+          l.filhos.forEach(function(f){caminho.push("M"+fmt(f.x)+" "+fmt(meio)+"V"+fmt(f.y));});
+        });
+      });
+      svg.innerHTML = caminho.length ? '<path d="' + caminho.join(" ") + '"/>' : "";
     });
   }
   desenharFios();

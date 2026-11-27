@@ -6,6 +6,7 @@ import * as contas from "../dominio/contas.js";
 import { validarSenha } from "../dominio/senhas.js";
 import { agoraParaBanco } from "../dominio/tempo.js";
 import { SETORES } from "../dominio/corporativo.js";
+import { organizarDemo, CHAVE_ORG } from "./hierarquia-demo.js";
 
 const PERFIS = [
   {login:"demo.admin",nome:"Demo Administrador",equipe:"Administração",grupo:"Administracao",papel:"administracao",superusuario:true,acessos:[]},
@@ -66,6 +67,7 @@ try {
       await tx.executar("DELETE FROM core_ti_acesso WHERE usuario_id=?",[id]);
       for(const setor of p.acessos)await tx.executar("INSERT INTO core_ti_acesso(usuario_id,setor) VALUES (?,?)",[id,setor]);
     }
+    if(!await tx.um("SELECT chave FROM core_configuracao WHERE chave=?",[CHAVE_ORG]))await organizarDemo(tx);
     // Registros sintéticos de trabalho, sem carteira, CRM, dados de segurados ou SGA.
     const data=d=>new Date(Date.now()+d*86400000).toISOString();
     const hoje=d=>data(d).slice(0,10);
