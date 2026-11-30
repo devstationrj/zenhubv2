@@ -226,7 +226,7 @@ try {
   const m3=(await salvarEquipe(app.banco,{nome:"Subequipe M3",cor:"azul",pai:m2,membros:[]})).id;
   const c1=(await salvarEquipe(app.banco,{nome:"Subequipe C1",cor:"laranja",pai:corporativo,membros:[]})).id;
   await adm.navegar("/equipe/?ver=empresa");
-  await adm.esperar(()=>adm.evaluate("!!document.querySelector('.org-layout-ramos')"),"layout de ramos não foi aplicado");
+  await adm.esperar(()=>adm.evaluate("!!document.querySelector('.org-layout-fluido')"),"layout de ramos não foi aplicado");
   assert.ok(await adm.evaluate(`(() => {
     const rect=id=>document.querySelector('[data-org-equipe="'+id+'"]').getBoundingClientRect();
     const m=rect(${marketing}),c=rect(${corporativo}),a=rect(${m1}),b=rect(${m2}),deep=rect(${m3}),child=rect(${c1});
@@ -239,7 +239,33 @@ try {
       &&(child.right+23<=left||right+23<=child.left)
       &&b.left-a.right>=23&&a.top>m.bottom&&deep.top>b.bottom;
   })()`),"ramos precisam de espaço independente e alinhamento sob os pais");
+  // Uma equipe alta não deve empurrar os filhos de outro ramo para baixo.
+  assert.ok(await adm.evaluate(`(() => {
+    const r=id=>document.querySelector('[data-org-equipe="'+id+'"]').getBoundingClientRect();
+    const gaps=[r(${m1}).top-r(${marketing}).bottom,r(${m2}).top-r(${marketing}).bottom,r(${c1}).top-r(${corporativo}).bottom,r(${m3}).top-r(${m2}).bottom];
+    return gaps.every(g=>Math.abs(g-48)<1.5);
+  })()`),"altura deve acompanhar o próprio pai");
   await adm.foto("09g-ramos-organizados");
+  await adm.evaluate("document.querySelector('[data-org-zoom=menos]').click();true");
+  await adm.esperar(()=>adm.evaluate("document.querySelector('[data-org-zoom-label]').textContent==='90%'"),"zoom não mudou");
+  await adm.evaluate("document.querySelector('[data-org-zoom=mais]').click();true");
+  await adm.esperar(()=>adm.evaluate("document.querySelector('[data-org-zoom-label]').textContent==='100%'"),"zoom não voltou");
+  await adm.evaluate("window.__orgSemReload=true;true");
+  // Movimentação na visão Equipe deve atualizar o bloco, não a página.
+  // As posições podem ultrapassar a janela. Para esta checagem, enquadrar primeiro.
+  await adm.evaluate("document.querySelector('[data-org-zoom=fit]').click();true");
+  const deFluido=await adm.centro(`[data-org-mover-equipe="${m3}"]`);
+  const paraFluido=await adm.centro(`[data-org-equipe="${m1}"] .org-equipe-topo`);
+  if(deFluido.y>0&&deFluido.y<880&&paraFluido.y>0&&paraFluido.y<880){
+    await adm.mouse("mousePressed",deFluido.x,deFluido.y);
+    await adm.mouse("mouseMoved",paraFluido.x,paraFluido.y);
+    await adm.mouse("mouseReleased",paraFluido.x,paraFluido.y);
+    await adm.esperar(()=>adm.evaluate(`document.querySelector('[data-org-equipe="${m3}"]')?.dataset.orgPai==="${m1}"`),"bloco não atualizou");
+    assert.equal(await adm.evaluate("window.__orgSemReload"),true,"não deve recarregar a página");
+  }
+  // Retorna ao zoom inicial para as etapas anteriores da QA.
+  await adm.navegar("/equipe/?ver=empresa");
+
 
   // A paleta: uma cor nova em hexadecimal, usada na equipe do Marketing.
   await ale.get("/cadastro/cor/novo/");

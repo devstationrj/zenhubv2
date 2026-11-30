@@ -78,7 +78,7 @@
 
 {% macro organograma(raiz, equipes, sem_equipe, opcoes) %}
 <section class="organograma" aria-label="Organograma"{% if opcoes.arrastar %} data-org-arrastar="{{ url('mover_pessoa_equipe') }}" data-org-arrastar-equipe="{{ url('mover_equipe') }}"{% endif %}>
-  {% if opcoes.arrastar %}<p class="org-dica">Arraste pessoas e equipes para reorganizar.</p>{% endif %}
+  {% if equipes | length %}<div class="org-zoom-bar" aria-label="Navegação do organograma"><button type="button" class="btn tiny ghost" data-org-zoom="menos" aria-label="Diminuir zoom">−</button><span data-org-zoom-label>100%</span><button type="button" class="btn tiny ghost" data-org-zoom="mais" aria-label="Aumentar zoom">+</button><button type="button" class="btn tiny ghost" data-org-zoom="fit">Enquadrar</button></div>{% endif %}
   {# A árvore inteira (raiz, tronco e níveis) num bloco só, para a raiz ficar no centro da árvore mesmo quando ela é mais larga que a folha e rola. #}
   <div class="org-arvore">
   <div class="org-raiz" data-org-raiz title="{% if opcoes.arrastar %}Solte uma equipe aqui para voltar ao primeiro nível{% endif %}">

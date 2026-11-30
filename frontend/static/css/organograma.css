@@ -70,3 +70,15 @@
 .organograma .org-membros li span:not(.org-foto){min-width:0}
 .organograma .org-lider .org-no-texto{flex:1;min-width:0}
 .organograma .org-fios{overflow:hidden}
+
+/* Fluxo por ramo: sem fileiras de altura global. O pai determina a altura dos filhos. */
+.organograma .org-layout-fluido{display:block;position:relative;min-width:0;max-width:none;padding:0;margin:0;flex:none;isolation:isolate;touch-action:none;cursor:grab}
+.organograma .org-layout-fluido .org-raiz{position:absolute;display:flex;width:max-content;margin:0;z-index:1}
+.organograma .org-layout-fluido .org-nivel{display:contents}
+.organograma .org-layout-fluido .org-nivel>.org-equipe{position:absolute;z-index:1;box-sizing:border-box;width:var(--org-card);max-width:var(--org-card);margin:0;cursor:default}
+.organograma .org-layout-fluido .org-equipe-topo[data-org-mover-equipe]{cursor:grab}
+.organograma .org-layout-fluido .org-fios{color:var(--line-strong)}
+.organograma .org-pan,.organograma.org-pan *{cursor:grabbing!important;user-select:none}
+.organograma .org-zoom-bar{position:sticky;left:0;align-self:flex-start;display:flex;align-items:center;gap:5px;padding:2px 0 6px;z-index:3;color:var(--muted)}
+.organograma .org-zoom-bar .btn{min-height:28px;min-width:28px;padding:3px 8px;font-size:12px}
+.organograma .org-zoom-bar span{min-width:40px;text-align:center;font-size:11px;font-variant-numeric:tabular-nums}

@@ -1,7 +1,8 @@
 // Arraste direto: embaixo subordina, nas laterais reordena, na raiz desvincula.
 (function(){
   "use strict";
-  var p=null, ocupado=false, indicador=null, legenda=null, aviso=null, quadro=0, suprimirClique=false;
+  var p=null, ocupado=false, indicador=null, legenda=null, aviso=null, quadro=0, suprimirClique=false, pan=null;
+  var zoom=1, instantaneo=null, animando=0;
   function csrf(){return document.querySelector('meta[name="csrf-token"]')?.content||"";}
   function avisar(texto){
     if(!aviso){aviso=document.createElement("div");aviso.className="org-aviso";aviso.setAttribute("role","status");document.body.appendChild(aviso);}
@@ -78,18 +79,21 @@
   }
   function atualizar(s){
     if(!s.ativo)return;
-    s.ghost.style.transform="translate("+(s.x-s.dx)+"px,"+(s.y-s.dy)+"px)";
+    s.ghost.style.transform="translate("+(s.x-s.dx)+"px,"+(s.y-s.dy)+"px) scale("+s.escala+")";
     pintar(s,alvo(s,s.x,s.y));
   }
   function iniciar(s){
     s.ativo=true;window.getSelection()?.removeAllRanges();
     var f=s.el.cloneNode(true);
-    f.classList.add("org-fantasma");f.style.removeProperty("left");f.removeAttribute("data-org-equipe");f.removeAttribute("data-org-pessoa");
+    f.classList.add("org-fantasma");f.style.removeProperty("left");f.style.removeProperty("top");f.style.removeProperty("transform");f.removeAttribute("data-org-equipe");f.removeAttribute("data-org-pessoa");
     f.querySelectorAll("a,button").forEach(el=>el.removeAttribute("href"));
     if(s.equipe)f.querySelectorAll(".org-lider,.org-membros,.org-acoes,.org-descricao,.org-editar-discreto,.org-pai-de").forEach(el=>el.remove());
-    f.style.width=s.el.getBoundingClientRect().width+"px";f.setAttribute("aria-hidden","true");
+    s.escala=s.el.getBoundingClientRect().width/s.el.offsetWidth||1;
+    f.style.width=s.el.offsetWidth+"px";f.style.transformOrigin="top left";f.setAttribute("aria-hidden","true");
     document.body.appendChild(f);s.ghost=f;
-    s.el.classList.add("org-pegando");s.area.classList.add("org-arrastando");atualizar(s);
+    s.el.classList.add("org-pegando");s.area.classList.add("org-arrastando");
+    s.bloco=s.area.closest("[data-vivo]");if(s.bloco)s.bloco.setAttribute("data-segurar","");
+    atualizar(s);
     // Autoscroll contínuo para alcançar níveis distantes sem soltar o card.
     function rolar(){
       if(p!==s||!s.ativo)return;
@@ -109,11 +113,13 @@
     }
     quadro=requestAnimationFrame(rolar);
   }
-  function limpar(){
+  function liberar(s){if(s?.bloco){s.bloco.removeAttribute("data-segurar");document.dispatchEvent(new CustomEvent("vivo:liberar"));}}
+  function limpar(manter=false){
     if(!p)return;
     var s=p;p=null;cancelAnimationFrame(quadro);limparMarca(s);
     s.ghost?.remove();s.el.classList.remove("org-pegando");s.area.classList.remove("org-arrastando");
     try{s.el.releasePointerCapture(s.pointerId);}catch(_){}
+    if(!manter)liberar(s);
   }
   async function gravar(s,a){
     if(ocupado)return;ocupado=true;s.area.classList.add("org-gravando");
@@ -122,10 +128,18 @@
     var url=s.area.getAttribute(s.equipe?"data-org-arrastar-equipe":"data-org-arrastar");
     try{
       var r=await fetch(url,{method:"POST",credentials:"same-origin",body:new URLSearchParams(dados),headers:{"X-Requested-With":"fetch","X-CSRF-Token":csrf(),"Content-Type":"application/x-www-form-urlencoded"}});
-      if(r.status===204){location.reload();return;}
+      if(r.status===204){
+        if(s.bloco){
+          if(document.activeElement?.closest("[data-vivo]")===s.bloco)document.activeElement.blur();
+          liberar(s);
+          s.bloco.dispatchEvent(new CustomEvent("vivo:conferir",{bubbles:true}));
+          avisar("Organograma atualizado.");
+        }else location.reload();
+        return;
+      }
       var j=await r.json().catch(()=>({}));avisar(j.erro||"Não foi possível mover. Recarregue a página.");
     }catch(_){avisar("Sem conexão. Tente novamente.");}
-    finally{ocupado=false;s.area.classList.remove("org-gravando");}
+    finally{liberar(s);ocupado=false;s.area.classList.remove("org-gravando");}
   }
   document.addEventListener("dragstart",e=>{if(e.target.closest("[data-org-arrastar]"))e.preventDefault();});
   document.addEventListener("pointerdown",function(e){
@@ -148,17 +162,18 @@
   document.addEventListener("pointerup",function(e){
     if(!p||p.pointerId!==e.pointerId)return;
     var s=p;s.alt=e.altKey;var a=s.ativo?alvo(s,e.clientX,e.clientY):null;
-    limpar();
+    limpar(Boolean(a&&s.ativo));
     if(s.ativo){suprimirClique=true;setTimeout(()=>{suprimirClique=false;},250);if(a)gravar(s,a);}
   });
   document.addEventListener("click",function(e){if(suprimirClique&&e.detail!==0){suprimirClique=false;e.preventDefault();e.stopImmediatePropagation();}},true);
   document.addEventListener("pointercancel",e=>{if(p?.pointerId===e.pointerId)limpar();});
   document.addEventListener("keydown",e=>{if(e.key==="Escape")limpar();});
-  document.addEventListener("vivo:antes",limpar);
-  window.addEventListener("blur",limpar);
+  // Os eventos do bloco vivo não borbulham; ouvir na fase de captura.
+  document.addEventListener("vivo:antes",function(e){if(e.target.querySelector?.(".organograma")){guardarPosicoes(e.target);limpar();fimPan();}},true);
+  window.addEventListener("blur",()=>limpar());
   // Cada ramo reserva a largura de toda a sua descendência, inclusive níveis vazios.
   // Isso mantém a posição dos pais centrada sobre seus filhos, sem cruzar outros ramos.
-  function planejarRamos(nos,gap){
+  function planejarRamos(nos,gap,vertical=44,topo=0){
     var porPai=new Map();
     nos.forEach(function(n){
       if(!porPai.has(n.pai))porPai.set(n.pai,[]);
@@ -175,97 +190,152 @@
       largura.set(n.id,w);visitando.delete(n.id);
       return w;
     }
-    function colocar(n,x){
+    function colocar(n,x,y){
       if(posicoes.has(n.id))return;
       var w=medir(n),filhos=porPai.get(n.id)||[];
-      posicoes.set(n.id,{x:x+(w-n.w)/2,w:n.w,ramo:w,inicio:x});
+      posicoes.set(n.id,{x:x+(w-n.w)/2,w:n.w,ramo:w,inicio:x,y:y});
       var total=filhos.reduce((s,f)=>s+medir(f),0)+Math.max(0,filhos.length-1)*gap;
       var fx=x+(w-total)/2;
-      filhos.forEach(function(f){colocar(f,fx);fx+=medir(f)+gap;});
+      filhos.forEach(function(f){colocar(f,fx,y+(n.h||0)+vertical);fx+=medir(f)+gap;});
     }
     var roots=porPai.get("raiz")||[];
     var total=roots.reduce((s,n)=>s+medir(n),0)+Math.max(0,roots.length-1)*gap;
     var x=0;
-    roots.forEach(function(n){colocar(n,x);x+=medir(n)+gap;});
+    roots.forEach(function(n){colocar(n,x,topo);x+=medir(n)+gap;});
     return {largura:total,posicoes:posicoes};
   }
+  function areaArvore(area){return area?.querySelector(".org-arvore");}
+  function capturar(area){
+    var m=new Map();area.querySelectorAll(".org-equipe[data-org-pai]").forEach(el=>m.set(id(el),el.getBoundingClientRect()));
+    return {cards:m,scroll:area.scrollLeft,zoom:zoom};
+  }
+  function guardarPosicoes(bloco){
+    var area=bloco.querySelector(".organograma");
+    if(area)instantaneo=capturar(area);
+  }
+  function desenharConexoes(arvore){
+    var svg=arvore.querySelector("[data-org-fios]"),raizNo=arvore.querySelector("[data-org-raiz] .org-no");
+    if(!svg||!raizNo)return;
+    var caixa=arvore.getBoundingClientRect(),escala=caixa.width/arvore.offsetWidth||1;
+    var cards=Array.from(arvore.querySelectorAll(".org-equipe[data-org-pai]"));
+    var nos=new Map(cards.map(el=>[id(el),el])),grupos=new Map();
+    cards.forEach(function(f){
+      var pai=f.dataset.orgPai,el=pai==="raiz"?raizNo:nos.get(pai);
+      if(!el)return;
+      if(!grupos.has(el))grupos.set(el,[]);
+      grupos.get(el).push(f);
+    });
+    var largura=arvore.offsetWidth,altura=arvore.offsetHeight;
+    svg.setAttribute("width",largura);svg.setAttribute("height",altura);svg.setAttribute("viewBox","0 0 "+largura+" "+altura);
+    var caminho=[],fmt=n=>n.toFixed(1);
+    function ponto(r,topo){return {x:(r.left+r.width/2-caixa.left)/escala,y:((topo?r.top:r.bottom)-caixa.top)/escala};}
+    grupos.forEach(function(filhos,pai){
+      var a=ponto(pai.getBoundingClientRect(),false);
+      var bs=filhos.map(f=>ponto(f.getBoundingClientRect(),true));
+      // Linhas curvas discretas, cada ramo acompanha a altura real do seu pai.
+      bs.forEach(function(b){
+        var meio=a.y+(b.y-a.y)*.5;
+        caminho.push("M"+fmt(a.x)+" "+fmt(a.y)+" C"+fmt(a.x)+" "+fmt(meio)+" "+fmt(b.x)+" "+fmt(meio)+" "+fmt(b.x)+" "+fmt(b.y));
+      });
+    });
+    svg.innerHTML=caminho.length?'<path d="'+caminho.join(" ")+'"/>':"";
+  }
   function desenharFios(){
-    document.querySelectorAll("[data-org-fios]").forEach(function(svg){
-      var arvore=svg.closest(".org-arvore"),area=arvore?.closest(".organograma");
-      if(!area||!area.clientWidth)return;
-      var raizNo=arvore.querySelector("[data-org-raiz] .org-no");
-      var niveis=Array.from(arvore.querySelectorAll(".org-nivel"));
-      if(!raizNo||!niveis.length)return;
-      var cards=niveis.flatMap(n=>Array.from(n.children).filter(e=>e.matches(".org-equipe[data-org-pai]")));
-      if(!cards.length)return;
-      var gap=parseFloat(getComputedStyle(area).getPropertyValue("--org-gap"))||24;
-      var padding=20;
-      var dados=cards.map(el=>({id:el.dataset.orgEquipe,pai:el.dataset.orgPai,w:el.offsetWidth,h:el.offsetHeight}));
+    document.querySelectorAll(".org-arvore").forEach(function(arvore){
+      var area=arvore.closest(".organograma"),raiz=arvore.querySelector("[data-org-raiz]"),raizNo=raiz?.querySelector(".org-no");
+      var cards=Array.from(arvore.querySelectorAll(".org-equipe[data-org-pai]"));
+      if(!area||!area.clientWidth||!raizNo||!cards.length)return;
+      var gap=parseFloat(getComputedStyle(area).getPropertyValue("--org-gap"))||24,padding=20,vertical=48;
+      var dados=cards.map(el=>({id:id(el),pai:el.dataset.orgPai,w:el.offsetWidth,h:el.offsetHeight}));
       if(dados.some(n=>!n.w||!n.h))return;
-      var plano=planejarRamos(dados,gap);
-      if(plano.posicoes.size!==cards.length)return; // fallback natural se dados inválidos
-      var largura=Math.max(area.clientWidth,raizNo.offsetWidth+padding*2,Math.ceil(plano.largura)+padding*2);
+      var plano=planejarRamos(dados,gap,vertical,raizNo.offsetHeight+vertical+padding);
+      if(plano.posicoes.size!==cards.length)return;
+      var natural=Math.max(raizNo.offsetWidth+padding*2,Math.ceil(plano.largura)+padding*2);
+      arvore.dataset.orgNatural=String(natural);
+      var largura=Math.max(area.clientWidth/zoom,natural);
       var deslocamento=(largura-plano.largura)/2;
-      var primeira=!arvore.classList.contains("org-layout-ramos");
-      arvore.style.width=largura+"px";
-      arvore.classList.add("org-layout-ramos");
-      niveis.forEach(function(nivel){
-        var filhos=Array.from(nivel.children).filter(e=>e.matches(".org-equipe[data-org-pai]"));
-        var altura=0;
-        filhos.forEach(function(el){
-          var pos=plano.posicoes.get(el.dataset.orgEquipe);
-          el.style.left=(pos.x+deslocamento)+"px";
-          altura=Math.max(altura,el.offsetHeight);
-        });
-        nivel.style.height=altura+"px";
+      var primeira=!arvore.classList.contains("org-layout-fluido");
+      arvore.classList.remove("org-layout-ramos");arvore.classList.add("org-layout-fluido");
+      arvore.style.width=largura+"px";arvore.style.zoom=zoom;
+      raiz.style.left=(largura-raizNo.offsetWidth)/2+"px";raiz.style.top=padding+"px";
+      var altura=raizNo.offsetHeight+padding*2;
+      cards.forEach(function(el){
+        var pos=plano.posicoes.get(id(el));
+        el.style.left=(pos.x+deslocamento)+"px";el.style.top=pos.y+"px";
+        altura=Math.max(altura,pos.y+el.offsetHeight+padding);
       });
-      var caixa=arvore.getBoundingClientRect();
-      svg.setAttribute("width",arvore.offsetWidth);
-      svg.setAttribute("height",arvore.offsetHeight);
-      svg.setAttribute("viewBox","0 0 "+arvore.offsetWidth+" "+arvore.offsetHeight);
-      var nos=new Map(cards.map(el=>[el.dataset.orgEquipe,el]));
-      var caminho=[],fmt=n=>n.toFixed(1);
-      niveis.forEach(function(nivel){
-        var grupos=new Map();
-        Array.from(nivel.children).filter(e=>e.matches(".org-equipe[data-org-pai]")).forEach(function(filho){
-          var pai=filho.dataset.orgPai,el=pai==="raiz"?raizNo:nos.get(pai);
-          if(!el)return;
-          if(!grupos.has(el))grupos.set(el,[]);
-          grupos.get(el).push(filho);
-        });
-        var anterior=nivel.previousElementSibling;
-        var topo=nivel.getBoundingClientRect().top-caixa.top;
-        var base=anterior.getBoundingClientRect().bottom-caixa.top;
-        var meio=(base+topo)/2;
-        grupos.forEach(function(filhos,pai){
-          var r=pai.getBoundingClientRect(),x=r.left+r.width/2-caixa.left,y=r.bottom-caixa.top;
-          var pontos=filhos.map(function(f){
-            var fr=f.getBoundingClientRect();return {x:fr.left+fr.width/2-caixa.left,y:fr.top-caixa.top};
-          });
-          var xs=[x].concat(pontos.map(f=>f.x)),min=Math.min(...xs),max=Math.max(...xs);
-          caminho.push("M"+fmt(x)+" "+fmt(y)+"V"+fmt(meio));
-          if(max-min>.1)caminho.push("M"+fmt(min)+" "+fmt(meio)+"H"+fmt(max));
-          pontos.forEach(f=>caminho.push("M"+fmt(f.x)+" "+fmt(meio)+"V"+fmt(f.y)));
-        });
-      });
-      svg.innerHTML=caminho.length?'<path d="'+caminho.join(" ")+'"/>':"";
-      // Na primeira abertura centraliza a raiz; não reposiciona durante o arraste/resize.
-      if(primeira&&!p&&area.scrollLeft===0)area.scrollLeft=Math.max(0,(largura-area.clientWidth)/2);
+      arvore.style.height=Math.ceil(altura)+"px";
+      if(primeira&&!instantaneo&&!p)area.scrollLeft=Math.max(0,(largura*zoom-area.clientWidth)/2);
+      desenharConexoes(arvore);
+      var label=area.querySelector("[data-org-zoom-label]");if(label)label.textContent=Math.round(zoom*100)+"%";
     });
   }
+  function animar(bloco){
+    var anterior=instantaneo;instantaneo=null;
+    var area=bloco.querySelector(".organograma"),arvore=areaArvore(area);
+    if(!area||!arvore||!anterior)return;
+    area.scrollLeft=anterior.scroll;
+    if(matchMedia("(prefers-reduced-motion: reduce)").matches||anterior.zoom!==zoom){desenharConexoes(arvore);return;}
+    var mudou=false;
+    area.querySelectorAll(".org-equipe[data-org-pai]").forEach(function(el){
+      var a=anterior.cards.get(id(el));if(!a)return;
+      var b=el.getBoundingClientRect(),dx=(a.left-b.left)/zoom,dy=(a.top-b.top)/zoom;
+      if(Math.abs(dx)+Math.abs(dy)<2)return;
+      mudou=true;
+      el.animate([{transform:"translate("+dx+"px,"+dy+"px)"},{transform:"translate(0,0)"}],{duration:240,easing:"cubic-bezier(.2,.7,.2,1)"});
+    });
+    if(mudou){
+      cancelAnimationFrame(animando);var inicio=performance.now();
+      function tick(){if(!arvore.isConnected)return;desenharConexoes(arvore);if(performance.now()-inicio<270)animando=requestAnimationFrame(tick);}
+      animando=requestAnimationFrame(tick);
+    }else desenharConexoes(arvore);
+  }
+  function mudarZoom(area,novo){
+    var arvore=areaArvore(area);if(!arvore)return;
+    var centro=(area.scrollLeft+area.clientWidth/2)/Math.max(1,arvore.offsetWidth*zoom);
+    zoom=Math.max(.2,Math.min(1.25,novo));
+    desenharFios();
+    area.scrollLeft=Math.max(0,centro*arvore.offsetWidth*zoom-area.clientWidth/2);
+  }
+  document.addEventListener("click",function(e){
+    var b=e.target.closest("[data-org-zoom]");if(!b)return;
+    var area=b.closest(".organograma"),arvore=areaArvore(area);if(!arvore)return;
+    var modo=b.dataset.orgZoom;
+    mudarZoom(area,modo==="fit"?Math.min(1,area.clientWidth/(Number(arvore.dataset.orgNatural)||arvore.offsetWidth)):modo==="mais"?zoom+.1:zoom-.1);
+    b.blur();
+  });
+  // Navegação por arraste do fundo, inclusive para usuários somente leitura.
+  document.addEventListener("pointerdown",function(e){
+    if(p||ocupado||pan||e.button!==0||!e.isPrimary)return;
+    var area=e.target.closest(".organograma"),arvore=areaArvore(area);
+    if(!arvore||!arvore.contains(e.target)||e.target.closest(".org-equipe,.org-raiz,a,button"))return;
+    var sc=area.parentElement;
+    while(sc&&sc!==document.body&&!(sc.scrollHeight>sc.clientHeight+2&&/auto|scroll/.test(getComputedStyle(sc).overflowY)))sc=sc.parentElement;
+    sc=sc&&sc!==document.body?sc:document.scrollingElement;
+    pan={area,sc,id:e.pointerId,x:e.clientX,y:e.clientY,left:area.scrollLeft,top:sc?.scrollTop||0,bloco:area.closest("[data-vivo]")};
+    if(pan.bloco)pan.bloco.setAttribute("data-segurar","");
+    area.classList.add("org-pan");try{area.setPointerCapture(e.pointerId);}catch(_){}
+    e.preventDefault();
+  });
+  document.addEventListener("pointermove",function(e){
+    if(!pan||pan.id!==e.pointerId)return;
+    pan.area.scrollLeft=pan.left+pan.x-e.clientX;if(pan.sc)pan.sc.scrollTop=pan.top+pan.y-e.clientY;e.preventDefault();
+  });
+  function fimPan(e){if(!pan||(e&&pan.id!==e.pointerId))return;pan.area.classList.remove("org-pan");try{pan.area.releasePointerCapture(pan.id);}catch(_){}var anterior=pan;pan=null;liberar(anterior);}
+  document.addEventListener("pointerup",fimPan);document.addEventListener("pointercancel",fimPan);window.addEventListener("blur",()=>fimPan());
   var agendado=0;
   function agendarLayout(){if(!agendado)agendado=requestAnimationFrame(function(){agendado=0;desenharFios();});}
   var observador=window.ResizeObserver?new ResizeObserver(agendarLayout):null;
   function observar(){
-    if(observador){
-      observador.disconnect();
-      document.querySelectorAll(".organograma,.org-nivel>.org-equipe,.org-raiz .org-no").forEach(el=>observador.observe(el));
-    }
+    if(observador){observador.disconnect();document.querySelectorAll(".organograma,.org-equipe[data-org-pai],.org-raiz .org-no").forEach(el=>observador.observe(el));}
     agendarLayout();
   }
   observar();
   window.addEventListener("resize",agendarLayout);
-  document.addEventListener("vivo:depois",observar);
+  document.addEventListener("vivo:depois",function(e){
+    if(!e.target.querySelector?.(".organograma"))return;
+    desenharFios();animar(e.target);observar();
+  },true);
   window.addEventListener("load",agendarLayout);
   if(document.fonts)document.fonts.ready.then(agendarLayout);
 })();
