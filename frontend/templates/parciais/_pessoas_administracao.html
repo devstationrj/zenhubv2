@@ -10,6 +10,7 @@
 
   <div class="panel usuarios-painel">
     <form class="usuarios-filtros" method="get" action="{{ url('administracao') }}#pessoas-acessos" role="search" aria-label="Buscar pessoas">
+      <input type="hidden" name="secao" value="pessoas">
       <label class="usuarios-quantidade" for="usuarios-por-pagina">
         <span>Resultados por página</span>
         <select name="por_pagina" id="usuarios-por-pagina" data-auto-enviar>
@@ -36,7 +37,7 @@
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
           </button>
         </div>
-        {% if usuarios.busca or usuarios.situacao != 'todos' %}<a class="usuarios-limpar" href="{{ url('administracao') }}?por_pagina={{ usuarios.por_pagina }}#pessoas-acessos">Limpar</a>{% endif %}
+        {% if usuarios.busca or usuarios.situacao != 'todos' %}<a class="usuarios-limpar" href="{{ url('administracao') }}?secao=pessoas&amp;por_pagina={{ usuarios.por_pagina }}#pessoas-acessos">Limpar</a>{% endif %}
       </div>
     </form>
 

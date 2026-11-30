@@ -130,3 +130,7 @@ Arquivo apresentado ocupa a coluna principal à esquerda; os vídeos continuam n
 ### Contas individuais de homologação
 
 No Render pessoal, entre como administrador, abra Administração > Pessoas e acessos > Pessoa. Informe nome, usuário, senha inicial individual, setor corporativo, equipe correspondente do organograma e nível Editor (recomendado para avaliadores). E-mail opcional. O cadastro grava pessoa, conta, perfil colaborador e vínculo de equipe na mesma transação. A senha inicial exige troca no primeiro acesso. Não concede papel de diretoria/desenvolvimento pelo setor; níveis administrativos devem ser usados apenas por responsáveis autorizados. Para encerrar o teste, use Bloquear no menu da pessoa. Contas criadas não são redefinidas pelo seed e ficam no PostgreSQL de homologação. Os campos novos estão limitados à criação no ambiente config.homologacao; edição de perfis corporativos existentes não faz parte desta alteração.
+
+### Administração por abas
+
+A Administração abre em Pessoas e acessos. Solicitações, Equipes e organograma, Permissões e Configurações têm URLs próprias via `?secao=` e apenas a aba escolhida é renderizada. Busca, paginação, edição de pessoas, alterações de equipe, solicitações e configurações retornam à seção pertinente. Restrições existentes de superusuário continuam vigentes. Links antigos por âncora são encaminhados à seção correspondente. Nenhuma mudança de banco ou de permissões.

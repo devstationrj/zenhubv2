@@ -49,6 +49,8 @@ export function registrarAdministracao(app, ctx) {
   }
 
   app.get(ROTAS.administracao, exigirAdministracao, async (req, res) => {
+    const secoes_admin=[{id:"pessoas",nome:"Pessoas e acessos"},{id:"pedidos",nome:"Solicitações"},{id:"equipes",nome:"Equipes e organograma"},{id:"permissoes",nome:"Permissões"},{id:"configuracoes",nome:"Configurações"}];
+    const secao_admin=secoes_admin.some(s=>s.id===req.query.secao)?req.query.secao:"pessoas";
     const { pessoas, soltas } = await pessoasEContas(banco);
     const pedidos = await contas.listarPedidos(banco);
     const lista = await equipes.listarEquipes(banco);
@@ -59,7 +61,7 @@ export function registrarAdministracao(app, ctx) {
     const liberadas = await abasLiberadas(banco);
     const { linhas, usuarios } = listaDePessoas(pessoas, lista, req.usuario, req.query);
     const endereco = (pagina) => {
-      const consulta = new URLSearchParams();
+      const consulta = new URLSearchParams({secao:"pessoas"});
       if (usuarios.busca) consulta.set("q", usuarios.busca);
       consulta.set("situacao", usuarios.situacao);
       consulta.set("por_pagina", String(usuarios.por_pagina));
@@ -76,7 +78,8 @@ export function registrarAdministracao(app, ctx) {
       aba: "administracao",
       titulo: "Administração",
       foto_atualizada: req.query.foto === "salva",
-      subtitulo: "pessoas da equipe, contas de acesso e níveis",
+      subtitulo: "Gerencie pessoas, equipes e configurações em seções independentes.",
+      secoes_admin,secao_admin,
       linhas,
       usuarios,
       soltas,
@@ -104,7 +107,7 @@ export function registrarAdministracao(app, ctx) {
   }
 
   const estrutura = req => req.path.startsWith("/equipe/estrutura/");
-  const voltaEquipe = req => estrutura(req) ? url("equipe")+"?ver=empresa" : url("administracao");
+  const voltaEquipe = req => estrutura(req) ? url("equipe")+"?ver=empresa" : url("administracao")+"?secao=equipes";
   const formularioDeEquipe = async (req, res, equipe) => {
     const enviado = req.method === "POST";
     const atuais = equipe ? [equipe.lider?.id, ...equipe.membros.map((m) => m.id)].filter(Boolean) : [];
@@ -333,7 +336,7 @@ export function registrarAdministracao(app, ctx) {
     hub.recarregarContas(await todasAsContas(banco), { exceto: req.usuario.id });
     anotar(req, visivel ? "aba_liberada" : "aba_ocultada");
     hub.publicar("administracao");
-    return res.redirect(url("administracao"));
+    return res.redirect(url("administracao")+"?secao=permissoes");
   });
 
   // ---------------------------------------------------------------- criar
@@ -372,7 +375,7 @@ export function registrarAdministracao(app, ctx) {
     return res.renderizar("paginas/formulario.html", {
       aba: "administracao",
       titulo: "Nova pessoa",
-      lideranca_setores_url: `${url("administracao")}#equipes`,
+      lideranca_setores_url: `${url("administracao")}?secao=equipes#equipes`,
       subtitulo: config?.homologacao?"Crie o acesso de teste, escolha o setor e a equipe. A senha inicial deve ser trocada no primeiro acesso.":"cadastra a pessoa e, se ela entrar no painel, o acesso dela",
       form,
       campos: form.campos(),
@@ -424,7 +427,7 @@ export function registrarAdministracao(app, ctx) {
     return res.renderizar("paginas/formulario.html", {
       aba: "administracao",
       titulo: "Editar pessoa e acesso",
-      lideranca_setores_url: `${url("administracao")}#equipes`,
+      lideranca_setores_url: `${url("administracao")}?secao=equipes#equipes`,
       subtitulo: pessoa.nome,
       form,
       campos: form.campos(),
@@ -564,7 +567,7 @@ export function registrarAdministracao(app, ctx) {
     const criada = await aceitarPedidoDeAcesso(banco, pedido, nivel);
     anotar(req, "pedido_aceito", criada.contaId);
     hub.publicarVarios(["equipe", "agenda"]);
-    return res.redirect(url("administracao"));
+    return res.redirect(url("administracao")+"?secao=pedidos");
   });
 
   app.post(ROTAS.recusar_pedido, exigirAdministracao, async (req, res) => {
@@ -572,6 +575,6 @@ export function registrarAdministracao(app, ctx) {
     if (!pedido) return naoEncontrado(res, "Este pedido já foi atendido.");
     await contas.apagarPedido(banco, pedido.id);
     anotar(req, "pedido_recusado", pedido.id);
-    return res.redirect(url("administracao"));
+    return res.redirect(url("administracao")+"?secao=pedidos");
   });
 }

@@ -85,7 +85,7 @@ export function registrarPesquisa(app, ctx) {
     await pesquisa.definirAberta(banco, aberta);
     registrarAuditoria(ctx.registrar, "administracao", aberta ? "pesquisa_aberta" : "pesquisa_ocultada", req.usuario.id);
     ctx.hub.publicar("administracao");
-    const volta = req.body.volta === "resultados" ? url("pesquisa_resultados") : `${url("administracao")}#pesquisa`;
+    const volta = req.body.volta === "resultados" ? url("pesquisa_resultados") : `${url("administracao")}?secao=configuracoes#pesquisa`;
     return res.redirect(volta);
   });
 

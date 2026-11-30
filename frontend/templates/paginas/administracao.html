@@ -1,20 +1,48 @@
 {% extends "base.html" %}
 {% from "parciais/_acoes.html" import acao with context %}
-
-{#
-  Administração — as equipes (organograma), as pessoas e contas, e as abas em
-  desenvolvimento, num lugar só.
-
-  Espera: equipes (com lider e membros), raiz (quem administra e desenvolve),
-  sem_equipe, linhas (pessoa, conta, nivel, equipes, iniciais, permissões), usuarios, soltas,
-  pedidos, niveis, abas (só para o superusuário).
-#}
-
 {% from "parciais/_organograma.html" import organograma with context %}
-
 {% block conteudo %}
+<nav class="admin-secoes" aria-label="Seções da administração">
+{% for s in secoes_admin %}
+  <a href="{{ url('administracao') }}?secao={{ s.id }}" class="admin-secao{% if secao_admin == s.id %} atual{% endif %}"{% if secao_admin == s.id %} aria-current="page"{% endif %}>
+    {{ s.nome }}{% if s.id == "pedidos" and pedidos | length %}<span class="admin-secao-count" aria-label="{{ pedidos | length }} pedidos pendentes">{{ pedidos | length }}</span>{% endif %}
+  </a>
+{% endfor %}
+</nav>
+<div class="admin-secao-conteudo" data-admin-secao="{{ secao_admin }}">
+{% if secao_admin == "pessoas" %}
 {% if foto_atualizada %}<div class="perfil-sucesso" role="status">Foto de perfil atualizada.</div>{% endif %}
+{% include "parciais/_pessoas_administracao.html" %}
 
+{% if soltas | length %}
+  <section class="panel">
+    <header><h2>Contas sem dono</h2>
+      <span class="hint">existem no sistema, mas não estão ligadas a ninguém da equipe</span>
+    </header>
+    <div class="body">
+      <div class="detalhe-texto">
+        <p>
+          Quase sempre é o superusuário de desenvolvimento, e aí está tudo certo.
+          Mas conta esquecida com senha velha é porta aberta: se alguma destas
+          não deveria mais existir, vale bloquear.
+        </p>
+      </div>
+      <ul class="contas-soltas">
+        {% for c in soltas %}
+          <li>
+            <code class="envvar">{{ c.username }}</code>
+            {% if c.is_superuser %}<span class="pill accent">superusuário</span>{% endif %}
+            {% if not c.is_active %}<span class="pill crit">bloqueada</span>{% endif %}
+            <span class="rowsub">
+              {% if c.last_login %}último acesso {{ c.last_login | data("d/m/Y") }}{% else %}nunca entrou{% endif %}
+            </span>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </section>
+{% endif %}
+{% elif secao_admin == "pedidos" %}
 {# Quem pediu acesso pela tela de entrar: aceitar vira pessoa + conta, recusar apaga. #}
 {% if pedidos | length %}
 <section class="panel">
@@ -50,8 +78,8 @@
     </ul>
   </div>
 </section>
-{% endif %}
-
+{% else %}<section class="panel admin-empty"><div class="body"><h2>Nenhum pedido pendente</h2><p>Quando alguém solicitar acesso pela tela de login, a solicitação aparecerá aqui.</p><a class="btn" href="{{ url('administracao') }}?secao=pessoas">Gerenciar pessoas</a></div></section>{% endif %}
+{% elif secao_admin == "equipes" %}
 {# ------------------------------------------------------------ as equipes #}
 <div class="sectionhead centro" id="equipes">
   <h2>Equipes</h2>
@@ -61,77 +89,8 @@
 </div>
 
 {{ organograma(raiz, equipes, sem_equipe, { administrar: true, arrastar: true }) }}
-
-{# ------------------------------------------------------- pessoas e contas #}
+{% elif secao_admin == "permissoes" %}
 {% if usuario.is_superuser %}<section class="panel" id="acessos-equipes"><header><h2>Abas por equipe</h2></header><div class="body"><p class="tip">Escolha o que cada equipe abre. Vale para o menu, os links e a Visão geral.</p><div class="acessos-equipes">{% for e in equipes_lista %}<a class="acesso-equipe cor-{{ e.cor }}" href="{{ url('abas_equipe', e.id) }}"><span><b>{{ e.nome }}</b><small>{{ e.total }} pessoa{{ e.total | pluralize }}</small></span><span>Configurar abas &rarr;</span></a>{% else %}<p class="empty">Crie uma equipe e atribua seus membros para configurar as abas.</p>{% endfor %}</div></div></section>{% endif %}
-{# A paleta de cores (04/11/2026): cores criadas em hexadecimal, que valem em todo campo de cor. #}
-<section class="panel" id="paleta">
-  <header><h2>Paleta de cores</h2><span class="hint">Suas cores valem em todo campo de cor.</span><div class="spacer"></div>{{ acao("adicionar", "Cor", url("criar_cadastro", "cor") ~ "?next=" ~ (caminho_completo | urlencode), { classe: "primary tiny", dica: "Nova cor" }) }}</header>
-  <div class="body">
-    <ul class="paleta">
-      {% for c in cores %}
-        <li class="paleta-cor cor-{{ c.valor }}"><span class="paleta-amostra" aria-hidden="true"></span><b>{{ c.nome }}</b><code>{{ c.hex }}</code>{{ acao("editar", "Editar", url("editar_cadastro", "cor", c.id) ~ "?next=" ~ (caminho_completo | urlencode), { classe: "tiny ghost", rotulo_aria: "Editar a cor " ~ c.nome }) }}{{ acao("excluir", "Excluir", url("excluir_cadastro", "cor", c.id), { classe: "tiny ghost", confirmar: "Excluir a cor “" ~ c.nome ~ "”?", texto: "O que usa esta cor volta para a cor padrão." }) }}</li>
-      {% else %}<li class="empty">Nenhuma cor criada ainda. As cores fixas do painel (azul, verde, laranja, rosa, roxo, ciano e cinza) continuam disponíveis.</li>{% endfor %}
-    </ul>
-  </div>
-</section>
-
-{% include "parciais/_pessoas_administracao.html" %}
-
-{% if soltas | length %}
-  <section class="panel">
-    <header><h2>Contas sem dono</h2>
-      <span class="hint">existem no sistema, mas não estão ligadas a ninguém da equipe</span>
-    </header>
-    <div class="body">
-      <div class="detalhe-texto">
-        <p>
-          Quase sempre é o superusuário de desenvolvimento, e aí está tudo certo.
-          Mas conta esquecida com senha velha é porta aberta: se alguma destas
-          não deveria mais existir, vale bloquear.
-        </p>
-      </div>
-      <ul class="contas-soltas">
-        {% for c in soltas %}
-          <li>
-            <code class="envvar">{{ c.username }}</code>
-            {% if c.is_superuser %}<span class="pill accent">superusuário</span>{% endif %}
-            {% if not c.is_active %}<span class="pill crit">bloqueada</span>{% endif %}
-            <span class="rowsub">
-              {% if c.last_login %}último acesso {{ c.last_login | data("d/m/Y") }}{% else %}nunca entrou{% endif %}
-            </span>
-          </li>
-        {% endfor %}
-      </ul>
-    </div>
-  </section>
-{% endif %}
-
-{# ------------------------------------------------------ pesquisa anônima #}
-<section class="panel" id="pesquisa">
-  <header><h2>Pesquisa anônima</h2>
-    <span class="hint">{% if pesquisa_aberta %}aberta: o botão aparece na tela de entrar{% else %}oculta: o botão sumiu da entrada e ninguém responde{% endif %}</span>
-  </header>
-  <div class="body">
-    <ul class="abas-dev">
-      <li>
-        <div>
-          <div class="rowmain">Pulso da equipe <span class="pill {% if pesquisa_aberta %}ok{% endif %}">{% if pesquisa_aberta %}Aberta{% else %}Oculta{% endif %}</span></div>
-          <div class="rowsub">Ocultar não apaga respostas: os resultados continuam nas Métricas.</div>
-        </div>
-        <span class="acao-inline">
-          <a class="btn tiny" href="{{ url('pesquisa_resultados') }}">Ver resultados</a>
-          <form method="post" action="{{ url('pesquisa_visibilidade') }}" class="acao-inline">
-            <input type="hidden" name="_csrf" value="{{ csrf }}">
-            <input type="hidden" name="aberta" value="{% if pesquisa_aberta %}0{% else %}1{% endif %}">
-            <button class="btn tiny {% if not pesquisa_aberta %}primary{% endif %}" type="submit">{% if pesquisa_aberta %}Ocultar pesquisa{% else %}Mostrar pesquisa{% endif %}</button>
-          </form>
-        </span>
-      </li>
-    </ul>
-  </div>
-</section>
-
 {# ------------------------------------------------ abas em desenvolvimento #}
 {% if abas | length %}
 <section class="panel">
@@ -157,7 +116,6 @@
   </div>
 </section>
 {% endif %}
-
 <section class="panel">
   <header><h2>O que cada nível pode</h2></header>
   <div class="body">
@@ -176,5 +134,43 @@
     </div>
   </div>
 </section>
-
+{% elif secao_admin == "configuracoes" %}
+{# A paleta de cores (04/11/2026): cores criadas em hexadecimal, que valem em todo campo de cor. #}
+<section class="panel" id="paleta">
+  <header><h2>Paleta de cores</h2><span class="hint">Suas cores valem em todo campo de cor.</span><div class="spacer"></div>{{ acao("adicionar", "Cor", url("criar_cadastro", "cor") ~ "?next=" ~ (caminho_completo | urlencode), { classe: "primary tiny", dica: "Nova cor" }) }}</header>
+  <div class="body">
+    <ul class="paleta">
+      {% for c in cores %}
+        <li class="paleta-cor cor-{{ c.valor }}"><span class="paleta-amostra" aria-hidden="true"></span><b>{{ c.nome }}</b><code>{{ c.hex }}</code>{{ acao("editar", "Editar", url("editar_cadastro", "cor", c.id) ~ "?next=" ~ (caminho_completo | urlencode), { classe: "tiny ghost", rotulo_aria: "Editar a cor " ~ c.nome }) }}{{ acao("excluir", "Excluir", url("excluir_cadastro", "cor", c.id), { classe: "tiny ghost", confirmar: "Excluir a cor “" ~ c.nome ~ "”?", texto: "O que usa esta cor volta para a cor padrão." }) }}</li>
+      {% else %}<li class="empty">Nenhuma cor criada ainda. As cores fixas do painel (azul, verde, laranja, rosa, roxo, ciano e cinza) continuam disponíveis.</li>{% endfor %}
+    </ul>
+  </div>
+</section>
+{# ------------------------------------------------------ pesquisa anônima #}
+<section class="panel" id="pesquisa">
+  <header><h2>Pesquisa anônima</h2>
+    <span class="hint">{% if pesquisa_aberta %}aberta: o botão aparece na tela de entrar{% else %}oculta: o botão sumiu da entrada e ninguém responde{% endif %}</span>
+  </header>
+  <div class="body">
+    <ul class="abas-dev">
+      <li>
+        <div>
+          <div class="rowmain">Pulso da equipe <span class="pill {% if pesquisa_aberta %}ok{% endif %}">{% if pesquisa_aberta %}Aberta{% else %}Oculta{% endif %}</span></div>
+          <div class="rowsub">Ocultar não apaga respostas: os resultados continuam nas Métricas.</div>
+        </div>
+        <span class="acao-inline">
+          <a class="btn tiny" href="{{ url('pesquisa_resultados') }}">Ver resultados</a>
+          <form method="post" action="{{ url('pesquisa_visibilidade') }}" class="acao-inline">
+            <input type="hidden" name="_csrf" value="{{ csrf }}">
+            <input type="hidden" name="aberta" value="{% if pesquisa_aberta %}0{% else %}1{% endif %}">
+            <button class="btn tiny {% if not pesquisa_aberta %}primary{% endif %}" type="submit">{% if pesquisa_aberta %}Ocultar pesquisa{% else %}Mostrar pesquisa{% endif %}</button>
+          </form>
+        </span>
+      </li>
+    </ul>
+  </div>
+</section>
+{% endif %}
+</div>
+<script src="{{ estatico('js/administracao-secoes.js') }}" defer></script>
 {% endblock %}

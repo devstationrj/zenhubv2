@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block classe_da_pagina %}pagina-abas-equipe{% endblock %}
 {% block conteudo %}
-<div class="abas-equipe-topo"><a class="btn tiny ghost" href="{{ url('administracao') }}#acessos-equipes">&larr; Administração</a><nav aria-label="Escolher equipe">{% for e in equipes_opcoes %}<a class="btn tiny {% if e.id == equipe.id %}primary{% endif %}" href="{{ url('abas_equipe', e.id) }}" {% if e.id == equipe.id %}aria-current="page"{% endif %}>{{ e.nome }}</a>{% endfor %}</nav></div>
+<div class="abas-equipe-topo"><a class="btn tiny ghost" href="{{ url('administracao') }}?secao=permissoes#acessos-equipes">&larr; Administração</a><nav aria-label="Escolher equipe">{% for e in equipes_opcoes %}<a class="btn tiny {% if e.id == equipe.id %}primary{% endif %}" href="{{ url('abas_equipe', e.id) }}" {% if e.id == equipe.id %}aria-current="page"{% endif %}>{{ e.nome }}</a>{% endfor %}</nav></div>
 {% if erro %}<div class="form-erro-geral" role="alert">{{ erro }}</div>{% endif %}
 {% if salvo %}<p class="aviso-leitura" role="status">Acessos da equipe atualizados.</p>{% endif %}
 <section class="abas-equipe-intro cor-{{ equipe.cor }}"><h2>O painel de {{ equipe.nome }}</h2><p>Marque o que esta equipe pode abrir. Desmarcar bloqueia, sem apagar nada.</p><p>Quem está em várias equipes tem a união. Liberar uma aba não dá edição nem quadros privados.</p><span class="pill">{% if personalizada %}Configuração personalizada{% else %}Usando o padrão do painel{% endif %}</span></section>
