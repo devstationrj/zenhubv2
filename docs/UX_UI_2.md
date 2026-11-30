@@ -37,3 +37,9 @@ npm run auditar; npm test; npm run test:pg; testes em navegador com colaborador 
 - Hub de reuniões por abas (salas, criação, agendadas), modos explícitos de criação imediata ou agendamento e seleção global esclarecida. Mantém convites e permissões existentes.
 - Palco de apresentação: redução de espaço ocupado por participantes e controles, sem substituir zoom, ferramentas de anotação e seleção de dispositivos existentes.
 - Ainda necessário: testar em navegador com múltiplas contas, dispositivos e compartilhamento; capacidade simultânea continua 6 P2P/até 50 SFU configurado. Nenhuma mudança na infraestrutura de mídia.
+
+## Quinta entrega — Agenda 2.0
+- Atalhos para Meu dia, compromisso pessoal e reunião agendada; filtro de itens na visão Lista, reaplicado após atualização ao vivo.
+- Disponibilidade de reuniões internas: consulta autenticada restrita a convidados elegíveis da conversa, com identificação de conflito por sobreposição de intervalos e sugestões de até três alternativas no mesmo dia. Retorna apenas ID da conta e indicador de conflito, sem títulos nem detalhes de outras reuniões.
+- Antes de enviar o agendamento no navegador, consulta ou reutiliza o resultado do intervalo e convidados selecionados; conflito exige confirmação. É uma advertência, não bloqueio transacional de concorrência. Sem JavaScript, o fluxo original continua.
+- Escopo deliberado: não lê compromissos privados, agendas externas nem assume jornada de trabalho; convite registrado não é garantia de presença. Testes unitários adicionados, homologação de integração/navegador pendente. Sem alteração em banco ou mídia.
