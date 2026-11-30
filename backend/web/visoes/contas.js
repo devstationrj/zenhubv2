@@ -3,7 +3,8 @@
 import path from "node:path";
 
 import * as contas from "../../dominio/contas.js";
-import { criarDesafio, desafioAtivo, concluirDesafio, criarSessaoSemMfa } from "../../dominio/mfa-fluxos.js";
+import { criarDesafio, desafioAtivo, concluirDesafio, criarSessaoSemMfa, renovarRecuperacao } from "../../dominio/mfa-fluxos.js";
+import { qrAutenticador } from "../../dominio/mfa-qr.js";
 import { listarSessoes, revogarSessoes } from "../../dominio/gestao-sessoes.js";
 import { iniciaisDe } from "../../dominio/equipes.js";
 import { estaAberta as pesquisaAberta } from "../../dominio/pesquisa.js";
@@ -292,7 +293,8 @@ export function registrarContas(app, ctx) {
   app.get("/contas/2fa/",exigirLogin,async(req,res)=>{
     const c=await banco.um("SELECT mfa_secret FROM auth_user WHERE id=?",[req.usuario.id]);
     const p=config.mfaPiloto&&!c?.mfa_secret?await desafioAtivo(banco,config.mfaKey,req.sessao,"ativar"):null;
-    return res.renderizar("paginas/mfa-config.html",{aba:"",titulo:"Autenticação em duas etapas",ativo:Boolean(c?.mfa_secret),piloto:config.mfaPiloto,segredo:p?.segredo,erro:null});
+    const restantes=c?.mfa_secret?Number((await banco.um("SELECT COUNT(*) AS total FROM core_mfa_recovery WHERE usuario_id=?",[req.usuario.id])).total):0;
+    return res.renderizar("paginas/mfa-config.html",{aba:"",titulo:"Autenticação em duas etapas",restantes,ativo:Boolean(c?.mfa_secret),piloto:config.mfaPiloto,segredo:p?.segredo,qr:p?.segredo?qrAutenticador(p.segredo,req.usuario.username):null,erro:null});
   });
   app.post("/contas/2fa/iniciar/",exigirLogin,async(req,res)=>{
     if(!config.mfaPiloto)return res.status(409).type("text/plain").send("A ativação exige banco persistente e chave 2FA configurada.");
@@ -314,6 +316,20 @@ export function registrarContas(app, ctx) {
     return res.renderizar("paginas/mfa-recuperacao.html",{aba:"",titulo:"Códigos de recuperação",codigos:r.codigos});
   });
 
+  app.post("/contas/2fa/recuperacao/",exigirLogin,async(req,res)=>{
+    const c=await contas.buscarPorUsername(banco,req.usuario.username);
+    const senha=typeof req.body.senha==="string"?req.body.senha:"";
+    if(!config.mfaKey||!c||Number(c.id)!==Number(req.usuario.id)||!c.mfa_secret||limite.bloqueado(req.ip,req.usuario.username)||senha.length>200||!await conferirSenha(senha,c.password)){
+      limite.falhou(req.ip,req.usuario.username);anotar("mfa_recuperacao_recusada",req.usuario.id);
+      return res.status(403).type("text/plain").send("Não foi possível confirmar a identidade. Volte à central de segurança.");
+    }
+    const codigo=typeof req.body.codigo==="string"&&req.body.codigo.length<=40?req.body.codigo:"";
+    const r=await renovarRecuperacao(banco,config,req.sessao,c,codigo);
+    if(!r)return res.status(403).type("text/plain").send("Segundo fator inválido, usado ou bloqueado. Volte à central de segurança.");
+    hub.fecharDaConta(req.usuario.id,{exceto:req.sessao.idHash});
+    anotar("mfa_codigos_renovados",req.usuario.id);
+    return res.renderizar("paginas/mfa-recuperacao.html",{aba:"",titulo:"Novos códigos de recuperação",codigos:r.codigos});
+  });
   app.get("/contas/sessoes/", exigirLogin, (req,res)=>renderSeguranca(req,res));
   app.post("/contas/sessoes/revogar/", exigirLogin, async(req,res)=>{
     const alvo=typeof req.body.alvo==="string"?req.body.alvo:"";
