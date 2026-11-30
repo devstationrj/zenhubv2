@@ -6,7 +6,7 @@
   <section class="panel">
     <header><h2>{{ c.codigo }} · {{ c.titulo }}</h2><span class="pill">{{ c.status_nome }}</span><span class="pill">{{ c.tipo_nome }}</span></header>
     <div class="body">
-      <div class="detalhe-texto">{{ c.descricao | linebreaks }}</div>
+      {% if ve_aba("chat") %}<div class="zen-integracao-acoes"><a class="btn tiny" href="/chat/reunioes/?agendar=1&amp;chamado={{ c.id }}">Agendar reunião de atendimento</a></div>{% endif %}<div class="detalhe-texto">{{ c.descricao | linebreaks }}</div>
       <dl class="ficha ti-ficha"><dt>Área responsável</dt><dd>{{ c.setor_nome }}</dd><dt>Solicitante</dt><dd>{{ c.solicitante }}</dd><dt>Prestador</dt><dd>{{ c.responsavel or "Sem responsável" }}</dd><dt>Prioridade</dt><dd>{{ c.prioridade }}</dd><dt>Prazo de primeira resposta</dt><dd>{{ c.prazo_resposta | data("d/m/Y H:i") }}</dd><dt>Prazo de solução</dt><dd>{{ (c.prazo_solucao | data("d/m/Y H:i")) or "A classificar" }}</dd></dl>
       {% if c.solucao %}<h3>Solução registrada</h3><div class="detalhe-texto">{{ c.solucao | linebreaks }}</div>{% endif %}
       {% if c.status == "resolvido" and c.tipo != "problema" and c.solicitante_id == usuario.id %}<form method="post" action="{{ url('chamado_atualizar', c.id) }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="confirmar"><button class="btn primary" type="submit">Confirmar solução e fechar</button></form>{% endif %}
