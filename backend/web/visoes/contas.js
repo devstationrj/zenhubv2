@@ -153,7 +153,7 @@ export function registrarContas(app, ctx) {
     await contas.registrarLogin(banco, conta.id);
     await iniciarSessaoDe(req, res, { config, banco }, conta.id);
     lembrarConta(req, res, config, conta.id);
-    darPasse(req, res, config, { id: conta.id, hashDaSenha: conta.password });
+    darPasse(req, res, config, { id: conta.id, hashDaSenha: conta.password, versaoPasse: conta.versao_passe });
     anotar("entrada", conta.id);
     return res.redirect(caminhoSeguro(req.body.next, url("visao_geral")));
   });
