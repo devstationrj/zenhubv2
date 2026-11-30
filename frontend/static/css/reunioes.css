@@ -43,3 +43,14 @@
 @media(max-width:650px){.meet-presenting .meet-content{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 125px}.meet-presenting .meet-video-rail{grid-column:1;grid-row:2;padding:3px}.meet-presenting .meet-video-rail .zen-meet-videos{flex-direction:row;overflow:auto}.meet-presenting .meet-video-rail .zen-meet-tile{min-height:55px;width:115px;max-height:75px}.meet-presenting.meet-rail-hidden .meet-content,.meet-presenting.meet-present-focus .meet-content{grid-template-rows:minmax(0,1fr)}.meet-room-chat{max-height:none;min-height:60px}.meet-presenting .meet-rail-head{padding:0}.meet-annotation-perm{font-size:10px}}
 
 .meet-doc-overlay[data-tool=pan] [data-anot-id],.meet-doc-overlay[data-tool=pan] *{pointer-events:none}.meet-doc-overlay:not([data-tool=erase]) [data-anot-id]{pointer-events:none}.meet-presenting .meet-video-rail .meet-pages{flex-wrap:wrap;padding:3px;font-size:10px}.meet-presenting .meet-room-chat[hidden]{display:none!important}.meet-presenting .meet-video-rail .zen-meet-videos.meet-focus{display:flex}.meet-presenting .meet-video-rail .zen-meet-tile.is-focus{min-height:84px}.meet-room.meet-floating.meet-presenting .meet-content{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}.meet-room.meet-floating.meet-presenting .meet-video-rail{display:none}.meet-room.meet-floating .meet-annotation-tools .btn{padding:2px}.meet-room.meet-floating .meet-annotation-tool span:nth-child(2){display:none}
+
+/* Em apresentação, preserve a área útil; os controles permanecem acessíveis. */
+.meet-presenting:not(.meet-floating) .meet-main{padding:5px 8px;gap:8px}
+.meet-presenting .meet-presentation-head{gap:5px}
+.meet-presenting .meet-presentation-head h2{font-size:14px}
+.meet-presenting .meet-files .meet-file-page{scrollbar-gutter:auto}
+.meet-presenting .meet-doc-toolbar,.meet-presenting .meet-annotation-tools{gap:4px}
+.meet-presenting .meet-doc-toolbar .btn,.meet-presenting .meet-annotation-tools .btn{min-height:29px}
+.meet-presenting .meet-presentation-footer{flex-wrap:nowrap}
+@media(min-width:1001px){.meet-presenting .meet-content{grid-template-columns:minmax(0,1fr) clamp(155px,19%,255px)}.meet-presenting.meet-rail-hidden .meet-content,.meet-presenting.meet-present-focus .meet-content{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:650px){.meet-presenting .meet-presentation-head{flex-wrap:wrap}.meet-presenting .meet-present-actions{justify-content:flex-start}.meet-presenting .meet-files{padding:5px}.meet-presenting .meet-doc-toolbar .btn,.meet-presenting .meet-annotation-tools .btn{min-height:32px}.meet-presenting .meet-presentation-footer{flex-wrap:wrap}}
