@@ -256,7 +256,12 @@ export function registrarContas(app, ctx) {
 
   // "Trocar a minha senha". Pede a atual: uma sessao esquecida aberta num
   // computador emprestado nao pode virar a posse da conta.
+  const renderSeguranca = async(req,res,formSenha=null) => {
+    const sessoes=await listarSessoes(banco,config,req.usuario.id,req.sessao.idHash);
+    return res.renderizar("paginas/sessoes.html",{aba:"",titulo:"Segurança da conta",subtitulo:"Senha, dispositivos e proteção do acesso",sessoes,revogadas:req.query.revogadas==="1",senhaAlterada:req.query.senha==="1",formSenha});
+  };
   const senhaPropria = async (req, res) => {
+    if(req.method==="GET"&&!req.usuario.senha_provisoria)return res.redirect(303,"/contas/sessoes/#senha");
     const enviado = req.method === "POST";
     const form = new Formulario(banco, DEFINICAO_SENHA_PROPRIA, { dados: enviado ? req.body : null, usuario: req.usuario });
 
@@ -268,9 +273,10 @@ export function registrarContas(app, ctx) {
         await contas.destruirSessoesDoUsuario(banco, req.usuario.id, req.sessao.idHash);
         hub.fecharDaConta(req.usuario.id, { exceto: req.sessao.idHash });
         anotar("senha_propria_alterada", req.usuario.id);
-        return res.redirect(url("visao_geral"));
+        return res.redirect(303,req.usuario.senha_provisoria?url("visao_geral"):"/contas/sessoes/?senha=1#senha");
       }
     }
+    if(!req.usuario.senha_provisoria)return renderSeguranca(req,res,form);
     return res.renderizar("paginas/formulario.html", {
       aba: "",
       titulo: "Trocar minha senha",
@@ -308,10 +314,7 @@ export function registrarContas(app, ctx) {
     return res.renderizar("paginas/mfa-recuperacao.html",{aba:"",titulo:"Códigos de recuperação",codigos:r.codigos});
   });
 
-  app.get("/contas/sessoes/", exigirLogin, async(req,res)=>{
-    const sessoes=await listarSessoes(banco,config,req.usuario.id,req.sessao.idHash);
-    return res.renderizar("paginas/sessoes.html",{aba:"",titulo:"Segurança da conta",subtitulo:"Gerencie seus dispositivos e sessões",sessoes,revogadas:req.query.revogadas==="1"});
-  });
+  app.get("/contas/sessoes/", exigirLogin, (req,res)=>renderSeguranca(req,res));
   app.post("/contas/sessoes/revogar/", exigirLogin, async(req,res)=>{
     const alvo=typeof req.body.alvo==="string"?req.body.alvo:"";
     const ids=await revogarSessoes(banco,config,req.usuario.id,req.sessao.idHash,alvo);
