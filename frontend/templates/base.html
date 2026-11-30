@@ -124,7 +124,7 @@
       {% endif %}
 
 {% endif %}
-{% if usuario and not senha_provisoria %}{% include "parciais/_zen_comandos.html" %}<script src="{{ estatico('js/zen-ux-v2.js') }}" defer></script><script src="{{ estatico('js/zen-ux-fluxos.js') }}" defer></script>{% endif %}
+{% if usuario and not senha_provisoria %}{% include "parciais/_zen_comandos.html" %}{% include "parciais/_zen_painel_lateral.html" %}<script src="{{ estatico('js/zen-painel-lateral.js') }}" defer></script><script src="{{ estatico('js/zen-ux-v2.js') }}" defer></script><script src="{{ estatico('js/zen-ux-fluxos.js') }}" defer></script>{% endif %}
 <script src="{{ estatico('js/cartoes.js') }}" defer></script>
 <script src="{{ estatico('js/paginas.js') }}" defer></script>
 {% if usuario and not senha_provisoria %}<script src="{{ estatico('js/tempo-real.js') }}" defer></script>
