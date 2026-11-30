@@ -4,7 +4,7 @@
 {% block conteudo %}
 <div class="detalhe-acoes">
   <a class="btn tiny ghost" href="{{ url('projeto',t.projeto_id) if t.projeto_id else url('projetos') }}">&larr; Voltar à esteira</a>
-  <div class="spacer"></div>
+  <div class="spacer"></div><button type="button" class="btn tiny" data-zen-copy-ref="{{ url('trabalho_detalhe', t.id) }}">Copiar link interno</button>
   {% if t.pode_mexer %}
     {{ acao("editar", "Editar", url("editar_trabalho", t.id) ~ "?next=" ~ (caminho | urlencode), { classe: "tiny" }) }}
     {{ acao("excluir", "Excluir", url("excluir_trabalho", t.id), { classe: "tiny ghost", confirmar: "Excluir “" ~ t.titulo ~ "” da esteira?", texto: "O trabalho some da esteira e da pauta. Não dá para desfazer." }) }}
