@@ -1,10 +1,12 @@
 // Instância pessoal de teste no Render. Sem integrações reais, sem leitura de .env.
 import { montarConfig, RAIZ } from "./config.js";
+import { exigirArgon2 } from "./dominio/senhas.js";
 import { iniciar } from "./iniciar.js";
 import { abrirBanco } from "./banco/index.js";
 import { migrar } from "./banco/migracoes.js";
 import { popularDemoCorporativa } from "./banco/popular-demo-corporativa.js";
 if(process.env.RENDER!=="true"||process.env.ZEN_HOMOLOGACAO!=="1")throw Error("Servidor exclusivo da homologação Render.");
+exigirArgon2();
 const url=process.env.DATABASE_URL||"sqlite:///demo-render.sqlite3";
 if(url!=="sqlite:///demo-render.sqlite3"){
   const db=new URL(url);
