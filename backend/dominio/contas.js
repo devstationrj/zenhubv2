@@ -207,7 +207,7 @@ export function abrirLembradas(valor, segredo) {
 export async function contasLembradas(banco, ids) {
   if (!ids.length) return [];
   const linhas = await banco.consultar(
-    `SELECT u.id, u.username, u.password, u.senha_provisoria, u.versao_passe, u.first_name, u.last_name, u.is_active, r.nome, r.foto
+    `SELECT u.id, u.username, u.password, u.senha_provisoria, u.versao_passe, u.mfa_secret, u.first_name, u.last_name, u.is_active, r.nome, r.foto
        FROM auth_user u LEFT JOIN core_responsavel r ON r.usuario_id = u.id
       WHERE u.id IN (${ids.map(() => "?").join(", ")})`,
     ids,
@@ -224,6 +224,7 @@ export async function contasLembradas(banco, ids) {
       // So para conferir o passe (abaixo); nunca vai para a tela.
       hashDaSenha: l.password,
       versaoPasse: Number(l.versao_passe||0),
+      mfaAtivo: Boolean(l.mfa_secret),
     };
   });
 }
@@ -260,7 +261,7 @@ export function lerPasses(valor) {
 
 /** O passe e desta conta, da senha de agora, e ainda nao venceu? */
 export function passeVale(passe, conta, segredo, agora = Date.now()) {
-  if (typeof passe !== "string" || !conta?.hashDaSenha || conta.senha_provisoria) return false;
+  if (typeof passe !== "string" || !conta?.hashDaSenha || conta.senha_provisoria || conta.mfaAtivo) return false;
   const [id, expira, marca] = passe.split(":");
   if (Number(id) !== conta.id || !(Number(expira) > agora)) return false;
   const a = Buffer.from(marcaDoPasse(conta.id, Number(expira), conta.hashDaSenha, segredo, conta.versaoPasse));
