@@ -1,0 +1,34 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { registrarReunioes } from "../backend/web/visoes/reunioes.js";
+
+test("SFU: capacidade configurável, tokens apenas por convite e moderação no servidor",async()=>{
+ const rotas=new Map(),app={get:(p,...h)=>rotas.set("GET "+p,h.at(-1)),post:(p,...h)=>rotas.set("POST "+p,h.at(-1))};
+ const chamadas=[];
+ const media={sdkFile:"teste",criar:async(...a)=>chamadas.push(["criar",...a]),token:async(id,uid)=>({url:"ws://local",token:"teste-"+uid}),silenciar:async(...a)=>chamadas.push(["mute",...a]),retirar:async()=>{},encerrar:async(...a)=>chamadas.push(["fim",...a])};
+ // Banco sintético para o diretório nativo, sem credenciais ou SDK.
+ const banco={consultar:async()=>Array.from({length:51},(_,i)=>({id:i+2,username:"teste"+(i+2),pessoa:"Pessoa "+(i+2)}))};
+ registrarReunioes(app,{banco,meetMedia:media});
+ async function run(k,uid,params={},body={}){
+  const res={codigo:200,dados:null,status(n){this.codigo=n;return this;},json(d){this.dados=d;return this;},sendStatus(n){this.codigo=n;return this;},redirect(n,u){this.codigo=n;this.dados=u;return this;}};
+  await rotas.get(k)({usuario:{id:uid,username:"demo"+uid},params,body},res);return res;
+ }
+ const create=(limite,n)=>run("POST /chat/reunioes/nova/",1,{}, {titulo:"Teste de capacidade",limite:String(limite),convidados:Array.from({length:n},(_,i)=>String(i+2))});
+ assert.equal((await create(50,50)).codigo,409);
+ assert.equal((await create(25,25)).codigo,409);
+ assert.equal((await create(100,1)).codigo,400);
+ const r=await create(50,49);assert.equal(r.codigo,303);
+ const sala=r.dados.split("/").at(-2);
+ assert.deepEqual(chamadas[0],["criar",sala,50,28800]);
+ const act=(uid,acao,instancia="",dados={})=>run("POST /chat/reunioes/:sala/acao/",uid,{sala},{acao,instancia,dados:JSON.stringify(dados)});
+ const inst=new Map();
+ for(let uid=1;uid<=50;uid++){const a=await act(uid,"entrar");assert.equal(a.codigo,200);assert.equal(a.dados.credenciais.token,"teste-"+uid);inst.set(uid,a.dados.instancia);}
+ assert.equal((await act(51,"entrar")).codigo,404);
+ const poll=await act(1,"poll",inst.get(1),{boardVer:0});assert.equal(poll.dados.participantes.length,50);assert.ok(!Object.hasOwn(poll.dados,"board"));
+ assert.equal((await act(2,"mutar",inst.get(2),{todos:true})).codigo,403);
+ assert.equal((await act(1,"mutar",inst.get(1),{todos:true})).codigo,200);
+ assert.equal(chamadas.find(c=>c[0]==="mute")[2].length,49);
+ assert.equal((await act(2,"sinal",inst.get(2),{})).codigo,409);
+ assert.equal((await act(1,"encerrar",inst.get(1))).codigo,204);
+ assert.equal((await act(2,"poll",inst.get(2))).codigo,404);
+});

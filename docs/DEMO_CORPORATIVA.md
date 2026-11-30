@@ -64,3 +64,21 @@ Os cards mantêm a largura uniforme e o espaço reservado por ramo, mas a altura
 O botão de chat foi transferido do cabeçalho para o canto inferior direito. O painel rápido usa as conversas e histórico existentes; os grupos das equipes aparecem mesmo vazios. A busca permite iniciar conversas diretas entre contas ativas. Chat é ferramenta comum para perfis corporativos, sem liberar leitura de chats privados alheios. Contas legadas mantêm suas regras anteriores. Grupos setoriais seguem a associação às equipes nativas (não o perfil corporativo isoladamente). Anexos e recursos avançados ficam no chat completo.
 
 Acesse /chat/reunioes/ para criar salas temporárias com convidados explícitos. Até seis contas, duas horas, um processo de servidor; não há persistência de salas após reiniciar. A sala exige login e convite e usa a autorização existente. WebRTC P2P sem STUN/TURN externo, áudio/vídeo desligados ao entrar, compartilhamento da tela substitui a câmera durante a apresentação, sem áudio do sistema. Whiteboard sincronizado por traços, slides de texto sincronizados pelo organizador; PowerPoint/PDF são apresentados via compartilhamento de tela. Seleção de dispositivos, ganho digital do microfone, volume de reprodução e seleção de saída se suportada pelo navegador. Moderador envia comando de mute individual ou geral; o cliente coopera e pode reativar voluntariamente (não há unmute remoto nem bloqueio SFU). Gravação experimental composta de vídeos e áudio no navegador do organizador com aviso e consentimento de todos, download local, limite aproximado de 150 MB; não inclui whiteboard e slides nativos no arquivo. Nenhuma gravação em servidor, nenhuma gravação automática; novas entradas bloqueadas durante pedido/gravação. Para produção, avaliar SFU (LiveKit), TURN, HTTPS, gravação server-side, políticas de retenção/auditoria e testes de carga. Demonstração local restrita ao localhost; para testar múltiplas contas use perfis separados do Chrome/Edge e permita câmera/microfone. Não exponha o servidor de demo na rede.
+
+## Salas maiores: SFU local opcional
+
+Ative o LiveKit local para salas de 10, 25 ou 50 vagas, com duração máxima de 8h. A capacidade é um limite de admissão, não um benchmark. O modo P2P continua limitado a 6 e 2h. O SDK fica instalado separadamente em infra/meetings, sem alterar as dependências do Zen Plus. O servidor de mídia local usa credenciais públicas de desenvolvimento exclusivamente em loopback. Não exponha portas ou credenciais na rede.
+
+Em um terminal, com Docker Desktop iniciado:
+```powershell
+docker run --rm --name zen-meetings -p 127.0.0.1:7880:7880 -p 127.0.0.1:7881:7881 -p 127.0.0.1:7882:7882/udp livekit/livekit-server --dev --bind 0.0.0.0 --node-ip 127.0.0.1
+```
+
+Em outro, na raiz do projeto, com as variáveis da demo corporativa configuradas:
+```powershell
+npm.cmd install --prefix infra/meetings
+$env:ZEN_MEET_SFU = '1'
+npm.cmd run demo:servir
+```
+
+O frontend solicita token curto, exclusivamente para a conta convidada; moderação usa a API de mídia e o sinal de mute existente. Áudio de todos os inscritos, vídeo paginado em 9 pessoas, priorizando qualidade baixa para reduzir decodificação. O whiteboard só é devolvido no polling quando a versão muda. A gravação permanece experimental e local, incluindo as câmeras da página atual e o áudio recebido. Não há Egress, armazenamento centralizado, TURN público, persistência de salas ou implantação de produção. Para produção, homologar CPU/rede, HTTPS/WSS, TURN, credenciais fortes, Egress e política de retenção. Para retornar ao modo básico, remover ZEN_MEET_SFU e reiniciar. Não use a configuração --dev fora da máquina local.

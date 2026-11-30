@@ -9,7 +9,7 @@ if(process.env.RENDER||process.env.NODE_ENV==="production"||
   throw new Error("Use apenas o ambiente local de demonstração corporativa.");
 }
 const config=montarConfig({DEBUG:"True",DATABASE_URL:banco,HOST:"127.0.0.1",PORT:process.env.PORT||"8000",ALLOWED_HOSTS:"127.0.0.1,localhost",MEDIA_ROOT:path.join(RAIZ,"media-demo-corp")});
-const central=await iniciar({config,env:{},agendar:false});
+const central=await iniciar({config,env:{ZEN_MEET_SFU:process.env.ZEN_MEET_SFU==="1"?"1":"0"},agendar:false});
 console.log("Zen Plus — demo corporativa em http://127.0.0.1:"+central.porta);
 let encerrando=false;
 for(const sinal of ["SIGINT","SIGTERM"])process.on(sinal,async()=>{
