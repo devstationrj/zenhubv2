@@ -17,7 +17,7 @@
   </span>
 {% endmacro %}
 {% macro linha_conversa(c, busca) %}
-  <div class="chat-item-linha {% if atual and c.id == atual.id %}atual{% endif %}" data-conversa-item="{{ c.id }}" data-nome="{{ c.nome | lower }}" {% if busca %}data-busca="{{ busca | lower }}"{% endif %} {% if c.nao_lidas %}data-novas="{{ c.nao_lidas }}"{% endif %} data-menu-contexto="conversa" data-menu-abrir="{{ url('conversa', c.id) }}" data-menu-apagar="{{ url('apagar_conversa', c.id) }}" data-menu-apagar-rotulo="{% if c.tipo == 'direta' %}Apagar conversa{% else %}Limpar conversa{% endif %}">
+  <div class="chat-item-linha {% if atual and c.id == atual.id %}atual{% endif %}" data-conversa-item="{{ c.id }}" data-zen-kind="{{ c.tipo }}" data-zen-pinned="{{ 1 if c.fixada else 0 }}" data-nome="{{ c.nome | lower }}" {% if busca %}data-busca="{{ busca | lower }}"{% endif %} {% if c.nao_lidas %}data-novas="{{ c.nao_lidas }}"{% endif %} data-menu-contexto="conversa" data-menu-abrir="{{ url('conversa', c.id) }}" data-menu-apagar="{{ url('apagar_conversa', c.id) }}" data-menu-apagar-rotulo="{% if c.tipo == 'direta' %}Apagar conversa{% else %}Limpar conversa{% endif %}">
     <a class="chat-item {% if atual and c.id == atual.id %}atual{% endif %} {% if c.nao_lidas %}com-novas{% endif %} {% if c.nova %}nova{% endif %}" href="{{ url('conversa', c.id) }}">
       {{ foto(c) }}
       <span class="chat-item-texto">
@@ -71,7 +71,7 @@
 {% else %}
 <a class="chat-voltar-lista" href="{{ url('chat') }}">&larr; Voltar às conversas</a>
 {% endif %}
-{% if not arquivados %}<div class="zen-chat-shortcuts"><a href="/chat/reunioes/?agendar=1">Marcar reunião</a></div>{% endif %}
+{% if not arquivados %}<div class="zen-chat-shortcuts"><a class="btn tiny" href="/chat/reunioes/?criar=1">Reunir agora</a><a class="btn tiny" href="/chat/reunioes/?agendar=1">Agendar</a></div><div class="zen-chat-filters" role="group" aria-label="Filtrar conversas"><button type="button" data-zen-chat-filter="all" aria-pressed="true">Todas</button><button type="button" data-zen-chat-filter="unread" aria-pressed="false">Não lidas</button><button type="button" data-zen-chat-filter="pinned" aria-pressed="false">Fixadas</button><button type="button" data-zen-chat-filter="direct" aria-pressed="false">Pessoas</button><button type="button" data-zen-chat-filter="groups" aria-pressed="false">Grupos</button></div><small class="zen-chat-count" data-zen-chat-count role="status"></small><p class="empty" data-zen-chat-empty hidden>Nenhuma conversa neste filtro.</p>{% endif %}
 <div class="chat-conversas" data-chat-conversas>
   {% if not arquivados %}{% include "parciais/_chat_setores_fixos.html" %}{% endif %}
   {% for s in secoes %}
