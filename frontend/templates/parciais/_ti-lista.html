@@ -1,10 +1,10 @@
 {% if linhas | length %}
-<div class="tablewrap">
+<div data-zen-filter-root><div class="zen-filter-tools"><input type="search" data-zen-filter aria-label="Buscar por protocolo, assunto, responsável ou status" placeholder="Buscar por protocolo, assunto, responsável ou status" autocomplete="off"><small data-zen-filter-count role="status"></small></div><div class="tablewrap">
   <table class="ti-tabela">
     <thead><tr><th>Chamado</th><th>Área / tipo</th><th>Status</th><th>Prioridade</th><th>Responsável</th><th>Atualizado</th></tr></thead>
     <tbody>
       {% for c in linhas %}
-      <tr>
+      <tr data-zen-filter-row>
         <td><a class="rowmain" href="{{ url('chamado_detalhe', c.id) }}">{{ c.titulo }}</a><div class="rowsub">{{ c.codigo }} · {{ c.solicitante }}</div></td>
         <td>{{ c.setor_nome }}<div class="rowsub">{{ c.tipo_nome }}</div></td>
         <td><span class="pill {% if c.status == 'resolvido' or c.status == 'fechado' %}ok{% elif c.status == 'cancelado' %}crit{% elif c.status == 'triagem' %}warn{% elif c.status == 'em_atendimento' %}accent{% endif %}">{{ c.status_nome }}</span></td>
@@ -14,5 +14,5 @@
       {% endfor %}
     </tbody>
   </table>
-</div>
+</div><p class="zen-filter-empty" data-zen-filter-empty hidden>Nenhum resultado para esta busca. Tente outro termo.</p></div>
 {% else %}<p class="empty">Nenhum chamado nesta aba.</p>{% endif %}
