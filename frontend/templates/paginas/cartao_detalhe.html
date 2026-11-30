@@ -20,6 +20,7 @@
   <a class="btn tiny ghost" href="{{ url('quadro', quadro.id) }}">&larr; Voltar ao quadro</a>
   {% endif %}
   <div class="spacer"></div>
+  {% if cartao.demanda and pode_editar and ve_aba("agenda") %}<a class="btn tiny" href="{{ url('criar_item_agenda') }}?modo=pessoal&amp;origem=cartao&amp;registro={{ cartao.id }}">Criar compromisso</a>{% endif %}
   {% if pode_mexer and cartao.demanda %}
     {# Concluir leva a demanda direto para a lista Feito (26/10/2026); reabrir a deixa onde está. #}
     <form method="post" action="{{ url('concluir_cartao', cartao.id) }}" class="cartao-concluir-topo">
@@ -36,6 +37,7 @@
          texto: "O cartão e as imagens dele somem do quadro" ~ (" — para todo mundo que está nele" if quadro_compartilhado else "") ~ ". Não dá para desfazer." }) }}{% endif %}
   {% endif %}
 </div>
+{% if referencias | length %}<div class="zen-integracao-acoes"><span>Referências:</span>{% for ref in referencias %}<a class="btn tiny" href="{{ ref }}">Abrir origem {{ loop.index }}</a>{% endfor %}</div>{% endif %}
 {% if erro_cartao %}<div class="form-erro-geral" role="alert">{{ erro_cartao }}</div>{% endif %}
 {% if cartao.arquivado %}<div class="aviso-leitura">Este cartão está arquivado. O histórico e os anexos continuam disponíveis.</div>{% endif %}
 
