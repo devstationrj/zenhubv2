@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<section class="panel"><header><h2>Autenticador</h2></header><div class="body">
+{% if erro %}<p role="alert" class="tip">{{ erro }}</p>{% endif %}
+{% if ativo %}<p><b>Verificação em duas etapas ativa.</b></p><p>Novos logins exigem a senha e um código do autenticador ou um código de recuperação. A entrada rápida não está disponível.</p>
+{% elif not piloto %}<p><b>Piloto ainda não habilitado.</b></p><p>É necessário configurar armazenamento persistente e chave de cifragem exclusiva antes de cadastrar um autenticador.</p>
+{% elif segredo %}<p>No seu autenticador, escolha adicionar conta manualmente. Use o nome Central Zen e a chave abaixo. Tipo: baseado em tempo, SHA-1, seis dígitos, 30 segundos.</p><p><code style="overflow-wrap:anywhere">{{ segredo }}</code></p><p class="tip">Não compartilhe esta chave. A configuração expira em cinco minutos.</p>
+<form method="post" action="/contas/2fa/ativar/" class="form-pagina"><input type="hidden" name="_csrf" value="{{ csrf }}"><label class="field"><span>Código do aplicativo</span><input type="text" name="codigo" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label><button type="submit" class="btn primary">Confirmar e ativar</button></form>
+{% else %}<p>Confirme sua senha antes de gerar a chave. Ao ativar, as demais sessões e passes lembrados serão invalidados.</p><form method="post" action="/contas/2fa/iniciar/" class="form-pagina"><input type="hidden" name="_csrf" value="{{ csrf }}"><label class="field"><span>Senha atual</span><input type="password" name="senha" autocomplete="current-password" maxlength="200" required></label><button type="submit" class="btn primary">Configurar autenticador</button></form>{% endif %}
+<p><a class="btn" href="/contas/sessoes/">Voltar à segurança</a></p></div></section>
+{% endblock %}
