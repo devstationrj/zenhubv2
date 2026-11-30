@@ -6,6 +6,7 @@ import { SETORES } from "../../dominio/corporativo.js";
 import { idDe } from "./comum.js";
 import { criarMidiaReuniao } from "../meet-media.js";
 import { guardarReuniao } from "../../dominio/agenda-reunioes.js";
+import { intervaloAgendado, disponibilidadeReunioes } from "../../dominio/disponibilidade.js";
 import { validarPagina, importarGoogleSlides } from "../meet-apresentacoes.js";
 import { iniciarAnotacoes, estadoAnotacoes, alterarAnotacoes } from "../meet-anotacoes.js";
 const TTL_P2P=2*60*60*1000,TTL_SFU=8*60*60*1000;
@@ -78,7 +79,24 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     const agendadas=await banco.consultar("SELECT a.* FROM core_meet_agenda a JOIN core_meet_convite c ON c.reuniao_id=a.id WHERE c.usuario_id=? AND a.encerrada=0 AND a.fim>? ORDER BY a.inicio",[req.usuario.id,Date.now()]);
     const atuais=[...salas.values()].filter(r=>!r.agendada&&r.convidados.has(req.usuario.id)&&r.tipo!=="particular").map(r=>({id:r.id,titulo:r.titulo,n:r.presentes.size,limite:r.limite,organizador:r.host===req.usuario.id}));
     const futuras=agendadas.map(a=>({id:a.id,titulo:a.titulo,inicio:formato(Number(a.inicio)),fim:formato(Number(a.fim)),disponivel:Number(a.inicio)<=Date.now(),organizador:Number(a.host_id)===req.usuario.id,limite:a.limite}));
-    return res.renderizar("paginas/reunioes.html",{aba:"chat",titulo:"Reuniões",grupos_convite:gruposConvite,total_contatos:elegiveis.length,conversa_id:cid,agendar:req.query?.agendar==="1",criar:req.query?.criar==="1"||Boolean(cid),modo_sfu:!!media,limite:MAX,limite_convites:MAX_CONVIDADOS_TOTAL,horas:TTL/3600000,salas:atuais,agendadas:futuras});
+    return res.renderizar("paginas/reunioes.html",{aba:"chat",titulo:"Reuniões",grupos_convite:gruposConvite,total_contatos:elegiveis.length,conversa_id:cid,agendar:req.query?.agendar==="1",criar:req.query?.criar==="1"||Boolean(cid),inicio_sugerido:/^\d{4}-\d{2}-\d{2}$/.test(String(req.query?.data||""))?String(req.query.data)+"T09:00":"",modo_sfu:!!media,limite:MAX,limite_convites:MAX_CONVIDADOS_TOTAL,horas:TTL/3600000,salas:atuais,agendadas:futuras});
+  });
+  app.post(base+"disponibilidade/",auth,noCache,async(req,res)=>{
+    const intervalo=intervaloAgendado(req.body.inicio,req.body.duracao,TTL);
+    if(!intervalo)return fail(res,"Escolha um horário futuro válido nos próximos 90 dias.");
+    const brutos=[].concat(req.body.convidados||[]);
+    if(brutos.length>=MAX_CONVIDADOS_TOTAL)return fail(res,"Limite de convidados excedido.");
+    const cid=idDe(req.body.conversa),c=await conversaAcessivel(req,cid);
+    if(req.body.conversa&&(!c||c.encerrado))return fail(res,"Conversa indisponível.",404);
+    const contatos=new Set((await chat.contasParaConversar(banco,req.usuario)).map(p=>Number(p.id)));
+    const membros=c?new Set((await chat.mencionaveisDaConversa(banco,c.id)).map(p=>Number(p.id))):null;
+    const ids=new Set([Number(req.usuario.id)]);
+    for(const raw of brutos){
+      const id=idDe(raw);
+      if(!id||!contatos.has(id)||(membros&&!membros.has(id)))return fail(res,"Convidado inválido.",403);
+      ids.add(id);
+    }
+    return res.json(await disponibilidadeReunioes(banco,[...ids],intervalo.inicio,intervalo.fim));
   });
   app.post(base+"nova/",auth,noCache,async(req,res)=>{
     limpar();const titulo=txt(req.body.titulo,100);
