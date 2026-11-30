@@ -8,7 +8,7 @@ async function bloquearConta(tx,id){
   return Number(r.alterados)>0?carregar(tx,id):null;
 }
 export async function criarDesafio(banco,chave,sessao,conta,tipo,destino="",agora=Date.now()){
-  if(!chave||!sessao||!conta?.is_active||conta.senha_provisoria&&tipo==="ativar")return false;
+  if(!["login","ativar"].includes(tipo)||!chave||!sessao||!conta?.is_active||conta.senha_provisoria&&tipo==="ativar")return false;
   return banco.transacao(async tx=>{
     const atual=await bloquearConta(tx,conta.id);
     if(!atual||provaSenha(atual,chave)!==provaSenha(conta,chave)||Number(atual.mfa_lock_until)>agora)return false;
@@ -28,7 +28,8 @@ export async function desafioAtivo(banco,chave,sessao,tipo,agora=Date.now()){
   if(!c?.is_active||provaSenha(c,chave)!==p.prova||Number(c.mfa_lock_until)>agora)return null;
   if(tipo==="ativar"&&(Number(sessao.usuarioId)!==Number(c.id)||c.mfa_secret))return null;
   if(tipo==="login"&&(sessao.usuarioId!=null||!c.mfa_secret))return null;
-  return tipo==="ativar"?{segredo:base32(abrirSegredo(p.segredo,chave,c.id))}:{ativo:true};
+  if(tipo==="trocar"&&(Number(sessao.usuarioId)!==Number(c.id)||!c.mfa_secret||c.senha_provisoria))return null;
+  return tipo==="ativar"||tipo==="trocar"?{segredo:base32(abrirSegredo(p.segredo,chave,c.id))}:{ativo:true};
 }
 async function falha(tx,c,agora){
   const anteriores=Number(c.mfa_lock_until)>0&&Number(c.mfa_lock_until)<=agora?0:Number(c.mfa_fail);
@@ -48,7 +49,9 @@ export async function concluirDesafio(banco,config,sessao,tipo,codigo,dispositiv
     if(!Number(tentativa.alterados))return null;
     if(tipo==="ativar"&&(Number(sessao.usuarioId)!==Number(c.id)||c.mfa_secret||c.senha_provisoria))return null;
     if(tipo==="login"&&(sessao.usuarioId!=null||!c.mfa_secret))return null;
-    const passo=verificarTotp(abrirSegredo(tipo==="ativar"?p.segredo:c.mfa_secret,chave,c.id),codigo,tipo==="ativar"?-1:c.mfa_last_step,agora);
+    if(tipo==="trocar"&&(Number(sessao.usuarioId)!==Number(c.id)||!c.mfa_secret||c.senha_provisoria))return null;
+    const configuracao=tipo==="ativar"||tipo==="trocar";
+    const passo=verificarTotp(abrirSegredo(configuracao?p.segredo:c.mfa_secret,chave,c.id),codigo,configuracao?-1:c.mfa_last_step,agora);
     let recuperado=false;
     if(passo===null&&tipo==="login"){
       const h=hashRecuperacao(codigo);
@@ -56,7 +59,7 @@ export async function concluirDesafio(banco,config,sessao,tipo,codigo,dispositiv
     }
     if(passo===null&&!recuperado){await falha(tx,c,agora);return null;}
     await tx.executar("DELETE FROM core_mfa_pending WHERE sessao_id=?",[sessao.idHash]);
-    if(tipo==="ativar"){
+    if(configuracao){
       const codigos=gerarRecuperacao();
       await tx.executar("UPDATE auth_user SET mfa_secret=?,mfa_last_step=?,mfa_fail=0,mfa_lock_until=0,versao_passe=versao_passe+1 WHERE id=?",[p.segredo,passo,c.id]);
       await tx.executar("DELETE FROM core_mfa_recovery WHERE usuario_id=?",[c.id]);
@@ -101,5 +104,26 @@ export async function renovarRecuperacao(banco,config,sessao,conta,codigo,agora=
     await tx.executar("UPDATE auth_user SET mfa_last_step=?,mfa_fail=0,mfa_lock_until=0,versao_passe=versao_passe+1 WHERE id=?",[passo===null?c.mfa_last_step:passo,c.id]);
     await tx.executar("DELETE FROM sessoes WHERE usuario_id=? AND id_hash<>?",[c.id,sessao.idHash]);
     return {codigos,usuarioId:c.id};
+  });
+}
+
+export async function iniciarTrocaAutenticador(banco,config,sessao,conta,codigo,agora=Date.now()){
+  const chave=config.mfaKey;
+  if(!chave||!sessao||Number(sessao.usuarioId)!==Number(conta.id))return false;
+  return banco.transacao(async tx=>{
+    const c=await bloquearConta(tx,conta.id);
+    if(!c||!c.mfa_secret||c.senha_provisoria||provaSenha(c,chave)!==provaSenha(conta,chave)||Number(c.mfa_lock_until)>agora)return false;
+    if(!await tx.um("SELECT usuario_id FROM sessoes WHERE id_hash=? AND usuario_id=?",[sessao.idHash,c.id]))return false;
+    const passo=verificarTotp(abrirSegredo(c.mfa_secret,chave,c.id),codigo,c.mfa_last_step,agora);
+    let recuperado=false;
+    if(passo===null){
+      const h=hashRecuperacao(codigo);
+      if(h)recuperado=Number((await tx.executar("DELETE FROM core_mfa_recovery WHERE usuario_id=? AND codigo_hash=?",[c.id,h])).alterados)===1;
+    }
+    if(passo===null&&!recuperado){await falha(tx,c,agora);return false;}
+    await tx.executar("UPDATE auth_user SET mfa_last_step=?,mfa_fail=0,mfa_lock_until=0 WHERE id=?",[passo===null?c.mfa_last_step:passo,c.id]);
+    await tx.executar("DELETE FROM core_mfa_pending WHERE sessao_id=?",[sessao.idHash]);
+    await tx.inserir("core_mfa_pending",{sessao_id:sessao.idHash,usuario_id:c.id,tipo:"trocar",prova:provaSenha(c,chave),segredo:cifrarSegredo(gerarSegredo(),chave,c.id),expira:agora+TTL,tentativas:0,destino:""},{retorno:null});
+    return true;
   });
 }
