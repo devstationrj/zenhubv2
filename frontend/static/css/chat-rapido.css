@@ -5,13 +5,20 @@
 
 /* Setores fixos recolhíveis, com total de não lidas sempre visível. */
 .zen-setores-fixos .zen-setores-resumo{display:flex;align-items:center;justify-content:flex-start;gap:8px;cursor:pointer;list-style:none;user-select:none;min-height:34px;padding:6px 12px;margin:0;border-radius:6px}
-.zen-setores-resumo::-webkit-details-marker{display:none}
-.zen-setores-resumo::marker{content:""}
 .zen-setores-resumo:hover{background:var(--surface-2)}
 .zen-setores-resumo:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
 .zen-setor-toggle{width:20px;height:20px;display:grid;place-items:center;border:1px solid var(--line);border-radius:4px;font-size:16px;line-height:1;flex:none}
 .zen-setor-titulo{flex:1;min-width:0}
-.zen-setores-detalhes .zen-setor-menos,.zen-setores-detalhes[open] .zen-setor-mais{display:none}
-.zen-setores-detalhes[open] .zen-setor-menos{display:inline}
-.zen-setores-detalhes:not([open])>.zen-setores-itens{display:none}
 .zen-setores-resumo .chat-novas{font-size:10px;text-transform:none;letter-spacing:0}
+
+/* A mesma linha horizontal permanece; apenas o traço vertical desaparece no estado aberto. */
+.zen-setores-fixos button.zen-setores-resumo{width:100%;border:0;background:transparent;text-align:left;font-family:inherit}
+.zen-setores-fixos button.zen-setores-resumo:hover{background:var(--surface-2)}
+.zen-setor-toggle svg{display:block;flex:none}
+.zen-setor-vertical{transform-origin:8px 8px;transition:transform 200ms cubic-bezier(.22,.7,.25,1),opacity 160ms ease}
+[data-expanded="true"]>.zen-setores-resumo .zen-setor-vertical{transform:scaleY(0);opacity:0}
+.zen-setores-itens{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows 280ms cubic-bezier(.22,.7,.25,1),opacity 190ms ease}
+.zen-setores-interno{min-height:0;overflow:hidden}
+[data-expanded="true"]>.zen-setores-itens{grid-template-rows:1fr;opacity:1}
+.zen-setores-detalhes:not([data-animar])>.zen-setores-itens,.zen-setores-detalhes:not([data-animar]) .zen-setor-vertical{transition:none}
+@media(prefers-reduced-motion:reduce){.zen-setores-itens,.zen-setor-vertical{transition:none!important}}

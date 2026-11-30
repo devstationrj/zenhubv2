@@ -1,11 +1,11 @@
 <section class="chat-secao zen-setores-fixos" data-secao="setores" aria-label="Setores fixos">
-  <details class="zen-setores-detalhes" data-setores-detalhes{% if setores_busca %} data-setores-busca open{% endif %}>
-    <summary class="chat-secao-nome zen-setores-resumo">
-      <span class="zen-setor-toggle" aria-hidden="true"><span class="zen-setor-mais">+</span><span class="zen-setor-menos">−</span></span>
+  <div class="zen-setores-detalhes" data-setores-detalhes data-expanded="{{ 'true' if setores_busca else 'false' }}"{% if setores_busca %} data-setores-busca{% endif %}>
+    <button type="button" class="chat-secao-nome zen-setores-resumo" data-setores-toggle aria-expanded="{{ 'true' if setores_busca else 'false' }}">
+      <span class="zen-setor-toggle" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 8h10"/><path class="zen-setor-vertical" d="M8 3v10"/></svg></span>
       <span class="zen-setor-titulo">Setores fixados</span>
       {% if setores_nao_lidas %}<span class="chat-novas" aria-label="{{ setores_nao_lidas }} mensagens não lidas nos setores">{{ setores_nao_lidas }}</span>{% endif %}
-    </summary>
-    <div class="zen-setores-itens">
+    </button>
+    <div class="zen-setores-itens"{% if not setores_busca %} inert{% endif %}><div class="zen-setores-interno">
   {% for s in setores_fixos %}
   <form method="post" action="/chat/setores/contatar/" class="chat-item-linha{% if atual and s.conversa_id == atual.id %} atual{% endif %}" data-nome="{{ s.nome | lower }}" {% if s.conversa_id %}data-conversa-item="{{ s.conversa_id }}"{% endif %} data-novas="{{ s.nao_lidas }}" data-setor-fixo="{{ s.id }}">
     <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="setor" value="{{ s.id }}">
@@ -14,6 +14,6 @@
     </button>
   </form>
   {% endfor %}
-    </div>
-  </details>
+    </div></div>
+  </div>
 </section>

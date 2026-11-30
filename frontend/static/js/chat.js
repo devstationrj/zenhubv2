@@ -178,7 +178,7 @@
     if (lista) lista.classList.toggle("buscando", Boolean(termo));
     if (diretorio) {
       diretorio.hidden = !termo;
-      if(termo){var setores=diretorio.querySelector("[data-setores-busca]");if(setores)setores.open=true;}
+      if(termo){var setores=diretorio.querySelector("[data-setores-busca]");if(setores)setores.dispatchEvent(new CustomEvent("zen:setores:busca",{bubbles:true}));}
     }
     if (!termo) {
       var vazioSem = raiz.querySelector(".chat-sem-contato");
