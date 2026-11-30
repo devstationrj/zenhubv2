@@ -31,6 +31,7 @@
   {# CSS próprio de uma tela só (hoje, o Tailwind da Visão geral): vem depois, para valer sobre o do painel. #}
   {% if usuario and not senha_provisoria and ve_aba("chat") %}<link rel="stylesheet" href="{{ estatico('css/chat-rapido.css') }}">{% endif %}
   {% block estilos %}{% endblock %}
+  <link rel="stylesheet" href="{{ estatico('css/zen-ux-v2.css') }}">
   {% if paleta_css %}<style>{{ paleta_css | safe }}</style>{% endif %}
 </head>
 <body class="area-trabalho {% block classe_da_pagina %}{% endblock %}" data-area="{{ aba }}"{% if ajustes_imagens and ajustes_imagens != "{}" %} data-ajustes="{{ ajustes_imagens }}"{% endif %}>
@@ -50,6 +51,7 @@
         <span>Zen Plus</span><span class="trilha-sep" aria-hidden="true">/</span><span class="trilha-atual">{{ titulo }}</span>
       </nav>
       <div class="spacer"></div>
+      <button type="button" class="zen-command-trigger" data-zen-command-open aria-label="Buscar módulos e ações" title="Comandos (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><span>Buscar na Central</span><kbd>Ctrl K</kbd></button>
       {% if not pode_editar and aba != "chamados" and aba != "corporativo" and aba != "insights" %}
         {# Sem isso, quem só lê acha que o painel quebrou. #}
         <span class="pill" title="Sua conta acompanha, mas não altera">Somente leitura</span>
@@ -122,6 +124,7 @@
       {% endif %}
 
 {% endif %}
+{% if usuario and not senha_provisoria %}{% include "parciais/_zen_comandos.html" %}<script src="{{ estatico('js/zen-ux-v2.js') }}" defer></script>{% endif %}
 <script src="{{ estatico('js/cartoes.js') }}" defer></script>
 <script src="{{ estatico('js/paginas.js') }}" defer></script>
 {% if usuario and not senha_provisoria %}<script src="{{ estatico('js/tempo-real.js') }}" defer></script>
