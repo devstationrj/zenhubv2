@@ -41,6 +41,8 @@ export async function concluirDesafio(banco,config,sessao,tipo,codigo,dispositiv
     if(!p)return null;
     const c=await bloquearConta(tx,p.usuario_id);
     if(!c||provaSenha(c,chave)!==p.prova||Number(c.mfa_lock_until)>agora)return null;
+    const vigente=await tx.um("SELECT * FROM core_mfa_pending WHERE sessao_id=?",[sessao.idHash]);
+    if(!vigente||vigente.tipo!==p.tipo||vigente.prova!==p.prova||String(vigente.expira)!==String(p.expira)||vigente.segredo!==p.segredo)return null;
     const tentativa=await tx.executar("UPDATE core_mfa_pending SET tentativas=tentativas+1 WHERE sessao_id=? AND tipo=? AND prova=? AND tentativas<5 AND expira>?",[sessao.idHash,tipo,p.prova,agora]);
     if(!Number(tentativa.alterados))return null;
     if(tipo==="ativar"&&(Number(sessao.usuarioId)!==Number(c.id)||c.mfa_secret||c.senha_provisoria))return null;
@@ -65,5 +67,14 @@ export async function concluirDesafio(banco,config,sessao,tipo,codigo,dispositiv
     await tx.executar("DELETE FROM sessoes WHERE id_hash=?",[sessao.idHash]);
     const nova=await criarSessao(tx,config,c.id,dispositivo);
     return {nova,usuarioId:c.id,destino:p.destino,recuperado};
+  });
+}
+
+export async function criarSessaoSemMfa(banco,config,sessao,conta,dispositivo){
+  return banco.transacao(async tx=>{
+    const c=await bloquearConta(tx,conta.id);
+    if(!c||c.mfa_secret||c.password!==conta.password||Number(c.versao_passe)!==Number(conta.versao_passe))return null;
+    if(sessao)await tx.executar("DELETE FROM sessoes WHERE id_hash=?",[sessao.idHash]);
+    return criarSessao(tx,config,c.id,dispositivo);
   });
 }
