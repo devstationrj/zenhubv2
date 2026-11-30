@@ -40,3 +40,18 @@ html[data-zen-density="compact"] .area-trabalho .usuarios-tabela td{height:44px;
 html[data-zen-density="compact"] .area-trabalho .cartao-trello{padding:8px 10px}
 @media(max-width:700px){.zen-command-trigger span,.zen-command-trigger kbd{display:none}.zen-command-trigger{padding:0 9px;min-width:38px}.zen-quick{gap:6px}.zen-quick-label{width:100%}}
 @media(prefers-reduced-motion:reduce){.zen-command,.zen-command *{scroll-behavior:auto;transition:none}}
+
+/* Fluxos de trabalho: filtros, mensagens e hierarquia. */
+.zen-filter-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px}
+.zen-filter-tools input{flex:1 1 220px;max-width:420px;min-height:38px}
+.zen-filter-tools small,.zen-form-status,.zen-length-count{font-size:12px;color:var(--muted)}
+.zen-filter-hidden{display:none!important}
+.zen-filter-empty{padding:16px;color:var(--muted);border:1px dashed var(--line-strong);border-radius:8px}
+.zen-notif-section{font-size:11px;font-weight:700;color:var(--muted);padding:10px 14px 5px;list-style:none;text-transform:uppercase;letter-spacing:.035em}
+.zen-notif-section:not(:first-child){border-top:1px solid var(--line)}
+.zen-length-count{display:block;text-align:right}
+.zen-form-status{min-height:1.4em;display:block}
+.zen-day-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;padding:16px 0}
+.zen-day-head h2{font-size:24px;letter-spacing:-.035em;margin:0}
+.zen-day-head p{margin:4px 0 0;color:var(--muted)}
+.zen-meet-invite-fieldset .zen-filter-tools{margin:10px 0}
