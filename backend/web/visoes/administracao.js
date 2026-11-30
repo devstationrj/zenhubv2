@@ -10,6 +10,7 @@
 import { estaAberta as pesquisaAberta } from "../../dominio/pesquisa.js";
 import { ABAS_OCULTAVEIS, abasLiberadas, liberarAba, acessosDaEquipe, salvarAbasDaEquipe, soDaAdministracao } from "../../dominio/configuracao.js";
 import * as contas from "../../dominio/contas.js";
+import { SETORES } from "../../dominio/corporativo.js";
 import * as equipes from "../../dominio/equipes.js";
 import { NIVEIS, podeMexerNaConta } from "../../dominio/permissoes.js";
 import { listaDePessoas } from "../../dominio/lista-pessoas.js";
@@ -339,7 +340,27 @@ export function registrarAdministracao(app, ctx) {
 
   const criar = async (req, res) => {
     const enviado = req.method === "POST";
-    const form = new Formulario(banco, definicaoDePessoa(null), { dados: enviado ? req.body : null, usuario: req.usuario });
+    const definicao=definicaoDePessoa(null);
+    if(config?.homologacao){
+      const setores=SETORES.map(s=>[s.id,s.nome]);
+      // A equipe é escolhida explicitamente: nomes do organograma podem ser personalizados.
+      const equipesDisponiveis=await banco.consultar("SELECT id,nome FROM core_equipe ORDER BY nome");
+      definicao.campos.splice(2,0,
+        {nome:"setor_corporativo",tipo:"escolha",rotulo:"setor corporativo",opcoes:setores,branco:true,ajuda:"Define a área de trabalho, os contatos setoriais e o acesso à Agenda e ao Chat."},
+        {nome:"equipe_homologacao",tipo:"escolha",rotulo:"equipe do organograma",opcoes:equipesDisponiveis.map(e=>[String(e.id),e.nome]),branco:true,ajuda:"Escolha a equipe correspondente ao setor. O calendário da equipe e seus grupos usam este vínculo."});
+      const validar=definicao.validar;
+      definicao.validar=async form=>{
+        await validar(form);
+        const v=form.valores;
+        if(v.usuario){
+          if(!SETORES.some(s=>s.id===v.setor_corporativo))form.erros.setor_corporativo=["Escolha o setor para a conta de teste."];
+          if(!equipesDisponiveis.some(e=>String(e.id)===String(v.equipe_homologacao)))form.erros.equipe_homologacao=["Escolha a equipe correspondente no organograma."];
+        }else if(v.setor_corporativo||v.equipe_homologacao){
+          form.erros.usuario=["Informe um usuário de acesso para atribuir o perfil de teste."];
+        }
+      };
+    }
+    const form = new Formulario(banco, definicao, { dados: enviado ? req.body : null, usuario: req.usuario, iniciais: config?.homologacao?{nivel:"Marketing"}:{} });
     await form.carregar();
 
     if (enviado && (await form.validar())) {
@@ -352,7 +373,7 @@ export function registrarAdministracao(app, ctx) {
       aba: "administracao",
       titulo: "Nova pessoa",
       lideranca_setores_url: `${url("administracao")}#equipes`,
-      subtitulo: "cadastra a pessoa e, se ela entrar no painel, o acesso dela",
+      subtitulo: config?.homologacao?"Crie o acesso de teste, escolha o setor e a equipe. A senha inicial deve ser trocada no primeiro acesso.":"cadastra a pessoa e, se ela entrar no painel, o acesso dela",
       form,
       campos: form.campos(),
       voltar_para: destinoSeguro(req, url("administracao")),

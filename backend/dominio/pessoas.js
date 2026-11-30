@@ -6,6 +6,7 @@
 
 import * as contas from "./contas.js";
 import * as repositorio from "./repositorio.js";
+import { setorValido,nomeSetor } from "./corporativo.js";
 
 // Onde uma pessoa da equipe e apontada (para unificar duas pessoas numa so).
 // So estas tabelas: o nome entra no SQL, entao nunca vem de fora.
@@ -325,6 +326,14 @@ export async function salvarPessoaComConta(banco, valores, pessoa = null) {
     if (pessoa) await repositorio.atualizar(tx, "responsavel", pessoa.id, dados);
     else pessoaId = await repositorio.inserir(tx, "responsavel", dados);
 
+    if(valores.setor_corporativo||valores.equipe_homologacao){
+      const setor=valores.setor_corporativo,equipeId=Number(valores.equipe_homologacao);
+      if(!contaId||pessoa||!setorValido(setor)||!Number.isSafeInteger(equipeId)||equipeId<=0||!await tx.um("SELECT id FROM core_equipe WHERE id=?",[equipeId]))throw Object.assign(new Error("Setor ou equipe inválidos para o novo acesso de teste."),{status:400});
+      // A criação é atômica; nunca atribui acesso corporativo pleno por escolha de setor.
+      await tx.executar("INSERT INTO core_corp_perfil(usuario_id,setor,papel) VALUES (?,?,'colaborador')",[contaId,setor]);
+      await tx.executar("INSERT INTO core_equipemembro(equipe_id,pessoa_id) VALUES (?,?) ON CONFLICT(equipe_id,pessoa_id) DO NOTHING",[equipeId,pessoaId]);
+      if(!valores.area)await tx.executar("UPDATE core_responsavel SET area=? WHERE id=?",[nomeSetor(setor),pessoaId]);
+    }
     return { pessoaId, contaId, contaDesligada: null };
   });
 }
