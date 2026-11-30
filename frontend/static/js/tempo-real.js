@@ -47,6 +47,27 @@
     }
   }
 
+  // Uma falha de rede ou reinício não é prova de logout. Só recarrega após
+  // confirmar que a sessão deixou de valer ou que a conta mudou.
+  var verificandoSessao = null;
+  function conferirSessao() {
+    if (verificandoSessao) return verificandoSessao;
+    verificandoSessao = fetch("/sessao/status/", {
+      credentials: "same-origin", cache: "no-store",
+      headers: { "X-Requested-With": "fetch", "Accept": "application/json" }
+    }).then(async function (r) {
+      if (r.status === 401 || r.status === 403) { window.location.reload(); return false; }
+      if (!r.ok) return null;
+      var dados = await r.json();
+      var conta = (document.querySelector('meta[name="usuario-id"]') || {}).content;
+      if (dados.ok === true && conta && String(dados.conta) !== String(conta)) {
+        window.location.reload(); return false;
+      }
+      return dados.ok === true ? true : null;
+    }).catch(function () { return null; }).finally(function () { verificandoSessao = null; });
+    return verificandoSessao;
+  }
+
   /* ---------------------------------------------------------------- blocos */
 
   var blocos = Array.prototype.map.call(document.querySelectorAll("[data-vivo]"), function (el) {
@@ -94,9 +115,8 @@
       cache: "no-store",
     })
       .then(function (resposta) {
-        // Sessao expirada: recarregar leva para a tela de entrada.
         if (resposta.status === 401) {
-          window.location.reload();
+          conferirSessao();
           return null;
         }
         if (!resposta.ok) throw new Error(String(resposta.status));
@@ -219,13 +239,15 @@
   var avisoDePresenca = document.querySelector("[data-presenca]");
   var chaveEditando = avisoDePresenca ? avisoDePresenca.getAttribute("data-presenca-chave") : null;
 
+  var fonteAtual = null, reconectarTimer = null, atraso = 2000, saindo = false;
   function conectar() {
-    if (!window.EventSource) return; // so a revisao de seguranca cobre este navegador
+    if (!window.EventSource || saindo) return; // so a revisao de seguranca cobre este navegador
 
     var endereco = "/eventos/?assuntos=" + encodeURIComponent(assuntos.join(","));
     if (chaveEditando) endereco += "&editando=" + encodeURIComponent(chaveEditando);
 
     var fonte = new EventSource(endereco);
+    fonteAtual = fonte;
     fonte.addEventListener("permissoes", function () {
       fonte.close();
       window.location.reload();
@@ -234,7 +256,8 @@
 
     fonte.addEventListener("open", function () {
       // Reabriu depois de uma queda: pode ter perdido avisos, entao confere tudo.
-      if (jaAbriu) conferirTodos();
+      if (jaAbriu || atraso > 2000) conferirTodos();
+      atraso = 2000;
       jaAbriu = true;
     });
 
@@ -259,16 +282,34 @@
     });
 
     fonte.addEventListener("error", function () {
-      // O navegador reconecta sozinho (readyState CONNECTING). Se ele desistiu
-      // (CLOSED), o servidor recusou — quase sempre sessao expirada.
-      if (fonte.readyState === 2) window.setTimeout(function () { window.location.reload(); }, 2000);
+      // CONNECTING já reconecta sozinho; CLOSED também pode ser uma queda
+      // temporária de proxy. Consulte a sessão antes de decidir o que fazer.
+      if (fonte.readyState !== 2 || reconectarTimer || saindo) return;
+      fonte.close();
+      reconectarTimer = window.setTimeout(async function () {
+        reconectarTimer = null;
+        if (saindo || fonteAtual !== fonte) return;
+        var estado = await conferirSessao();
+        if (estado !== false && !saindo) {
+          atraso = Math.min(atraso * 2, 60000);
+          conectar();
+        }
+      }, atraso);
     });
 
-    // Fechar a aba derruba a conexao no servidor, e ele avisa os outros na hora.
-    window.addEventListener("pagehide", function () {
-      fonte.close();
-    });
   }
+  window.addEventListener("pagehide", function () {
+    saindo = true;
+    fonteAtual?.close();
+    window.clearTimeout(reconectarTimer);
+    reconectarTimer = null;
+  });
+  window.addEventListener("pageshow", function (evento) {
+    if (evento.persisted) {
+      saindo = false;
+      conferirSessao().then(function (estado) { if (estado !== false) conectar(); });
+    }
+  });
 
   // Conecta mesmo sem bloco para acompanhar: e a conexao aberta que faz a
   // pessoa constar como online na tela Equipe.
