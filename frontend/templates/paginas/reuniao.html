@@ -77,7 +77,7 @@
       {{ controle("devices","Configurações",'<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>') }}
       {% if not particular %}{% if sala_host %}{{ controle("rec","Gravação",'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" fill="currentColor"/>') }}{% else %}<button class="btn" data-action="withdraw" hidden>Interromper gravação</button>{% endif %}{% endif %}
       {{ controle("leave","Sair",'<path d="M3 15v-3c5-5 13-5 18 0v3a1 1 0 0 1-1 1l-4-1v-3H8v3l-4 1a1 1 0 0 1-1-1Z"/>') }}
-    </div><div class="meet-end">{% if sala_host and not particular %}<button class="btn tiny" data-action="end">Encerrar para todos</button>{% endif %}</div></footer>
+    </div><div class="meet-end">{% if not particular and ve_aba("demandas") %}<a class="btn tiny" href="{{ url('criar_cartao') }}?origem=reuniao&amp;sala={{ sala_id }}" target="_blank" rel="noopener">Registrar decisão</a>{% endif %}{% if sala_host and not particular %}<button class="btn tiny" data-action="end">Encerrar para todos</button>{% endif %}</div></footer>
   </div>
   <div data-download class="meet-download"></div>
   {% if particular and not sala_host %}<button type="button" data-copy hidden></button>{% endif %}
