@@ -120,6 +120,13 @@ export function criarApp(deps) {
     return res.redirect(303, ROTAS.senha_propria);
   });
 
+  // Verificação leve da sessão: distingue queda de conexão de autenticação inválida.
+  app.get("/sessao/status/", (req, res) => {
+    res.set("Cache-Control", "no-store");
+    if (!req.usuario) return res.status(401).json({ ok: false });
+    return res.json({ ok: true, conta: req.usuario.id });
+  });
+
   // O que toda tela precisa saber de quem esta olhando.
   app.use(async (req, res, next) => {
     res.locals.usuario = req.usuario;
