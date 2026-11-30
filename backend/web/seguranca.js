@@ -211,9 +211,16 @@ export async function garantirSessao(req, res, { config, banco }) {
 }
 
 /** Entrou: troca a sessao anonima por uma nova, ja com a conta (evita fixacao de sessao). */
+export function descreverDispositivo(agente) {
+  const ua=String(agente||"").slice(0,512);
+  if(!ua)return "Dispositivo não identificado";
+  const navegador=/Edg(?:A|iOS)?\//.test(ua)?"Edge":/OPR\//.test(ua)?"Opera":/Firefox|FxiOS/.test(ua)?"Firefox":/Chrome|CriOS/.test(ua)?"Chrome":/Safari\//.test(ua)?"Safari":"Outro navegador";
+  const sistema=/Android/.test(ua)?"Android":/iPhone|iPad|iPod/.test(ua)?"iOS":/Windows/.test(ua)?"Windows":/Macintosh|Mac OS/.test(ua)?"macOS":/Linux/.test(ua)?"Linux":"Sistema não identificado";
+  return navegador+" · "+sistema;
+}
 export async function iniciarSessaoDe(req, res, { config, banco }, usuarioId) {
   if (req.sessao) await contas.destruirSessao(banco, req.sessao.idHash);
-  const nova = await contas.criarSessao(banco, config, usuarioId);
+  const nova = await contas.criarSessao(banco, config, usuarioId, descreverDispositivo(req.headers["user-agent"]));
   gravarCookie(res, config, nova.cookie, config.diasDeSessao * 86_400);
   req.sessao = { idHash: nova.idHash, usuarioId, csrf: nova.csrf };
   return req.sessao;
