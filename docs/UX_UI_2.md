@@ -24,3 +24,9 @@ npm run auditar; npm test; npm run test:pg; testes em navegador com colaborador 
 - Meu dia corporativo: cabeçalho e atalhos, ainda sem consolidação de agenda e tarefas pessoais.
 - Feedback de tamanho e proteção de saída nos formulários de nova demanda interna e chamado; sem rascunho persistente.
 - Pendente: busca universal no servidor, foco individual completo, DND/push, painéis laterais, anexos e tópicos de chat, apresentação em reunião, cronograma, versões de arquivos, integrações e testes de UX. P2P tem 6 vagas simultâneas; 100 convites não equivalem a 100 participantes simultâneos.
+
+## Terceira entrega — produtividade prioritária
+- Meu dia em /meu-dia/: agenda pessoal e reuniões convidadas, próximos compromissos, prazos dos quadros acessíveis, demandas internas atribuídas, chamados próprios e contadores de comunicação. Mantém área setorial separada.
+- Busca em /busca/, acessível pelo menu e Ctrl+K: demandas internas, chamados, agenda dos próximos 90 dias, cartões e trabalhos (recorte da consulta existente), projetos, arquivos e pessoas. Reusa escopos e verifica acesso a cartões; não inclui mensagens ou texto interno de documentos. Limite de 20 resultados por grupo.
+- Testes adicionados para normalização e isolamento por setor/permissões. Ainda requer execução da suíte, testes de integração e homologação de navegador. Sem migração e sem mudança de credenciais ou infraestrutura.
+- Próximas prioridades: chat/reuniões, agenda e disponibilidade, painéis laterais, integração de módulos, testes de segurança e usabilidade.
