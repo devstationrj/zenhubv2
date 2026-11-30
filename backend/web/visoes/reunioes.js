@@ -5,6 +5,7 @@ import * as chat from "../../dominio/chat.js";
 import { idDe } from "./comum.js";
 import { criarMidiaReuniao } from "../meet-media.js";
 import { guardarReuniao } from "../../dominio/agenda-reunioes.js";
+import { validarPagina, importarGoogleSlides } from "../meet-apresentacoes.js";
 const TTL_P2P=2*60*60*1000,TTL_SFU=8*60*60*1000;
 const txt=(x,n)=>typeof x==="string"?x.trim().slice(0,n):"";
 const fail=(res,erro,status=400)=>res.status(status).json({erro});
@@ -55,7 +56,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
   };
   const conversaAcessivel=async(req,id)=>id?chat.acessoAConversa(banco,req.usuario,id):null;
   const nome=u=>u.responsavel?.nome||u.nome||u.username;
-  const state=(r,ver=-1)=>({id:r.id,titulo:r.titulo,host:r.host,expira:r.expira,limite:r.limite,tipo:r.tipo,chamada:r.chamada||null,modo:media?"sfu":"p2p",participantes:[...r.presentes.values()].map(({id,nome,mao,mute,consent,instancia,camera,microfone,tela})=>({id,nome,mao,mute,consent,instancia,camera:!!camera,microfone:!!microfone,tela:!!tela})),...(ver===r.boardVer?{}:{board:r.board}),boardVer:r.boardVer,slides:r.slides,slide:r.slide,rec:r.rec});
+  const state=(r,ver=-1)=>({id:r.id,titulo:r.titulo,host:r.host,expira:r.expira,limite:r.limite,tipo:r.tipo,chamada:r.chamada||null,modo:media?"sfu":"p2p",participantes:[...r.presentes.values()].map(({id,nome,mao,mute,consent,instancia,camera,microfone,tela})=>({id,nome,mao,mute,consent,instancia,camera:!!camera,microfone:!!microfone,tela:!!tela})),...(ver===r.boardVer?{}:{board:r.board}),boardVer:r.boardVer,slides:r.slides,slide:r.slide,apresentacao:r.apresentacao?{id:r.apresentacao.id,nome:r.apresentacao.nome,indice:r.apresentacao.indice,total:r.apresentacao.total}:null,rec:r.rec});
   const noCache=(req,res,next)=>{res.set("Cache-Control","no-store");next();};
   if(media)app.get(base+"sdk/",auth,noCache,(_req,res)=>res.type("application/javascript").sendFile(media.sdkFile));
   app.get(base,auth,noCache,async(req,res)=>{
@@ -135,6 +136,19 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     if(r.agendada){await banco.executar("UPDATE core_meet_agenda SET encerrada=1 WHERE id=? AND host_id=?",[r.id,req.usuario.id]);hub?.publicar("agenda");hub?.publicar("visao");}
     r.encerrada=true;limpar();return res.redirect(303,base);
   });
+  app.get(base+":sala/apresentacao/:pagina/",auth,noCache,async(req,res)=>{
+    const r=await sala(req),a=r?.apresentacao;
+    if(!r||!r.presentes.has(req.usuario.id)||!a||a.id!==req.params.pagina)return res.sendStatus(404);
+    res.set("Cache-Control","private, no-store");return res.type("image/jpeg").send(a.bytes);
+  });
+  let importacoes=0;
+  app.post(base+":sala/importar-google/",auth,noCache,async(req,res)=>{
+    const r=await sala(req);
+    if(!r||r.tipo==="particular"||r.host!==req.usuario.id||r.presentes.get(req.usuario.id)?.instancia!==req.body.instancia)return fail(res,"Somente o organizador presente pode importar.",403);
+    if(r.importandoGoogle||importacoes>=2||Date.now()-(r.ultimaImportacao||0)<3000)return fail(res,"Aguarde a importação anterior.",429);
+    r.importandoGoogle=true;importacoes++;r.ultimaImportacao=Date.now();
+    try{const b=await importarGoogleSlides(req.body.link);return res.type("application/pdf").attachment("google-slides.pdf").send(b);}catch(e){return fail(res,e.message||"Falha ao importar Google Slides.",422);}finally{r.importandoGoogle=false;importacoes--;}
+  });
   app.get(base+":sala/",auth,noCache,async(req,res)=>{
     const r=await sala(req);if(!r)return fail(res,"Sala inexistente ou expirada.",404);
     return res.renderizar("paginas/reuniao.html",{aba:"chat",titulo:r.tipo==="particular"&&r.host!==req.usuario.id?"Chamada particular · "+r.hostNome:r.titulo,sala_id:r.id,sala_host:r.host===req.usuario.id,expira:r.expira,modo_sfu:!!media,limite:r.limite,particular:r.tipo==="particular",disponivel:r.inicio<=Date.now(),inicio_texto:formato(r.inicio)});
@@ -182,10 +196,16 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     }else if(acao==="limpar_quadro"){
       if(!host)return fail(res,"Somente o organizador limpa o quadro.",403);
       r.board=[];r.boardVer++;
+    }else if(acao==="apresentar_pagina"){
+      if(!host)return fail(res,"Somente o organizador apresenta.",403);
+      const a=validarPagina(d);if(!a)return fail(res,"Página inválida ou acima do limite.",422);
+      r.apresentacao={...a,id:randomUUID()};r.slides=[];r.slide=0;
+    }else if(acao==="parar_apresentacao"){
+      if(!host)return fail(res,"Somente o organizador.",403);r.apresentacao=null;r.slides=[];r.slide=0;
     }else if(acao==="slides"){
       if(!host)return fail(res,"Somente o organizador apresenta slides internos.",403);
       if(!Array.isArray(d.slides)||d.slides.length>30||d.slides.some(s=>typeof s!=="string"||s.length>2000))return fail(res,"Apresentação inválida.");
-      r.slides=d.slides;r.slide=0;
+      r.apresentacao=null;r.slides=d.slides;r.slide=0;
     }else if(acao==="slide"){
       if(!host)return fail(res,"Somente o organizador.",403);
       if(!Number.isInteger(d.indice)||d.indice<0||d.indice>=r.slides.length)return fail(res,"Slide inválido.");r.slide=d.indice;

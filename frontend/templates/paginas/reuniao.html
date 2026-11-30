@@ -15,7 +15,17 @@
       <div class="meet-content">
         <div class="zen-meet-videos" data-videos aria-label="Participantes da chamada"></div>
         <section class="meet-presentation" data-board-panel hidden><header><h2>Quadro branco</h2><input type="color" data-color value="#345fc9" aria-label="Cor do traço">{% if sala_host %}<button class="btn tiny" data-action="clear">Limpar</button>{% endif %}<button class="btn tiny" data-close-panel>Fechar</button></header><canvas data-board width="1000" height="550" aria-label="Quadro branco colaborativo"></canvas></section>
-        <section class="meet-presentation" data-slides-panel hidden><header><h2>Apresentação</h2><button class="btn tiny" data-close-panel>Fechar</button></header>{% if sala_host %}<details><summary>Editar slides</summary><label class="field"><span>Separe páginas com uma linha contendo ---</span><textarea data-slide-text rows="4"></textarea></label><button class="btn" data-action="publish">Publicar slides</button></details>{% endif %}<div class="zen-slide" data-slide></div><div class="zen-meet-row">{% if sala_host %}<button class="btn" data-action="prev">Anterior</button><button class="btn" data-action="next">Próximo</button>{% endif %}<small data-slide-num></small></div></section>
+        <section class="meet-presentation meet-files" data-slides-panel hidden>
+<header><div><h2>Apresentação de arquivos</h2><small data-present-name></small></div><button class="btn tiny" data-close-panel>Fechar</button></header>
+{% if sala_host %}
+<details data-present-import open><summary>Escolher arquivo ou apresentação</summary>
+<div class="meet-import-grid"><label class="field"><span>Arquivo do computador</span><input type="file" data-present-file accept=".pdf,.pptx,.docx,.xlsx,.csv,.txt,.png,.jpg,.jpeg,.webp"></label><label class="field"><span>Link do Google Slides</span><input data-present-google type="url" placeholder="https://docs.google.com/presentation/d/…"><button class="btn" type="button" data-action="importGoogle">Importar Google Slides</button></label></div>
+<p class="tip">PDF e imagens preservam o visual. Office: prévia simplificada. Até 20 MB / 150 páginas (Google Slides: exportação de até 10 MB). Arquivos privados do Google: apresente a aba ou baixe em PDF. Não altere permissões de documentos confidenciais.</p>
+<p data-present-progress role="status"></p>
+</details>
+<details><summary>Slides rápidos de texto</summary><label class="field"><span>Separe páginas com uma linha contendo ---</span><textarea data-slide-text rows="4"></textarea></label><button class="btn" data-action="publish">Publicar slides</button></details>{% endif %}
+<div class="zen-slide" data-slide><span>Nenhuma apresentação publicada.</span></div>
+<div class="zen-meet-row">{% if sala_host %}<button class="btn" data-action="prev">Anterior</button><button class="btn" data-action="next">Próxima página</button><button class="btn" data-action="stopPresentation">Parar apresentação</button>{% endif %}<small data-slide-num></small></div></section>
         {% if modo_sfu and not particular %}<div class="meet-pages"><span data-camera-count>0 participantes</span><button type="button" class="btn tiny" data-unlock-audio>Liberar áudio</button><button type="button" class="btn tiny" data-page="-1">‹</button><span data-camera-page>1 / 1</span><button type="button" class="btn tiny" data-page="1">›</button></div>{% elif modo_sfu %}<div hidden><span data-camera-count></span><span data-camera-page></span></div>{% endif %}
       </div>
       <aside class="zen-meet-side meet-drawer" data-people-panel hidden><header><h2>Participantes <span data-people-count></span></h2><button class="btn tiny" data-close-panel>×</button></header><div data-people></div>{% if sala_host and not particular %}<button class="btn" data-action="muteAll">Silenciar todos</button>{% endif %}</aside>
@@ -39,5 +49,5 @@
   <div data-download class="meet-download"></div>
   {% if particular and not sala_host %}<button type="button" data-copy hidden></button>{% endif %}
 </div>
-{% if modo_sfu %}<script src="/chat/reunioes/sdk/" defer></script>{% endif %}<script src="{{ estatico('js/reunioes.js') }}" defer></script>
+{% if not particular and sala_host %}<script src="/static/vendor/meet-presentations/jszip.min.js" defer></script><script src="{{ estatico('js/meet-importar.js') }}" defer></script>{% endif %}{% if modo_sfu %}<script src="/chat/reunioes/sdk/" defer></script>{% endif %}<script src="{{ estatico('js/reunioes.js') }}" defer></script>
 {% endblock %}
