@@ -68,6 +68,7 @@
         </div>
       {% endif %}
       <div class="msg-acoes" aria-label="Ações da mensagem">
+        {% if atual and ve_aba("demandas") %}<a class="msg-acao" title="Criar demanda a partir desta mensagem" aria-label="Criar demanda a partir desta mensagem" href="{{ url('criar_cartao') }}?origem=chat&amp;conversa={{ atual.id }}&amp;mensagem={{ m.id }}">＋ Demanda</a>{% endif %}
         <button class="msg-acao" type="button" data-reagir-rapido="{{ m.id }}" title="Reagir" aria-label="Reagir">😊</button>
         {% if m.pode_apagar %}
           <form method="post" action="{{ url('apagar_mensagem', m.id) }}" data-apagar-mensagem><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="msg-acao" type="submit" title="Apagar" aria-label="Apagar mensagem">🗑</button></form>
