@@ -1,0 +1,42 @@
+/* Zen UX 2.0 — camada incremental sobre os tokens nativos. */
+:root{--zen-nav:#14263e;--zen-nav-text:#e6eef8;--zen-nav-muted:#acbfd5;--zen-nav-active:#294563;--zen-space:16px}
+:root[data-tema="noite"]{--zen-nav:#191e26;--zen-nav-active:#344256}
+@media(min-width:901px){
+ .navtopo{background:var(--zen-nav);color:var(--zen-nav-text);--nav-bg:var(--zen-nav);--nav-ink:var(--zen-nav-text);--nav-muted:var(--zen-nav-muted);--nav-ativo:var(--zen-nav-active);--nav-line:#40516a;--marca-filtro:none;--ink:var(--zen-nav-text);--ink-2:var(--zen-nav-text);--muted:var(--zen-nav-muted)}
+ .navtopo .aba{color:var(--zen-nav-text)}
+ .navtopo .aba:hover,.navtopo .aba[aria-current="page"]{background:var(--zen-nav-active);color:white}
+ .navtopo .aba-grupo-nome{color:var(--zen-nav-muted)}
+}
+.zen-command-trigger{display:inline-flex;align-items:center;gap:8px;min-height:34px;max-width:230px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink-2);border-radius:8px;padding:0 10px;cursor:pointer;font:inherit}
+.zen-command-trigger svg{width:16px;height:16px;flex:none}
+.zen-command-trigger kbd,.zen-command kbd{font:inherit;font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:2px 5px;white-space:nowrap}
+.zen-command{width:min(560px,calc(100% - 24px));max-height:min(76vh,650px);padding:0;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);color:var(--ink);box-shadow:var(--sombra-2);overflow:auto}
+.zen-command::backdrop{background:var(--veu)}
+.zen-command-head{display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-bottom:1px solid var(--line)}
+.zen-command-head h2{font-size:16px;margin:0}
+.zen-command-body{padding:14px 18px}
+.zen-command-body input{width:100%;min-height:42px}
+.zen-command-results{list-style:none;margin:10px 0;padding:0;display:grid;gap:4px}
+.zen-command-results li{display:flex;align-items:center;gap:8px;border-radius:6px}
+.zen-command-results li:hover,.zen-command-results li:focus-within{background:var(--surface-2)}
+.zen-command-results a{flex:1;padding:10px 8px;color:var(--ink);text-decoration:none;min-width:0}
+.zen-command-results small{display:block;color:var(--muted)}
+.zen-favorite{flex:none;min-height:40px;min-width:40px;background:transparent;border:0;border-radius:6px;color:var(--muted);font-size:20px;cursor:pointer}
+.zen-favorite[aria-pressed=true]{color:var(--accent-ink)}
+.zen-command-foot{border-top:1px solid var(--line);padding:12px 18px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;color:var(--muted);font-size:12px}
+.zen-favorites[hidden],.zen-command [hidden]{display:none!important}
+.zen-favorites .aba{min-width:0}
+.zen-favorites .aba span{overflow:hidden;text-overflow:ellipsis}
+.zen-quick{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 16px}
+.zen-quick .btn{min-height:36px}
+.zen-quick-label{font-size:12px;color:var(--muted);font-weight:600}
+.zen-admin-intro{margin:0 0 12px;color:var(--muted);font-size:13px}
+.admin-secoes{overflow-x:auto;max-width:100%;scrollbar-width:thin}
+.admin-secao{white-space:nowrap}
+.area-trabalho :is(.btn,.topo-botao,.aba,.zen-command-trigger,.zen-favorite):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.navtopo :is(.aba,.nav-alternar):focus-visible{outline-color:#92c7ff}
+html[data-zen-density="compact"] .area-trabalho :is(.registro-card,.panel>.body,.kpi){padding:12px}
+html[data-zen-density="compact"] .area-trabalho .usuarios-tabela td{height:44px;padding-top:5px;padding-bottom:5px}
+html[data-zen-density="compact"] .area-trabalho .cartao-trello{padding:8px 10px}
+@media(max-width:700px){.zen-command-trigger span,.zen-command-trigger kbd{display:none}.zen-command-trigger{padding:0 9px;min-width:38px}.zen-quick{gap:6px}.zen-quick-label{width:100%}}
+@media(prefers-reduced-motion:reduce){.zen-command,.zen-command *{scroll-behavior:auto;transition:none}}
