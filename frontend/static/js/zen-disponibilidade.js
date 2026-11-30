@@ -3,10 +3,10 @@
   const button=form.querySelector('[data-zen-availability-check]'),status=form.querySelector('[data-zen-availability-status]'),list=form.querySelector('[data-zen-availability-people]'),options=form.querySelector('[data-zen-availability-options]');
   if(!button||!status||!list||!options)return;
   const date=form.elements.inicio,duration=form.elements.duracao;
-  let sequence=0,checkedKey='',busy=false;
+  let sequence=0,busy=false;
   const ids=()=>[...form.querySelectorAll('input[name="convidados"]:checked')].map(x=>x.value);
   const key=()=>JSON.stringify([date.value,duration.value,ids().sort()]);
-  function reset(){sequence++;checkedKey='';busy=false;button.disabled=false;list.replaceChildren();options.replaceChildren();status.textContent='Horário ou convidados alterados. Consulte novamente.';}
+  function reset(){sequence++;busy=false;button.disabled=false;list.replaceChildren();options.replaceChildren();status.textContent='Horário ou convidados alterados. Consulte novamente.';}
   form.addEventListener('change',e=>{if(e.target===date||e.target===duration||e.target.matches('[name="convidados"],[data-meet-all],[data-meet-sector]'))reset();});
   form.querySelector('[data-meet-clear]')?.addEventListener('click',reset);
   function label(id){const p=[...form.querySelectorAll('input[name="convidados"]')].find(x=>x.value===String(id));return p?p.closest('label').textContent.trim():'Você (organizador)';}
@@ -22,7 +22,7 @@
       const data=await r.json();if(!r.ok)throw Error(data.erro||'Não foi possível consultar.');
       if(token!==sequence||k!==key())return null;
       const ocupados=data.pessoas.filter(p=>p.ocupado);
-      busy=ocupados.length>0;checkedKey=k;
+      busy=ocupados.length>0;
       status.textContent=ocupados.length?ocupados.length+' de '+data.pessoas.length+' pessoa(s) com outra reunião no horário.':data.pessoas.length+' pessoa(s) sem conflito de reunião registrado.';
       for(const p of data.pessoas){
         const li=document.createElement('li'),name=document.createElement('span'),state=document.createElement('b');
@@ -41,7 +41,7 @@
   form.addEventListener('submit',async e=>{
     if(e.defaultPrevented||liberado||e.submitter?.value!=='agendar')return;
     e.preventDefault();const submitter=e.submitter,original=key();
-    const result=checkedKey===original?{busy}:await consultar();
+    const result=await consultar();
     if(key()!==original)return;
     if(!result){status.textContent+=' O agendamento não foi enviado; tente consultar novamente.';return;}
     if(result.busy&&!window.confirm('Há conflitos com outras reuniões. Deseja agendar mesmo assim?'))return;
