@@ -30,13 +30,14 @@
   {% for t in tipos %}{% if t.n %}<a class="filtro-tipo" href="{{ url('arquivos') }}?tipo={{ t.valor }}" {% if tipo == t.valor %}aria-current="true"{% endif %}>{{ icone_tipo(t.valor) }}{{ t.rotulo }} <small>{{ t.n }}</small></a>{% endif %}{% endfor %}
 </nav>
 
+<div data-zen-filter-root><div class="zen-filter-tools"><input type="search" data-zen-filter aria-label="Buscar arquivos por nome, formato ou equipe" placeholder="Buscar arquivos por nome, formato ou equipe" autocomplete="off"><small data-zen-filter-count role="status"></small></div>
 {% for g in grupos %}
-<section class="arquivos-grupo">
+<section class="arquivos-grupo" data-zen-filter-group>
   <h2>{% if g.projeto %}{{ g.projeto }}{% else %}Sem projeto{% endif %} <small>{{ g.arquivos | length }}</small></h2>
   <div class="registros arquivos">
     {% for a in g.arquivos %}
     <article class="arquivo-card tipo-{{ a.tipo }} {% if pode_editar %}cartao-clicavel{% endif %}"
-             data-menu-contexto="arquivo" data-menu-nome="{{ a.nome }}"
+             data-zen-filter-row="{{ g.projeto or '' }} {{ a.arquivo_nome or '' }}" data-menu-contexto="arquivo" data-menu-nome="{{ a.nome }}"
              {%- if a.arquivo %} data-menu-baixar="{{ url('baixar_arquivo', a.id) }}"{% endif %}
              {%- if a.url %} data-menu-link="{{ a.url }}"{% endif %}
              {%- if pode_editar %} data-menu-editar="{{ url('editar_cadastro', 'arquivo', a.id) }}?next={{ caminho_completo | urlencode }}" data-menu-excluir="{{ url('excluir_cadastro', 'arquivo', a.id) }}"{% endif %}>
@@ -59,3 +60,4 @@
 {% else %}
 <div class="empty">Nenhum arquivo cadastrado{% if tipo %} deste tipo{% endif %} ainda. Cadastre o link da pasta ou do arquivo e, se quiser, um print de capa.</div>
 {% endfor %}
+<p class="zen-filter-empty" data-zen-filter-empty hidden>Nenhum resultado para esta busca. Tente outro termo.</p></div>
