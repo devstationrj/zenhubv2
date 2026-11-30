@@ -12,6 +12,7 @@ import {
 import { TIPOS_AGENDA, rotuloDe } from "../../dominio/modelos.js";
 import { pessoaDoUsuario } from "../../dominio/pessoas.js";
 import { contextoDaAgenda } from "../../dominio/agenda.js";
+import { compromissoDeOrigem, extrairReferencias } from "../../dominio/integracoes-ux.js";
 import * as repositorio from "../../dominio/repositorio.js";
 import { DEFINICOES } from "../definicoes.js";
 import { dataValida } from "../../dominio/tempo.js";
@@ -156,6 +157,11 @@ export function registrarAgenda(app, ctx) {
       return c;
     }) };
     const iniciais = { ...ficha.iniciais(req) };
+    if(!editar && req.method==="GET" && req.query.origem){
+      const origem=await compromissoDeOrigem(banco,req);
+      if(!origem)return naoEncontrado(res);
+      Object.assign(iniciais,origem,{visibilidade:"pessoal"});
+    }
     if (req.query.modo) {
       iniciais.visibilidade = contexto.modo;
       if (contexto.modo === "equipe") iniciais.equipe = contexto.selecionadas[0] ?? "";
@@ -174,7 +180,7 @@ export function registrarAgenda(app, ctx) {
     const item = id ? await itemVisivel(req, id) : null;
     if (!item) return naoEncontrado(res);
 
-    if (req.query.painel === "1") return res.renderizar("parciais/_zen_agenda_painel.html", { item, anexos: await anexosDoItem(banco, item) });
+    if (req.query.painel === "1") return res.renderizar("parciais/_zen_agenda_painel.html", { item, anexos: await anexosDoItem(banco, item), referencias: extrairReferencias(item.observacoes) });
     return paginaOuBloco(req, res, {
       pagina: "paginas/agenda_detalhe.html",
       blocos: { corpo: "parciais/_agenda_corpo.html", ficha: "parciais/_agenda_ficha.html" },
@@ -183,6 +189,7 @@ export function registrarAgenda(app, ctx) {
         titulo: item.titulo,
         subtitulo: `${item.tipo_rotulo} · ${formatarData(item.data, "l, d/m", config.fuso)}`,
         item,
+        referencias: extrairReferencias(item.observacoes),
         anexos: await anexosDoItem(banco, item),
         aviso_imagens: AVISOS_DE_IMAGEM[req.query.imagens] ?? null,
         imagens: rotasDasImagens(IMAGENS_DO_ITEM, item.id),
