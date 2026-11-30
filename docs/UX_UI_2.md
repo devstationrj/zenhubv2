@@ -79,3 +79,10 @@ npm run auditar; npm test; npm run test:pg; testes em navegador com colaborador 
 | Testes automatizados | Executar npm test, npm run auditar e, se houver banco de teste isolado, npm run test:pg |
 
 Não considerar deploy bem-sucedido como aprovação de homologação.
+
+## Nona entrega — homologação: estabilidade da sessão (prioridade crítica)
+- Diagnóstico em 30/11/2026: logs de dez inicializações com SQLite temporário entre 15h45 e 15h59 (Brasília). A sessão é armazenada em tabela do banco; o sistema não tem timeout de minutos (14 dias). O disco efêmero do serviço gratuito pode perder banco, arquivos e sessões em deploy/recriação. Não mascarar isso com autenticação sem revogação ou bypass do login.
+- Corrigida a renovação conjunta do cookie e da linha de sessão. Mantém 14 dias, renovação após uma hora, assinatura, HttpOnly, SameSite=Lax, Secure em produção e revogação por logout/senha/conta.
+- Endpoint leve /sessao/status/ confirma a autenticação antes de recarregar após falha de tempo real; reconexão progressiva em queda temporária. Alteração de permissões e sessão comprovadamente inválida continuam forçando atualização. Nenhum keep-alive para impedir suspensão do Render.
+- Testes unitários de renovação adicionados. Homologação de navegador e suíte completa pendentes. Mudanças agrupadas em branch de correção e publicadas juntas para evitar um deploy por arquivo.
+- Bloqueio de infraestrutura: para manter sessões e dados entre reinícios, usar PostgreSQL exclusivo da nova homologação, com SECRET_KEY estável, e armazenamento persistente para anexos. Não reutilizar o banco da demo anterior nem a produção. Não alterar plano/contratar serviços sem aprovação; o modo SQLite atual continua explicitamente descartável. Reduzir frequência de deploys durante teste.
