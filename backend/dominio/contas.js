@@ -207,7 +207,7 @@ export function abrirLembradas(valor, segredo) {
 export async function contasLembradas(banco, ids) {
   if (!ids.length) return [];
   const linhas = await banco.consultar(
-    `SELECT u.id, u.username, u.password, u.senha_provisoria, u.first_name, u.last_name, u.is_active, r.nome, r.foto
+    `SELECT u.id, u.username, u.password, u.senha_provisoria, u.versao_passe, u.first_name, u.last_name, u.is_active, r.nome, r.foto
        FROM auth_user u LEFT JOIN core_responsavel r ON r.usuario_id = u.id
       WHERE u.id IN (${ids.map(() => "?").join(", ")})`,
     ids,
@@ -223,6 +223,7 @@ export async function contasLembradas(banco, ids) {
       senha_provisoria: Boolean(l.senha_provisoria),
       // So para conferir o passe (abaixo); nunca vai para a tela.
       hashDaSenha: l.password,
+      versaoPasse: Number(l.versao_passe||0),
     };
   });
 }
@@ -238,13 +239,13 @@ export async function contasLembradas(banco, ids) {
 // digitada. Conta bloqueada nao entra: quem confere e a rota.
 
 export const DURACAO_DO_PASSE_MS = 24 * 3_600_000;
-const marcaDoPasse = (id, expira, hashDaSenha, segredo) =>
-  createHmac("sha256", segredo).update(`passe:${id}:${expira}:${hashDaSenha}`).digest("base64url");
+const marcaDoPasse = (id, expira, hashDaSenha, segredo, versaoPasse) =>
+  createHmac("sha256", segredo).update(`passe:v2:${id}:${expira}:${hashDaSenha}:${Number(versaoPasse||0)}`).digest("base64url");
 
 /** O passe desta conta, valendo 24 horas a partir de `agora`: "id:vence:assinatura". */
 export function selarPasse(conta, segredo, agora = Date.now()) {
   const expira = agora + DURACAO_DO_PASSE_MS;
-  return `${conta.id}:${expira}:${marcaDoPasse(conta.id, expira, conta.hashDaSenha, segredo)}`;
+  return `${conta.id}:${expira}:${marcaDoPasse(conta.id, expira, conta.hashDaSenha, segredo, conta.versaoPasse)}`;
 }
 
 /** Os passes do cookie (separados por "|"), por conta. Nao confere nada: e so a leitura. */
@@ -262,7 +263,7 @@ export function passeVale(passe, conta, segredo, agora = Date.now()) {
   if (typeof passe !== "string" || !conta?.hashDaSenha || conta.senha_provisoria) return false;
   const [id, expira, marca] = passe.split(":");
   if (Number(id) !== conta.id || !(Number(expira) > agora)) return false;
-  const a = Buffer.from(marcaDoPasse(conta.id, Number(expira), conta.hashDaSenha, segredo));
+  const a = Buffer.from(marcaDoPasse(conta.id, Number(expira), conta.hashDaSenha, segredo, conta.versaoPasse));
   const b = Buffer.from(String(marca));
   return a.length === b.length && timingSafeEqual(a, b);
 }
@@ -279,7 +280,7 @@ function emDias(dias, agora = new Date()) {
 export const DURACAO_ANONIMA_MS = 2 * 3_600_000;
 
 /** Abre uma sessao (com `usuarioId` null, a de quem ainda vai entrar). */
-export async function criarSessao(banco, config, usuarioId = null) {
+export async function criarSessao(banco, config, usuarioId = null, dispositivo = "") {
   const id = randomBytes(32).toString("base64url");
   const csrf = randomBytes(32).toString("base64url");
   const expiraEm = usuarioId === null
@@ -291,6 +292,7 @@ export async function criarSessao(banco, config, usuarioId = null) {
       id_hash: sha256(id),
       usuario_id: usuarioId,
       csrf,
+      dispositivo,
       criada_em: agoraParaBanco(),
       expira_em: expiraEm,
     },
