@@ -17,3 +17,10 @@ Serviço sugerido central-zen-ux-ui, branch demo-ux-ui-2.0, runtime Node 22, bui
 
 ## Validação necessária
 npm run auditar; npm test; npm run test:pg; testes em navegador com colaborador e administrador, permissões revogadas, celular, teclado, temas claro/escuro. Verificar que favoritos de módulos revogados deixam de aparecer e que o banco de demonstração permanece separado.
+
+## Segunda entrega — fluxos
+- Filtros locais de registros já autorizados: chamados, demandas internas, arquivos e convidados (sem modificar as seleções).
+- Notificações não lidas e histórico separados; eventos do chat por conta.
+- Meu dia corporativo: cabeçalho e atalhos, ainda sem consolidação de agenda e tarefas pessoais.
+- Feedback de tamanho e proteção de saída nos formulários de nova demanda interna e chamado; sem rascunho persistente.
+- Pendente: busca universal no servidor, foco individual completo, DND/push, painéis laterais, anexos e tópicos de chat, apresentação em reunião, cronograma, versões de arquivos, integrações e testes de UX. P2P tem 6 vagas simultâneas; 100 convites não equivalem a 100 participantes simultâneos.
