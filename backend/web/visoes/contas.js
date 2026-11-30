@@ -4,6 +4,7 @@ import path from "node:path";
 
 import * as contas from "../../dominio/contas.js";
 import { criarDesafio, desafioAtivo, concluirDesafio, criarSessaoSemMfa, renovarRecuperacao } from "../../dominio/mfa-fluxos.js";
+import { listarDispositivos, revogarDispositivo } from "../../dominio/dispositivos-confiaveis.js";
 import { qrAutenticador } from "../../dominio/mfa-qr.js";
 import { listarSessoes, revogarSessoes } from "../../dominio/gestao-sessoes.js";
 import { iniciaisDe } from "../../dominio/equipes.js";
@@ -15,7 +16,7 @@ import { registrarAuditoria } from "../auditoria.js";
 import { ROTAS, caminhoSeguro, url } from "../rotas.js";
 import {
   LimiteDeTentativas, darPasse, encerrarSessao, esquecerConta, exigirLogin, garantirSessao, idsLembrados,
-  adotarSessao, descreverDispositivo, lembrarConta, passesDoNavegador,
+  adotarSessao, descreverDispositivo, lembrarConta, passesDoNavegador, tokenDispositivo, gravarDispositivo,
 } from "../seguranca.js";
 
 const ERRO_DE_LOGIN = "Usuário ou senha não conferem. A senha diferencia maiúscula de minúscula.";
@@ -183,12 +184,13 @@ export function registrarContas(app, ctx) {
   app.post("/contas/2fa/verificar/",async(req,res)=>{
     if(req.usuario||!await desafioAtivo(banco,config.mfaKey,req.sessao,"login"))return res.redirect(url("entrar"));
     const codigo=typeof req.body.codigo==="string"?req.body.codigo.slice(0,40):"";
-    const r=await concluirDesafio(banco,config,req.sessao,"login",codigo,descreverDispositivo(req.headers["user-agent"]));
+    const r=await concluirDesafio(banco,config,req.sessao,"login",codigo,descreverDispositivo(req.headers["user-agent"]),Date.now(),{token:tokenDispositivo(req,config),optar:req.body.reconhecer==="1"});
     if(!r){anotar("mfa_recusado");return telaMfaLogin(req,res,"Código inválido, usado ou expirado. Se necessário, volte ao login.");}
     adotarSessao(req,res,config,r.nova,r.usuarioId);
     await contas.registrarLogin(banco,r.usuarioId);
     lembrarConta(req,res,config,r.usuarioId);
-    anotar(r.recuperado?"mfa_recuperacao":"mfa_entrada",r.usuarioId);
+    if(r.novo)gravarDispositivo(res,config,r.novo);
+    anotar(r.recuperado?"mfa_recuperacao":r.reconhecido?"mfa_dispositivo_reconhecido":"mfa_novo_dispositivo",r.usuarioId);
     return res.redirect(303,caminhoSeguro(r.destino,url("visao_geral")));
   });
 
@@ -259,7 +261,8 @@ export function registrarContas(app, ctx) {
   // computador emprestado nao pode virar a posse da conta.
   const renderSeguranca = async(req,res,formSenha=null) => {
     const sessoes=await listarSessoes(banco,config,req.usuario.id,req.sessao.idHash);
-    return res.renderizar("paginas/sessoes.html",{aba:"",titulo:"Segurança da conta",subtitulo:"Senha, dispositivos e proteção do acesso",sessoes,revogadas:req.query.revogadas==="1",senhaAlterada:req.query.senha==="1",formSenha});
+    const dispositivos=await listarDispositivos(banco,config,req.usuario.id,tokenDispositivo(req,config));
+    return res.renderizar("paginas/sessoes.html",{dispositivos,aba:"",titulo:"Segurança da conta",subtitulo:"Senha, dispositivos e proteção do acesso",sessoes,revogadas:req.query.revogadas==="1",senhaAlterada:req.query.senha==="1",formSenha});
   };
   const senhaPropria = async (req, res) => {
     if(req.method==="GET"&&!req.usuario.senha_provisoria)return res.redirect(303,"/contas/sessoes/#senha");
@@ -329,6 +332,12 @@ export function registrarContas(app, ctx) {
     hub.fecharDaConta(req.usuario.id,{exceto:req.sessao.idHash});
     anotar("mfa_codigos_renovados",req.usuario.id);
     return res.renderizar("paginas/mfa-recuperacao.html",{aba:"",titulo:"Novos códigos de recuperação",codigos:r.codigos});
+  });
+  app.post("/contas/dispositivos/revogar/",exigirLogin,async(req,res)=>{
+    const alvo=typeof req.body.alvo==="string"?req.body.alvo:"";
+    if(!await revogarDispositivo(banco,config,req.usuario.id,alvo))return res.status(404).type("text/plain").send("Dispositivo indisponível.");
+    anotar("dispositivo_revogado",req.usuario.id);
+    return res.redirect(303,"/contas/sessoes/#dispositivos");
   });
   app.get("/contas/sessoes/", exigirLogin, (req,res)=>renderSeguranca(req,res));
   app.post("/contas/sessoes/revogar/", exigirLogin, async(req,res)=>{
