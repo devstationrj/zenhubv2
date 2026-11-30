@@ -30,3 +30,10 @@ npm run auditar; npm test; npm run test:pg; testes em navegador com colaborador 
 - Busca em /busca/, acessível pelo menu e Ctrl+K: demandas internas, chamados, agenda dos próximos 90 dias, cartões e trabalhos (recorte da consulta existente), projetos, arquivos e pessoas. Reusa escopos e verifica acesso a cartões; não inclui mensagens ou texto interno de documentos. Limite de 20 resultados por grupo.
 - Testes adicionados para normalização e isolamento por setor/permissões. Ainda requer execução da suíte, testes de integração e homologação de navegador. Sem migração e sem mudança de credenciais ou infraestrutura.
 - Próximas prioridades: chat/reuniões, agenda e disponibilidade, painéis laterais, integração de módulos, testes de segurança e usabilidade.
+
+## Quarta entrega — comunicação
+- Chat: filtros Todas, Não lidas, Fixadas, Pessoas e Grupos; atalhos de reuniões imediatas e agendadas. Mantém a busca de diretório existente.
+- Painel de inspeção de mensagens, anexos e registros compartilhados já carregados na conversa autorizada, com salto para mensagem. Não é pesquisa histórica de todo o banco; não inclui threads novas.
+- Hub de reuniões por abas (salas, criação, agendadas), modos explícitos de criação imediata ou agendamento e seleção global esclarecida. Mantém convites e permissões existentes.
+- Palco de apresentação: redução de espaço ocupado por participantes e controles, sem substituir zoom, ferramentas de anotação e seleção de dispositivos existentes.
+- Ainda necessário: testar em navegador com múltiplas contas, dispositivos e compartilhamento; capacidade simultânea continua 6 P2P/até 50 SFU configurado. Nenhuma mudança na infraestrutura de mídia.
