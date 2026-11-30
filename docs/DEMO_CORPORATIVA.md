@@ -114,3 +114,7 @@ Na reunião (organizador), abra Slides > Escolher arquivo ou apresentação. PDF
 ### Visualização e preparação de dispositivos
 
 Documentos verticais abrem ajustados à largura (até 1100 px de base, com rolagem); horizontais abrem em página inteira. Ajuste de largura/página inteira, zoom local 50–300% e restauração da visualização são independentes para cada participante. PDFs verticais são rasterizados com resolução maior, sujeitos à compressão do JPEG. Pré-entrada de reuniões e chamadas particulares: seleção de câmera, microfone, saída de áudio, prévia local, medidor de entrada, teste de saída e controles de ganho/volume. Câmera e microfone desligados por padrão, só transmitidos após entrada; escolha de saída depende do suporte e das permissões do navegador. Dispositivos podem ser alterados na reunião. Não há teste de mídia real nesta revisão.
+
+### Seleção coletiva de convidados
+
+Marcar todos, desmarcar todos e seleção por setor na criação e no agendamento de reuniões. As caixas de setor e geral refletem o estado parcial das pessoas. Cada conta aparece uma única vez, agrupada pelo perfil corporativo (contas sem setor em Outros colaboradores). A capacidade inclui o organizador; seleção acima do limite bloqueia o envio sem desmarcar pessoas silenciosamente. Reuniões iniciadas pelo chat continuam limitadas aos participantes elegíveis da conversa.

@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { exigirAba } from "../seguranca.js";
 import * as chat from "../../dominio/chat.js";
+import { SETORES } from "../../dominio/corporativo.js";
 import { idDe } from "./comum.js";
 import { criarMidiaReuniao } from "../meet-media.js";
 import { guardarReuniao } from "../../dominio/agenda-reunioes.js";
@@ -64,10 +65,17 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     const cid=idDe(req.query?.conversa),c=await conversaAcessivel(req,cid);
     if(req.query?.conversa&&(!c||c.encerrado))return fail(res,"Conversa indisponível.",404);
     const selecionados=c?(await chat.mencionaveisDaConversa(banco,c.id)).filter(p=>p.id!==req.usuario.id).map(p=>p.id):[];
+    // O diretório mantém o escopo da conversa quando a reunião nasce pelo chat.
+    const elegiveis=contatos.filter(p=>!c||selecionados.includes(p.id));
+    const perfis=await banco.consultar("SELECT p.usuario_id,p.setor FROM core_corp_perfil p JOIN auth_user u ON u.id=p.usuario_id WHERE u.is_active=1 AND p.setor IS NOT NULL");
+    const porConta=new Map(perfis.map(p=>[Number(p.usuario_id),p.setor]));
+    const gruposConvite=SETORES.map(s=>({id:s.id,nome:s.nome,contatos:elegiveis.filter(p=>porConta.get(Number(p.id))===s.id).map(p=>({...p,selecionado:selecionados.includes(p.id)}))}));
+    const outros=elegiveis.filter(p=>!SETORES.some(s=>s.id===porConta.get(Number(p.id)))).map(p=>({...p,selecionado:selecionados.includes(p.id)}));
+    if(outros.length)gruposConvite.push({id:"outros",nome:"Outros colaboradores",contatos:outros});
     const agendadas=await banco.consultar("SELECT a.* FROM core_meet_agenda a JOIN core_meet_convite c ON c.reuniao_id=a.id WHERE c.usuario_id=? AND a.encerrada=0 AND a.fim>? ORDER BY a.inicio",[req.usuario.id,Date.now()]);
     const atuais=[...salas.values()].filter(r=>!r.agendada&&r.convidados.has(req.usuario.id)&&r.tipo!=="particular").map(r=>({id:r.id,titulo:r.titulo,n:r.presentes.size,limite:r.limite,organizador:r.host===req.usuario.id}));
     const futuras=agendadas.map(a=>({id:a.id,titulo:a.titulo,inicio:formato(Number(a.inicio)),fim:formato(Number(a.fim)),disponivel:Number(a.inicio)<=Date.now(),organizador:Number(a.host_id)===req.usuario.id,limite:a.limite}));
-    return res.renderizar("paginas/reunioes.html",{aba:"chat",titulo:"Reuniões",contatos:contatos.map(p=>({...p,selecionado:selecionados.includes(p.id)})),conversa_id:cid,agendar:req.query?.agendar==="1",modo_sfu:!!media,limite:MAX,horas:TTL/3600000,salas:atuais,agendadas:futuras});
+    return res.renderizar("paginas/reunioes.html",{aba:"chat",titulo:"Reuniões",grupos_convite:gruposConvite,total_contatos:elegiveis.length,conversa_id:cid,agendar:req.query?.agendar==="1",modo_sfu:!!media,limite:MAX,horas:TTL/3600000,salas:atuais,agendadas:futuras});
   });
   app.post(base+"nova/",auth,noCache,async(req,res)=>{
     limpar();const titulo=txt(req.body.titulo,100);
