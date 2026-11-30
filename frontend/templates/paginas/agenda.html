@@ -9,6 +9,7 @@
   os pessoais dela (consultas.js, alcanceDaAgenda).
 #}
 {% block conteudo %}
+<div class="zen-quick" aria-label="Atalhos de agenda"><span class="zen-quick-label">Planejar meu dia</span><a class="btn" href="{{ url('zen_meu_dia') }}">Meu dia</a>{% if ve_aba("chat") %}<a class="btn" href="/chat/reunioes/?agendar=1">Agendar reunião e consultar disponibilidade</a>{% endif %}{% if pode_editar %}<a class="btn" href="{{ url('criar_item_agenda') }}?data={{ hoje }}&amp;modo=pessoal">Novo compromisso pessoal</a>{% endif %}</div>
 <section class="agenda-escopo" aria-label="Calendários">
   <div class="agenda-escopo-topo">
     <nav class="segmento agenda-modos" aria-label="Modo da agenda">
@@ -68,9 +69,11 @@
   servidor avisa pelo canal de tempo real e a tela pede este mesmo endereço de
   novo (com a mesma visão e o mesmo período) para trocar só o que mudou.
 #}
+{% if ver == "lista" %}<div data-zen-filter-root><div class="zen-filter-tools"><input type="search" data-zen-filter placeholder="Buscar compromisso, reunião, prazo ou equipe" aria-label="Filtrar itens da agenda"><small data-zen-filter-count role="status"></small></div>{% endif %}
 <div class="{% if ver == 'semana' %}week{% elif ver == 'lista' %}agenda-lista{% else %}mes{% endif %}" {% if ver != "lista" %}data-quadro="data"{% endif %} {% if tipos_do_menu | length %}data-menu-tipos="{{ tipos_do_menu | dump }}"{% endif %} data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="agenda">
   {% if ver == "semana" %}{% include "parciais/_agenda_semana.html" %}
   {% elif ver == "lista" %}{% include "parciais/_agenda_lista.html" %}
   {% else %}{% include "parciais/_agenda_mes.html" %}{% endif %}
 </div>
+{% if ver == "lista" %}<p data-zen-filter-empty class="zen-filter-empty" hidden>Nenhum compromisso corresponde à busca.</p></div>{% endif %}
 {% endblock %}
