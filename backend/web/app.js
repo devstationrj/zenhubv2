@@ -46,6 +46,7 @@ import { mensagensNaoLidas } from "../dominio/chat.js";
 import { contaEditaOMural } from "../dominio/mural.js";
 import { registrarEventos } from "./visoes/eventos.js";
 import { registrarInicio } from "./visoes/inicio.js";
+import { registrarZenUx } from "./visoes/zen-ux.js";
 import { registrarPaginas } from "./visoes/paginas.js";
 
 /**
@@ -247,6 +248,7 @@ export function criarApp(deps) {
     return next();
   });
   registrarInicio(app, ctx);
+  registrarZenUx(app, ctx);
   registrarAgenda(app, ctx);
   registrarDemandas(app, ctx);
   registrarEsteira(app, ctx);
