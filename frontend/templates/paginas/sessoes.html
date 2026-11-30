@@ -30,5 +30,11 @@
 <label class="field"><span><input type="checkbox" required> Confirmo o encerramento dos outros acessos.</span></label>
 <button type="submit" class="btn">Encerrar todas as outras sessões</button></form>
 </div></section>
+<section class="panel" id="dispositivos"><header><h2>Dispositivos reconhecidos</h2></header><div class="body">
+<p>Reconhecimento por 30 dias, opcional após login com 2FA. Não dispensa senha nem código. Não identifica fisicamente o equipamento.</p>
+{% for d in dispositivos %}<section class="panel"><header><h2>{{ d.dispositivo }}</h2>{% if d.atual %}<span class="pill">Este navegador</span>{% endif %}</header><div class="body"><p>Último login reconhecido: {{ d.ultimo }} · Expira: {{ d.expira }}</p><form method="post" action="/contas/dispositivos/revogar/"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="alvo" value="{{ d.ref }}"><button class="btn" type="submit">Remover reconhecimento</button></form></div></section>{% else %}<p class="tip">Nenhum dispositivo reconhecido.</p>{% endfor %}
+{% if dispositivos | length %}<form method="post" action="/contas/dispositivos/revogar/"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="alvo" value="todos"><button type="submit" class="btn">Remover todos</button></form>{% endif %}
+<p class="tip">Para desconectar um acesso ativo, use a seção Dispositivos e sessões acima.</p>
+</div></section>
 <section class="panel"><header><h2>Proteção da conta</h2></header><div class="body"><p>Se você não reconhecer um dispositivo, também troque sua senha.</p><p><a class="btn" href="/contas/2fa/">Autenticação em duas etapas</a></p></div></section>
 {% endblock %}
