@@ -9,7 +9,7 @@
       </a>
     </li>
   {% endif %}{% endfor %}
-  {% if notificacoes | length %}<li class="zen-notif-section">Já lidas</li>{% endif %}
+  {% if tem_lidas %}<li class="zen-notif-section">Já lidas</li>{% endif %}
   {% for n in notificacoes %}{% if n.lida %}
     <li class="notif {% if not n.lida %}nova{% endif %} tipo-{{ n.tipo }}">
       <a href="{{ url('abrir_notificacao', n.id) }}">
