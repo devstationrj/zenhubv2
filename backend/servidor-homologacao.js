@@ -1,5 +1,6 @@
 // Instância pessoal de teste no Render. Sem integrações reais, sem leitura de .env.
 import { montarConfig, RAIZ } from "./config.js";
+import { execFileSync } from "node:child_process";
 import { exigirArgon2 } from "./dominio/senhas.js";
 import { iniciar } from "./iniciar.js";
 import { abrirBanco } from "./banco/index.js";
@@ -7,6 +8,11 @@ import { migrar } from "./banco/migracoes.js";
 import { popularDemoCorporativa } from "./banco/popular-demo-corporativa.js";
 if(process.env.RENDER!=="true"||process.env.ZEN_HOMOLOGACAO!=="1")throw Error("Servidor exclusivo da homologação Render.");
 exigirArgon2();
+// Testes sintéticos: falhar antes de abrir ou popular o banco de homologação.
+execFileSync(process.execPath, ["--test", "--test-concurrency=1", "--test-timeout=30000", "test/argon2id.test.js", "test/sessao-renovacao.test.js"], {
+  cwd: RAIZ, stdio: "inherit", timeout: 60000, env: { PATH: process.env.PATH || "" },
+});
+console.log("[homologação] Testes de Argon2id e renovação de sessão aprovados.");
 const url=process.env.DATABASE_URL||"sqlite:///demo-render.sqlite3";
 if(url!=="sqlite:///demo-render.sqlite3"){
   const db=new URL(url);
