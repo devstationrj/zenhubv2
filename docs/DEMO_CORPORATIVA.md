@@ -94,3 +94,5 @@ Marcar reunião pelo chat ou pela central de reuniões: título, convidados, dat
 ### Setores fixos no chat
 
 Os dez setores ficam na própria lista, no chat completo e no botão flutuante. A primeira abertura cria um contato privado; os próximos cliques reutilizam a mesma conversa (migração 0046). O grupo interno não é exposto. O solicitante não pode desfazer o atalho, arquivar ou encerrar esse contato; seus participantes iniciais são os membros ativos do setor naquele momento. Os destinatários veem o contato recebido quando há mensagem. Setores sem outro colaborador ativo permanecem visíveis, desabilitados até haver contato disponível. Contatos antigos continuam no histórico. Não existe mais a navegação obrigatória para a página de setores.
+
+A seção Setores fixados inicia recolhida, com + para expandir e − para recolher. O total de mensagens não lidas permanece no título. A preferência de abertura é preservada na aba do navegador, separadamente no chat rápido e completo, inclusive durante atualizações dos blocos vivos. A busca expande os resultados setoriais automaticamente. Não há alteração no banco.

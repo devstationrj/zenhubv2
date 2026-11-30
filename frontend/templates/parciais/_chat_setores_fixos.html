@@ -1,5 +1,11 @@
 <section class="chat-secao zen-setores-fixos" data-secao="setores" aria-label="Setores fixos">
-  <h3 class="chat-secao-nome">Setores fixos <span class="zen-setor-pin" aria-hidden="true">◆</span></h3>
+  <details class="zen-setores-detalhes" data-setores-detalhes{% if setores_busca %} data-setores-busca open{% endif %}>
+    <summary class="chat-secao-nome zen-setores-resumo">
+      <span class="zen-setor-toggle" aria-hidden="true"><span class="zen-setor-mais">+</span><span class="zen-setor-menos">−</span></span>
+      <span class="zen-setor-titulo">Setores fixados</span>
+      {% if setores_nao_lidas %}<span class="chat-novas" aria-label="{{ setores_nao_lidas }} mensagens não lidas nos setores">{{ setores_nao_lidas }}</span>{% endif %}
+    </summary>
+    <div class="zen-setores-itens">
   {% for s in setores_fixos %}
   <form method="post" action="/chat/setores/contatar/" class="chat-item-linha{% if atual and s.conversa_id == atual.id %} atual{% endif %}" data-nome="{{ s.nome | lower }}" {% if s.conversa_id %}data-conversa-item="{{ s.conversa_id }}"{% endif %} data-novas="{{ s.nao_lidas }}" data-setor-fixo="{{ s.id }}">
     <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="setor" value="{{ s.id }}">
@@ -8,4 +14,6 @@
     </button>
   </form>
   {% endfor %}
+    </div>
+  </details>
 </section>

@@ -176,7 +176,10 @@
     var termo = normalizar(buscaAtual).trim();
     var diretorio = raiz.querySelector("[data-chat-diretorio]");
     if (lista) lista.classList.toggle("buscando", Boolean(termo));
-    if (diretorio) diretorio.hidden = !termo;
+    if (diretorio) {
+      diretorio.hidden = !termo;
+      if(termo){var setores=diretorio.querySelector("[data-setores-busca]");if(setores)setores.open=true;}
+    }
     if (!termo) {
       var vazioSem = raiz.querySelector(".chat-sem-contato");
       if (vazioSem) vazioSem.hidden = true;

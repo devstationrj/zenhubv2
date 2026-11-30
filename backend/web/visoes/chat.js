@@ -140,6 +140,7 @@ export function registrarChat(app, ctx) {
         subtitulo: atual ? atual.subtitulo : arquivados ? "as conversas que você arquivou e os grupos encerrados — o histórico fica" : "a comunicação da empresa inteira",
         secoes,
         setores_fixos:setores_fixos.map(s=>({...s,nao_lidas:aberta?.id===s.conversa_id?0:s.nao_lidas})),
+        setores_nao_lidas:setores_fixos.reduce((n,s)=>n+(aberta?.id===s.conversa_id?0:Number(s.nao_lidas||0)),0),
         arquivados_nao_lidas,
         diretorio,
         arquivados,
@@ -343,6 +344,7 @@ export function registrarChat(app, ctx) {
     const ids=new Set(setores_fixos.map(s=>s.conversa_id));
     const dados = {
       setores_fixos,
+      setores_nao_lidas:setores_fixos.reduce((n,s)=>n+Number(s.nao_lidas||0),0),
       conversas: [...lista.filter(c=>c.tipo==="equipe"),...lista.filter(c=>c.tipo!=="equipe"&&!ids.has(c.id)&&(c.nao_lidas>0||c.ultima))].slice(0,30),
       nao_lidas: lista.reduce((n, c) => n + c.nao_lidas, 0),
     };

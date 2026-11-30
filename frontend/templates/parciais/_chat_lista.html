@@ -89,7 +89,7 @@
   {% endfor %}
   {% if diretorio | length %}
   <div class="chat-diretorio" data-chat-diretorio hidden>
-    {% include "parciais/_chat_setores_fixos.html" %}
+    {% set setores_busca = true %}{% include "parciais/_chat_setores_fixos.html" %}{% set setores_busca = false %}
     {% for s in diretorio %}
       <section class="chat-secao" data-secao="{{ s.chave }}" aria-label="{{ s.nome }}">
         <h3 class="chat-secao-nome">{{ s.nome }}</h3>

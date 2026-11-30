@@ -152,7 +152,7 @@
 {# O mosaico e a esteira do Mural (frontend/fonte/mural.jsx). #}
 {% if aba == "mural" %}<script src="{{ estatico('js/mural-react.js') }}" defer></script>{% endif %}
 {% if usuario and not senha_provisoria %}<script src="{{ estatico('js/topo.js') }}" defer></script>{% endif %}
-{% if usuario and not senha_provisoria and ve_aba("chat") %}<script src="{{ estatico('js/chat-rapido.js') }}" defer></script><script src="{{ estatico('js/chamada-entrada.js') }}" defer></script>{% endif %}
+{% if usuario and not senha_provisoria and ve_aba("chat") %}<script src="{{ estatico('js/chat-rapido.js') }}" defer></script><script src="{{ estatico('js/chat-setores.js') }}" defer></script><script src="{{ estatico('js/chamada-entrada.js') }}" defer></script>{% endif %}
 <script src="{{ estatico('js/perfil.js') }}" defer></script>
 </body>
 </html>
