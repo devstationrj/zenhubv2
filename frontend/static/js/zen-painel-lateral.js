@@ -26,6 +26,9 @@
         action.searchParams.set('next',current.pathname);
         f.action=action.href;
         if(f.elements.next)f.elements.next.value=current.pathname;
+        const visibilidade=f.querySelector('select[name="visibilidade"]');
+        const atualizar=()=>{for(const campo of f.querySelectorAll('[data-agenda-campo]'))campo.hidden=campo.dataset.agendaCampo!==visibilidade?.value;};
+        visibilidade?.addEventListener('change',atualizar);atualizar();
         for(const a of f.querySelectorAll('a'))if(a.textContent.trim()==='Cancelar')a.dataset.zenDrawerBack='1';
       }
     }
@@ -60,6 +63,7 @@
     }catch{/* A página completa continua disponível. */}
   }
   function close(){if(saving||!confirmDirty())return;panel.close();}
+  window.addEventListener('beforeunload',e=>{if(panel.open&&(dirty||saving)){e.preventDefault();e.returnValue='';}});
   panel.addEventListener('cancel',e=>{e.preventDefault();close();});
   panel.addEventListener('close',()=>{controller?.abort();sequence++;body.replaceChildren();dirty=false;if(origin?.isConnected)origin.focus();if(changed)refreshList();changed=false;});
   panel.querySelector('[data-zen-drawer-close]').addEventListener('click',close);
