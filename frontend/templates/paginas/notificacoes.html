@@ -8,7 +8,7 @@
     <form method="post" action="{{ url('ler_notificacoes') }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ url('notificacoes') }}"><button class="btn tiny" type="submit">Marcar todas como lidas</button></form>
   {% endif %}
 </div>
-<div class="notif-pagina" data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="notificacoes:{{ usuario.id }}{% if ve_aba('chat') %} chat{% endif %}">
+<div class="notif-pagina" data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="notificacoes:{{ usuario.id }}{% if ve_aba('chat') %} chat:{{ usuario.id }}{% endif %}">
   {% include "parciais/_notificacoes.html" %}
 </div>
 {% endblock %}
