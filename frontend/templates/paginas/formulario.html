@@ -49,6 +49,7 @@
   </div>
 {% endif %}
 
+{% if aba == "agenda" and objeto %}<div data-zen-drawer-content="agenda-edit">{% endif %}
 {% if conflitou %}
   <div class="form-erro-geral aviso-conflito">
     <p><b>Não salvei.</b> Alguém alterou este registro enquanto você preenchia.</p>
@@ -95,6 +96,7 @@
   </div>
 
 </form>
+{% if aba == "agenda" and objeto %}</div>{% endif %}
 
 {% if senha_provisoria %}
 <form method="post" action="{{ url('sair') }}">
