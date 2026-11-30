@@ -32,6 +32,7 @@
   {% if usuario and not senha_provisoria and ve_aba("chat") %}<link rel="stylesheet" href="{{ estatico('css/chat-rapido.css') }}">{% endif %}
   {% block estilos %}{% endblock %}
   <link rel="stylesheet" href="{{ estatico('css/zen-ux-v2.css') }}">
+  {% if usuario and not senha_provisoria %}<link rel="stylesheet" href="{{ estatico('css/zen-executive.css') }}">{% endif %}
   {% if paleta_css %}<style>{{ paleta_css | safe }}</style>{% endif %}
 </head>
 <body class="area-trabalho {% block classe_da_pagina %}{% endblock %}" data-area="{{ aba }}"{% if ajustes_imagens and ajustes_imagens != "{}" %} data-ajustes="{{ ajustes_imagens }}"{% endif %}>
