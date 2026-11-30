@@ -118,3 +118,7 @@ Documentos verticais abrem ajustados à largura (até 1100 px de base, com rolag
 ### Seleção coletiva de convidados
 
 Marcar todos, desmarcar todos e seleção por setor na criação e no agendamento de reuniões. As caixas de setor e geral refletem o estado parcial das pessoas. Cada conta aparece uma única vez, agrupada pelo perfil corporativo (contas sem setor em Outros colaboradores). A capacidade inclui o organizador; seleção acima do limite bloqueia o envio sem desmarcar pessoas silenciosamente. Reuniões iniciadas pelo chat continuam limitadas aos participantes elegíveis da conversa.
+
+### Convites de reuniões maiores
+
+Até 100 pessoas por lista de reunião (99 convidados e organizador), inclusive por seleção coletiva de setores. Convite e capacidade simultânea são independentes. No Render sem SFU, a sala continua com seis vagas simultâneas; seleções maiores geram aviso não bloqueante. A agenda e os convites são gravados para todas as contas selecionadas. Se a sala lotar, convidados podem tentar entrar novamente quando uma vaga liberar. Reunião com 80 pessoas simultâneas exige infraestrutura SFU ampliada e homologação de carga; não habilitada nesta alteração.
