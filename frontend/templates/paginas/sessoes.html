@@ -1,5 +1,14 @@
 {% extends "base.html" %}
 {% block conteudo %}
+<section class="panel" id="senha"><header><h2>Senha</h2></header><div class="body">
+{% if senhaAlterada %}<p role="status" class="tip">Senha alterada. As demais sessões foram encerradas.</p>{% endif %}
+<p>Confirme sua senha atual e escolha uma nova senha. As demais sessões serão encerradas.</p>
+<form method="post" action="{{ url('senha_propria') }}" class="form-pagina" autocomplete="on"><input type="hidden" name="_csrf" value="{{ csrf }}">
+{% if formSenha and formSenha.errosGerais | length %}<div role="alert" class="form-erro-geral">{% for e in formSenha.errosGerais %}<p>{{ e }}</p>{% endfor %}</div>{% endif %}
+<div class="form-campos">
+{% for f in [{nome:"atual",rotulo:"Senha atual",auto:"current-password"},{nome:"nova",rotulo:"Nova senha",auto:"new-password"},{nome:"repetir",rotulo:"Confirmar nova senha",auto:"new-password"}] %}<label class="field {% if formSenha and formSenha.erros[f.nome] | length %}com-erro{% endif %}" for="seg-{{ f.nome }}"><span>{{ f.rotulo }}</span><input id="seg-{{ f.nome }}" type="password" name="{{ f.nome }}" maxlength="200" autocomplete="{{ f.auto }}" required>{% if formSenha %}{% for erro in formSenha.erros[f.nome] %}<small class="form-erro">{{ erro }}</small>{% endfor %}{% endif %}</label>{% endfor %}
+</div><div class="form-acoes"><button type="submit" class="btn primary">Alterar senha</button></div></form>
+</div></section>
 <section class="panel"><header><h2>Dispositivos e sessões</h2></header><div class="body">
 {% if revogadas %}<p class="tip" role="status">Sessões selecionadas encerradas. Os passes de entrada rápida foram invalidados.</p>{% endif %}
 <p class="tip">A identificação do navegador e sistema é aproximada. Sessões antigas podem não ter identificação. A expiração é renovada durante o uso.</p>
@@ -21,5 +30,5 @@
 <label class="field"><span><input type="checkbox" required> Confirmo o encerramento dos outros acessos.</span></label>
 <button type="submit" class="btn">Encerrar todas as outras sessões</button></form>
 </div></section>
-<section class="panel"><header><h2>Proteção da conta</h2></header><div class="body"><p>Se você não reconhecer um dispositivo, também troque sua senha.</p><a class="btn primary" href="{{ url('senha_propria') }}">Alterar senha</a><p><a class="btn" href="/contas/2fa/">Autenticação em duas etapas</a></p></div></section>
+<section class="panel"><header><h2>Proteção da conta</h2></header><div class="body"><p>Se você não reconhecer um dispositivo, também troque sua senha.</p><p><a class="btn" href="/contas/2fa/">Autenticação em duas etapas</a></p></div></section>
 {% endblock %}
