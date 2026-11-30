@@ -49,9 +49,11 @@ export function registrarZenUx(app,{banco,config}){
     const tickets=chamados.filter(c=>c.tipo!=="problema"&&Number(c.solicitante_id)===Number(u.id)&&(!finalizado(c)||c.status==="resolvido"));
     const compromissos=(agenda?.dias||[]).find(d=>d.data===hoje)?.itens.filter(a=>!a.demanda)||[];
     const proximos=(agenda?.dias||[]).filter(d=>d.data>hoje).flatMap(d=>d.itens.filter(a=>!a.demanda)).slice(0,5);
+    const prazosVisiveis=[];
+    for(const a of quadros?.atencao||[]){const acesso=await acessoPeloCartao(banco,u,a.id);if(acesso)prazosVisiveis.push(item(a.titulo,(a.prazo||"Sem prazo")+(acesso.recebido_no_chat||acesso.lista_restrita?"":" · "+a.quadro_nome),url("cartao_detalhe",a.id)));}
     const blocos=[
       ...(agenda?[{titulo:"Hoje na minha agenda",total:compromissos.length,href:url("agenda")+"?modo=pessoal",itens:compromissos.slice(0,8).map(diaItem),vazio:"Nenhum compromisso pessoal ou convite hoje."},{titulo:"Próximos compromissos",total:null,href:url("agenda")+"?modo=pessoal&ver=lista",itens:proximos.map(a=>item(a.titulo,a.data+" · "+(a.hora||"Sem horário"),linkAgenda(a))),vazio:"Sem compromissos pessoais próximos."}]:[]),
-      ...(quadros?[{titulo:"Prazos dos meus quadros",total:quadros.atrasadas+quadros.vencem_logo,href:url("demandas"),itens:quadros.atencao.map(a=>item(a.titulo,(a.prazo||"Sem prazo")+" · "+a.quadro_nome,url("cartao_detalhe",a.id))),vazio:"Nenhum prazo urgente nos quadros acessíveis."}]:[]),
+      ...(quadros?[{titulo:"Prazos dos meus quadros",total:quadros.atrasadas+quadros.vencem_logo,href:url("demandas"),itens:prazosVisiveis,vazio:"Nenhum prazo urgente nos quadros acessíveis."}]:[]),
       ...(perfilValido(req)?[{titulo:"Demandas internas atribuídas a mim",total:minhas.length,href:url("corporativo")+"?aba=recebidas",itens:minhas.slice(0,8).map(corpItem),vazio:"Nenhuma demanda interna atribuída a você."}]:[]),
       ...(req.veAba("chamados")?[{titulo:"Meus chamados e confirmações",total:tickets.length,href:url("chamados")+"?aba=meus",itens:tickets.slice(0,8).map(chamadoItem),vazio:"Nenhum chamado aguardando acompanhamento."}]:[])
     ];
@@ -75,7 +77,7 @@ export function registrarZenUx(app,{banco,config}){
           const compartilhados=await compartilhaveis(banco,u,{busca:termo,limite:50});
           if(req.veAba("demandas")){
             const cartoes=[];
-            for(const c of compartilhados.cartoes)if(corresponde(q,c.titulo)&&await acessoPeloCartao(banco,u,c.id))cartoes.push(item(c.titulo,c.quadro,url("cartao_detalhe",c.id)));
+            for(const c of compartilhados.cartoes){if(!corresponde(q,c.titulo))continue;const acesso=await acessoPeloCartao(banco,u,c.id);if(acesso)cartoes.push(item(c.titulo,acesso.recebido_no_chat||acesso.lista_restrita?"Demanda compartilhada":c.quadro,url("cartao_detalhe",c.id)));}
             add("Cartões e demandas",cartoes);
           }
           if(req.veAba("projetos"))add("Trabalhos em projetos",compartilhados.trabalhos.filter(x=>corresponde(q,x.titulo)).map(x=>item(x.titulo,x.etapa,url("trabalho_detalhe",x.id))));
