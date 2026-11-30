@@ -55,3 +55,14 @@ html[data-zen-density="compact"] .area-trabalho .cartao-trello{padding:8px 10px}
 .zen-day-head h2{font-size:24px;letter-spacing:-.035em;margin:0}
 .zen-day-head p{margin:4px 0 0;color:var(--muted)}
 .zen-meet-invite-fieldset .zen-filter-tools{margin:10px 0}
+
+.zen-day-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
+.zen-day-card{min-width:0;margin:0}
+.zen-day-card>header{flex-wrap:wrap}
+.zen-day-row{display:grid;gap:4px;padding:12px 0;border-bottom:1px solid var(--line-soft);overflow-wrap:anywhere}
+.zen-day-row:last-child{border-bottom:0}
+.zen-day-row small{color:var(--muted)}
+.zen-search-form{display:flex;align-items:end;gap:12px;flex-wrap:wrap}
+.zen-search-form .field{flex:1 1 240px;min-width:0}
+.zen-search-group{margin:16px 0}
+@media(max-width:800px){.zen-day-grid{grid-template-columns:1fr}}
