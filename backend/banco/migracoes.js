@@ -384,6 +384,12 @@ export const MIGRACOES = [
       "CREATE TABLE core_mfa_recovery (usuario_id integer NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE, codigo_hash varchar(64) NOT NULL, PRIMARY KEY(usuario_id,codigo_hash))"
     ]);
   } },
+  { id:"0050_dispositivos_reconhecidos", descricao:"Reconhecimento opcional de navegador sem dispensar segundo fator.", async aplicar(tx){
+    await tx.executarDdl([
+      "CREATE TABLE core_dispositivo_confiavel (id_hash varchar(64) PRIMARY KEY, usuario_id integer NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE, dispositivo varchar(100) NOT NULL, criado bigint NOT NULL, ultimo bigint NOT NULL, expira bigint NOT NULL, prova varchar(64) NOT NULL)",
+      "CREATE INDEX core_dispositivo_conta ON core_dispositivo_confiavel(usuario_id)"
+    ]);
+  } },
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */
