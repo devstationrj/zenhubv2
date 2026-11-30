@@ -322,8 +322,10 @@ export async function renovarSessao(banco, config, sessao) {
   const renovada = emDias(config.diasDeSessao);
   const limite = emDias(config.diasDeSessao - 1 / 24); // renova se passou mais de 1h desde a ultima
   if (sessao.expiraEm < limite) {
-    await banco.executar("UPDATE sessoes SET expira_em = ? WHERE id_hash = ?", [renovada, sessao.idHash]);
+    const resultado = await banco.executar("UPDATE sessoes SET expira_em = ? WHERE id_hash = ?", [renovada, sessao.idHash]);
+    return Number(resultado.alterados) > 0;
   }
+  return false;
 }
 
 export async function destruirSessao(banco, idHash) {
