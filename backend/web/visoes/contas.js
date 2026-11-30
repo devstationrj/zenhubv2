@@ -292,7 +292,7 @@ export function registrarContas(app, ctx) {
     if(!config.mfaPiloto)return res.status(409).type("text/plain").send("A ativação exige banco persistente e chave 2FA configurada.");
     const c=await contas.buscarPorUsername(banco,req.usuario.username);
     const senha=typeof req.body.senha==="string"?req.body.senha:"";
-    if(limite.bloqueado(req.ip,req.usuario.username)||!c||senha.length>200||!await conferirSenha(senha,c.password)){
+    if(limite.bloqueado(req.ip,req.usuario.username)||!c||Number(c.id)!==Number(req.usuario.id)||senha.length>200||!await conferirSenha(senha,c.password)){
       limite.falhou(req.ip,req.usuario.username);anotar("mfa_ativacao_recusada",req.usuario.id);
       return res.status(403).renderizar("paginas/mfa-config.html",{aba:"",titulo:"Autenticação em duas etapas",piloto:true,ativo:Boolean(c?.mfa_secret),erro:"Senha não confirmada ou limite atingido."});
     }
@@ -301,7 +301,7 @@ export function registrarContas(app, ctx) {
   });
   app.post("/contas/2fa/ativar/",exigirLogin,async(req,res)=>{
     if(!config.mfaPiloto)return res.status(409).end();
-    const r=await concluirDesafio(banco,config,req.sessao,"ativar",typeof req.body.codigo==="string"?req.body.codigo.slice(0,6):"");
+    const r=await concluirDesafio(banco,config,req.sessao,"ativar",typeof req.body.codigo==="string"?req.body.codigo:"");
     if(!r)return res.status(400).renderizar("paginas/mfa-config.html",{aba:"",titulo:"Autenticação em duas etapas",piloto:true,erro:"Código inválido ou expirado. Reinicie a configuração."});
     hub.fecharDaConta(req.usuario.id,{exceto:req.sessao.idHash});
     anotar("mfa_ativado",req.usuario.id);
