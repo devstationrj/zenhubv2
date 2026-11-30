@@ -8,11 +8,8 @@ import { migrar } from "./banco/migracoes.js";
 import { popularDemoCorporativa } from "./banco/popular-demo-corporativa.js";
 if(process.env.RENDER!=="true"||process.env.ZEN_HOMOLOGACAO!=="1")throw Error("Servidor exclusivo da homologação Render.");
 exigirArgon2();
-// Testes sintéticos: falhar antes de abrir ou popular o banco de homologação.
-execFileSync(process.execPath, ["--test", "--test-concurrency=1", "--test-timeout=30000", "test/argon2id.test.js", "test/sessao-renovacao.test.js"], {
-  cwd: RAIZ, stdio: "inherit", timeout: 60000, env: { PATH: process.env.PATH || "" },
-});
-console.log("[homologação] Testes de Argon2id e renovação de sessão aprovados.");
+execFileSync(process.execPath, ["--test", "--test-concurrency=1", "--test-timeout=30000", "test/argon2id.test.js", "test/sessao-renovacao.test.js", "test/gestao-sessoes.test.js"], {cwd: RAIZ, stdio:"inherit", timeout:60000, env:{PATH:process.env.PATH||""}});
+console.log("[homologação] Testes de autenticação aprovados.");
 const url=process.env.DATABASE_URL||"sqlite:///demo-render.sqlite3";
 if(url!=="sqlite:///demo-render.sqlite3"){
   const db=new URL(url);
@@ -24,13 +21,7 @@ const banco=abrirBanco(url,RAIZ);
 try{
   await migrar(banco);
   await popularDemoCorporativa(banco,{senha:process.env.DEMO_PASSWORD,senhaAdmin:process.env.DEMO_ADMIN_PASSWORD,umaVez:true});
-  // Somente contagens, nunca nomes, senhas ou hashes.
-  const formatos=await banco.um("SELECT COUNT(*) AS total, SUM(CASE WHEN substr(password,1,10) = '$argon2id
-  console.log("[homologação] Zen Plus pronto; "+(url.startsWith("sqlite:")?"SQLite temporário":"PostgreSQL pessoal")+".");
-  let encerrando=false;
-  for(const sinal of ["SIGINT","SIGTERM"])process.on(sinal,async()=>{if(encerrando)return;encerrando=true;await central.encerrar();process.exit(0);});
-}catch(e){await banco.fechar();throw e;}
- THEN 1 ELSE 0 END) AS argon2id FROM auth_user");
+  const formatos=await banco.um("SELECT COUNT(*) AS total, SUM(CASE WHEN substr(password,1,10) = ? THEN 1 ELSE 0 END) AS argon2id FROM auth_user",["$argon2id$"]);
   console.log("[homologação] Contas com formato Argon2id: "+Number(formatos.argon2id||0)+"/"+Number(formatos.total||0)+".");
   const central=await iniciar({config,banco,env:{},agendar:false});
   console.log("[homologação] Zen Plus pronto; "+(url.startsWith("sqlite:")?"SQLite temporário":"PostgreSQL pessoal")+".");
