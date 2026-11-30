@@ -24,6 +24,14 @@ const banco=abrirBanco(url,RAIZ);
 try{
   await migrar(banco);
   await popularDemoCorporativa(banco,{senha:process.env.DEMO_PASSWORD,senhaAdmin:process.env.DEMO_ADMIN_PASSWORD,umaVez:true});
+  // Somente contagens, nunca nomes, senhas ou hashes.
+  const formatos=await banco.um("SELECT COUNT(*) AS total, SUM(CASE WHEN substr(password,1,10) = '$argon2id
+  console.log("[homologação] Zen Plus pronto; "+(url.startsWith("sqlite:")?"SQLite temporário":"PostgreSQL pessoal")+".");
+  let encerrando=false;
+  for(const sinal of ["SIGINT","SIGTERM"])process.on(sinal,async()=>{if(encerrando)return;encerrando=true;await central.encerrar();process.exit(0);});
+}catch(e){await banco.fechar();throw e;}
+ THEN 1 ELSE 0 END) AS argon2id FROM auth_user");
+  console.log("[homologação] Contas com formato Argon2id: "+Number(formatos.argon2id||0)+"/"+Number(formatos.total||0)+".");
   const central=await iniciar({config,banco,env:{},agendar:false});
   console.log("[homologação] Zen Plus pronto; "+(url.startsWith("sqlite:")?"SQLite temporário":"PostgreSQL pessoal")+".");
   let encerrando=false;
