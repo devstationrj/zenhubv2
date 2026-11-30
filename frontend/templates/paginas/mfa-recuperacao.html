@@ -1,0 +1,4 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<section class="panel"><header><h2>Guarde seus códigos de recuperação</h2></header><div class="body"><p><b>Autenticação em duas etapas ativada.</b> Estes códigos são mostrados uma única vez. Guarde em um gerenciador de senhas ou local seguro, separado do autenticador. Cada código só funciona uma vez.</p><ul>{% for c in codigos %}<li><code>{{ c }}</code></li>{% endfor %}</ul><p>Não envie estes códigos pelo chat ou e-mail.</p><a class="btn primary" href="/contas/sessoes/">Concluir</a></div></section>
+{% endblock %}
