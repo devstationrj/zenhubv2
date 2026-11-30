@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<div class="zen-day-head"><div><h2>Olá, {{ usuario.nome or usuario.username }}</h2><p>{{ hoje | data("l, d/m/Y") }}</p></div><a class="btn" href="{{ url('zen_busca') }}">Buscar registros</a></div>
+<nav class="zen-quick" aria-label="Ações do dia">
+{% if ve_aba("agenda") %}<a class="btn" href="{{ url('agenda') }}?modo=pessoal">Minha agenda</a><a class="btn" href="{{ url('agenda') }}?modo=conjunta">Agenda conjunta</a>{% endif %}
+{% if ve_aba("chat") %}<a class="btn" href="/chat/reunioes/">Reuniões</a>{% endif %}
+{% if ve_aba("chamados") %}<a class="btn" href="{{ url('chamados') }}?aba=novo">Abrir chamado</a>{% endif %}
+{% if perfil_valido %}<a class="btn" href="{{ url('corporativo') }}">Área de trabalho setorial</a>{% endif %}
+</nav>
+<div class="zen-day-grid">
+{% for b in blocos %}
+<section class="panel zen-day-card"><header><h2>{{ b.titulo }}</h2>{% if b.total != null %}<span class="pill">{{ b.total }}</span>{% endif %}<div class="spacer"></div><a href="{{ b.href }}">Ver módulo</a></header><div class="body">
+{% for a in b.itens %}<div class="zen-day-row">{% if a.href %}<a href="{{ a.href }}"><b>{{ a.titulo }}</b></a>{% else %}<b>{{ a.titulo }}</b>{% endif %}<small>{{ a.detalhe }}</small></div>{% else %}<p class="empty">{{ b.vazio }}</p>{% endfor %}
+</div></section>
+{% endfor %}
+<section class="panel zen-day-card"><header><h2>Comunicação</h2></header><div class="body">
+{% if mensagens != null %}<div class="zen-day-row"><a href="{{ url('chat') }}"><b>{{ mensagens }} mensagens não lidas</b></a><small>Conversas</small></div>{% endif %}
+<div class="zen-day-row"><a href="{{ url('notificacoes') }}"><b>{{ avisos }} avisos não lidos</b></a><small>Agenda e demandas</small></div>
+</div></section>
+</div>
+{% endblock %}
