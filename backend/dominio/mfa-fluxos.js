@@ -78,3 +78,26 @@ export async function criarSessaoSemMfa(banco,config,sessao,conta,dispositivo){
     return criarSessao(tx,config,c.id,dispositivo);
   });
 }
+
+export async function renovarRecuperacao(banco,config,sessao,conta,codigo,agora=Date.now()){
+  if(!config.mfaKey||!sessao||Number(sessao.usuarioId)!==Number(conta.id))return null;
+  return banco.transacao(async tx=>{
+    const c=await bloquearConta(tx,conta.id);
+    if(!c||!c.mfa_secret||provaSenha(c,config.mfaKey)!==provaSenha(conta,config.mfaKey)||Number(c.mfa_lock_until)>agora)return null;
+    const atual=await tx.um("SELECT usuario_id FROM sessoes WHERE id_hash=? AND usuario_id=?",[sessao.idHash,c.id]);
+    if(!atual)return null;
+    const passo=verificarTotp(abrirSegredo(c.mfa_secret,config.mfaKey,c.id),codigo,c.mfa_last_step,agora);
+    let recuperado=false;
+    if(passo===null){
+      const h=hashRecuperacao(codigo);
+      if(h)recuperado=Number((await tx.executar("DELETE FROM core_mfa_recovery WHERE usuario_id=? AND codigo_hash=?",[c.id,h])).alterados)===1;
+    }
+    if(passo===null&&!recuperado){await falha(tx,c,agora);return null;}
+    const codigos=gerarRecuperacao();
+    await tx.executar("DELETE FROM core_mfa_recovery WHERE usuario_id=?",[c.id]);
+    for(const codigo of codigos)await tx.inserir("core_mfa_recovery",{usuario_id:c.id,codigo_hash:hashRecuperacao(codigo)},{retorno:null});
+    await tx.executar("UPDATE auth_user SET mfa_last_step=?,mfa_fail=0,mfa_lock_until=0,versao_passe=versao_passe+1 WHERE id=?",[passo===null?c.mfa_last_step:passo,c.id]);
+    await tx.executar("DELETE FROM sessoes WHERE usuario_id=? AND id_hash<>?",[c.id,sessao.idHash]);
+    return {codigos,usuarioId:c.id};
+  });
+}
