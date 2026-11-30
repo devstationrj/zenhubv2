@@ -1,4 +1,5 @@
 import { abrirSegredo,cifrarSegredo,gerarSegredo,base32,verificarTotp,gerarRecuperacao,hashRecuperacao,provaSenha } from "./mfa.js";
+import { reconhecerDispositivo } from "./dispositivos-confiaveis.js";
 import { criarSessao } from "./contas.js";
 const TTL=5*60000, BLOQUEIO=15*60000;
 const carregar=(tx,id)=>tx.um("SELECT id,password,is_active,senha_provisoria,versao_passe,mfa_secret,mfa_last_step,mfa_fail,mfa_lock_until FROM auth_user WHERE id=?",[id]);
@@ -34,7 +35,7 @@ async function falha(tx,c,agora){
   const n=anteriores+1;
   await tx.executar("UPDATE auth_user SET mfa_fail=?,mfa_lock_until=? WHERE id=?",[n,n>=5?agora+BLOQUEIO:0,c.id]);
 }
-export async function concluirDesafio(banco,config,sessao,tipo,codigo,dispositivo="",agora=Date.now()){
+export async function concluirDesafio(banco,config,sessao,tipo,codigo,dispositivo="",agora=Date.now(),reconhecimento=null){
   const chave=config.mfaKey;if(!chave||!sessao)return null;
   return banco.transacao(async tx=>{
     const p=await tx.um("SELECT * FROM core_mfa_pending WHERE sessao_id=? AND tipo=? AND expira>? AND tentativas<5",[sessao.idHash,tipo,agora]);
@@ -66,7 +67,8 @@ export async function concluirDesafio(banco,config,sessao,tipo,codigo,dispositiv
     await tx.executar("UPDATE auth_user SET mfa_last_step=?,mfa_fail=0,mfa_lock_until=0 WHERE id=?",[passo===null?c.mfa_last_step:passo,c.id]);
     await tx.executar("DELETE FROM sessoes WHERE id_hash=?",[sessao.idHash]);
     const nova=await criarSessao(tx,config,c.id,dispositivo);
-    return {nova,usuarioId:c.id,destino:p.destino,recuperado};
+    const reconhecido=reconhecimento&&!recuperado?await reconhecerDispositivo(tx,config,c,reconhecimento.token,reconhecimento.optar,dispositivo,agora):{reconhecido:false};
+    return {nova,usuarioId:c.id,destino:p.destino,recuperado,...reconhecido};
   });
 }
 
