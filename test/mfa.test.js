@@ -5,7 +5,8 @@ import { BancoSqlite } from "../backend/banco/sqlite.js";
 import { migrar } from "../backend/banco/migracoes.js";
 import { criarUsuario,criarSessao,selarPasse,passeVale } from "../backend/dominio/contas.js";
 import { codigoTotp,verificarTotp,base32,chaveMfa,cifrarSegredo,abrirSegredo,hashRecuperacao } from "../backend/dominio/mfa.js";
-import { criarDesafio,desafioAtivo,concluirDesafio,criarSessaoSemMfa,renovarRecuperacao } from "../backend/dominio/mfa-fluxos.js";
+import { criarDesafio,desafioAtivo,concluirDesafio,criarSessaoSemMfa,renovarRecuperacao,iniciarTrocaAutenticador } from "../backend/dominio/mfa-fluxos.js";
+import { listarDispositivos,revogarDispositivo } from "../backend/dominio/dispositivos-confiaveis.js";
 import { qrAutenticador } from "../backend/dominio/mfa-qr.js";
 
 test("RFC 6238: vetor SHA-1, expiração e proteção contra replay",()=>{
@@ -79,5 +80,52 @@ test("HML SQLite isolado: cadastro, login, recuperação única e rotação",asy
     assert.ok(Number((await conta()).mfa_lock_until)>agora);
     const bloqueada=await sessao();
     assert.equal(await criarDesafio(banco,config.mfaKey,bloqueada,await conta(),"login","",agora+10),false);
+  }finally{await banco.fechar();}
+});
+
+test("reconhecimento exige TOTP, expira, isola contas e troca autenticador sem desligar 2FA",async()=>{
+  const banco=new BancoSqlite(":memory:");
+  const config={segredo:"segredo-sintetico-exclusivo",mfaKey:randomBytes(32),diasDeSessao:14};
+  try{
+    await migrar(banco);
+    const id=await criarUsuario(banco,{username:"dispositivo.teste",senhaHash:"!sintetico"});
+    const outro=await criarUsuario(banco,{username:"outro.teste",senhaHash:"!sintetico"});
+    const conta=()=>banco.um("SELECT * FROM auth_user WHERE id=?",[id]);
+    const sessao=async(usuarioId=null)=>({...await criarSessao(banco,config,usuarioId),usuarioId});
+    const agora=Math.floor(Date.now()/30000)*30000+1000,passo=Math.floor(agora/30000);
+    const s=await sessao(id);
+    assert.equal(await criarDesafio(banco,config.mfaKey,s,await conta(),"ativar","",agora),true);
+    const p=await banco.um("SELECT segredo FROM core_mfa_pending WHERE sessao_id=?",[s.idHash]);
+    const segredo=abrirSegredo(p.segredo,config.mfaKey,id);
+    const ativado=await concluirDesafio(banco,config,s,"ativar",codigoTotp(segredo,passo),"",agora);
+    const anon=await sessao();
+    assert.equal(await criarDesafio(banco,config.mfaKey,anon,await conta(),"login","",agora+30000),true);
+    assert.equal(await concluirDesafio(banco,config,anon,"login","invalido","Chrome",agora+30000,{optar:true}),null);
+    const r=await concluirDesafio(banco,config,anon,"login",codigoTotp(segredo,passo+1),"Chrome",agora+30000,{optar:true});
+    assert.equal(r.reconhecido,true);assert.match(r.novo,/^[A-Za-z0-9_-]{43}$/);
+    const ds=await listarDispositivos(banco,config,id,r.novo,agora+30000);
+    assert.equal(ds.length,1);assert.equal(ds[0].atual,true);
+    assert.equal((await listarDispositivos(banco,config,outro,r.novo,agora+30000)).length,0);
+    assert.equal((await listarDispositivos(banco,config,id,r.novo,agora+31*86400000)).length,0);
+    assert.equal(await revogarDispositivo(banco,config,outro,ds[0].ref),false);
+    const a=await sessao();
+    assert.equal(await criarSessaoSemMfa(banco,config,a,await conta(),"Chrome"),null);
+    assert.equal(await criarDesafio(banco,config.mfaKey,a,await conta(),"login","",agora+60000),true);
+    const r2=await concluirDesafio(banco,config,a,"login",codigoTotp(segredo,passo+2),"Chrome",agora+60000,{token:r.novo,optar:false});
+    assert.equal(r2.reconhecido,true);assert.equal(r2.novo,undefined);
+    assert.equal(await revogarDispositivo(banco,config,id,ds[0].ref),true);
+    assert.equal((await listarDispositivos(banco,config,id,r.novo,agora+60000)).length,0);
+    const atual={...r2.nova,usuarioId:id},c=await conta();
+    assert.equal(await iniciarTrocaAutenticador(banco,config,atual,c,ativado.codigos[0],agora+61000),true);
+    assert.equal((await conta()).mfa_secret,c.mfa_secret);
+    const pendente=await banco.um("SELECT segredo FROM core_mfa_pending WHERE sessao_id=?",[atual.idHash]);
+    const novo=abrirSegredo(pendente.segredo,config.mfaKey,id);
+    assert.equal(await concluirDesafio(banco,config,atual,"trocar","invalido","",agora+61000),null);
+    assert.equal((await conta()).mfa_secret,c.mfa_secret);
+    const troca=await concluirDesafio(banco,config,atual,"trocar",codigoTotp(novo,passo+2),"",agora+61000);
+    assert.equal(troca.codigos.length,8);assert.notEqual((await conta()).mfa_secret,c.mfa_secret);
+    const hashes=await banco.consultar("SELECT codigo_hash FROM core_mfa_recovery WHERE usuario_id=?",[id]);
+    assert.ok(!hashes.some(x=>x.codigo_hash===hashRecuperacao(ativado.codigos[1])));
+    assert.equal(await banco.um("SELECT id_hash FROM sessoes WHERE id_hash=?",[r.nova.idHash]),undefined);
   }finally{await banco.fechar();}
 });
