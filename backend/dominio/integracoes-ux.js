@@ -44,7 +44,7 @@ export async function rascunhoDeOrigem(banco,req){
   }
   if(req.query.origem==="reuniao"&&req.veAba("chat")){
     const id=req.query.sala;
-    if(typeof id!=="string"||!/^\x5b0-9a-f-\x5d{36}$/.test(id))return null;
+    if(typeof id!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id))return null;
     const r=await banco.um("SELECT a.id FROM core_meet_agenda a JOIN core_meet_convite c ON c.reuniao_id=a.id WHERE a.id=? AND c.usuario_id=?",[id,req.usuario.id]);
     if(!r)return null;
     return {titulo:"Ação definida em reunião",texto:"Decisão:\n\nResponsável e próximos passos:\n\nReunião de origem: "+id};
