@@ -221,6 +221,9 @@ export function descreverDispositivo(agente) {
 export async function iniciarSessaoDe(req, res, { config, banco }, usuarioId) {
   if (req.sessao) await contas.destruirSessao(banco, req.sessao.idHash);
   const nova = await contas.criarSessao(banco, config, usuarioId, descreverDispositivo(req.headers["user-agent"]));
+  return adotarSessao(req,res,config,nova,usuarioId);
+}
+export function adotarSessao(req,res,config,nova,usuarioId){
   gravarCookie(res, config, nova.cookie, config.diasDeSessao * 86_400);
   req.sessao = { idHash: nova.idHash, usuarioId, csrf: nova.csrf };
   return req.sessao;

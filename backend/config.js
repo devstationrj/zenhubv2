@@ -4,6 +4,7 @@
 // Os nomes das variaveis sao os mesmos de antes (SECRET_KEY, DEBUG,
 // ALLOWED_HOSTS, DATABASE_URL), para o .env existente continuar valendo.
 
+import { chaveMfa } from "./dominio/mfa.js";
 import { existsSync, readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import path from "node:path";
@@ -67,7 +68,11 @@ export function montarConfig(env = process.env, raiz = RAIZ) {
   const doRender = String(env.RENDER_EXTERNAL_HOSTNAME ?? "").trim().toLowerCase();
   if (doRender && !hostsPermitidos.includes(doRender)) hostsPermitidos.push(doRender);
 
+  const mfaKey=env.MFA_KEY?chaveMfa(env.MFA_KEY):null;
+  if(env.MFA_KEY&&!mfaKey)throw Error("MFA_KEY inválida: use 32 bytes aleatórios em base64url.");
   return {
+    mfaKey,
+    mfaPiloto: Boolean(mfaKey && env.MFA_PILOTO==="1" && (debug || /^postgres(ql)?:/.test(env.DATABASE_URL||""))),
     debug,
     producao,
     segredo,

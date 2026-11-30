@@ -374,6 +374,16 @@ export const MIGRACOES = [
       "ALTER TABLE auth_user ADD COLUMN versao_passe integer NOT NULL DEFAULT 0"
     ]);
   } },
+  { id:"0049_mfa_totp", descricao:"Segredos cifrados, desafios temporários e códigos de recuperação.", async aplicar(tx){
+    await tx.executarDdl([
+      "ALTER TABLE auth_user ADD COLUMN mfa_secret text NULL",
+      "ALTER TABLE auth_user ADD COLUMN mfa_last_step bigint NOT NULL DEFAULT -1",
+      "ALTER TABLE auth_user ADD COLUMN mfa_fail integer NOT NULL DEFAULT 0",
+      "ALTER TABLE auth_user ADD COLUMN mfa_lock_until bigint NOT NULL DEFAULT 0",
+      "CREATE TABLE core_mfa_pending (sessao_id varchar(64) PRIMARY KEY REFERENCES sessoes(id_hash) ON DELETE CASCADE, usuario_id integer NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE, tipo varchar(12) NOT NULL, prova varchar(64) NOT NULL, segredo text NULL, expira bigint NOT NULL, tentativas integer NOT NULL DEFAULT 0, destino text NOT NULL DEFAULT '')",
+      "CREATE TABLE core_mfa_recovery (usuario_id integer NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE, codigo_hash varchar(64) NOT NULL, PRIMARY KEY(usuario_id,codigo_hash))"
+    ]);
+  } },
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */
