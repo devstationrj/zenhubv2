@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<section class="panel"><header><h2>Dispositivos e sessões</h2></header><div class="body">
+{% if revogadas %}<p class="tip" role="status">Sessões selecionadas encerradas. Os passes de entrada rápida foram invalidados.</p>{% endif %}
+<p class="tip">A identificação do navegador e sistema é aproximada. Sessões antigas podem não ter identificação. A expiração é renovada durante o uso.</p>
+<div class="zen-day-grid">
+{% for s in sessoes %}
+<section class="panel zen-day-card"><header><h2>{{ s.dispositivo }}</h2>{% if s.atual %}<span class="pill">Sessão atual</span>{% endif %}</header><div class="body">
+<div class="zen-day-row"><small>Entrada</small><b>{{ s.criada_em | data("d/m/Y H:i") }}</b></div>
+<div class="zen-day-row"><small>Expiração prevista</small><b>{{ s.expira_em | data("d/m/Y H:i") }}</b></div>
+{% if not s.atual %}<form method="post" action="/contas/sessoes/revogar/">
+<input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="alvo" value="{{ s.ref }}">
+<label class="field"><span><input type="checkbox" required> Confirmo encerrar esta sessão e invalidar passes de entrada rápida.</span></label>
+<button type="submit" class="btn">Encerrar sessão</button></form>{% endif %}
+</div></section>
+{% else %}<p class="empty">Nenhuma sessão ativa encontrada.</p>{% endfor %}
+</div></div></section>
+<section class="panel"><header><h2>Encerrar outros acessos</h2></header><div class="body">
+<p>Encerra todas as outras sessões e invalida os passes de entrada rápida desta conta. Sua sessão atual continuará ativa.</p>
+<form method="post" action="/contas/sessoes/revogar/"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="alvo" value="outras">
+<label class="field"><span><input type="checkbox" required> Confirmo o encerramento dos outros acessos.</span></label>
+<button type="submit" class="btn">Encerrar todas as outras sessões</button></form>
+</div></section>
+<section class="panel"><header><h2>Proteção da conta</h2></header><div class="body"><p>Se você não reconhecer um dispositivo, também troque sua senha.</p><a class="btn primary" href="{{ url('senha_propria') }}">Alterar senha</a><p class="tip">Autenticação em duas etapas: em planejamento.</p></div></section>
+{% endblock %}
