@@ -368,6 +368,12 @@ export const MIGRACOES = [
     await tx.executarDdl(["CREATE TABLE core_meet_equipe (reuniao_id varchar(36) NOT NULL REFERENCES core_meet_agenda(id) ON DELETE CASCADE, equipe_id integer NOT NULL REFERENCES core_equipe(id) ON DELETE CASCADE, PRIMARY KEY(reuniao_id,equipe_id))","CREATE INDEX core_meet_equipe_equipe ON core_meet_equipe(equipe_id)"]);
     await tx.executar("INSERT INTO core_meet_equipe(reuniao_id,equipe_id) SELECT DISTINCT c.reuniao_id,m.equipe_id FROM core_meet_convite c JOIN core_responsavel r ON r.usuario_id=c.usuario_id JOIN core_equipemembro m ON m.pessoa_id=r.id");
   } },
+  { id:"0048_gestao_sessoes", descricao:"Identificação aproximada de dispositivo e revogação de passes lembrados.", async aplicar(tx){
+    await tx.executarDdl([
+      "ALTER TABLE sessoes ADD COLUMN dispositivo varchar(100) NOT NULL DEFAULT ''",
+      "ALTER TABLE auth_user ADD COLUMN versao_passe integer NOT NULL DEFAULT 0"
+    ]);
+  } },
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */
