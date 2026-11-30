@@ -57,3 +57,25 @@ npm run auditar; npm test; npm run test:pg; testes em navegador com colaborador 
 - Reunião → demanda: formulário em outra aba, com referência da reunião e campos de decisão/próximos passos. Exige convite registrado; não é ata automática nem transcrição.
 - Arquivo/trabalho → outros módulos: copiar endereço interno protegido para compartilhar manualmente; não concede novas permissões. Arquivos externos sem anexo continuam com a ação original de abrir link.
 - Sem novas tabelas ou migrações; referências são textuais, não relações persistentes com sincronização bidirecional. Testes unitários adicionados; suíte completa, testes de navegador e revisão de segurança pendentes.
+
+## Oitava entrega — consolidação executiva
+- Camada `zen-executive.css` reaproveita tokens da marca; unifica raios, espaçamento, hierarquia de títulos, cabeçalhos de painéis e tabelas, formulários, estados vazios e tipografia de indicadores. Layout compacto aplica densidade também a tabelas e painéis. Ajustes específicos em telas até 1100px e 700px; preserva o palco de reunião.
+- Modo escuro: contraste dos botões principais, navegação lateral e estados. Tabelas de chamados e demandas com região nomeada e foco para rolagem por teclado. Respeita preferência de movimento reduzido.
+- Revisão de fluxo: reuniões no menu principal, ícone de busca, Ctrl+K não abre sobre outros diálogos. Busca e Meu dia não exibem nome de quadro ao receber cartão/lista de acesso restrito. Reconsulta conflitos antes de enviar agendamento no navegador.
+- Homologação visual e funcional ainda não concluída. Nenhuma alteração de banco, credenciais, mídia, produção ou regras de acesso. A melhoria é incremental, não redesenho total dos módulos.
+
+### Matriz de homologação (executar antes de promoção)
+| Cenário | Resultado esperado |
+|---|---|
+| Tema dia/noite, compacto/confortável | Contraste legível, estados e densidade coerentes |
+| 1920×1080, 1366×768, 390×844 | Sem rolagem horizontal de página; tabelas/quadros rolam internamente |
+| Teclado, Tab, Esc, Ctrl+K | Foco visível; diálogo fecha e devolve foco; sem empilhar diálogos |
+| Conta sem acesso e cartão recebido | Busca, Meu dia e rotas não expõem registros ou nomes de quadros restritos |
+| Chamados/demandas/agenda no painel | Edição autorizada, erro preserva formulário, lista atualiza após salvar |
+| Chat, anexos e mensagens | Filtros após atualização ao vivo e acesso somente à conversa permitida |
+| Reunião imediata/agendada | Consulta de conflito atualizada, convites elegíveis e cancelamento |
+| Apresentação PDF vertical e slides | Zoom, anotações, janela flutuante e controles de mídia funcionais |
+| Integração entre módulos | Referências não concedem acesso; criação exige revisão e confirmação |
+| Testes automatizados | Executar npm test, npm run auditar e, se houver banco de teste isolado, npm run test:pg |
+
+Não considerar deploy bem-sucedido como aprovação de homologação.
