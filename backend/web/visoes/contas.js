@@ -3,7 +3,7 @@
 import path from "node:path";
 
 import * as contas from "../../dominio/contas.js";
-import { criarDesafio, desafioAtivo, concluirDesafio, criarSessaoSemMfa, renovarRecuperacao } from "../../dominio/mfa-fluxos.js";
+import { criarDesafio, desafioAtivo, concluirDesafio, criarSessaoSemMfa, renovarRecuperacao, iniciarTrocaAutenticador } from "../../dominio/mfa-fluxos.js";
 import { listarDispositivos, revogarDispositivo } from "../../dominio/dispositivos-confiaveis.js";
 import { qrAutenticador } from "../../dominio/mfa-qr.js";
 import { listarSessoes, revogarSessoes } from "../../dominio/gestao-sessoes.js";
@@ -295,9 +295,10 @@ export function registrarContas(app, ctx) {
 
   app.get("/contas/2fa/",exigirLogin,async(req,res)=>{
     const c=await banco.um("SELECT mfa_secret FROM auth_user WHERE id=?",[req.usuario.id]);
-    const p=config.mfaPiloto&&!c?.mfa_secret?await desafioAtivo(banco,config.mfaKey,req.sessao,"ativar"):null;
+    const troca=Boolean(c?.mfa_secret);
+    const p=config.mfaPiloto?await desafioAtivo(banco,config.mfaKey,req.sessao,troca?"trocar":"ativar"):null;
     const restantes=c?.mfa_secret?Number((await banco.um("SELECT COUNT(*) AS total FROM core_mfa_recovery WHERE usuario_id=?",[req.usuario.id])).total):0;
-    return res.renderizar("paginas/mfa-config.html",{aba:"",titulo:"Autenticação em duas etapas",restantes,ativo:Boolean(c?.mfa_secret),piloto:config.mfaPiloto,segredo:p?.segredo,qr:p?.segredo?qrAutenticador(p.segredo,req.usuario.username):null,erro:null});
+    return res.renderizar("paginas/mfa-config.html",{aba:"",titulo:"Autenticação em duas etapas",restantes,troca:troca&&Boolean(p),ativo:Boolean(c?.mfa_secret),piloto:config.mfaPiloto,segredo:p?.segredo,qr:p?.segredo?qrAutenticador(p.segredo,req.usuario.username):null,erro:null});
   });
   app.post("/contas/2fa/iniciar/",exigirLogin,async(req,res)=>{
     if(!config.mfaPiloto)return res.status(409).type("text/plain").send("A ativação exige banco persistente e chave 2FA configurada.");
@@ -310,12 +311,30 @@ export function registrarContas(app, ctx) {
     if(!await criarDesafio(banco,config.mfaKey,req.sessao,c,"ativar"))return res.status(409).type("text/plain").send("Não foi possível preparar a ativação.");
     return res.redirect(303,"/contas/2fa/");
   });
+  app.post("/contas/2fa/trocar/",exigirLogin,async(req,res)=>{
+    if(!config.mfaPiloto)return res.status(409).type("text/plain").send("Troca de autenticador indisponível.");
+    const c=await contas.buscarPorUsername(banco,req.usuario.username);
+    const senha=typeof req.body.senha==="string"?req.body.senha:"";
+    if(!c||Number(c.id)!==Number(req.usuario.id)||!c.mfa_secret||limite.bloqueado(req.ip,req.usuario.username)||senha.length>200||!await conferirSenha(senha,c.password)){
+      limite.falhou(req.ip,req.usuario.username);
+      anotar("mfa_troca_recusada",req.usuario.id);
+      return res.status(403).type("text/plain").send("Não foi possível confirmar a identidade.");
+    }
+    const codigo=typeof req.body.codigo==="string"&&req.body.codigo.length<=40?req.body.codigo:"";
+    if(!await iniciarTrocaAutenticador(banco,config,req.sessao,c,codigo)){
+      anotar("mfa_troca_recusada",req.usuario.id);
+      return res.status(403).type("text/plain").send("Segundo fator inválido, usado ou bloqueado.");
+    }
+    anotar("mfa_troca_iniciada",req.usuario.id);
+    return res.redirect(303,"/contas/2fa/");
+  });
   app.post("/contas/2fa/ativar/",exigirLogin,async(req,res)=>{
     if(!config.mfaPiloto)return res.status(409).end();
-    const r=await concluirDesafio(banco,config,req.sessao,"ativar",typeof req.body.codigo==="string"?req.body.codigo:"");
+    const tipo=req.body.tipo==="trocar"?"trocar":"ativar";
+    const r=await concluirDesafio(banco,config,req.sessao,tipo,typeof req.body.codigo==="string"?req.body.codigo:"");
     if(!r)return res.status(400).renderizar("paginas/mfa-config.html",{aba:"",titulo:"Autenticação em duas etapas",piloto:true,erro:"Código inválido ou expirado. Reinicie a configuração."});
     hub.fecharDaConta(req.usuario.id,{exceto:req.sessao.idHash});
-    anotar("mfa_ativado",req.usuario.id);
+    anotar(tipo==="trocar"?"mfa_autenticador_trocado":"mfa_ativado",req.usuario.id);
     return res.renderizar("paginas/mfa-recuperacao.html",{aba:"",titulo:"Códigos de recuperação",codigos:r.codigos});
   });
 
