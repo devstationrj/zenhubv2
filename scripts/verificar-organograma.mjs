@@ -220,6 +220,27 @@ try {
     return f.pai_id==null&&f.posicao<c.posicao;
   },"lateral não reordenou");
 
+  // Ramos de tamanhos desiguais: toda a descendência mantém a sua faixa horizontal.
+  const m1=(await salvarEquipe(app.banco,{nome:"Subequipe M1",cor:"azul",pai:marketing,membros:[]})).id;
+  const m2=(await salvarEquipe(app.banco,{nome:"Subequipe M2",cor:"azul",pai:marketing,membros:[]})).id;
+  const m3=(await salvarEquipe(app.banco,{nome:"Subequipe M3",cor:"azul",pai:m2,membros:[]})).id;
+  const c1=(await salvarEquipe(app.banco,{nome:"Subequipe C1",cor:"laranja",pai:corporativo,membros:[]})).id;
+  await adm.navegar("/equipe/?ver=empresa");
+  await adm.esperar(()=>adm.evaluate("!!document.querySelector('.org-layout-ramos')"),"layout de ramos não foi aplicado");
+  assert.ok(await adm.evaluate(`(() => {
+    const rect=id=>document.querySelector('[data-org-equipe="'+id+'"]').getBoundingClientRect();
+    const m=rect(${marketing}),c=rect(${corporativo}),a=rect(${m1}),b=rect(${m2}),deep=rect(${m3}),child=rect(${c1});
+    const centro=r=>(r.left+r.right)/2;
+    const faixa=[m,a,b,deep];
+    const left=Math.min(...faixa.map(r=>r.left)),right=Math.max(...faixa.map(r=>r.right));
+    return Math.abs(centro(m)-(a.left+b.right)/2)<1.5
+      &&Math.abs(centro(b)-centro(deep))<1.5
+      &&Math.abs(centro(c)-centro(child))<1.5
+      &&(child.right+23<=left||right+23<=child.left)
+      &&b.left-a.right>=23&&a.top>m.bottom&&deep.top>b.bottom;
+  })()`),"ramos precisam de espaço independente e alinhamento sob os pais");
+  await adm.foto("09g-ramos-organizados");
+
   // A paleta: uma cor nova em hexadecimal, usada na equipe do Marketing.
   await ale.get("/cadastro/cor/novo/");
   assert.equal((await ale.post("/cadastro/cor/novo/", { nome: "Vermelho Zen", hex: "#FF1234" })).status, 302);

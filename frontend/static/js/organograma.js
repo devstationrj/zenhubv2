@@ -84,7 +84,7 @@
   function iniciar(s){
     s.ativo=true;window.getSelection()?.removeAllRanges();
     var f=s.el.cloneNode(true);
-    f.classList.add("org-fantasma");f.removeAttribute("data-org-equipe");f.removeAttribute("data-org-pessoa");
+    f.classList.add("org-fantasma");f.style.removeProperty("left");f.removeAttribute("data-org-equipe");f.removeAttribute("data-org-pessoa");
     f.querySelectorAll("a,button").forEach(el=>el.removeAttribute("href"));
     if(s.equipe)f.querySelectorAll(".org-lider,.org-membros,.org-acoes,.org-descricao,.org-editar-discreto,.org-pai-de").forEach(el=>el.remove());
     f.style.width=s.el.getBoundingClientRect().width+"px";f.setAttribute("aria-hidden","true");
@@ -156,79 +156,116 @@
   document.addEventListener("keydown",e=>{if(e.key==="Escape")limpar();});
   document.addEventListener("vivo:antes",limpar);
   window.addEventListener("blur",limpar);
-  // ---------------------------------------------------------------- os fios
-  // As ligacoes do organograma (04/11/2026): cada nivel e uma fileira centrada, e de cada
-  // equipe sai um cotovelo ate a de cima (data-org-pai; "raiz" = o bloco de quem
-  // administra), desenhado num SVG por cima da arvore. Redesenha quando a tela muda de
-  // tamanho e quando o tempo real troca o bloco. Vale para quem so le tambem.
-  function desenharFios() {
-    document.querySelectorAll("[data-org-fios]").forEach(function (svg) {
-      var arvore = svg.closest(".org-arvore");
-      if (!arvore) return;
-      var caixa = arvore.getBoundingClientRect();
-      // Medir a caixa real, não o SVG anterior: um SVG largo não deve alargar o layout.
-      var largura = arvore.offsetWidth, altura = arvore.offsetHeight;
-      svg.setAttribute("width", largura);
-      svg.setAttribute("height", altura);
-      svg.setAttribute("viewBox", "0 0 " + largura + " " + altura);
-      var raizNo = arvore.querySelector("[data-org-raiz] .org-no");
-      var nos = new Map();
-      arvore.querySelectorAll("[data-org-pai]").forEach(function (el) {
-        nos.set(el.getAttribute("data-org-equipe"),el);
+  // Cada ramo reserva a largura de toda a sua descendência, inclusive níveis vazios.
+  // Isso mantém a posição dos pais centrada sobre seus filhos, sem cruzar outros ramos.
+  function planejarRamos(nos,gap){
+    var porPai=new Map();
+    nos.forEach(function(n){
+      if(!porPai.has(n.pai))porPai.set(n.pai,[]);
+      porPai.get(n.pai).push(n);
+    });
+    var largura=new Map(),posicoes=new Map(),visitando=new Set();
+    function medir(n){
+      if(largura.has(n.id))return largura.get(n.id);
+      if(visitando.has(n.id))return n.w;
+      visitando.add(n.id);
+      var filhos=porPai.get(n.id)||[];
+      var total=filhos.reduce((s,f)=>s+medir(f),0)+Math.max(0,filhos.length-1)*gap;
+      var w=Math.max(n.w,total);
+      largura.set(n.id,w);visitando.delete(n.id);
+      return w;
+    }
+    function colocar(n,x){
+      if(posicoes.has(n.id))return;
+      var w=medir(n),filhos=porPai.get(n.id)||[];
+      posicoes.set(n.id,{x:x+(w-n.w)/2,w:n.w,ramo:w,inicio:x});
+      var total=filhos.reduce((s,f)=>s+medir(f),0)+Math.max(0,filhos.length-1)*gap;
+      var fx=x+(w-total)/2;
+      filhos.forEach(function(f){colocar(f,fx);fx+=medir(f)+gap;});
+    }
+    var roots=porPai.get("raiz")||[];
+    var total=roots.reduce((s,n)=>s+medir(n),0)+Math.max(0,roots.length-1)*gap;
+    var x=0;
+    roots.forEach(function(n){colocar(n,x);x+=medir(n)+gap;});
+    return {largura:total,posicoes:posicoes};
+  }
+  function desenharFios(){
+    document.querySelectorAll("[data-org-fios]").forEach(function(svg){
+      var arvore=svg.closest(".org-arvore"),area=arvore?.closest(".organograma");
+      if(!area||!area.clientWidth)return;
+      var raizNo=arvore.querySelector("[data-org-raiz] .org-no");
+      var niveis=Array.from(arvore.querySelectorAll(".org-nivel"));
+      if(!raizNo||!niveis.length)return;
+      var cards=niveis.flatMap(n=>Array.from(n.children).filter(e=>e.matches(".org-equipe[data-org-pai]")));
+      if(!cards.length)return;
+      var gap=parseFloat(getComputedStyle(area).getPropertyValue("--org-gap"))||24;
+      var padding=20;
+      var dados=cards.map(el=>({id:el.dataset.orgEquipe,pai:el.dataset.orgPai,w:el.offsetWidth,h:el.offsetHeight}));
+      if(dados.some(n=>!n.w||!n.h))return;
+      var plano=planejarRamos(dados,gap);
+      if(plano.posicoes.size!==cards.length)return; // fallback natural se dados inválidos
+      var largura=Math.max(area.clientWidth,raizNo.offsetWidth+padding*2,Math.ceil(plano.largura)+padding*2);
+      var deslocamento=(largura-plano.largura)/2;
+      var primeira=!arvore.classList.contains("org-layout-ramos");
+      arvore.style.width=largura+"px";
+      arvore.classList.add("org-layout-ramos");
+      niveis.forEach(function(nivel){
+        var filhos=Array.from(nivel.children).filter(e=>e.matches(".org-equipe[data-org-pai]"));
+        var altura=0;
+        filhos.forEach(function(el){
+          var pos=plano.posicoes.get(el.dataset.orgEquipe);
+          el.style.left=(pos.x+deslocamento)+"px";
+          altura=Math.max(altura,el.offsetHeight);
+        });
+        nivel.style.height=altura+"px";
       });
-      var caminho = [];
-      // Cada pai possui um único tronco e uma barra horizontal para todos os filhos.
-      // As barras passam na faixa entre fileiras, nunca através dos cartões.
-      arvore.querySelectorAll(".org-nivel").forEach(function (nivel) {
-        var grupos = new Map();
-        Array.from(nivel.children).filter(function (e) {return e.hasAttribute("data-org-pai");}).forEach(function (filho) {
-          var pai = filho.getAttribute("data-org-pai");
-          var alvo = pai === "raiz" ? raizNo : nos.get(pai);
-          if (!alvo) return;
-          if (!grupos.has(alvo)) grupos.set(alvo,[]);
-          grupos.get(alvo).push(filho);
+      var caixa=arvore.getBoundingClientRect();
+      svg.setAttribute("width",arvore.offsetWidth);
+      svg.setAttribute("height",arvore.offsetHeight);
+      svg.setAttribute("viewBox","0 0 "+arvore.offsetWidth+" "+arvore.offsetHeight);
+      var nos=new Map(cards.map(el=>[el.dataset.orgEquipe,el]));
+      var caminho=[],fmt=n=>n.toFixed(1);
+      niveis.forEach(function(nivel){
+        var grupos=new Map();
+        Array.from(nivel.children).filter(e=>e.matches(".org-equipe[data-org-pai]")).forEach(function(filho){
+          var pai=filho.dataset.orgPai,el=pai==="raiz"?raizNo:nos.get(pai);
+          if(!el)return;
+          if(!grupos.has(el))grupos.set(el,[]);
+          grupos.get(el).push(filho);
         });
-        if (!grupos.size) return;
-        var topo = nivel.getBoundingClientRect().top - caixa.top;
-        var anterior = nivel.previousElementSibling;
-        var base = anterior ? anterior.getBoundingClientRect().bottom - caixa.top : topo - 38;
-        var entradas = Array.from(grupos.entries()).sort(function (a,b) {
-          return a[0].getBoundingClientRect().left - b[0].getBoundingClientRect().left;
-        });
-        var faixas = [];
-        var fmt = function (n) {return n.toFixed(1);};
-        entradas.forEach(function (par) {
-          var r = par[0].getBoundingClientRect();
-          var x = r.left + r.width/2 - caixa.left;
-          var filhos = par[1].map(function (f) {
-            var fr=f.getBoundingClientRect();
-            return {x:fr.left+fr.width/2-caixa.left,y:fr.top-caixa.top};
+        var anterior=nivel.previousElementSibling;
+        var topo=nivel.getBoundingClientRect().top-caixa.top;
+        var base=anterior.getBoundingClientRect().bottom-caixa.top;
+        var meio=(base+topo)/2;
+        grupos.forEach(function(filhos,pai){
+          var r=pai.getBoundingClientRect(),x=r.left+r.width/2-caixa.left,y=r.bottom-caixa.top;
+          var pontos=filhos.map(function(f){
+            var fr=f.getBoundingClientRect();return {x:fr.left+fr.width/2-caixa.left,y:fr.top-caixa.top};
           });
-          var xs=[x].concat(filhos.map(function(f){return f.x;}));
-          var min=Math.min.apply(null,xs),max=Math.max.apply(null,xs);
-          var faixa=faixas.findIndex(function (fim) {return fim+6<min;});
-          if(faixa<0)faixa=faixas.length;
-          faixas[faixa]=max;
-          par._linha={x:x,y:r.bottom-caixa.top,filhos:filhos,min:min,max:max,faixa:faixa};
-        });
-        entradas.forEach(function (par) {
-          var l=par._linha;
-          var meio=base+(topo-base)*(l.faixa+1)/(faixas.length+1);
-          caminho.push("M"+fmt(l.x)+" "+fmt(l.y)+"V"+fmt(meio));
-          if(l.min!==l.max)caminho.push("M"+fmt(l.min)+" "+fmt(meio)+"H"+fmt(l.max));
-          l.filhos.forEach(function(f){caminho.push("M"+fmt(f.x)+" "+fmt(meio)+"V"+fmt(f.y));});
+          var xs=[x].concat(pontos.map(f=>f.x)),min=Math.min(...xs),max=Math.max(...xs);
+          caminho.push("M"+fmt(x)+" "+fmt(y)+"V"+fmt(meio));
+          if(max-min>.1)caminho.push("M"+fmt(min)+" "+fmt(meio)+"H"+fmt(max));
+          pontos.forEach(f=>caminho.push("M"+fmt(f.x)+" "+fmt(meio)+"V"+fmt(f.y)));
         });
       });
-      svg.innerHTML = caminho.length ? '<path d="' + caminho.join(" ") + '"/>' : "";
+      svg.innerHTML=caminho.length?'<path d="'+caminho.join(" ")+'"/>':"";
+      // Na primeira abertura centraliza a raiz; não reposiciona durante o arraste/resize.
+      if(primeira&&!p&&area.scrollLeft===0)area.scrollLeft=Math.max(0,(largura-area.clientWidth)/2);
     });
   }
-  desenharFios();
-  window.addEventListener("resize", desenharFios);
-  document.addEventListener("vivo:depois", desenharFios);
-  if (window.ResizeObserver) {
-    var observador = new ResizeObserver(desenharFios);
-    document.querySelectorAll(".org-arvore").forEach(function (a) { observador.observe(a); });
-    document.addEventListener("vivo:depois", function () { document.querySelectorAll(".org-arvore").forEach(function (a) { observador.observe(a); }); });
+  var agendado=0;
+  function agendarLayout(){if(!agendado)agendado=requestAnimationFrame(function(){agendado=0;desenharFios();});}
+  var observador=window.ResizeObserver?new ResizeObserver(agendarLayout):null;
+  function observar(){
+    if(observador){
+      observador.disconnect();
+      document.querySelectorAll(".organograma,.org-nivel>.org-equipe,.org-raiz .org-no").forEach(el=>observador.observe(el));
+    }
+    agendarLayout();
   }
-  window.addEventListener("load", desenharFios);
+  observar();
+  window.addEventListener("resize",agendarLayout);
+  document.addEventListener("vivo:depois",observar);
+  window.addEventListener("load",agendarLayout);
+  if(document.fonts)document.fonts.ready.then(agendarLayout);
 })();

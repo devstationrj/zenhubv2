@@ -54,3 +54,7 @@ Em Equipe > Toda a empresa, administradores, Diretoria e Desenvolvimento (perfis
 ### Arraste direto
 
 Na visão Toda a empresa, arraste pelo título do setor. Solte no centro ou imediatamente abaixo de outro setor para subordiná-lo; nas laterais para ordenar no nível do destino; no topo Zen para retirar a subordinação. Pessoas e líderes podem ser arrastados para outro setor ou para Sem equipe. Alt+arraste mantém também o vínculo anterior. O indicador aparece apenas durante o gesto e não há menu de confirmação. O lápis discreto abre a edição de nomes, cores e liderança. A hierarquia e as autorizações permanecem no banco; não repopule a demonstração.
+
+### Organização dos ramos
+
+Os cards ficam em faixas hierárquicas com largura uniforme e espaçamento horizontal de 28 px (24 em telas estreitas) e vertical de 60 px. A largura de cada ramo é calculada considerando toda a descendência; pais e filhos ficam centralizados na mesma faixa, sem misturar setores de ramos diferentes. A árvore pode rolar horizontalmente, sem quebrar os níveis. A edição por arraste continua igual. A alteração é exclusivamente visual, sem migração nem alteração dos vínculos gravados.

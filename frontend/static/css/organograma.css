@@ -1,16 +1,16 @@
 /* Organograma da empresa: compacto, hierárquico, sem afetar os demais módulos. */
-.organograma{--org-card:204px;--org-gap:14px;--org-fio:var(--line-strong);width:100%;max-width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;padding:8px 0 18px;align-items:stretch;overscroll-behavior-x:contain}
+.organograma{--org-card:224px;--org-gap:28px;--org-fio:var(--line-strong);width:100%;max-width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;padding:8px 0 18px;align-items:stretch;overscroll-behavior-x:contain}
 .organograma .org-arvore{display:flex;flex-direction:column;align-items:center;position:relative;min-width:100%;width:max-content;margin:0 auto;padding:0 12px 4px;box-sizing:border-box;isolation:isolate}
 .organograma .org-raiz{display:flex;justify-content:center;flex-wrap:nowrap;position:relative;z-index:1}
 .organograma .org-empresa{width:246px;min-width:246px;padding:13px 16px;border-radius:8px;gap:12px}
 .organograma .org-empresa .org-foto.grande{width:43px;height:43px;font-size:14px}
 .organograma .org-empresa .org-no-texto b{font-size:16px}
 .organograma .org-empresa .org-no-texto small{font-size:11.5px}
-.organograma .org-nivel{position:relative;z-index:1;display:flex;align-items:flex-start;justify-content:center;flex-wrap:nowrap;width:max-content;gap:var(--org-gap);margin-top:38px}
+.organograma .org-nivel{position:relative;z-index:1;display:flex;align-items:flex-start;justify-content:center;flex-wrap:nowrap;width:max-content;gap:var(--org-gap);margin-top:60px}
 .organograma .org-nivel>.org-equipe{flex:0 0 var(--org-card);width:var(--org-card);min-width:0;max-width:var(--org-card);box-sizing:border-box;border-top-width:2px;border-radius:7px;padding:12px 10px 11px;gap:10px;background:var(--surface)}
 .organograma .org-equipe-topo{align-items:flex-start;gap:6px}
 .organograma .org-cor{width:8px;height:8px;margin-top:4px}
-.organograma .org-equipe-topo h3{font-size:13px;line-height:1.3;margin:0;overflow-wrap:normal}
+.organograma .org-equipe-topo h3{font-size:13px;line-height:1.3;margin:0;overflow-wrap:anywhere}
 .organograma .org-total{font-size:10px;line-height:1.4;padding-top:2px;white-space:nowrap}
 .organograma .org-descricao{margin:0;font-size:11px;line-height:1.4;overflow-wrap:anywhere}
 .organograma .org-lider{gap:8px;padding:9px 8px;border-radius:5px;min-width:0}
@@ -37,7 +37,7 @@
 .org-contexto .org-contexto-rotulo{font-size:11px;color:var(--muted)}
 .org-contexto .org-contexto-setor{font-weight:600}
 .org-contexto .org-contexto-empresa{margin-left:auto}
-@media(max-width:760px){.organograma{--org-card:190px;--org-gap:12px;overflow-x:auto;overflow-y:hidden}.organograma .org-arvore{min-width:100%;width:max-content}.organograma .org-nivel{flex-wrap:nowrap;width:max-content;margin-top:38px}.organograma .org-pai-de{display:block;font-size:10px;color:var(--muted)}.org-contexto .org-contexto-empresa{margin-left:0}}
+@media(max-width:760px){.organograma{--org-card:210px;--org-gap:24px;overflow-x:auto;overflow-y:hidden}.organograma .org-arvore{min-width:100%;width:max-content}.organograma .org-nivel{flex-wrap:nowrap;width:max-content;margin-top:60px}.organograma .org-pai-de{display:block;font-size:10px;color:var(--muted)}.org-contexto .org-contexto-empresa{margin-left:0}}
 
 .org-editor-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 16px;margin-bottom:16px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}.org-editor-bar>div:first-child{display:grid;gap:4px;max-width:480px}.org-editor-bar small{color:var(--muted);font-size:12px;line-height:1.5}.org-editor-acoes{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.org-editor-acoes .btn{white-space:normal}.organograma .org-empresa .org-no-texto{overflow-wrap:anywhere}.organograma .org-acoes{margin-top:0}
 
@@ -59,3 +59,14 @@
 .org-fantasma *{pointer-events:none!important}
 .org-editor-bar{padding:8px 10px;margin-bottom:8px;background:transparent;border:0}
 .org-editor-acoes .btn{font-size:12px;min-height:30px}
+
+/* Layout por ramos: larguras iguais, níveis alinhados e corredores livres entre subárvores. */
+.organograma .org-layout-ramos{padding:0 0 8px;margin:0;max-width:none;flex:none}
+.organograma .org-layout-ramos .org-nivel{width:100%;display:block;flex:none;position:relative;box-sizing:border-box}
+.organograma .org-layout-ramos .org-nivel>.org-equipe{position:absolute;top:0;flex:none;width:var(--org-card);max-width:var(--org-card);min-width:0}
+.organograma .org-equipe-topo h3{min-width:0;line-height:1.35}
+.organograma .org-equipe-topo{flex-wrap:nowrap}
+.organograma .org-membros li{box-sizing:border-box;max-width:100%}
+.organograma .org-membros li span:not(.org-foto){min-width:0}
+.organograma .org-lider .org-no-texto{flex:1;min-width:0}
+.organograma .org-fios{overflow:hidden}
