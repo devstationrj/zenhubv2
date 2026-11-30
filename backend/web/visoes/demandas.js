@@ -15,6 +15,7 @@ import { paletaDeCores } from "../../dominio/paleta.js";
 import { agoraParaBanco } from "../../dominio/tempo.js";
 import { colaboracaoDoCartao, contasDoCartao, etiquetasDoCartao, etiquetasParaBanco } from "../../dominio/cartoes.js";
 import { contasParaConversar } from "../../dominio/chat.js";
+import { rascunhoDeOrigem, extrairReferencias } from "../../dominio/integracoes-ux.js";
 import { registrarColaboracao } from "./cartoes.js";
 import { registrarCompartilhamentoChat } from "./compartilhamento-chat.js";
 import { registrarImportacaoTrello } from "./importacao-trello.js";
@@ -177,10 +178,12 @@ export function registrarDemandas(app, ctx) {
     // Fixa so quando a propria lista foi pedida (o "+ Demanda" da coluna): do topo do
     // quadro ainda da para escolher a coluna.
     const listaFixa = Boolean(lista) && opcoes.some(([v]) => v === pedida);
+    const origem=!enviado&&req.query.origem?await rascunhoDeOrigem(banco,req):null;
+    if(!enviado&&req.query.origem&&!origem)return naoEncontrado(res);
     const form = new Formulario(banco, definicaoDoCartao(tipo, opcoes, listaFixa), {
       dados: enviado ? { tipo_demanda: "geral", ...req.body, cor: req.body.cor || "amarelo" } : null,
       usuario: req.usuario,
-      iniciais: lista ? { lista } : {},
+      iniciais: { ...(lista ? { lista } : {}), ...(origem||{}) },
     });
     await form.carregar();
 
@@ -207,7 +210,7 @@ export function registrarDemandas(app, ctx) {
 
     return formulario(res, {
       titulo: tipo === "separador" ? "Novo separador" : tipo === "anotacao" ? "Nova anotação" : "Nova demanda",
-      subtitulo: tipo === "anotacao" ? "um post-it no quadro" : "um cartão novo no quadro",
+      subtitulo: req.query.origem ? "Revise a referência e descreva a ação. O quadro escolhido define quem verá o conteúdo." : tipo === "anotacao" ? "um post-it no quadro" : "um cartão novo no quadro",
       form, campos: form.campos(), voltar_para: destinoSeguro(req, url("demandas")),
     });
   });
@@ -226,6 +229,7 @@ export function registrarDemandas(app, ctx) {
         titulo: cartao.titulo,
         subtitulo: `${cartao.tipo_rotulo.toLowerCase()}${cartao.demanda && cartao.tipo_demanda !== "geral" ? ` · ${cartao.tipo_demanda_rotulo}` : ""} · ${acesso.quadro.nome} · ${cartao.lista_nome}`,
         cartao,
+        referencias: extrairReferencias(cartao.texto),
         quadro: acesso.quadro,
         recebido_no_chat: acesso.recebido_no_chat ?? false,
         lista_restrita: acesso.lista_restrita,
