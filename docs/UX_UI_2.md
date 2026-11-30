@@ -49,3 +49,11 @@ npm run auditar; npm test; npm run test:pg; testes em navegador com colaborador 
 - Reutiliza formulários e rotas originais de classificação, atendimento, comentários e transições; na agenda reutiliza edição validada com versão do registro e formulário de visibilidade. Prévia de agenda exige o mesmo acesso do detalhe; anexos abrem em separado.
 - Salvamento pelo painel com CSRF e allowlist local de ações; o servidor continua responsável pela autorização e validação. Feedback de falhas, aviso de alterações não enviadas e atualização da região de listagem ao fechar após salvar. Não introduz novas permissões nem muda as regras de acesso existentes.
 - Limites: exclusão e operações de anexar imagens ficam na página completa; reuniões e cartões de quadros da agenda continuam com navegação própria. Contadores agregados de páginas não são atualizados pela troca da lista. Não há homologação em navegador nem execução da suíte completa confirmada.
+
+## Sétima entrega — integração entre módulos
+- Chat → demanda: ação na mensagem abre rascunho com referência da conversa e ID da mensagem. Verifica acesso e corte de histórico. O conteúdo não é copiado; colaborador descreve a ação e escolhe lista autorizada.
+- Chamado → reunião: verifica acesso ao chamado, prepara título com protocolo e sugere solicitante e responsável elegíveis; organizador revisa convidados e horário.
+- Demanda interna/cartão → agenda: prepara compromisso pessoal com prazo quando disponível e referência de origem, sem copiar descrição. Agenda permite abrir referência sob permissão original.
+- Reunião → demanda: formulário em outra aba, com referência da reunião e campos de decisão/próximos passos. Exige convite registrado; não é ata automática nem transcrição.
+- Arquivo/trabalho → outros módulos: copiar endereço interno protegido para compartilhar manualmente; não concede novas permissões. Arquivos externos sem anexo continuam com a ação original de abrir link.
+- Sem novas tabelas ou migrações; referências são textuais, não relações persistentes com sincronização bidirecional. Testes unitários adicionados; suíte completa, testes de navegador e revisão de segurança pendentes.
