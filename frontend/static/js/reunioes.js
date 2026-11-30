@@ -4,7 +4,7 @@ const root=document.querySelector("[data-meet]");if(!root)return;
 const $=s=>root.querySelector(s),uid=Number(document.querySelector('meta[name="usuario-id"]').content),csrf=document.querySelector('meta[name="csrf-token"]').content,host=root.dataset.host==="1",url="/chat/reunioes/"+root.dataset.meet+"/acao/";
 const sfu=root.dataset.sfu==="1",particular=root.dataset.private==="1";let pinned=null,activeSpeaker=null,joinedAt=0,clockTimer=0,lastCallState="";let room=null,page=0,publicados=new Map(),filaMidia=Promise.resolve();
 let pipWindow=null,pipAnchor=null;let instance="",state=null,joined=false,busy=false,loop=0,polling=false,failures=0,actionBusy=false,epoch=0;
-let mic=null,camera=null,share=null,inputCtx=null,gain=null,micTrack=null,outputId="",mutedSeq=0;
+let mic=null,camera=null,share=null,inputCtx=null,gain=null,micTrack=null,outputId="",mutedSeq=0,micAnalyser=null,preBusy=false,meterTimer=0,deviceEpoch=0,outputTestBusy=false;
 let recorder=null,recordCleanup=null,drawStroke=null,boardVer=-1;let arquivoApresentado=null,apresentacaoOcupada=false,ultimaPagina=null;
 const peers=new Map(),tiles=new Map(),canvas=$("[data-board]"),ctx=canvas.getContext("2d");
 const status=t=>$("[data-status]").textContent=t;
@@ -111,6 +111,24 @@ async function receive(msg){
  for(const c of p.ice.splice(0))await p.pc.addIceCandidate(c).catch(()=>{});
  if(s.tipo==="offer"){p.audio=p.pc.getTransceivers().find(t=>t.receiver.track.kind==="audio");p.video=p.pc.getTransceivers().find(t=>t.receiver.track.kind==="video");if(!p.audio||!p.video)throw Error("Oferta de mídia incompleta.");p.audio.direction="sendrecv";p.video.direction="sendrecv";await p.audio.sender.replaceTrack(micTrack?.enabled?micTrack:null);await p.video.sender.replaceTrack(selectedVideo());await p.pc.setLocalDescription(await p.pc.createAnswer());await sendSignal(p,{tipo:"answer",sdp:p.pc.localDescription.sdp});}
 }
+let docMode="auto",docZoom=1;
+function fitDocument(){
+ const viewport=$("[data-slide]"),img=viewport.querySelector("img"),paper=viewport.querySelector(".meet-doc-paper");
+ if(!img?.naturalWidth||!paper||!viewport.clientWidth||!viewport.clientHeight)return;
+ const W=Math.max(1,viewport.clientWidth-24),H=Math.max(1,viewport.clientHeight-24);
+ const ratio=img.naturalWidth/img.naturalHeight,mode=docMode==="auto"?(ratio<1?"width":"page"):docMode;
+ const base=mode==="width"?Math.min(W,1100):Math.min(W,H*ratio);
+ const width=Math.max(1,Math.round(base*docZoom));paper.style.width=width+"px";paper.style.height=Math.round(width/ratio)+"px";
+ $("[data-doc-zoom-value]").textContent=Math.round(docZoom*100)+"%";
+ for(const b of root.querySelectorAll("[data-doc-mode]"))b.setAttribute("aria-pressed",String(b.dataset.docMode===mode));
+ for(const b of root.querySelectorAll("[data-doc-zoom]"))b.disabled=Number(b.dataset.docZoom)<0?docZoom<=.5:docZoom>=3;
+}
+function adjustDoc(mode,zoom){const v=$("[data-slide]");docMode=mode;docZoom=Math.max(.5,Math.min(3,zoom));fitDocument();if(mode==="auto"){v.scrollTop=0;v.scrollLeft=0;}}
+for(const b of root.querySelectorAll("[data-doc-mode]"))b.onclick=()=>adjustDoc(b.dataset.docMode,1);
+for(const b of root.querySelectorAll("[data-doc-zoom]"))b.onclick=()=>adjustDoc(docMode,Math.round((docZoom+Number(b.dataset.docZoom)*.25)*100)/100);
+$("[data-doc-reset]").onclick=()=>adjustDoc("auto",1);
+if(typeof ResizeObserver!=="undefined")new ResizeObserver(fitDocument).observe($("[data-slide]"));
+
 function renderState(s){
  if(!s.board)s.board=state?.board||[];state=s;const me=s.participantes.find(p=>p.id===uid);
  const people=$("[data-people]");people.replaceChildren();
@@ -121,10 +139,10 @@ function renderState(s){
  if(s.boardVer!==boardVer){boardVer=s.boardVer;drawBoard();}
  const slide=$("[data-slide]"),a=s.apresentacao;
  if(a){
-   if(ultimaPagina!==a.id){const img=slide.ownerDocument.createElement("img");img.alt=a.nome+" · página "+(a.indice+1);img.src="/chat/reunioes/"+root.dataset.meet+"/apresentacao/"+a.id+"/";img.onerror=()=>{if(ultimaPagina===a.id){ultimaPagina=null;}};slide.replaceChildren(img);slide.classList.add("meet-file-page");if(!ultimaPagina&&$("[data-slides-panel]").hidden&&!particular)openPanel("slides");ultimaPagina=a.id;}
+   if(ultimaPagina!==a.id){const img=slide.ownerDocument.createElement("img"),wrap=slide.ownerDocument.createElement("div");wrap.className="meet-doc-paper";wrap.append(img);img.alt=a.nome+" · página "+(a.indice+1);img.onload=()=>{if(ultimaPagina===a.id){fitDocument();}};img.onerror=()=>{if(ultimaPagina===a.id){ultimaPagina=null;}};const first=!ultimaPagina;if(first){docMode="auto";docZoom=1;}slide.replaceChildren(wrap);slide.classList.add("meet-file-page");$("[data-doc-toolbar]").hidden=false;slide.scrollTop=0;slide.scrollLeft=0;if(first&&$("[data-slides-panel]").hidden&&!particular)openPanel("slides");ultimaPagina=a.id;img.src="/chat/reunioes/"+root.dataset.meet+"/apresentacao/"+a.id+"/";}
    $("[data-present-name]").textContent=a.nome;$("[data-slide-num]").textContent=(a.indice+1)+" / "+a.total;
  }else{
-   if(ultimaPagina){ultimaPagina=null;slide.classList.remove("meet-file-page");}
+   if(ultimaPagina||slide.classList.contains("meet-file-page")){ultimaPagina=null;slide.classList.remove("meet-file-page");$("[data-doc-toolbar]").hidden=true;docMode="auto";docZoom=1;}
    if(!s.slides.length)delete slide.dataset.opened;slide.textContent=s.slides[s.slide]||"Nenhuma apresentação publicada."; $("[data-present-name]").textContent="";$("[data-slide-num]").textContent=s.slides.length?(s.slide+1)+" / "+s.slides.length:"";
    if(!particular&&s.slides.length&&slide.dataset.opened!=="1"){slide.dataset.opened="1";if($("[data-slides-panel]").hidden)openPanel("slides");}
  }
@@ -149,23 +167,86 @@ async function poll(){
  finally{polling=false;}
 }
 async function act(a,d={}){try{const s=await request(a,d);await apply(s);return true;}catch(e){status(e.message);return false;}}
-function stopMic(){mic?.getTracks().forEach(t=>t.stop());mic=null;micTrack?.stop();micTrack=null;inputCtx?.close().catch(()=>{});inputCtx=null;gain=null;label("mic","Ativar microfone",false);}
+function stopMic(){mic?.getTracks().forEach(t=>t.stop());mic=null;micTrack?.stop();micTrack=null;inputCtx?.close().catch(()=>{});inputCtx=null;gain=null;micAnalyser=null;label("mic","Ativar microfone",false);updatePrePreview();}
 async function startMic(){
- const s=await navigator.mediaDevices.getUserMedia({audio:{deviceId:$("[data-mic]").value?{exact:$("[data-mic]").value}:undefined,echoCancellation:true,noiseSuppression:true},video:false});
- stopMic();mic=s;inputCtx=new AudioContext();await inputCtx.resume();gain=inputCtx.createGain();gain.gain.value=Number($("[data-gain]").value);const dst=inputCtx.createMediaStreamDestination();inputCtx.createMediaStreamSource(mic).connect(gain).connect(dst);micTrack=dst.stream.getAudioTracks()[0];label("mic","Mutar microfone",true);await syncTracks();await devices();
+ const token=deviceEpoch,selected=$("[data-mic]").value;
+ const s=await navigator.mediaDevices.getUserMedia({audio:{deviceId:selected?{exact:selected}:undefined,echoCancellation:true,noiseSuppression:true},video:false});
+ if(token!==deviceEpoch){s.getTracks().forEach(t=>t.stop());return;}
+ let ac;
+ try{
+  ac=new AudioContext();await ac.resume();const g=ac.createGain(),an=ac.createAnalyser(),dst=ac.createMediaStreamDestination();g.gain.value=Number($("[data-gain]").value);an.fftSize=512;
+  ac.createMediaStreamSource(s).connect(g);g.connect(an);an.connect(dst);
+  if(token!==deviceEpoch){s.getTracks().forEach(t=>t.stop());dst.stream.getTracks().forEach(t=>t.stop());await ac.close();return;}
+  stopMic();mic=s;inputCtx=ac;gain=g;micAnalyser=an;micTrack=dst.stream.getAudioTracks()[0];
+  const track=s.getAudioTracks()[0];track.onended=()=>{if(mic===s){stopMic();if(joined)syncTracks().catch(()=>{});}};
+  label("mic","Mutar microfone",true);if(joined)await syncTracks();updatePrePreview();await devices().catch(()=>{});
+ }catch(e){if(mic!==s){s.getTracks().forEach(t=>t.stop());ac?.close().catch(()=>{});}throw e;}
 }
-async function startCamera(){const s=await navigator.mediaDevices.getUserMedia({video:{deviceId:$("[data-cam]").value?{exact:$("[data-cam]").value}:undefined,width:{ideal:640},height:{ideal:360}},audio:false});camera?.getTracks().forEach(t=>t.stop());camera=s;label("cam","Desligar câmera",true);await syncTracks();await devices();}
+async function startCamera(){
+ const token=deviceEpoch,selected=$("[data-cam]").value;
+ const s=await navigator.mediaDevices.getUserMedia({video:{deviceId:selected?{exact:selected}:undefined,width:{ideal:640},height:{ideal:360}},audio:false});
+ if(token!==deviceEpoch){s.getTracks().forEach(t=>t.stop());return;}
+ camera?.getTracks().forEach(t=>t.stop());camera=s;s.getVideoTracks()[0].onended=()=>{if(camera===s){stopCamera();if(joined)syncTracks().catch(()=>{});}};
+ label("cam","Desligar câmera",true);if(joined)await syncTracks();updatePrePreview();await devices().catch(()=>{});
+}
+function stopCamera(){camera?.getTracks().forEach(t=>t.stop());camera=null;label("cam","Ativar câmera",false);updatePrePreview();}
 async function stopShare(){share?.getTracks().forEach(t=>t.stop());share=null;label("share","Compartilhar tela",false);await syncTracks();}
-async function devices(){
- if(!navigator.mediaDevices?.enumerateDevices)return;
- const list=await navigator.mediaDevices.enumerateDevices();
- for(const [kind,sel] of [["audioinput","[data-mic]"],["videoinput","[data-cam]"],["audiooutput","[data-output]"]]){
-  const s=$(sel),val=s.value;s.replaceChildren(new Option("Padrão do sistema",""));
-  for(const [i,d] of list.filter(d=>d.kind===kind&&d.deviceId).entries())s.append(new Option(d.label||"Dispositivo "+(i+1),d.deviceId));
-  if([...s.options].some(o=>o.value===val))s.value=val;
- }
- $("[data-output]").disabled=typeof HTMLMediaElement.prototype.setSinkId!=="function";
+const deviceSelectors={audioinput:"[data-mic]",videoinput:"[data-cam]",audiooutput:"[data-output]"};
+const preSelect=k=> $('[data-pre-device="'+k+'"]');
+const preStatus=t=>{const e=$("[data-pre-status]");if(e)e.textContent=t;};
+function updatePrePreview(){
+ const v=$("[data-pre-video]"),a=$("[data-pre-avatar]");if(!v)return;
+ const on=!!camera&&!joined;v.hidden=!on;a.hidden=on;
+ if(on){if(v.srcObject!==camera)v.srcObject=camera;v.play().catch(()=>{});}else v.srcObject=null;
+ $("[data-pre-camera-status]").textContent=on?"Prévia local · não transmitida":"Câmera desligada";
+ for(const k of ["mic","cam"]){const b=$('[data-pre-toggle="'+k+'"]'),active=k==="mic"?!!mic:!!camera;b.setAttribute("aria-pressed",String(active));b.textContent=(active?"Desligar ":"Ativar ")+(k==="mic"?"microfone":"câmera");}
+ if(!micAnalyser)$("[data-pre-meter]").value=0;
 }
+function startMeter(){
+ clearInterval(meterTimer);meterTimer=setInterval(()=>{const m=$("[data-pre-meter]");if(joined||!micAnalyser){m.value=0;return;}const data=new Float32Array(micAnalyser.fftSize);micAnalyser.getFloatTimeDomainData(data);const rms=Math.sqrt(data.reduce((n,v)=>n+v*v,0)/data.length);m.value=Math.min(1,rms*4);},100);
+}
+async function devices(){
+ if(!navigator.mediaDevices?.enumerateDevices){preStatus("Dispositivos indisponíveis. Use HTTPS e um navegador compatível.");return;}
+ const list=await navigator.mediaDevices.enumerateDevices();
+ for(const [kind,sel] of Object.entries(deviceSelectors)){
+  const s=$(sel),p=preSelect(kind),actual=kind==="audioinput"?mic?.getAudioTracks()[0]?.getSettings().deviceId:kind==="videoinput"?camera?.getVideoTracks()[0]?.getSettings().deviceId:outputId,val=s.value||actual||"";
+  const items=[["Padrão do sistema",""],...list.filter(d=>d.kind===kind&&d.deviceId).map((d,i)=>[d.label||("Dispositivo "+(i+1)),d.deviceId])];
+  // Mantém a saída escolhida pelo seletor de permissões, mesmo quando não enumerada.
+  if(kind==="audiooutput"&&outputId&&!items.some(x=>x[1]===outputId))items.push(["Saída selecionada",outputId]);
+  for(const field of [s,p]){field.replaceChildren(...items.map(([label,id])=>new Option(label,id)));field.value=items.some(x=>x[1]===val)?val:"";}
+ }
+ const support=typeof HTMLMediaElement.prototype.setSinkId==="function";
+ $("[data-output]").disabled=!support;preSelect("audiooutput").disabled=!support;
+ $("[data-pre-output-choose]").hidden=!support||typeof navigator.mediaDevices.selectAudioOutput!=="function";
+ if(!support)$("[data-pre-output-test]").title="O teste usa a saída padrão do sistema.";
+}
+async function escolherSaida(id){
+ const previous=outputId;outputId=id;
+ try{for(const [pid,t] of tiles)if(pid!==uid&&t.v.setSinkId)await t.v.setSinkId(id);}
+ catch(e){outputId=previous;for(const [pid,t] of tiles)if(pid!==uid&&t.v.setSinkId)await t.v.setSinkId(previous).catch(()=>{});throw e;}
+ $("[data-output]").value=id;preSelect("audiooutput").value=id;
+}
+async function preOperacao(fn){if(preBusy||busy||joined||outputTestBusy)return;preBusy=true;const join=$("[data-join]"),was=join.disabled;join.disabled=true;for(const b of root.querySelectorAll("[data-pre-toggle],[data-pre-refresh],[data-pre-device],[data-pre-output-choose]"))b.disabled=true;
+ try{await fn();preStatus("Dispositivos preparados. Você pode entrar com áudio e vídeo desligados ou ligados.");}
+ catch(e){preStatus(e.message||"Não foi possível acessar o dispositivo.");}
+ finally{preBusy=false;join.disabled=was;for(const b of root.querySelectorAll("[data-pre-toggle],[data-pre-refresh],[data-pre-device],[data-pre-output-choose]"))b.disabled=false;preSelect("audiooutput").disabled=typeof HTMLMediaElement.prototype.setSinkId!=="function";updatePrePreview();}
+}
+for(const b of root.querySelectorAll("[data-pre-toggle]"))b.onclick=()=>preOperacao(async()=>{if(!navigator.mediaDevices?.getUserMedia)throw Error("O navegador não permite acessar dispositivos.");if(b.dataset.preToggle==="mic"){if(mic)stopMic();else await startMic();}else{if(camera)stopCamera();else await startCamera();}});
+for(const [kind,sel] of Object.entries(deviceSelectors))preSelect(kind).onchange=()=>{const v=preSelect(kind).value;preOperacao(async()=>{const old=$(sel).value;$(sel).value=v;try{if(kind==="audioinput"&&mic)await startMic();else if(kind==="videoinput"&&camera)await startCamera();else if(kind==="audiooutput")await escolherSaida(v);}catch(e){$(sel).value=old;preSelect(kind).value=old;throw e;}});};
+$("[data-pre-refresh]").onclick=()=>preOperacao(devices);
+$("[data-pre-output-choose]").onclick=()=>preOperacao(async()=>{const d=await navigator.mediaDevices.selectAudioOutput();await escolherSaida(d.deviceId);await devices();});
+$("[data-pre-output-test]").onclick=async()=>{
+ if(outputTestBusy||preBusy||busy||joined)return;outputTestBusy=true;const b=$("[data-pre-output-test]"),join=$("[data-join]"),was=join.disabled;b.disabled=true;join.disabled=true;let ac,audio;
+ try{
+  ac=new AudioContext();const dest=ac.createMediaStreamDestination(),o=ac.createOscillator(),g=ac.createGain();audio=new Audio();audio.srcObject=dest.stream;audio.volume=Number($("[data-pre-volume]").value);if(audio.setSinkId)await audio.setSinkId(outputId);
+  o.frequency.value=520;g.gain.value=.07;o.connect(g).connect(dest);await ac.resume();await audio.play();o.start();o.stop(ac.currentTime+.6);await new Promise(resolve=>setTimeout(resolve,700));preStatus("Teste reproduzido na saída selecionada.");
+ }catch(e){preStatus("Teste de áudio: "+e.message);}
+ finally{audio?.pause();if(audio)audio.srcObject=null;await ac?.close().catch(()=>{});b.disabled=false;join.disabled=was;outputTestBusy=false;}
+};
+function syncRanges(){
+ for(const [pre,live,applyValue] of [["[data-pre-gain]","[data-gain]",v=>{if(gain)gain.gain.value=v;}],["[data-pre-volume]","[data-volume]",v=>{for(const [id,t] of tiles)if(id!==uid)t.v.volume=v;}]])for(const [from,to] of [[pre,live],[live,pre]])$(from).oninput=()=>{$(to).value=$(from).value;applyValue(Number($(from).value));};
+}
+syncRanges();updatePrePreview();startMeter();devices().catch(()=>{});navigator.mediaDevices?.addEventListener?.("devicechange",()=>devices().catch(()=>{}));
 function drawBoard(){ctx.fillStyle="#ffffff";ctx.fillRect(0,0,canvas.width,canvas.height);for(const s of [...(state?.board||[]),...(drawStroke?[drawStroke]:[])]){ctx.strokeStyle=s.cor;ctx.lineWidth=3;ctx.lineCap="round";ctx.lineJoin="round";ctx.beginPath();s.pontos.forEach(([x,y],i)=>{const a=x*canvas.width,b=y*canvas.height;i?ctx.lineTo(a,b):ctx.moveTo(a,b);});ctx.stroke();}}
 const pt=e=>{const r=canvas.getBoundingClientRect();return [Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))];};
 canvas.onpointerdown=e=>{if(!joined)return;drawStroke={pontos:[pt(e)],cor:$("[data-color]").value};canvas.setPointerCapture(e.pointerId);};
@@ -191,13 +272,13 @@ async function recordStart(){
  recorder.onerror=()=>{if(recorder?.state==="recording")recorder.stop();else stop();act("rec_parar");status("Falha na gravação.");};
  recorder.start(1000);
 }
-function cleanup(){restaurarJanela();arquivoApresentado?.dispose?.();arquivoApresentado=null;ultimaPagina=null;joined=false;epoch++;clearInterval(loop);clearInterval(clockTimer);pinned=null;activeSpeaker=null;lastCallState="";const oldRoom=room;room=null;oldRoom?.disconnect().catch(()=>{});publicados.clear();page=0;if(recorder?.state==="recording")recorder.stop();else recordCleanup?.();stopMic();camera?.getTracks().forEach(t=>t.stop());share?.getTracks().forEach(t=>t.stop());camera=null;share=null;for(const id of [...tiles.keys()])if(id!==uid)destroyPeer(id);tiles.get(uid)?.box.remove();tiles.delete(uid);if($("[data-join]"))$("[data-join]").disabled=false;$("[data-live]").hidden=true;$("[data-prejoin]").hidden=false;label("cam","Ativar câmera",false);label("share","Compartilhar tela",false);instance="";}
-$("[data-join]").onclick=async()=>{if(busy||joined)return;busy=true;$("[data-join]").disabled=true;try{const s=await request("entrar");instance=s.instancia;joined=true;epoch++;mutedSeq=0;boardVer=-1; $("[data-prejoin]").hidden=true;$("[data-live]").hidden=false;joinedAt=Date.now();clearInterval(clockTimer);clockTimer=setInterval(()=>{const secs=Math.floor((Date.now()-joinedAt)/1000),m=Math.floor(secs/60),s=secs%60;$("[data-clock]").textContent=String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");},1000);localPreview();if(sfu)await connectSfu(s.credenciais);await apply(s,true);loop=setInterval(poll,sfu?1500:1000);status(particular?(s.chamada==="aceita"?"Chamada em andamento":"Chamando… aguardando o outro participante."):"Você está na sala. Ative os dispositivos quando desejar.");await devices().catch(()=>{});}catch(e){status(e.message);if(joined)await request("sair").catch(()=>{});cleanup();}finally{busy=false;}};
+function cleanup(){deviceEpoch++;restaurarJanela();arquivoApresentado?.dispose?.();arquivoApresentado=null;ultimaPagina=null;joined=false;epoch++;clearInterval(loop);clearInterval(clockTimer);pinned=null;activeSpeaker=null;lastCallState="";const oldRoom=room;room=null;oldRoom?.disconnect().catch(()=>{});publicados.clear();page=0;if(recorder?.state==="recording")recorder.stop();else recordCleanup?.();stopMic();stopCamera();share?.getTracks().forEach(t=>t.stop());share=null;for(const id of [...tiles.keys()])if(id!==uid)destroyPeer(id);tiles.get(uid)?.box.remove();tiles.delete(uid);if($("[data-join]"))$("[data-join]").disabled=false;$("[data-live]").hidden=true;$("[data-prejoin]").hidden=false;label("cam","Ativar câmera",false);label("share","Compartilhar tela",false);instance="";}
+$("[data-join]").onclick=async()=>{if(busy||joined||preBusy||outputTestBusy)return;busy=true;$("[data-join]").disabled=true;try{const s=await request("entrar");instance=s.instancia;joined=true;epoch++;mutedSeq=0;boardVer=-1; $("[data-prejoin]").hidden=true;$("[data-live]").hidden=false;updatePrePreview();joinedAt=Date.now();clearInterval(clockTimer);clockTimer=setInterval(()=>{const secs=Math.floor((Date.now()-joinedAt)/1000),m=Math.floor(secs/60),s=secs%60;$("[data-clock]").textContent=String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");},1000);localPreview();if(sfu)await connectSfu(s.credenciais);await apply(s,true);await syncTracks();loop=setInterval(poll,sfu?1500:1000);status(particular?(s.chamada==="aceita"?"Chamada em andamento":"Chamando… aguardando o outro participante."):"Você está na sala. Altere os dispositivos quando desejar.");await devices().catch(()=>{});}catch(e){status(e.message);if(joined)await request("sair").catch(()=>{});cleanup();}finally{busy=false;}};
 if($("[data-copy]"))$("[data-copy]").onclick=async()=>{try{await navigator.clipboard.writeText(location.href);status("Link copiado. Apenas os convidados têm acesso.");}catch{status("Copie o endereço da barra do navegador.");}};
 function openPanel(a){
  const key={people:"[data-people-panel]",devices:"[data-device-panel]",board:"[data-board-panel]",slides:"[data-slides-panel]"}[a];const target=key&&$(key),open=!!target&&target.hidden;
  for(const k of ["people","devices","board","slides"]){const sel={people:"[data-people-panel]",devices:"[data-device-panel]",board:"[data-board-panel]",slides:"[data-slides-panel]"}[k];$(sel).hidden=!(k===a&&open);if(btn(k))btn(k).setAttribute("aria-pressed",String(k===a&&open));}
- $("[data-videos]").hidden=open&&(a==="board"||a==="slides");if(a==="board"&&open)drawBoard();
+ $("[data-videos]").hidden=open&&(a==="board"||a==="slides");if(a==="board"&&open)drawBoard();if(a==="slides"&&open)requestAnimationFrame(fitDocument);
 }
 root.querySelectorAll("[data-close-panel]").forEach(b=>b.onclick=()=>openPanel(null));
 $("[data-decline]")?.addEventListener("click",async()=>{try{await fetch("/chat/reunioes/recusar/",{method:"POST",headers:{"X-CSRF-Token":csrf},body:new URLSearchParams({sala:root.dataset.meet})});}finally{location.assign("/chat/");}});
@@ -264,7 +345,7 @@ root.addEventListener("click",async e=>{
  const a=b.dataset.action;actionBusy=true;
  try{
  if(a==="mic"){if(mic){stopMic();await syncTracks();}else await startMic();}
- else if(a==="cam"){if(camera){camera.getTracks().forEach(t=>t.stop());camera=null;label("cam","Ativar câmera",false);await syncTracks();}else await startCamera();}
+ else if(a==="cam"){if(camera){stopCamera();await syncTracks();}else await startCamera();}
  else if(a==="share"){if(share)await stopShare();else{share=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});share.getVideoTracks()[0].onended=()=>stopShare().catch(()=>{});label("share","Parar compartilhamento",true);await syncTracks();}}
  else if(a==="hand")await act("mao",{valor:!state.participantes.find(p=>p.id===uid)?.mao});
  else if(a==="muteAll")await act("mutar",{todos:true});
@@ -284,10 +365,8 @@ root.addEventListener("click",async e=>{
  else if(a==="leave"||a==="end"){if(a==="end"&&!confirm("Encerrar a sala para todos?"))return;await request(a==="end"?"encerrar":"sair");cleanup();status("Você saiu da reunião.");if(particular)location.assign("/chat/");}
  }catch(err){status(err.message||"Dispositivo indisponível.");}finally{actionBusy=false;}
 });
-$("[data-gain]").oninput=e=>{if(gain)gain.gain.value=Number(e.target.value);};
-$("[data-volume]").oninput=e=>{for(const [id,t] of tiles)if(id!==uid)t.v.volume=Number(e.target.value);};
-$("[data-output]").onchange=async e=>{outputId=e.target.value;try{for(const [id,t] of tiles)if(id!==uid&&t.v.setSinkId)await t.v.setSinkId(outputId);}catch(err){status("Saída de áudio: "+err.message);}};
-$("[data-mic]").onchange=()=>{if(mic)startMic().catch(e=>status(e.message));};$("[data-cam]").onchange=()=>{if(camera)startCamera().catch(e=>status(e.message));};
-window.addEventListener("pagehide",()=>{if(joined)fetch(url,{method:"POST",credentials:"same-origin",keepalive:true,headers:{"X-CSRF-Token":csrf},body:new URLSearchParams({acao:"sair",instancia:instance,dados:"{}"})}).catch(()=>{});cleanup();});
+$("[data-output]").onchange=async e=>{try{await escolherSaida(e.target.value);}catch(err){e.target.value=outputId;status("Saída de áudio: "+err.message);}};
+for(const [kind,sel] of [["audioinput","[data-mic]"],["videoinput","[data-cam]"]])$(sel).onchange=async()=>{const value=$(sel).value;preSelect(kind).value=value;try{if(kind==="audioinput"&&mic)await startMic();if(kind==="videoinput"&&camera)await startCamera();}catch(e){status(e.message);await devices().catch(()=>{});}};
+window.addEventListener("pagehide",()=>{clearInterval(meterTimer);if(joined)fetch(url,{method:"POST",credentials:"same-origin",keepalive:true,headers:{"X-CSRF-Token":csrf},body:new URLSearchParams({acao:"sair",instancia:instance,dados:"{}"})}).catch(()=>{});cleanup();});
 drawBoard();
 })();

@@ -7,8 +7,21 @@
   <header class="meet-top"><div class="meet-brand">zen<span>meetings</span></div><div class="meet-title"><b>{{ titulo }}</b><small>{% if particular %}Chamada particular · 2 pessoas{% else %}Reunião interna · {{ limite }} vagas{% endif %}</small></div><span class="zen-rec" data-rec-status hidden></span><button class="btn tiny" type="button" data-float hidden>Janela flutuante</button><a class="meet-back" data-meet-back href="/chat/{% if not particular %}reunioes/{% endif %}">Voltar</a></header>
   <div class="meet-status" data-status role="status">Câmera e microfone começam desligados.</div>
   <section class="meet-prejoin" data-prejoin>
-    <div class="meet-preview"><div class="meet-avatar">{{ usuario.nome | default(usuario.username) | first | upper }}</div><span>Câmera desligada</span></div>
-    <div class="meet-prejoin-copy"><h1>{% if particular %}{% if sala_host %}Pronto para ligar?{% else %}Chamada de vídeo recebida{% endif %}{% elif disponivel %}Pronto para participar?{% else %}Reunião agendada{% endif %}</h1><p>{% if disponivel %}{{ titulo }}{% else %}Início: {{ inicio_texto }} (Brasília). Atualize a página no horário marcado.{% endif %}</p><button type="button" class="btn primary meet-join" data-join {% if not disponivel %}disabled{% endif %}>{% if particular and not sala_host %}Aceitar chamada{% else %}Participar agora{% endif %}</button>{% if particular and not sala_host %}<button class="btn" type="button" data-decline>Recusar</button>{% elif not particular %}<button class="btn" type="button" data-copy>Copiar link</button>{% else %}<button class="btn" type="button" data-copy hidden>Copiar link</button>{% endif %}</div>
+    <div class="meet-prejoin-media">
+      <div class="meet-preview" data-pre-preview><video data-pre-video autoplay muted playsinline hidden aria-label="Prévia da câmera"></video><div class="meet-avatar" data-pre-avatar>{{ usuario.nome | default(usuario.username) | first | upper }}</div><span data-pre-camera-status>Câmera desligada</span>
+      <div class="meet-pre-toggles"><button type="button" class="btn" data-pre-toggle="mic" aria-pressed="false">Ativar microfone</button><button type="button" class="btn" data-pre-toggle="cam" aria-pressed="false">Ativar câmera</button></div></div>
+    </div>
+    <div class="meet-prejoin-copy"><h1>{% if particular %}{% if sala_host %}Pronto para ligar?{% else %}Chamada de vídeo recebida{% endif %}{% elif disponivel %}Pronto para participar?{% else %}Reunião agendada{% endif %}</h1><p>{% if disponivel %}{{ titulo }}{% else %}Início: {{ inicio_texto }} (Brasília). Atualize a página no horário marcado.{% endif %}</p>      <div class="meet-pre-settings"><h2>Dispositivos de áudio e vídeo</h2>
+        <p class="tip">Escolha os dispositivos antes de participar. Ative a câmera ou o microfone para permitir que o navegador identifique os equipamentos.</p>
+        <label class="field"><span>Microfone</span><select data-pre-device="audioinput"><option value="">Padrão do sistema</option></select></label>
+        <div class="meet-mic-meter"><span>Nível do microfone</span><meter data-pre-meter min="0" max="1" value="0" aria-label="Nível do microfone"></meter></div>
+        <label class="field"><span>Câmera</span><select data-pre-device="videoinput"><option value="">Padrão do sistema</option></select></label>
+        <label class="field"><span>Saída de áudio</span><select data-pre-device="audiooutput"><option value="">Padrão do sistema</option></select></label>
+        <div class="meet-device-test"><button type="button" class="btn tiny" data-pre-output-test>Testar áudio</button><button type="button" class="btn tiny" data-pre-output-choose hidden>Escolher saída</button><button type="button" class="btn tiny" data-pre-refresh>Atualizar dispositivos</button></div>
+        <label class="field"><span>Ganho do microfone</span><input data-pre-gain type="range" min="0" max="2" step=".05" value="1"></label><label class="field"><span>Volume da saída</span><input data-pre-volume type="range" min="0" max="1" step=".05" value="1"></label>
+        <small data-pre-status role="status">Seus dispositivos só serão transmitidos após participar.</small>
+      </div>
+<button type="button" class="btn primary meet-join" data-join {% if not disponivel %}disabled{% endif %}>{% if particular and not sala_host %}Aceitar chamada{% else %}Participar agora{% endif %}</button>{% if particular and not sala_host %}<button class="btn" type="button" data-decline>Recusar</button>{% elif not particular %}<button class="btn" type="button" data-copy>Copiar link</button>{% else %}<button class="btn" type="button" data-copy hidden>Copiar link</button>{% endif %}</div>
   </section>
   <div data-live hidden class="meet-live">
     <div class="meet-main">
@@ -24,7 +37,10 @@
 <p data-present-progress role="status"></p>
 </details>
 <details><summary>Slides rápidos de texto</summary><label class="field"><span>Separe páginas com uma linha contendo ---</span><textarea data-slide-text rows="4"></textarea></label><button class="btn" data-action="publish">Publicar slides</button></details>{% endif %}
-<div class="zen-slide" data-slide><span>Nenhuma apresentação publicada.</span></div>
+<div class="meet-doc-toolbar" data-doc-toolbar hidden role="group" aria-label="Visualização do documento">
+<button class="btn tiny" type="button" data-doc-mode="width" aria-pressed="false">Ajustar à largura</button><button class="btn tiny" type="button" data-doc-mode="page" aria-pressed="false">Página inteira</button>
+<span class="meet-doc-divider"></span><button class="btn tiny" type="button" data-doc-zoom="-1" aria-label="Reduzir zoom">−</button><output data-doc-zoom-value>100%</output><button class="btn tiny" type="button" data-doc-zoom="1" aria-label="Aumentar zoom">+</button><button class="btn tiny" type="button" data-doc-reset>Restaurar</button>
+</div><div class="zen-slide" data-slide><span>Nenhuma apresentação publicada.</span></div>
 <div class="zen-meet-row">{% if sala_host %}<button class="btn" data-action="prev">Anterior</button><button class="btn" data-action="next">Próxima página</button><button class="btn" data-action="stopPresentation">Parar apresentação</button>{% endif %}<small data-slide-num></small></div></section>
         {% if modo_sfu and not particular %}<div class="meet-pages"><span data-camera-count>0 participantes</span><button type="button" class="btn tiny" data-unlock-audio>Liberar áudio</button><button type="button" class="btn tiny" data-page="-1">‹</button><span data-camera-page>1 / 1</span><button type="button" class="btn tiny" data-page="1">›</button></div>{% elif modo_sfu %}<div hidden><span data-camera-count></span><span data-camera-page></span></div>{% endif %}
       </div>
