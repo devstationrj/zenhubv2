@@ -174,6 +174,7 @@ export function registrarAgenda(app, ctx) {
     const item = id ? await itemVisivel(req, id) : null;
     if (!item) return naoEncontrado(res);
 
+    if (req.query.painel === "1") return res.renderizar("parciais/_zen_agenda_painel.html", { item, anexos: await anexosDoItem(banco, item) });
     return paginaOuBloco(req, res, {
       pagina: "paginas/agenda_detalhe.html",
       blocos: { corpo: "parciais/_agenda_corpo.html", ficha: "parciais/_agenda_ficha.html" },
