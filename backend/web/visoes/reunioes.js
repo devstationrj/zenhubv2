@@ -6,6 +6,7 @@ import { SETORES } from "../../dominio/corporativo.js";
 import { idDe } from "./comum.js";
 import { criarMidiaReuniao } from "../meet-media.js";
 import { guardarReuniao } from "../../dominio/agenda-reunioes.js";
+import { chamadoOrigem } from "../../dominio/integracoes-ux.js";
 import { intervaloAgendado, disponibilidadeReunioes } from "../../dominio/disponibilidade.js";
 import { validarPagina, importarGoogleSlides } from "../meet-apresentacoes.js";
 import { iniciarAnotacoes, estadoAnotacoes, alterarAnotacoes } from "../meet-anotacoes.js";
@@ -68,7 +69,9 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     limpar();const contatos=await chat.contasParaConversar(banco,req.usuario);
     const cid=idDe(req.query?.conversa),c=await conversaAcessivel(req,cid);
     if(req.query?.conversa&&(!c||c.encerrado))return fail(res,"Conversa indisponível.",404);
-    const selecionados=c?(await chat.mencionaveisDaConversa(banco,c.id)).filter(p=>p.id!==req.usuario.id).map(p=>p.id):[];
+    const chamado=req.query.chamado?await chamadoOrigem(banco,req,req.query.chamado):null;
+    if(req.query.chamado&&(!chamado||c))return fail(res,"Origem indisponível.",404);
+    const selecionados=c?(await chat.mencionaveisDaConversa(banco,c.id)).filter(p=>p.id!==req.usuario.id).map(p=>p.id):chamado?[Number(chamado.solicitante_id),Number(chamado.responsavel_id)].filter(id=>id&&id!==Number(req.usuario.id)):[];
     // O diretório mantém o escopo da conversa quando a reunião nasce pelo chat.
     const elegiveis=contatos.filter(p=>!c||selecionados.includes(p.id));
     const perfis=await banco.consultar("SELECT p.usuario_id,p.setor FROM core_corp_perfil p JOIN auth_user u ON u.id=p.usuario_id WHERE u.is_active=1 AND p.setor IS NOT NULL");
@@ -79,7 +82,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     const agendadas=await banco.consultar("SELECT a.* FROM core_meet_agenda a JOIN core_meet_convite c ON c.reuniao_id=a.id WHERE c.usuario_id=? AND a.encerrada=0 AND a.fim>? ORDER BY a.inicio",[req.usuario.id,Date.now()]);
     const atuais=[...salas.values()].filter(r=>!r.agendada&&r.convidados.has(req.usuario.id)&&r.tipo!=="particular").map(r=>({id:r.id,titulo:r.titulo,n:r.presentes.size,limite:r.limite,organizador:r.host===req.usuario.id}));
     const futuras=agendadas.map(a=>({id:a.id,titulo:a.titulo,inicio:formato(Number(a.inicio)),fim:formato(Number(a.fim)),disponivel:Number(a.inicio)<=Date.now(),organizador:Number(a.host_id)===req.usuario.id,limite:a.limite}));
-    return res.renderizar("paginas/reunioes.html",{aba:"chat",titulo:"Reuniões",grupos_convite:gruposConvite,total_contatos:elegiveis.length,conversa_id:cid,agendar:req.query?.agendar==="1",criar:req.query?.criar==="1"||Boolean(cid),inicio_sugerido:/^\d{4}-\d{2}-\d{2}$/.test(String(req.query?.data||""))?String(req.query.data)+"T09:00":"",modo_sfu:!!media,limite:MAX,limite_convites:MAX_CONVIDADOS_TOTAL,horas:TTL/3600000,salas:atuais,agendadas:futuras});
+    return res.renderizar("paginas/reunioes.html",{aba:"chat",titulo:"Reuniões",grupos_convite:gruposConvite,total_contatos:elegiveis.length,conversa_id:cid,agendar:req.query?.agendar==="1"||Boolean(chamado),criar:req.query?.criar==="1"||Boolean(cid)||Boolean(chamado),titulo_sugerido:chamado?"Atendimento TI-"+String(chamado.id).padStart(5,"0"):"",inicio_sugerido:/^\d{4}-\d{2}-\d{2}$/.test(String(req.query?.data||""))?String(req.query.data)+"T09:00":"",modo_sfu:!!media,limite:MAX,limite_convites:MAX_CONVIDADOS_TOTAL,horas:TTL/3600000,salas:atuais,agendadas:futuras});
   });
   app.post(base+"disponibilidade/",auth,noCache,async(req,res)=>{
     const intervalo=intervaloAgendado(req.body.inicio,req.body.duracao,TTL);
