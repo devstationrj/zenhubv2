@@ -181,7 +181,11 @@ export function carregarSessao({ config, banco }) {
         const usuario = await contas.carregarUsuario(banco, sessao.usuarioId);
         if (usuario?.is_active) {
           req.usuario = usuario;
-          await contas.renovarSessao(banco, config, sessao);
+          // Renovar também o prazo no navegador, não apenas a linha do banco.
+          // A assinatura, o ID, o CSRF e os atributos do cookie não mudam.
+          if (await contas.renovarSessao(banco, config, sessao)) {
+            gravarCookie(res, config, cookie, config.diasDeSessao * 86_400);
+          }
         } else {
           await contas.destruirSessao(banco, sessao.idHash);
           req.sessao = null;
