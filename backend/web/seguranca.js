@@ -164,6 +164,14 @@ export function darPasse(req, res, config, conta) {
   gravarPasses(res, config, passes);
 }
 
+// Cookie de reconhecimento: não participa da autenticação nem de permissões.
+const nomeDispositivo=config=>config.producao?"__Host-dispositivo":"dispositivo";
+export function tokenDispositivo(req,config){return lerCookies(req.headers.cookie)[nomeDispositivo(config)]||"";}
+export function gravarDispositivo(res,config,token){
+  if(!/^[A-Za-z0-9_-]{43}$/.test(token))return;
+  res.append("Set-Cookie",nomeDispositivo(config)+"="+token+"; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000"+(config.producao?"; Secure":""));
+}
+
 // --------------------------------------------------------------------- sessao
 
 /** Carrega a sessao e a conta. Conta desligada ou apagada derruba a sessao na hora. */
