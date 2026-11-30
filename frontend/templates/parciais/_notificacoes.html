@@ -1,13 +1,22 @@
 <ul class="notif-lista grande">
+  {% if nao_lidas or chat_nao_lidas %}<li class="zen-notif-section">Não lidas · requer atenção</li>{% endif %}
   {% include "parciais/_notificacao_chat.html" %}
-  {% for n in notificacoes %}
+  {% for n in notificacoes %}{% if not n.lida %}
     <li class="notif {% if not n.lida %}nova{% endif %} tipo-{{ n.tipo }}">
       <a href="{{ url('abrir_notificacao', n.id) }}">
         <span class="notif-icone" aria-hidden="true">{% if n.tipo == "demanda" %}📋{% else %}📅{% endif %}</span>
         <span class="notif-texto"><span>{{ n.texto }}</span><small>{{ n.criado_em | data("l, d/m/Y H:i") }}</small></span>
       </a>
     </li>
-  {% else %}
-    {% if not chat_nao_lidas %}<li class="empty">Nada novo na agenda nem nas suas demandas. As mensagens não lidas do chat aparecem em um único resumo.</li>{% endif %}
-  {% endfor %}
+  {% endif %}{% endfor %}
+  {% if notificacoes | length %}<li class="zen-notif-section">Já lidas</li>{% endif %}
+  {% for n in notificacoes %}{% if n.lida %}
+    <li class="notif {% if not n.lida %}nova{% endif %} tipo-{{ n.tipo }}">
+      <a href="{{ url('abrir_notificacao', n.id) }}">
+        <span class="notif-icone" aria-hidden="true">{% if n.tipo == "demanda" %}📋{% else %}📅{% endif %}</span>
+        <span class="notif-texto"><span>{{ n.texto }}</span><small>{{ n.criado_em | data("l, d/m/Y H:i") }}</small></span>
+      </a>
+    </li>
+  {% endif %}{% endfor %}
+  {% if not (notificacoes | length) and not chat_nao_lidas %}<li class="empty">Você está em dia. Nenhuma notificação disponível.</li>{% endif %}
 </ul>
