@@ -13,9 +13,9 @@
   <header><span class="d">{{ dia.data | data("d") }}</span><span class="m">{{ dia.data | data("D") }} · {{ dia.data | data("M") }}</span>{% if dia.hoje %}<span class="pill accent">Hoje</span>{% endif %}<span class="count">{{ dia.itens | length }}</span></header>
   <div class="stack" {% if pode_editar %}data-soltar-em="{{ dia.data }}"{% endif %}>
     {% for item in dia.itens %}
-      {% set item_href = url('cartao_detalhe', item.cartao_id) if item.demanda else (url('item_agenda_detalhe', item.id) ~ agenda_destino) %}
+      {% set item_href = (item.reuniao_href or '#') if item.reuniao else (url('cartao_detalhe', item.cartao_id) if item.demanda else (url('item_agenda_detalhe', item.id) ~ agenda_destino)) %}
       <article class="slot cartao-trello cartao-clicavel {% if item.demanda %}cartao-demanda-agenda{% endif %}" data-cartao="{{ item.id }}"
-        {% if pode_editar and not item.demanda %}data-arrastar data-mover="{{ url('mover_item_agenda', item.id) }}" data-de="{{ item.data }}"{% endif %} {{ menu_do_item(item) }}>
+        {% if pode_editar and not item.demanda and not item.reuniao %}data-arrastar data-mover="{{ url('mover_item_agenda', item.id) }}" data-de="{{ item.data }}"{% endif %} {% if not item.reuniao %}{{ menu_do_item(item) }}{% endif %}>
         {% if item.imagem %}
           <a class="card-capa" href="{{ url('item_agenda_detalhe', item.id) }}{{ agenda_destino }}" tabindex="-1" aria-hidden="true">
             <img src="/media/{{ item.imagem }}" alt="" loading="lazy" decoding="async" draggable="false">
@@ -29,7 +29,7 @@
           {% if item.equipe %}<span class="etiqueta etiqueta-equipe cor-{{ item.equipe_cor }}" title="Só a equipe {{ item.equipe }} vê">{{ item.equipe }}</span>
           {% elif item.visibilidade == "pessoal" %}<span class="etiqueta etiqueta-pessoal" title="Só você vê">só você</span>{% endif %}
         </div>
-        <a class="t abrir-cartao" href="{{ item_href }}">{{ item.titulo }}</a>
+        <a class="t abrir-cartao" {% if item.reuniao and not item.reuniao_href %}aria-disabled="true" data-meet-unavailable{% endif %} href="{{ item_href }}">{{ item.titulo }}</a>
         <div class="cartao-selos">
           <span class="selo-data" title="{% if item.demanda %}Prazo da demanda{% else %}Horário{% endif %}">
             <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>

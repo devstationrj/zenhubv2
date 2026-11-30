@@ -3,7 +3,7 @@
 const root=document.querySelector("[data-meet]");if(!root)return;
 const $=s=>root.querySelector(s),uid=Number(document.querySelector('meta[name="usuario-id"]').content),csrf=document.querySelector('meta[name="csrf-token"]').content,host=root.dataset.host==="1",url="/chat/reunioes/"+root.dataset.meet+"/acao/";
 const sfu=root.dataset.sfu==="1",particular=root.dataset.private==="1";let pinned=null,activeSpeaker=null,joinedAt=0,clockTimer=0,lastCallState="";let room=null,page=0,publicados=new Map(),filaMidia=Promise.resolve();
-let instance="",state=null,joined=false,busy=false,loop=0,polling=false,failures=0,actionBusy=false,epoch=0;
+let pipWindow=null,pipAnchor=null;let instance="",state=null,joined=false,busy=false,loop=0,polling=false,failures=0,actionBusy=false,epoch=0;
 let mic=null,camera=null,share=null,inputCtx=null,gain=null,micTrack=null,outputId="",mutedSeq=0;
 let recorder=null,recordCleanup=null,drawStroke=null,boardVer=-1;
 const peers=new Map(),tiles=new Map(),canvas=$("[data-board]"),ctx=canvas.getContext("2d");
@@ -183,7 +183,7 @@ async function recordStart(){
  recorder.onerror=()=>{if(recorder?.state==="recording")recorder.stop();else stop();act("rec_parar");status("Falha na gravação.");};
  recorder.start(1000);
 }
-function cleanup(){joined=false;epoch++;clearInterval(loop);clearInterval(clockTimer);pinned=null;activeSpeaker=null;lastCallState="";const oldRoom=room;room=null;oldRoom?.disconnect().catch(()=>{});publicados.clear();page=0;if(recorder?.state==="recording")recorder.stop();else recordCleanup?.();stopMic();camera?.getTracks().forEach(t=>t.stop());share?.getTracks().forEach(t=>t.stop());camera=null;share=null;for(const id of [...tiles.keys()])if(id!==uid)destroyPeer(id);tiles.get(uid)?.box.remove();tiles.delete(uid);if($("[data-join]"))$("[data-join]").disabled=false;$("[data-live]").hidden=true;$("[data-prejoin]").hidden=false;label("cam","Ativar câmera",false);label("share","Compartilhar tela",false);instance="";}
+function cleanup(){restaurarJanela();joined=false;epoch++;clearInterval(loop);clearInterval(clockTimer);pinned=null;activeSpeaker=null;lastCallState="";const oldRoom=room;room=null;oldRoom?.disconnect().catch(()=>{});publicados.clear();page=0;if(recorder?.state==="recording")recorder.stop();else recordCleanup?.();stopMic();camera?.getTracks().forEach(t=>t.stop());share?.getTracks().forEach(t=>t.stop());camera=null;share=null;for(const id of [...tiles.keys()])if(id!==uid)destroyPeer(id);tiles.get(uid)?.box.remove();tiles.delete(uid);if($("[data-join]"))$("[data-join]").disabled=false;$("[data-live]").hidden=true;$("[data-prejoin]").hidden=false;label("cam","Ativar câmera",false);label("share","Compartilhar tela",false);instance="";}
 $("[data-join]").onclick=async()=>{if(busy||joined)return;busy=true;$("[data-join]").disabled=true;try{const s=await request("entrar");instance=s.instancia;joined=true;epoch++;mutedSeq=0;boardVer=-1; $("[data-prejoin]").hidden=true;$("[data-live]").hidden=false;joinedAt=Date.now();clearInterval(clockTimer);clockTimer=setInterval(()=>{const secs=Math.floor((Date.now()-joinedAt)/1000),m=Math.floor(secs/60),s=secs%60;$("[data-clock]").textContent=String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");},1000);localPreview();if(sfu)await connectSfu(s.credenciais);await apply(s,true);loop=setInterval(poll,sfu?1500:1000);status(particular?(s.chamada==="aceita"?"Chamada em andamento":"Chamando… aguardando o outro participante."):"Você está na sala. Ative os dispositivos quando desejar.");await devices().catch(()=>{});}catch(e){status(e.message);if(joined)await request("sair").catch(()=>{});cleanup();}finally{busy=false;}};
 if($("[data-copy]"))$("[data-copy]").onclick=async()=>{try{await navigator.clipboard.writeText(location.href);status("Link copiado. Apenas os convidados têm acesso.");}catch{status("Copie o endereço da barra do navegador.");}};
 function openPanel(a){
@@ -194,6 +194,39 @@ function openPanel(a){
 root.querySelectorAll("[data-close-panel]").forEach(b=>b.onclick=()=>openPanel(null));
 $("[data-decline]")?.addEventListener("click",async()=>{try{await fetch("/chat/reunioes/recusar/",{method:"POST",headers:{"X-CSRF-Token":csrf},body:new URLSearchParams({sala:root.dataset.meet})});}finally{location.assign("/chat/");}});
 label("mic","Ativar microfone",false);label("cam","Ativar câmera",false);label("share","Compartilhar tela",false);
+function restaurarJanela(){
+ if(!pipWindow)return;
+ const w=pipWindow;pipWindow=null;
+ if(pipAnchor?.isConnected)pipAnchor.replaceWith(root);
+ else document.body.append(root);
+ pipAnchor=null;root.classList.remove("meet-floating");if(!w.closed)w.close();
+}
+const floatBtn=$("[data-float]");
+if(floatBtn&&window.documentPictureInPicture){
+ floatBtn.hidden=false;floatBtn.onclick=async()=>{
+  if(pipWindow){restaurarJanela();return;}
+  if(!joined){status("Entre na chamada antes de abrir a janela flutuante.");return;}
+  try{
+   const w=await window.documentPictureInPicture.requestWindow({width:420,height:330});
+   pipWindow=w;pipAnchor=document.createComment("zen-meet");root.before(pipAnchor);
+   for(const l of document.querySelectorAll('link[rel="stylesheet"]')){
+    const link=w.document.createElement("link");link.rel="stylesheet";link.href=l.href;w.document.head.append(link);
+   }
+   w.document.documentElement.className=document.documentElement.className;
+   w.document.body.className=document.body.className;
+   root.classList.add("meet-floating");openPanel(null);
+   w.document.body.append(root);
+   w.addEventListener("pagehide",()=>{if(pipWindow===w)restaurarJanela();},{once:true});
+  }catch(e){status("Janela flutuante indisponível: "+e.message);}
+ };
+}
+$("[data-meet-back]")?.addEventListener("click",e=>{
+ if(!joined)return;
+ e.preventDefault();
+ if(window.opener&&!window.opener.closed){window.opener.focus();return;}
+ status("Para continuar a reunião, abra o Zen em outra aba ou use Janela flutuante.");
+});
+
 root.addEventListener("click",async e=>{
  const b=e.target.closest("[data-action]");if(!b||!joined||actionBusy)return;
  const a=b.dataset.action;actionBusy=true;

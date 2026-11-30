@@ -141,7 +141,7 @@ export function criarApp(deps) {
       res.locals.ve_aba = (aba) => {
         if(!req.usuario || req.usuario.senha_provisoria)return false;
         if(aba==="equipe"&&req.podeOrganograma)return true;
-        if(aba==="chat"&&req.corp&&(req.corp.setor||pleno(req.corp)))return true;
+        if(["chat","agenda"].includes(aba)&&req.corp&&(req.corp.setor||pleno(req.corp)))return true;
         if(req.corp&&!pleno(req.corp)&&req.corp.setor!=="marketing"&&["metricas","influenciadores","perfis"].includes(aba))return false;
         return veAba(req.usuario,aba,efetivas);
       };

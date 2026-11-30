@@ -364,6 +364,10 @@ export const MIGRACOES = [
   { id:"0046_chat_setores_fixos", descricao:"Um contato permanente por solicitante e setor, sem expor os grupos internos.", async aplicar(tx){
     await tx.executarDdl(["CREATE TABLE core_chat_setor (usuario_id integer NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE, setor varchar(30) NOT NULL, conversa_id integer NOT NULL UNIQUE REFERENCES core_conversa(id) ON DELETE CASCADE, PRIMARY KEY(usuario_id,setor))"]);
   } },
+  { id:"0047_agenda_reunioes_equipes", descricao:"Vínculos de reuniões com os calendários das equipes.", async aplicar(tx){
+    await tx.executarDdl(["CREATE TABLE core_meet_equipe (reuniao_id varchar(36) NOT NULL REFERENCES core_meet_agenda(id) ON DELETE CASCADE, equipe_id integer NOT NULL REFERENCES core_equipe(id) ON DELETE CASCADE, PRIMARY KEY(reuniao_id,equipe_id))","CREATE INDEX core_meet_equipe_equipe ON core_meet_equipe(equipe_id)"]);
+    await tx.executar("INSERT INTO core_meet_equipe(reuniao_id,equipe_id) SELECT DISTINCT c.reuniao_id,m.equipe_id FROM core_meet_convite c JOIN core_responsavel r ON r.usuario_id=c.usuario_id JOIN core_equipemembro m ON m.pessoa_id=r.id");
+  } },
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

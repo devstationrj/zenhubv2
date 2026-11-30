@@ -11,6 +11,7 @@ import {
   CANAIS, STATUS_INFLUENCIADOR, STATUS_PROJETO, TIPOS_AGENDA, TIPOS_ARQUIVO, VISIBILIDADES_AGENDA, rotuloDe,
 } from "./modelos.js";
 import { filtroDaAgenda, equipesDoItem } from "./agenda.js";
+import { reunioesEntre } from "./agenda-reunioes.js";
 import { EQUIPE_DO_ARQUIVO, filtroDeEquipe } from "./alcance-equipe.js";
 export { alcanceDaAgenda } from "./agenda.js";
 import { CARTOES_RECEBIDOS_NO_CHAT } from "./demandas-chat.js";
@@ -92,9 +93,9 @@ async function demandasEntre(banco, inicio, fim, alcance) {
 
 /** Os itens da agenda e as demandas com prazo, juntos, na ordem do calendario. */
 async function itensEDemandasEntre(banco, inicio, fim, alcance) {
-  const [itens, demandas] = await Promise.all([itensEntre(banco, inicio, fim, alcance), demandasEntre(banco, inicio, fim, alcance)]);
-  if (!demandas.length) return itens;
-  return [...itens, ...demandas].sort((a, b) => a.data.localeCompare(b.data) || Number(a.demanda) - Number(b.demanda) || (a.hora === null) - (b.hora === null) || String(a.hora ?? "").localeCompare(String(b.hora ?? "")));
+  const [itens, demandas, reunioes] = await Promise.all([itensEntre(banco, inicio, fim, alcance), demandasEntre(banco, inicio, fim, alcance), reunioesEntre(banco,inicio,fim,alcance)]);
+  if (!demandas.length&&!reunioes.length) return itens;
+  return [...itens, ...demandas,...reunioes].sort((a, b) => a.data.localeCompare(b.data) || Number(a.demanda) - Number(b.demanda) || (a.hora === null) - (b.hora === null) || String(a.hora ?? "").localeCompare(String(b.hora ?? "")));
 }
 
 /** "Matheus Passos" -> "MP", "Thais" -> "TH": a bolinha do responsavel no cartao. */
