@@ -22,7 +22,8 @@
     "test:pg": "node --env-file-if-exists=.env.teste --test --test-timeout=60000 \"test/**/*.test.js\"",
     "build": "node frontend/fonte/construir.mjs",
     "lint": "eslint backend scripts frontend/static/js frontend/fonte/construir.mjs frontend/fonte/tailwind.mjs *.config.js",
-    "auditar": "npm run lint && knip --no-progress --no-config-hints && node scripts/auditar-recursos.mjs"
+    "auditar": "npm run lint && knip --no-progress --no-config-hints && node scripts/auditar-recursos.mjs",
+    "demo:render": "node backend/servidor-homologacao.js"
   },
   "dependencies": {
     "busboy": "^1.6.0",

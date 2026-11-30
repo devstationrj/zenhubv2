@@ -93,7 +93,7 @@ $("[data-unlock-audio]")?.addEventListener("click",()=>{room?.startAudio().catch
 function destroyPeer(id){const p=peers.get(id);if(p){p.pc.onicecandidate=null;p.pc.ontrack=null;p.pc.close();peers.delete(id);}tiles.get(id)?.box.remove();tiles.delete(id);if(pinned===id)pinned=null;layoutTiles();}
 async function sendSignal(p,sinal){if(joined&&peers.get(p.id)===p)await request("sinal",{para:p.id,instancia:p.instance,sinal});}
 async function createPeer(other){
- const pc=new RTCPeerConnection({iceServers:[]}),p={pc,id:other.id,instance:other.instancia,ice:[],remote:false,stream:new MediaStream()};
+ const pc=new RTCPeerConnection({iceServers:location.protocol==="https:"?[{urls:"stun:stun.l.google.com:19302"}]:[]}),p={pc,id:other.id,instance:other.instancia,ice:[],remote:false,stream:new MediaStream()};
  if(uid<other.id){p.audio=pc.addTransceiver("audio",{direction:"sendrecv"});p.video=pc.addTransceiver("video",{direction:"sendrecv"});}peers.set(other.id,p);
  const t=tile(other.id,other.nome);t.v.srcObject=p.stream;
  pc.ontrack=e=>{if(!p.stream.getTracks().includes(e.track))p.stream.addTrack(e.track);t.v.play().catch(()=>status("Clique no vídeo para liberar o áudio."));t.v.onclick=()=>t.v.play().catch(()=>{});e.track.onmute=layoutTiles;e.track.onunmute=layoutTiles;layoutTiles();};
