@@ -3,6 +3,7 @@
 import path from "node:path";
 
 import * as contas from "../../dominio/contas.js";
+import { listarSessoes, revogarSessoes } from "../../dominio/gestao-sessoes.js";
 import { iniciaisDe } from "../../dominio/equipes.js";
 import { estaAberta as pesquisaAberta } from "../../dominio/pesquisa.js";
 import { conferirSenha, hashSenha, precisaRehash } from "../../dominio/senhas.js";
@@ -249,6 +250,20 @@ export function registrarContas(app, ctx) {
     });
   };
   app.route(ROTAS.senha_propria).get(exigirLogin, senhaPropria).post(exigirLogin, senhaPropria);
+
+  app.get("/contas/sessoes/", exigirLogin, async(req,res)=>{
+    const sessoes=await listarSessoes(banco,config,req.usuario.id,req.sessao.idHash);
+    return res.renderizar("paginas/sessoes.html",{aba:"",titulo:"Segurança da conta",subtitulo:"Gerencie seus dispositivos e sessões",sessoes,revogadas:req.query.revogadas==="1"});
+  });
+  app.post("/contas/sessoes/revogar/", exigirLogin, async(req,res)=>{
+    const alvo=typeof req.body.alvo==="string"?req.body.alvo:"";
+    const ids=await revogarSessoes(banco,config,req.usuario.id,req.sessao.idHash,alvo);
+    if(ids===null)return res.status(404).renderizar("paginas/404.html",{titulo:"Sessão indisponível",mensagem:"A sessão não existe ou já foi encerrada."});
+    for(const id of ids)hub.fecharDaSessao(id);
+    if(alvo==="outras")hub.fecharDaConta(req.usuario.id,{exceto:req.sessao.idHash});
+    anotar("sessoes_revogadas",req.usuario.id);
+    return res.redirect(303,"/contas/sessoes/?revogadas=1");
+  });
 
   // "Trocar o meu nome de usuario". So a senha confirma: e a mesma barreira da
   // troca de senha, sem obrigar a pessoa a inventar uma senha nova junto.
