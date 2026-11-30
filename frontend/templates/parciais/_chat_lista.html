@@ -71,8 +71,9 @@
 {% else %}
 <a class="chat-voltar-lista" href="{{ url('chat') }}">&larr; Voltar às conversas</a>
 {% endif %}
-{% if not arquivados %}<div class="zen-chat-shortcuts"><a href="/chat/setores/">Setores</a><a href="/chat/reunioes/?agendar=1">Marcar reunião</a></div>{% endif %}
+{% if not arquivados %}<div class="zen-chat-shortcuts"><a href="/chat/reunioes/?agendar=1">Marcar reunião</a></div>{% endif %}
 <div class="chat-conversas" data-chat-conversas>
+  {% if not arquivados %}{% include "parciais/_chat_setores_fixos.html" %}{% endif %}
   {% for s in secoes %}
     {% if s.conversas | length or s.chave != "fixadas" %}
     <section class="chat-secao" data-secao="{{ s.chave }}" aria-label="{{ s.nome }}">
@@ -88,6 +89,7 @@
   {% endfor %}
   {% if diretorio | length %}
   <div class="chat-diretorio" data-chat-diretorio hidden>
+    {% include "parciais/_chat_setores_fixos.html" %}
     {% for s in diretorio %}
       <section class="chat-secao" data-secao="{{ s.chave }}" aria-label="{{ s.nome }}">
         <h3 class="chat-secao-nome">{{ s.nome }}</h3>

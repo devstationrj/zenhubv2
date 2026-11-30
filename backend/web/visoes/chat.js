@@ -7,6 +7,8 @@
 import * as chat from "../../dominio/chat.js";
 import * as esteira from "../../dominio/esteira.js";
 import * as grupos from "../../dominio/grupos.js";
+import { fixadosSetoriais, abrirContatoSetorial, vinculoSetorial } from "../../dominio/chat-setores.js";
+import { nomeSetor } from "../../dominio/corporativo.js";
 import { instanteParaBanco } from "../../dominio/tempo.js";
 import { ROTAS, url } from "../rotas.js";
 import { ehChamadaDeFundo, exigirAba, exigirLogin } from "../seguranca.js";
@@ -57,11 +59,13 @@ export function registrarChat(app, ctx) {
       const g = await grupos.detalheDoGrupo(banco, a.id, hoje());
       a.membros = g.membros;
       a.equipes = g.equipes;
-      a.pode_gerir = grupos.podeGerir(req.usuario, g);
+      a.setorial=await vinculoSetorial(banco,a.id);
+      a.pode_gerir = !a.setorial && grupos.podeGerir(req.usuario, g);
       a.sou_membro = g.membros.some((m) => m.id === pessoa);
       a.encerra_texto = g.encerra_em ? `encerra em ${formatarData(g.encerra_em, "d/m", config.fuso)}` : null;
       const n = g.membros.length;
-      a.subtitulo = `${n} ${n === 1 ? "pessoa" : "pessoas"}${a.encerra_texto ? ` · ${a.encerra_texto}` : ""}${g.encerrado ? " · encerrado" : ""}`;
+      a.subtitulo = a.setorial ? "Contato setorial privado · "+n+" participantes" : `${n} ${n === 1 ? "pessoa" : "pessoas"}${a.encerra_texto ? ` · ${a.encerra_texto}` : ""}${g.encerrado ? " · encerrado" : ""}`;
+      if(a.setorial?.usuario_id===req.usuario.id)a.nome=nomeSetor(a.setorial.setor);
     } else {
       a.subtitulo = "toda a empresa";
     }
@@ -86,6 +90,8 @@ export function registrarChat(app, ctx) {
     for (const c of lista) c.online = c.outro_id ? hub.estaOnline(c.outro_id) : null;
     const zerar = (c) => ({ ...c, nao_lidas: aberta && c.id === aberta.id ? 0 : c.nao_lidas, nova: aberta && c.id === aberta.id ? false : c.nova });
 
+    const setores_fixos=arquivados?[]:await fixadosSetoriais(banco,req.usuario,lista);
+    const meusSetores=new Set(setores_fixos.map(s=>s.conversa_id).filter(Boolean));
     let secoes;
     let diretorio = [];
     // As arquivadas por esta conta e os grupos encerrados: a tela Arquivados, e o
@@ -99,8 +105,8 @@ export function registrarChat(app, ctx) {
       // A conversa aberta conta como comecada, mesmo sem mensagem (senao sumiria da lista ao abrir).
       const comecou = (c) => c.tipo === "equipe" || Boolean(c.ultima_em) || (aberta && c.id === aberta.id);
       secoes = [
-        { chave: "fixadas", nome: "Fixadas", conversas: lista.filter((c) => c.fixada).map(zerar), grupos_de_pessoas: [] },
-        { chave: "conversas", nome: "Conversas", conversas: lista.filter((c) => !c.fixada && comecou(c)).map(zerar), grupos_de_pessoas: [] },
+        { chave: "fixadas", nome: "Fixadas", conversas: lista.filter((c) => c.fixada&&!meusSetores.has(c.id)).map(zerar), grupos_de_pessoas: [] },
+        { chave: "conversas", nome: "Conversas", conversas: lista.filter((c) => !c.fixada && !meusSetores.has(c.id) && comecou(c)).map(zerar), grupos_de_pessoas: [] },
       ];
       const pessoas = await pessoasDaEmpresa(req);
       // Pessoas por equipe (a primeira equipe de cada uma; sem equipe no fim), com a conversa a dois se ja houver.
@@ -133,6 +139,7 @@ export function registrarChat(app, ctx) {
         erro_chat: req.query.erro ? String(req.query.erro).slice(0, 200) : null,
         subtitulo: atual ? atual.subtitulo : arquivados ? "as conversas que você arquivou e os grupos encerrados — o histórico fica" : "a comunicação da empresa inteira",
         secoes,
+        setores_fixos:setores_fixos.map(s=>({...s,nao_lidas:aberta?.id===s.conversa_id?0:s.nao_lidas})),
         arquivados_nao_lidas,
         diretorio,
         arquivados,
@@ -157,6 +164,7 @@ export function registrarChat(app, ctx) {
     const conversa = await conversaDe(req, res);
     if (!conversa) return null;
     if (conversa.tipo !== "grupo") { naoEncontrado(res); return null; }
+    if (await vinculoSetorial(banco,conversa.id)) {res.status(403).type("text/plain").send("Este contato setorial é permanente.");return null;}
     if (!grupos.podeGerir(req.usuario, conversa)) {
       if (ehChamadaDeFundo(req)) res.status(403).json({ ok: false, erro: "Só quem criou o grupo mexe nele." });
       else res.status(403).renderizar("paginas/403.html", { titulo: "Sem permissão", mensagem: "Só quem criou o grupo mexe nele." });
@@ -175,7 +183,7 @@ export function registrarChat(app, ctx) {
   app.get(ROTAS.chat, exigirAba("chat"), async (req, res) => {
     const lista = await chat.conversasDaConta(banco, req.usuario);
     const primeira = lista.find((c) => c.ultima_em) ?? lista.find((c) => c.tipo === "geral") ?? lista[0];
-    if (primeira) return res.redirect(url("conversa", primeira.id));
+    if (primeira) return res.redirect(url("conversa", primeira.id)+(req.query.erro?"?erro="+encodeURIComponent(String(req.query.erro).slice(0,200)):""));
     return tela(req, res, null);
   });
 
@@ -237,6 +245,7 @@ export function registrarChat(app, ctx) {
   app.post(ROTAS.fixar_conversa, exigirAba("chat"), async (req, res) => {
     const conversa = await conversaDe(req, res);
     if (!conversa) return;
+    if((await vinculoSetorial(banco,conversa.id))?.usuario_id===req.usuario.id)return res.status(403).type("text/plain").send("Os setores ficam fixos.");
     const fixada = await gravar.fixar(req.usuario, conversa.id);
     if (ehChamadaDeFundo(req)) return res.status(200).json({ ok: true, fixada });
     return res.redirect(url("conversa", conversa.id));
@@ -246,6 +255,7 @@ export function registrarChat(app, ctx) {
   app.post(ROTAS.arquivar_conversa, exigirAba("chat"), async (req, res) => {
     const conversa = await conversaDe(req, res);
     if (!conversa) return;
+    if((await vinculoSetorial(banco,conversa.id))?.usuario_id===req.usuario.id)return res.status(403).type("text/plain").send("Os setores ficam fixos.");
     const arquivada = await gravar.arquivar(req.usuario, conversa.id);
     if (ehChamadaDeFundo(req)) return res.status(200).json({ ok: true, arquivada });
     return res.redirect(arquivada ? url("chat") : url("conversa", conversa.id));
@@ -262,7 +272,7 @@ export function registrarChat(app, ctx) {
     const fora = (await pessoasDaEmpresa(req)).map((p) => ({ ...p, pessoa_id: pessoasPorId.find((l) => l.usuario_id === p.id)?.id ?? null })).filter((p) => p.pessoa_id && !dentro.has(p.pessoa_id));
     return res.renderizar("paginas/chat_membros.html", {
       aba: "chat", titulo: g.nome, subtitulo: `${g.membros.length} ${g.membros.length === 1 ? "pessoa" : "pessoas"} no grupo`,
-      grupo: g, pode_gerir: grupos.podeGerir(req.usuario, g), fora, minha_pessoa: req.usuario.responsavel?.id ?? null,
+      grupo: g, pode_gerir: !await vinculoSetorial(banco,g.id)&&grupos.podeGerir(req.usuario, g), fora, minha_pessoa: req.usuario.responsavel?.id ?? null,
     });
   });
 
@@ -317,6 +327,7 @@ export function registrarChat(app, ctx) {
     if (!conversa) return;
     const pessoa = req.usuario.responsavel?.id ?? null;
     if (conversa.tipo !== "grupo" || !pessoa) return naoEncontrado(res);
+    if(await vinculoSetorial(banco,conversa.id))return res.status(403).type("text/plain").send("Este contato setorial é permanente.");
     await grupos.removerPessoa(banco, conversa.id, pessoa);
     await chat.avisarListasDaConversa(banco, hub, conversa.id, [req.usuario.id]);
     hub.publicar(chat.assuntoDa(conversa.id));
@@ -328,32 +339,30 @@ export function registrarChat(app, ctx) {
   app.get(ROTAS.balao_do_chat, exigirLogin, async (req, res) => {
     if (!req.veAba("chat")) return res.status(404).type("text/plain").send("Não encontrado.");
     const lista = await chat.conversasDaConta(banco, req.usuario);
+    const setores_fixos=await fixadosSetoriais(banco,req.usuario,lista);
+    const ids=new Set(setores_fixos.map(s=>s.conversa_id));
     const dados = {
-      conversas: [...lista.filter(c=>c.tipo==="equipe"),...lista.filter(c=>c.tipo!=="equipe"&&(c.nao_lidas>0||c.ultima))].slice(0,30),
+      setores_fixos,
+      conversas: [...lista.filter(c=>c.tipo==="equipe"),...lista.filter(c=>c.tipo!=="equipe"&&!ids.has(c.id)&&(c.nao_lidas>0||c.ultima))].slice(0,30),
       nao_lidas: lista.reduce((n, c) => n + c.nao_lidas, 0),
     };
     return paginaOuBloco(req, res, { pagina: "parciais/_balao.html", blocos: { balao: "parciais/_balao.html" }, dados });
   });
 
   // O chat rápido usa exatamente as mesmas conversas, autorização e gravações.
-  app.get("/chat/setores/", exigirAba("chat"), async(req,res)=>{
-    const setores=await banco.consultar("SELECT DISTINCT p.setor FROM core_corp_perfil p JOIN auth_user u ON u.id=p.usuario_id WHERE p.setor IS NOT NULL AND u.is_active=1");
-    const {SETORES}=await import("../../dominio/corporativo.js");
-    const pessoas=await banco.consultar("SELECT p.setor,r.id pessoa_id,r.nome,u.id FROM core_corp_perfil p JOIN auth_user u ON u.id=p.usuario_id JOIN core_responsavel r ON r.usuario_id=u.id WHERE u.is_active=1 AND r.ativo=1 ORDER BY r.nome");
-    return res.renderizar("paginas/chat-setores.html",{aba:"chat",titulo:"Contatar setores",setores:SETORES.map(s=>({...s,pessoas:pessoas.filter(p=>p.setor===s.id&&p.id!==req.usuario.id)}))});
-  });
+  // Compatibilidade: endereço anterior não abre um diretório separado.
+  app.get("/chat/setores/", exigirAba("chat"), (_req,res)=>res.redirect(303,url("chat")));
   app.post("/chat/setores/contatar/", exigirAba("chat"), async(req,res)=>{
-    const {SETORES}=await import("../../dominio/corporativo.js");
-    const setor=SETORES.find(s=>s.id===req.body.setor),texto=String(req.body.texto||"").trim();
-    if(!setor||!texto||[...texto].length>2000)return res.status(400).type("text/plain").send("Informe o setor e a mensagem.");
-    const membros=await banco.consultar("SELECT r.id FROM core_corp_perfil p JOIN auth_user u ON u.id=p.usuario_id JOIN core_responsavel r ON r.usuario_id=u.id WHERE p.setor=? AND u.is_active=1 AND r.ativo=1 AND u.id<>?",[setor.id,req.usuario.id]);
-    if(!membros.length)return res.status(409).type("text/plain").send("Nenhum colaborador ativo disponível neste setor.");
-    const nome=("Contato · "+setor.nome+" · "+(req.usuario.nome||req.usuario.username)).slice(0,80);
-    const g=await grupos.criarGrupo(banco,req.usuario,{nome,pessoas:membros.map(p=>p.id),hoje:hoje()});
-    if(!g.id)return res.status(400).type("text/plain").send(g.erro||"Não foi possível iniciar o contato.");
-    await gravar.enviar(req.usuario,{id:g.id},texto);
-    await chat.avisarListasDaConversa(banco,hub,g.id);
-    return res.redirect(303,url("conversa",g.id));
+    const r=await abrirContatoSetorial(banco,req.usuario,req.body.setor);
+    if(!r.id){
+      if(ehChamadaDeFundo(req))return res.status(r.status||400).json({erro:r.erro});
+      return res.redirect(303,url("chat")+"?erro="+encodeURIComponent(r.erro));
+    }
+    // Compatibilidade com o formulário anterior: texto opcional.
+    if(req.body.texto)await gravar.enviar(req.usuario,{id:r.id},req.body.texto);
+    await chat.avisarListasDaConversa(banco,hub,r.id);
+    if(ehChamadaDeFundo(req))return res.json({id:r.id});
+    return res.redirect(303,url("conversa",r.id));
   });
   app.get("/chat/rapido/contatos/", exigirAba("chat"), async(req,res)=>{
     const contatos=await pessoasDaEmpresa(req);
@@ -370,7 +379,8 @@ export function registrarChat(app, ctx) {
     if(!c)return res.status(404).json({erro:"Conversa indisponível."});
     const lista=await chat.mensagens(banco,id,req.usuario,{limite:60});
     const info=(await chat.conversasDaConta(banco,req.usuario)).find(x=>x.id===id);
-    res.json({nome:info?.nome||c.nome||"Conversa",tipo:c.tipo,encerrado:!!c.encerrado,mensagens:lista.map(m=>({id:m.id,texto:m.texto||"",tipo:m.tipo,autor:m.autor||"Colaborador",minha:m.minha}))});
+    const setor=await vinculoSetorial(banco,c.id);
+    res.json({nome:setor?.usuario_id===req.usuario.id?nomeSetor(setor.setor):info?.nome||c.nome||"Conversa",tipo:c.tipo,encerrado:!!c.encerrado,mensagens:lista.map(m=>({id:m.id,texto:m.texto||"",tipo:m.tipo,autor:m.autor||"Colaborador",minha:m.minha}))});
   });
   app.post("/chat/rapido/:pk/lida/", exigirAba("chat"), async(req,res)=>{
     const id=idDe(req.params.pk);

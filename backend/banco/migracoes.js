@@ -361,6 +361,9 @@ export const MIGRACOES = [
       "CREATE INDEX core_meet_convite_usuario ON core_meet_convite(usuario_id)"
     ]);
   } },
+  { id:"0046_chat_setores_fixos", descricao:"Um contato permanente por solicitante e setor, sem expor os grupos internos.", async aplicar(tx){
+    await tx.executarDdl(["CREATE TABLE core_chat_setor (usuario_id integer NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE, setor varchar(30) NOT NULL, conversa_id integer NOT NULL UNIQUE REFERENCES core_conversa(id) ON DELETE CASCADE, PRIMARY KEY(usuario_id,setor))"]);
+  } },
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

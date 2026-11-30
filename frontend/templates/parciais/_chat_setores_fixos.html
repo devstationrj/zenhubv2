@@ -1,0 +1,11 @@
+<section class="chat-secao zen-setores-fixos" data-secao="setores" aria-label="Setores fixos">
+  <h3 class="chat-secao-nome">Setores fixos <span class="zen-setor-pin" aria-hidden="true">◆</span></h3>
+  {% for s in setores_fixos %}
+  <form method="post" action="/chat/setores/contatar/" class="chat-item-linha{% if atual and s.conversa_id == atual.id %} atual{% endif %}" data-nome="{{ s.nome | lower }}" {% if s.conversa_id %}data-conversa-item="{{ s.conversa_id }}"{% endif %} data-novas="{{ s.nao_lidas }}" data-setor-fixo="{{ s.id }}">
+    <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="setor" value="{{ s.id }}">
+    <button type="submit" class="chat-item{% if s.nao_lidas %} com-novas{% endif %}" {% if not s.disponivel %}disabled title="Sem outro colaborador ativo"{% endif %}>
+      <span class="avatar avatar-eq zen-setor-avatar">{{ s.iniciais }}</span><span class="chat-item-texto"><b>{{ s.nome }}</b><small>{% if not s.disponivel %}Sem colaboradores disponíveis{% elif s.ultima %}{{ s.ultima.texto }}{% else %}Contato setorial{% endif %}</small></span>{% if s.nao_lidas %}<span class="chat-novas">{{ s.nao_lidas }}</span>{% endif %}
+    </button>
+  </form>
+  {% endfor %}
+</section>

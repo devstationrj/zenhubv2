@@ -3,8 +3,10 @@
   <b>Chat rápido</b>
   <a class="btn tiny ghost" href="{{ url('chat') }}">Abrir o chat</a>
 </div>
-<div class="zen-chat-busca"><button type="button" class="btn tiny" data-rapido-contatos>Nova conversa</button><a class="btn tiny ghost" href="/chat/setores/">Setores</a><a class="btn tiny ghost" href="/chat/reunioes/?agendar=1">Marcar reunião</a></div>
+<div class="zen-chat-busca"><button type="button" class="btn tiny" data-rapido-contatos>Nova conversa</button><a class="btn tiny ghost" href="/chat/reunioes/?agendar=1">Marcar reunião</a></div>
 <div class="balao-lista">
+{% include "parciais/_chat_setores_fixos.html" %}
+<h3 class="chat-secao-nome zen-rapido-conversas">Conversas e grupos</h3>
   {% for c in conversas %}
     <a class="chat-item {% if c.nao_lidas %}com-novas{% endif %}" href="{{ url('conversa', c.id) }}" data-rapido-conversa="{{ c.id }}">
       {% if c.foto %}<img class="avatar avatar-foto" src="/media/{{ c.foto }}" alt="" width="32" height="32">{% else %}<span class="avatar {% if c.equipe_cor %}cor-{{ c.equipe_cor }} avatar-eq{% endif %}">{{ c.iniciais }}</span>{% endif %}
