@@ -1,0 +1,15 @@
+<dialog class="zen-command" data-zen-command aria-labelledby="zen-command-title">
+  <div class="zen-command-head"><h2 id="zen-command-title">Comandos da Central</h2><button type="button" class="btn tiny" data-zen-command-close>Fechar</button></div>
+  <div class="zen-command-body">
+    <label for="zen-command-search">Buscar módulos e ações disponíveis</label>
+    <input id="zen-command-search" type="search" data-zen-query placeholder="Ex.: agenda, reunião, chamado" autocomplete="off">
+    <ul class="zen-command-results" data-zen-results></ul>
+    <p data-zen-empty hidden>Nenhum atalho encontrado.</p>
+    <div hidden>
+      {% if ve_aba("chat") %}<a data-zen-action data-zen-label="Reuniões" href="/chat/reunioes/">Reuniões</a>{% endif %}
+      {% if ve_aba("demandas") %}<a data-zen-action data-zen-label="Nova demanda" href="{{ url('criar_cartao') }}">Nova demanda</a>{% endif %}
+      {% if corp and (corp.setor or corp_pleno) %}<a data-zen-action data-zen-label="Nova demanda interna" href="{{ url('corporativo') }}?aba=nova">Nova demanda interna</a>{% endif %}
+    </div>
+  </div>
+  <div class="zen-command-foot"><span>Enter abre o primeiro resultado · ★ favorita</span><label>Exibição <select data-zen-density><option value="comfortable">Confortável</option><option value="compact">Compacta</option></select></label></div>
+</dialog>
