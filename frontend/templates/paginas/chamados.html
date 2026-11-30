@@ -36,7 +36,7 @@
     <section class="panel"><header><h2>Meus atendimentos recentes</h2></header><div class="body">{% include "parciais/_ti-lista.html" %}</div></section>
   {% elif tab == "novo" %}
     <div class="sectionhead centro"><p>Selecione a natureza do pedido. O prestador autorizado fará a triagem, classificação e priorização.</p></div>
-    <form class="panel" method="post" action="{{ url('criar_chamado') }}">
+    <form class="panel" method="post" action="{{ url('criar_chamado') }}" data-zen-dirty>
       <div class="body ti-form">
         <input type="hidden" name="_csrf" value="{{ csrf }}">
         <div class="ti-opcoes">
@@ -46,9 +46,9 @@
         <label class="field"><span>Qual área pode ajudar?</span><select name="setor" required><option value="">Selecione a área de atendimento</option>{% for s in setores %}<option value="{{ s.id }}">{{ s.nome }}</option>{% endfor %}</select></label>
         <div class="ti-ajudas">{% for s in setores %}<p class="tip"><b>{{ s.nome }}</b> — {{ s.ajuda }}</p>{% endfor %}</div>
         <label class="field"><span>Assunto</span><input name="titulo" required minlength="8" maxlength="140" placeholder="Resuma o pedido ou a falha"></label>
-        <label class="field"><span>Descrição</span><textarea name="descricao" required minlength="15" maxlength="5000" rows="5" placeholder="O que precisa ser feito? O que está sendo afetado?"></textarea></label>
+        <label class="field"><span>Descrição</span><textarea name="descricao" required minlength="15" maxlength="5000" rows="5" data-zen-length placeholder="O que precisa ser feito? O que está sendo afetado?"></textarea><small class="zen-length-count" data-zen-length-count>0 / 5000 caracteres</small></label>
         <p class="tip">Não inclua senhas, tokens ou dados sensíveis. Prioridade e SLA são definidos pela equipe responsável.</p>
-        <div class="ti-acoes"><button class="btn primary" type="submit">Enviar chamado</button></div>
+        <div class="ti-acoes"><button class="btn primary" type="submit">Enviar chamado</button><span class="zen-form-status" data-zen-dirty-status role="status"></span></div>
       </div>
     </form>
   {% elif tab == "permissoes" %}
