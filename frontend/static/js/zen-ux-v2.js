@@ -35,6 +35,8 @@
   }
   function render(){
     const q=normalize(input.value.trim());
+    const link=dialog.querySelector("[data-zen-search-link]");
+    if(link){const destino=new URL(link.href,location.href);destino.searchParams.set("q",input.value.trim());link.href=destino.pathname+destino.search;}
     list.replaceChildren();
     const rows=[...entries.values()].filter(x=>normalize(x.label+' '+x.group).includes(q)).sort((a,b)=>Number(prefs.favorites.includes(b.href))-Number(prefs.favorites.includes(a.href)));
     for(const item of rows){
@@ -51,7 +53,7 @@
   trigger.addEventListener('click',open);
   dialog.querySelector('[data-zen-command-close]').addEventListener('click',()=>dialog.close());
   input.addEventListener('input',render);
-  input.addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefault();list.querySelector('a')?.focus();}if(e.key==='Enter'){const first=list.querySelector('a');if(first){e.preventDefault();first.click();}}});
+  input.addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefault();list.querySelector('a')?.focus();}if(e.key==='Enter'){const first=list.querySelector('a');if(first){e.preventDefault();first.click();}else if(input.value.trim().length>=2){e.preventDefault();dialog.querySelector('[data-zen-search-link]')?.click();}}});
   document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.altKey&&e.key.toLowerCase()==='k'){e.preventDefault();open();}});
   density.addEventListener('change',()=>{prefs.density=density.value==='compact'?'compact':'comfortable';save();applyDensity();});
   dialog.addEventListener('close',()=>trigger.focus());
