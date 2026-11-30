@@ -6,6 +6,8 @@
 // nao ha como o link apontar para uma rota que nao existe.
 
 export const ROTAS = {
+  zen_meu_dia: "/meu-dia/",
+  zen_busca: "/busca/", 
   visao_geral: "/",
   preferencia_visao: "/visao/preferencia/",
 
