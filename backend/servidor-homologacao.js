@@ -15,7 +15,7 @@ if(url!=="sqlite:///demo-render.sqlite3"){
   const db=new URL(url);
   if(!["postgres:","postgresql:"].includes(db.protocol)||db.pathname!=="/central_zen_demo_db"||db.username!=="central_zen_demo_db_user"||!/^dpg-dc4q81tg1s2s73fds6m0-a(?:\.|$)/.test(db.hostname))throw Error("DATABASE_URL não corresponde ao banco pessoal de demonstração autorizado.");
 }
-const config=montarConfig({DEBUG:"False",SECRET_KEY:process.env.SECRET_KEY,DATABASE_URL:url,HOST:"0.0.0.0",PORT:process.env.PORT||"10000",RENDER_EXTERNAL_HOSTNAME:process.env.RENDER_EXTERNAL_HOSTNAME,MEDIA_ROOT:RAIZ+"/media-demo-render"});
+const config=montarConfig({DEBUG:"False",SECRET_KEY:process.env.SECRET_KEY,MFA_KEY:process.env.MFA_KEY,DATABASE_URL:url,HOST:"0.0.0.0",PORT:process.env.PORT||"10000",RENDER_EXTERNAL_HOSTNAME:process.env.RENDER_EXTERNAL_HOSTNAME,MEDIA_ROOT:RAIZ+"/media-demo-render"});
 config.homologacao=true;
 const banco=abrirBanco(url,RAIZ);
 try{
