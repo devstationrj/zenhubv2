@@ -9,5 +9,6 @@ document.addEventListener('click', (evento) => {
   if (window.getSelection()?.toString()) return;
   const cartao = evento.target.closest('.cartao-clicavel');
   const destino = cartao?.querySelector('a.abrir-cartao') ?? cartao?.querySelector('a.editar-cartao');
-  if (destino) window.location.assign(destino.href);
+  if (destino?.hasAttribute('data-zen-drawer-open')) destino.click();
+  else if (destino) window.location.assign(destino.href);
 });
