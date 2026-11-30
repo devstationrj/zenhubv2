@@ -31,7 +31,7 @@
       if(output)output.textContent=input.value.length+' / '+input.maxLength+' caracteres';
     }
   });
-  document.addEventListener('vivo:depois',setup);
+  document.addEventListener('vivo:depois',setup,true);
   const forms=[...document.querySelectorAll('form[data-zen-dirty]')];
   const snapshot=form=>JSON.stringify([...new FormData(form)].filter(([key])=>key!=='_csrf'));
   const initial=new Map(forms.map(form=>[form,snapshot(form)]));
