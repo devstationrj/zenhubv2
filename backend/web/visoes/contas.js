@@ -5,7 +5,7 @@ import path from "node:path";
 import * as contas from "../../dominio/contas.js";
 import { iniciaisDe } from "../../dominio/equipes.js";
 import { estaAberta as pesquisaAberta } from "../../dominio/pesquisa.js";
-import { conferirSenha, hashSenha } from "../../dominio/senhas.js";
+import { conferirSenha, hashSenha, precisaRehash } from "../../dominio/senhas.js";
 import { DEFINICAO_PEDIR_ACESSO, DEFINICAO_SENHA_PROPRIA, DEFINICAO_USUARIO_PROPRIO } from "../definicoes.js";
 import { Formulario } from "../formulario.js";
 import { registrarAuditoria } from "../auditoria.js";
@@ -27,7 +27,7 @@ export function registrarContas(app, ctx) {
   // Conferir uma senha custa tempo de CPU. Quando a conta nao existe, conferimos
   // contra um hash de mentira: o tempo da resposta nao entrega quais usuarios existem.
   let hashDeMentira = null;
-  const mentira = async () => (hashDeMentira ??= await hashSenha("ninguem-usa-esta-senha"));
+  const mentira = () => (hashDeMentira ??= hashSenha("ninguem-usa-esta-senha").catch(erro=>{hashDeMentira=null;throw erro;}));
 
   /**
    * Quem ja entrou neste navegador (cookie assinado, seguranca.js), para a tela de
@@ -121,7 +121,7 @@ export function registrarContas(app, ctx) {
 
   app.post(ROTAS.entrar, async (req, res) => {
     const login = String(req.body.username ?? "").slice(0, 150);
-    const senha = String(req.body.password ?? "").slice(0, 200);
+    const senha = typeof req.body.password === "string" ? req.body.password : "";
     const ip = req.ip;
 
     if (limite.bloqueado(ip, login)) {
@@ -130,7 +130,7 @@ export function registrarContas(app, ctx) {
     }
 
     const conta = await contas.buscarPorUsername(banco, login);
-    const confere = await conferirSenha(senha, conta?.password ?? (await mentira()));
+    const confere = senha.length<=200 && await conferirSenha(senha, conta?.password ?? (await mentira()));
     if (!conta || !confere || !conta.is_active) {
       limite.falhou(ip, login);
       anotar("entrada_recusada");
@@ -138,10 +138,17 @@ export function registrarContas(app, ctx) {
       // errada" — mas so se a senha for a do pedido: o aviso nao entrega a quem
       // chuta um e-mail que existe um pedido com ele.
       const pedido = !conta ? await contas.pedidoPorEmail(banco, login) : null;
-      const ehQuemPediu = Boolean(pedido) && (await conferirSenha(senha, pedido.password));
+      const ehQuemPediu = senha.length<=200 && Boolean(pedido) && (await conferirSenha(senha, pedido.password));
       return telaDeEntrada(req, res, { erro: ehQuemPediu ? ERRO_PENDENTE : ERRO_DE_LOGIN });
     }
 
+    // Rehash só após prova da senha. Compare-and-swap evita sobrescrever troca concorrente.
+    if (precisaRehash(conta.password)) {
+      const novo = await hashSenha(senha);
+      const gravado = await banco.executar("UPDATE auth_user SET password = ? WHERE id = ? AND password = ? AND is_active = ?", [novo, conta.id, conta.password, true]);
+      if (!Number(gravado.alterados)) return telaDeEntrada(req,res,{erro:ERRO_DE_LOGIN});
+      conta.password = novo;
+    }
     limite.acertou(ip, login);
     await contas.registrarLogin(banco, conta.id);
     await iniciarSessaoDe(req, res, { config, banco }, conta.id);
