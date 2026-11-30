@@ -79,3 +79,10 @@ html[data-zen-density="compact"] .area-trabalho .zen-day-row{padding:7px 0}
 @media(prefers-reduced-motion:reduce){
  .area-trabalho :is(.panel,.btn,.navtopo,.aba,.registro-card,.arquivo-card,.zen-drawer,.zen-command,.chat-item){transition:none!important;animation:none!important}
 }
+
+/* Azul de ação com texto branco legível no tema escuro, sem mudar gráficos. */
+:root[data-tema="noite"] .area-trabalho :is(.btn.primary,.nav-alternar){background:#2454c6;border-color:#6995ff;color:#fff}
+:root[data-tema="noite"] .area-trabalho :is(.btn.primary,.nav-alternar):hover{background:#1e47ac;color:#fff}
+.area-trabalho .zen-day-head h2{font-size:20px}
+.area-trabalho .zen-day-card .empty{border:0;padding:6px 0}
+.area-trabalho .zen-filter-tools small{font-variant-numeric:tabular-nums}
