@@ -36,6 +36,7 @@ import { registrarDemandas } from "./visoes/demandas.js";
 import { registrarEsteira } from "./visoes/esteira.js";
 import { registrarMural } from "./visoes/mural.js";
 import { registrarChat } from "./visoes/chat.js";
+import { registrarReunioes } from "./visoes/reunioes.js";
 import { registrarNotificacoes } from "./visoes/notificacoes.js";
 import { registrarPush } from "./visoes/push.js";
 import { registrarAjusteDeImagem } from "./visoes/ajuste-imagem.js";
@@ -140,6 +141,7 @@ export function criarApp(deps) {
       res.locals.ve_aba = (aba) => {
         if(!req.usuario || req.usuario.senha_provisoria)return false;
         if(aba==="equipe"&&req.podeOrganograma)return true;
+        if(aba==="chat"&&req.corp&&(req.corp.setor||pleno(req.corp)))return true;
         if(req.corp&&!pleno(req.corp)&&req.corp.setor!=="marketing"&&["metricas","influenciadores","perfis"].includes(aba))return false;
         return veAba(req.usuario,aba,efetivas);
       };
@@ -249,6 +251,7 @@ export function criarApp(deps) {
   registrarDemandas(app, ctx);
   registrarEsteira(app, ctx);
   registrarMural(app, ctx);
+  registrarReunioes(app, ctx);
   registrarChat(app, ctx);
   registrarNotificacoes(app, ctx);
   registrarPush(app, ctx);

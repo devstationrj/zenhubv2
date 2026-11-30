@@ -1,0 +1,36 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { subir } from "./apoio-web.js";
+
+test("salas temporárias: convites e moderação com autorização real",async t=>{
+ const s=await subir();t.after(()=>s.encerrar());
+ const id1=await s.criarConta("reuniao-admin","Administracao",{superusuario:true});
+ const id2=await s.criarConta("reuniao-convidado","Marketing",{superusuario:true});
+ await s.criarConta("reuniao-terceiro","Marketing",{superusuario:true});
+ const a=s.navegador(),b=s.navegador(),c=s.navegador();
+ await a.entrar("reuniao-admin");await b.entrar("reuniao-convidado");await c.entrar("reuniao-terceiro");
+ const base="/chat/reunioes/";
+ assert.equal((await a.get(base)).status,200);
+ const r=await a.post(base+"nova/",{titulo:"Sala de teste",convidados:String(id2)});
+ assert.equal(r.status,303);
+ const path=r.local;
+ assert.equal((await b.get(path)).status,200);
+ assert.equal((await c.get(path)).status,404);
+ const acao=(n,acao,dados={},instancia="")=>n.post(path+"acao/",{acao,dados:JSON.stringify(dados),instancia});
+ const ja=await acao(a,"entrar"),jb=await acao(b,"entrar");
+ assert.equal(ja.status,200);assert.equal(jb.status,200);
+ const ia=JSON.parse(ja.texto).instancia,ib=JSON.parse(jb.texto).instancia;
+ assert.equal((await acao(c,"entrar")).status,404);
+ assert.equal((await acao(b,"mutar",{todos:true},ib)).status,403);
+ assert.equal((await acao(a,"mutar",{id:id2},ia)).status,200);
+ assert.equal(JSON.parse((await acao(b,"poll",{},ib)).texto).participantes.find(p=>p.id===id2).mute,1);
+ assert.equal((await acao(a,"rec_pedir",{},ia)).status,200);
+ assert.equal((await acao(a,"rec_iniciar",{},ia)).status,409);
+ assert.equal((await acao(b,"rec_consentir",{valor:true},ib)).status,200);
+ assert.equal((await acao(a,"rec_iniciar",{},ia)).status,200);
+ assert.equal((await acao(b,"rec_parar",{},ib)).status,200);
+ assert.equal((await acao(b,"encerrar",{},ib)).status,403);
+ assert.equal((await acao(a,"encerrar",{},ia)).status,204);
+ assert.equal((await acao(b,"poll",{},ib)).status,404);
+ assert.ok(id1);
+});

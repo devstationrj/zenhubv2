@@ -1,11 +1,12 @@
 {# A gaveta do chat: as conversas com novidade. data-contador-valor alimenta o número do botão. #}
 <div class="topo-painel-topo" data-contador-valor="{{ nao_lidas }}">
-  <b>Chat</b>
+  <b>Chat rápido</b>
   <a class="btn tiny ghost" href="{{ url('chat') }}">Abrir o chat</a>
 </div>
+<div class="zen-chat-busca"><button type="button" class="btn tiny" data-rapido-contatos>Nova conversa</button><a class="btn tiny ghost" href="/chat/reunioes/">Nova reunião</a></div>
 <div class="balao-lista">
   {% for c in conversas %}
-    <a class="chat-item {% if c.nao_lidas %}com-novas{% endif %}" href="{{ url('conversa', c.id) }}">
+    <a class="chat-item {% if c.nao_lidas %}com-novas{% endif %}" href="{{ url('conversa', c.id) }}" data-rapido-conversa="{{ c.id }}">
       {% if c.foto %}<img class="avatar avatar-foto" src="/media/{{ c.foto }}" alt="" width="32" height="32">{% else %}<span class="avatar {% if c.equipe_cor %}cor-{{ c.equipe_cor }} avatar-eq{% endif %}">{{ c.iniciais }}</span>{% endif %}
       <span class="chat-item-texto">
         <b>{{ c.nome }}</b>

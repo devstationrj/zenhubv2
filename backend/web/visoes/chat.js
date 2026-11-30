@@ -97,7 +97,7 @@ export function registrarChat(app, ctx) {
       secoes = [{ chave: "arquivados", nome: "Arquivados", conversas: guardadas.map(zerar), grupos_de_pessoas: [] }];
     } else {
       // A conversa aberta conta como comecada, mesmo sem mensagem (senao sumiria da lista ao abrir).
-      const comecou = (c) => Boolean(c.ultima_em) || (aberta && c.id === aberta.id);
+      const comecou = (c) => c.tipo === "equipe" || Boolean(c.ultima_em) || (aberta && c.id === aberta.id);
       secoes = [
         { chave: "fixadas", nome: "Fixadas", conversas: lista.filter((c) => c.fixada).map(zerar), grupos_de_pessoas: [] },
         { chave: "conversas", nome: "Conversas", conversas: lista.filter((c) => !c.fixada && comecou(c)).map(zerar), grupos_de_pessoas: [] },
@@ -329,10 +329,36 @@ export function registrarChat(app, ctx) {
     if (!req.veAba("chat")) return res.status(404).type("text/plain").send("Não encontrado.");
     const lista = await chat.conversasDaConta(banco, req.usuario);
     const dados = {
-      conversas: lista.filter((c) => c.nao_lidas > 0 || c.ultima).slice(0, 6),
+      conversas: [...lista.filter(c=>c.tipo==="equipe"),...lista.filter(c=>c.tipo!=="equipe"&&(c.nao_lidas>0||c.ultima))].slice(0,30),
       nao_lidas: lista.reduce((n, c) => n + c.nao_lidas, 0),
     };
     return paginaOuBloco(req, res, { pagina: "parciais/_balao.html", blocos: { balao: "parciais/_balao.html" }, dados });
+  });
+
+  // O chat rápido usa exatamente as mesmas conversas, autorização e gravações.
+  app.get("/chat/rapido/contatos/", exigirAba("chat"), async(req,res)=>{
+    const contatos=await chat.contasParaConversar(banco,req.usuario);
+    res.json({contatos});
+  });
+  app.post("/chat/rapido/direta/", exigirAba("chat"), async(req,res)=>{
+    const id=await gravar.abrirDireta(req.usuario,idDe(req.body.conta));
+    if(!id)return res.status(404).json({erro:"Contato indisponível."});
+    await chat.avisarListasDaConversa(banco,hub,id);
+    res.json({id});
+  });
+  app.get("/chat/rapido/:pk/", exigirAba("chat"), async(req,res)=>{
+    const id=idDe(req.params.pk),c=id&&await chat.acessoAConversa(banco,req.usuario,id);
+    if(!c)return res.status(404).json({erro:"Conversa indisponível."});
+    const lista=await chat.mensagens(banco,id,req.usuario,{limite:60});
+    const info=(await chat.conversasDaConta(banco,req.usuario)).find(x=>x.id===id);
+    res.json({nome:info?.nome||c.nome||"Conversa",encerrado:!!c.encerrado,mensagens:lista.map(m=>({id:m.id,texto:m.texto||"",tipo:m.tipo,autor:m.autor||"Colaborador",minha:m.minha}))});
+  });
+  app.post("/chat/rapido/:pk/lida/", exigirAba("chat"), async(req,res)=>{
+    const id=idDe(req.params.pk);
+    if(!id||!await chat.acessoAConversa(banco,req.usuario,id))return res.sendStatus(404);
+    await gravar.marcarLida(req.usuario,id);
+    hub.publicar(chat.assuntoDaConta(req.usuario.id));
+    res.sendStatus(204);
   });
 
   // As rotas fixas vem antes de "/chat/:pk/".

@@ -29,6 +29,7 @@
   {% if aba == "equipe" or aba == "administracao" %}<link rel="stylesheet" href="{{ estatico('css/organograma.css') }}">{% endif %}
   {% if aba == "administracao" %}<link rel="stylesheet" href="{{ estatico('css/administracao.css') }}">{% endif %}
   {# CSS próprio de uma tela só (hoje, o Tailwind da Visão geral): vem depois, para valer sobre o do painel. #}
+  {% if usuario and not senha_provisoria and ve_aba("chat") %}<link rel="stylesheet" href="{{ estatico('css/chat-rapido.css') }}">{% endif %}
   {% block estilos %}{% endblock %}
   {% if paleta_css %}<style>{{ paleta_css | safe }}</style>{% endif %}
 </head>
@@ -56,17 +57,6 @@
       {# O balão do chat e o sino (22/10/2026): em toda tela, ao lado da marca. Cada um abre
          uma gaveta com o bloco vivo (static/js/topo.js pede o bloco ao abrir; o tempo real
          atualiza o contador pelos assuntos "chat" e "notificacoes:<conta>"). #}
-      {% if ve_aba("chat") %}
-      <div class="topo-gaveta" data-gaveta="chat">
-        <button class="topo-botao" type="button" data-gaveta-abrir aria-haspopup="true" aria-expanded="false" aria-label="Chat" title="Chat">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H9l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>
-          <span class="topo-contador" data-contador hidden>0</span>
-        </button>
-        <div class="topo-painel" hidden>
-          <div class="topo-painel-corpo" data-vivo data-vivo-url="{{ url('balao_do_chat') }}?parcial=balao" data-vivo-assunto="chat:{{ usuario.id }} notificacoes:{{ usuario.id }}" data-gaveta-bloco><div class="empty">Carregando…</div></div>
-        </div>
-      </div>
-      {% endif %}
       {% if ve_aba("chamados") %}
       <div class="topo-gaveta">
         <a class="topo-botao" data-abrir-chamado href="{{ url('chamados') }}?aba=novo" aria-label="Abrir chamado" title="Abrir chamado">
@@ -117,6 +107,21 @@
 </main>
 {% endif %}
 
+{% if usuario and not senha_provisoria %}
+      {% if ve_aba("chat") %}
+      <div class="topo-gaveta zen-chat-flutuante" data-gaveta="chat">
+        <button class="topo-botao" type="button" data-gaveta-abrir aria-haspopup="true" aria-expanded="false" aria-label="Chat" title="Chat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H9l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>
+          <span class="topo-contador" data-contador hidden>0</span>
+        </button>
+        <div class="topo-painel zen-chat-painel" hidden>
+          <div class="zen-chat-atalhos"><a href="/chat/">Conversas</a><a href="/chat/reunioes/">Reuniões</a><button type="button" data-chat-fechar aria-label="Fechar chat">×</button></div><div class="topo-painel-corpo" data-vivo data-vivo-url="{{ url('balao_do_chat') }}?parcial=balao" data-vivo-assunto="chat:{{ usuario.id }} notificacoes:{{ usuario.id }}" data-gaveta-bloco><div class="empty">Carregando…</div></div>
+          <section data-chat-rapido hidden></section>
+        </div>
+      </div>
+      {% endif %}
+
+{% endif %}
 <script src="{{ estatico('js/cartoes.js') }}" defer></script>
 <script src="{{ estatico('js/paginas.js') }}" defer></script>
 {% if usuario and not senha_provisoria %}<script src="{{ estatico('js/tempo-real.js') }}" defer></script>
@@ -147,6 +152,7 @@
 {# O mosaico e a esteira do Mural (frontend/fonte/mural.jsx). #}
 {% if aba == "mural" %}<script src="{{ estatico('js/mural-react.js') }}" defer></script>{% endif %}
 {% if usuario and not senha_provisoria %}<script src="{{ estatico('js/topo.js') }}" defer></script>{% endif %}
+{% if usuario and not senha_provisoria and ve_aba("chat") %}<script src="{{ estatico('js/chat-rapido.js') }}" defer></script>{% endif %}
 <script src="{{ estatico('js/perfil.js') }}" defer></script>
 </body>
 </html>
