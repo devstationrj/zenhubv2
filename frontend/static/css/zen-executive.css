@@ -1,0 +1,81 @@
+/* Zen Executive — consolidação dos componentes existentes.
+   Preserva tokens de marca, estados, tema, navegação e salas de reunião. */
+:root{--zen-page-gutter:clamp(16px,2.1vw,32px);--zen-section-gap:20px;--zen-panel-pad:20px;--zen-radius:8px}
+body.area-trabalho{--cartao-raio:var(--zen-radius)}
+.area-trabalho:not(.pagina-chat):not(.pagina-reuniao) main.folha>.topbar{padding:24px var(--zen-page-gutter) 0}
+.area-trabalho:not(.pagina-chat):not(.pagina-reuniao) main.folha>.content{padding:20px var(--zen-page-gutter) 64px;gap:var(--zen-section-gap);min-width:0}
+.area-trabalho .topbar h1{font-size:clamp(22px,1.65vw,28px);font-weight:650;letter-spacing:-.035em}
+.area-trabalho .topbar .sub:empty{display:none}
+.area-trabalho :is(.panel,.registro-card,.arquivo-card,.chcard,.proj,.kpi){min-width:0;border-radius:var(--zen-radius);box-shadow:none}
+.area-trabalho .panel>header{padding:14px var(--zen-panel-pad) 12px;margin:0;gap:8px}
+.area-trabalho .panel>header::before{width:3px;height:15px;border-radius:2px}
+.area-trabalho .panel>header h2{font-size:15px;line-height:1.4;min-width:0;overflow-wrap:anywhere;letter-spacing:-.01em}
+.area-trabalho .panel>.body{padding:var(--zen-panel-pad)}
+.area-trabalho :is(.registro-card,.arquivo-card,.chcard,.proj){border-top-width:2px}
+.area-trabalho .kpi{border-top-width:2px;padding:16px 18px}
+.area-trabalho .kpi .v{font-size:clamp(24px,2.2vw,32px);font-variant-numeric:tabular-nums}
+.area-trabalho :is(.field,.zen-filter-tools input,.zen-search-form input){min-width:0}
+.area-trabalho :is(.field>span:first-child,.field>label:first-child){font-weight:600;color:var(--ink-2)}
+.area-trabalho .field small{font-size:12px;line-height:1.5}
+.area-trabalho :is(.zen-filter-tools,.zen-quick){margin-bottom:8px}
+.area-trabalho .zen-filter-tools input{max-width:460px;width:100%}
+.area-trabalho .tablewrap{max-width:100%;min-width:0;overscroll-behavior-x:contain;scrollbar-width:thin;border:1px solid var(--line);border-radius:var(--zen-radius)}
+.area-trabalho .tablewrap:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.area-trabalho .tablewrap table{min-width:580px}
+.area-trabalho .tablewrap th{font-size:12px;font-weight:600;background:var(--surface-2);color:var(--ink-2)}
+.area-trabalho .tablewrap td{font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.area-trabalho .tablewrap :is(th,td){padding:11px 14px}
+.area-trabalho .rowsub{font-size:12px;line-height:1.4}
+.area-trabalho :is(.pill,.etiqueta){max-width:100%;font-weight:600}
+.area-trabalho .zen-quick .btn{white-space:normal;text-align:center}
+.area-trabalho .zen-day-head{padding:0;margin:0}
+.area-trabalho .zen-day-grid{margin-top:0;gap:var(--zen-section-gap)}
+.area-trabalho .zen-day-card>header>a{font-size:12px;white-space:nowrap}
+.area-trabalho .zen-day-row{gap:3px;padding:10px 0}
+.area-trabalho .zen-day-row a{color:var(--ink);text-decoration:none}
+.area-trabalho .zen-day-row a:hover{text-decoration:underline;color:var(--accent)}
+.area-trabalho .zen-day-row small{font-size:12px}
+.area-trabalho .zen-search-group{margin:0}
+.area-trabalho .zen-chat-inspect,.area-trabalho .zen-command{border-radius:var(--zen-radius)}
+.area-trabalho .zen-drawer-body .panel>.body{padding:14px}
+.area-trabalho .zen-drawer-body .panel>header{padding:12px 14px}
+.area-trabalho .zen-chat-filters button{min-height:32px}
+.area-trabalho .zen-chat-inspect [data-zen-chat-results]{max-height:50vh;overflow:auto}
+.area-trabalho .chat-topo-quem{flex:1 1 auto;min-width:0}
+.area-trabalho .chat-topo>.spacer{flex:0}
+.area-trabalho .chat-topo .zen-chat-inspect-btn{flex:none}
+.area-trabalho .zen-meet-hub .panel>.body{padding:var(--zen-panel-pad)}
+.area-trabalho .zen-meet-tabs{padding-bottom:4px}
+.area-trabalho :is(.btn,.zen-chat-filters button,.zen-meet-tabs button,[data-zen-meet-mode]):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+html[data-zen-density="compact"]{--zen-section-gap:12px;--zen-panel-pad:12px;--controle:32px}
+html[data-zen-density="compact"] .area-trabalho .panel>header{padding:10px 12px}
+html[data-zen-density="compact"] .area-trabalho .tablewrap :is(th,td){padding:7px 10px}
+html[data-zen-density="compact"] .area-trabalho .zen-day-row{padding:7px 0}
+@media(min-width:901px){
+ .navtopo .navtopo-marca{padding-inline:18px}
+ .navtopo .navtopo-menu{padding-bottom:8px}
+ .navtopo .aba{border-radius:6px;min-height:34px}
+ .navtopo .aba[aria-current="page"]{font-weight:600;box-shadow:inset 3px 0 #a9c4ff}
+ .navtopo .aba-dev{color:var(--zen-nav-text);background:#40516a}
+ .navtopo .conta-quem small{color:var(--zen-nav-muted)}
+ .nav-recolhida .navtopo .navtopo-marca{padding-inline:0}
+}
+@media(max-width:1100px){
+ .area-trabalho .chat-topo{gap:6px;flex-wrap:wrap}
+ .area-trabalho .chat-topo-quem{flex-basis:160px}
+}
+@media(max-width:700px){
+ :root{--zen-panel-pad:14px;--zen-section-gap:14px}
+ .area-trabalho .panel>header{padding:12px 14px}
+ .area-trabalho .sectionhead.centro{gap:8px}
+ .area-trabalho .zen-quick{gap:6px}
+ .area-trabalho .zen-day-grid{grid-template-columns:minmax(0,1fr)}
+ .area-trabalho .zen-filter-tools input{max-width:none;flex-basis:100%}
+ .area-trabalho .zen-drawer-header h2{font-size:16px}
+ .area-trabalho .zen-meet-tabs button,.area-trabalho .zen-meet-mode .btn{min-height:44px}
+ .area-trabalho .chat-topo-quem{min-width:100px;flex-basis:120px}
+ .area-trabalho .zen-chat-inspect-btn{min-height:32px}
+}
+@media(prefers-reduced-motion:reduce){
+ .area-trabalho :is(.panel,.btn,.navtopo,.aba,.registro-card,.arquivo-card,.zen-drawer,.zen-command,.chat-item){transition:none!important;animation:none!important}
+}
