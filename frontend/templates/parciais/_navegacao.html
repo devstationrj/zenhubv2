@@ -8,6 +8,8 @@
 {% macro icone(nome) %}
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   {%- if nome == "visao" -%}<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="11" width="8" height="10" rx="2"/><rect x="3" y="14" width="8" height="7" rx="2"/>
+  {%- elif nome == "busca" -%}<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>
+  {%- elif nome == "reunioes" -%}<rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-4v12l-5-4"/>
   {%- elif nome == "agenda" -%}<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>
   {%- elif nome == "demandas" -%}<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/>
   {%- elif nome == "projetos" -%}<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 13h8M8 17h5"/>
@@ -32,7 +34,7 @@
 {% endmacro %}
 {% macro item(chave, rota, rotulo, dev=false) %}
 {% if ve_aba(chave) %}
-<a class="aba" href="{{ url(rota) }}" title="{{ rotulo }}" {% if aba == chave %}aria-current="page"{% endif %}>{{ icone(chave) }}<span>{{ rotulo }}</span>{% if dev and usuario.is_superuser %}<i class="aba-dev" title="Padrão restrito. Configure o acesso por equipe na Administração.">dev</i>{% endif %}</a>
+<a class="aba" href="{{ url(rota) }}" title="{{ rotulo }}" {% if aba == chave and not (chave == "chat" and titulo == "Reuniões") %}aria-current="page"{% endif %}>{{ icone(chave) }}<span>{{ rotulo }}</span>{% if dev and usuario.is_superuser %}<i class="aba-dev" title="Padrão restrito. Configure o acesso por equipe na Administração.">dev</i>{% endif %}</a>
 {% endif %}
 {% endmacro %}
 <aside class="navtopo">
@@ -47,7 +49,7 @@
   <div class="menu-topo"><b>Menu</b><button class="menu-fechar" type="button" data-menu-fechar aria-label="Fechar o menu">×</button></div>
   <div class="aba-grupo zen-favorites" data-zen-favorites hidden role="group" aria-label="Favoritos"><span class="aba-grupo-nome">Favoritos</span><div class="aba-grupo-itens" data-zen-favorite-items></div></div>
   <nav class="navtopo-abas" aria-label="Seções do painel">
-    <div class="aba-grupo" role="group" aria-label="Minha rotina"><span class="aba-grupo-nome">Minha rotina</span><div class="aba-grupo-itens"><a class="aba" href="{{ url('zen_meu_dia') }}" title="Meu dia" {% if aba == "zen_meu_dia" %}aria-current="page"{% endif %}>{{ icone("agenda") }}<span>Meu dia</span></a><a class="aba" href="{{ url('zen_busca') }}" title="Busca de registros" {% if aba == "zen_busca" %}aria-current="page"{% endif %}>{{ icone("visao") }}<span>Busca de registros</span></a></div></div>
+    <div class="aba-grupo" role="group" aria-label="Minha rotina"><span class="aba-grupo-nome">Minha rotina</span><div class="aba-grupo-itens"><a class="aba" href="{{ url('zen_meu_dia') }}" title="Meu dia" {% if aba == "zen_meu_dia" %}aria-current="page"{% endif %}>{{ icone("agenda") }}<span>Meu dia</span></a><a class="aba" href="{{ url('zen_busca') }}" title="Busca de registros" {% if aba == "zen_busca" %}aria-current="page"{% endif %}>{{ icone("busca") }}<span>Busca de registros</span></a></div></div>
     {% if ve_aba('visao') or ve_aba('agenda') or ve_aba('demandas') or prestador_chamados or (corp and (corp.setor or corp_pleno)) %}<div class="aba-grupo" role="group" aria-label="Operação">
       <span class="aba-grupo-nome" aria-hidden="true">Operação</span>
       <div class="aba-grupo-itens">
@@ -74,7 +76,7 @@
       <span class="aba-grupo-nome" aria-hidden="true">Comunicação</span>
       <div class="aba-grupo-itens">
         {% if ve_aba("mural") %}{{ item("mural", "mural", "Mural", not abas_liberadas.mural) }}{% endif %}
-        {% if ve_aba("chat") %}{{ item("chat", "chat", "Chat", not abas_liberadas.chat) }}{% endif %}
+        {% if ve_aba("chat") %}{{ item("chat", "chat", "Chat", not abas_liberadas.chat) }}<a class="aba" href="/chat/reunioes/" title="Reuniões" {% if aba == "chat" and titulo == "Reuniões" %}aria-current="page"{% endif %}>{{ icone("reunioes") }}<span>Reuniões</span></a>{% endif %}
       </div>
     </div>
     {% endif %}
