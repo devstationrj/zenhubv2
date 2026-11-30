@@ -75,5 +75,9 @@ test("HML SQLite isolado: cadastro, login, recuperação única e rotação",asy
     const a=await sessao();
     assert.equal(await criarDesafio(banco,config.mfaKey,a,await conta(),"login","",agora),true);
     assert.equal(await desafioAtivo(banco,config.mfaKey,a,"login",agora+300001),null);
+    for(let n=0;n<5;n++)assert.equal(await concluirDesafio(banco,config,a,"login","invalido","",agora+n),null);
+    assert.ok(Number((await conta()).mfa_lock_until)>agora);
+    const bloqueada=await sessao();
+    assert.equal(await criarDesafio(banco,config.mfaKey,bloqueada,await conta(),"login","",agora+10),false);
   }finally{await banco.fechar();}
 });
