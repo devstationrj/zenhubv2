@@ -47,3 +47,13 @@
   });
   setup();
 })();
+
+/* Compartilhar somente o endereço interno; o destino mantém sua autorização. */
+document.addEventListener('click',async event=>{
+  const btn=event.target.closest?.('[data-zen-copy-ref]');if(!btn)return;
+  const u=new URL(btn.dataset.zenCopyRef,location.origin);
+  if(u.origin!==location.origin||!/^\/(?:arquivos\/\d+\/baixar|esteira\/\d+)\/$/.test(u.pathname))return;
+  const original=btn.textContent;
+  try{await navigator.clipboard.writeText(u.href);btn.textContent='Link copiado';setTimeout(()=>{btn.textContent=original;},1800);}
+  catch{window.prompt('Copie o link interno. O destinatário precisa ter acesso ao registro.',u.href);}
+});
