@@ -1,58 +1,92 @@
-// Senhas: como guardar, como conferir e o que recusar.
-//
-// Guardar: scrypt (vem no Node, sem dependencia), com sal proprio por senha.
-// Conferir: alem do formato novo, entende o hash PBKDF2 que o Django gravava —
-// e por isso as contas que ja existem continuam entrando, sem ninguem precisar
-// trocar a senha.
-
-import { randomBytes, scrypt, pbkdf2, timingSafeEqual } from "node:crypto";
+// Hash Argon2id v19 (PHC), com verificação dos formatos históricos.
+import * as crypto from "node:crypto";
 import { promisify } from "node:util";
-
-const scryptAsync = promisify(scrypt);
-const pbkdf2Async = promisify(pbkdf2);
-
-// N = 2^16: cerca de 100 ms por senha num servidor comum. O hash guarda os
-// parametros, entao os antigos (N = 2^14) continuam conferindo e sao refeitos
-// quando a pessoa troca a senha.
-const SCRYPT = { N: 65536, r: 8, p: 1, tamanho: 32 };
-// O scrypt pede 128 * N * r bytes; o Node recusa acima de `maxmem` (32 MB por padrao).
-const memoriaPara = (N, r) => 128 * N * r * 2;
-
-function iguais(a, b) {
-  const x = Buffer.from(a);
-  const y = Buffer.from(b);
-  return x.length === y.length && timingSafeEqual(x, y);
+const { randomBytes, scrypt, pbkdf2, timingSafeEqual } = crypto;
+const scryptAsync=promisify(scrypt),pbkdf2Async=promisify(pbkdf2);
+const argon2Async=typeof crypto.argon2==="function"?promisify(crypto.argon2):null;
+const ARGON={memory:19456,passes:2,parallelism:1,tagLength:32};
+const SCRYPT_MAX_N=131072;
+export function exigirArgon2(){
+  if(!argon2Async)throw new Error("Argon2id exige Node.js 24.7 ou superior. Atualize o runtime antes de iniciar.");
 }
-
-/** Devolve "scrypt$N$r$p$sal$hash". */
-export async function hashSenha(senha) {
-  const sal = randomBytes(16).toString("base64url");
-  const derivada = await scryptAsync(senha, sal, SCRYPT.tamanho, {
-    N: SCRYPT.N, r: SCRYPT.r, p: SCRYPT.p, maxmem: memoriaPara(SCRYPT.N, SCRYPT.r),
-  });
-  return `scrypt$${SCRYPT.N}$${SCRYPT.r}$${SCRYPT.p}$${sal}$${derivada.toString("base64url")}`;
+function iguais(a,b){
+  const x=Buffer.from(a),y=Buffer.from(b);
+  return x.length===y.length&&timingSafeEqual(x,y);
 }
-
-/** A senha confere com o hash guardado? Formatos: scrypt (novo) e pbkdf2_sha256 (Django). */
-export async function conferirSenha(senha, guardado) {
-  if (typeof senha !== "string" || typeof guardado !== "string" || !guardado) return false;
-  const partes = guardado.split("$");
-
-  if (partes[0] === "scrypt" && partes.length === 6) {
-    const [, N, r, p, sal, hash] = partes;
-    const derivada = await scryptAsync(senha, sal, Buffer.from(hash, "base64url").length, {
-      N: Number(N), r: Number(r), p: Number(p), maxmem: memoriaPara(Number(N), Number(r)),
-    });
-    return iguais(derivada.toString("base64url"), hash);
+const b64=b=>b.toString("base64").replace(/=+$/,"");
+function decodificar(v,tamanho){
+  if(!/^[A-Za-z0-9+/]+$/.test(v))return null;
+  const b=Buffer.from(v,"base64");
+  return b.length===tamanho&&b64(b)===v?b:null;
+}
+// Limita operações caras simultâneas. Não permite fila ilimitada.
+let emCurso=0;
+const fila=[];
+async function custo(fn){
+  if(emCurso>=2){
+    if(fila.length>=32)throw Error("Autenticação temporariamente ocupada.");
+    await new Promise(resolve=>fila.push(resolve));
+  }else emCurso++;
+  try{return await fn();}
+  finally{const proximo=fila.shift();if(proximo)proximo();else emCurso--;}
+}
+function lerArgon(valor){
+  const m=/^\$argon2id\$v=19\$m=(\d{1,6}),t=(\d{1,2}),p=(\d{1,2})\$([A-Za-z0-9+/]{22})\$([A-Za-z0-9+/]{43})$/.exec(valor);
+  if(!m)return null;
+  const memory=Number(m[1]),passes=Number(m[2]),parallelism=Number(m[3]);
+  if(memory<8192||memory>65536||passes<1||passes>6||parallelism<1||parallelism>4||memory%(4*parallelism)!==0)return null;
+  const nonce=decodificar(m[4],16),tag=decodificar(m[5],32);
+  return nonce&&tag?{memory,passes,parallelism,nonce,tag}:null;
+}
+function lerScrypt(partes){
+  if(partes.length!==6||partes[0]!=="scrypt")return null;
+  const [,n,r,p,sal,hash]=partes;
+  if(!/^\d{1,6}$/.test(n)||!/^\d{1,2}$/.test(r)||!/^\d{1,2}$/.test(p)||!/^[\w-]{22}$/.test(sal)||!/^[\w-]{43}$/.test(hash))return null;
+  const N=Number(n),R=Number(r),P=Number(p);
+  if(N<16384||N>SCRYPT_MAX_N||(N&(N-1))!==0||R!==8||P!==1)return null;
+  return {N,r:R,p:P,sal,hash};
+}
+function lerPbkdf2(partes){
+  if(partes.length!==4||partes[0]!=="pbkdf2_sha256")return null;
+  const [,i,sal,hash]=partes;
+  if(!/^\d{1,7}$/.test(i)||Number(i)<1||Number(i)>3000000||!sal||sal.length>128||!/^[A-Za-z0-9+/]{43}=$/.test(hash))return null;
+  return {iteracoes:Number(i),sal,hash};
+}
+export async function hashSenha(senha){
+  exigirArgon2();
+  if(typeof senha!=="string")throw new TypeError("Senha inválida.");
+  const nonce=randomBytes(16);
+  const tag=await custo(()=>argon2Async("argon2id",{...ARGON,message:senha,nonce}));
+  return "$argon2id$v=19$m="+ARGON.memory+",t="+ARGON.passes+",p="+ARGON.parallelism+"$"+b64(nonce)+"$"+b64(tag);
+}
+export async function conferirSenha(senha,guardado){
+  if(typeof senha!=="string"||typeof guardado!=="string"||guardado.length>256)return false;
+  const a=lerArgon(guardado);
+  if(a){
+    exigirArgon2();
+    const {nonce,tag,memory,passes,parallelism}=a;
+    const derivada=await custo(()=>argon2Async("argon2id",{nonce,message:senha,memory,passes,parallelism,tagLength:32}));
+    return iguais(derivada,tag);
   }
-
-  if (partes[0] === "pbkdf2_sha256" && partes.length === 4) {
-    const [, iteracoes, sal, hash] = partes;
-    const derivada = await pbkdf2Async(senha, sal, Number(iteracoes), 32, "sha256");
-    return iguais(derivada.toString("base64"), hash);
+  const partes=guardado.split("$"),s=lerScrypt(partes);
+  if(s){
+    const {N,r,p,sal,hash}=s;
+    const derivada=await custo(()=>scryptAsync(senha,sal,32,{N,r,p,maxmem:128*N*r*2}));
+    return iguais(derivada.toString("base64url"),hash);
   }
-
-  return false; // "!..." (sem senha) ou formato desconhecido: nunca confere
+  const k=lerPbkdf2(partes);
+  if(k){
+    const derivada=await custo(()=>pbkdf2Async(senha,k.sal,k.iteracoes,32,"sha256"));
+    return iguais(derivada.toString("base64"),k.hash);
+  }
+  return false; // nunca aceita texto puro, sem senha ou formato desconhecido.
+}
+export function precisaRehash(guardado){
+  if(typeof guardado!=="string")return false;
+  const a=lerArgon(guardado);
+  if(a)return a.memory<ARGON.memory||a.passes<ARGON.passes;
+  const p=guardado.split("$");
+  return Boolean(lerScrypt(p)||lerPbkdf2(p));
 }
 
 /** Um hash que nao confere com nada — para quem ainda nao tem senha definida. */
