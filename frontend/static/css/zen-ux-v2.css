@@ -101,3 +101,16 @@ html[data-zen-density="compact"] .area-trabalho .cartao-trello{padding:8px 10px}
 .zen-meet-hub .zen-meet-invite-people{grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:8px}
 .zen-meet-hub .zen-meet-invite-fieldset .zen-meet-invites{max-height:min(48vh,520px)}
 @media(max-width:600px){.zen-meet-schedule{grid-template-columns:1fr}.zen-chat-inspect-btn{font-size:11px;padding:5px}.zen-meet-tabs button{font-size:12px}}
+
+.zen-availability{grid-column:1/-1;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:12px;display:grid;gap:8px}
+.zen-availability>button{justify-self:start}
+.zen-availability p{margin:0;font-size:12px}
+.zen-availability [data-zen-availability-status]{font-size:13px}
+.zen-availability ul{list-style:none;margin:0;padding:0;max-height:220px;overflow:auto}
+.zen-availability li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12px}
+.zen-availability li span{overflow-wrap:anywhere;min-width:0}
+.zen-availability li b{text-align:right}
+.zen-availability .zen-busy{color:var(--crit)}
+.zen-availability .zen-free{color:var(--ok)}
+.zen-availability [data-zen-availability-options]{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.zen-availability [data-zen-availability-options] p{flex-basis:100%}
