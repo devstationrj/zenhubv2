@@ -309,6 +309,7 @@ function htmlDaMensagem(texto, contas) {
     const re = new RegExp(`${ANTES}@(${nomes.map(escaparRegex).join("|")})${DEPOIS}`, "giu");
     html = html.replace(re, '$1<mark class="mencao">@$2</mark>');
   }
+  html=html.replace(/(?:^|\s)(\/chat\/reunioes\/[0-9a-f-]{36}\/)(?=\s|$)/g,(m,link)=>m.slice(0,m.length-link.length)+'<a href="'+link+'">Abrir chamada / reunião</a>');
   return html.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean).map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("");
 }
 

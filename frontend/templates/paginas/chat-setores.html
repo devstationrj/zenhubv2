@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<div class="zen-sector-top"><div><h2>Contatos por setor</h2><p class="tip">Fale com o setor por uma conversa separada, ou escolha um colaborador para mensagem e chamada particular. O grupo interno de cada setor continua privado.</p></div><a class="btn" href="/chat/">Voltar ao chat</a></div>
+<div class="zen-sector-grid">{% for s in setores %}<section class="panel zen-sector-card"><header><h2>{{ s.nome }}</h2><span class="pill">{{ s.pessoas | length }} contatos</span></header><div class="body">
+{% if s.pessoas | length %}<details><summary>Enviar mensagem ao setor</summary><form method="post" action="/chat/setores/contatar/" class="zen-sector-form"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="setor" value="{{ s.id }}"><textarea name="texto" maxlength="2000" required placeholder="Como podemos ajudar?"></textarea><button type="submit" class="btn primary">Iniciar conversa</button></form></details>
+<div class="zen-sector-people">{% for p in s.pessoas %}<form method="post" action="{{ url('conversar_com',p.id) }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><span>{{ p.nome }}</span><button type="submit" class="btn tiny" title="Abrir conversa e chamada particular">Conversar</button></form>{% endfor %}</div>{% else %}<p class="tip">Nenhum outro colaborador ativo neste setor.</p>{% endif %}
+</div></section>{% endfor %}</div>
+{% endblock %}

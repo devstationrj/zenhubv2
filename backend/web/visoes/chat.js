@@ -336,8 +336,27 @@ export function registrarChat(app, ctx) {
   });
 
   // O chat rápido usa exatamente as mesmas conversas, autorização e gravações.
+  app.get("/chat/setores/", exigirAba("chat"), async(req,res)=>{
+    const setores=await banco.consultar("SELECT DISTINCT p.setor FROM core_corp_perfil p JOIN auth_user u ON u.id=p.usuario_id WHERE p.setor IS NOT NULL AND u.is_active=1");
+    const {SETORES}=await import("../../dominio/corporativo.js");
+    const pessoas=await banco.consultar("SELECT p.setor,r.id pessoa_id,r.nome,u.id FROM core_corp_perfil p JOIN auth_user u ON u.id=p.usuario_id JOIN core_responsavel r ON r.usuario_id=u.id WHERE u.is_active=1 AND r.ativo=1 ORDER BY r.nome");
+    return res.renderizar("paginas/chat-setores.html",{aba:"chat",titulo:"Contatar setores",setores:SETORES.map(s=>({...s,pessoas:pessoas.filter(p=>p.setor===s.id&&p.id!==req.usuario.id)}))});
+  });
+  app.post("/chat/setores/contatar/", exigirAba("chat"), async(req,res)=>{
+    const {SETORES}=await import("../../dominio/corporativo.js");
+    const setor=SETORES.find(s=>s.id===req.body.setor),texto=String(req.body.texto||"").trim();
+    if(!setor||!texto||[...texto].length>2000)return res.status(400).type("text/plain").send("Informe o setor e a mensagem.");
+    const membros=await banco.consultar("SELECT r.id FROM core_corp_perfil p JOIN auth_user u ON u.id=p.usuario_id JOIN core_responsavel r ON r.usuario_id=u.id WHERE p.setor=? AND u.is_active=1 AND r.ativo=1 AND u.id<>?",[setor.id,req.usuario.id]);
+    if(!membros.length)return res.status(409).type("text/plain").send("Nenhum colaborador ativo disponível neste setor.");
+    const nome=("Contato · "+setor.nome+" · "+(req.usuario.nome||req.usuario.username)).slice(0,80);
+    const g=await grupos.criarGrupo(banco,req.usuario,{nome,pessoas:membros.map(p=>p.id),hoje:hoje()});
+    if(!g.id)return res.status(400).type("text/plain").send(g.erro||"Não foi possível iniciar o contato.");
+    await gravar.enviar(req.usuario,{id:g.id},texto);
+    await chat.avisarListasDaConversa(banco,hub,g.id);
+    return res.redirect(303,url("conversa",g.id));
+  });
   app.get("/chat/rapido/contatos/", exigirAba("chat"), async(req,res)=>{
-    const contatos=await chat.contasParaConversar(banco,req.usuario);
+    const contatos=await pessoasDaEmpresa(req);
     res.json({contatos});
   });
   app.post("/chat/rapido/direta/", exigirAba("chat"), async(req,res)=>{
@@ -351,7 +370,7 @@ export function registrarChat(app, ctx) {
     if(!c)return res.status(404).json({erro:"Conversa indisponível."});
     const lista=await chat.mensagens(banco,id,req.usuario,{limite:60});
     const info=(await chat.conversasDaConta(banco,req.usuario)).find(x=>x.id===id);
-    res.json({nome:info?.nome||c.nome||"Conversa",encerrado:!!c.encerrado,mensagens:lista.map(m=>({id:m.id,texto:m.texto||"",tipo:m.tipo,autor:m.autor||"Colaborador",minha:m.minha}))});
+    res.json({nome:info?.nome||c.nome||"Conversa",tipo:c.tipo,encerrado:!!c.encerrado,mensagens:lista.map(m=>({id:m.id,texto:m.texto||"",tipo:m.tipo,autor:m.autor||"Colaborador",minha:m.minha}))});
   });
   app.post("/chat/rapido/:pk/lida/", exigirAba("chat"), async(req,res)=>{
     const id=idDe(req.params.pk);

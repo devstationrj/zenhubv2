@@ -31,6 +31,7 @@
         <div class="chat-topo-texto"><b>{{ atual.nome }}</b><small>{% if atual.tipo == "direta" %}<i class="chat-online {% if atual.online %}on{% endif %}"></i> {% endif %}{{ atual.subtitulo }}</small></div>
         {% if topo_link %}</a>{% else %}</span>{% endif %}
         <span class="spacer"></span>
+        {% if not atual.encerrado %}{% if atual.tipo == "direta" and atual.outro_id %}<form class="zen-chat-inline" method="post" action="/chat/reunioes/ligar/"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="conversa" value="{{ atual.id }}"><button class="btn tiny ghost zen-chat-icon" title="Chamada particular" aria-label="Chamada particular" type="submit"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-4v12l-5-4"/></svg></button></form>{% endif %}<a class="btn tiny ghost zen-chat-icon" href="/chat/reunioes/?conversa={{ atual.id }}&amp;agendar=1" title="Marcar reunião" aria-label="Marcar reunião"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6m10-6v6M3 10h18m-9 3v5m-2.5-2.5h5"/></svg></a>{% endif %}
         <details class="chat-item-menu chat-topo-menu" data-chat-menu>
           <summary aria-label="Opções da conversa" title="Opções">⋯</summary>
           <div class="chat-item-menu-itens">

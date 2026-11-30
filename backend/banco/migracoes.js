@@ -354,6 +354,13 @@ export const MIGRACOES = [
   { id:"0044_organograma_delegado", descricao:"Permissão explícita para edição da estrutura organizacional.", async aplicar(tx){
     await tx.executarDdl(["CREATE TABLE core_org_editor (usuario_id integer PRIMARY KEY REFERENCES auth_user(id) ON DELETE CASCADE, concedido_por integer REFERENCES auth_user(id) ON DELETE SET NULL, criado_em text NOT NULL)"]);
   } },
+  { id:"0045_reunioes_agendadas", descricao:"Convites e horários persistentes de reuniões internas.", async aplicar(tx){
+    await tx.executarDdl([
+      "CREATE TABLE core_meet_agenda (id varchar(36) PRIMARY KEY, titulo varchar(100) NOT NULL, host_id integer NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE, inicio bigint NOT NULL, fim bigint NOT NULL, limite integer NOT NULL, encerrada integer NOT NULL DEFAULT 0)",
+      "CREATE TABLE core_meet_convite (reuniao_id varchar(36) NOT NULL REFERENCES core_meet_agenda(id) ON DELETE CASCADE, usuario_id integer NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE, PRIMARY KEY(reuniao_id,usuario_id))",
+      "CREATE INDEX core_meet_convite_usuario ON core_meet_convite(usuario_id)"
+    ]);
+  } },
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

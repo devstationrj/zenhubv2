@@ -1,0 +1,8 @@
+(function(){
+"use strict";if(document.querySelector("[data-meet]"))return;const csrf=document.querySelector('meta[name="csrf-token"]')?.content;if(!csrf)return;
+const card=document.createElement("aside");card.className="zen-incoming";card.hidden=true;card.setAttribute("role","status");
+const title=document.createElement("strong"),desc=document.createElement("span"),actions=document.createElement("div"),yes=document.createElement("a"),no=document.createElement("button");actions.className="actions";yes.className="btn primary";yes.textContent="Atender";no.className="btn";no.textContent="Recusar";no.type="button";actions.append(yes,no);card.append(title,desc,actions);document.body.append(card);
+let current=null,busy=false;no.onclick=async()=>{if(!current||busy)return;busy=true;try{const r=await fetch("/chat/reunioes/recusar/",{method:"POST",headers:{"X-CSRF-Token":csrf},body:new URLSearchParams({sala:current.id})});if(r.ok||r.status===404){current=null;card.hidden=true;}}finally{busy=false;}};
+async function tick(){if(busy)return;busy=true;try{const r=await fetch("/chat/reunioes/chamando/",{cache:"no-store",credentials:"same-origin"});if(!r.ok)return;const d=await r.json(),c=d.convites[0];if(!c){card.hidden=true;current=null;return;}if(c.id===current?.id)return;current=c;title.textContent="Chamada de vídeo recebida";desc.textContent=c.nome||"Um colaborador está ligando.";yes.href=c.link;card.hidden=false;}catch{}finally{busy=false;}}
+tick();setInterval(tick,3000);
+})();

@@ -71,6 +71,7 @@
 {% else %}
 <a class="chat-voltar-lista" href="{{ url('chat') }}">&larr; Voltar às conversas</a>
 {% endif %}
+{% if not arquivados %}<div class="zen-chat-shortcuts"><a href="/chat/setores/">Setores</a><a href="/chat/reunioes/?agendar=1">Marcar reunião</a></div>{% endif %}
 <div class="chat-conversas" data-chat-conversas>
   {% for s in secoes %}
     {% if s.conversas | length or s.chave != "fixadas" %}

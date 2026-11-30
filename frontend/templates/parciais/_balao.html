@@ -3,7 +3,7 @@
   <b>Chat rápido</b>
   <a class="btn tiny ghost" href="{{ url('chat') }}">Abrir o chat</a>
 </div>
-<div class="zen-chat-busca"><button type="button" class="btn tiny" data-rapido-contatos>Nova conversa</button><a class="btn tiny ghost" href="/chat/reunioes/">Nova reunião</a></div>
+<div class="zen-chat-busca"><button type="button" class="btn tiny" data-rapido-contatos>Nova conversa</button><a class="btn tiny ghost" href="/chat/setores/">Setores</a><a class="btn tiny ghost" href="/chat/reunioes/?agendar=1">Marcar reunião</a></div>
 <div class="balao-lista">
   {% for c in conversas %}
     <a class="chat-item {% if c.nao_lidas %}com-novas{% endif %}" href="{{ url('conversa', c.id) }}" data-rapido-conversa="{{ c.id }}">
