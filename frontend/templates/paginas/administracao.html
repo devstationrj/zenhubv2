@@ -2,6 +2,7 @@
 {% from "parciais/_acoes.html" import acao with context %}
 {% from "parciais/_organograma.html" import organograma with context %}
 {% block conteudo %}
+<p class="zen-admin-intro">Gerencie pessoas, setores, acessos e configurações em seções independentes.</p>
 <nav class="admin-secoes" aria-label="Seções da administração">
 {% for s in secoes_admin %}
   <a href="{{ url('administracao') }}?secao={{ s.id }}" class="admin-secao{% if secao_admin == s.id %} atual{% endif %}"{% if secao_admin == s.id %} aria-current="page"{% endif %}>
