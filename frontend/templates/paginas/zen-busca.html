@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<form class="panel" method="get" action="{{ url('zen_busca') }}"><div class="body zen-search-form"><label class="field"><span>Pesquisar por nome, assunto ou protocolo</span><input type="search" name="q" value="{{ q }}" minlength="2" maxlength="100" required placeholder="Ex.: TI-00001, reunião, documento"></label><button class="btn primary" type="submit">Pesquisar</button></div></form>
+<p class="tip">Resultados restritos às permissões da sua conta. A pesquisa inclui títulos de registros, pessoas e protocolos; não pesquisa conteúdo de mensagens ou de documentos.</p>
+{% if q | length >= 2 %}
+{% for g in grupos %}<section class="panel zen-search-group"><header><h2>{{ g.nome }}</h2><span class="pill">{{ g.total }}</span></header><div class="body">{% for a in g.itens %}<div class="zen-day-row"><a href="{{ a.href }}"><b>{{ a.titulo }}</b></a><small>{{ a.detalhe }}</small></div>{% endfor %}{% if g.total > 20 %}<p class="tip">Mostrando 20 resultados. Refine sua busca.</p>{% endif %}</div></section>
+{% else %}<div class="empty">Nenhum registro encontrado. Tente outro termo.</div>{% endfor %}
+{% else %}<div class="empty">Digite pelo menos dois caracteres para começar.</div>{% endif %}
+{% endblock %}
