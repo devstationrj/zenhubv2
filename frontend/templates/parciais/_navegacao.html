@@ -105,6 +105,7 @@
     </div>
     <a class="aba" href="{{ url('perfil_proprio') }}" title="Editar foto e informações do perfil">{{ icone("usuario") }}<span>Meu perfil</span></a>
     <a class="aba" href="{{ url('senha_propria') }}" title="Trocar a senha de {{ usuario.username }}">{{ icone("senha") }}<span>Senha</span></a>
+    <a class="aba" href="/contas/sessoes/" title="Segurança da conta e sessões" {% if caminho == "/contas/sessoes/" %}aria-current="page"{% endif %}>{{ icone("senha") }}<span>Segurança</span></a>
     <form method="post" action="{{ url('sair') }}" class="acao-inline">
       <input type="hidden" name="_csrf" value="{{ csrf }}">
       <button class="aba" type="submit" title="Sair de {{ usuario.username }}">{{ icone("sair") }}<span>Sair</span></button>
