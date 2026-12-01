@@ -1,0 +1,26 @@
+import {randomUUID} from "node:crypto";
+const shapes=new Set(["processo","decisao","inicio","dados","texto"]),color=v=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v),num=v=>typeof v==="number"&&Number.isFinite(v),label=v=>typeof v==="string"&&v.length<=160;
+const box=d=>[d.x,d.y,d.w,d.h].every(num)&&d.x>=0&&d.y>=0&&d.w>=.025&&d.h>=.035&&d.x+d.w<=1.000000001&&d.y+d.h<=1.000000001;
+export function alterarFluxo(r,uid,host,acao,d){
+ const err=(erro,status=400)=>({erro,status});
+ const get=id=>r.board.find(o=>o.id===id),node=id=>{const o=get(id);return o&&shapes.has(o.tipo)?o:null;};
+ if(acao==="fluxo_criar"){
+  if(r.board.length>=250)return err("Quadro cheio.",409);
+  if(!color(d.cor)||!label(d.texto))return err("Cor ou texto inválido.");
+  let item;
+  if(shapes.has(d.tipo)&&box(d))item={tipo:d.tipo,x:d.x,y:d.y,w:d.w,h:d.h};
+  else if(d.tipo==="conector"&&d.de!==d.para&&node(d.de)&&node(d.para))item={tipo:d.tipo,de:d.de,para:d.para};
+  else return err("Forma ou conexão inválida.");
+  r.board.push({...item,id:randomUUID(),rev:1,autor:uid,cor:d.cor,texto:d.texto});r.boardVer++;return null;
+ }
+ const o=get(d.id);
+ if(!o)return err("Objeto não encontrado.",409);
+ if(!host&&o.autor!==uid)return err("Apenas o autor ou organizador pode editar.",403);
+ if(d.rev!==o.rev)return err("Objeto atualizado por outro participante. Selecione novamente.",409);
+ if(acao==="fluxo_excluir"){
+  r.board=r.board.filter(v=>v.id!==o.id&&!(v.tipo==="conector"&&(v.de===o.id||v.para===o.id)));r.boardVer++;return null;
+ }
+ if(acao!=="fluxo_editar"||!color(d.cor)||!label(d.texto))return err("Edição inválida.");
+ if(shapes.has(o.tipo)){if(!box(d))return err("Posição inválida.");Object.assign(o,{x:d.x,y:d.y,w:d.w,h:d.h});}
+ Object.assign(o,{cor:d.cor,texto:d.texto,rev:o.rev+1});r.boardVer++;return null;
+}
