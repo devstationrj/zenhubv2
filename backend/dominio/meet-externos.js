@@ -39,7 +39,7 @@ export function criarLobby(){
       const g=[...convidados.values()].find(g=>g.sala===sala&&g.tokenHash===tokenHash&&g.id===id);
       if(!g)return false;g.status="recusado";return true;
     },
-    invalidar(sala){for(const [k,g] of convidados)if(g.sala===sala)convidados.delete(k);}
+    invalidar(sala){for(const [k,g] of convidados)if(g.sala===sala){g.status="recusado";convidados.delete(k);}}
   };
 }
 const hashValido=s=>typeof s==="string"&&/^[0-9a-f]{64}$/.test(s);
