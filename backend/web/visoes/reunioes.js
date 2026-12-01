@@ -11,7 +11,7 @@ import { chamadoOrigem } from "../../dominio/integracoes-ux.js";
 import { intervaloAgendado, disponibilidadeReunioes } from "../../dominio/disponibilidade.js";
 import { validarPagina, importarGoogleSlides } from "../meet-apresentacoes.js";
 import { guardarPagina,trocarDocumento,paginasDisponiveis,paginaDisponivel } from "../meet-biblioteca.js";
-import { iniciarAnotacoes, estadoAnotacoes, alterarAnotacoes } from "../meet-anotacoes.js";
+import { estadoAnotacoes, alterarAnotacoes } from "../meet-anotacoes.js";
 const TTL_P2P=2*60*60*1000,TTL_SFU=8*60*60*1000;
 // Convites e vagas simultâneas são limites distintos.
 const MAX_CONVIDADOS_TOTAL=100;
