@@ -10,19 +10,20 @@ export function urlGoogleSlides(raw){
  try{
   const u=new URL(raw);
   if(u.protocol!=="https:"||u.hostname!=="docs.google.com"||u.port||u.username||u.password)return null;
-  const m=u.pathname.match(/^\/presentation\/d\/([A-Za-z0-9_-]{10,180})(?:\/|$)/);
-  return m?"https://docs.google.com/presentation/d/"+m[1]+"/export/pdf":null;
+  const m=u.pathname.match(/^\/(presentation|document|spreadsheets)\/d\/([A-Za-z0-9_-]{10,180})(?:\/|$)/);
+  if(!m)return null;
+  return "https://docs.google.com/"+m[1]+"/d/"+m[2]+(m[1]==="presentation"?"/export/pdf":m[1]==="document"?"/export?format=pdf":"/export?format=pdf");
  }catch{return null;}
 }
 export async function importarGoogleSlides(raw,{fetcher=fetch}={}){
- let url=urlGoogleSlides(raw);if(!url)throw Error("Cole um link válido do Google Slides.");
+ let url=urlGoogleSlides(raw);if(!url)throw Error("Cole um link válido do Google Slides, Docs ou Sheets.");
  const signal=AbortSignal.timeout(18000),limite=10*1024*1024;
  for(let i=0;i<5;i++){
   const res=await fetcher(url,{redirect:"manual",signal,headers:{"Accept":"application/pdf"}});
   if([301,302,303,307,308].includes(res.status)){
    const next=new URL(res.headers.get("location")||"",url);
    await res.body?.cancel().catch(()=>{});
-   if(next.protocol!=="https:"||next.username||next.password||next.port||!(next.hostname==="docs.google.com"||next.hostname.endsWith(".googleusercontent.com")))throw Error("O arquivo requer acesso privado. Exporte para PDF ou apresente a aba do Google Slides.");
+   if(next.protocol!=="https:"||next.username||next.password||next.port||!(next.hostname==="docs.google.com"||next.hostname.endsWith(".googleusercontent.com")))throw Error("O arquivo requer acesso privado. Exporte para PDF na sua conta Google ou apresente a aba.");
    url=next.href;continue;
   }
   if(!res.ok||!/^application\/pdf(?:;|$)/i.test(res.headers.get("content-type")||"")||Number(res.headers.get("content-length"))>limite||!res.body){await res.body?.cancel().catch(()=>{});throw Error("Não foi possível exportar o Slides. Verifique a permissão de leitura ou importe um PDF local de até 10 MB.");}
