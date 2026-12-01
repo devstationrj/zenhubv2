@@ -302,7 +302,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
       if(media)return fail(res,"Sala SFU não utiliza sinalização P2P.",409);
       const alvo=r.presentes.get(Number(d.para)),s=d.sinal;
       if(!alvo||alvo.id===uid||alvo.instancia!==d.instancia||!s||typeof s!=="object"||JSON.stringify(s).length>50000)return fail(res,"Sinal inválido.",409);
-      if(!["offer","answer","ice"].includes(s.tipo))return fail(res,"Sinal inválido.");
+      if(!["offer","answer","ice","restart"].includes(s.tipo))return fail(res,"Sinal inválido.");
       if(alvo.fila.length>=256)return fail(res,"Fila de sinalização cheia.",429);
       alvo.fila.push({de:uid,instancia:p.instancia,sinal:s});return res.sendStatus(204);
     }
