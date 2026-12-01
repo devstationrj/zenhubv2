@@ -162,3 +162,6 @@ Não considerar deploy bem-sucedido como aprovação de homologação.
 
 ### Presenter — acesso às anotações
 - Botão Anotar e caneta rápida na esquerda da barra inferior, paleta ancorada à esquerda sem herdar recorte dos painéis de importação; seletor de cor compacto. ESC fecha a paleta antes do chat. Mensagem contextual para participantes sem autorização e slides de texto (anotações continuam limitadas a arquivos rasterizados). Permissões originais preservadas. Teste de estado da paleta por papel e revogação e estrutura HTML adicionados; verificação visual no navegador ainda pendente.
+
+### Zen Meetings — padrão visual desde a pré-entrada
+- Identidade compartilhada com a sala ao vivo: superfícies grafite/azul, controles de mídia com estados consistentes, tipografia, bordas e espaçamento. Prévia local separada dos dispositivos; níveis de microfone, seleção de saída e teste preservados. Ganho/volume em configurações avançadas recolhíveis, ação de ingresso principal, aviso de privacidade e layout responsivo. Entrada externa e espera com o mesmo cabeçalho e superfícies; sem mudança no fluxo de autorização ou transmissão. Testes de estrutura e preservação dos controles acrescentados; verificação visual e dispositivos reais pendentes.
