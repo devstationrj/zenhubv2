@@ -62,9 +62,14 @@ test("HTTP P2P: entrada externa, aprovação manual/automática, isolamento e li
  assert.equal(st.participantes.find(p=>p.id===id).externo,true);
  assert.ok(st.participantes.find(p=>p.id===id).maoDesde>0);
  assert.equal((await acao(g,externa,"orador",{id},ig)).status,403);
+ assert.equal((await acao(g,externa,"proximo_orador",{},ig)).status,403);
+ assert.equal((await acao(a,path,"mao",{valor:true},ia)).status,200);
+ st=JSON.parse((await acao(a,path,"poll",{},ia)).texto);
+ assert.ok(st.participantes.find(p=>p.id===id).maoDesde<st.participantes.find(p=>p.id===st.host).maoDesde);
  assert.equal((await acao(a,path,"orador",{id:999999},ia)).status,409);
- st=JSON.parse((await acao(a,path,"orador",{id},ia)).texto);
+ st=JSON.parse((await acao(a,path,"proximo_orador",{},ia)).texto);
  assert.equal(st.orador,id);assert.equal(st.participantes.find(p=>p.id===id).mao,false);
+ assert.equal((await acao(a,path,"mao",{valor:false},ia)).status,200);
  assert.equal(JSON.parse((await acao(g,externa,"poll",{},ig)).texto).orador,id);
  assert.equal((await acao(g,externa,"mao",{valor:true},ig)).status,200);
  st=JSON.parse((await acao(a,path,"baixar_mao",{id},ia)).texto);
