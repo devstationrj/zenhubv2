@@ -352,14 +352,18 @@ function syncRanges(){
  for(const [pre,live,applyValue] of [["[data-pre-gain]","[data-gain]",v=>{if(gain)gain.gain.value=v;}],["[data-pre-volume]","[data-volume]",v=>{for(const [id,t] of tiles)if(id!==uid)t.v.volume=v;}]])for(const [from,to] of [[pre,live],[live,pre]])$(from).oninput=()=>{$(to).value=$(from).value;applyValue(Number($(from).value));};
 }
 syncRanges();updatePrePreview();startMeter();devices().catch(()=>{});navigator.mediaDevices?.addEventListener?.("devicechange",()=>devices().catch(()=>{}));
-const boardSpace=window.ZenWhiteboard,boardViewport=$("[data-board-viewport]");let boardPointer=null;
+const boardSpace=window.ZenWhiteboard,boardViewport=$("[data-board-viewport]");let boardPointer=null,boardTool="pen",boardSelected=null,boardLink=null,boardGesture=null,boardBusy=false,boardOptionsSignature="",boardSelectedRevision=null;
 function drawBoard(){
  const {WIDTH,HEIGHT}=boardSpace;ctx.setTransform(canvas.width/WIDTH,0,0,canvas.height/HEIGHT,0,0);ctx.fillStyle="#ffffff";ctx.fillRect(0,0,WIDTH,HEIGHT);
- for(const s of [...(state?.board||[]),...(drawStroke?[drawStroke]:[])]){
+ for(const s of [...(state?.board||[]),...(drawStroke?[drawStroke]:[])].filter(s=>Array.isArray(s.pontos))){
   ctx.strokeStyle=s.cor;ctx.fillStyle=s.cor;ctx.lineWidth=3;ctx.lineCap="round";ctx.lineJoin="round";ctx.beginPath();
   s.pontos.forEach(([x,y],i)=>{const a=x*WIDTH,b=y*HEIGHT;i?ctx.lineTo(a,b):ctx.moveTo(a,b);});ctx.stroke();
   if(s.pontos.length&&s.pontos.every(([x,y])=>x===s.pontos[0][0]&&y===s.pontos[0][1])){ctx.beginPath();ctx.arc(s.pontos[0][0]*WIDTH,s.pontos[0][1]*HEIGHT,1.5,0,Math.PI*2);ctx.fill();}
  }
+ const items=(state?.board||[]).filter(o=>o.id).map(o=>boardGesture?.moving?.id===o.id?boardGesture.moving:o);
+ if(boardGesture?.draft)items.push(boardGesture.draft);
+ boardSpace.draw(ctx,items,boardSelected||boardLink);
+ refreshBoardInspector();
 }
 function resizeBoard(){
  const css=boardViewport.ownerDocument.defaultView.getComputedStyle(boardViewport),w=boardViewport.clientWidth-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight),h=boardViewport.clientHeight-parseFloat(css.paddingTop)-parseFloat(css.paddingBottom),size=boardSpace.fit(w,h);
@@ -376,29 +380,88 @@ const colorInput=$("[data-color]"),swatches=[...root.querySelectorAll("[data-boa
 function syncBoardColor(){for(const b of swatches)b.setAttribute("aria-pressed",String(b.dataset.boardColor.toLowerCase()===colorInput.value.toLowerCase()));}
 for(const b of swatches)b.addEventListener("click",()=>{colorInput.value=b.dataset.boardColor;syncBoardColor();});
 colorInput.addEventListener("input",syncBoardColor);colorInput.addEventListener("change",syncBoardColor);
-function cancelBoardStroke(){const id=boardPointer;boardPointer=null;drawStroke=null;if(id!==null&&canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);drawBoard();}
+function cancelBoardStroke(){boardGesture=null;const id=boardPointer;boardPointer=null;drawStroke=null;if(id!==null&&canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);drawBoard();}
 function appendBoardPoint(e){
  const p=pt(e);if(!p||!drawStroke)return;
  const points=drawStroke.pontos,last=points.at(-1);if(last&&last[0]===p[0]&&last[1]===p[1])return;
  if(points.length>=200)drawStroke.pontos=points.filter((_,i)=>i%2===0);
  drawStroke.pontos.push(p);
 }
+const toolInput=$("[data-board-tool]"),objectInput=$("[data-board-object]"),boardText=$("[data-board-text]"),inspector=$("[data-board-inspector]"),boardHelp=$("[data-board-help]");
+const objects=()=> (state?.board||[]).filter(o=>o.id);
+const editable=o=>!!o&&(host||o.autor===uid);
+const selected=()=>objects().find(o=>o.id===boardSelected);
+function setBoardTool(t){
+ boardTool=t;toolInput.value=t;canvas.dataset.tool=t;boardLink=null;boardSelected=null;boardSelectedRevision=null;boardOptionsSignature="";
+ boardHelp.textContent=t==="pen"?"Caneta: desenhe livremente.":t==="select"?"Selecione um bloco para mover ou editar; use a lista para selecionar conectores.":t==="conector"?"Clique no bloco de origem e depois no de destino.":"Arraste no quadro para inserir a forma. Depois selecione o objeto para editar seu texto.";
+ drawBoard();
+}
+function selectBoardObject(id){
+ boardSelected=id;boardSelectedRevision=null;drawBoard();
+}
+function refreshBoardInspector(){
+ if(!inspector)return;
+ inspector.hidden=boardTool!=="select";
+ if(inspector.hidden)return;
+ const all=objects(),signature=JSON.stringify(all.map(o=>[o.id,o.texto,o.tipo]));
+ if(signature!==boardOptionsSignature){
+  boardOptionsSignature=signature;objectInput.replaceChildren();
+  const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Selecionar objeto";objectInput.append(placeholder);
+  for(const o of all){const option=document.createElement("option");option.value=o.id;option.textContent=o.tipo+" · "+(o.texto||o.id.slice(0,6));objectInput.append(option);}
+ }
+ const o=selected();if(!o)boardSelected=null;
+ objectInput.value=boardSelected||"";
+ const key=o?o.id+":"+o.rev:"";
+ if(boardSelectedRevision!==key){boardSelectedRevision=key;boardText.value=o?.texto||"";if(o){colorInput.value=o.cor;syncBoardColor();}}
+ boardText.disabled=!editable(o)||boardBusy;$("[data-board-save]").disabled=!editable(o)||boardBusy;$("[data-board-delete]").disabled=!editable(o)||boardBusy;
+}
+async function boardAct(action,data){
+ if(boardBusy||!joined)return false;boardBusy=true;refreshBoardInspector();
+ try{return await act(action,data);}finally{boardBusy=false;drawBoard();}
+}
+toolInput.addEventListener("change",()=>{cancelBoardStroke();boardGesture=null;setBoardTool(toolInput.value);});
+objectInput.addEventListener("change",()=>selectBoardObject(objectInput.value||null));
+$("[data-board-save]").addEventListener("click",()=>{const o=selected();if(editable(o))boardAct("fluxo_editar",{...o,texto:boardText.value,cor:colorInput.value});});
+$("[data-board-delete]").addEventListener("click",async()=>{const o=selected();if(editable(o)&&await boardAct("fluxo_excluir",{id:o.id,rev:o.rev}))selectBoardObject(null);});
 canvas.onpointerdown=e=>{
- if(!joined||boardPointer!==null||e.button!==0||e.isPrimary===false)return;const p=pt(e);if(!p)return;
- e.preventDefault();boardPointer=e.pointerId;drawStroke={pontos:[p],cor:colorInput.value};canvas.setPointerCapture(e.pointerId);drawBoard();
+ if(!joined||boardBusy||boardPointer!==null||e.button!==0||e.isPrimary===false)return;const p=pt(e);if(!p)return;e.preventDefault();
+ if(boardTool==="conector"){
+  const hit=boardSpace.hit(objects(),p);if(!hit)return;
+  if(!boardLink){boardLink=hit.id;boardHelp.textContent="Agora selecione o bloco de destino.";drawBoard();return;}
+  if(hit.id===boardLink){boardLink=null;boardHelp.textContent="Selecione o bloco de origem.";drawBoard();return;}
+  const de=boardLink;boardLink=null;boardHelp.textContent="Selecione o próximo bloco de origem.";boardAct("fluxo_criar",{tipo:"conector",de,para:hit.id,cor:colorInput.value,texto:""});return;
+ }
+ if(boardTool==="select"){
+  const o=boardSpace.hit(objects(),p);selectBoardObject(o?.id||null);
+  if(!editable(o))return;
+  boardGesture={start:p,original:o,moving:{...o}};
+ }else if(boardTool==="pen"){drawStroke={pontos:[p],cor:colorInput.value};}
+ else{boardGesture={start:p,draft:{tipo:boardTool,...boardSpace.bounds(p,p),cor:colorInput.value,texto:""}};}
+ boardPointer=e.pointerId;canvas.setPointerCapture(e.pointerId);drawBoard();
 };
+function updateBoardGesture(e){
+ const p=pt(e);if(!p||!boardGesture)return;
+ const g=boardGesture;
+ if(g.draft)Object.assign(g.draft,boardSpace.bounds(g.start,p));
+ else if(g.moving){const o=g.original;g.moving.x=Math.max(0,Math.min(1-o.w,o.x+p[0]-g.start[0]));g.moving.y=Math.max(0,Math.min(1-o.h,o.y+p[1]-g.start[1]));}
+}
 canvas.onpointermove=e=>{
- if(!drawStroke||e.pointerId!==boardPointer)return;e.preventDefault();
- const events=e.getCoalescedEvents?.()||[];for(const sample of events.length?events:[e])appendBoardPoint(sample);drawBoard();
+ if(e.pointerId!==boardPointer)return;e.preventDefault();
+ if(boardGesture)updateBoardGesture(e);
+ else if(drawStroke){const events=e.getCoalescedEvents?.()||[];for(const sample of events.length?events:[e])appendBoardPoint(sample);}
+ drawBoard();
 };
-canvas.onpointerup=e=>{
- if(!drawStroke||e.pointerId!==boardPointer)return;appendBoardPoint(e);
- const d=drawStroke;drawStroke=null;boardPointer=null;if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);
- if(d.pontos.length===1)d.pontos.push([...d.pontos[0]]);
- act("desenhar",d).finally(drawBoard);
+canvas.onpointerup=async e=>{
+ if(e.pointerId!==boardPointer)return;
+ if(boardGesture)updateBoardGesture(e);else if(drawStroke)appendBoardPoint(e);
+ const d=drawStroke,g=boardGesture;drawStroke=null;boardGesture=null;boardPointer=null;if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);
+ if(d){if(d.pontos.length===1)d.pontos.push([...d.pontos[0]]);await boardAct("desenhar",d);}
+ else if(g?.draft){const before=new Set(objects().map(o=>o.id));if(await boardAct("fluxo_criar",g.draft)){const created=objects().filter(o=>o.autor===uid&&!before.has(o.id)).at(-1);setBoardTool("select");selectBoardObject(created?.id||null);boardText.focus();}}
+ else if(g?.moving&&(g.moving.x!==g.original.x||g.moving.y!==g.original.y))await boardAct("fluxo_editar",g.moving);
+ drawBoard();
 };
-canvas.onpointercancel=e=>{if(e.pointerId===boardPointer)cancelBoardStroke();};
-canvas.onlostpointercapture=e=>{if(e.pointerId===boardPointer)cancelBoardStroke();};
+canvas.onpointercancel=e=>{if(e.pointerId===boardPointer){boardGesture=null;cancelBoardStroke();}};
+canvas.onlostpointercapture=e=>{if(e.pointerId===boardPointer){boardGesture=null;cancelBoardStroke();}};
 async function recordStart(){
  if(typeof MediaRecorder==="undefined"||!HTMLCanvasElement.prototype.captureStream)throw Error("Gravação não suportada neste navegador.");
  const c=document.createElement("canvas");c.width=1280;c.height=720;const g=c.getContext("2d"),ac=new AudioContext();await ac.resume();const dest=ac.createMediaStreamDestination(),nodes=new Map();
@@ -419,7 +482,7 @@ async function recordStart(){
  recorder.onerror=()=>{if(recorder?.state==="recording")recorder.stop();else stop();act("rec_parar");status("Falha na gravação.");};
  recorder.start(1000);
 }
-function cleanup(){cancelBoardStroke();boardVer=-1;fecharImportacao();for(const d of root.querySelectorAll(".meet-more-menu,.presenter-annotation-disclosure"))d.open=false;for(const p of ["[data-people-panel]","[data-device-panel]","[data-room-chat]","[data-present-library]","[data-present-notes]"]){const e=$(p);if(e)e.hidden=true;}liberarVideo();const dialog=$("[data-present-preview]");if(dialog?.open)dialog.close();$("[data-present-preview-img]")?.removeAttribute("src");permissionSignature="";browseSignature="";deviceEpoch++;restaurarJanela();annotations.update(null);docIdentity=null;state=null;peopleSignature="";lastChat="";lastSeenChat="";chatVisible=false;for(const doc of bibliotecaLocal.splice(0))Promise.resolve(doc.dispose?.()).catch(()=>{});notasPrivadas.clear();notesKey="";previewGeneration++;arquivoApresentado=null;ultimaPagina=null;joined=false;epoch++;clearInterval(loop);clearInterval(clockTimer);clearInterval(networkTimer);if($("[data-live-capacity]"))$("[data-live-capacity]").textContent=root.dataset.capacity+" vagas";if($("[data-network]"))$("[data-network]").hidden=true;pinned=null;activeSpeaker=null;lastCallState="";const oldRoom=room;room=null;oldRoom?.disconnect().catch(()=>{});publicados.clear();page=0;if(recorder?.state==="recording")recorder.stop();else recordCleanup?.();stopMic();stopCamera();share?.getTracks().forEach(t=>t.stop());share=null;for(const id of [...tiles.keys()])if(id!==uid)destroyPeer(id);tiles.get(uid)?.box.remove();tiles.delete(uid);if($("[data-join]"))$("[data-join]").disabled=false;$("[data-live]").hidden=true;$("[data-prejoin]").hidden=false;label("cam","Ativar câmera",false);label("share","Compartilhar tela",false);instance="";}
+function cleanup(){cancelBoardStroke();boardSelected=null;boardLink=null;boardSelectedRevision=null;boardOptionsSignature="";boardVer=-1;fecharImportacao();for(const d of root.querySelectorAll(".meet-more-menu,.presenter-annotation-disclosure"))d.open=false;for(const p of ["[data-people-panel]","[data-device-panel]","[data-room-chat]","[data-present-library]","[data-present-notes]"]){const e=$(p);if(e)e.hidden=true;}liberarVideo();const dialog=$("[data-present-preview]");if(dialog?.open)dialog.close();$("[data-present-preview-img]")?.removeAttribute("src");permissionSignature="";browseSignature="";deviceEpoch++;restaurarJanela();annotations.update(null);docIdentity=null;state=null;peopleSignature="";lastChat="";lastSeenChat="";chatVisible=false;for(const doc of bibliotecaLocal.splice(0))Promise.resolve(doc.dispose?.()).catch(()=>{});notasPrivadas.clear();notesKey="";previewGeneration++;arquivoApresentado=null;ultimaPagina=null;joined=false;epoch++;clearInterval(loop);clearInterval(clockTimer);clearInterval(networkTimer);if($("[data-live-capacity]"))$("[data-live-capacity]").textContent=root.dataset.capacity+" vagas";if($("[data-network]"))$("[data-network]").hidden=true;pinned=null;activeSpeaker=null;lastCallState="";const oldRoom=room;room=null;oldRoom?.disconnect().catch(()=>{});publicados.clear();page=0;if(recorder?.state==="recording")recorder.stop();else recordCleanup?.();stopMic();stopCamera();share?.getTracks().forEach(t=>t.stop());share=null;for(const id of [...tiles.keys()])if(id!==uid)destroyPeer(id);tiles.get(uid)?.box.remove();tiles.delete(uid);if($("[data-join]"))$("[data-join]").disabled=false;$("[data-live]").hidden=true;$("[data-prejoin]").hidden=false;label("cam","Ativar câmera",false);label("share","Compartilhar tela",false);instance="";}
 $("[data-join]").onclick=async()=>{if(busy||joined||preBusy||outputTestBusy)return;busy=true;$("[data-join]").disabled=true;try{const s=await request("entrar");instance=s.instancia;joined=true;epoch++;mutedSeq=0;boardVer=-1; $("[data-prejoin]").hidden=true;$("[data-live]").hidden=false;updatePrePreview();joinedAt=Date.now();clearInterval(clockTimer);clockTimer=setInterval(()=>{const secs=Math.floor((Date.now()-joinedAt)/1000),m=Math.floor(secs/60),s=secs%60;$("[data-clock]").textContent=String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");},1000);localPreview();if(sfu)await connectSfu(s.credenciais);await apply(s,true);await syncTracks();loop=setInterval(poll,sfu?1500:1000);if(!sfu&&$("[data-network]")){$("[data-network]").hidden=false;clearInterval(networkTimer);networkTimer=setInterval(()=>networkStats().catch(()=>{}),1500);networkStats().catch(()=>{});}status(particular?(s.chamada==="aceita"?"Chamada em andamento":"Chamando… aguardando o outro participante."):"Você está na sala. Altere os dispositivos quando desejar.");await devices().catch(()=>{});}catch(e){status(e.message);if(joined)await request("sair").catch(()=>{});cleanup();}finally{busy=false;}};
 if($("[data-copy]"))$("[data-copy]").onclick=async()=>{try{await navigator.clipboard.writeText(location.href);status("Link copiado. Apenas os convidados têm acesso.");}catch{status("Copie o endereço da barra do navegador.");}};
 function openPanel(a){
