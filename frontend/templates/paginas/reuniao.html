@@ -71,7 +71,7 @@
       {{ controle("share","Apresentar",'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4m0-14v6m-3-3 3-3 3 3"/>') }}
       {% if not particular %}{{ controle("hand","Levantar mão",'<path d="M7 11V6a1.5 1.5 0 0 1 3 0v4-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v7a7 7 0 0 1-7 7c-3 0-5-2-6-4l-3-5a1.6 1.6 0 0 1 3-2l1 2"/>') }}
       {{ controle("people","Pessoas",'<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m2-15a3 3 0 0 1 0 6m0 3a5 5 0 0 1 4 5"/>') }}
-      {% if not externo %}{{ controle("board","Quadro",'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="m7 16 3-7 4 5 3-3"/>') }}
+      {% if not externo %}{{ controle("board","Quadro",'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="m7 16 3-7 4 5 3-3"/>') }}{% endif %}
       {{ controle("slides","Slides",'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-4 0h8m-9-12h10m-10 4h7"/>') }}
       {% endif %}
       {{ controle("devices","Configurações",'<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>') }}
