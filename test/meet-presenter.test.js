@@ -106,6 +106,10 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
   assert.match(page.texto,/presenter-studio\.css/);
   assert.match(page.texto,/class="studio-header"/);
   assert.match(page.texto,/class="studio-footer"/);
+  assert.match(page.texto,/meet-prejoin\.css/);
+  assert.match(page.texto,/prejoin-preview-heading/);
+  assert.match(page.texto,/prejoin-advanced/);
+  assert.equal((page.texto.match(/data-pre-refresh/g)||[]).length,1);
   assert.match(page.texto,/class="studio-button studio-annotation-trigger"/);
   assert.match(page.texto,/data-anot-tool="pen"/);
   assert.ok(page.texto.indexOf("data-annotation-bar")<page.texto.indexOf("data-slide-num"));
