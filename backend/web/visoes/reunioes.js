@@ -11,6 +11,7 @@ import { chamadoOrigem } from "../../dominio/integracoes-ux.js";
 import { intervaloAgendado, disponibilidadeReunioes } from "../../dominio/disponibilidade.js";
 import { validarPagina, importarGoogleSlides } from "../meet-apresentacoes.js";
 import { biblioteca,guardarPagina,trocarDocumento,paginasDisponiveis,paginaDisponivel } from "../meet-biblioteca.js";
+import { alterarFluxo } from "../meet-fluxograma.js";
 import { estadoAnotacoes, alterarAnotacoes } from "../meet-anotacoes.js";
 const TTL_P2P=2*60*60*1000,TTL_SFU=8*60*60*1000;
 // Convites e vagas simultâneas são limites distintos.
@@ -320,6 +321,9 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
       const alvos=[...r.presentes.values()].filter(q=>q.id!==uid&&(d.todos===true||q.id===Number(d.id)));
       if(media)try{await media.silenciar(r.id,alvos.map(q=>q.id));}catch{return fail(res,"Não foi possível silenciar pelo servidor de mídia.",503);}
       for(const q of alvos)q.mute++;
+    }else if(["fluxo_criar","fluxo_editar","fluxo_excluir"].includes(acao)){
+      if(ator.externo)return fail(res,"Quadro indisponível para convidados externos.",403);
+      const erro=alterarFluxo(r,uid,host,acao,d);if(erro)return fail(res,erro.erro,erro.status);
     }else if(acao==="desenhar"){
       const pts=d.pontos;
       if(!Array.isArray(pts)||pts.length<2||pts.length>200||pts.some(v=>!Array.isArray(v)||v.length!==2||v.some(n=>typeof n!=="number"||n<0||n>1))||!/^#[0-9a-f]{6}$/i.test(d.cor)||r.board.length>=250)return fail(res,"Traço inválido ou quadro cheio.");
