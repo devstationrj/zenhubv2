@@ -5,8 +5,13 @@ window.ZenMeetAnnotations=function(root,{host,send,status}){
  const bar=$("[data-annotation-bar]"),toolbar=$("[data-annotation-tools]"),buttons=[...root.querySelectorAll("[data-anot-tool]")],color=$("[data-anot-color]"),size=$("[data-anot-size]"),txt=$("[data-anot-text]"),permission=$("[data-anot-permission]");
  let tool="pan",page=null,version=-1,items=[],allowed=false,svg=null,layer=null,preview=null,laserLayer=null,img=null,gesture=null,busy=false,laserTimer=0;
  const create=(type,attrs={})=>{const e=(svg?.ownerDocument||root.ownerDocument).createElementNS(NS,type);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));return e;};
- function select(t){tool=t;for(const b of buttons)b.setAttribute("aria-pressed",String(b.dataset.anotTool===t));txt.hidden=!["text","note","comment"].includes(t);if(svg){svg.dataset.tool=t;svg.style.pointerEvents=allowed&&t!=="pan"?"auto":"none";}if(["text","note","comment"].includes(t)&&allowed)txt.focus();}
- buttons.forEach(b=>b.onclick=()=>select(b.dataset.anotTool));
+ function select(t){tool=t;const label=$("[data-studio-tool-label]"),reset=$("[data-studio-tool-reset]");if(label)label.textContent=t==="pan"?"Anotar":(buttons.find(b=>b.dataset.anotTool===t)?.getAttribute("aria-label")||"Anotar");if(reset)reset.hidden=t==="pan";for(const b of buttons)b.setAttribute("aria-pressed",String(b.dataset.anotTool===t));txt.hidden=!["text","note","comment"].includes(t);if(svg){svg.dataset.tool=t;svg.style.pointerEvents=allowed&&t!=="pan"?"auto":"none";}if(["text","note","comment"].includes(t)&&allowed)txt.focus();}
+ buttons.forEach(b=>b.onclick=()=>{
+  const t=b.dataset.anotTool;select(t);
+  const disclosure=$(".presenter-annotation-disclosure");
+  if(disclosure&&!["text","note","comment"].includes(t))disclosure.open=false;
+ });
+ $("[data-studio-tool-reset]")?.addEventListener("click",()=>select("pan"));
  const dim=()=>({w:img?.naturalWidth||1000,h:img?.naturalHeight||1000});
  function draw(item,parent,dims=dim()){
   const {w,h}=dims,pts=item.pontos.map(([x,y])=>[x*w,y*h]),[a,b=a]=pts,sw=item.espessura*w/1000;
@@ -59,7 +64,7 @@ window.ZenMeetAnnotations=function(root,{host,send,status}){
   if(s.versao<version)return;
   const changed=version!==s.versao;
   if(s.itens)items=s.itens;
-  version=s.versao;allowed=host||(root.dataset.external!=="1"&&(s.liberado||s.autorizados?.includes(Number(document.querySelector('meta[name="usuario-id"]')?.content))));bar.hidden=false;toolbar.hidden=!allowed;
+  version=s.versao;allowed=host||(root.dataset.external!=="1"&&(s.liberado||s.autorizados?.includes(Number(document.querySelector('meta[name="usuario-id"]')?.content))));bar.hidden=!allowed;toolbar.hidden=!allowed;
   if(permission)permission.checked=s.liberado;
   const ro=$("[data-anot-readonly]");if(ro)ro.hidden=allowed;
   if(!allowed){cancel();if(tool!=="pan")select("pan");}
