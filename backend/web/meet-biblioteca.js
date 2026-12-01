@@ -7,7 +7,9 @@ export function guardarPagina(r,documento,a){
  if(!doc&&docs.size>=MAX_DOCS)return false;
  const old=doc?.paginas.get(a.indice);
  let bytes=0;for(const d of docs.values())for(const p of d.paginas.values())bytes+=p.bytes.length;
- if(bytes-(old?.bytes.length||0)+a.bytes.length>MAX_BYTES)return false;
+ let excess=bytes-(old?.bytes.length||0)+a.bytes.length-MAX_BYTES;
+ if(excess>0){for(const [id,d] of docs){for(const [i,p] of d.paginas){if(id===documento&&i===a.indice)continue;d.paginas.delete(i);excess-=p.bytes.length;if(excess<=0)break;}if(excess<=0)break;}}
+ if(excess>0)return false;
  if(!doc){doc={nome:a.nome,total:a.total,paginas:new Map(),anotacoes:new Map(),permissao:false,criado:Date.now()};docs.set(documento,doc);}
  doc.paginas.set(a.indice,a);return true;
 }
