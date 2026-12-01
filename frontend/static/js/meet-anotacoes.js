@@ -5,7 +5,7 @@ window.ZenMeetAnnotations=function(root,{host,send,status}){
  const bar=$("[data-annotation-bar]"),toolbar=$("[data-annotation-tools]"),buttons=[...root.querySelectorAll("[data-anot-tool]")],color=$("[data-anot-color]"),size=$("[data-anot-size]"),txt=$("[data-anot-text]"),permission=$("[data-anot-permission]");
  let tool="pan",page=null,version=-1,items=[],allowed=false,svg=null,layer=null,preview=null,laserLayer=null,img=null,gesture=null,busy=false,laserTimer=0;
  const create=(type,attrs={})=>{const e=(svg?.ownerDocument||root.ownerDocument).createElementNS(NS,type);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));return e;};
- function select(t){tool=t;for(const b of buttons)b.setAttribute("aria-pressed",String(b.dataset.anotTool===t));txt.hidden=t!=="text";if(svg){svg.dataset.tool=t;svg.style.pointerEvents=allowed&&t!=="pan"?"auto":"none";}if(t==="text"&&allowed)txt.focus();}
+ function select(t){tool=t;for(const b of buttons)b.setAttribute("aria-pressed",String(b.dataset.anotTool===t));txt.hidden=!["text","note","comment"].includes(t);if(svg){svg.dataset.tool=t;svg.style.pointerEvents=allowed&&t!=="pan"?"auto":"none";}if(["text","note","comment"].includes(t)&&allowed)txt.focus();}
  buttons.forEach(b=>b.onclick=()=>select(b.dataset.anotTool));
  const dim=()=>({w:img?.naturalWidth||1000,h:img?.naturalHeight||1000});
  function draw(item,parent){
@@ -19,7 +19,7 @@ window.ZenMeetAnnotations=function(root,{host,send,status}){
    if(item.tipo==="arrow"){const angle=Math.atan2(b[1]-a[1],b[0]-a[0]),len=Math.min(Math.hypot(b[0]-a[0],b[1]-a[1])*.5,Math.max(sw*4,14*w/1000));g.append(create("polyline",{...attrs,points:[[b[0]-len*Math.cos(angle-.48),b[1]-len*Math.sin(angle-.48)],b,[b[0]-len*Math.cos(angle+.48),b[1]-len*Math.sin(angle+.48)]].map(p=>p.join(",")).join(" ")}));}
   }else if(item.tipo==="rect")e=create("rect",{...attrs,x:Math.min(a[0],b[0]),y:Math.min(a[1],b[1]),width:Math.abs(b[0]-a[0]),height:Math.abs(b[1]-a[1])});
   else if(item.tipo==="ellipse")e=create("ellipse",{...attrs,cx:(a[0]+b[0])/2,cy:(a[1]+b[1])/2,rx:Math.abs(a[0]-b[0])/2,ry:Math.abs(a[1]-b[1])/2});
-  else if(item.tipo==="text"){e=create("text",{x:a[0],y:a[1],fill:item.cor,"font-family":"Arial,sans-serif","font-size":Math.max(16,22*w/1000),"font-weight":"600","dominant-baseline":"hanging"});e.textContent=item.texto;}
+  else if(["text","note","comment"].includes(item.tipo)){if(item.tipo!=="text")g.append(create("rect",{x:a[0],y:a[1],width:Math.min(w-a[0],Math.max(100,Math.min(360,item.texto.length*9)*w/1000)),height:32*w/1000,rx:4*w/1000,fill:item.tipo==="note"?"#fff0a3":"#e6f1ff",stroke:item.cor,"stroke-width":2*w/1000}));e=create("text",{x:a[0],y:a[1],fill:item.cor,"font-family":"Arial,sans-serif","font-size":Math.max(16,22*w/1000),"font-weight":"600","dominant-baseline":"hanging"});e.textContent=item.texto;}if(item.autorNome){const title=create("title");title.textContent=item.autorNome;g.append(title);}
   if(e)g.append(e);parent.append(g);
  }
  function render(){if(!svg||!img?.naturalWidth)return;const {w,h}=dim();svg.setAttribute("viewBox","0 0 "+w+" "+h);layer.replaceChildren();for(const i of items)draw(i,layer);}
@@ -35,7 +35,7 @@ window.ZenMeetAnnotations=function(root,{host,send,status}){
    e.preventDefault();const p=pos(e);
    if(tool==="erase"){const hit=e.target.closest?.("[data-anot-id]");if(hit)action("anot_apagar",{id:hit.getAttribute("data-anot-id")});return;}
    if(tool==="laser"){showLaser(p);action("anot_laser",{ponto:p});return;}
-   if(tool==="text"){const texto=txt.value.trim();if(!texto){status("Digite o texto da anotação antes de clicar no documento.");txt.focus();return;}action("anot_adicionar",{tipo:tool,cor:color.value,espessura:Number(size.value),pontos:[p],texto});return;}
+   if(["text","note","comment"].includes(tool)){const texto=txt.value.trim();if(!texto){status("Digite o texto da anotação antes de clicar no documento.");txt.focus();return;}action("anot_adicionar",{tipo:tool,cor:color.value,espessura:Number(size.value),pontos:[p],texto});return;}
    gesture={pointer:e.pointerId,pagina:page,tipo:tool,cor:color.value,espessura:Number(size.value),pontos:[p,p]};
    try{svg.setPointerCapture(e.pointerId);}catch{}
   });
@@ -59,7 +59,7 @@ window.ZenMeetAnnotations=function(root,{host,send,status}){
   if(s.versao<version)return;
   const changed=version!==s.versao;
   if(s.itens)items=s.itens;
-  version=s.versao;allowed=host||s.liberado;bar.hidden=false;toolbar.hidden=!allowed;
+  version=s.versao;allowed=host||s.liberado||s.autorizados?.includes(Number(document.querySelector('meta[name="usuario-id"]')?.content));bar.hidden=false;toolbar.hidden=!allowed;
   if(permission)permission.checked=s.liberado;
   const ro=$("[data-anot-readonly]");if(ro)ro.hidden=allowed;
   if(!allowed){cancel();if(tool!=="pan")select("pan");}
@@ -70,6 +70,16 @@ window.ZenMeetAnnotations=function(root,{host,send,status}){
  }
  permission?.addEventListener("change",async()=>{const wanted=permission.checked;if(!await action("anot_permissao",{valor:wanted}))permission.checked=!wanted;});
  for(const b of root.querySelectorAll("[data-anot-command]"))b.onclick=()=>{if(b.dataset.anotCommand==="anot_limpar"&&!confirm("Limpar as marcações desta página?"))return;action(b.dataset.anotCommand);};
- return {attach,update,version:()=>version};
+ async function exportar(){
+  if(!host||!img?.naturalWidth||!layer)throw Error("Nenhuma página disponível para exportação.");
+  const image=img,pg=page,{w,h}=dim(),doc=root.ownerDocument,c=doc.createElement("canvas");c.width=w;c.height=h;const ctx=c.getContext("2d");ctx.drawImage(image,0,0,w,h);
+  const overlay=doc.createElementNS(NS,"svg");overlay.setAttribute("xmlns",NS);overlay.setAttribute("width",w);overlay.setAttribute("height",h);overlay.setAttribute("viewBox","0 0 "+w+" "+h);overlay.append(layer.cloneNode(true));
+  const u=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(overlay)],{type:"image/svg+xml"}));
+  try{const mark=new Image();mark.src=u;await mark.decode();ctx.drawImage(mark,0,0,w,h);}finally{URL.revokeObjectURL(u);}
+  if(page!==pg)throw Error("A página mudou durante a exportação.");
+  const blob=await new Promise(resolve=>c.toBlob(resolve,"image/png"));if(!blob)throw Error("Falha ao exportar.");
+  const url=URL.createObjectURL(blob),a=doc.createElement("a");a.href=url;a.download="zen-presenter-pagina.png";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ }
+ return {attach,update,exportar,version:()=>version};
 };
 })();
