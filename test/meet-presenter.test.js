@@ -79,10 +79,10 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
  const s=await subir();t.after(()=>s.encerrar());
  await s.criarConta("presenter-host","Administracao",{superusuario:true});
  const id=await s.criarConta("presenter-member","Administracao",{superusuario:true});
- await s.criarConta("presenter-outsider","Administracao",{superusuario:true});
+ const outsider=await s.criarConta("presenter-outsider","Administracao",{superusuario:true});
  const a=s.navegador(),b=s.navegador(),c=s.navegador();
  await a.entrar("presenter-host");await b.entrar("presenter-member");await c.entrar("presenter-outsider");
- await a.get("/chat/reunioes/");await b.get("/chat/reunioes/");await c.get("/chat/reunioes/");
+ const hub=await a.get("/chat/reunioes/");assert.equal(hub.status,200);assert.match(hub.texto,/data-invite-selected-list/);assert.match(hub.texto,/data-invite-sector/);await b.get("/chat/reunioes/");await c.get("/chat/reunioes/");
  const nova=await a.post("/chat/reunioes/nova/",{titulo:"Presenter teste",convidados:String(id),modo:"agora"});assert.equal(nova.status,303);const path=nova.local;
  const hostPage=await a.get(path),memberPage=await b.get(path);
  assert.equal(hostPage.status,200);assert.equal(memberPage.status,200);
@@ -102,6 +102,7 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
  }
  assert.match(hostPage.texto,/data-studio-import hidden/);
  assert.match(hostPage.texto,/data-present-export-pdf/);
+ assert.match(hostPage.texto,/data-people-section="present"/);assert.match(hostPage.texto,/data-people-section="wait"/);assert.match(hostPage.texto,/data-people-section="approved"/);assert.match(hostPage.texto,/data-internal-invite-submit/);assert.doesNotMatch(memberPage.texto,/data-internal-invite-submit/);
  assert.doesNotMatch(memberPage.texto,/data-studio-import hidden/);
  assert.doesNotMatch(memberPage.texto,/data-present-export-pdf/);
  const acao=(n,acao,dados={},instancia="")=>n.post(path+"acao/",{acao,dados:JSON.stringify(dados),instancia});
@@ -130,4 +131,9 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
  assert.doesNotMatch((await b.get("/chat/reunioes/historico/")).texto,/Planejamento.pdf/);
  assert.equal((await acao(a,"parar_apresentacao",{},ja.instancia)).status,200);
  assert.equal((await b.get(path+"apresentacao/"+old+"/")).status,404);
+ const invite=path+"convites/";assert.equal((await b.get(invite)).status,404);assert.equal((await c.get(invite)).status,404);
+ const directory=JSON.parse((await a.get(invite)).texto);assert.equal(directory.ampliavel,true);assert.ok(directory.disponiveis.some(p=>p.id===outsider));
+ assert.equal((await b.post(invite,{convidados:String(outsider)})).status,404);
+ const add=await a.post(invite,{convidados:String(outsider)});assert.equal(add.status,200,add.texto.slice(0,300));assert.equal(JSON.parse(add.texto).adicionados,1);
+ assert.equal((await c.get(path)).status,200);assert.equal(JSON.parse((await a.post(invite,{convidados:String(outsider)})).texto).adicionados,0);
 });
