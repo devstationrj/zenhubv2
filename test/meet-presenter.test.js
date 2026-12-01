@@ -63,6 +63,17 @@ test("fluxograma: criação, conexão, edição, revisão e exclusão em cascata
  const ctx={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-whiteboard.js","utf8"),ctx);
  const api=ctx.window.ZenWhiteboard;const bounds=api.bounds([.99,.99],[.99,.99]);assert.ok(bounds.x+bounds.w<=1.00000001&&bounds.y+bounds.h<=1.00000001);assert.equal(api.hit(r.board,[.25,.15]).id,a.id);
 });
+test("fluxograma: propriedades independentes e autoajuste ao texto",()=>{
+ const r={board:[],boardVer:0},shape={tipo:"decisao",x:.8,y:.8,w:.1,h:.1,cor:"#345fc9",corTexto:"#000000",preenchimento:"#e6f2ec",fonte:24,borda:4,negrito:true,alinhamento:"center",auto:true,texto:"Aprovar a documentação encaminhada para revisão?"};
+ assert.equal(alterarFluxo(r,1,false,"fluxo_criar",shape),null);const o=r.board[0];assert.equal(o.corTexto,"#000000");assert.equal(o.preenchimento,"#e6f2ec");assert.equal(o.fonte,24);assert.equal(o.borda,4);assert.equal(o.negrito,true);
+ assert.equal(alterarFluxo(r,1,false,"fluxo_editar",{...o,fonte:100}).status,400);assert.equal(alterarFluxo(r,1,false,"fluxo_editar",{...o,preenchimento:"red"}).status,400);
+ const vmCtx={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-whiteboard.js","utf8"),vmCtx);
+ const ctx={save(){},restore(){},measureText(t){return {width:t.length*12};}};
+ const fitted=vmCtx.window.ZenWhiteboard.fitText(ctx,o);
+ assert.ok(fitted.w>o.w&&fitted.h>o.h);assert.ok(fitted.x>=0&&fitted.y>=0&&fitted.x+fitted.w<=1.000000001&&fitted.y+fitted.h<=1.000000001);
+ const manual=vmCtx.window.ZenWhiteboard.fitText(ctx,{...o,auto:false});assert.equal(manual.w,o.w);assert.equal(manual.h,o.h);
+ assert.equal(alterarFluxo(r,1,false,"fluxo_editar",{...fitted,corTexto:"#ff0000"}),null);assert.equal(o.corTexto,"#ff0000");assert.equal(o.cor,"#345fc9");
+});
 test("biblioteca preserva anotações e restringe navegação; cache limitado",()=>{
  const r={host:1,presentes:new Map([[1,{nome:"Organizador"}],[2,{nome:"Colaborador"}]])};
  const page=(id,indice=0)=>({id,nome:"Arquivo.pdf",indice,total:2,bytes:Buffer.alloc(100)});
@@ -106,6 +117,12 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
   assert.match(page.texto,/presenter-studio\.css/);
   assert.match(page.texto,/class="studio-header"/);
   assert.match(page.texto,/class="studio-footer"/);
+  assert.match(page.texto,/meet-palco-fila\.css/);
+  assert.match(page.texto,/data-live-header-actions/);
+  assert.match(page.texto,/data-chat-hands hidden/);
+  assert.match(page.texto,/data-board-prop="corTexto"/);
+  assert.match(page.texto,/data-board-prop="preenchimento"/);
+  assert.match(page.texto,/data-board-prop="fonte"/);
   assert.match(page.texto,/meet-prejoin\.css/);
   assert.match(page.texto,/prejoin-preview-heading/);
   assert.match(page.texto,/prejoin-advanced/);
