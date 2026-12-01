@@ -390,7 +390,7 @@ export const MIGRACOES = [
       "CREATE INDEX core_dispositivo_conta ON core_dispositivo_confiavel(usuario_id)"
     ]);
   } },
-  { id:"0051_meet_links_externos", descricao:"Política e hash de convite externo por reunião.", async aplicar(tx){
+  { id:"0052_meet_links_externos", descricao:"Política e hash de convite externo por reunião.", async aplicar(tx){
     await tx.executarDdl([
       "CREATE TABLE core_meet_externo (reuniao_id varchar(36) PRIMARY KEY REFERENCES core_meet_agenda(id) ON DELETE CASCADE, token_hash varchar(64) NOT NULL UNIQUE, modo varchar(12) NOT NULL, criado bigint NOT NULL)"
     ]);
