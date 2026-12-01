@@ -1,0 +1,47 @@
+/* Shared preparation and external entry: match the live meeting's visual vocabulary. */
+.meet-room .meet-prejoin{grid-template-columns:minmax(0,680px) minmax(0,410px);align-items:center;align-content:safe center;gap:clamp(24px,4vw,64px);padding:clamp(20px,3vw,44px);min-height:0}
+.meet-room .meet-prejoin-media{min-width:0;gap:14px}
+.meet-room .prejoin-preview-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#b4c3d5;font-size:11px;font-weight:650;letter-spacing:.09em}
+.meet-room .prejoin-preview-heading small{font-size:11px;font-weight:400;letter-spacing:0;color:#aebed0;text-align:right}
+.meet-room .meet-preview[data-pre-preview]{background:#1c2a3b;border:1px solid #435368;border-radius:12px;min-height:160px;box-shadow:none}
+.meet-room .meet-pre-toggles .btn{border:1px solid #50637b;border-radius:8px;min-height:40px;padding:8px 14px;font-size:12px;background:#253347;color:#edf3fa}
+.meet-room .meet-pre-toggles .btn[aria-pressed=false]{background:#49313c;border-color:#73505a;color:#ffd3dc}
+.meet-room .meet-pre-toggles .btn[aria-pressed=true]{background:#9fc8ff;border-color:#9fc8ff;color:#14243a}
+.meet-room .prejoin-privacy{display:flex;align-items:center;gap:8px;font-size:12px;line-height:1.5;color:#b4c3d5;margin:0}
+.meet-room .prejoin-privacy svg{flex:none}
+.meet-room .meet-prejoin-copy{min-width:0;display:flex;flex-direction:column;gap:10px}
+.meet-room .meet-prejoin-copy .meet-eyebrow{margin:0;color:#a7c9f7}
+.meet-room .meet-prejoin-copy h1{margin:0;font-size:clamp(24px,2.7vw,32px);letter-spacing:-.025em}
+.meet-room .meet-prejoin-copy>p{margin:0 0 6px;overflow-wrap:anywhere;color:#b4c3d5}
+.meet-room .meet-pre-device-details{margin:0;border:1px solid #435368;background:#172231;border-radius:12px;overflow:hidden}
+.meet-room .prejoin-settings-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;border-bottom:1px solid #344255}
+.meet-room .prejoin-settings-heading h2{font-size:15px;margin:0;font-weight:650}
+.meet-room .meet-prejoin-copy .meet-pre-settings{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;border:0;padding:14px 16px}
+.meet-room .meet-pre-settings .tip{font-size:11px;line-height:1.5;color:#b4c3d5}
+.meet-room .meet-pre-settings .field{gap:5px;font-size:12px;color:#dce8f6}
+.meet-room .meet-pre-settings select{min-height:38px;border-radius:7px;padding:7px 10px;background:#101a28;border:1px solid #50637b;width:100%}
+.meet-room .meet-mic-meter{flex-direction:row;align-items:center;justify-content:space-between;gap:10px;font-size:11px}
+.meet-room .meet-mic-meter meter{width:45%;height:12px}
+.meet-room .meet-device-test .btn{min-height:32px}
+.meet-room .prejoin-advanced{border-top:1px solid #344255;padding-top:8px}
+.meet-room .prejoin-advanced summary{cursor:pointer;font-size:12px;color:#b4c3d5;padding:5px 0}
+.meet-room .prejoin-advanced-fields{display:grid;gap:12px;padding:10px 0 3px}
+.meet-room .meet-pre-settings [data-pre-status]{font-size:11px;line-height:1.5;color:#b4c3d5}
+.meet-room .meet-join-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
+.meet-room .meet-join-actions .meet-join{flex:1 0 100%;font-size:14px;min-height:44px;border-radius:8px!important;background:#9fc8ff;color:#14243a}
+.meet-room .meet-join-actions .meet-join:disabled{opacity:.5;cursor:not-allowed}
+.meet-room .meet-join-actions>.btn:not(.meet-join){font-size:12px;flex:1 1 auto;text-align:center}
+.meet-public-page{background:#101722;color:#edf3fa}
+.meet-public-page .meet-public-card{padding:0;overflow:hidden;background:#172231;border:1px solid #435368;border-radius:12px;box-shadow:none}
+.meet-public-page .meet-public-header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 24px;border-bottom:1px solid #344255}
+.meet-public-page .meet-public-header .meet-brand{font-size:24px;font-weight:650}
+.meet-public-page .prejoin-public-step{color:#b4c3d5;font-size:10px;letter-spacing:.08em;text-align:right}
+.meet-public-page .meet-public-body{padding:24px}
+.meet-public-page .meet-public-body h2{font-size:24px;letter-spacing:-.02em;margin:0 0 10px}
+.meet-public-page .meet-public-body p{font-size:13px;line-height:1.6;margin:0 0 20px}
+.meet-public-page .meet-public-body input{min-height:42px;background:#101a28;border-color:#50637b;border-radius:8px;box-sizing:border-box}
+.meet-public-page .prejoin-public-note{font-size:11px;color:#b4c3d5;line-height:1.5;text-align:center}
+.meet-public-page .prejoin-wait-icon{width:64px;height:64px;display:grid;place-items:center;background:#253347;border:1px solid #435368;border-radius:50%;color:#9fc8ff;margin:22px auto}
+.meet-public-page .meet-public-body [data-wait-status]{border:0;background:#202e40;border-radius:8px;padding:14px;text-align:center;margin:0}
+@media(max-width:900px){.meet-room .meet-prejoin{grid-template-columns:minmax(0,560px);align-content:start;gap:20px;padding:18px}.meet-room .meet-prejoin-copy{order:0}.meet-room .meet-preview[data-pre-preview]{max-height:35vh}.meet-room .meet-pre-toggles .btn{font-size:11px;padding:6px 10px}}
+@media(max-width:480px){.meet-room .meet-prejoin{padding:12px;gap:14px}.meet-room .meet-prejoin-copy h1{font-size:24px}.meet-room .meet-prejoin-copy .meet-pre-settings{padding:12px}.meet-public-page .meet-public-header,.meet-public-page .meet-public-body{padding:18px}}
