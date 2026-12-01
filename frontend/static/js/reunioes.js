@@ -242,6 +242,7 @@ function selectPeopleTab(key){
  if(!peopleTabs.some(t=>t.dataset.peopleTab===key))return;
  for(const t of peopleTabs){const active=t.dataset.peopleTab===key;t.setAttribute("aria-selected",String(active));t.tabIndex=active?0:-1;}
  for(const p of root.querySelectorAll("[data-people-section]"))p.hidden=p.dataset.peopleSection!==key;
+ if(key==="invite")loadInternalInvites();
 }
 for(const t of peopleTabs){
  t.addEventListener("click",()=>selectPeopleTab(t.dataset.peopleTab));
@@ -250,6 +251,35 @@ for(const t of peopleTabs){
 $("[data-copy-internal-meeting]")?.addEventListener("click",async()=>{
  const link=new URL(roomBase,location.origin).href;
  try{await navigator.clipboard.writeText(link);$("[data-internal-copy-status]").textContent="Link copiado. Somente convidados internos têm acesso.";}catch{$("[data-internal-copy-status]").textContent=link;}
+});
+let internalInvites=null,internalInviteBusy=false;const internalSelected=new Set();
+function renderInternalInvites(){
+ const data=internalInvites,box=$("[data-internal-invite-options]");if(!data||!box)return;
+ const query=($("[data-internal-invite-search]").value||"").trim().toLocaleLowerCase("pt-BR"),available=new Set(data.disponiveis.map(p=>p.id));
+ for(const id of internalSelected)if(!available.has(id))internalSelected.delete(id);
+ box.replaceChildren();for(const p of data.disponiveis){if(query&&!p.nome.toLocaleLowerCase("pt-BR").includes(query))continue;
+  const row=document.createElement("label"),input=document.createElement("input"),name=document.createElement("span");input.type="checkbox";input.checked=internalSelected.has(p.id);input.disabled=internalInviteBusy;name.textContent=p.nome;input.onchange=()=>{if(input.checked)internalSelected.add(p.id);else internalSelected.delete(p.id);updateInternalInviteButton();};row.append(input,name);box.append(row);
+ }
+ if(!box.children.length){const p=document.createElement("small");p.textContent="Nenhum colaborador disponível.";box.append(p);}
+ const invited=$("[data-internal-invited]");invited.replaceChildren();
+ for(const p of data.convidados){const row=document.createElement("div");row.textContent=p.nome+" · "+(state?.participantes.some(x=>x.id===p.id)?"Na reunião":"Convidado");invited.append(row);}
+ if(!invited.children.length)invited.textContent="Nenhum outro colaborador convidado.";
+ $("[data-internal-invite-list]").hidden=!data.ampliavel;
+ updateInternalInviteButton();
+}
+function updateInternalInviteButton(){const b=$("[data-internal-invite-submit]");if(!b||!internalInvites)return;const n=internalSelected.size;b.disabled=internalInviteBusy||!n||internalInvites.total+n>internalInvites.limite;b.textContent=n?"Adicionar "+n+" selecionado(s)":"Adicionar selecionados";}
+async function loadInternalInvites(){
+ const info=$("[data-internal-invite-state]");if(!info||internalInviteBusy)return;
+ internalInviteBusy=true;info.textContent="Consultando convidados…";try{
+ const response=await fetch(roomBase+"convites/",{cache:"no-store",headers:{"X-Requested-With":"fetch"}});if(!response.ok)throw Error();internalInvites=await response.json();info.textContent=internalInvites.ampliavel?internalInvites.total+" / "+internalInvites.limite+" convidados internos":"Escopo original protegido: novos internos não podem ser adicionados nesta sala.";
+ }catch{info.textContent="Não foi possível consultar convidados.";}finally{internalInviteBusy=false;renderInternalInvites();}
+}
+$("[data-internal-invite-search]")?.addEventListener("input",renderInternalInvites);
+$("[data-internal-invite-submit]")?.addEventListener("click",async()=>{
+ if(internalInviteBusy||!internalSelected.size)return;internalInviteBusy=true;updateInternalInviteButton();const info=$("[data-internal-invite-state]"),body=new URLSearchParams();
+ for(const id of internalSelected)body.append("convidados",String(id));
+ try{const r=await fetch(roomBase+"convites/",{method:"POST",headers:{"X-CSRF-Token":csrf,"X-Requested-With":"fetch"},body});if(!r.ok){const err=await r.json().catch(()=>({}));throw Error(err.erro||"Não foi possível adicionar.");}const data=await r.json();internalSelected.clear();status(data.adicionados+" convite(s) adicionado(s).");}
+ catch(e){status(e.message);}finally{internalInviteBusy=false;await loadInternalInvites();}
 });
 function renderPeople(s){
  const people=$("[data-people]"),query=($("[data-people-search]")?.value||"").trim().toLocaleLowerCase("pt-BR");
