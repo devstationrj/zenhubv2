@@ -467,8 +467,8 @@ window.addEventListener("resize",resizeBoard);
 const pt=e=>boardSpace.point(canvas.getBoundingClientRect(),e.clientX,e.clientY);
 const colorInput=$("[data-color]"),swatches=[...root.querySelectorAll("[data-board-color]")];
 function syncBoardColor(){for(const b of swatches)b.setAttribute("aria-pressed",String(b.dataset.boardColor.toLowerCase()===colorInput.value.toLowerCase()));}
-for(const b of swatches)b.addEventListener("click",()=>{colorInput.value=b.dataset.boardColor;syncBoardColor();});
-colorInput.addEventListener("input",syncBoardColor);colorInput.addEventListener("change",syncBoardColor);
+for(const b of swatches)b.addEventListener("click",()=>{colorInput.value=b.dataset.boardColor;syncBoardColor();const prop=$('[data-board-prop="cor"]');if(boardTool==="select"&&prop)prop.value=colorInput.value;});
+colorInput.addEventListener("input",()=>{syncBoardColor();const prop=$('[data-board-prop="cor"]');if(boardTool==="select"&&prop)prop.value=colorInput.value;});colorInput.addEventListener("change",syncBoardColor);
 function cancelBoardStroke(){boardGesture=null;const id=boardPointer;boardPointer=null;drawStroke=null;if(id!==null&&canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);drawBoard();}
 function appendBoardPoint(e){
  const p=pt(e);if(!p||!drawStroke)return;
@@ -488,6 +488,21 @@ function setBoardTool(t){
 function selectBoardObject(id){
  boardSelected=id;boardSelectedRevision=null;drawBoard();
 }
+const boardProps=[...root.querySelectorAll("[data-board-prop]")];
+function loadBoardProps(o){
+ const defaults={cor:"#345fc9",corTexto:o?.cor||"#345fc9",preenchimento:"#ffffff",fonte:15,borda:2.5,alinhamento:"center",negrito:false,auto:true,largura:20,altura:15};
+ const values={...defaults,...o,largura:Math.round((o?.w||.2)*100),altura:Math.round((o?.h||.15)*100)};
+ for(const e of boardProps){const v=values[e.dataset.boardProp];if(e.type==="checkbox")e.checked=!!v;else e.value=String(v);}
+}
+function boardPayload(o){
+ const d={...o,texto:boardText.value};
+ for(const e of boardProps){const key=e.dataset.boardProp;d[key]=e.type==="checkbox"?e.checked:e.type==="number"?Number(e.value):e.value;}
+ if(boardSpace.isNode(o)){
+  if(!d.auto){d.w=Math.min(1,Math.max(.08,d.largura/100));d.h=Math.min(1,Math.max(.07,d.altura/100));d.x=Math.max(0,Math.min(d.x,1-d.w));d.y=Math.max(0,Math.min(d.y,1-d.h));}
+  else Object.assign(d,boardSpace.fitText(ctx,d));
+ }
+ delete d.largura;delete d.altura;return d;
+}
 function refreshBoardInspector(){
  if(!inspector)return;
  inspector.hidden=boardTool!=="select";
@@ -501,7 +516,8 @@ function refreshBoardInspector(){
  const o=selected();if(!o)boardSelected=null;
  objectInput.value=boardSelected||"";
  const key=o?o.id+":"+o.rev:"";
- if(boardSelectedRevision!==key){boardSelectedRevision=key;boardText.value=o?.texto||"";if(o){colorInput.value=o.cor;syncBoardColor();}}
+ if(boardSelectedRevision!==key){boardSelectedRevision=key;boardText.value=o?.texto||"";if(o){colorInput.value=o.cor;syncBoardColor();}loadBoardProps(o);}
+ for(const e of boardProps){const k=e.dataset.boardProp;e.disabled=!editable(o)||boardBusy||(o?.tipo==="conector"&&["auto","largura","altura","alinhamento"].includes(k));}
  boardText.disabled=!editable(o)||boardBusy;$("[data-board-save]").disabled=!editable(o)||boardBusy;$("[data-board-delete]").disabled=!editable(o)||boardBusy;
 }
 async function boardAct(action,data){
@@ -510,7 +526,7 @@ async function boardAct(action,data){
 }
 toolInput.addEventListener("change",()=>{cancelBoardStroke();boardGesture=null;setBoardTool(toolInput.value);});
 objectInput.addEventListener("change",()=>selectBoardObject(objectInput.value||null));
-$("[data-board-save]").addEventListener("click",()=>{const o=selected();if(editable(o))boardAct("fluxo_editar",{...o,texto:boardText.value,cor:colorInput.value});});
+$("[data-board-save]").addEventListener("click",()=>{const o=selected();if(editable(o)){for(const e of boardProps)if(!e.disabled&&!e.checkValidity()){e.reportValidity();return;}boardAct("fluxo_editar",boardPayload(o));}});
 $("[data-board-delete]").addEventListener("click",async()=>{const o=selected();if(editable(o)&&await boardAct("fluxo_excluir",{id:o.id,rev:o.rev}))selectBoardObject(null);});
 canvas.onpointerdown=e=>{
  if(!joined||boardBusy||boardPointer!==null||e.button!==0||e.isPrimary===false)return;const p=pt(e);if(!p)return;e.preventDefault();
