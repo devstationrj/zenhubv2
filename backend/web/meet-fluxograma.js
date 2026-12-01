@@ -3,7 +3,7 @@ const shapes=new Set(["processo","decisao","inicio","dados","texto"]),color=v=>t
 const box=d=>[d.x,d.y,d.w,d.h].every(num)&&d.x>=0&&d.y>=0&&d.w>=.025&&d.h>=.035&&d.x+d.w<=1.000000001&&d.y+d.h<=1.000000001;
 export function alterarFluxo(r,uid,host,acao,d){
  const err=(erro,status=400)=>({erro,status});
- const get=id=>r.board.find(o=>o.id===id),node=id=>{const o=get(id);return o&&shapes.has(o.tipo)?o:null;};
+ const get=id=>typeof id==="string"&&/^[0-9a-f-]{36}$/.test(id)?r.board.find(o=>o.id===id):null,node=id=>{const o=get(id);return o&&shapes.has(o.tipo)?o:null;};
  if(acao==="fluxo_criar"){
   if(r.board.length>=250)return err("Quadro cheio.",409);
   if(!color(d.cor)||!label(d.texto))return err("Cor ou texto inválido.");
