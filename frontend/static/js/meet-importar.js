@@ -10,9 +10,9 @@ const num=(x,k,d=0)=>Number(x?.getAttribute(k)||d);
 const cnv=(w=1200,h=675)=>{const c=document.createElement("canvas");c.width=w;c.height=h;const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,w,h);return c;};
 function wrap(g,str,w){const result=[];for(const paragraph of String(str).split("\n")){let line="";for(const word of paragraph.split(/\s+/)){const test=line?line+" "+word:word;if(g.measureText(test).width>w&&line){result.push(line);line=word;}else line=test;while(g.measureText(line).width>w&&line.length>1){let n=Math.max(1,Math.floor(line.length*w/g.measureText(line).width));result.push(line.slice(0,n));line=line.slice(n);}}result.push(line);}return result;}
 function pagesText(name,paragraphs){
- const measure=cnv(1200,860).getContext("2d");measure.font="25px Arial";const lines=[];for(const p of paragraphs){for(const l of wrap(measure,p,1060))lines.push(l);lines.push("");if(lines.length>4650)throw Error("Documento excede o limite de páginas.");}
- const count=Math.max(1,Math.ceil(lines.length/24));if(count>PAGES)throw Error("Documento excede 150 páginas.");
- return {nome:name,total:count,async render(i){const c=cnv(1200,860),g=c.getContext("2d");g.fillStyle="#596575";g.font="19px Arial";g.fillText(name.slice(0,100),70,48,1060);g.strokeStyle="#d9dfe6";g.beginPath();g.moveTo(70,66);g.lineTo(1130,66);g.stroke();g.fillStyle="#17212e";g.font="25px Arial";lines.slice(i*24,(i+1)*24).forEach((l,j)=>g.fillText(l,70,105+j*29,1060));g.fillStyle="#687386";g.font="18px Arial";g.fillText((i+1)+" / "+count,70,825);return c;}};
+ const measure=cnv(1200,1600).getContext("2d");measure.font="25px Arial";const lines=[];for(const p of paragraphs){for(const l of wrap(measure,p,1060))lines.push(l);lines.push("");if(lines.length>4650)throw Error("Documento excede o limite de páginas.");}
+ const count=Math.max(1,Math.ceil(lines.length/48));if(count>PAGES)throw Error("Documento excede 150 páginas.");
+ return {nome:name,total:count,async render(i){const c=cnv(1200,1600),g=c.getContext("2d");g.fillStyle="#596575";g.font="19px Arial";g.fillText(name.slice(0,100),70,48,1060);g.strokeStyle="#d9dfe6";g.beginPath();g.moveTo(70,66);g.lineTo(1130,66);g.stroke();g.fillStyle="#17212e";g.font="25px Arial";lines.slice(i*48,(i+1)*48).forEach((l,j)=>g.fillText(l,70,105+j*29,1060));g.fillStyle="#687386";g.font="18px Arial";g.fillText((i+1)+" / "+count,70,1560);return c;}};
 }
 function checkZip(buf){
  // Verifica tamanhos do diretório central antes da descompressão; rejeita ZIP64 e entradas criptografadas.
@@ -80,7 +80,7 @@ async function pdf(buf,name){const lib=await import(VENDOR+"pdf.mjs");lib.Global
 async function carregar(file){if(!file||!file.size||file.size>MAX)throw Error("Escolha um arquivo de até 20 MB.");const nome=file.name.slice(0,160),e=ext(file.name),buf=await file.arrayBuffer();
  if(e==="pdf")return pdf(buf,nome);
  if(["pptx","docx","xlsx"].includes(e)){const z=await zipOf(buf);return e==="pptx"?pptx(z,nome):e==="docx"?docx(z,nome):xlsx(z,nome);}
- if(e==="txt")return pagesText(nome,new TextDecoder().decode(buf).split(/\r?\n/));
+ if(e==="txt"||e==="md")return pagesText(nome,new TextDecoder().decode(buf).split(/\r?\n/));
  if(e==="csv")return gridDoc(nome,[{name:"CSV",rows:parseCsv(new TextDecoder().decode(buf))}]);
  if(["png","jpg","jpeg","webp"].includes(e)){const im=await createImageBitmap(file);const scale=Math.min(1440/im.width,1250/im.height,1);return {nome,total:1,dispose:()=>im.close(),async render(){const c=cnv(Math.max(1,Math.round(im.width*scale)),Math.max(1,Math.round(im.height*scale)));c.getContext("2d").drawImage(im,0,0,c.width,c.height);return c;}};}
  throw Error("Formato não suportado. Exporte para PDF ou apresente a tela.");
