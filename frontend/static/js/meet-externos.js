@@ -10,8 +10,25 @@
  for(const lobby of document.querySelectorAll("[data-meet-lobby]")){
    const base="/chat/reunioes/"+lobby.dataset.meetLobby+"/externos/",list=lobby.querySelector("[data-lobby-list]"),status=lobby.querySelector("[data-lobby-status]"),all=lobby.querySelector("[data-lobby-all]");let busy=false,rows=[],signature="";
    async function decidir(id,decisao){const r=await fetch(base+"decidir/",{method:"POST",headers:{"X-CSRF-Token":csrf,"X-Requested-With":"fetch"},body:new URLSearchParams({id:String(id),decisao})});if(!r.ok)throw Error("Solicitação indisponível.");}
-   function render(j){rows=j.convidados.filter(x=>x.status==="espera"||x.status==="aceito");const pending=rows.filter(x=>x.status==="espera").length,admitted=rows.length-pending;status.textContent=pending?pending+" aguardando autorização":admitted?"Entrada autorizada; aguardando ingresso":"Nenhuma solicitação pendente";const indicator=document.querySelector("[data-lobby-badge]");if(indicator){indicator.hidden=!pending;indicator.textContent=String(pending);}all.disabled=!rows.some(x=>x.status==="espera");const sig=JSON.stringify(rows);if(sig===signature)return;signature=sig;list.replaceChildren();all.hidden=!rows.some(x=>x.status==="espera");
-    for(const g of rows){const row=document.createElement("div");row.className="zen-meet-row";const label=document.createElement("span");label.textContent=g.nome+(g.empresa?" · "+g.empresa:"")+" · "+({espera:"Aguardando",aceito:"Autorizado",recusado:"Recusado"}[g.status]);row.append(label);for(const [acao,texto] of g.status==="espera"?[["aceito","Aceitar"],["recusado","Recusar"]]:g.status==="aceito"?[["remover","Remover"]]:[]){const b=document.createElement("button");b.type="button";b.className="btn tiny";b.textContent=texto;b.onclick=async()=>{b.disabled=true;try{await decidir(g.id,acao);await atualizar();}catch{status.textContent="Não foi possível aplicar a decisão.";}finally{b.disabled=false;}};row.append(b);}list.append(row);}
+   function render(j){
+    rows=j.convidados.filter(x=>x.status==="espera"||x.status==="aceito");
+    const waiting=rows.filter(x=>x.status==="espera"),approved=rows.filter(x=>x.status==="aceito"),pending=waiting.length,admitted=approved.length;
+    status.textContent=pending?pending+" aguardando autorização":admitted?"Entrada autorizada; aguardando ingresso":"Nenhuma solicitação pendente";
+    for(const [key,value] of [["[data-people-wait-count]",pending],["[data-people-wait-tab]",pending],["[data-people-approved-tab]",admitted]]){const node=document.querySelector(key);if(node)node.textContent=String(value);}
+    const mode=lobby.querySelector("[data-people-link-mode]");if(mode)mode.textContent=j.modo==="auto"?"Entrada automática ativa":j.modo==="manual"?"Aprovação manual ativa":"Convite externo desativado";
+    const indicator=document.querySelector("[data-lobby-badge]");if(indicator){indicator.hidden=!pending;indicator.textContent=String(pending);}
+    const accepted=lobby.querySelector("[data-lobby-approved]"),empty=lobby.querySelector("[data-lobby-empty]"),approvedEmpty=lobby.querySelector("[data-approved-empty]");
+    if(empty)empty.hidden=pending>0;if(approvedEmpty)approvedEmpty.hidden=admitted>0;
+    all.disabled=!pending;all.hidden=!pending;
+    const sig=JSON.stringify(rows);if(sig===signature)return;signature=sig;list.replaceChildren();accepted?.replaceChildren();
+    for(const g of rows){
+     const row=document.createElement("div"),avatar=document.createElement("span"),info=document.createElement("div"),name=document.createElement("strong"),meta=document.createElement("small"),actions=document.createElement("div");
+     row.className="zen-meet-row people-guest-card";avatar.className="people-guest-avatar";avatar.textContent=g.nome.trim().split(/\s+/).slice(0,2).map(n=>n[0]||"").join("").toUpperCase();info.className="people-guest-info";name.textContent=g.nome;meta.textContent=(g.empresa?g.empresa+" · ":"")+"Convidado externo";info.append(name,meta);actions.className="people-guest-actions";row.append(avatar,info,actions);
+     for(const [acao,texto] of g.status==="espera"?[["aceito","Aceitar"],["recusado","Recusar"]]:[["remover","Revogar acesso"]]){
+      const b=document.createElement("button");b.type="button";b.className="btn tiny"+(acao==="aceito"?" primary":"");b.textContent=texto;b.onclick=async()=>{for(const x of actions.children)x.disabled=true;try{await decidir(g.id,acao);await atualizar();}catch{status.textContent="Não foi possível aplicar a decisão.";}finally{for(const x of actions.children)x.disabled=false;}};actions.append(b);
+     }
+     (g.status==="aceito"&&accepted?accepted:list).append(row);
+    }
    }
    async function atualizar(){if(busy)return;busy=true;try{const r=await fetch(base+"fila/",{cache:"no-store",headers:{"X-Requested-With":"fetch"}});if(!r.ok)throw Error();render(await r.json());}catch{status.textContent="Fila indisponível.";}finally{busy=false;}}
    all.onclick=async()=>{all.disabled=true;try{for(const g of rows.filter(x=>x.status==="espera"))await decidir(g.id,"aceito");}catch{status.textContent="Algumas solicitações mudaram.";}finally{await atualizar();}};
