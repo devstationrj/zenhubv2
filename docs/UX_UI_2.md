@@ -159,3 +159,6 @@ Não considerar deploy bem-sucedido como aprovação de homologação.
 
 ### Chat — abertura padrão e aba persistente
 - Chat abre automaticamente após ingresso em reunião coletiva. A preferência de recolher permanece durante a participação; aba vertical na borda direita permite reabrir sem acessar o dock. Apresentação e quadro mantêm o chat. Pessoas/Dispositivos e janela flutuante ocultam temporariamente a gaveta, restaurada ao retornar; chamada particular mantém comportamento anterior. Contador de não lidas considera visibilidade real. Sem alteração de mídia ou permissão. Validação visual em navegador pendente.
+
+### Presenter — acesso às anotações
+- Botão Anotar e caneta rápida na esquerda da barra inferior, paleta ancorada à esquerda sem herdar recorte dos painéis de importação; seletor de cor compacto. ESC fecha a paleta antes do chat. Mensagem contextual para participantes sem autorização e slides de texto (anotações continuam limitadas a arquivos rasterizados). Permissões originais preservadas. Teste de estado da paleta por papel e revogação e estrutura HTML adicionados; verificação visual no navegador ainda pendente.
