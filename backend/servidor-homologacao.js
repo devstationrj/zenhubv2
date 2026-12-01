@@ -8,8 +8,8 @@ import { migrar } from "./banco/migracoes.js";
 import { popularDemoCorporativa } from "./banco/popular-demo-corporativa.js";
 if(process.env.RENDER!=="true"||process.env.ZEN_HOMOLOGACAO!=="1")throw Error("Servidor exclusivo da homologação Render.");
 exigirArgon2();
-execFileSync(process.execPath, ["--test", "--test-concurrency=1", "--test-timeout=30000", "test/argon2id.test.js", "test/sessao-renovacao.test.js", "test/gestao-sessoes.test.js", "test/mfa.test.js"], {cwd: RAIZ, stdio:"inherit", timeout:60000, env:{PATH:process.env.PATH||""}});
-console.log("[homologação] Testes de autenticação aprovados.");
+execFileSync(process.execPath, ["--test", "--test-concurrency=1", "--test-timeout=30000", "test/argon2id.test.js", "test/sessao-renovacao.test.js", "test/gestao-sessoes.test.js", "test/mfa.test.js", "test/meet-externos.test.js"], {cwd: RAIZ, stdio:"inherit", timeout:60000, env:{PATH:process.env.PATH||""}});
+console.log("[homologação] Testes de autenticação e convites externos aprovados.");
 const url=process.env.DATABASE_URL||"sqlite:///demo-render.sqlite3";
 if(url!=="sqlite:///demo-render.sqlite3"){
   const db=new URL(url);
