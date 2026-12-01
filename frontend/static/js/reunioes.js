@@ -1,7 +1,7 @@
 (function(){
 "use strict";
 const root=document.querySelector("[data-meet]");if(!root)return;
-const $=s=>root.querySelector(s),uid=Number(document.querySelector('meta[name="usuario-id"]').content),csrf=document.querySelector('meta[name="csrf-token"]').content,host=root.dataset.host==="1",url="/chat/reunioes/"+root.dataset.meet+"/acao/";
+const $=s=>root.querySelector(s),uid=Number(document.querySelector('meta[name="usuario-id"]').content),csrf=document.querySelector('meta[name="csrf-token"]').content,host=root.dataset.host==="1",roomBase=(root.dataset.external==="1"?"/meet/sala/":"/chat/reunioes/")+root.dataset.meet+"/",url=roomBase+"acao/";
 const sfu=root.dataset.sfu==="1",particular=root.dataset.private==="1";let pinned=null,activeSpeaker=null,joinedAt=0,clockTimer=0,lastCallState="";let room=null,page=0,publicados=new Map(),filaMidia=Promise.resolve();
 let pipWindow=null,pipAnchor=null;let instance="",state=null,joined=false,busy=false,loop=0,polling=false,failures=0,actionBusy=false,epoch=0;
 let mic=null,camera=null,share=null,inputCtx=null,gain=null,micTrack=null,outputId="",mutedSeq=0,micAnalyser=null,preBusy=false,meterTimer=0,deviceEpoch=0,outputTestBusy=false;
@@ -169,7 +169,7 @@ function renderState(s){
  if(s.boardVer!==boardVer){boardVer=s.boardVer;drawBoard();}
  const slide=$("[data-slide]"),a=s.apresentacao; $("[data-rail-count]").textContent="("+s.participantes.length+")";renderRoomChat(s);
  if(a){
-   if(ultimaPagina!==a.id){const img=slide.ownerDocument.createElement("img"),wrap=slide.ownerDocument.createElement("div");wrap.className="meet-doc-paper";wrap.append(img);img.alt=a.nome+" · página "+(a.indice+1);img.onload=()=>{if(ultimaPagina===a.id){fitDocument();}};img.onerror=()=>{if(ultimaPagina===a.id){ultimaPagina=null;}};const first=docIdentity!==a.documento||!ultimaPagina;if(first){docMode="auto";docZoom=1;docIdentity=a.documento;railHidden=false;focusPresentation=false;for(const d of root.querySelectorAll("[data-present-import],[data-text-import]")){d.open=false;d.hidden=true;}}slide.replaceChildren(wrap);annotations.attach(wrap,img);slide.classList.add("meet-file-page");$("[data-doc-toolbar]").hidden=false;slide.scrollTop=0;slide.scrollLeft=0;if(first&&$("[data-slides-panel]").hidden&&!particular)openPanel("slides");ultimaPagina=a.id;img.src="/chat/reunioes/"+root.dataset.meet+"/apresentacao/"+a.id+"/";}
+   if(ultimaPagina!==a.id){const img=slide.ownerDocument.createElement("img"),wrap=slide.ownerDocument.createElement("div");wrap.className="meet-doc-paper";wrap.append(img);img.alt=a.nome+" · página "+(a.indice+1);img.onload=()=>{if(ultimaPagina===a.id){fitDocument();}};img.onerror=()=>{if(ultimaPagina===a.id){ultimaPagina=null;}};const first=docIdentity!==a.documento||!ultimaPagina;if(first){docMode="auto";docZoom=1;docIdentity=a.documento;railHidden=false;focusPresentation=false;for(const d of root.querySelectorAll("[data-present-import],[data-text-import]")){d.open=false;d.hidden=true;}}slide.replaceChildren(wrap);annotations.attach(wrap,img);slide.classList.add("meet-file-page");$("[data-doc-toolbar]").hidden=false;slide.scrollTop=0;slide.scrollLeft=0;if(first&&$("[data-slides-panel]").hidden&&!particular)openPanel("slides");ultimaPagina=a.id;img.src=roomBase+"apresentacao/"+a.id+"/";}
    $("[data-present-name]").textContent=a.nome;$("[data-slide-num]").textContent=(a.indice+1)+" / "+a.total;annotations.update(a);
  }else{
    if(ultimaPagina||slide.classList.contains("meet-file-page")){ultimaPagina=null;docIdentity=null;slide.classList.remove("meet-file-page");$("[data-doc-toolbar]").hidden=true;docMode="auto";docZoom=1;annotations.update(null);for(const d of root.querySelectorAll("[data-present-import],[data-text-import]"))d.hidden=false;if(!s.slides.length)openPanel(null);}
@@ -193,7 +193,7 @@ async function apply(s,withSignals=false){
 }
 async function poll(){
  if(!joined||polling||actionBusy)return;polling=true;const e=epoch;
- try{const s=await request("poll",{boardVer,anotVer:annotations.version()});if(joined&&epoch===e){await apply(s,true);failures=0;}}catch(err){if(++failures>=3||[404,409].includes(err.status)){status("Sala encerrada, expirada ou conexão perdida.");cleanup();}else status(err.message);}
+ try{const s=await request("poll",{boardVer,anotVer:annotations.version()});if(joined&&epoch===e){await apply(s,true);failures=0;}}catch(err){if(++failures>=3||[401,403,404,409].includes(err.status)){status("Sala encerrada, expirada ou conexão perdida.");cleanup();}else status(err.message);}
  finally{polling=false;}
 }
 async function act(a,d={}){try{const s=await request(a,d);await apply(s);return true;}catch(e){status(e.message);return false;}}
