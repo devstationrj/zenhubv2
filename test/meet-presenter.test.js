@@ -11,6 +11,22 @@ import {urlGoogleSlides} from "../backend/web/meet-apresentacoes.js";
 test("scripts do presenter têm sintaxe válida",()=>{
  for(const path of ["frontend/static/js/reunioes.js","frontend/static/js/meet-anotacoes.js","frontend/static/js/meet-importar.js","frontend/static/js/meet-exportar.js","frontend/static/js/meet-whiteboard.js"])execFileSync(process.execPath,["--check",path]);
 });
+test("paleta de anotação: organizador, autorização individual e revogação",()=>{
+ const nodes=new Map(),node=()=>({hidden:true,open:false,dataset:{},setAttribute(){},getAttribute(){return "Caneta";},addEventListener(){},focus(){},classList:{contains(){return false;}}});
+ const ctx={window:{},document:{querySelector:()=>({content:"2"})},clearTimeout(){}};
+ vm.runInNewContext(readFileSync("frontend/static/js/meet-anotacoes.js","utf8"),ctx);
+ const bar="[data-annotation-bar]",tools="[data-annotation-tools]",disclosure=".presenter-annotation-disclosure";
+ for(const [host,external] of [[true,false],[false,false],[false,true]]){
+  nodes.clear();const root={dataset:{external:external?"1":"0"},querySelector(s){if(!nodes.has(s))nodes.set(s,node());return nodes.get(s);},querySelectorAll(){return [];}};
+  const api=ctx.window.ZenMeetAnnotations(root,{host,send:async()=>true,status(){}});
+  const page=(versao,liberado,autorizados=[])=>({id:"p1",anotacoes:{versao,liberado,autorizados,itens:[]}});
+  api.update(page(1,false));assert.equal(root.querySelector(bar).hidden,!host);
+  api.update(page(2,false,[2]));assert.equal(root.querySelector(bar).hidden,external);assert.equal(root.querySelector(tools).hidden,external);
+  root.querySelector(disclosure).open=true;api.update(page(3,false));assert.equal(root.querySelector(bar).hidden,!host);
+  if(!host)assert.equal(root.querySelector(disclosure).open,false);
+  api.update(null);assert.equal(root.querySelector(bar).hidden,true);assert.equal(root.querySelector(disclosure).open,false);
+ }
+});
 test("quadro branco: proporção e coordenadas em diferentes tamanhos e deslocamentos",()=>{
  const ctx={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-whiteboard.js","utf8"),ctx);
  const {fit,point}=ctx.window.ZenWhiteboard;
@@ -90,6 +106,9 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
   assert.match(page.texto,/presenter-studio\.css/);
   assert.match(page.texto,/class="studio-header"/);
   assert.match(page.texto,/class="studio-footer"/);
+  assert.match(page.texto,/class="studio-button studio-annotation-trigger"/);
+  assert.match(page.texto,/data-anot-tool="pen"/);
+  assert.ok(page.texto.indexOf("data-annotation-bar")<page.texto.indexOf("data-slide-num"));
   assert.match(page.texto,/data-board-viewport/);
   assert.match(page.texto,/whiteboard\.css/);
   assert.match(page.texto,/meet-whiteboard\.js/);
