@@ -345,8 +345,9 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
       alvo.fila.push({de:uid,instancia:p.instancia,sinal:s});return res.sendStatus(204);
     }
     if(acao==="midia"){p.camera=d.camera===true;p.microfone=d.microfone===true;p.tela=d.tela===true;}
-    else if(acao==="mao"){const valor=d.valor===true;if(valor&&!p.mao)p.maoDesde=Date.now();p.mao=valor;if(!valor)p.maoDesde=0;}
+    else if(acao==="mao"){const valor=d.valor===true;if(valor&&!p.mao){r.maoSeq=Math.max(Date.now(),(r.maoSeq||0)+1);p.maoDesde=r.maoSeq;}p.mao=valor;if(!valor)p.maoDesde=0;}
     else if(acao==="orador"){if(!host)return fail(res,"Somente o organizador.",403);if(d.id===null){r.orador=null;}else{const alvo=r.presentes.get(Number(d.id));if(!alvo)return fail(res,"Participante não está na sala.",409);r.orador=alvo.id;alvo.mao=false;alvo.maoDesde=0;}}
+    else if(acao==="proximo_orador"){if(!host)return fail(res,"Somente o organizador.",403);const alvo=[...r.presentes.values()].filter(x=>x.mao).sort((a,b)=>a.maoDesde-b.maoDesde||a.id-b.id)[0];if(!alvo)return fail(res,"Não há mãos levantadas.",409);r.orador=alvo.id;alvo.mao=false;alvo.maoDesde=0;}
     else if(acao==="baixar_mao"){if(!host)return fail(res,"Somente o organizador.",403);const alvo=r.presentes.get(Number(d.id));if(!alvo)return fail(res,"Participante não está na sala.",409);alvo.mao=false;alvo.maoDesde=0;}
     else if(acao==="mutar"){
       if(!host)return fail(res,"Somente o organizador.",403);
