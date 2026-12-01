@@ -6,6 +6,7 @@ import vm from "node:vm";
 import {subir} from "./apoio-web.js";
 import {guardarPagina,trocarDocumento,paginaDisponivel,paginasDisponiveis} from "../backend/web/meet-biblioteca.js";
 import {alterarAnotacoes,estadoAnotacoes} from "../backend/web/meet-anotacoes.js";
+import {alterarFluxo} from "../backend/web/meet-fluxograma.js";
 import {urlGoogleSlides} from "../backend/web/meet-apresentacoes.js";
 test("scripts do presenter têm sintaxe válida",()=>{
  for(const path of ["frontend/static/js/reunioes.js","frontend/static/js/meet-anotacoes.js","frontend/static/js/meet-importar.js","frontend/static/js/meet-exportar.js","frontend/static/js/meet-whiteboard.js"])execFileSync(process.execPath,["--check",path]);
@@ -24,6 +25,27 @@ test("quadro branco: proporção e coordenadas em diferentes tamanhos e deslocam
   }
  }
  assert.equal(fit(0,500),null);assert.equal(point({width:0,height:1},0,0),null);
+});
+test("fluxograma: criação, conexão, edição, revisão e exclusão em cascata",()=>{
+ const r={board:[{cor:"#123456",pontos:[[0,0],[1,1]]}],boardVer:0};
+ const shape={tipo:"processo",x:.1,y:.1,w:.2,h:.2,cor:"#345fc9",texto:"Início"};
+ assert.equal(alterarFluxo(r,1,false,"fluxo_criar",shape),null);
+ const a=r.board.at(-1);
+ assert.equal(alterarFluxo(r,2,false,"fluxo_criar",{...shape,tipo:"decisao",x:.5,texto:"Aprovado?"}),null);
+ const b=r.board.at(-1);
+ assert.equal(alterarFluxo(r,1,false,"fluxo_criar",{tipo:"conector",de:a.id,para:b.id,cor:"#345fc9",texto:"Sim"}),null);
+ const link=r.board.at(-1);
+ assert.equal(alterarFluxo(r,2,false,"fluxo_editar",{...a,x:.2}).status,403);
+ assert.equal(alterarFluxo(r,2,true,"fluxo_editar",{...a,x:.2}),null);
+ assert.equal(a.rev,2);assert.equal(link.de,a.id);
+ assert.equal(alterarFluxo(r,1,false,"fluxo_editar",{...a,rev:1}).status,409);
+ assert.equal(alterarFluxo(r,1,true,"fluxo_excluir",{}).status,409);
+ assert.equal(alterarFluxo(r,1,true,"fluxo_criar",{...shape,x:.95}).status,400);
+ assert.equal(alterarFluxo(r,1,true,"fluxo_criar",{tipo:"conector",de:a.id,para:a.id,cor:"#345fc9",texto:""}).status,400);
+ assert.equal(alterarFluxo(r,1,true,"fluxo_excluir",{id:b.id,rev:b.rev}),null);
+ assert.ok(!r.board.some(o=>o.id===link.id));assert.equal(r.board[0].pontos.length,2);
+ const ctx={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-whiteboard.js","utf8"),ctx);
+ const api=ctx.window.ZenWhiteboard;const bounds=api.bounds([.99,.99],[.99,.99]);assert.ok(bounds.x+bounds.w<=1.00000001&&bounds.y+bounds.h<=1.00000001);assert.equal(api.hit(r.board,[.25,.15]).id,a.id);
 });
 test("biblioteca preserva anotações e restringe navegação; cache limitado",()=>{
  const r={host:1,presentes:new Map([[1,{nome:"Organizador"}],[2,{nome:"Colaborador"}]])};
@@ -80,6 +102,15 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
  assert.doesNotMatch(memberPage.texto,/data-present-export-pdf/);
  const acao=(n,acao,dados={},instancia="")=>n.post(path+"acao/",{acao,dados:JSON.stringify(dados),instancia});
  const ja=JSON.parse((await acao(a,"entrar")).texto),jb=JSON.parse((await acao(b,"entrar")).texto);
+ const forma={tipo:"processo",x:.1,y:.1,w:.2,h:.2,cor:"#345fc9",texto:"Processo"};
+ const criado=await acao(b,"fluxo_criar",forma,jb.instancia);assert.equal(criado.status,200);
+ const objeto=JSON.parse(criado.texto).board.find(o=>o.tipo==="processo");
+ assert.ok(objeto.id);
+ const sync=JSON.parse((await acao(a,"poll",{boardVer:-1},ja.instancia)).texto);
+ assert.equal(sync.board.find(o=>o.id===objeto.id).texto,"Processo");
+ assert.equal((await acao(a,"fluxo_editar",{...objeto,texto:"Validado"},ja.instancia)).status,200);
+ assert.equal((await acao(b,"fluxo_editar",{...objeto,texto:"Antigo"},jb.instancia)).status,409);
+ assert.equal((await acao(a,"limpar_quadro",{},ja.instancia)).status,200);
  const d={documento:"11111111-1111-4111-8111-111111111111",nome:"Planejamento.pdf",total:2,indice:0,jpeg:Buffer.from([255,216,255,0,255,217]).toString("base64")};
  assert.equal((await acao(b,"apresentar_pagina",d,jb.instancia)).status,403);
  const pa=await acao(a,"apresentar_pagina",d,ja.instancia);assert.equal(pa.status,200,pa.texto.slice(0,300));const old=JSON.parse(pa.texto).apresentacao.id;
