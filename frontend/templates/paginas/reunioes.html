@@ -8,7 +8,7 @@
 <div class="invite-picker-layout">
 <div class="invite-directory">
 <div class="invite-directory-head"><label class="field"><span>Buscar pessoas</span><input type="search" data-invite-search aria-label="Buscar convidado ou setor" placeholder="Nome ou setor" autocomplete="off"></label><label class="field"><span>Setor</span><select data-invite-sector><option value="">Todos os setores</option>{% for g in grupos_convite %}{% if g.contatos | length %}<option value="{{ g.id }}">{{ g.nome }}</option>{% endif %}{% endfor %}</select></label></div>
-<div class="zen-meet-invite-toolbar"><label class="zen-meet-check-all"><input type="checkbox" data-meet-all {% if not total_contatos %}disabled{% endif %}> Selecionar todos</label><small data-invite-result role="status"></small></div>
+<div class="zen-meet-invite-toolbar"><label class="zen-meet-check-all"><input type="checkbox" data-meet-all {% if not total_contatos %}disabled{% endif %}> Todos os colaboradores (inclusive fora da busca)</label><small data-invite-result role="status"></small></div>
 <div class="zen-meet-invites" data-invite-directory>
 {% for g in grupos_convite %}{% if g.contatos | length %}
 <details class="zen-meet-invite-group" data-meet-group data-invite-group="{{ g.id }}" data-invite-name="{{ g.nome }}" {% if conversa_id %}open{% endif %}>
