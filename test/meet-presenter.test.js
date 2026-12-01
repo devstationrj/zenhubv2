@@ -93,6 +93,10 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
   assert.match(page.texto,/data-board-viewport/);
   assert.match(page.texto,/whiteboard\.css/);
   assert.match(page.texto,/meet-whiteboard\.js/);
+  assert.match(page.texto,/meet-chat-drawer\.css/);
+  assert.match(page.texto,/id="meet-chat-drawer" data-room-chat/);
+  assert.match(page.texto,/aria-controls="meet-chat-drawer" aria-expanded="false"/);
+  assert.match(page.texto,/data-chat-badge hidden/);
   assert.equal((page.texto.match(/data-slide-num/g)||[]).length,1);
   assert.equal((page.texto.match(/data-doc-toolbar/g)||[]).length,1);
  }
