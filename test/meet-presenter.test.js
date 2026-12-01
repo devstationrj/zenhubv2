@@ -97,6 +97,8 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
   assert.match(page.texto,/id="meet-chat-drawer" data-room-chat/);
   assert.match(page.texto,/aria-controls="meet-chat-drawer" aria-expanded="false"/);
   assert.match(page.texto,/data-chat-badge hidden/);
+  assert.match(page.texto,/meet-chat-open meet-chat-handle/);
+  assert.match(page.texto,/data-room-chat-open aria-controls="meet-chat-drawer"/);
   assert.equal((page.texto.match(/data-slide-num/g)||[]).length,1);
   assert.equal((page.texto.match(/data-doc-toolbar/g)||[]).length,1);
  }
