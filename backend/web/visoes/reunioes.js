@@ -33,7 +33,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     for(const [id,t] of terminadas)if(now-t>TTL)terminadas.delete(id);
     for(const [id,r] of salas){
       if(now>=r.expira||r.encerrada||(r.tipo==="particular"&&r.chamada==="tocando"&&now>=r.toqueFim)){salas.delete(id);terminadas.set(id,now);if(media&&!r.encerrada&&r.midiaCriada!==false)media.encerrar(id).catch(()=>{});continue;}
-      for(const [uid,p] of r.presentes)if(now-p.ultimo>60000){r.presentes.delete(uid);if(media&&r.midiaCriada)media.retirar(id,uid).catch(()=>{});if(r.rec!=="off")r.rec="off";if(r.tipo==="particular"){r.encerrada=true;if(media&&r.midiaCriada)media.encerrar(id).catch(()=>{});}}
+      for(const [uid,p] of r.presentes)if(now-p.ultimo>60000){r.presentes.delete(uid);if(r.orador===uid)r.orador=null;if(media&&r.midiaCriada)media.retirar(id,uid).catch(()=>{});if(r.rec!=="off")r.rec="off";if(r.tipo==="particular"){r.encerrada=true;if(media&&r.midiaCriada)media.encerrar(id).catch(()=>{});}}
     }
   };
   const estrutura=(id,titulo,host,convidados,limite,inicio,expira,extra={})=>({id,titulo,host,convidados,limite,inicio,expira,presentes:new Map(),board:[],boardVer:0,slides:[],slide:0,rec:"off",tipo:"reuniao",...extra});
@@ -65,7 +65,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
   };
   const conversaAcessivel=async(req,id)=>id?chat.acessoAConversa(banco,req.usuario,id):null;
   const nome=u=>u.responsavel?.nome||u.nome||u.username;
-  const state=(r,ver=-1,anotVer=-1)=>({id:r.id,titulo:r.titulo,host:r.host,expira:r.expira,limite:r.limite,tipo:r.tipo,chamada:r.chamada||null,modo:media?"sfu":"p2p",participantes:[...r.presentes.values()].map(({id,nome,mao,mute,consent,instancia,camera,microfone,tela})=>({id,nome,mao,mute,consent,instancia,camera:!!camera,microfone:!!microfone,tela:!!tela})),...(ver===r.boardVer?{}:{board:r.board}),boardVer:r.boardVer,slides:r.slides,slide:r.slide,apresentacao:r.apresentacao?{id:r.apresentacao.id,nome:r.apresentacao.nome,indice:r.apresentacao.indice,total:r.apresentacao.total,documento:r.anotDocumento,navegacaoLivre:!!r.navegacaoLivre,paginas:paginasDisponiveis(r),anotacoes:estadoAnotacoes(r,anotVer)}:null,chatReuniao:r.chatReuniao||[],rec:r.rec});
+  const state=(r,ver=-1,anotVer=-1)=>({id:r.id,titulo:r.titulo,host:r.host,expira:r.expira,limite:r.limite,tipo:r.tipo,chamada:r.chamada||null,modo:media?"sfu":"p2p",orador:r.presentes.has(r.orador)?r.orador:null,participantes:[...r.presentes.values()].map(({id,nome,mao,maoDesde,mute,consent,instancia,camera,microfone,tela,externo})=>({id,nome,mao,maoDesde:mao?maoDesde||0:0,externo:!!externo,mute,consent,instancia,camera:!!camera,microfone:!!microfone,tela:!!tela})),...(ver===r.boardVer?{}:{board:r.board}),boardVer:r.boardVer,slides:r.slides,slide:r.slide,apresentacao:r.apresentacao?{id:r.apresentacao.id,nome:r.apresentacao.nome,indice:r.apresentacao.indice,total:r.apresentacao.total,documento:r.anotDocumento,navegacaoLivre:!!r.navegacaoLivre,paginas:paginasDisponiveis(r),anotacoes:estadoAnotacoes(r,anotVer)}:null,chatReuniao:r.chatReuniao||[],rec:r.rec});
   const noCache=(req,res,next)=>{res.set("Cache-Control","no-store");next();};
   if(media)app.get(base+"sdk/",auth,noCache,(_req,res)=>res.type("application/javascript").sendFile(media.sdkFile));
   app.get(base,auth,noCache,async(req,res)=>{
@@ -218,14 +218,14 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
       if(modo){const novo=criarConviteExterno();await tx.inserir("core_meet_externo",{reuniao_id:r.id,token_hash:novo.hash,modo,criado:Date.now()},{retorno:null});res.locals.linkExterno="/meet/entrar/"+novo.token+"/";}
     });
     externos.invalidar(r.id);
-    for(const [id] of r.presentes)if(id<0)r.presentes.delete(id);
+    for(const [id] of r.presentes)if(id<0){r.presentes.delete(id);if(r.orador===id)r.orador=null;}
     if(r.rec!=="off")r.rec="off";
     return res.renderizar("paginas/meet-externos-admin.html",{titulo:"Convidados externos",sala:r.id,modo,linkExterno:res.locals.linkExterno||null});
   });
   app.get(base+":sala/externos/fila/",auth,noCache,protegido,async(req,res)=>{
     const r=await sala(req);if(!r||r.host!==req.usuario.id)return res.sendStatus(404);
     const p=await politica(r.id);
-    return res.json({modo:p?.modo||null,convidados:p?externos.listar(r.id,p.token_hash):[],presentes:r.presentes.size,limite:r.limite});
+    return res.json({modo:p?.modo||null,convidados:p?externos.listar(r.id,p.token_hash).filter(g=>g.status!=="recusado"&&!r.presentes.has(g.id)):[],presentes:r.presentes.size,limite:r.limite});
   });
   app.post(base+":sala/externos/decidir/",auth,noCache,protegido,async(req,res)=>{
     const r=await sala(req);if(!r||r.host!==req.usuario.id)return res.sendStatus(404);
@@ -234,7 +234,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     if(!Number.isSafeInteger(id)||id>=0)return fail(res,"Convidado inválido.");
     const ok=acao==="remover"?externos.revogar(r.id,p.token_hash,id):externos.decidir(r.id,p.token_hash,id,acao);
     if(!ok)return fail(res,"Solicitação indisponível.",409);
-    if(acao==="remover"){r.presentes.delete(id);if(r.rec!=="off")r.rec="off";}
+    if(acao==="remover"){r.presentes.delete(id);if(r.orador===id)r.orador=null;if(r.rec!=="off")r.rec="off";}
     return res.json({ok:true});
   });
   app.get("/meet/entrar/:token/",noCache,protegido,async(req,res)=>{
@@ -312,7 +312,9 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
       alvo.fila.push({de:uid,instancia:p.instancia,sinal:s});return res.sendStatus(204);
     }
     if(acao==="midia"){p.camera=d.camera===true;p.microfone=d.microfone===true;p.tela=d.tela===true;}
-    else if(acao==="mao"){p.mao=d.valor===true;}
+    else if(acao==="mao"){const valor=d.valor===true;if(valor&&!p.mao)p.maoDesde=Date.now();p.mao=valor;if(!valor)p.maoDesde=0;}
+    else if(acao==="orador"){if(!host)return fail(res,"Somente o organizador.",403);if(d.id===null){r.orador=null;}else{const alvo=r.presentes.get(Number(d.id));if(!alvo)return fail(res,"Participante não está na sala.",409);r.orador=alvo.id;alvo.mao=false;alvo.maoDesde=0;}}
+    else if(acao==="baixar_mao"){if(!host)return fail(res,"Somente o organizador.",403);const alvo=r.presentes.get(Number(d.id));if(!alvo)return fail(res,"Participante não está na sala.",409);alvo.mao=false;alvo.maoDesde=0;}
     else if(acao==="mutar"){
       if(!host)return fail(res,"Somente o organizador.",403);
       const alvos=[...r.presentes.values()].filter(q=>q.id!==uid&&(d.todos===true||q.id===Number(d.id)));
