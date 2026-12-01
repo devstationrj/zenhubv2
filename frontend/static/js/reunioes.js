@@ -161,10 +161,10 @@ function presentationLayout(){
  $("[data-rail-toggle]").hidden=!active;$("[data-rail-toggle]").setAttribute("aria-pressed",String(!railHidden&&!focusPresentation));
  $("[data-presentation-focus]").hidden=!active;$("[data-presentation-focus]").setAttribute("aria-pressed",String(focusPresentation));const focusLabel=$("[data-presentation-focus] span");if(focusLabel)focusLabel.textContent=focusPresentation?"Restaurar":"Foco";$("[data-presentation-focus]").setAttribute("aria-label",focusPresentation?"Restaurar palco":"Modo foco");
  const importToggle=$("[data-import-toggle]");if(importToggle)importToggle.hidden=false;if(!open)fecharImportacao();
- const railAvailable=!particular&&$("[data-board-panel]").hidden;
+ const railAvailable=!particular;
  $("[data-room-chat-open]").hidden=true;
  $("[data-room-chat]").hidden=!railAvailable||!chatVisible;
- if(btn("chat"))btn("chat").setAttribute("aria-pressed",String(railAvailable&&chatVisible));
+ if(btn("chat")){const opened=railAvailable&&chatVisible;btn("chat").setAttribute("aria-pressed",String(opened));btn("chat").setAttribute("aria-expanded",String(opened));btn("chat").setAttribute("aria-label",opened?"Recolher chat":"Abrir chat");}
  if($("[data-stage-toolbar]"))$("[data-stage-toolbar]").hidden=particular||active||open||!$("[data-board-panel]").hidden;
  $("[data-video-rail]").hidden=(!$("[data-board-panel]").hidden)||(open&&!active)||(active&&(railHidden||focusPresentation));
  const pages=$(".meet-pages");if(pages&&pages.parentElement!==$("[data-video-rail]"))$("[data-video-rail]").append(pages);
@@ -179,15 +179,45 @@ $("[data-import-toggle]")?.addEventListener("click",()=>{if($("[data-studio-impo
 $("[data-studio-add]")?.addEventListener("click",abrirImportacao);
 $("[data-studio-import-close]")?.addEventListener("click",fecharImportacao);
 $("[data-studio-annotation-close]")?.addEventListener("click",()=>{$(".presenter-annotation-disclosure").open=false;});
-root.addEventListener("keydown",e=>{if(e.key==="Escape"){fecharImportacao();$('[data-anot-tool="pan"]')?.click();for(const d of root.querySelectorAll(".studio-options,.presenter-annotation-disclosure"))d.open=false;for(const p of ["[data-present-library]","[data-present-notes]"]){const panel=$(p);if(panel)panel.hidden=true;}}});
-$("[data-room-chat-open]").onclick=()=>{chatVisible=true;lastSeenChat=lastChat;presentationLayout();$("[data-room-chat-count]").textContent="";};
-$("[data-room-chat-close]").onclick=()=>{chatVisible=false;presentationLayout();};
-$("[data-room-chat-form]").onsubmit=async e=>{e.preventDefault();const field=e.currentTarget.elements.texto,txt=field.value.trim();if(txt&&await act("chat_reuniao",{texto:txt}))field.value="";};
+root.addEventListener("keydown",e=>{if(e.key==="Escape"){if(chatVisible){setChatOpen(false,true);e.preventDefault();return;}fecharImportacao();$('[data-anot-tool="pan"]')?.click();for(const d of root.querySelectorAll(".studio-options,.presenter-annotation-disclosure"))d.open=false;for(const p of ["[data-present-library]","[data-present-notes]"]){const panel=$(p);if(panel)panel.hidden=true;}}});
+function setChatOpen(open,focus=false){
+ chatVisible=!!open&&!particular;
+ if(chatVisible){
+  for(const [p,selector] of [["people","[data-people-panel]"],["devices","[data-device-panel]"]]){$(selector).hidden=true;if(btn(p))btn(p).setAttribute("aria-pressed","false");}
+  lastSeenChat=lastChat;
+ }
+ presentationLayout();
+ if(state)renderRoomChat(state);
+ if(chatVisible){const list=$("[data-room-chat-messages]");list.scrollTop=list.scrollHeight;if(focus)$("[data-room-chat-close]").focus();}
+ else if(focus)btn("chat")?.focus();
+}
+$("[data-room-chat-open]").onclick=()=>setChatOpen(true,true);
+$("[data-room-chat-close]").onclick=()=>setChatOpen(false,true);
+let chatSending=false;
+$("[data-room-chat-form]").onsubmit=async e=>{
+ e.preventDefault();const form=e.currentTarget,field=form.elements.texto,txt=field.value.trim(),send=form.querySelector('[type="submit"]');
+ if(!joined||chatSending||!txt)return;chatSending=true;send.disabled=true;
+ try{if(await act("chat_reuniao",{texto:txt})&&field.value.trim()===txt)field.value="";}
+ finally{chatSending=false;send.disabled=false;if(chatVisible&&!$("[data-room-chat]").hidden)field.focus();}
+};
 function renderRoomChat(s){
- const messages=s.chatReuniao||[],last=messages.at(-1)?.id||"";
- if(last!==lastChat){lastChat=last;const el=$("[data-room-chat-messages]"),doc=el.ownerDocument,atBottom=el.scrollHeight-el.scrollTop-el.clientHeight<60||!el.childNodes.length;el.replaceChildren();for(const m of messages){const row=doc.createElement("div"),name=doc.createElement("b"),body=doc.createElement("p");name.textContent=m.nome;body.textContent=m.texto;row.append(name,body);el.append(row);}if(atBottom)el.scrollTop=el.scrollHeight;}
+ const messages=s.chatReuniao||[],last=messages.at(-1)?.id||"",el=$("[data-room-chat-messages]");
+ if(last!==lastChat){
+  lastChat=last;const doc=el.ownerDocument,atBottom=el.scrollHeight-el.scrollTop-el.clientHeight<60||!el.childNodes.length,fragment=doc.createDocumentFragment();
+  for(const m of messages){
+   const row=doc.createElement("div"),meta=doc.createElement("div"),name=doc.createElement("b"),body=doc.createElement("p"),time=doc.createElement("time");
+   row.classList.toggle("is-own",m.autor===uid);meta.className="meet-chat-message-meta";name.textContent=m.autor===uid?"Você":m.nome;
+   if(Number.isFinite(m.hora)){const date=new Date(m.hora);time.dateTime=date.toISOString();time.textContent=date.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});}
+   body.textContent=m.texto;meta.append(name,time);row.append(meta,body);fragment.append(row);
+  }
+  el.replaceChildren(fragment);if(atBottom)el.scrollTop=el.scrollHeight;
+ }
+ $("[data-chat-empty]").hidden=messages.length>0;
  if(chatVisible&&!$("[data-room-chat]").hidden)lastSeenChat=last;
- $("[data-room-chat-count]").textContent=last&&last!==lastSeenChat?"•":"";
+ const idx=messages.findIndex(m=>m.id===lastSeenChat),unread=messages.slice(idx+1).filter(m=>m.autor!==uid).length,badge=$("[data-chat-badge]");
+ if(badge){badge.hidden=chatVisible||!unread;badge.textContent=unread>99?"99+":String(unread);}
+ $("[data-room-chat-count]").textContent=unread&&!chatVisible?String(unread):"";
+ if(btn("chat")&&!chatVisible)btn("chat").setAttribute("aria-label",unread?"Abrir chat, "+unread+" mensagens não lidas":"Abrir chat");
 }
 
 function fitDocument(){
@@ -482,13 +512,13 @@ async function recordStart(){
  recorder.onerror=()=>{if(recorder?.state==="recording")recorder.stop();else stop();act("rec_parar");status("Falha na gravação.");};
  recorder.start(1000);
 }
-function cleanup(){cancelBoardStroke();boardSelected=null;boardLink=null;boardSelectedRevision=null;boardOptionsSignature="";boardVer=-1;fecharImportacao();for(const d of root.querySelectorAll(".meet-more-menu,.presenter-annotation-disclosure"))d.open=false;for(const p of ["[data-people-panel]","[data-device-panel]","[data-room-chat]","[data-present-library]","[data-present-notes]"]){const e=$(p);if(e)e.hidden=true;}liberarVideo();const dialog=$("[data-present-preview]");if(dialog?.open)dialog.close();$("[data-present-preview-img]")?.removeAttribute("src");permissionSignature="";browseSignature="";deviceEpoch++;restaurarJanela();annotations.update(null);docIdentity=null;state=null;peopleSignature="";lastChat="";lastSeenChat="";chatVisible=false;for(const doc of bibliotecaLocal.splice(0))Promise.resolve(doc.dispose?.()).catch(()=>{});notasPrivadas.clear();notesKey="";previewGeneration++;arquivoApresentado=null;ultimaPagina=null;joined=false;epoch++;clearInterval(loop);clearInterval(clockTimer);clearInterval(networkTimer);if($("[data-live-capacity]"))$("[data-live-capacity]").textContent=root.dataset.capacity+" vagas";if($("[data-network]"))$("[data-network]").hidden=true;pinned=null;activeSpeaker=null;lastCallState="";const oldRoom=room;room=null;oldRoom?.disconnect().catch(()=>{});publicados.clear();page=0;if(recorder?.state==="recording")recorder.stop();else recordCleanup?.();stopMic();stopCamera();share?.getTracks().forEach(t=>t.stop());share=null;for(const id of [...tiles.keys()])if(id!==uid)destroyPeer(id);tiles.get(uid)?.box.remove();tiles.delete(uid);if($("[data-join]"))$("[data-join]").disabled=false;$("[data-live]").hidden=true;$("[data-prejoin]").hidden=false;label("cam","Ativar câmera",false);label("share","Compartilhar tela",false);instance="";}
+function cleanup(){cancelBoardStroke();boardSelected=null;boardLink=null;boardSelectedRevision=null;boardOptionsSignature="";boardVer=-1;fecharImportacao();for(const d of root.querySelectorAll(".meet-more-menu,.presenter-annotation-disclosure"))d.open=false;for(const p of ["[data-people-panel]","[data-device-panel]","[data-room-chat]","[data-present-library]","[data-present-notes]"]){const e=$(p);if(e)e.hidden=true;}liberarVideo();const dialog=$("[data-present-preview]");if(dialog?.open)dialog.close();$("[data-present-preview-img]")?.removeAttribute("src");permissionSignature="";browseSignature="";deviceEpoch++;restaurarJanela();annotations.update(null);docIdentity=null;state=null;peopleSignature="";lastChat="";lastSeenChat="";chatVisible=false;$("[data-room-chat-messages]").replaceChildren();$("[data-chat-empty]").hidden=false;if($("[data-chat-badge]"))$("[data-chat-badge]").hidden=true;if(btn("chat")){btn("chat").setAttribute("aria-expanded","false");btn("chat").setAttribute("aria-pressed","false");}for(const doc of bibliotecaLocal.splice(0))Promise.resolve(doc.dispose?.()).catch(()=>{});notasPrivadas.clear();notesKey="";previewGeneration++;arquivoApresentado=null;ultimaPagina=null;joined=false;epoch++;clearInterval(loop);clearInterval(clockTimer);clearInterval(networkTimer);if($("[data-live-capacity]"))$("[data-live-capacity]").textContent=root.dataset.capacity+" vagas";if($("[data-network]"))$("[data-network]").hidden=true;pinned=null;activeSpeaker=null;lastCallState="";const oldRoom=room;room=null;oldRoom?.disconnect().catch(()=>{});publicados.clear();page=0;if(recorder?.state==="recording")recorder.stop();else recordCleanup?.();stopMic();stopCamera();share?.getTracks().forEach(t=>t.stop());share=null;for(const id of [...tiles.keys()])if(id!==uid)destroyPeer(id);tiles.get(uid)?.box.remove();tiles.delete(uid);if($("[data-join]"))$("[data-join]").disabled=false;$("[data-live]").hidden=true;$("[data-prejoin]").hidden=false;label("cam","Ativar câmera",false);label("share","Compartilhar tela",false);instance="";}
 $("[data-join]").onclick=async()=>{if(busy||joined||preBusy||outputTestBusy)return;busy=true;$("[data-join]").disabled=true;try{const s=await request("entrar");instance=s.instancia;joined=true;epoch++;mutedSeq=0;boardVer=-1; $("[data-prejoin]").hidden=true;$("[data-live]").hidden=false;updatePrePreview();joinedAt=Date.now();clearInterval(clockTimer);clockTimer=setInterval(()=>{const secs=Math.floor((Date.now()-joinedAt)/1000),m=Math.floor(secs/60),s=secs%60;$("[data-clock]").textContent=String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");},1000);localPreview();if(sfu)await connectSfu(s.credenciais);await apply(s,true);await syncTracks();loop=setInterval(poll,sfu?1500:1000);if(!sfu&&$("[data-network]")){$("[data-network]").hidden=false;clearInterval(networkTimer);networkTimer=setInterval(()=>networkStats().catch(()=>{}),1500);networkStats().catch(()=>{});}status(particular?(s.chamada==="aceita"?"Chamada em andamento":"Chamando… aguardando o outro participante."):"Você está na sala. Altere os dispositivos quando desejar.");await devices().catch(()=>{});}catch(e){status(e.message);if(joined)await request("sair").catch(()=>{});cleanup();}finally{busy=false;}};
 if($("[data-copy]"))$("[data-copy]").onclick=async()=>{try{await navigator.clipboard.writeText(location.href);status("Link copiado. Apenas os convidados têm acesso.");}catch{status("Copie o endereço da barra do navegador.");}};
 function openPanel(a){
  const key={people:"[data-people-panel]",devices:"[data-device-panel]",board:"[data-board-panel]",slides:"[data-slides-panel]"}[a];const target=key&&$(key),open=!!target&&target.hidden;
  for(const k of ["people","devices","board","slides"]){const sel={people:"[data-people-panel]",devices:"[data-device-panel]",board:"[data-board-panel]",slides:"[data-slides-panel]"}[k];if(k==="slides"&&(a==="people"||a==="devices")&&(state?.apresentacao||state?.slides?.length))continue;$(sel).hidden=!(k===a&&open);if(btn(k))btn(k).setAttribute("aria-pressed",String(k===a&&open));}
-  if(open&&a!=="slides")chatVisible=false;$("[data-videos]").hidden=false;presentationLayout();if(a==="board"&&open)requestAnimationFrame(resizeBoard);else if(boardPointer!==null)cancelBoardStroke();if(a==="slides"&&open)requestAnimationFrame(fitDocument);
+  if(open&&(a==="people"||a==="devices"))chatVisible=false;$("[data-videos]").hidden=false;presentationLayout();if(a==="board"&&open)requestAnimationFrame(resizeBoard);else if(boardPointer!==null)cancelBoardStroke();if(a==="slides"&&open)requestAnimationFrame(fitDocument);
 }
 root.querySelectorAll("[data-close-panel]").forEach(b=>b.onclick=()=>{const panel=b.closest("[data-people-panel],[data-device-panel]");if(panel){panel.hidden=true;label(panel.hasAttribute("data-people-panel")?"people":"devices",panel.hasAttribute("data-people-panel")?"Pessoas":"Configurações",false);presentationLayout();}else openPanel(null);});
 $("[data-hands-alert]")?.addEventListener("click",()=>{if($("[data-people-panel]").hidden)openPanel("people");});
@@ -668,7 +698,7 @@ root.addEventListener("click",async e=>{
  else if(a==="cam"){if(camera){stopCamera();await syncTracks();}else await startCamera();}
  else if(a==="share"){if(share)await stopShare();else{share=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});share.getVideoTracks()[0].onended=()=>stopShare().catch(()=>{});label("share","Parar compartilhamento",true);await syncTracks();}}
  else if(a==="hand")await act("mao",{valor:!state.participantes.find(p=>p.id===uid)?.mao});
- else if(a==="chat"){if(!$("[data-board-panel]").hidden||(!$("[data-slides-panel]").hidden&&!state?.apresentacao&&!state?.slides?.length))openPanel(null);if(chatVisible)chatVisible=false;else{chatVisible=true;for(const p of ["people","devices"]){$("[data-"+(p==="devices"?"device":p)+"-panel]").hidden=true;if(btn(p))btn(p).setAttribute("aria-pressed","false");}lastSeenChat=lastChat;}presentationLayout();}
+ else if(a==="chat"){setChatOpen(!chatVisible,true);}
  else if(a==="muteAll")await act("mutar",{todos:true});
  else if(a==="board"||a==="slides"||a==="devices"||a==="people"){openPanel(a);if(a==="devices")await devices();}
  else if(a==="clear")await act("limpar_quadro");
