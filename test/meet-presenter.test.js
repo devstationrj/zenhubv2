@@ -1,12 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
+import {readFileSync} from "node:fs";
+import vm from "node:vm";
 import {subir} from "./apoio-web.js";
 import {guardarPagina,trocarDocumento,paginaDisponivel,paginasDisponiveis} from "../backend/web/meet-biblioteca.js";
 import {alterarAnotacoes,estadoAnotacoes} from "../backend/web/meet-anotacoes.js";
 import {urlGoogleSlides} from "../backend/web/meet-apresentacoes.js";
 test("scripts do presenter têm sintaxe válida",()=>{
- for(const path of ["frontend/static/js/reunioes.js","frontend/static/js/meet-anotacoes.js","frontend/static/js/meet-importar.js"])execFileSync(process.execPath,["--check",path]);
+ for(const path of ["frontend/static/js/reunioes.js","frontend/static/js/meet-anotacoes.js","frontend/static/js/meet-importar.js","frontend/static/js/meet-exportar.js"])execFileSync(process.execPath,["--check",path]);
 });
 test("biblioteca preserva anotações e restringe navegação; cache limitado",()=>{
  const r={host:1,presentes:new Map([[1,{nome:"Organizador"}],[2,{nome:"Colaborador"}]])};
@@ -25,6 +27,11 @@ test("biblioteca preserva anotações e restringe navegação; cache limitado",(
  assert.ok(r.anotAutorizados.has(2));assert.equal(paginaDisponivel(r,"p3",2),null);
  const large={host:1};for(let i=0;i<150;i++)assert.equal(guardarPagina(large,"long",{id:String(i),nome:"Longo",indice:i,total:150,bytes:Buffer.alloc(100000)}),true);
  trocarDocumento(large,"long");assert.ok(paginasDisponiveis(large).length<150);
+});
+test("PDF raster: estrutura, contagem de páginas e offsets válidos",async()=>{
+ const ctx={window:{},TextEncoder,Blob,Uint8Array};vm.runInNewContext(readFileSync("frontend/static/js/meet-exportar.js","utf8"),ctx);
+ const w=ctx.window.ZenMeetExport.pdfWriter(2),canvas={width:100,height:200,toBlob(fn){fn(new Blob([new Uint8Array([255,216,255,217])],{type:"image/jpeg"}));}};
+ await w.page(canvas);await w.page(canvas);const b=Buffer.from(await w.finish().arrayBuffer()),s=b.toString("latin1");assert.match(s,/\/Count 2/);const x=Number(/startxref\n(\d+)/.exec(s)[1]);assert.equal(s.slice(x,x+4),"xref");const lines=s.slice(x).split("\n");for(let i=1;i<9;i++){const off=Number(lines[2+i].slice(0,10));assert.ok(s.slice(off).startsWith(i+" 0 obj"));}
 });
 test("URLs Google Docs e Sheets são limitadas à exportação oficial",()=>{
  assert.equal(urlGoogleSlides("https://docs.google.com/document/d/abcdefghijklmn/edit"),"https://docs.google.com/document/d/abcdefghijklmn/export?format=pdf");
@@ -51,6 +58,8 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
  assert.equal((await acao(b,"presenter_navegacao",{valor:true},jb.instancia)).status,403);
  assert.equal((await acao(a,"presenter_navegacao",{valor:true},ja.instancia)).status,200);
  assert.equal((await b.get(path+"apresentacao/"+old+"/")).status,200);
+ assert.equal((await acao(b,"presenter_exportar",{documento:d.documento},jb.instancia)).status,403);
+ const exp=await acao(a,"presenter_exportar",{documento:d.documento},ja.instancia);assert.equal(exp.status,200);assert.equal(JSON.parse(exp.texto).total,2);
  assert.equal((await c.get(path+"apresentacao/"+old+"/")).status,404);
  assert.match((await a.get("/chat/reunioes/historico/")).texto,/Planejamento.pdf/);
  assert.doesNotMatch((await b.get("/chat/reunioes/historico/")).texto,/Planejamento.pdf/);
