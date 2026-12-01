@@ -1,6 +1,7 @@
 // Protótipo de salas efêmeras em um único processo. Não é um servidor de mídia.
 import { randomUUID } from "node:crypto";
-import { exigirAba } from "../seguranca.js";
+import { criarLobby,modoExterno,criarConviteExterno,hashConviteExterno } from "../../dominio/meet-externos.js";
+import { exigirAba,garantirSessao } from "../seguranca.js";
 import * as chat from "../../dominio/chat.js";
 import { SETORES } from "../../dominio/corporativo.js";
 import { idDe } from "./comum.js";
@@ -19,6 +20,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
   const media=meetMedia??criarMidiaReuniao(config,env);
   const MAX=media?50:6,TTL=media?TTL_SFU:TTL_P2P;
   const salas=new Map();
+  const externos=criarLobby(),pilotoExterno=!media&&Boolean(config.homologacao||config.debug);
   const gravar=hub?chat.criarGravacoesDoChat({banco,hub}):null;
   const terminadas=new Map();
   // Expiração mesmo se ninguém voltar a consultar o hub. Timer não mantém o processo vivo.
@@ -181,13 +183,103 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     r.importandoGoogle=true;importacoes++;r.ultimaImportacao=Date.now();
     try{const b=await importarGoogleSlides(req.body.link);return res.type("application/pdf").attachment("google-slides.pdf").send(b);}catch(e){return fail(res,e.message||"Falha ao importar Google Slides.",422);}finally{r.importandoGoogle=false;importacoes--;}
   });
+  // Rotas de convidados deliberadamente fora do prefixo corporativo.
+  const politica=async id=>pilotoExterno?banco.um("SELECT e.*,a.inicio,a.fim,a.limite,a.encerrada,a.titulo FROM core_meet_externo e JOIN core_meet_agenda a ON a.id=e.reuniao_id WHERE e.reuniao_id=? AND a.encerrada=0 AND a.fim>?",[id,Date.now()]):null;
+  const protegido=(req,res,next)=>{res.set("Referrer-Policy","no-referrer");if(!pilotoExterno)return res.sendStatus(404);next();};
+  const convidado=async(req)=>{
+    const p=await politica(req.params.sala);
+    const g=req.sessao&&externos.obter(req.params.sala,req.sessao.idHash);
+    return p&&g&&p.token_hash===g.tokenHash?{p,g}:null;
+  };
+  async function salaExterna(p){
+    limpar();
+    if(terminadas.has(p.reuniao_id)||Number(p.fim)<=Date.now()||Number(p.inicio)>Date.now())return null;
+    // A sala em memória só é aberta pelo fluxo interno de um colaborador.
+    const r=salas.get(p.reuniao_id);
+    return r&&!r.encerrada&&r.tipo==="reuniao"?r:null;
+  }
+  app.get(base+":sala/externos/",auth,noCache,protegido,async(req,res)=>{
+    const r=await sala(req);if(!r||r.host!==req.usuario.id||r.tipo!=="reuniao")return res.sendStatus(404);
+    const p=await politica(r.id);
+    return res.renderizar("paginas/meet-externos-admin.html",{titulo:"Convidados externos",sala:r.id,modo:p?.modo,linkExterno:null});
+  });
+  app.post(base+":sala/externos/",auth,noCache,protegido,async(req,res)=>{
+    const r=await sala(req);if(!r||r.host!==req.usuario.id||r.tipo!=="reuniao")return res.sendStatus(404);
+    const modo=modoExterno(req.body.modo);
+    if(!modo&&req.body.modo!=="desativar")return fail(res,"Política inválida.");
+    // Revogar o convite anterior também remove os participantes externos atuais.
+    await banco.transacao(async tx=>{
+      await tx.executar("DELETE FROM core_meet_externo WHERE reuniao_id=?",[r.id]);
+      if(modo){const novo=criarConviteExterno();await tx.inserir("core_meet_externo",{reuniao_id:r.id,token_hash:novo.hash,modo,criado:Date.now()},{retorno:null});res.locals.linkExterno="/meet/entrar/"+novo.token+"/";}
+    });
+    externos.invalidar(r.id);
+    for(const [id] of r.presentes)if(id<0)r.presentes.delete(id);
+    if(r.rec!=="off")r.rec="off";
+    return res.renderizar("paginas/meet-externos-admin.html",{titulo:"Convidados externos",sala:r.id,modo,linkExterno:res.locals.linkExterno||null});
+  });
+  app.get(base+":sala/externos/fila/",auth,noCache,protegido,async(req,res)=>{
+    const r=await sala(req);if(!r||r.host!==req.usuario.id)return res.sendStatus(404);
+    const p=await politica(r.id);
+    return res.json({modo:p?.modo||null,convidados:p?externos.listar(r.id,p.token_hash):[],presentes:r.presentes.size,limite:r.limite});
+  });
+  app.post(base+":sala/externos/decidir/",auth,noCache,protegido,async(req,res)=>{
+    const r=await sala(req);if(!r||r.host!==req.usuario.id)return res.sendStatus(404);
+    const p=await politica(r.id);if(!p)return res.sendStatus(404);
+    const id=Number(req.body.id),acao=req.body.decisao;
+    if(!Number.isSafeInteger(id)||id>=0)return fail(res,"Convidado inválido.");
+    const ok=acao==="remover"?externos.revogar(r.id,p.token_hash,id):externos.decidir(r.id,p.token_hash,id,acao);
+    if(!ok)return fail(res,"Solicitação indisponível.",409);
+    if(acao==="remover"){r.presentes.delete(id);if(r.rec!=="off")r.rec="off";}
+    return res.json({ok:true});
+  });
+  app.get("/meet/entrar/:token/",noCache,protegido,async(req,res)=>{
+    const hash=hashConviteExterno(req.params.token);
+    const p=hash&&await banco.um("SELECT a.id FROM core_meet_externo e JOIN core_meet_agenda a ON a.id=e.reuniao_id WHERE e.token_hash=? AND a.encerrada=0 AND a.fim>?",[hash,Date.now()]);
+    if(!p)return res.status(404).type("text/plain").send("Convite indisponível ou expirado.");
+    const sessao=await garantirSessao(req,res,{config,banco});
+    return res.renderizar("paginas/meet-externo-entrada.html",{csrf:sessao.csrf});
+  });
+  app.post("/meet/entrar/:token/",noCache,protegido,async(req,res)=>{
+    const hash=hashConviteExterno(req.params.token);
+    const p=hash&&await banco.um("SELECT e.*,a.fim,a.inicio FROM core_meet_externo e JOIN core_meet_agenda a ON a.id=e.reuniao_id WHERE e.token_hash=? AND a.encerrada=0 AND a.fim>?",[hash,Date.now()]);
+    if(!p||!req.sessao)return res.sendStatus(404);
+    const g=externos.solicitar({sala:p.reuniao_id,sessao:req.sessao.idHash,nome:req.body.nome,empresa:req.body.empresa,expira:Number(p.fim),tokenHash:hash,modo:p.modo});
+    if(!g)return res.status(400).type("text/plain").send("Informe seu nome (ao menos 3 caracteres) ou tente novamente mais tarde.");
+    return res.redirect(303,"/meet/sala/"+g.sala+"/");
+  });
+  app.get("/meet/sala/:sala/status/",noCache,protegido,async(req,res)=>{
+    const a=await convidado(req);if(!a)return res.sendStatus(404);
+    const r=await salaExterna(a.p);
+    return res.json({status:a.g.status,pronto:a.g.status==="aceito"&&!!r&&r.presentes.has(r.host)&&r.rec==="off"&&r.presentes.size<r.limite});
+  });
+  app.get("/meet/sala/:sala/",noCache,protegido,async(req,res)=>{
+    const a=await convidado(req);if(!a)return res.status(404).type("text/plain").send("Convite indisponível. Solicite um novo link.");
+    const r=await salaExterna(a.p);
+    if(a.g.status!=="aceito"||!r||!r.presentes.has(r.host)||r.rec!=="off"||r.presentes.size>=r.limite)return res.renderizar("paginas/meet-externo-espera.html",{csrf:req.sessao.csrf,sala:a.g.sala,recusado:a.g.status==="recusado"});
+    return res.renderizar("paginas/reuniao.html",{layout_reuniao:"meet-externo-base.html",externo:true,guest_id:a.g.id,guest_nome:a.g.nome,csrf:req.sessao.csrf,titulo:r.titulo,sala_id:r.id,sala_host:false,expira:r.expira,modo_sfu:false,limite:r.limite,total_convidados:0,particular:false,disponivel:true});
+  });
+  app.get("/meet/sala/:sala/apresentacao/:pagina/",noCache,protegido,async(req,res)=>{
+    const a=await convidado(req),r=a&&await salaExterna(a.p);
+    if(!r||a.g.status!=="aceito"||!r.presentes.has(a.g.id)||r.apresentacao?.id!==req.params.pagina)return res.sendStatus(404);
+    return res.type("image/jpeg").send(r.apresentacao.bytes);
+  });
+  app.post("/meet/sala/:sala/acao/",noCache,protegido,async(req,res)=>{
+    const a=await convidado(req),r=a&&await salaExterna(a.p);
+    if(!r||a.g.status!=="aceito")return fail(res,"Acesso externo encerrado ou não autorizado.",403);
+    if(!["entrar","poll","sair","sinal","midia","mao","chat_reuniao","rec_consentir","rec_parar"].includes(req.body.acao))return fail(res,"Ação indisponível para convidados.",403);
+    if(req.body.acao==="entrar"&&!r.presentes.has(r.host))return fail(res,"Aguarde o organizador.",409);
+    return acaoSala(req,res,r,{id:a.g.id,nome:a.g.nome+" · Externo",externo:true});
+  });
   app.get(base+":sala/",auth,noCache,async(req,res)=>{
     const r=await sala(req);if(!r)return fail(res,"Sala inexistente ou expirada.",404);
-    return res.renderizar("paginas/reuniao.html",{aba:"chat",titulo:r.tipo==="particular"&&r.host!==req.usuario.id?"Chamada particular · "+r.hostNome:r.titulo,sala_id:r.id,sala_host:r.host===req.usuario.id,expira:r.expira,modo_sfu:!!media,limite:r.limite,total_convidados:r.convidados.size,particular:r.tipo==="particular",disponivel:r.inicio<=Date.now(),inicio_texto:formato(r.inicio)});
+    return res.renderizar("paginas/reuniao.html",{aba:"chat",titulo:r.tipo==="particular"&&r.host!==req.usuario.id?"Chamada particular · "+r.hostNome:r.titulo,sala_id:r.id,sala_host:r.host===req.usuario.id,piloto_externo:pilotoExterno&&r.tipo!=="particular",expira:r.expira,modo_sfu:!!media,limite:r.limite,total_convidados:r.convidados.size,particular:r.tipo==="particular",disponivel:r.inicio<=Date.now(),inicio_texto:formato(r.inicio)});
   });
   app.post(base+":sala/acao/",auth,noCache,async(req,res)=>{
     const r=await sala(req);if(!r)return fail(res,"Sala inexistente ou expirada.",404);
-    const uid=req.usuario.id,host=uid===r.host,acao=txt(req.body.acao,30);
+    return acaoSala(req,res,r,{id:req.usuario.id,nome:nome(req.usuario),externo:false});
+  });
+  async function acaoSala(req,res,r,ator){
+    const uid=ator.id,host=!ator.externo&&uid===r.host,acao=txt(req.body.acao,30);
     let d;try{d=JSON.parse(req.body.dados||"{}");if(!d||typeof d!=="object"||Array.isArray(d))throw Error();}catch{return fail(res,"Pedido inválido.");}
     if(acao==="entrar"){
       if(Date.now()<r.inicio)return fail(res,"A reunião ainda não começou.",409);
@@ -196,8 +288,8 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
       if(r.presentes.has(uid))return fail(res,"Sua conta já está nesta sala. Feche a outra aba ou aguarde 60 segundos.",409);
       if(r.presentes.size>=r.limite)return fail(res,"Todas as "+r.limite+" vagas simultâneas estão ocupadas. Seu convite continua válido; tente novamente quando houver uma vaga.",409);
       const instancia=randomUUID();
-      r.presentes.set(uid,{id:uid,nome:nome(req.usuario),instancia,ultimo:Date.now(),mao:false,mute:0,consent:false,fila:[]});
-      try{await prepararMidia(r);if(r.encerrada||!salas.has(r.id)){if(media&&r.midiaCriada)await media.encerrar(r.id).catch(()=>{});return fail(res,"Chamada encerrada.",409);}const credenciais=media?await media.token(r.id,uid,nome(req.usuario)):null;if(r.tipo==="particular"&&uid!==r.host)r.chamada="aceita";return res.json({instancia,...state(r),credenciais});}catch{r.presentes.delete(uid);return fail(res,"Não foi possível autorizar a mídia.",503);}
+      r.presentes.set(uid,{id:uid,nome:ator.nome,externo:ator.externo,instancia,ultimo:Date.now(),mao:false,mute:0,consent:false,fila:[]});
+      try{await prepararMidia(r);if(r.encerrada||!salas.has(r.id)){if(media&&r.midiaCriada)await media.encerrar(r.id).catch(()=>{});return fail(res,"Chamada encerrada.",409);}const credenciais=media?await media.token(r.id,uid,ator.nome):null;if(r.tipo==="particular"&&uid!==r.host)r.chamada="aceita";return res.json({instancia,...state(r),credenciais});}catch{r.presentes.delete(uid);return fail(res,"Não foi possível autorizar a mídia.",503);}
     }
     const p=r.presentes.get(uid);
     if(!p||p.instancia!==req.body.instancia)return fail(res,"Entre novamente na sala.",409);
@@ -265,5 +357,5 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
       r.rec="off";
     }else return fail(res,"Ação inválida.");
     return res.json(state(r));
-  });
+  }
 }
