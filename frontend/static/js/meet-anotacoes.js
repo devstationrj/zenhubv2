@@ -59,7 +59,7 @@ window.ZenMeetAnnotations=function(root,{host,send,status}){
   if(s.versao<version)return;
   const changed=version!==s.versao;
   if(s.itens)items=s.itens;
-  version=s.versao;allowed=host||s.liberado||s.autorizados?.includes(Number(document.querySelector('meta[name="usuario-id"]')?.content));bar.hidden=false;toolbar.hidden=!allowed;
+  version=s.versao;allowed=host||(root.dataset.external!=="1"&&(s.liberado||s.autorizados?.includes(Number(document.querySelector('meta[name="usuario-id"]')?.content))));bar.hidden=false;toolbar.hidden=!allowed;
   if(permission)permission.checked=s.liberado;
   const ro=$("[data-anot-readonly]");if(ro)ro.hidden=allowed;
   if(!allowed){cancel();if(tool!=="pan")select("pan");}
@@ -74,8 +74,7 @@ window.ZenMeetAnnotations=function(root,{host,send,status}){
   if(!host||!img?.naturalWidth||!layer)throw Error("Nenhuma página disponível para exportação.");
   const image=img,pg=page,{w,h}=dim(),doc=root.ownerDocument,c=doc.createElement("canvas");c.width=w;c.height=h;const ctx=c.getContext("2d");ctx.drawImage(image,0,0,w,h);
   const overlay=doc.createElementNS(NS,"svg");overlay.setAttribute("xmlns",NS);overlay.setAttribute("width",w);overlay.setAttribute("height",h);overlay.setAttribute("viewBox","0 0 "+w+" "+h);overlay.append(layer.cloneNode(true));
-  const u=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(overlay)],{type:"image/svg+xml"}));
-  try{const mark=new Image();mark.src=u;await mark.decode();ctx.drawImage(mark,0,0,w,h);}finally{URL.revokeObjectURL(u);}
+  const mark=new Image();mark.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(new XMLSerializer().serializeToString(overlay));await mark.decode();ctx.drawImage(mark,0,0,w,h);
   if(page!==pg)throw Error("A página mudou durante a exportação.");
   const blob=await new Promise(resolve=>c.toBlob(resolve,"image/png"));if(!blob)throw Error("Falha ao exportar.");
   const url=URL.createObjectURL(blob),a=doc.createElement("a");a.href=url;a.download="zen-presenter-pagina.png";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
