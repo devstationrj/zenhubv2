@@ -20,7 +20,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
   const media=meetMedia??criarMidiaReuniao(config,env);
   const MAX=media?50:6,TTL=media?TTL_SFU:TTL_P2P;
   const salas=new Map();
-  const externos=criarLobby(),pilotoExterno=!media&&Boolean(config.homologacao||config.debug);
+  const externos=criarLobby(),pilotoExterno=!media&&Boolean(config?.homologacao||config?.debug);
   const gravar=hub?chat.criarGravacoesDoChat({banco,hub}):null;
   const terminadas=new Map();
   // Expiração mesmo se ninguém voltar a consultar o hub. Timer não mantém o processo vivo.
@@ -84,7 +84,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     const agendadas=await banco.consultar("SELECT a.* FROM core_meet_agenda a JOIN core_meet_convite c ON c.reuniao_id=a.id WHERE c.usuario_id=? AND a.encerrada=0 AND a.fim>? ORDER BY a.inicio",[req.usuario.id,Date.now()]);
     const atuais=[...salas.values()].filter(r=>!r.agendada&&r.convidados.has(req.usuario.id)&&r.tipo!=="particular").map(r=>({id:r.id,titulo:r.titulo,n:r.presentes.size,limite:r.limite,organizador:r.host===req.usuario.id}));
     const futuras=agendadas.map(a=>({id:a.id,titulo:a.titulo,inicio:formato(Number(a.inicio)),fim:formato(Number(a.fim)),disponivel:Number(a.inicio)<=Date.now(),organizador:Number(a.host_id)===req.usuario.id,limite:a.limite}));
-    return res.renderizar("paginas/reunioes.html",{aba:"chat",titulo:"Reuniões",grupos_convite:gruposConvite,total_contatos:elegiveis.length,conversa_id:cid,agendar:req.query?.agendar==="1"||Boolean(chamado),criar:req.query?.criar==="1"||Boolean(cid)||Boolean(chamado),titulo_sugerido:chamado?"Atendimento TI-"+String(chamado.id).padStart(5,"0"):"",inicio_sugerido:/^\d{4}-\d{2}-\d{2}$/.test(String(req.query?.data||""))?String(req.query.data)+"T09:00":"",modo_sfu:!!media,limite:MAX,limite_convites:MAX_CONVIDADOS_TOTAL,horas:TTL/3600000,salas:atuais,agendadas:futuras});
+    return res.renderizar("paginas/reunioes.html",{aba:"chat",titulo:"Reuniões",grupos_convite:gruposConvite,total_contatos:elegiveis.length,conversa_id:cid,agendar:req.query?.agendar==="1"||Boolean(chamado),criar:req.query?.criar==="1"||Boolean(cid)||Boolean(chamado),titulo_sugerido:chamado?"Atendimento TI-"+String(chamado.id).padStart(5,"0"):"",inicio_sugerido:/^\d{4}-\d{2}-\d{2}$/.test(String(req.query?.data||""))?String(req.query.data)+"T09:00":"",modo_sfu:!!media,piloto_externo:pilotoExterno,limite:MAX,limite_convites:MAX_CONVIDADOS_TOTAL,horas:TTL/3600000,salas:atuais,agendadas:futuras});
   });
   app.post(base+"disponibilidade/",auth,noCache,async(req,res)=>{
     const intervalo=intervaloAgendado(req.body.inicio,req.body.duracao,TTL);
@@ -286,7 +286,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
       if(r.limite>MAX)return fail(res,"Ative o modo SFU para esta reunião.",503);
       if(r.rec!=="off")return fail(res,"Gravação em andamento ou aguardando consentimento. Aguarde o encerramento.",409);
       if(r.presentes.has(uid))return fail(res,"Sua conta já está nesta sala. Feche a outra aba ou aguarde 60 segundos.",409);
-      if(r.presentes.size>=r.limite)return fail(res,"Todas as "+r.limite+" vagas simultâneas estão ocupadas. Seu convite continua válido; tente novamente quando houver uma vaga.",409);
+      if(r.presentes.size>=r.limite||(!host&&!r.presentes.has(r.host)&&r.presentes.size>=r.limite-1))return fail(res,"Todas as "+r.limite+" vagas simultâneas estão ocupadas. Seu convite continua válido; tente novamente quando houver uma vaga.",409);
       const instancia=randomUUID();
       r.presentes.set(uid,{id:uid,nome:ator.nome,externo:ator.externo,instancia,ultimo:Date.now(),mao:false,mute:0,consent:false,fila:[]});
       try{await prepararMidia(r);if(r.encerrada||!salas.has(r.id)){if(media&&r.midiaCriada)await media.encerrar(r.id).catch(()=>{});return fail(res,"Chamada encerrada.",409);}const credenciais=media?await media.token(r.id,uid,ator.nome):null;if(r.tipo==="particular"&&uid!==r.host)r.chamada="aceita";return res.json({instancia,...state(r),credenciais});}catch{r.presentes.delete(uid);return fail(res,"Não foi possível autorizar a mídia.",503);}
