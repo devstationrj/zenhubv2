@@ -59,7 +59,7 @@ export function cabecalhosDeSeguranca(config) {
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY",
       "Referrer-Policy": "same-origin",
-      "Permissions-Policy": /^\/chat\/reunioes\/[0-9a-f-]{36}\/$/.test(req.path) ? "camera=(self), microphone=(self), display-capture=(self), speaker-selection=(self), geolocation=()" : "camera=(), microphone=(), geolocation=()",
+      "Permissions-Policy": /^\/(?:chat\/reunioes|meet\/sala)\/[0-9a-f-]{36}\/$/.test(req.path) ? "camera=(self), microphone=(self), display-capture=(self), speaker-selection=(self), geolocation=()" : "camera=(), microphone=(), geolocation=()",
       "Cross-Origin-Opener-Policy": "same-origin",
       // As artes e as paginas sao so de quem esta logado: nenhum outro site as embute.
       "Cross-Origin-Resource-Policy": "same-origin",
