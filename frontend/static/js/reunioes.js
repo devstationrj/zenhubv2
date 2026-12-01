@@ -4,7 +4,7 @@ const root=document.querySelector("[data-meet]");if(!root)return;
 const $=s=>root.querySelector(s),uid=Number(document.querySelector('meta[name="usuario-id"]').content),csrf=document.querySelector('meta[name="csrf-token"]').content,host=root.dataset.host==="1",roomBase=(root.dataset.external==="1"?"/meet/sala/":"/chat/reunioes/")+root.dataset.meet+"/",url=roomBase+"acao/";
 const sfu=root.dataset.sfu==="1",particular=root.dataset.private==="1";let layoutMode="gallery",peopleSignature="",pinned=null,activeSpeaker=null,joinedAt=0,clockTimer=0,lastCallState="";let room=null,page=0,publicados=new Map(),filaMidia=Promise.resolve();
 let pipWindow=null,pipAnchor=null;let instance="",state=null,joined=false,busy=false,loop=0,polling=false,failures=0,actionBusy=false,epoch=0;
-let videoPresentation=null;let mic=null,camera=null,share=null,inputCtx=null,gain=null,micTrack=null,outputId="",mutedSeq=0,micAnalyser=null,preBusy=false,meterTimer=0,deviceEpoch=0,outputTestBusy=false;
+let videoPresentation=null,videoStarting=false;let mic=null,camera=null,share=null,inputCtx=null,gain=null,micTrack=null,outputId="",mutedSeq=0,micAnalyser=null,preBusy=false,meterTimer=0,deviceEpoch=0,outputTestBusy=false;
 let recorder=null,recordCleanup=null,drawStroke=null,boardVer=-1;let arquivoApresentado=null,apresentacaoOcupada=false,ultimaPagina=null;const bibliotecaLocal=[],notasPrivadas=new Map();let previewGeneration=0,notesKey="",browseSignature="",permissionSignature="";
 const peers=new Map(),tiles=new Map(),canvas=$("[data-board]"),ctx=canvas.getContext("2d");
 const status=t=>$("[data-status]").textContent=t;
@@ -406,6 +406,7 @@ $("[data-meet-back]")?.addEventListener("click",e=>{
 function progresso(t){const p=$("[data-present-progress]");if(p)p.textContent=t;}
 async function apresentarPagina(doc,indice){
  if(!joined||!doc||indice<0||indice>=doc.total)throw Error("Apresentação indisponível.");
+ if(videoPresentation)await stopShare();
  progresso("Renderizando página "+(indice+1)+"…");const c=await doc.render(indice),jpeg=await window.ZenMeetImport.jpeg(c);
  if(!joined)throw Error("A reunião foi encerrada.");
  const s=await request("apresentar_pagina",{nome:doc.nome,indice,total:doc.total,jpeg,documento:doc.documento});doc.indice=indice;arquivoApresentado=doc;
@@ -487,6 +488,21 @@ $("[data-present-open-page]")?.addEventListener("click",()=>{
 });
 $("[data-present-preview-close]")?.addEventListener("click",()=>{$("[data-present-preview]").close();$("[data-present-preview-img]").removeAttribute("src");});
 $("[data-present-export]")?.addEventListener("click",async()=>{try{await annotations.exportar();}catch(e){status(e.message||"Não foi possível exportar.");}});
+$("[data-present-export-pdf]")?.addEventListener("click",async()=>{
+ const doc=arquivoApresentado;if(!host||!joined||!doc||apresentacaoOcupada)return;
+ apresentacaoOcupada=true;previewGeneration++;const e=epoch;
+ try{
+  const snapshot=await request("presenter_exportar",{documento:doc.documento});if(snapshot.total!==doc.total)throw Error("Documento divergente.");
+  const annotationsByPage=new Map(snapshot.paginas.map(p=>[p.indice,p.itens])),writer=window.ZenMeetExport.pdfWriter(doc.total);
+  for(let i=0;i<doc.total;i++){
+   if(!joined||epoch!==e)throw Error("Exportação interrompida.");
+   progresso("Exportando página "+(i+1)+" de "+doc.total+"…");status("Exportando PDF · "+(i+1)+"/"+doc.total);
+   const canvas=await doc.render(i);if(annotationsByPage.has(i))await annotations.compor(canvas,annotationsByPage.get(i));await writer.page(canvas);
+  }
+  if(!joined||epoch!==e)throw Error("Exportação interrompida.");
+  const blob=writer.finish(),url=URL.createObjectURL(blob),a=root.ownerDocument.createElement("a");a.href=url;a.download=doc.nome.replace(/\.[^.]+$/,"")+"-anotado.pdf";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);status("PDF anotado gerado.");progresso("PDF anotado gerado.");
+ }catch(err){status(err.message);progresso(err.message);}finally{apresentacaoOcupada=false;}
+});
 function liberarVideo(){
  const v=videoPresentation;if(!v)return;videoPresentation=null;
  v.element.pause();v.element.removeAttribute("src");v.element.load();URL.revokeObjectURL(v.url);v.ctx?.close().catch(()=>{});v.dest?.stream.getTracks().forEach(t=>t.stop());v.stream?.getTracks().forEach(t=>t.stop());
@@ -494,17 +510,19 @@ function liberarVideo(){
 }
 async function iniciarVideo(file){
  if(!host||particular||sfu||!joined||!file||file.size>200*1024*1024||!["video/mp4","video/webm"].includes(file.type))throw Error("Escolha um MP4 ou WebM de até 200 MB.");
+ if(videoStarting)throw Error("Aguarde a abertura do vídeo.");
  if(share)await stopShare();
+ if(state?.apresentacao||state?.slides?.length)await request("parar_apresentacao").then(s=>apply(s));
  const el=$("[data-present-video]"),capture=el.captureStream||el.mozCaptureStream;
  if(!capture)throw Error("Este navegador não suporta vídeo local compartilhado. Use o compartilhamento de aba.");
- const url=URL.createObjectURL(file),v={element:el,url,ctx:null,dest:null,stream:null,mic:null};videoPresentation=v;
+ const url=URL.createObjectURL(file),v={element:el,url,ctx:null,dest:null,stream:null,mic:null};videoPresentation=v;videoStarting=true;
  try{
   el.src=url;$("[data-present-video-player]").hidden=false;await el.play();
   if(!joined||videoPresentation!==v)throw Error("Reunião encerrada.");
   v.stream=capture.call(el);if(!v.stream.getVideoTracks().length)throw Error("Não foi possível capturar o vídeo.");
   if(v.stream.getAudioTracks().length){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error("Áudio compartilhado indisponível.");v.ctx=new AC();await v.ctx.resume();v.dest=v.ctx.createMediaStreamDestination();v.ctx.createMediaStreamSource(new MediaStream(v.stream.getAudioTracks())).connect(v.dest);}
   share=v.stream;label("share","Parar vídeo compartilhado",true);openPanel(null);await syncTracks();status("Vídeo local em transmissão. Controle a reprodução no painel.");
- }catch(e){liberarVideo();if(share===v.stream)share=null;await syncTracks().catch(()=>{});throw e;}
+ }catch(e){liberarVideo();if(share===v.stream)share=null;await syncTracks().catch(()=>{});throw e;}finally{videoStarting=false;}
 }
 $("[data-present-video-file]")?.addEventListener("change",async e=>{const file=e.target.files[0];e.target.value="";if(file)try{await iniciarVideo(file);}catch(err){status(err.message||"Vídeo indisponível.");}});
 $("[data-present-video-stop]")?.addEventListener("click",()=>stopShare().catch(e=>status(e.message)));
