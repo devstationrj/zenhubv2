@@ -1,6 +1,7 @@
 // Projeção de uma única reunião nas agendas pessoais e setoriais.
-export async function guardarReuniao(tx,{id,titulo,host,inicio,fim,limite,ids}){
+export async function guardarReuniao(tx,{id,titulo,host,inicio,fim,limite,ids,ampliavel=false}){
   await tx.executar("INSERT INTO core_meet_agenda(id,titulo,host_id,inicio,fim,limite,encerrada) VALUES (?,?,?,?,?,?,0)",[id,titulo,host,inicio,fim,limite]);
+  if(ampliavel)await tx.executar("INSERT INTO core_meet_ampliavel(reuniao_id) VALUES (?)",[id]);
   for(const uid of ids)await tx.executar("INSERT INTO core_meet_convite(reuniao_id,usuario_id) VALUES (?,?)",[id,uid]);
   await tx.executar("INSERT INTO core_meet_equipe(reuniao_id,equipe_id) SELECT DISTINCT c.reuniao_id,m.equipe_id FROM core_meet_convite c JOIN core_responsavel r ON r.usuario_id=c.usuario_id JOIN core_equipemembro m ON m.pessoa_id=r.id WHERE c.reuniao_id=?",[id]);
 }
