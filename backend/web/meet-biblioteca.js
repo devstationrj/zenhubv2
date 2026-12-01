@@ -14,9 +14,9 @@ export function guardarPagina(r,documento,a){
 export function trocarDocumento(r,id){
  if(r.anotDocumento===id)return;
  const docs=biblioteca(r),anterior=docs.get(r.anotDocumento);
- if(anterior){anterior.anotacoes=r.anotPaginas||new Map();anterior.permissao=!!r.anotPermissao;}
+ if(anterior){anterior.anotacoes=r.anotPaginas||new Map();anterior.permissao=!!r.anotPermissao;anterior.autorizados=r.anotAutorizados||new Set();}
  const atual=docs.get(id);
- r.anotDocumento=id;r.anotPaginas=atual?.anotacoes||new Map();r.anotPermissao=atual?.permissao||false;r.anotLaser=null;r.anotVersao=(r.anotVersao||0)+1;
+ r.anotDocumento=id;r.anotPaginas=atual?.anotacoes||new Map();r.anotPermissao=atual?.permissao||false;r.anotAutorizados=atual?.autorizados||new Set();r.anotLaser=null;r.anotVersao=(r.anotVersao||0)+1;
 }
 export function paginasDisponiveis(r){const d=biblioteca(r).get(r.anotDocumento);return d?[...d.paginas].map(([indice,p])=>({indice,id:p.id})).sort((a,b)=>a.indice-b.indice):[];}
 export function paginaDisponivel(r,id,uid){
