@@ -16,3 +16,5 @@
 @media(max-width:850px){.meet-room .meet-main>.meet-chat-drawer{inset:5px 7px 5px auto;width:min(360px,calc(100% - 14px));max-width:calc(100% - 14px)}}
 @media(prefers-reduced-motion:reduce){.meet-room .meet-main>.meet-chat-drawer{animation:none}}
 .meet-room .meet-main>.meet-chat-drawer[hidden],.meet-room .meet-chat-badge[hidden]{display:none!important}
+
+.meet-room .meet-main>.meet-chat-handle{position:absolute;right:0;top:50%;transform:translateY(-50%);z-index:23;display:flex;flex-direction:column;align-items:center;gap:7px;min-height:90px;width:38px;padding:9px 5px;border:1px solid #50637b;border-right:0;border-radius:9px 0 0 9px;background:#253347;color:#edf3fa;font-size:11px;box-shadow:-3px 2px 12px #0003}.meet-room .meet-main>.meet-chat-handle:hover{background:#395576}.meet-room .meet-chat-handle [data-room-chat-count]:empty{display:none}.meet-room .meet-chat-handle [data-room-chat-count]:not(:empty){background:#9fc8ff;color:#14243a;border-radius:10px;padding:2px 5px;font-weight:650}.meet-room .meet-main>.meet-chat-handle[hidden]{display:none!important}
