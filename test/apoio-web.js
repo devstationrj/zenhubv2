@@ -6,7 +6,6 @@ import os from "node:os";
 import path from "node:path";
 
 import pg from "pg";
-import { newDb } from "pg-mem";
 
 import { BancoPostgres } from "../backend/banco/postgres.js";
 import { BancoSqlite } from "../backend/banco/sqlite.js";
@@ -50,7 +49,7 @@ export async function subir({ env = {}, config: extraConfig = {}, limiteDeLogin,
   const banco = esquema
     ? new BancoPostgres(comEsquema(process.env.TESTE_DATABASE_URL, esquema))
     : process.env.TESTE_BANCO === "pg"
-      ? new BancoPostgres(new (newDb().adapters.createPg().Pool)())
+      ? new BancoPostgres(new ((await import("pg-mem")).newDb().adapters.createPg().Pool)())
       : new BancoSqlite(":memory:");
   const midiaProvisoria = Object.hasOwn(extraConfig, "pastaMidia") ? null
     : await mkdtemp(path.join(os.tmpdir(), "central-web-test-"));
