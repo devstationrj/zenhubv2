@@ -74,3 +74,21 @@
 @media(max-width:520px){.meet-room.meet-studio-open .meet-main{padding:4px}.meet-room .studio-header{padding:7px 8px;flex-wrap:wrap}.meet-room .studio-document{flex-basis:100%}.meet-room .studio-document h2{font-size:14px}.meet-room .studio-actions{flex:1;justify-content:flex-end}.meet-room .studio-footer{flex-wrap:wrap;gap:3px;min-height:44px}.meet-room .studio-footer .meet-doc-toolbar{gap:2px}.meet-room .studio-footer .meet-doc-toolbar .btn{padding:4px;min-height:30px}.meet-room .studio-footer .studio-button{min-height:30px;padding:4px}.meet-room .studio-footer .studio-button span{display:none}.meet-room .studio-annotation-panel{right:0;width:min(285px,85vw)}.meet-room .studio-import,.meet-room .studio-workspace .presenter-library,.meet-room .studio-workspace .presenter-notes{top:6px;bottom:6px;left:6px;width:calc(100% - 12px);padding:14px}.meet-room .studio-workspace .presenter-notes{right:6px}.meet-room .studio-canvas.meet-file-page{padding:12px}.meet-room .studio-footer .meet-doc-toolbar [data-doc-reset]{display:none}}
 
 .meet-room .studio-footer .meet-annotation-bar{display:flex;flex-direction:row;align-items:center;gap:4px}.meet-room .studio-tool-reset{color:#b4c3d5;font-size:18px;padding-inline:7px}.meet-room .studio-footer .studio-tool-reset:not([hidden]){border-color:#50637b}.meet-room .studio-footer .studio-page-nav[hidden]{display:none!important}
+
+/* Annotation controls must not inherit the old import-panel clipping rules.
+   Left anchoring keeps the controls clear of the right-hand chat drawer. */
+.meet-room .studio-footer{justify-content:flex-start;flex-wrap:wrap;gap:8px 14px;z-index:20;overflow:visible;isolation:auto}
+.meet-room .studio-footer .meet-annotation-bar{order:-2;position:relative;z-index:2;flex:0 0 auto;overflow:visible}
+.meet-room .studio-footer .presenter-annotation-disclosure{max-height:none;overflow:visible;background:transparent;border:0;border-radius:0;padding:0;margin:0}
+.meet-room .studio-footer .studio-annotation-trigger{background:#31435a;border:1px solid #50637b;font-weight:600;min-height:36px;color:#edf3fa;gap:7px}
+.meet-room .studio-footer .studio-annotation-trigger:hover,.meet-room .studio-footer .presenter-annotation-disclosure[open]>.studio-annotation-trigger{background:#395576;border-color:#8ab8ed}
+.meet-room .studio-footer .studio-quick-pen{border:1px solid #50637b;min-height:36px;padding:6px 9px;color:#edf3fa}
+.meet-room .studio-footer .studio-quick-pen[aria-pressed=true]{background:#9fc8ff;border-color:#9fc8ff;color:#14243a}
+.meet-room .studio-footer .studio-annotation-panel{left:0;right:auto;bottom:calc(100% + 10px);width:min(330px,calc(100vw - 54px));max-height:min(460px,55dvh);overflow:auto;z-index:40}
+.meet-room .studio-footer .studio-annotation-panel details{max-height:none;overflow:visible}
+.meet-room .studio-footer .studio-annotation-panel header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.meet-room .studio-footer .studio-annotation-panel .meet-annotation-color input[type=color]{flex:none;width:32px!important;max-width:32px!important;min-width:32px!important;height:30px!important;padding:2px!important}
+.meet-room .studio-footer .studio-annotation-panel [data-anot-text]{width:100%;min-width:0;box-sizing:border-box}
+.meet-room .studio-footer .studio-annotation-info{order:-1;color:#b4c3d5;font-size:11px;max-width:260px;line-height:1.4}
+.meet-room .studio-footer .studio-annotation-trigger [data-studio-tool-label]{display:inline}
+@media(max-width:520px){.meet-room .studio-footer{gap:5px;padding:5px 8px}.meet-room .studio-footer .studio-annotation-trigger{min-height:32px;padding:5px 8px}.meet-room .studio-footer .studio-quick-pen{min-height:32px;padding:5px}.meet-room .studio-footer .studio-annotation-panel{left:-40px;right:auto;width:min(290px,calc(100vw - 24px));max-height:50dvh}}
