@@ -1,6 +1,11 @@
 import {randomUUID} from "node:crypto";
 const shapes=new Set(["processo","decisao","inicio","dados","texto"]),color=v=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v),num=v=>typeof v==="number"&&Number.isFinite(v),label=v=>typeof v==="string"&&v.length<=160;
 const box=d=>[d.x,d.y,d.w,d.h].every(num)&&d.x>=0&&d.y>=0&&d.w>=.025&&d.h>=.035&&d.x+d.w<=1.000000001&&d.y+d.h<=1.000000001;
+function propriedades(d,old={}){
+ const p={corTexto:d.corTexto??old.corTexto??d.cor,preenchimento:d.preenchimento??old.preenchimento??"#ffffff",fonte:d.fonte??old.fonte??15,negrito:d.negrito??old.negrito??false,alinhamento:d.alinhamento??old.alinhamento??"center",borda:d.borda??old.borda??2.5,auto:d.auto??old.auto??true};
+ if(!color(p.corTexto)||!color(p.preenchimento)||!num(p.fonte)||p.fonte<10||p.fonte>40||typeof p.negrito!=="boolean"||!["left","center","right"].includes(p.alinhamento)||!num(p.borda)||p.borda<1||p.borda>8||typeof p.auto!=="boolean")return null;
+ return p;
+}
 export function alterarFluxo(r,uid,host,acao,d){
  const err=(erro,status=400)=>({erro,status});
  const get=id=>typeof id==="string"&&/^[0-9a-f-]{36}$/.test(id)?r.board.find(o=>o.id===id):null,node=id=>{const o=get(id);return o&&shapes.has(o.tipo)?o:null;};
@@ -11,7 +16,8 @@ export function alterarFluxo(r,uid,host,acao,d){
   if(shapes.has(d.tipo)&&box(d))item={tipo:d.tipo,x:d.x,y:d.y,w:d.w,h:d.h};
   else if(d.tipo==="conector"&&d.de!==d.para&&node(d.de)&&node(d.para))item={tipo:d.tipo,de:d.de,para:d.para};
   else return err("Forma ou conexão inválida.");
-  r.board.push({...item,id:randomUUID(),rev:1,autor:uid,cor:d.cor,texto:d.texto});r.boardVer++;return null;
+  const props=propriedades(d);if(!props)return err("Propriedades inválidas.");
+  r.board.push({...item,...props,id:randomUUID(),rev:1,autor:uid,cor:d.cor,texto:d.texto});r.boardVer++;return null;
  }
  const o=get(d.id);
  if(!o)return err("Objeto não encontrado.",409);
@@ -21,6 +27,7 @@ export function alterarFluxo(r,uid,host,acao,d){
   r.board=r.board.filter(v=>v.id!==o.id&&!(v.tipo==="conector"&&(v.de===o.id||v.para===o.id)));r.boardVer++;return null;
  }
  if(acao!=="fluxo_editar"||!color(d.cor)||!label(d.texto))return err("Edição inválida.");
+ const props=propriedades(d,o);if(!props)return err("Propriedades inválidas.");
  if(shapes.has(o.tipo)){if(!box(d))return err("Posição inválida.");Object.assign(o,{x:d.x,y:d.y,w:d.w,h:d.h});}
- Object.assign(o,{cor:d.cor,texto:d.texto,rev:o.rev+1});r.boardVer++;return null;
+ Object.assign(o,props,{cor:d.cor,texto:d.texto,rev:o.rev+1});r.boardVer++;return null;
 }
