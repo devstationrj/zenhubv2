@@ -180,7 +180,7 @@ $("[data-import-toggle]")?.addEventListener("click",()=>{if($("[data-studio-impo
 $("[data-studio-add]")?.addEventListener("click",abrirImportacao);
 $("[data-studio-import-close]")?.addEventListener("click",fecharImportacao);
 $("[data-studio-annotation-close]")?.addEventListener("click",()=>{$(".presenter-annotation-disclosure").open=false;});
-root.addEventListener("keydown",e=>{if(e.key==="Escape"){if(chatVisible&&!$("[data-room-chat]").hidden){setChatOpen(false,true);e.preventDefault();return;}fecharImportacao();$('[data-anot-tool="pan"]')?.click();for(const d of root.querySelectorAll(".studio-options,.presenter-annotation-disclosure"))d.open=false;for(const p of ["[data-present-library]","[data-present-notes]"]){const panel=$(p);if(panel)panel.hidden=true;}}});
+root.addEventListener("keydown",e=>{if(e.key==="Escape"){const tools=$(".presenter-annotation-disclosure");if(tools?.open){tools.open=false;tools.querySelector("summary")?.focus();e.preventDefault();return;}if(chatVisible&&!$("[data-room-chat]").hidden){setChatOpen(false,true);e.preventDefault();return;}fecharImportacao();$('[data-anot-tool="pan"]')?.click();for(const d of root.querySelectorAll(".studio-options,.presenter-annotation-disclosure"))d.open=false;for(const p of ["[data-present-library]","[data-present-notes]"]){const panel=$(p);if(panel)panel.hidden=true;}}});
 function setChatOpen(open,focus=false){
  chatVisible=!!open&&!particular;
  if(chatVisible){
@@ -322,7 +322,7 @@ function renderState(s){
  if(me&&me.mute!==mutedSeq){mutedSeq=me.mute;stopMic();syncTracks().catch(()=>{});status("O organizador silenciou seu microfone. Você pode reativá-lo quando desejar.");}
  label("hand",me?.mao?"Baixar mão":"Levantar mão",me?.mao);
  if(s.boardVer!==boardVer){boardVer=s.boardVer;drawBoard();}
- const slide=$("[data-slide]"),a=s.apresentacao;atualizarConsulta(a); $("[data-rail-count]").textContent="("+s.participantes.length+")";renderRoomChat(s);
+ const slide=$("[data-slide]"),a=s.apresentacao;const annotationInfo=$("[data-annotation-info]");if(annotationInfo){const canAnnotate=!!a&&(host||root.dataset.external!=="1"&&(a.anotacoes?.liberado||a.anotacoes?.autorizados?.includes(uid)));annotationInfo.hidden=canAnnotate||(!a&&!s.slides.length);annotationInfo.textContent=a?"Anotações disponíveis após autorização do organizador.":"Anotações: importe um arquivo para desenhar sobre as páginas.";}atualizarConsulta(a); $("[data-rail-count]").textContent="("+s.participantes.length+")";renderRoomChat(s);
  if(a){
    if(ultimaPagina!==a.id){const img=slide.ownerDocument.createElement("img"),wrap=slide.ownerDocument.createElement("div");wrap.className="meet-doc-paper";wrap.append(img);img.alt=a.nome+" · página "+(a.indice+1);img.onload=()=>{if(ultimaPagina===a.id){fitDocument();}};img.onerror=()=>{if(ultimaPagina===a.id){ultimaPagina=null;}};const first=docIdentity!==a.documento||!ultimaPagina;if(first){docMode="auto";docZoom=1;docIdentity=a.documento;railHidden=true;focusPresentation=false;for(const d of root.querySelectorAll("[data-present-import],[data-text-import]")){d.open=false;d.hidden=true;}}slide.replaceChildren(wrap);annotations.attach(wrap,img);slide.classList.add("meet-file-page");$("[data-doc-toolbar]").hidden=false;slide.scrollTop=0;slide.scrollLeft=0;if(first&&$("[data-slides-panel]").hidden&&!particular)openPanel("slides");ultimaPagina=a.id;img.src=roomBase+"apresentacao/"+a.id+"/";}
    $("[data-present-name]").textContent=a.nome;$("[data-slide-num]").textContent=(a.indice+1)+" / "+a.total;annotations.update(a);
