@@ -225,7 +225,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
   app.get(base+":sala/externos/fila/",auth,noCache,protegido,async(req,res)=>{
     const r=await sala(req);if(!r||r.host!==req.usuario.id)return res.sendStatus(404);
     const p=await politica(r.id);
-    return res.json({modo:p?.modo||null,convidados:p?externos.listar(r.id,p.token_hash).filter(g=>g.status!=="recusado"&&!r.presentes.has(g.id)):[],presentes:r.presentes.size,limite:r.limite});
+    return res.json({modo:p?.modo||null,convidados:p?externos.listar(r.id,p.token_hash).filter(g=>g.status!=="recusado"&&!g.ingressou&&!r.presentes.has(g.id)):[],presentes:r.presentes.size,limite:r.limite});
   });
   app.post(base+":sala/externos/decidir/",auth,noCache,protegido,async(req,res)=>{
     const r=await sala(req);if(!r||r.host!==req.usuario.id)return res.sendStatus(404);
@@ -273,7 +273,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     if(!r||a.g.status!=="aceito")return fail(res,"Acesso externo encerrado ou não autorizado.",403);
     if(!["entrar","poll","sair","sinal","midia","mao","chat_reuniao","rec_consentir","rec_parar"].includes(req.body.acao))return fail(res,"Ação indisponível para convidados.",403);
     if(req.body.acao==="entrar"&&!r.presentes.has(r.host))return fail(res,"Aguarde o organizador.",409);
-    return acaoSala(req,res,r,{id:a.g.id,nome:a.g.nome+" · Externo",externo:true});
+    const resultado=await acaoSala(req,res,r,{id:a.g.id,nome:a.g.nome+" · Externo",externo:true});if(req.body.acao==="entrar"&&r.presentes.has(a.g.id))a.g.ingressou=true;return resultado;
   });
   app.get(base+":sala/",auth,noCache,async(req,res)=>{
     const r=await sala(req);if(!r)return fail(res,"Sala inexistente ou expirada.",404);
@@ -300,7 +300,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     if(!p||p.instancia!==req.body.instancia)return fail(res,"Entre novamente na sala.",409);
     p.ultimo=Date.now();
     if(acao==="poll"){const sinais=p.fila.splice(0);return res.json({...state(r,Number.isInteger(d.boardVer)?d.boardVer:-1,Number.isInteger(d.anotVer)?d.anotVer:-1),sinais});}
-    if(acao==="sair"){r.presentes.delete(uid);if(media)await media.retirar(r.id,uid).catch(()=>{});if(r.rec!=="off")r.rec="off";if(r.tipo==="particular"){r.encerrada=true;if(media&&r.midiaCriada)await media.encerrar(r.id).catch(()=>{});}return res.sendStatus(204);}
+    if(acao==="sair"){r.presentes.delete(uid);if(r.orador===uid)r.orador=null;if(media)await media.retirar(r.id,uid).catch(()=>{});if(r.rec!=="off")r.rec="off";if(r.tipo==="particular"){r.encerrada=true;if(media&&r.midiaCriada)await media.encerrar(r.id).catch(()=>{});}return res.sendStatus(204);}
     if(acao==="encerrar"){if(!host)return fail(res,"Somente o organizador.",403);if(media)try{await media.encerrar(r.id);}catch{return fail(res,"Não foi possível encerrar a mídia. Tente novamente.",503);}if(r.agendada){await banco.executar("UPDATE core_meet_agenda SET encerrada=1 WHERE id=?",[r.id]);hub?.publicar("agenda");hub?.publicar("visao");}r.encerrada=true;return res.sendStatus(204);}
     if(r.tipo==="particular"&&!["sinal","poll","sair","encerrar","midia"].includes(acao))return fail(res,"Recurso exclusivo de reuniões.",403);
     if(acao==="sinal"){
