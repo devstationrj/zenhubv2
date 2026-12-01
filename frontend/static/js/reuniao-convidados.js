@@ -51,5 +51,5 @@ for(const g of groups)g.box.addEventListener("change",()=>mark(g.people,g.box.ch
 for(const p of people)p.addEventListener("change",refresh);
 capacity?.addEventListener("change",refresh);
 form.addEventListener("submit",e=>{if(selected()+1>inviteLimit){e.preventDefault();refresh();}},true);
-filter();refresh();
+if(groups.length===1)groups[0].box.closest("[data-meet-group]").open=true;filter();refresh();
 })();
