@@ -8,7 +8,22 @@ import {guardarPagina,trocarDocumento,paginaDisponivel,paginasDisponiveis} from 
 import {alterarAnotacoes,estadoAnotacoes} from "../backend/web/meet-anotacoes.js";
 import {urlGoogleSlides} from "../backend/web/meet-apresentacoes.js";
 test("scripts do presenter têm sintaxe válida",()=>{
- for(const path of ["frontend/static/js/reunioes.js","frontend/static/js/meet-anotacoes.js","frontend/static/js/meet-importar.js","frontend/static/js/meet-exportar.js"])execFileSync(process.execPath,["--check",path]);
+ for(const path of ["frontend/static/js/reunioes.js","frontend/static/js/meet-anotacoes.js","frontend/static/js/meet-importar.js","frontend/static/js/meet-exportar.js","frontend/static/js/meet-whiteboard.js"])execFileSync(process.execPath,["--check",path]);
+});
+test("quadro branco: proporção e coordenadas em diferentes tamanhos e deslocamentos",()=>{
+ const ctx={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-whiteboard.js","utf8"),ctx);
+ const {fit,point}=ctx.window.ZenWhiteboard;
+ for(const [w,h] of [[1366,600],[1920,800],[375,550],[800,300],[900,900]]){
+  const size=fit(w,h);assert.ok(size.width<=w+1e-8&&size.height<=h+1e-8);assert.ok(Math.abs(size.width/size.height-1000/550)<1e-10);
+  for(const scale of [0.8,1,1.25,2]){
+   const rect={left:24,top:96,width:size.width*scale,height:size.height*scale};
+   const sample=(x,y)=>Array.from(point(rect,rect.left+x*rect.width,rect.top+y*rect.height));
+   assert.deepEqual(sample(0,0),[0,0]);assert.deepEqual(sample(1,1),[1,1]);
+   assert.ok(sample(.5,.5).every(v=>Math.abs(v-.5)<1e-10));
+   assert.deepEqual(sample(-1,2),[0,1]);
+  }
+ }
+ assert.equal(fit(0,500),null);assert.equal(point({width:0,height:1},0,0),null);
 });
 test("biblioteca preserva anotações e restringe navegação; cache limitado",()=>{
  const r={host:1,presentes:new Map([[1,{nome:"Organizador"}],[2,{nome:"Colaborador"}]])};
@@ -53,6 +68,9 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
   assert.match(page.texto,/presenter-studio\.css/);
   assert.match(page.texto,/class="studio-header"/);
   assert.match(page.texto,/class="studio-footer"/);
+  assert.match(page.texto,/data-board-viewport/);
+  assert.match(page.texto,/whiteboard\.css/);
+  assert.match(page.texto,/meet-whiteboard\.js/);
   assert.equal((page.texto.match(/data-slide-num/g)||[]).length,1);
   assert.equal((page.texto.match(/data-doc-toolbar/g)||[]).length,1);
  }
