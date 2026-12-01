@@ -395,6 +395,11 @@ export const MIGRACOES = [
       "CREATE TABLE core_meet_externo (reuniao_id varchar(36) PRIMARY KEY REFERENCES core_meet_agenda(id) ON DELETE CASCADE, token_hash varchar(64) NOT NULL UNIQUE, modo varchar(12) NOT NULL, criado bigint NOT NULL)"
     ]);
   } },
+  { id:"0053_meet_historico_apresentacoes", descricao:"Histórico de metadados de apresentações, sem arquivo.", async aplicar(tx){
+    await tx.executarDdl([
+      "CREATE TABLE core_meet_apresentacao_historico (reuniao_id varchar(36) NOT NULL REFERENCES core_meet_agenda(id) ON DELETE CASCADE, documento varchar(36) NOT NULL, nome varchar(160) NOT NULL, total integer NOT NULL, primeira bigint NOT NULL, ultima bigint NOT NULL, PRIMARY KEY(reuniao_id,documento))"
+    ]);
+  } },
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */
