@@ -8,8 +8,8 @@ window.ZenMeetAnnotations=function(root,{host,send,status}){
  function select(t){tool=t;for(const b of buttons)b.setAttribute("aria-pressed",String(b.dataset.anotTool===t));txt.hidden=!["text","note","comment"].includes(t);if(svg){svg.dataset.tool=t;svg.style.pointerEvents=allowed&&t!=="pan"?"auto":"none";}if(["text","note","comment"].includes(t)&&allowed)txt.focus();}
  buttons.forEach(b=>b.onclick=()=>select(b.dataset.anotTool));
  const dim=()=>({w:img?.naturalWidth||1000,h:img?.naturalHeight||1000});
- function draw(item,parent){
-  const {w,h}=dim(),pts=item.pontos.map(([x,y])=>[x*w,y*h]),[a,b=a]=pts,sw=item.espessura*w/1000;
+ function draw(item,parent,dims=dim()){
+  const {w,h}=dims,pts=item.pontos.map(([x,y])=>[x*w,y*h]),[a,b=a]=pts,sw=item.espessura*w/1000;
   const attrs={fill:"none",stroke:item.cor,"stroke-width":sw,"stroke-linecap":"round","stroke-linejoin":"round"};
   const g=create("g",item.id?{"data-anot-id":item.id}:{});
   let e;
@@ -70,6 +70,14 @@ window.ZenMeetAnnotations=function(root,{host,send,status}){
  }
  permission?.addEventListener("change",async()=>{const wanted=permission.checked;if(!await action("anot_permissao",{valor:wanted}))permission.checked=!wanted;});
  for(const b of root.querySelectorAll("[data-anot-command]"))b.onclick=()=>{if(b.dataset.anotCommand==="anot_limpar"&&!confirm("Limpar as marcações desta página?"))return;action(b.dataset.anotCommand);};
+ async function compor(canvas,itens){
+  if(!host)throw Error("Exportação indisponível.");
+  const doc=root.ownerDocument,w=canvas.width,h=canvas.height,overlay=doc.createElementNS(NS,"svg");
+  overlay.setAttribute("xmlns",NS);overlay.setAttribute("width",w);overlay.setAttribute("height",h);overlay.setAttribute("viewBox","0 0 "+w+" "+h);
+  for(const item of itens||[])draw(item,overlay,{w,h});
+  const mark=new Image();mark.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(new XMLSerializer().serializeToString(overlay));await mark.decode();canvas.getContext("2d").drawImage(mark,0,0,w,h);
+  return canvas;
+ }
  async function exportar(){
   if(!host||!img?.naturalWidth||!layer)throw Error("Nenhuma página disponível para exportação.");
   const image=img,pg=page,{w,h}=dim(),doc=root.ownerDocument,c=doc.createElement("canvas");c.width=w;c.height=h;const ctx=c.getContext("2d");ctx.drawImage(image,0,0,w,h);
@@ -79,6 +87,6 @@ window.ZenMeetAnnotations=function(root,{host,send,status}){
   const blob=await new Promise(resolve=>c.toBlob(resolve,"image/png"));if(!blob)throw Error("Falha ao exportar.");
   const url=URL.createObjectURL(blob),a=doc.createElement("a");a.href=url;a.download="zen-presenter-pagina.png";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
  }
- return {attach,update,exportar,version:()=>version};
+ return {attach,update,compor,exportar,version:()=>version};
 };
 })();
