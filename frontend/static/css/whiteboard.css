@@ -13,3 +13,18 @@
 @media(max-width:600px){.meet-room .whiteboard-header{padding:8px;gap:6px}.meet-room .whiteboard-title{min-width:100px}.meet-room .whiteboard-title small{display:none}.meet-room .whiteboard-actions,.meet-room .whiteboard-palette{gap:6px}.meet-room .whiteboard-viewport{padding:6px}}
 
 .meet-room .whiteboard-tool{flex:none;display:inline-flex;align-items:center}.meet-room .whiteboard-tool select,.meet-room .whiteboard-inspector select,.meet-room .whiteboard-inspector input{background:#111c29;color:#edf3fa;border:1px solid #50637b;border-radius:6px;min-height:32px;font-size:12px;padding:5px 8px;max-width:100%}.meet-room .whiteboard-tool select{width:160px}.meet-room .whiteboard-inspector{display:flex;align-items:end;gap:8px;padding:7px 16px;border-bottom:1px solid #344255;flex:none;flex-wrap:wrap}.meet-room .whiteboard-inspector label{display:grid;gap:3px;font-size:11px;color:#b4c3d5;min-width:0}.meet-room .whiteboard-inspector select{width:180px}.meet-room .whiteboard-label{flex:1;min-width:150px}.meet-room .whiteboard-label input{width:100%}.meet-room .whiteboard-help{font-size:11px;color:#b4c3d5;padding:4px 16px;flex:none;line-height:1.4}.meet-room .whiteboard-viewport canvas[data-board][data-tool=select]{cursor:move}.meet-room .whiteboard-tool .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+.meet-room .whiteboard-inspector{position:relative;z-index:8;overflow:visible}
+.meet-room .whiteboard-properties{position:relative;flex:none;overflow:visible;max-height:none;border:0;margin:0;padding:0;background:transparent}
+.meet-room .whiteboard-properties summary{list-style:none;cursor:pointer;border:1px solid #50637b;border-radius:7px;background:#253347;color:#edf3fa;padding:8px 10px;font-size:12px}
+.meet-room .whiteboard-properties summary::-webkit-details-marker{display:none}
+.meet-room .whiteboard-properties[open] summary{background:#395576}
+.meet-room .whiteboard-property-grid{position:absolute;top:calc(100% + 8px);right:0;z-index:12;width:min(380px,85vw);max-height:50vh;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px;border:1px solid #50637b;border-radius:10px;background:#172231;box-shadow:0 8px 25px #0006}
+.meet-room .whiteboard-property-grid fieldset{min-width:0;border:1px solid #435368;border-radius:7px;padding:8px;display:grid;align-content:start;gap:10px}
+.meet-room .whiteboard-property-grid legend{font-size:12px;font-weight:600;color:#edf3fa}
+.meet-room .whiteboard-property-grid label{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:11px}
+.meet-room .whiteboard-property-grid input[type=color]{width:32px!important;min-width:32px!important;max-width:32px!important;height:30px!important;padding:2px!important;flex:none}
+.meet-room .whiteboard-property-grid input[type=number]{width:62px;min-width:0;padding:5px}
+.meet-room .whiteboard-property-grid input[type=checkbox]{width:15px;height:15px;min-height:0;flex:none}
+.meet-room .whiteboard-property-grid select{width:100%}
+@media(max-width:600px){.meet-room .whiteboard-property-grid{position:fixed;top:auto;right:8px;bottom:80px;max-height:45vh;width:calc(100vw - 16px);max-width:360px}}
