@@ -26,7 +26,7 @@ export function criarLobby(){
       convidados.set(chave,g);return g;
     },
     listar(sala,tokenHash,agora=Date.now()){
-      limpar(agora);return [...convidados.values()].filter(g=>g.sala===sala&&g.tokenHash===tokenHash).map(({id,nome,empresa,status})=>({id,nome,empresa,status}));
+      limpar(agora);return [...convidados.values()].filter(g=>g.sala===sala&&g.tokenHash===tokenHash).map(({id,nome,empresa,status,ingressou})=>({id,nome,empresa,status,ingressou:!!ingressou}));
     },
     decidir(sala,tokenHash,id,acao,agora=Date.now()){
       limpar(agora);
