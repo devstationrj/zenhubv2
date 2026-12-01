@@ -19,7 +19,7 @@ export function alterarAnotacoes(r,uid,acao,d,uuid){
  const a=r.apresentacao,host=uid===r.host;
  if(!a||d.pagina!==a.id)return erro("A página mudou. Tente novamente.",409);
  if(acao==="anot_permissao"){if(!host)return erro("Somente o organizador.",403);r.anotPermissao=d.valor===true;r.anotVersao++;return null;}
- if(acao==="anot_individual"){if(!host||!r.presentes.has(Number(d.usuario))||Number(d.usuario)<1)return erro("Participante indisponível.",403);r.anotAutorizados??=new Set();if(d.valor===true)r.anotAutorizados.add(Number(d.usuario));else r.anotAutorizados.delete(Number(d.usuario));r.anotVersao++;return null;}
+ if(acao==="anot_individual"){if(!host||!r.presentes?.has(Number(d.usuario))||Number(d.usuario)<1)return erro("Participante indisponível.",403);r.anotAutorizados??=new Set();if(d.valor===true)r.anotAutorizados.add(Number(d.usuario));else r.anotAutorizados.delete(Number(d.usuario));r.anotVersao++;return null;}
  if(!host&&!r.anotPermissao&&!r.anotAutorizados?.has(uid))return erro("O organizador ainda não liberou as anotações.",403);
  const p=pagina(r);
  if(acao==="anot_laser"){
@@ -45,7 +45,7 @@ export function alterarAnotacoes(r,uid,acao,d,uuid){
   if(["text","note","comment"].includes(d.tipo)&&!texto)return erro("Digite uma anotação.");
   const total=[...r.anotPaginas.values()].reduce((n,x)=>n+x.itens.length,0);
   if(total>=300||p.itens.length>=80)return erro("Limite de marcações atingido. Limpe algumas antes de continuar.",409);
-  next=[...p.itens,{id:uuid(),autor:uid,autorNome:r.presentes.get(uid)?.nome||"Participante",tipo:d.tipo,cor:d.cor,espessura:d.espessura,pontos:d.pontos.map(arred),texto}];
+  next=[...p.itens,{id:uuid(),autor:uid,autorNome:r.presentes?.get(uid)?.nome||"Participante",tipo:d.tipo,cor:d.cor,espessura:d.espessura,pontos:d.pontos.map(arred),texto}];
  }else return erro("Ação de anotação inválida.");
  p.undo.push(p.itens);if(p.undo.length>12)p.undo.shift();p.redo=[];p.itens=next;r.anotVersao++;return null;
 }
