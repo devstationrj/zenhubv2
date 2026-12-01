@@ -400,6 +400,9 @@ export const MIGRACOES = [
       "CREATE TABLE core_meet_apresentacao_historico (reuniao_id varchar(36) NOT NULL REFERENCES core_meet_agenda(id) ON DELETE CASCADE, documento varchar(36) NOT NULL, nome varchar(160) NOT NULL, total integer NOT NULL, primeira bigint NOT NULL, ultima bigint NOT NULL, PRIMARY KEY(reuniao_id,documento))"
     ]);
   } },
+  { id:"0054_meet_convites_ampliaveis", descricao:"Autoriza ampliar convites somente em reuniões novas sem origem restrita a conversa.", async aplicar(tx){
+    await tx.executarDdl(["CREATE TABLE core_meet_ampliavel (reuniao_id varchar(36) PRIMARY KEY REFERENCES core_meet_agenda(id) ON DELETE CASCADE)"]);
+  } },
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */
