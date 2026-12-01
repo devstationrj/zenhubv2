@@ -55,7 +55,7 @@ export function cabecalhosDeSeguranca(config) {
       return res.redirect(301, `https://${req.headers.host}${req.originalUrl}`);
     }
     res.set({
-      "Content-Security-Policy": /^\/chat\/reunioes\/[0-9a-f-]{36}\/$/.test(req.path) ? (config.producao?CSP:CSP.replace("connect-src 'self'","connect-src 'self' ws://127.0.0.1:7880 http://127.0.0.1:7880"))+"; worker-src 'self' blob:" : CSP,
+      "Content-Security-Policy": /^\/chat\/reunioes\/[0-9a-f-]{36}\/$/.test(req.path) ? (config.producao?CSP:CSP.replace("connect-src 'self'","connect-src 'self' ws://127.0.0.1:7880 http://127.0.0.1:7880"))+"; worker-src 'self' blob:; media-src 'self' blob:" : CSP,
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY",
       "Referrer-Policy": "same-origin",
