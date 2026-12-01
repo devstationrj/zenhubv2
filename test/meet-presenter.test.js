@@ -47,7 +47,19 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
  await a.entrar("presenter-host");await b.entrar("presenter-member");await c.entrar("presenter-outsider");
  await a.get("/chat/reunioes/");await b.get("/chat/reunioes/");await c.get("/chat/reunioes/");
  const nova=await a.post("/chat/reunioes/nova/",{titulo:"Presenter teste",convidados:String(id),modo:"agora"});assert.equal(nova.status,303);const path=nova.local;
- assert.equal((await a.get(path)).status,200);assert.equal((await b.get(path)).status,200);
+ const hostPage=await a.get(path),memberPage=await b.get(path);
+ assert.equal(hostPage.status,200);assert.equal(memberPage.status,200);
+ for(const page of [hostPage,memberPage]){
+  assert.match(page.texto,/presenter-studio\.css/);
+  assert.match(page.texto,/class="studio-header"/);
+  assert.match(page.texto,/class="studio-footer"/);
+  assert.equal((page.texto.match(/data-slide-num/g)||[]).length,1);
+  assert.equal((page.texto.match(/data-doc-toolbar/g)||[]).length,1);
+ }
+ assert.match(hostPage.texto,/data-studio-import hidden/);
+ assert.match(hostPage.texto,/data-present-export-pdf/);
+ assert.doesNotMatch(memberPage.texto,/data-studio-import hidden/);
+ assert.doesNotMatch(memberPage.texto,/data-present-export-pdf/);
  const acao=(n,acao,dados={},instancia="")=>n.post(path+"acao/",{acao,dados:JSON.stringify(dados),instancia});
  const ja=JSON.parse((await acao(a,"entrar")).texto),jb=JSON.parse((await acao(b,"entrar")).texto);
  const d={documento:"11111111-1111-4111-8111-111111111111",nome:"Planejamento.pdf",total:2,indice:0,jpeg:Buffer.from([255,216,255,0,255,217]).toString("base64")};
