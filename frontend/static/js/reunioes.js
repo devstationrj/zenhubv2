@@ -231,7 +231,7 @@ function renderPeople(s){
 }
 $("[data-people-search]")?.addEventListener("input",()=>{if(state)renderPeople(state);});
 function renderState(s){
- if(!s.board)s.board=state?.board||[];state=s;const me=s.participantes.find(p=>p.id===uid);
+ if(s.boardVer<boardVer){s.boardVer=boardVer;s.board=state?.board||[];}else if(!s.board)s.board=state?.board||[];state=s;const me=s.participantes.find(p=>p.id===uid);
  renderPeople(s);
  const raised=s.participantes.filter(p=>p.mao).sort((a,b)=>a.maoDesde-b.maoDesde),hands=$("[data-hands-alert]"),speaker=$("[data-speaker-status]");
  if(hands){hands.hidden=!raised.length;hands.textContent=raised.length?"✋ "+raised.length+" · "+raised[0].nome+(raised.length>1?" +"+(raised.length-1):""):"";}
@@ -433,7 +433,7 @@ canvas.onpointerdown=e=>{
  }
  if(boardTool==="select"){
   const o=boardSpace.hit(objects(),p);selectBoardObject(o?.id||null);
-  if(!editable(o))return;
+  if(!editable(o)||!boardSpace.isNode(o))return;
   boardGesture={start:p,original:o,moving:{...o}};
  }else if(boardTool==="pen"){drawStroke={pontos:[p],cor:colorInput.value};}
  else{boardGesture={start:p,draft:{tipo:boardTool,...boardSpace.bounds(p,p),cor:colorInput.value,texto:""}};}
