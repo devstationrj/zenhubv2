@@ -24,8 +24,10 @@ test("HTTP P2P: entrada externa, aprovação manual/automática, isolamento e li
  const a=s.navegador(),b=s.navegador(),g=s.navegador(),h=s.navegador();
  assert.ok([302,303].includes((await a.entrar("meet-host")).status));
  await b.entrar("meet-outro");
+ assert.equal((await a.get("/chat/reunioes/")).status,200);
+ assert.equal((await b.get("/chat/reunioes/")).status,200);
  const nova=await a.post("/chat/reunioes/nova/",{titulo:"Reunião P2P teste",convidados:String(outroId),modo:"agora"});
- assert.equal(nova.status,303);const path=nova.local,sala=path.split("/").filter(Boolean).at(-1),externa="/meet/sala/"+sala+"/",admin=path+"externos/";
+ assert.equal(nova.status,303,nova.texto.slice(0,350));const path=nova.local,sala=path.split("/").filter(Boolean).at(-1),externa="/meet/sala/"+sala+"/",admin=path+"externos/";
  const acao=(n,p,acao,dados={},instancia="")=>n.post(p+"acao/",{acao,dados:JSON.stringify(dados),instancia});
  assert.equal((await a.get(path)).status,200);
  assert.equal((await b.post(admin,{modo:"auto"})).status,404);
