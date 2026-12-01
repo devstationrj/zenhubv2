@@ -128,14 +128,14 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
       const duracao=Number(req.body.duracao||60);
       if(![30,60,120,240,480].includes(duracao)||duracao*60000>TTL)return fail(res,"Duração inválida.");
       fim=inicio+duracao*60000;
-      await banco.transacao(tx=>guardarReuniao(tx,{id,titulo,host:req.usuario.id,inicio,fim,limite,ids}));
+      await banco.transacao(tx=>guardarReuniao(tx,{id,titulo,host:req.usuario.id,inicio,fim,limite,ids,ampliavel:!cid}));
       hub?.publicar("agenda");hub?.publicar("visao");
       await notificar(req,ids,"Reunião agendada: "+titulo+" · "+formato(inicio)+" (Brasília) · "+link(id));
       return res.redirect(303,base);
     }
     if(salas.size>=50||[...salas.values()].filter(r=>r.host===req.usuario.id&&r.inicio<=Date.now()&&!r.encerrada).length>=3)return fail(res,"Limite de salas temporárias atingido.",429);
     if(media)try{await media.criar(id,limite,TTL/1000);}catch{return fail(res,"Servidor de mídia indisponível. Verifique o LiveKit local.",503);}
-    try{await banco.transacao(tx=>guardarReuniao(tx,{id,titulo,host:req.usuario.id,inicio,fim,limite,ids}));}catch(e){if(media)await media.encerrar(id).catch(()=>{});throw e;}
+    try{await banco.transacao(tx=>guardarReuniao(tx,{id,titulo,host:req.usuario.id,inicio,fim,limite,ids,ampliavel:!cid}));}catch(e){if(media)await media.encerrar(id).catch(()=>{});throw e;}
     salas.set(id,estrutura(id,titulo,req.usuario.id,ids,limite,inicio,fim,{agendada:true,midiaCriada:!!media}));
     hub?.publicar("agenda");hub?.publicar("visao");
     await notificar(req,ids,"Reunião iniciada: "+titulo+" · "+link(id));
@@ -275,6 +275,38 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     if(!["entrar","poll","sair","sinal","midia","mao","chat_reuniao","rec_consentir","rec_parar"].includes(req.body.acao))return fail(res,"Ação indisponível para convidados.",403);
     if(req.body.acao==="entrar"&&!r.presentes.has(r.host))return fail(res,"Aguarde o organizador.",409);
     const resultado=await acaoSala(req,res,r,{id:a.g.id,nome:a.g.nome+" · Externo",externo:true});if(req.body.acao==="entrar"&&r.presentes.has(a.g.id))a.g.ingressou=true;return resultado;
+  });
+  // Só reuniões explicitamente marcadas no momento da criação podem ampliar convites.
+  // Reuniões anteriores e originadas de conversas mantêm o escopo original.
+  app.get(base+":sala/convites/",auth,noCache,async(req,res)=>{
+    const r=await sala(req);if(!r||r.host!==req.usuario.id||r.tipo!=="reuniao")return res.sendStatus(404);
+    const allowed=Boolean(await banco.um("SELECT reuniao_id FROM core_meet_ampliavel WHERE reuniao_id=?",[r.id]));
+    const contatos=await chat.contasParaConversar(banco,req.usuario);
+    return res.json({ampliavel:allowed,limite:MAX_CONVIDADOS_TOTAL,total:r.convidados.size,convidados:contatos.filter(p=>r.convidados.has(p.id)).map(p=>({id:p.id,nome:p.nome,presente:r.presentes.has(p.id)})),disponiveis:allowed?contatos.filter(p=>!r.convidados.has(p.id)).map(p=>({id:p.id,nome:p.nome})):[]});
+  });
+  app.post(base+":sala/convites/",auth,noCache,async(req,res)=>{
+    const r=await sala(req);if(!r||r.host!==req.usuario.id||r.tipo!=="reuniao")return res.sendStatus(404);
+    if(r.adicionandoConvites)return fail(res,"Outra atualização está em andamento.",409);
+    r.adicionandoConvites=true;
+    try{
+      if(!await banco.um("SELECT reuniao_id FROM core_meet_ampliavel WHERE reuniao_id=?",[r.id]))return fail(res,"Escopo original da reunião não permite novos convidados internos.",403);
+      const raw=[].concat(req.body.convidados||[]);
+      if(!raw.length||raw.length>=MAX_CONVIDADOS_TOTAL)return fail(res,"Selecione convidados válidos.");
+      const contatos=new Set((await chat.contasParaConversar(banco,req.usuario)).map(p=>Number(p.id)));
+      const ids=[...new Set(raw.map(Number))];
+      if(ids.some(id=>!Number.isSafeInteger(id)||!contatos.has(id)))return fail(res,"Convidado indisponível.",403);
+      const novos=ids.filter(id=>!r.convidados.has(id));
+      if(r.convidados.size+novos.length>MAX_CONVIDADOS_TOTAL)return fail(res,"Limite de convidados excedido.",409);
+      if(r.encerrada||r.expira<=Date.now())return fail(res,"Reunião encerrada.",409);
+      await banco.transacao(async tx=>{
+        for(const id of novos)await tx.executar("INSERT INTO core_meet_convite(reuniao_id,usuario_id) VALUES (?,?) ON CONFLICT(reuniao_id,usuario_id) DO NOTHING",[r.id,id]);
+        await tx.executar("INSERT INTO core_meet_equipe(reuniao_id,equipe_id) SELECT DISTINCT c.reuniao_id,m.equipe_id FROM core_meet_convite c JOIN core_responsavel r ON r.usuario_id=c.usuario_id JOIN core_equipemembro m ON m.pessoa_id=r.id WHERE c.reuniao_id=? ON CONFLICT(reuniao_id,equipe_id) DO NOTHING",[r.id]);
+      });
+      for(const id of novos)r.convidados.add(id);
+      hub?.publicar("agenda");hub?.publicar("visao");
+      await notificar(req,novos,"Convite de reunião: "+r.titulo+" · "+link(r.id));
+      return res.json({adicionados:novos.length,total:r.convidados.size});
+    }finally{r.adicionandoConvites=false;}
   });
   app.get(base+":sala/",auth,noCache,async(req,res)=>{
     const r=await sala(req);if(!r)return fail(res,"Sala inexistente ou expirada.",404);
