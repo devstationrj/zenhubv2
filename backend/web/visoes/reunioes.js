@@ -10,7 +10,7 @@ import { guardarReuniao } from "../../dominio/agenda-reunioes.js";
 import { chamadoOrigem } from "../../dominio/integracoes-ux.js";
 import { intervaloAgendado, disponibilidadeReunioes } from "../../dominio/disponibilidade.js";
 import { validarPagina, importarGoogleSlides } from "../meet-apresentacoes.js";
-import { guardarPagina,trocarDocumento,paginasDisponiveis,paginaDisponivel } from "../meet-biblioteca.js";
+import { biblioteca,guardarPagina,trocarDocumento,paginasDisponiveis,paginaDisponivel } from "../meet-biblioteca.js";
 import { estadoAnotacoes, alterarAnotacoes } from "../meet-anotacoes.js";
 const TTL_P2P=2*60*60*1000,TTL_SFU=8*60*60*1000;
 // Convites e vagas simultâneas são limites distintos.
@@ -325,6 +325,12 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     }else if(acao==="limpar_quadro"){
       if(!host)return fail(res,"Somente o organizador limpa o quadro.",403);
       r.board=[];r.boardVer++;
+    }else if(acao==="presenter_exportar"){
+      if(!host)return fail(res,"Somente o organizador.",403);
+      const doc=biblioteca(r).get(d.documento);
+      if(!doc)return fail(res,"Documento indisponível.",404);
+      const paginas=r.anotDocumento===d.documento?r.anotPaginas:doc.anotacoes;
+      return res.json({documento:d.documento,total:doc.total,paginas:[...(paginas||new Map())].map(([indice,p])=>({indice,itens:p.itens}))});
     }else if(acao==="presenter_navegacao"){
       if(!host)return fail(res,"Somente o organizador.",403);
       r.navegacaoLivre=d.valor===true;
