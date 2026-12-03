@@ -294,3 +294,10 @@
  .meet-room[data-meet-ux] .whiteboard-actions{flex:0 1 100%}
  .meet-room[data-meet-ux] .whiteboard-more>div.whiteboard-file-menu{width:min(220px,calc(100vw - 32px))}
 }
+
+/* Dock: primary meeting tools remain directly accessible; compact kebab is secondary only. */
+.meet-room[data-meet-ux] .meet-dock-more>summary.meet-control{display:grid;place-items:center;flex:0 0 var(--mt-control-size);width:var(--mt-control-size);min-width:var(--mt-control-size);max-width:var(--mt-control-size);height:var(--mt-control-size);padding:0;gap:0}
+.meet-room[data-meet-ux] .meet-dock-more>summary .meet-more-icon{display:grid;place-items:center;line-height:1;letter-spacing:0}
+.meet-room[data-meet-ux] .zen-meet-controls{flex:0 1 auto;max-width:100%;flex-wrap:wrap;justify-content:flex-start}
+.meet-room[data-meet-ux] .meet-dock-more>div{left:auto;right:0;transform:none;overflow-y:auto}
+@media(max-width:480px){.meet-room[data-meet-ux] .zen-meet-controls{gap:6px}.meet-room[data-meet-ux] .meet-dock{align-items:center}}
