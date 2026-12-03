@@ -35,6 +35,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     for(const [id,r] of salas){
       if(now>=r.expira||r.encerrada||(r.tipo==="particular"&&r.chamada==="tocando"&&now>=r.toqueFim)){salas.delete(id);terminadas.set(id,now);if(media&&!r.encerrada&&r.midiaCriada!==false)media.encerrar(id).catch(()=>{});continue;}
       for(const [uid,p] of r.presentes)if(now-p.ultimo>60000){r.presentes.delete(uid);if(r.orador===uid)r.orador=null;if(media&&r.midiaCriada)media.retirar(id,uid).catch(()=>{});if(r.rec!=="off")r.rec="off";if(r.tipo==="particular"){r.encerrada=true;if(media&&r.midiaCriada)media.encerrar(id).catch(()=>{});}}
+      limparRascunhoDeck(r);
     }
   };
   const estrutura=(id,titulo,host,convidados,limite,inicio,expira,extra={})=>({id,titulo,host,convidados,limite,inicio,expira,presentes:new Map(),board:[],boardVer:0,slides:[],slide:0,rec:"off",tipo:"reuniao",...extra});
@@ -333,7 +334,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     if(!p||p.instancia!==req.body.instancia)return fail(res,"Entre novamente na sala.",409);
     p.ultimo=Date.now();
     if(acao==="poll"){const sinais=p.fila.splice(0);return res.json({...state(r,Number.isInteger(d.boardVer)?d.boardVer:-1,Number.isInteger(d.anotVer)?d.anotVer:-1,Number.isInteger(d.telaVer)?d.telaVer:-1),sinais});}
-    if(acao==="sair"){r.presentes.delete(uid);if(r.orador===uid)r.orador=null;if(media)await media.retirar(r.id,uid).catch(()=>{});if(r.rec!=="off")r.rec="off";if(r.tipo==="particular"){r.encerrada=true;if(media&&r.midiaCriada)await media.encerrar(r.id).catch(()=>{});}return res.sendStatus(204);}
+    if(acao==="sair"){r.presentes.delete(uid);limparRascunhoDeck(r);if(r.orador===uid)r.orador=null;if(media)await media.retirar(r.id,uid).catch(()=>{});if(r.rec!=="off")r.rec="off";if(r.tipo==="particular"){r.encerrada=true;if(media&&r.midiaCriada)await media.encerrar(r.id).catch(()=>{});}return res.sendStatus(204);}
     if(acao==="encerrar"){if(!host)return fail(res,"Somente o organizador.",403);if(media)try{await media.encerrar(r.id);}catch{return fail(res,"Não foi possível encerrar a mídia. Tente novamente.",503);}if(r.agendada){await banco.executar("UPDATE core_meet_agenda SET encerrada=1 WHERE id=?",[r.id]);hub?.publicar("agenda");hub?.publicar("visao");}r.encerrada=true;return res.sendStatus(204);}
     if(r.tipo==="particular"&&!["sinal","poll","sair","encerrar","midia"].includes(acao))return fail(res,"Recurso exclusivo de reuniões.",403);
     if(acao==="sinal"){
