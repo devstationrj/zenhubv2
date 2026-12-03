@@ -29,7 +29,10 @@ try{
    const data=JSON.parse(must(await act(p,item,"entrar"),200,"ingresso").texto);p.instance=data.instancia;p.state=data;
   }
   const host=people[0];
-  for(let j=0;j<12;j++)must(await act(host,item,"chat_reuniao",{texto:"Mensagem de teste "+j+" "+("x".repeat(100))}),200,"chat");
+  for(let j=0;j<12;j+=people.length){
+   if(j)await new Promise(resolve=>setTimeout(resolve,550));
+   await Promise.all(people.slice(0,Math.min(people.length,12-j)).map(async(p,k)=>must(await act(p,item,"chat_reuniao",{texto:"Mensagem de teste "+(j+k)+" "+("x".repeat(100))}),200,"chat")));
+  }
   for(let j=0;j<6;j++)must(await act(host,item,"desenhar",{cor:"#123456",pontos:Array.from({length:20},(_,k)=>[k/20,j/10+k/100])}),200,"quadro");
   for(const p of people){
    p.state=JSON.parse(must(await act(p,item,"poll"),200,"aquecimento").texto);
