@@ -1,4 +1,4 @@
-import {acessosIndividuais,temAcessoIndividual,combinarBiblioteca} from "./meet-library-acl.js";
+import {acessosIndividuais,combinarBiblioteca} from "./meet-library-acl.js";
 import {randomUUID} from "node:crypto";
 import {perfilCorporativo,setorValido} from "../dominio/corporativo.js";
 const shapes=new Set(["processo","decisao","inicio","dados","texto","postit"]),color=v=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v),num=v=>typeof v==="number"&&Number.isFinite(v),label=v=>typeof v==="string"&&v.length<=160;
@@ -222,8 +222,8 @@ export async function bibliotecaQuadro(banco,r,uid,host,acao,d,ativo=()=>true){
   return err("Biblioteca ocupada. Tente novamente.",409);
  }
  if(typeof d.id!=="string"||!/^[0-9a-f-]{36}$/.test(d.id))return err("Quadro indisponível.",404);
- const row=await banco.um("SELECT id,owner_id,setor,conteudo FROM core_meet_quadro_salvo WHERE id=?",[d.id]);
- if(!row||!(Number(row.owner_id)===uid||!!setor&&row.setor===setor||await temAcessoIndividual(banco,"quadro",d.id,uid)))return err("Quadro indisponível.",404);
+ const row=await banco.um("SELECT a.id,a.owner_id,a.setor,a.conteudo FROM core_meet_quadro_salvo a JOIN auth_user u ON u.id=? AND u.is_active=1 AND u.senha_provisoria=0 WHERE a.id=? AND (a.owner_id=? OR (a.setor=? AND EXISTS (SELECT 1 FROM core_corp_perfil p WHERE p.usuario_id=u.id AND p.setor=a.setor)) OR EXISTS (SELECT 1 FROM core_meet_quadro_acesso g WHERE g.item_id=a.id AND g.usuario_id=u.id))",[uid,d.id,uid,setor]);
+ if(!row)return err("Quadro indisponível.",404);
  if(!ativo())return err("Sua presença na reunião expirou.",409);
  if(acao==="quadro_bib_abrir"){
   if(d.confirmar!==true)return err("Confirme a publicação de uma cópia para a reunião.",400);
