@@ -25,7 +25,8 @@
     "auditar": "npm run lint && knip --no-progress --no-config-hints && node scripts/auditar-recursos.mjs",
     "demo:render": "node backend/servidor-homologacao.js",
     "preparar:apresentacoes": "node scripts/instalar-apresentacoes.mjs",
-    "postinstall": "npm run preparar:apresentacoes"
+    "postinstall": "npm run preparar:apresentacoes",
+    "auditar:dependencias": "node scripts/auditar-dependencias.mjs"
   },
   "dependencies": {
     "busboy": "^1.6.0",
