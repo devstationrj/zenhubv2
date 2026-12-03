@@ -10,7 +10,7 @@ import {alterarAnotacoes,estadoAnotacoes,atualizarTela,estadoTela,alterarTela} f
 import {alterarFluxo,alterarQuadro,boardHistoryState,arquivarQuadro,bibliotecaQuadro} from "../backend/web/meet-fluxograma.js";
 import {urlGoogleSlides} from "../backend/web/meet-apresentacoes.js";
 test("scripts do presenter têm sintaxe válida",()=>{
- for(const path of ["frontend/static/js/reunioes.js","frontend/static/js/meet-anotacoes.js","frontend/static/js/meet-importar.js","frontend/static/js/meet-exportar.js","frontend/static/js/meet-whiteboard.js","frontend/static/js/meet-core.js"])execFileSync(process.execPath,["--check",path]);
+ for(const path of ["frontend/static/js/reunioes.js","frontend/static/js/meet-anotacoes.js","frontend/static/js/meet-importar.js","frontend/static/js/meet-exportar.js","frontend/static/js/meet-whiteboard.js","frontend/static/js/meet-core.js","frontend/static/js/meet-google-picker.js"])execFileSync(process.execPath,["--check",path]);
 });
 test("Meetings Core: perfis, preferências, qualidade, volume e recuperação",()=>{
  const context={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-core.js","utf8"),context);
