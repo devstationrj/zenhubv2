@@ -10,7 +10,7 @@ import { guardarReuniao } from "../../dominio/agenda-reunioes.js";
 import { chamadoOrigem } from "../../dominio/integracoes-ux.js";
 import { intervaloAgendado, disponibilidadeReunioes } from "../../dominio/disponibilidade.js";
 import { validarPagina, importarGoogleSlides } from "../meet-apresentacoes.js";
-import { biblioteca,guardarPagina,trocarDocumento,paginasDisponiveis,paginaDisponivel,presenterControl,bumpPresenter,resetPresenterControl,alterarControlePresenter } from "../meet-biblioteca.js";
+import { biblioteca,guardarPagina,trocarDocumento,paginasDisponiveis,paginaDisponivel,presenterControl,bumpPresenter,resetPresenterControl,alterarControlePresenter,alterarPaginaSobDemanda } from "../meet-biblioteca.js";
 import { alterarQuadro,boardActions,boardHistoryState } from "../meet-fluxograma.js";
 import { estadoAnotacoes, alterarAnotacoes,atualizarTela,estadoTela,alterarTela } from "../meet-anotacoes.js";
 const TTL_P2P=2*60*60*1000,TTL_SFU=8*60*60*1000;
@@ -360,6 +360,9 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     }else if(acao==="presenter_controle"||acao==="presenter_pagina_cache"){
       if(ator.externo)return fail(res,"Controle indisponível para convidados externos.",403);
       const erro=alterarControlePresenter(r,uid,host,acao,d,randomUUID);if(erro)return fail(res,erro.erro,erro.status);
+    }else if(["presenter_pedir_pagina","presenter_cancelar_pagina","presenter_falhar_pagina","presenter_entregar_pagina"].includes(acao)){
+      if(ator.externo)return fail(res,"Controle indisponível para convidados externos.",403);
+      const erro=alterarPaginaSobDemanda(r,uid,host,acao,d,randomUUID,validarPagina);if(erro)return fail(res,erro.erro,erro.status);
     }else if(acao==="presenter_exportar"){
       if(!host)return fail(res,"Somente o organizador.",403);
       const doc=biblioteca(r).get(d.documento);
