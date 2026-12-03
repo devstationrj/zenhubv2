@@ -825,3 +825,12 @@ test("HTTP 04B.3: duas salas, teto global, vagas recuperadas e métricas restrit
  assert.equal((await act(b,r2.local,"encerrar",jb.instancia)).status,204);
  assert.equal((await newRoom(c,"Capacidade C após encerramento")).status,303);
 });
+
+test("04C.1: app shell, carregamento real e contratos de drawer",()=>{
+ const html=readFileSync("frontend/templates/paginas/reuniao.html","utf8"),js=readFileSync("frontend/static/js/reunioes.js","utf8"),css=readFileSync("frontend/static/css/meet-theme.css","utf8");
+ assert.match(html,/data-meet-ux="quiet-stage"/);assert.match(html,/data-device-skeleton aria-hidden="true" hidden/);
+ assert.match(html,/id="meet-people-drawer"/);assert.match(html,/id="meet-device-drawer"/);assert.match(html,/aria-controls="meet-people-drawer"/);
+ assert.match(html,/data-join aria-busy="false"/);assert.match(js,/joinButton.setAttribute\("aria-busy","true"\)/);assert.match(js,/joinButton.setAttribute\("aria-busy","false"\)/);
+ assert.match(js,/function closeSidePanel/);assert.match(js,/drawerTrigger\(action\)\?\.focus\(\)/);assert.match(js,/focusin/);
+ assert.match(css,/--mt-space-6:32px/);assert.match(css,/--mt-control-size:44px/);assert.match(css,/prefers-reduced-motion:reduce/);assert.match(css,/meet-side-expanded/);
+});
