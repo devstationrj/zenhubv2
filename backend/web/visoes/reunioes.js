@@ -1,3 +1,4 @@
+import {criarAuditoriaMeet,listarAuditoriaMeet} from "../meet-audit.js";
 import {mesmaSessao,revalidarPresencas,validarSinal,enfileirarSinal} from "../meet-security.js";
 import {instanteParaBanco} from "../../dominio/tempo.js";
 import express from "express";
@@ -35,7 +36,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
   let verificando=false;
   const sessionTimer=setInterval(async()=>{
     if(verificando||!salas.size)return;verificando=true;
-    try{await revalidarPresencas(banco,salas,instanteParaBanco(new Date()),retirarPresenca);}catch{/* Banco indisponível: os heartbeats e a autenticação HTTP continuam obrigatórios. */}finally{verificando=false;}
+    try{await revalidarPresencas(banco,salas,instanteParaBanco(new Date()),(r,uid)=>{retirarPresenca(r,uid);void auditarMeet({ator:uid,evento:"sessao_revogada",tipo:"sala",alvo:r.id,status:403});});}catch{/* Banco indisponível: os heartbeats e a autenticação HTTP continuam obrigatórios. */}finally{verificando=false;}
   },10000);sessionTimer.unref?.();
   const auth=exigirAba("chat");
   const base="/chat/reunioes/";
@@ -109,14 +110,20 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     const futuras=agendadas.map(a=>({id:a.id,titulo:a.titulo,inicio:formato(Number(a.inicio)),fim:formato(Number(a.fim)),disponivel:Number(a.inicio)<=Date.now(),organizador:Number(a.host_id)===req.usuario.id,limite:a.limite}));
     return res.renderizar("paginas/reunioes.html",{aba:"chat",titulo:"Reuniões",grupos_convite:gruposConvite,total_contatos:elegiveis.length,conversa_id:cid,agendar:req.query?.agendar==="1"||Boolean(chamado),criar:req.query?.criar==="1"||Boolean(cid)||Boolean(chamado),titulo_sugerido:chamado?"Atendimento TI-"+String(chamado.id).padStart(5,"0"):"",inicio_sugerido:/^\d{4}-\d{2}-\d{2}$/.test(String(req.query?.data||""))?String(req.query.data)+"T09:00":"",modo_sfu:!!media,piloto_externo:pilotoExterno,limite:MAX,limite_convites:MAX_CONVIDADOS_TOTAL,horas:TTL/3600000,salas:atuais,agendadas:futuras});
   });
+  const auditarMeet=criarAuditoriaMeet(banco);
   const originais=!!(config.debug||config.homologacao||config.meetOriginais);
   async function dadosBiblioteca(req){
     const uid=Number(req.usuario.id),data=await listarBibliotecaCentral(banco,uid,originais),contatos=await chat.contasParaConversar(banco,req.usuario);
     const originals=data.grupos.find(g=>g.tipo==="original");
     if(originals){const versions=await listarVersoesOriginais(banco,originals.itens.map(x=>x.id));for(const item of originals.itens)item.historico=versions.filter(v=>v.item_id===item.id);}
-    return {aba:"chat",titulo:"Biblioteca corporativa",...data,contatos,originais};
+    return {aba:"chat",titulo:"Biblioteca corporativa",...data,contatos,originais,ver_auditoria:!!req.usuario.is_superuser};
   }
   app.get(base+"biblioteca/",auth,noCache,async(req,res)=>res.renderizar("paginas/meet-biblioteca.html",await dadosBiblioteca(req)));
+  app.get(base+"biblioteca/auditoria/",auth,noCache,async(req,res)=>{
+    if(!req.usuario.is_superuser)return fail(res,"Acesso indisponível.",404);
+    const eventos=(await listarAuditoriaMeet(banco)).map(e=>({...e,quando:formato(Number(e.criado))}));
+    return res.renderizar("paginas/meet-auditoria.html",{aba:"chat",titulo:"Auditoria de segurança",eventos});
+  });
   const rawOriginal=express.raw({type:"application/octet-stream",limit:ORIGINAL_MAX,inflate:false});
   const podeOriginal=(req,res,next)=>originais?next():fail(res,"Recurso indisponível.",404);
   let originalUploads=0;const uploading=new Set();
@@ -128,11 +135,12 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     const deadline=setTimeout(()=>req.destroy(),30000);deadline.unref?.();
     const release=()=>{if(!released){released=true;clearTimeout(deadline);originalUploads--;uploading.delete(uid);}};
     res.once("finish",release);res.once("close",release);
-    rawOriginal(req,res,e=>{clearTimeout(deadline);if(e)return fail(res,"Envio inválido ou acima de 2 MiB.",e.status===413?413:400);next();});
+    rawOriginal(req,res,e=>{clearTimeout(deadline);if(e){const code=e.status===413?413:400;void auditarMeet({ator:uid,evento:"original_envio_invalido",tipo:"original",status:code});return fail(res,"Envio inválido ou acima de 2 MiB.",code);}next();});
   };
   async function receberOriginal(req,res,id=null){
     let nome;try{nome=decodeURIComponent(String(req.headers["x-zen-filename"]||""));}catch{return fail(res,"Nome inválido.",400);}
     const result=await salvarOriginal(banco,Number(req.usuario.id),nome,req.body,{id,esperada:id?Number(req.headers["x-zen-version"]):null});
+    await auditarMeet({ator:Number(req.usuario.id),evento:id?"original_version":"original_upload",tipo:"original",alvo:result.id||id,status:result.erro?result.status:201});
     if(result.erro)return fail(res,result.erro,result.status);
     return res.status(201).json(result);
   }
@@ -140,6 +148,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
   app.post(base+"biblioteca/original/:id/versao/",auth,noCache,podeOriginal,uploadOriginal,(req,res)=>receberOriginal(req,res,req.params.id));
   app.get(base+"biblioteca/original/:id/:versao/baixar/",auth,noCache,podeOriginal,async(req,res)=>{
     const result=await baixarOriginal(banco,Number(req.usuario.id),req.params.id,Number(req.params.versao));
+    await auditarMeet({ator:Number(req.usuario.id),evento:"original_download",tipo:"original",alvo:req.params.id,status:result.erro?result.status:200});
     if(result.erro)return fail(res,result.erro,result.status);
     res.attachment(result.nome);res.type("application/octet-stream");res.set("Cache-Control","private, no-store");return res.send(result.bytes);
   });
@@ -147,6 +156,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     const uid=Number(req.usuario.id),d=req.body;
     if(req.params.tipo==="original"&&!originais)return fail(res,"Recurso indisponível.",404);
     const result=await gerirBibliotecaCentral(banco,uid,req.params.tipo,d);
+    await auditarMeet({ator:uid,evento:"biblioteca_"+d.acao,tipo:req.params.tipo,alvo:d.id,status:result.erro?result.status:200});
     if(result.erro){
       return res.status(result.status).renderizar("paginas/meet-biblioteca.html",{...await dadosBiblioteca(req),erro:result.erro});
     }
@@ -397,7 +407,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
       try{await prepararMidia(r);if(r.encerrada||!salas.has(r.id)){if(media&&r.midiaCriada)await media.encerrar(r.id).catch(()=>{});return fail(res,"Chamada encerrada.",409);}const credenciais=media?await media.token(r.id,uid,ator.nome):null;if(r.encerrada||salas.get(r.id)!==r||r.presentes.get(uid)?.instancia!==instancia)return fail(res,"Presença expirada.",409);if(r.tipo==="particular"&&uid!==r.host)r.chamada="aceita";return res.json({instancia,...state(r),credenciais});}catch{if(r.presentes.get(uid)?.instancia===instancia)retirarPresenca(r,uid);return fail(res,"Não foi possível autorizar a mídia.",503);}
     }
     const p=r.presentes.get(uid);
-    if(!mesmaSessao(p,req)||p.instancia!==req.body.instancia)return fail(res,"Entre novamente na sala.",409);
+    if(!mesmaSessao(p,req)||p.instancia!==req.body.instancia){void auditarMeet({ator:uid,evento:"presenca_negada",tipo:"sala",alvo:r.id,status:409});return fail(res,"Entre novamente na sala.",409);}
     p.ultimo=Date.now();
     if(acao==="poll"){const sinais=p.fila.splice(0);return res.json({...state(r,Number.isInteger(d.boardVer)?d.boardVer:-1,Number.isInteger(d.anotVer)?d.anotVer:-1,Number.isInteger(d.telaVer)?d.telaVer:-1),sinais});}
     if(acao==="sair"){retirarPresenca(r,uid);return res.sendStatus(204);}
