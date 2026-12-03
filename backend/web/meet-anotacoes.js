@@ -49,3 +49,46 @@ export function alterarAnotacoes(r,uid,acao,d,uuid){
  }else return erro("Ação de anotação inválida.");
  p.undo.push(p.itens);if(p.undo.length>12)p.undo.shift();p.redo=[];p.itens=next;r.anotVersao++;return null;
 }
+
+/* Live screen annotations are separate from document annotations and tied to
+   the current capture, presence and first active sharing participant. */
+export function atualizarTela(r,p,d,uuid){
+ const tela=d.tela===true,token=typeof d.telaCaptura==="string"&&/^[0-9a-f-]{36}$/.test(d.telaCaptura)?d.telaCaptura:null;
+ const anotavel=tela&&d.telaAnotavel===true&&!!token&&!p.externo&&r.tipo!=="particular";
+ if(anotavel&&(!p.telaAnotavel||p.telaCaptura!==token))p.telaSessao=uuid();
+ if(!anotavel)p.telaSessao=null;
+ p.tela=tela;p.telaAnotavel=anotavel;p.telaCaptura=anotavel?token:null;
+}
+export function estadoTela(r,versao=-1){
+ const active=[...r.presentes.values()].find(p=>p.tela);
+ const key=active?.telaAnotavel?active.telaSessao:null;
+ if((r.telaAnotacoes?.id||null)!==key){
+  r.telaVersao=(r.telaVersao||0)+1;
+  r.telaAnotacoes=key?{id:key,autor:active.id,liberado:false,itens:[]}:null;
+ }
+ const v=r.telaVersao||0,s=r.telaAnotacoes;
+ return {versao:v,id:s?.id??null,autor:s?.autor??null,liberado:!!s?.liberado,...(v===versao?{}:{itens:s?.itens||[]})};
+}
+export function alterarTela(r,uid,acao,d,uuid){
+ const e=estadoTela(r),s=r.telaAnotacoes,p=r.presentes.get(uid),host=uid===r.host&&!p?.externo;
+ if(!p||p.externo)return erro("Marcações indisponíveis.",403);
+ if(!s||d.tela!==s.id||d.versao!==e.versao)return erro("Compartilhamento atualizado. Tente novamente.",409);
+ if(acao==="tela_permissao"){
+  if(!host)return erro("Somente o organizador libera marcações.",403);
+  s.liberado=d.valor===true;
+ }else{
+  if(!host&&s.autor!==uid&&!s.liberado)return erro("O organizador ainda não liberou as marcações.",403);
+  if(acao==="tela_limpar"){
+   if(!host&&uid!==s.autor)return erro("Somente o organizador ou quem compartilha pode limpar.",403);
+   s.itens=[];
+  }else if(acao==="tela_desfazer"){
+   const i=s.itens.findLastIndex(x=>x.autor===uid);if(i<0)return erro("Sem marcações próprias.",409);
+   s.itens=s.itens.filter((_,j)=>i!==j);
+  }else if(acao==="tela_marcar"){
+   if(!["pen","arrow","rect","highlight"].includes(d.tipo)||!/^#[0-9a-f]{6}$/i.test(d.cor)||!Array.isArray(d.pontos)||d.pontos.length<2||d.pontos.length>60||!d.pontos.every(ponto)||(["arrow","rect"].includes(d.tipo)&&d.pontos.length!==2))return erro("Marcação inválida.");
+   if(s.itens.length>=40)return erro("Limite de marcações atingido. Limpe algumas antes de continuar.",409);
+   s.itens.push({id:uuid(),autor:uid,tipo:d.tipo,cor:d.cor,pontos:d.pontos.map(arred)});
+  }else return erro("Ação inválida.");
+ }
+ r.telaVersao=(r.telaVersao||0)+1;return null;
+}
