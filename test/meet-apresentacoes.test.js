@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { validarPagina,urlGoogleSlides,importarGoogleSlides } from "../backend/web/meet-apresentacoes.js";
+import {configuracaoMeetGoogle} from "../backend/config.js";
+import {cabecalhosMeetGoogle} from "../backend/web/seguranca.js";
+import {readFileSync} from "node:fs";
+import vm from "node:vm";
 
 test("valida página e limites do arquivo rasterizado",()=>{
  const jpeg=Buffer.from([255,216,255,0,255,217]).toString("base64"),d={nome:"Teste.pdf",total:2,indice:1,jpeg};
@@ -21,4 +25,30 @@ test("importação PDF limita destino e tamanho, sem seguir login externo",async
  await assert.rejects(()=>importarGoogleSlides(url,{fetcher:async()=>new Response(null,{status:302,headers:{location:"https://evil.example/x"}})}));
  await assert.rejects(()=>importarGoogleSlides(url,{fetcher:async()=>new Response("login",{headers:{"content-type":"text/html"}})}));
  await assert.rejects(()=>importarGoogleSlides(url,{fetcher:async()=>new Response("%PDF-1.7",{headers:{"content-type":"application/pdf","content-length":"11000000"}})}));
+});
+
+test("Google Picker: configuração opt-in e CSP restrita",()=>{
+ const env={MEET_GOOGLE_PICKER_ENABLED:"1",MEET_GOOGLE_CLIENT_ID:"1234567890-test.apps.googleusercontent.com",MEET_GOOGLE_API_KEY:"AIza"+"x".repeat(35),MEET_GOOGLE_APP_ID:"1234567890"};
+ assert.equal(configuracaoMeetGoogle({...env,MEET_GOOGLE_PICKER_ENABLED:"0"}),null);
+ assert.equal(configuracaoMeetGoogle({...env,MEET_GOOGLE_API_KEY:"invalid"}),null);
+ assert.equal(configuracaoMeetGoogle(env).appId,"1234567890");
+ const h={"Content-Security-Policy":"default-src 'self'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'"};
+ cabecalhosMeetGoogle({get:k=>h[k],set:(k,v)=>h[k]=v});
+ assert.match(h["Content-Security-Policy"],/https:\/\/accounts.google.com\/gsi\/client/);assert.match(h["Content-Security-Policy"],/frame-ancestors 'none'/);
+ assert.doesNotMatch(h["Content-Security-Policy"],/unsafe-eval/);assert.equal(h["Cross-Origin-Opener-Policy"],"same-origin-allow-popups");
+});
+test("Google Picker: endpoints fixos e PDF limitado",async()=>{
+ const ctx={window:{},Blob,File,Uint8Array};vm.runInNewContext(readFileSync("frontend/static/js/meet-google-picker.js","utf8"),ctx);const api=ctx.window.ZenMeetGooglePicker,id="abcdefghij1234";
+ assert.equal(api.route(id,"application/vnd.google-apps.presentation"),"https://www.googleapis.com/drive/v3/files/"+id+"/export?mimeType=application%2Fpdf");
+ assert.match(api.route(id,"application/pdf"),/alt=media/);
+ assert.throws(()=>api.route("https://evil.example","application/pdf"));assert.throws(()=>api.route(id,"application/zip"));
+ assert.equal(api.pdfName("Teste.pdf"),"Teste.pdf");
+ const urls=[],file=await api.downloadSelected({id},"fake-token",undefined,async(u,o)=>{
+  urls.push(u);assert.equal(o.headers.Authorization,"Bearer fake-token");assert.equal(o.credentials,"omit");assert.equal(o.redirect,"error");
+  return urls.length===1?new Response(JSON.stringify({id,name:"Privado",mimeType:"application/vnd.google-apps.document",capabilities:{canDownload:true}})):new Response("%PDF-1.7",{headers:{"content-type":"application/pdf"}});
+ });
+ assert.equal(file.name,"Privado.pdf");assert.equal(urls.length,2);
+ await assert.rejects(()=>api.readPdf(new Response("bad",{headers:{"content-type":"application/pdf"}})));
+ await assert.rejects(()=>api.readPdf(new Response("%PDF-1.7",{headers:{"content-type":"application/pdf","content-length":"12000000"}})));
+ await assert.rejects(()=>api.downloadSelected({id},"fake-token",undefined,async()=>new Response(JSON.stringify({id,mimeType:"application/pdf",capabilities:{canDownload:false}}))));
 });
