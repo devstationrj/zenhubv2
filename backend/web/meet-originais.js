@@ -1,3 +1,4 @@
+import {cifrarOriginal,decifrarOriginal} from "./meet-crypto.js";
 import {createHash,randomUUID} from "node:crypto";
 import {crc32,inflateRawSync} from "node:zlib";
 import {perfilCorporativo,setorValido} from "../dominio/corporativo.js";
@@ -41,7 +42,7 @@ export function validarOriginal(nome,b){
  }
  return {nome,ext,tamanho:b.length,hash:sha(b)};
 }
-export async function salvarOriginal(banco,uid,nome,bytes,{id=null,esperada=null,sessaoHash=null}={}){
+export async function salvarOriginal(banco,uid,nome,bytes,{id=null,esperada=null,sessaoHash=null,ring=null}={}){
  const f=validarOriginal(nome,bytes);if(!f)return err("Arquivo inválido ou acima de 2 MiB.",422);
  if(id!==null&&(!idOk(id)||!Number.isInteger(esperada)||esperada<1||esperada>=3))return err("Versão inválida ou limite de três versões.",409);
  try{return await banco.transacao(async tx=>{
@@ -62,17 +63,17 @@ export async function salvarOriginal(banco,uid,nome,bytes,{id=null,esperada=null
   }
   const rows=await tx.consultar("SELECT global_slot FROM core_meet_original_versao"),used=new Set(rows.map(x=>Number(x.global_slot))),slot=Array.from({length:100},(_,j)=>j+1).find(j=>!used.has(j));
   if(!slot)reject("Limite global de armazenamento atingido.",409);
-  if((await tx.executar("INSERT INTO core_meet_original_versao(item_id,versao,global_slot,nome,tamanho,hash,conteudo,criado) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(global_slot) DO NOTHING",[doc,version,slot,f.nome,f.tamanho,f.hash,bytes,now])).alterados!==1)reject("Biblioteca ocupada. Tente novamente.",409);
+  const stored=ring?cifrarOriginal(bytes,doc,version,ring):{conteudo:bytes,keyId:null};
+  if((await tx.executar("INSERT INTO core_meet_original_versao(item_id,versao,global_slot,nome,tamanho,hash,conteudo,criado,chave_id) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(global_slot) DO NOTHING",[doc,version,slot,f.nome,f.tamanho,f.hash,stored.conteudo,now,stored.keyId])).alterados!==1)reject("Biblioteca ocupada. Tente novamente.",409);
   return {id:doc,versao:version};
  });}catch(e){if(e instanceof Refusal)return e.result;throw e;}
 }
-export async function baixarOriginal(banco,uid,id,versao){
+export async function baixarOriginal(banco,uid,id,versao,{ring=null,permitirLegado=!ring}={}){
  if(!idOk(id)||!Number.isInteger(versao)||versao<1||versao>3)return err("Documento indisponível.",404);
  const p=await perfilCorporativo(banco,uid),setor=setorValido(p?.setor)?p.setor:null;
- const row=await banco.um("SELECT v.nome,v.tamanho,v.hash,v.conteudo FROM core_meet_original_versao v JOIN core_meet_original_salvo a ON a.id=v.item_id JOIN auth_user u ON u.id=? AND u.is_active=1 AND u.senha_provisoria=0 WHERE v.item_id=? AND v.versao=? AND (a.owner_id=? OR (a.setor=? AND EXISTS (SELECT 1 FROM core_corp_perfil p WHERE p.usuario_id=u.id AND p.setor=a.setor)) OR EXISTS (SELECT 1 FROM core_meet_original_acesso g WHERE g.item_id=a.id AND g.usuario_id=?))",[uid,id,versao,uid,setor,uid]);
+ const row=await banco.um("SELECT v.nome,v.tamanho,v.hash,v.conteudo,v.chave_id FROM core_meet_original_versao v JOIN core_meet_original_salvo a ON a.id=v.item_id JOIN auth_user u ON u.id=? AND u.is_active=1 AND u.senha_provisoria=0 WHERE v.item_id=? AND v.versao=? AND (a.owner_id=? OR (a.setor=? AND EXISTS (SELECT 1 FROM core_corp_perfil p WHERE p.usuario_id=u.id AND p.setor=a.setor)) OR EXISTS (SELECT 1 FROM core_meet_original_acesso g WHERE g.item_id=a.id AND g.usuario_id=?))",[uid,id,versao,uid,setor,uid]);
  if(!row)return err("Documento indisponível.",404);
- const bytes=Buffer.from(row.conteudo);if(bytes.length!==Number(row.tamanho)||sha(bytes)!==row.hash)return err("Integridade inválida.",409);
- return {nome:row.nome,bytes};
+ try{return {nome:row.nome,bytes:decifrarOriginal(row,id,versao,ring,{permitirLegado})};}catch{return err("Integridade ou chave indisponível. Contate a administração.",409);}
 }
 export async function listarVersoesOriginais(banco,ids){
  if(!ids.length)return [];
