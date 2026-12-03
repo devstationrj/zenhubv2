@@ -31,6 +31,10 @@ function speaker(previous,levels,now){
  if(previous&&current?.level>=.025&&best.id!==previous.id&&best.level<current.level*1.5)return {...previous,lastSound:now};
  return {id:best.id,since:previous?.id===best.id?previous.since:now,lastSound:now};
 }
+function handQueue(participants=[]){
+ return participants.filter(p=>p.mao).sort((a,b)=>(a.maoDesde||0)-(b.maoDesde||0)||a.id-b.id);
+}
+function handPosition(queue,id){return queue.findIndex(p=>p.id===id)+1;}
 function participantVolume(global,local){return clamp(Number(global)||0,0,1)*clamp(Number.isFinite(local)?local:1,0,1);}
-window.ZenMeetCore=Object.freeze({profiles,preferences,videoConstraints,audioConstraints,lossDelta,classify,nextPollDelay,speaker,participantVolume});
+window.ZenMeetCore=Object.freeze({profiles,preferences,videoConstraints,audioConstraints,lossDelta,classify,nextPollDelay,speaker,participantVolume,handQueue,handPosition});
 })();
