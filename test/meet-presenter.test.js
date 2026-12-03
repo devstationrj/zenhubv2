@@ -867,5 +867,16 @@ test("04C.3: contratos do Whiteboard — canvas, ferramentas, propriedades e est
  assert.match(html,/class="whiteboard-workspace"/);assert.match(html,/data-board-edit-fields hidden/);
  assert.match(html,/data-board-library-skeleton aria-hidden="true" hidden/);
  for(const key of ["data-board-tool","data-board-quick","data-board-object","data-board-save","data-board-delete","data-board-model","data-board-export-svg","data-board-save-file","data-board-open-file","data-board-export-pdf","data-board-library-open","data-board-align","data-board-structure","data-board-undo","data-board-redo"])assert.ok(html.includes(key));
- assert.match(js,/function closeBoardInspector/);assert.match(js,/boardInspectorOpen=t==="select"/);assert.match(js,/fields.hidden=!o/);assert.match(js,/closeBoardInspector\(true\)/);assert.match(css,/@container \(min-width: 760px\)/);
+ assert.match(js,/function closeBoardInspector/);assert.match(js,/boardInspectorOpen=t==="select"&&/);assert.match(js,/fields.hidden=!o/);assert.match(js,/closeBoardInspector\(true\)/);assert.match(css,/@container \(min-width: 760px\)/);
+});
+
+test("04C.3: selecionar mantém canvas livre em viewport estreito",()=>{
+ const js=readFileSync("frontend/static/js/reunioes.js","utf8"),start=js.indexOf("function setBoardTool(t)"),end=js.indexOf("function selectBoardObject",start);
+ const quick=["select","pen","pan","conector"].map(v=>({dataset:{boardQuick:v},setAttribute(k,v){this[k]=v;}}));
+ const panel={clientWidth:500},toolInput={value:"pen"},canvas={dataset:{}},boardHelp={textContent:""},root={querySelectorAll:()=>quick};
+ const $=()=>panel,boardMulti=new Set(["a"]);let redraws=0;
+ const api=new Function("$","toolInput","canvas","boardHelp","root","boardMulti","drawBoard","let boardInspectorOpen=false,boardTool,boardLink,boardSelected,boardSelectedRevision,boardOptionsSignature;"+js.slice(start,end)+";return {setBoardTool,state:()=>({boardInspectorOpen,boardTool})}")($,toolInput,canvas,boardHelp,root,boardMulti,()=>redraws++);
+ api.setBoardTool("select");assert.equal(api.state().boardInspectorOpen,false);assert.equal(toolInput.value,"select");assert.equal(quick[0]["aria-pressed"],"true");assert.equal(boardMulti.size,0);
+ panel.clientWidth=900;api.setBoardTool("select");assert.equal(api.state().boardInspectorOpen,true);
+ api.setBoardTool("pen");assert.equal(api.state().boardInspectorOpen,false);assert.equal(canvas.dataset.tool,"pen");assert.equal(quick[1]["aria-pressed"],"true");assert.equal(redraws,3);
 });
