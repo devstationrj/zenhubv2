@@ -336,7 +336,10 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
  const openedDeck=await acao(a,"deck_abrir",{id:deckId,versao:beforeDeck.versao,confirmar:true},ja.instancia);assert.equal(openedDeck.status,200);
  const deckState=JSON.parse(openedDeck.texto);assert.equal(deckState.apresentacao.bibliotecaSalva,true);assert.equal(deckState.apresentacao.paginas.length,2);
  const deckMove=await acao(a,"presenter_pagina_cache",{versao:deckState.presenterControl.versao,documento:deckState.apresentacao.documento,pagina:deckState.apresentacao.id,indice:1},ja.instancia);assert.equal(deckMove.status,200);
- assert.equal(JSON.parse(deckMove.texto).apresentacao.indice,1);
+ const movedDeck=JSON.parse(deckMove.texto);assert.equal(movedDeck.apresentacao.indice,1);
+ const deckDelegated=await acao(a,"presenter_controle",{usuario:delegateId,versao:movedDeck.presenterControl.versao},ja.instancia);assert.equal(deckDelegated.status,200);
+ const ds=JSON.parse(deckDelegated.texto);
+ const deckByDelegate=await acao(b,"presenter_pagina_cache",{versao:ds.presenterControl.versao,documento:ds.apresentacao.documento,pagina:ds.apresentacao.id,indice:0},jb.instancia);assert.equal(deckByDelegate.status,200);assert.equal(JSON.parse(deckByDelegate.texto).apresentacao.indice,0);
  assert.equal((await acao(a,"deck_excluir",{id:deckId},ja.instancia)).status,200);
  assert.equal((await acao(a,"parar_apresentacao",{},ja.instancia)).status,200);
  const capture=await acao(a,"midia",{tela:true,telaAnotavel:true,telaCaptura:"33333333-3333-4333-8333-333333333333"},ja.instancia);assert.equal(capture.status,200);
@@ -535,4 +538,7 @@ test("Biblioteca de apresentações: rascunho, autorização e abertura atômica
  assert.equal((await call(a,"deck_acesso",{id:saved.id,acesso:"privado"})).atualizado,true);
  assert.equal((await call(b,"deck_abrir",{id:saved.id,versao:presenterControl(b).versao,confirmar:true})).status,404);
  assert.equal(b.biblioteca.get(b.anotDocumento).paginas.size,2);
+ const partial=await call(a,"deck_iniciar",{titulo:"Rascunho",total:1,acesso:"privado"});assert.ok(partial.id);a.deckDraft.expira=Date.now()-1;
+ assert.equal((await call(a,"deck_pagina",{id:partial.id,indice:0,jpeg:"ok"})).status,409);assert.equal(a.deckDraft,null);
+ const next=await call(a,"deck_iniciar",{titulo:"Cancelar",total:1,acesso:"privado"});assert.ok(next.id);assert.equal((await call(a,"deck_cancelar",{id:next.id})).cancelado,true);assert.equal(a.deckDraft,null);
 });
