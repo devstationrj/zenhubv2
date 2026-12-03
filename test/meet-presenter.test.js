@@ -336,3 +336,23 @@ test("Whiteboard 03B.2: histórico causal, restauração e borracha",()=>{
  for(let i=0;i<30;i++)assert.equal(action(1,"fluxo_editar",{...r.board.find(o=>o.id===id),texto:String(i)}),null);
  assert.ok(r.boardUndo.length<=20);
 });
+
+test("Whiteboard 03B.3: arquivo portátil e SVG sem conteúdo ativo",()=>{
+ const vmCtx={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-whiteboard.js","utf8"),vmCtx);
+ const api=vmCtx.window.ZenWhiteboard,room={board:[],boardVer:0};
+ assert.equal(alterarQuadro(room,1,true,"fluxo_modelo",{itens:api.model("process")}),null);
+ const [a,b]=room.board;assert.equal(alterarQuadro(room,1,true,"fluxo_estrutura",{op:"group",boardVer:room.boardVer,itens:[a,b].map(o=>({id:o.id,rev:o.rev}))}),null);
+ assert.equal(alterarQuadro(room,1,true,"desenhar",{cor:"#123456",pontos:[[0,0],[.05,.05]]}),null);
+ const archive=JSON.parse(JSON.stringify(api.toArchive(room.board))),target={board:[],boardVer:0};
+ assert.ok(!JSON.stringify(archive).includes(a.id));assert.ok(!JSON.stringify(archive).includes('"autor"'));
+ assert.equal(alterarQuadro(target,2,false,"quadro_importar",{arquivo:archive,boardVer:0}).status,403);
+ assert.equal(alterarQuadro(target,2,true,"quadro_importar",{arquivo:archive,boardVer:0}),null);assert.equal(target.board.length,room.board.length);
+ assert.ok(target.board.every(o=>o.autor===2&&!room.board.some(v=>v.id===o.id)));
+ assert.equal(target.board[0].grupo,target.board[1].grupo);assert.notEqual(target.board[0].grupo,a.grupo);
+ assert.ok(target.board.some(o=>o.tipo==="conector"&&o.de===target.board[0].id&&o.para===target.board[1].id));
+ const bad=JSON.parse(JSON.stringify(archive));bad.itens.find(o=>o.tipo==="conector").de=999;
+ assert.equal(alterarQuadro(target,2,true,"quadro_importar",{arquivo:bad,boardVer:target.boardVer}).status,400);assert.equal(target.board.length,room.board.length);
+ assert.equal(alterarQuadro(target,2,true,"quadro_undo",{boardVer:target.boardVer}),null);assert.equal(target.board.length,0);
+ const ctx={save(){},restore(){},measureText(s){return {width:s.length*5}}},shape={tipo:"processo",id:"x",x:.1,y:.1,w:.3,h:.3,cor:"#345fc9",texto:'<script>alert("x")</script>'},stroke={id:"s",pontos:[[0,0],[.05,.05]],cor:"#000000"};
+ const svg=api.toSVG([shape,stroke],ctx);assert.ok(svg.includes("&lt;script&gt;"));assert.ok(!svg.includes("<script>"));assert.ok(svg.includes("<polyline"));assert.equal(api.eraseHit([shape],[.15,.15]).id,"x");assert.equal(api.eraseHit([stroke],[.025,.025]).id,"s");
+});
