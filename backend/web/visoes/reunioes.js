@@ -1,3 +1,5 @@
+import express from "express";
+import {ORIGINAL_MAX,salvarOriginal,baixarOriginal,listarVersoesOriginais} from "../meet-originais.js";
 import {listarBibliotecaCentral,gerirBibliotecaCentral} from "../meet-library-acl.js";
 // Protótipo de salas efêmeras em um único processo. Não é um servidor de mídia.
 import { randomUUID } from "node:crypto";
@@ -90,16 +92,45 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     const futuras=agendadas.map(a=>({id:a.id,titulo:a.titulo,inicio:formato(Number(a.inicio)),fim:formato(Number(a.fim)),disponivel:Number(a.inicio)<=Date.now(),organizador:Number(a.host_id)===req.usuario.id,limite:a.limite}));
     return res.renderizar("paginas/reunioes.html",{aba:"chat",titulo:"Reuniões",grupos_convite:gruposConvite,total_contatos:elegiveis.length,conversa_id:cid,agendar:req.query?.agendar==="1"||Boolean(chamado),criar:req.query?.criar==="1"||Boolean(cid)||Boolean(chamado),titulo_sugerido:chamado?"Atendimento TI-"+String(chamado.id).padStart(5,"0"):"",inicio_sugerido:/^\d{4}-\d{2}-\d{2}$/.test(String(req.query?.data||""))?String(req.query.data)+"T09:00":"",modo_sfu:!!media,piloto_externo:pilotoExterno,limite:MAX,limite_convites:MAX_CONVIDADOS_TOTAL,horas:TTL/3600000,salas:atuais,agendadas:futuras});
   });
-  app.get(base+"biblioteca/",auth,noCache,async(req,res)=>{
-    const uid=Number(req.usuario.id),data=await listarBibliotecaCentral(banco,uid),contatos=await chat.contasParaConversar(banco,req.usuario);
-    return res.renderizar("paginas/meet-biblioteca.html",{aba:"chat",titulo:"Biblioteca corporativa",...data,contatos});
+  const originais=!!(config.debug||config.homologacao||config.meetOriginais);
+  async function dadosBiblioteca(req){
+    const uid=Number(req.usuario.id),data=await listarBibliotecaCentral(banco,uid,originais),contatos=await chat.contasParaConversar(banco,req.usuario);
+    const originals=data.grupos.find(g=>g.tipo==="original");
+    if(originals){const versions=await listarVersoesOriginais(banco,originals.itens.map(x=>x.id));for(const item of originals.itens)item.historico=versions.filter(v=>v.item_id===item.id);}
+    return {aba:"chat",titulo:"Biblioteca corporativa",...data,contatos,originais};
+  }
+  app.get(base+"biblioteca/",auth,noCache,async(req,res)=>res.renderizar("paginas/meet-biblioteca.html",await dadosBiblioteca(req)));
+  const rawOriginal=express.raw({type:"application/octet-stream",limit:ORIGINAL_MAX,inflate:false});
+  const podeOriginal=(req,res,next)=>originais?next():fail(res,"Recurso indisponível.",404);
+  let originalUploads=0;const uploading=new Set();
+  const uploadOriginal=(req,res,next)=>{
+    if(!req.is("application/octet-stream"))return fail(res,"Formato de envio inválido.",415);
+    const uid=Number(req.usuario.id);
+    if(originalUploads>=2||uploading.has(uid))return fail(res,"Outro envio está em andamento.",429);
+    originalUploads++;uploading.add(uid);let released=false;
+    const release=()=>{if(!released){released=true;originalUploads--;uploading.delete(uid);}};
+    res.once("finish",release);res.once("close",release);
+    rawOriginal(req,res,e=>{if(e)return fail(res,"Envio inválido ou acima de 2 MiB.",e.status===413?413:400);next();});
+  };
+  async function receberOriginal(req,res,id=null){
+    let nome;try{nome=decodeURIComponent(String(req.headers["x-zen-filename"]||""));}catch{return fail(res,"Nome inválido.",400);}
+    const result=await salvarOriginal(banco,Number(req.usuario.id),nome,req.body,{id,esperada:id?Number(req.headers["x-zen-version"]):null});
+    if(result.erro)return fail(res,result.erro,result.status);
+    return res.status(201).json(result);
+  }
+  app.post(base+"biblioteca/original/enviar/",auth,noCache,podeOriginal,uploadOriginal,(req,res)=>receberOriginal(req,res));
+  app.post(base+"biblioteca/original/:id/versao/",auth,noCache,podeOriginal,uploadOriginal,(req,res)=>receberOriginal(req,res,req.params.id));
+  app.get(base+"biblioteca/original/:id/:versao/baixar/",auth,noCache,podeOriginal,async(req,res)=>{
+    const result=await baixarOriginal(banco,Number(req.usuario.id),req.params.id,Number(req.params.versao));
+    if(result.erro)return fail(res,result.erro,result.status);
+    res.attachment(result.nome);res.type("application/octet-stream");res.set("Cache-Control","private, no-store");return res.send(result.bytes);
   });
   app.post(base+"biblioteca/:tipo/",auth,noCache,async(req,res)=>{
     const uid=Number(req.usuario.id),d=req.body;
+    if(req.params.tipo==="original"&&!originais)return fail(res,"Recurso indisponível.",404);
     const result=await gerirBibliotecaCentral(banco,uid,req.params.tipo,d);
     if(result.erro){
-      const data=await listarBibliotecaCentral(banco,uid),contatos=await chat.contasParaConversar(banco,req.usuario);
-      return res.status(result.status).renderizar("paginas/meet-biblioteca.html",{aba:"chat",titulo:"Biblioteca corporativa",...data,contatos,erro:result.erro});
+      return res.status(result.status).renderizar("paginas/meet-biblioteca.html",{...await dadosBiblioteca(req),erro:result.erro});
     }
     return res.redirect(303,base+"biblioteca/");
   });
