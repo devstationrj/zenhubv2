@@ -4,7 +4,7 @@ import {execFileSync} from "node:child_process";
 import {readFileSync} from "node:fs";
 import vm from "node:vm";
 import {subir} from "./apoio-web.js";
-import {guardarPagina,trocarDocumento,paginaDisponivel,paginasDisponiveis,presenterControl,alterarControlePresenter,alterarPaginaSobDemanda} from "../backend/web/meet-biblioteca.js";
+import {guardarPagina,trocarDocumento,paginaDisponivel,paginasDisponiveis,presenterControl,alterarControlePresenter,alterarPaginaSobDemanda,bibliotecaDeck} from "../backend/web/meet-biblioteca.js";
 import {alterarAnotacoes,estadoAnotacoes,atualizarTela,estadoTela,alterarTela} from "../backend/web/meet-anotacoes.js";
 import {alterarFluxo,alterarQuadro,boardHistoryState,arquivarQuadro,bibliotecaQuadro} from "../backend/web/meet-fluxograma.js";
 import {urlGoogleSlides} from "../backend/web/meet-apresentacoes.js";
@@ -323,6 +323,22 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
  assert.doesNotMatch((await b.get("/chat/reunioes/historico/")).texto,/Planejamento.pdf/);
  assert.equal((await acao(a,"parar_apresentacao",{},ja.instancia)).status,200);
  assert.equal((await b.get(path+"apresentacao/"+old+"/")).status,404);
+
+ const draftDeck=await acao(a,"deck_iniciar",{titulo:"Reutilizável",total:2,acesso:"privado"},ja.instancia);assert.equal(draftDeck.status,200);
+ const deckDraftId=JSON.parse(draftDeck.texto).id;
+ assert.equal((await acao(b,"deck_listar",{},jb.instancia)).status,403);
+ assert.equal((await acao(a,"deck_concluir",{id:deckDraftId},ja.instancia)).status,409);
+ for(let i=0;i<2;i++)assert.equal((await acao(a,"deck_pagina",{id:deckDraftId,indice:i,jpeg:d.jpeg},ja.instancia)).status,200);
+ const deckSaved=await acao(a,"deck_concluir",{id:deckDraftId},ja.instancia);assert.equal(deckSaved.status,200);const deckId=JSON.parse(deckSaved.texto).id;
+ const deckListed=JSON.parse((await acao(a,"deck_listar",{},ja.instancia)).texto);assert.equal(deckListed.registros[0].paginas,2);
+ const beforeDeck=JSON.parse((await acao(a,"poll",{},ja.instancia)).texto).presenterControl;
+ assert.equal((await acao(a,"deck_abrir",{id:deckId,versao:beforeDeck.versao},ja.instancia)).status,400);
+ const openedDeck=await acao(a,"deck_abrir",{id:deckId,versao:beforeDeck.versao,confirmar:true},ja.instancia);assert.equal(openedDeck.status,200);
+ const deckState=JSON.parse(openedDeck.texto);assert.equal(deckState.apresentacao.bibliotecaSalva,true);assert.equal(deckState.apresentacao.paginas.length,2);
+ const deckMove=await acao(a,"presenter_pagina_cache",{versao:deckState.presenterControl.versao,documento:deckState.apresentacao.documento,pagina:deckState.apresentacao.id,indice:1},ja.instancia);assert.equal(deckMove.status,200);
+ assert.equal(JSON.parse(deckMove.texto).apresentacao.indice,1);
+ assert.equal((await acao(a,"deck_excluir",{id:deckId},ja.instancia)).status,200);
+ assert.equal((await acao(a,"parar_apresentacao",{},ja.instancia)).status,200);
  const capture=await acao(a,"midia",{tela:true,telaAnotavel:true,telaCaptura:"33333333-3333-4333-8333-333333333333"},ja.instancia);assert.equal(capture.status,200);
  const ss=JSON.parse(capture.texto).telaAnotacoes;assert.ok(ss.id);
  const marking={tela:ss.id,versao:ss.versao,tipo:"pen",cor:"#ff3232",pontos:[[.1,.1],[.2,.2]]};
@@ -491,4 +507,32 @@ test("Biblioteca: snapshots privados, acesso por setor, cópia e revogação",as
  for(let i=0;i<20;i++)assert.ok((await call(a,"quadro_bib_salvar",{titulo:"Cópia "+i,acesso:"privado",boardVer:r.boardVer})).id);
  assert.equal((await call(a,"quadro_bib_salvar",{titulo:"Excesso",acesso:"privado",boardVer:r.boardVer})).status,409);
  assert.equal((await call(a,"quadro_bib_listar")).registros.length,20);
+});
+
+test("Biblioteca de apresentações: rascunho, autorização e abertura atômica",async()=>{
+ const rows=[],profiles={1:{setor:"ti"},2:{setor:"ti"},3:{setor:"financeiro"}},db={
+  um:async(sql,args)=>sql.includes("core_corp_perfil")?profiles[args[0]]:rows.find(x=>x.id===args[0]),
+  consultar:async(sql,args)=>sql.includes("WHERE owner_id=")?rows.filter(x=>x.owner_id===args[0]):rows.filter(x=>x.setor===args[0]&&x.owner_id!==args[1]),
+  executar:async(sql,args)=>{if(sql.startsWith("INSERT")){const [id,owner_id,slot,titulo,setor,conteudo,tamanho,paginas,criado]=args;rows.push({id,owner_id,slot,titulo,setor,conteudo,tamanho,paginas,criado});return {alterados:1};}if(sql.startsWith("UPDATE")){const x=rows.find(x=>x.id===args[1]&&x.owner_id===args[2]);if(x)x.setor=args[0];return {alterados:x?1:0};}return {alterados:0};}
+ };
+ let n=0;const uuid=()=> "00000000-0000-4000-8000-"+String(++n).padStart(12,"0"),room=uid=>({host:uid,presentes:new Map([[uid,{id:uid,instancia:"a"}]]),slides:[],slide:0});
+ const a=room(1),b=room(2),c=room(3);
+ const call=(r,acao,d={},host=true)=>bibliotecaDeck(db,r,r.host,host,acao,d,uuid,v=>v.jpeg==="ok"&&v.indice<v.total?{nome:v.nome,total:v.total,indice:v.indice,bytes:[1,2]}:null);
+ assert.equal((await call(a,"deck_iniciar",{titulo:"X",total:31,acesso:"privado"})).status,400);
+ const draft=await call(a,"deck_iniciar",{titulo:"X",total:2,acesso:"privado"});assert.ok(draft.id);
+ assert.equal((await call(a,"deck_concluir",{id:draft.id})).status,409);
+ assert.equal((await call(a,"deck_pagina",{id:draft.id,indice:1,jpeg:"ok"})).status,409);
+ assert.equal((await call(a,"deck_pagina",{id:draft.id,indice:0,jpeg:"bad"})).status,422);
+ assert.equal((await call(a,"deck_pagina",{id:draft.id,indice:0,jpeg:"ok"})).recebidas,1);
+ assert.equal((await call(a,"deck_pagina",{id:draft.id,indice:1,jpeg:"ok"})).recebidas,2);
+ const saved=await call(a,"deck_concluir",{id:draft.id});assert.ok(saved.id);assert.equal(a.deckDraft,null);
+ assert.equal((await call(b,"deck_listar")).registros.length,0);assert.equal((await call(b,"deck_abrir",{id:saved.id,versao:0,confirmar:true})).status,404);
+ assert.equal((await call(a,"deck_acesso",{id:saved.id,acesso:"setor"})).atualizado,true);
+ assert.equal((await call(b,"deck_listar")).registros.length,1);assert.equal((await call(c,"deck_listar")).registros.length,0);
+ assert.equal((await call(b,"deck_abrir",{id:saved.id,versao:0,confirmar:true})).aberto,true);
+ assert.equal(b.biblioteca.get(b.anotDocumento).paginas.size,2);assert.equal(b.apresentacao.indice,0);
+ assert.equal((await call(b,"deck_acesso",{id:saved.id,acesso:"privado"})).status,403);
+ assert.equal((await call(a,"deck_acesso",{id:saved.id,acesso:"privado"})).atualizado,true);
+ assert.equal((await call(b,"deck_abrir",{id:saved.id,versao:presenterControl(b).versao,confirmar:true})).status,404);
+ assert.equal(b.biblioteca.get(b.anotDocumento).paginas.size,2);
 });
