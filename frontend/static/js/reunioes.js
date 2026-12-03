@@ -603,6 +603,14 @@ $("[data-clear-speaker]")?.addEventListener("click",()=>act("orador",{id:null}))
 
 $("[data-decline]")?.addEventListener("click",async()=>{try{await fetch("/chat/reunioes/recusar/",{method:"POST",headers:{"X-CSRF-Token":csrf},body:new URLSearchParams({sala:root.dataset.meet})});}finally{location.assign("/chat/");}});
 label("mic","Ativar microfone",false);label("cam","Ativar câmera",false);label("share","Compartilhar tela",false);
+function sincronizarTemaJanela(){
+ if(!pipWindow||pipWindow.closed)return;
+ const origem=document.documentElement,destino=pipWindow.document.documentElement;
+ for(const attr of ["data-tema","data-tema-escolha"]){const value=origem.getAttribute(attr);if(value!==null)destino.setAttribute(attr,value);}
+ for(const b of root.querySelectorAll("[data-tema-botao]"))b.setAttribute("aria-pressed",String(b.dataset.temaBotao===origem.getAttribute("data-tema-escolha")));
+}
+const observadorTema=new MutationObserver(sincronizarTemaJanela);
+observadorTema.observe(document.documentElement,{attributes:true,attributeFilter:["data-tema","data-tema-escolha"]});
 function restaurarJanela(){
  if(!pipWindow)return;
  const w=pipWindow;pipWindow=null;
@@ -622,9 +630,12 @@ if(floatBtn&&window.documentPictureInPicture){
     const link=w.document.createElement("link");link.rel="stylesheet";link.href=l.href;w.document.head.append(link);
    }
    w.document.documentElement.className=document.documentElement.className;
+   sincronizarTemaJanela();
    w.document.body.className=document.body.className;
    root.classList.add("meet-floating");openPanel(null);
    w.document.body.append(root);
+   sincronizarTemaJanela();
+   w.document.addEventListener("click",e=>{const b=e.target?.closest?.("[data-tema-botao]");if(b)window.ZenTema?.escolher(b.dataset.temaBotao);});
    w.addEventListener("pagehide",()=>{if(pipWindow===w)restaurarJanela();},{once:true});
   }catch(e){status("Janela flutuante indisponível: "+e.message);}
  };
