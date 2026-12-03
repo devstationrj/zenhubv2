@@ -69,6 +69,22 @@
     marcar();
   }
 
+  function escolher(v) {
+    if (v !== "dia" && v !== "noite" && v !== "auto") return false;
+    escolha = v;
+    guardar(escolha);
+    aplicar();
+    return true;
+  }
+
+  // A mesma preferência é usada pela Central, Meetings e janelas destacadas.
+  window.ZenTema = { escolher: escolher };
+  window.addEventListener("storage", function (ev) {
+    if (ev.key === CHAVE || ev.key === null) {
+      escolha = guardada();
+      aplicar();
+    }
+  });
   aplicar();
 
   // A barra lateral recolhida (só ícones) também é escolha do navegador, e
@@ -83,16 +99,12 @@
     var alvo = ev.target;
     var alternar = alvo && alvo.closest ? alvo.closest("[data-tema-alternar]") : null;
     if (alternar) {
-      escolha = raiz.getAttribute("data-tema") === "noite" ? "dia" : "noite";
-      guardar(escolha);
-      aplicar();
+      escolher(raiz.getAttribute("data-tema") === "noite" ? "dia" : "noite");
       return;
     }
     var botao = alvo && alvo.closest ? alvo.closest("[data-tema-botao]") : null;
     if (!botao) return;
-    escolha = botao.getAttribute("data-tema-botao");
-    guardar(escolha);
-    aplicar();
+    escolher(botao.getAttribute("data-tema-botao"));
   });
 
   document.addEventListener("DOMContentLoaded", marcar);
