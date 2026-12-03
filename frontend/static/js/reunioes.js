@@ -519,7 +519,8 @@ const boardMulti=new Set(),boardUndo=[],boardRedo=[];let boardZoom=1,boardGrid=f
 const boardScroll=$("[data-board-scroll]");
 function selectedNodes(){return objects().filter(o=>boardMulti.has(o.id)&&boardSpace.isNode(o));}
 function resetBoardView(){boardViewport.scrollLeft=0;boardViewport.scrollTop=0;boardMulti.clear();boardUndo.length=0;boardRedo.length=0;boardZoom=1;boardGrid=false;$("[data-board-grid]").checked=false;$("[data-board-zoom-label]").textContent="100%";}
-function selectionSet(ids){boardMulti.clear();for(const id of ids)boardMulti.add(id);boardSelected=boardMulti.size===1?[...boardMulti][0]:null;boardSelectedRevision=null;drawBoard();}
+function expandBoardSelection(ids){const all=objects(),set=new Set(ids),groups=new Set(all.filter(o=>set.has(o.id)&&o.grupo).map(o=>o.grupo));for(const o of all)if(o.grupo&&groups.has(o.grupo))set.add(o.id);return [...set];}
+function selectionSet(ids){boardMulti.clear();for(const id of expandBoardSelection(ids))boardMulti.add(id);boardSelected=boardMulti.size===1?[...boardMulti][0]:null;boardSelectedRevision=null;drawBoard();}
 function positionChanges(items){return items.map(o=>({id:o.id,rev:o.rev,x:o.x,y:o.y}));}
 async function organizeBoard(next,remember=true){
  const previous=next.map(o=>objects().find(x=>x.id===o.id));
@@ -549,7 +550,11 @@ function refreshBoardPro(){
  const selected=selectedNodes(),group=$("[data-board-organize]");
  group.hidden=boardTool!=="select";
  $("[data-board-selection]").textContent=selected.length+" selecionado"+(selected.length===1?"":"s");
- $("[data-board-align]").disabled=boardBusy||selected.length<2||selected.some(o=>!editable(o));
+ $("[data-board-align]").disabled=boardBusy||selected.length<2||selected.some(o=>!editable(o)||o.grupo);
+ const structure=$("[data-board-structure]"),valid=joined&&!boardBusy&&selected.length>0&&selected.length<=50&&selected.every(editable);
+ structure.disabled=!valid;
+ for(const opt of structure.options){if(opt.value==="group")opt.disabled=selected.length<2||selected.some(o=>o.grupo);else if(opt.value==="ungroup")opt.disabled=!selected.some(o=>o.grupo);}
+
  $("[data-board-undo]").disabled=boardBusy||!boardUndo.length;$("[data-board-redo]").disabled=boardBusy||!boardRedo.length;
  $("[data-board-model]").disabled=boardBusy||!joined;$("[data-board-export]").disabled=!joined;
 }
@@ -656,9 +661,9 @@ canvas.onpointerdown=e=>{
  }else if(boardTool==="select"){
   const o=boardSpace.hit(objects(),p);
   if(!o){if(!e.shiftKey)selectionSet([]);boardGesture={start:p,marquee:[p,p],add:e.shiftKey?[...boardMulti]:[]};}
-  else if(e.shiftKey){const ids=new Set(boardMulti);if(ids.has(o.id))ids.delete(o.id);else ids.add(o.id);selectionSet([...ids]);return;}
+  else if(e.shiftKey){const ids=new Set(boardMulti),members=expandBoardSelection([o.id]),remove=ids.has(o.id);for(const id of members)remove?ids.delete(id):ids.add(id);selectionSet([...ids]);return;}
   else{
-   if(!boardMulti.has(o.id))selectBoardObject(o.id);
+   if(!boardMulti.has(o.id))selectBoardObject(o.id);else selectionSet([...boardMulti]);
    const nodes=selectedNodes();if(!nodes.length||nodes.some(x=>!editable(x)))return;
    boardGesture={start:p,originalGroup:nodes.map(x=>({...x})),movingGroup:nodes.map(x=>({...x}))};
   }
@@ -695,6 +700,17 @@ canvas.onlostpointercapture=e=>{if(e.pointerId===boardPointer){boardGesture=null
 for(const b of root.querySelectorAll("[data-board-zoom]"))b.onclick=()=>{if(boardPointer!==null)return;const n=Number(b.dataset.boardZoom);boardZoom=n?Math.max(.5,Math.min(3,Math.round((boardZoom+n*.25)*100)/100)):1;$("[data-board-zoom-label]").textContent=Math.round(boardZoom*100)+"%";resizeBoard();if(n===0){boardViewport.scrollLeft=0;boardViewport.scrollTop=0;}};
 $("[data-board-grid]").onchange=e=>{boardGrid=e.target.checked;drawBoard();};
 $("[data-board-align]").onchange=async e=>{const mode=e.target.value;e.target.value="";if(!mode)return;const next=boardSpace.align(selectedNodes(),mode);if(!next.length){status("Não há espaço suficiente para distribuir os objetos.");return;}await organizeBoard(next);};
+$("[data-board-structure]").onchange=async e=>{
+ const op=e.target.value;e.target.value="";if(!op)return;
+ const chosen=selectedNodes();if(!chosen.length||chosen.some(o=>!editable(o)))return;
+ if(chosen.some(o=>o.grupo)&&expandBoardSelection(chosen.map(o=>o.id)).length!==chosen.length){selectionSet(chosen.map(o=>o.id));status("Seleção atualizada. Repita a ação.");return;}
+ const before=new Set(objects().map(o=>o.id));
+ if(await boardAct("fluxo_estrutura",{op,boardVer:state.boardVer,itens:chosen.map(o=>({id:o.id,rev:o.rev}))})){
+  boardUndo.length=0;boardRedo.length=0;
+  if(op==="duplicate")selectionSet(objects().filter(o=>boardSpace.isNode(o)&&o.autor===uid&&!before.has(o.id)).map(o=>o.id));else selectionSet(chosen.map(o=>o.id));
+  status({group:"Blocos agrupados.",ungroup:"Blocos desagrupados.",front:"Seleção movida para frente.",back:"Seleção movida para trás.",duplicate:"Seleção duplicada."}[op]);
+ }
+};
 $("[data-board-undo]").onclick=()=>boardHistory(true);$("[data-board-redo]").onclick=()=>boardHistory(false);
 $("[data-board-model]").onchange=async e=>{const name=e.target.value;e.target.value="";if(!name)return;if((state?.board||[]).length&&!confirm("Inserir o modelo sobre o quadro atual? Os objetos existentes serão mantidos."))return;const itens=boardSpace.model(name);if(itens.length&&await boardAct("fluxo_modelo",{itens}))setBoardTool("select");};
 $("[data-board-export]").onclick=()=>{if(!joined)return;const out=canvas.ownerDocument.createElement("canvas");out.width=2000;out.height=1100;renderBoard(out,false);out.toBlob(blob=>{if(!blob)return;downloadBoard(blob,"png");},"image/png");};
