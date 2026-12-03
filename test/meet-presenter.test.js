@@ -1,3 +1,7 @@
+import {DatabaseSync} from "node:sqlite";
+import {mkdtempSync,rmSync} from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import {configurarChavesMeet,cifrarOriginal,decifrarOriginal,revisarCifrasMeet} from "../backend/web/meet-crypto.js";
 import {randomBytes,createHash} from "node:crypto";
 import {crc32} from "node:zlib";
@@ -708,4 +712,19 @@ test("Criptografia: legado, manutenção explícita, upload e download",async t=
  assert.equal((await revisarCifrasMeet(s.banco,ring,{aplicar:true})).pendentesOuConvertidos,1);
  assert.deepEqual((await baixarOriginal(s.banco,uid,old.id,1,{ring})).bytes,p);
  assert.equal((await revisarCifrasMeet(s.banco,ring)).pendentesOuConvertidos,0);
+});
+
+test("Recuperação SQLite: snapshot consistente, restauração isolada e sem sobrescrita",t=>{
+ const root=mkdtempSync(path.join(os.tmpdir(),"zen-meet-backup-test-"));t.after(()=>rmSync(root,{recursive:true,force:true}));
+ const source=path.join(root,"source.sqlite3"),dest=path.join(root,"backup"),restored=path.join(root,"restore");
+ const db=new DatabaseSync(source);t.after(()=>db.close());
+ db.exec("PRAGMA journal_mode=WAL; CREATE TABLE ficticio (id integer, valor text); INSERT INTO ficticio VALUES(1,'material ficticio');");
+ const run=(a,b)=>execFileSync(process.execPath,["scripts/meet-backup-sqlite.mjs",a,b],{stdio:"pipe"});
+ run(source,dest);
+ db.exec("INSERT INTO ficticio VALUES(2,'alteracao posterior');");
+ run(path.join(dest,"snapshot.sqlite3"),restored);
+ const copy=new DatabaseSync(path.join(restored,"snapshot.sqlite3"),{readOnly:true});
+ try{assert.equal(copy.prepare("SELECT COUNT(*) AS n FROM ficticio").get().n,1);assert.equal(copy.prepare("SELECT valor FROM ficticio").get().valor,"material ficticio");}
+ finally{copy.close();}
+ assert.throws(()=>run(source,dest));assert.equal(db.prepare("SELECT COUNT(*) AS n FROM ficticio").get().n,2);
 });
