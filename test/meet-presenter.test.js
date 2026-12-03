@@ -621,6 +621,7 @@ test("Originais: versões, integridade, ACL e upload autenticado",async t=>{
  assert.equal((await a.post(base+"original/",{id,acao:"excluir"})).status,303);
  assert.equal((await a.get(download)).status,404);
  assert.equal((await s.banco.consultar("SELECT item_id FROM core_meet_original_versao WHERE item_id=?",[id])).length,0);
+ assert.equal((await salvarOriginal(s.banco,owner,"teste.pdf",pdf,{sessaoHash:"revogada"})).status,403);
  for(let i=0;i<3;i++)assert.ok((await salvarOriginal(s.banco,owner,"teste.pdf",pdf)).id);
  assert.equal((await salvarOriginal(s.banco,owner,"teste.pdf",pdf)).status,409);
  assert.equal((await baixarOriginal(s.banco,recipient,id,1)).status,404);
