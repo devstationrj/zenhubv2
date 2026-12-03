@@ -10,7 +10,7 @@ import { guardarReuniao } from "../../dominio/agenda-reunioes.js";
 import { chamadoOrigem } from "../../dominio/integracoes-ux.js";
 import { intervaloAgendado, disponibilidadeReunioes } from "../../dominio/disponibilidade.js";
 import { validarPagina, importarGoogleSlides } from "../meet-apresentacoes.js";
-import { biblioteca,guardarPagina,trocarDocumento,paginasDisponiveis,paginaDisponivel } from "../meet-biblioteca.js";
+import { biblioteca,guardarPagina,trocarDocumento,paginasDisponiveis,paginaDisponivel,presenterControl,bumpPresenter,resetPresenterControl,alterarControlePresenter } from "../meet-biblioteca.js";
 import { alterarQuadro,boardActions,boardHistoryState } from "../meet-fluxograma.js";
 import { estadoAnotacoes, alterarAnotacoes } from "../meet-anotacoes.js";
 const TTL_P2P=2*60*60*1000,TTL_SFU=8*60*60*1000;
@@ -66,7 +66,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
   };
   const conversaAcessivel=async(req,id)=>id?chat.acessoAConversa(banco,req.usuario,id):null;
   const nome=u=>u.responsavel?.nome||u.nome||u.username;
-  const state=(r,ver=-1,anotVer=-1)=>({id:r.id,titulo:r.titulo,host:r.host,expira:r.expira,limite:r.limite,tipo:r.tipo,chamada:r.chamada||null,modo:media?"sfu":"p2p",orador:r.presentes.has(r.orador)?r.orador:null,participantes:[...r.presentes.values()].map(({id,nome,mao,maoDesde,mute,consent,instancia,camera,microfone,tela,externo})=>({id,nome,mao,maoDesde:mao?maoDesde||0:0,externo:!!externo,mute,consent,instancia,camera:!!camera,microfone:!!microfone,tela:!!tela})),...(ver===r.boardVer?{}:{board:r.board}),boardVer:r.boardVer,boardHistory:boardHistoryState(r),slides:r.slides,slide:r.slide,apresentacao:r.apresentacao?{id:r.apresentacao.id,nome:r.apresentacao.nome,indice:r.apresentacao.indice,total:r.apresentacao.total,documento:r.anotDocumento,navegacaoLivre:!!r.navegacaoLivre,paginas:paginasDisponiveis(r),anotacoes:estadoAnotacoes(r,anotVer)}:null,chatReuniao:r.chatReuniao||[],rec:r.rec});
+  const state=(r,ver=-1,anotVer=-1)=>({id:r.id,titulo:r.titulo,host:r.host,expira:r.expira,limite:r.limite,tipo:r.tipo,chamada:r.chamada||null,modo:media?"sfu":"p2p",orador:r.presentes.has(r.orador)?r.orador:null,participantes:[...r.presentes.values()].map(({id,nome,mao,maoDesde,mute,consent,instancia,camera,microfone,tela,externo})=>({id,nome,mao,maoDesde:mao?maoDesde||0:0,externo:!!externo,mute,consent,instancia,camera:!!camera,microfone:!!microfone,tela:!!tela})),...(ver===r.boardVer?{}:{board:r.board}),boardVer:r.boardVer,boardHistory:boardHistoryState(r),presenterControl:presenterControl(r),slides:r.slides,slide:r.slide,apresentacao:r.apresentacao?{id:r.apresentacao.id,nome:r.apresentacao.nome,indice:r.apresentacao.indice,total:r.apresentacao.total,documento:r.anotDocumento,navegacaoLivre:!!r.navegacaoLivre,paginas:paginasDisponiveis(r),anotacoes:estadoAnotacoes(r,anotVer)}:null,chatReuniao:r.chatReuniao||[],rec:r.rec});
   const noCache=(req,res,next)=>{res.set("Cache-Control","no-store");next();};
   if(media)app.get(base+"sdk/",auth,noCache,(_req,res)=>res.type("application/javascript").sendFile(media.sdkFile));
   app.get(base,auth,noCache,async(req,res)=>{
@@ -357,6 +357,9 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     }else if(boardActions.has(acao)){
       if(ator.externo)return fail(res,"Quadro indisponível para convidados externos.",403);
       const erro=alterarQuadro(r,uid,host,acao,d);if(erro)return fail(res,erro.erro,erro.status);
+    }else if(acao==="presenter_controle"||acao==="presenter_pagina_cache"){
+      if(ator.externo)return fail(res,"Controle indisponível para convidados externos.",403);
+      const erro=alterarControlePresenter(r,uid,host,acao,d,randomUUID);if(erro)return fail(res,erro.erro,erro.status);
     }else if(acao==="presenter_exportar"){
       if(!host)return fail(res,"Somente o organizador.",403);
       const doc=biblioteca(r).get(d.documento);
@@ -367,13 +370,14 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
       if(!host)return fail(res,"Somente o organizador.",403);
       r.navegacaoLivre=d.valor===true;
     }else if(acao==="apresentar_pagina"){
-      if(!host)return fail(res,"Somente o organizador apresenta.",403);
+      if(!host)return fail(res,"Somente o organizador publica arquivos.",403);
+      if(presenterControl(r).uid!==uid)return fail(res,"Retome o controle antes de publicar páginas.",409);
       const a=validarPagina(d);if(!a)return fail(res,"Página inválida ou acima do limite.",422);
       const documento=typeof d.documento==="string"&&/^[0-9a-f-]{36}$/.test(d.documento)?d.documento:randomUUID();
       const pagina={...a,id:randomUUID()};
       if(!guardarPagina(r,documento,pagina))return fail(res,"Biblioteca temporária cheia ou documento incompatível. Encerre a reunião ou compartilhe a tela.",409);
       trocarDocumento(r,documento);r.anotVersao++;r.anotLaser=null;
-      r.apresentacao=pagina;r.slides=[];r.slide=0;
+      r.apresentacao=pagina;r.slides=[];r.slide=0;bumpPresenter(r);
       if(r.agendada){
         await banco.executar("INSERT INTO core_meet_apresentacao_historico (reuniao_id,documento,nome,total,primeira,ultima) VALUES (?,?,?,?,?,?) ON CONFLICT(reuniao_id,documento) DO UPDATE SET ultima=excluded.ultima",[r.id,documento,a.nome,a.total,Date.now(),Date.now()]);
       }
@@ -386,14 +390,16 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
       if(Date.now()-(p.ultimoChat||0)<500)return fail(res,"Aguarde antes de enviar outra mensagem.",429);
       p.ultimoChat=Date.now();r.chatReuniao??=[];r.chatReuniao.push({id:randomUUID(),autor:uid,nome:p.nome,texto:mensagem,hora:Date.now()});if(r.chatReuniao.length>60)r.chatReuniao.shift();
     }else if(acao==="parar_apresentacao"){
-      if(!host)return fail(res,"Somente o organizador.",403);r.apresentacao=null;trocarDocumento(r,null);r.slides=[];r.slide=0;
+      if(!host)return fail(res,"Somente o organizador.",403);r.apresentacao=null;trocarDocumento(r,null);r.slides=[];r.slide=0;resetPresenterControl(r);
     }else if(acao==="slides"){
       if(!host)return fail(res,"Somente o organizador apresenta slides internos.",403);
+      if(presenterControl(r).uid!==uid)return fail(res,"Retome o controle antes de publicar slides.",409);
       if(!Array.isArray(d.slides)||d.slides.length>30||d.slides.some(s=>typeof s!=="string"||s.length>2000))return fail(res,"Apresentação inválida.");
-      r.apresentacao=null;trocarDocumento(r,null);r.slides=d.slides;r.slide=0;
+      r.apresentacao=null;trocarDocumento(r,null);r.slides=d.slides;r.slide=0;bumpPresenter(r);
     }else if(acao==="slide"){
       if(!host)return fail(res,"Somente o organizador.",403);
-      if(!Number.isInteger(d.indice)||d.indice<0||d.indice>=r.slides.length)return fail(res,"Slide inválido.");r.slide=d.indice;
+      if(presenterControl(r).uid!==uid)return fail(res,"Retome o controle antes de navegar.",409);
+      if(!Number.isInteger(d.indice)||d.indice<0||d.indice>=r.slides.length)return fail(res,"Slide inválido.");r.slide=d.indice;bumpPresenter(r);
     }else if(acao==="rec_pedir"){
       if(!host||r.rec!=="off")return fail(res,"Ação indisponível.",403);
       r.rec="pending";for(const q of r.presentes.values())q.consent=q.id===uid;
