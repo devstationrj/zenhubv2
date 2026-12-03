@@ -916,3 +916,14 @@ test("Quiet Stage: controles essenciais e disclosures preservam ações",()=>{
  assert.match(lib,/<details class="library-material meet-material-accordion"/);assert.match(lib,/meet-material-body/);assert.match(lib,/name="acao" value="excluir"/);
  assert.match(hub,/data-meet-kebab/);assert.match(hub,/Confirmar cancelamento/);assert.match(js,/meet-person-options/);assert.match(js,/contents.append\(volume\)/);
 });
+
+test("Quiet Stage: kebab fecha fora e Escape restaura foco",()=>{
+ const context={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-management.js","utf8"),context);
+ const events={},summary={focus(){this.focused=true;}},menu={open:true,contains:t=>t===inside,querySelector:()=>summary},inside={closest:sel=>sel==="dialog[open]"?null:menu},outside={closest:()=>null};
+ const doc={documentElement:{dataset:{}},addEventListener(k,fn){events[k]=fn;},querySelectorAll:()=>[menu]};
+ context.window.ZenMeetManagement.wireKebabs(doc);
+ events.click({target:inside});assert.equal(menu.open,true);
+ events.click({target:outside});assert.equal(menu.open,false);
+ menu.open=true;let prevented=false,stopped=false;events.keydown({target:inside,key:"Escape",preventDefault(){prevented=true;},stopPropagation(){stopped=true;}});
+ assert.equal(menu.open,false);assert.equal(summary.focused,true);assert.equal(prevented,true);assert.equal(stopped,true);
+});
