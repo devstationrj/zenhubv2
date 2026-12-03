@@ -371,7 +371,7 @@ $("[data-internal-invite-submit]")?.addEventListener("click",async()=>{
 function renderPeople(s){
  const people=$("[data-people]"),query=($("[data-people-search]")?.value||"").trim().toLocaleLowerCase("pt-BR");
  const filter=$("[data-people-filter]")?.value||"all";
- const sig=JSON.stringify([query,filter,s.rec,s.host,s.orador,s.participantes]);if(sig===peopleSignature)return;const focused=people.ownerDocument.activeElement;if(focused&&people.contains(focused)&&focused.closest(".meet-person-options[open]"))return;const opened=new Set([...people.querySelectorAll(".meet-person-options[open]")].map(el=>el.dataset.person));peopleSignature=sig;people.replaceChildren();
+ const sig=JSON.stringify([query,filter,s.rec,s.host,s.orador,s.participantes]);if(sig===peopleSignature)return;const focused=people.ownerDocument.activeElement,focusedMenu=focused&&people.contains(focused)?focused.closest(".meet-person-options[open]"):null;if(focusedMenu&&s.participantes.some(p=>String(p.id)===focusedMenu.dataset.person))return;const opened=new Set([...people.querySelectorAll(".meet-person-options[open]")].map(el=>el.dataset.person));peopleSignature=sig;people.replaceChildren();
  const queue=filaMao(s),rows=[...s.participantes].sort((a,b)=>Number(b.mao)-Number(a.mao)||(a.mao&&b.mao?a.maoDesde-b.maoDesde:0)||Number(b.id===s.orador)-Number(a.id===s.orador)||Number(b.id===s.host)-Number(a.id===s.host)||a.nome.localeCompare(b.nome,"pt-BR"));
  for(const p of rows){
   if(query&&!p.nome.toLocaleLowerCase("pt-BR").includes(query))continue;
@@ -396,6 +396,7 @@ function renderPeople(s){
  }
  if(!people.children.length){const p=document.createElement("p");p.className="meet-people-empty";p.textContent="Nenhum participante encontrado.";people.append(p);}
 }
+$("[data-people]")?.addEventListener("focusout",()=>queueMicrotask(()=>{if(joined&&state)renderPeople(state);}));
 $("[data-people-search]")?.addEventListener("input",()=>{if(state)renderPeople(state);});
 $("[data-people-filter]")?.addEventListener("change",()=>{if(state)renderPeople(state);});
 function updatePresenterClock(s=state){
@@ -680,7 +681,7 @@ window.addEventListener("resize",resizeBoard);
 const pt=e=>boardSpace.point(canvas.getBoundingClientRect(),e.clientX,e.clientY);
 const colorInput=$("[data-color]"),swatches=[...root.querySelectorAll("[data-board-color]")];
 function syncBoardColor(){for(const b of swatches)b.setAttribute("aria-pressed",String(b.dataset.boardColor.toLowerCase()===colorInput.value.toLowerCase()));$(".whiteboard-tool-menu")?.style.setProperty("--wb-current-color",colorInput.value);}
-for(const b of swatches)b.addEventListener("click",()=>{colorInput.value=b.dataset.boardColor;syncBoardColor();const prop=$('[data-board-prop="cor"]');if(boardTool==="select"&&prop)prop.value=colorInput.value;});
+for(const b of swatches)b.addEventListener("click",()=>{colorInput.value=b.dataset.boardColor;syncBoardColor();const prop=$('[data-board-prop="cor"]');if(boardTool==="select"&&prop)prop.value=colorInput.value;const menu=b.closest("details");if(menu){menu.open=false;menu.querySelector("summary")?.focus();}});
 colorInput.addEventListener("input",()=>{syncBoardColor();const prop=$('[data-board-prop="cor"]');if(boardTool==="select"&&prop)prop.value=colorInput.value;});colorInput.addEventListener("change",syncBoardColor);
 function cancelBoardStroke(){boardGesture=null;const id=boardPointer;boardPointer=null;drawStroke=null;if(id!==null&&canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);drawBoard();}
 function appendBoardPoint(e){
@@ -740,7 +741,7 @@ async function boardAct(action,data){
  try{return await act(action,data);}finally{boardBusy=false;drawBoard();}
 }
 toolInput.addEventListener("change",()=>{cancelBoardStroke();boardGesture=null;setBoardTool(toolInput.value);});
-for(const b of root.querySelectorAll("[data-board-quick]"))b.addEventListener("click",()=>{cancelBoardStroke();setBoardTool(b.dataset.boardQuick);});
+for(const b of root.querySelectorAll("[data-board-quick]"))b.addEventListener("click",()=>{cancelBoardStroke();setBoardTool(b.dataset.boardQuick);const menu=b.closest("details");if(menu){menu.open=false;toolInput.focus();}});
 function closeBoardInspector(focus=false){boardInspectorOpen=false;refreshBoardInspector();if(focus)$("[data-board-inspector-toggle]").focus();}
 $("[data-board-inspector-toggle]").onclick=()=>{if(boardTool!=="select"){cancelBoardStroke();setBoardTool("select");boardInspectorOpen=true;refreshBoardInspector();}else{boardInspectorOpen=!boardInspectorOpen;refreshBoardInspector();}if(boardInspectorOpen)objectInput.focus();};
 $("[data-board-inspector-close]").onclick=()=>closeBoardInspector(true);
@@ -1182,7 +1183,7 @@ async function importarGoogle(){
 root.addEventListener("click",async e=>{
  const b=e.target.closest("[data-action]");if(!b||!joined)return;
  const a=b.dataset.action;if((actionBusy||settingsBusy)&&a!=="leave")return;
- if(a==="leave"&&(actionBusy||settingsBusy)){request("sair").catch(()=>{});cleanup();status("Você saiu da reunião.");return;}const menu=b.closest(".meet-more-menu");if(menu)menu.open=false;actionBusy=true;
+ if(a==="leave"&&(actionBusy||settingsBusy)){request("sair").catch(()=>{});cleanup();status("Você saiu da reunião.");return;}const menu=b.closest(".meet-more-menu");if(menu){menu.open=false;menu.querySelector("summary")?.focus();}actionBusy=true;
  try{
  if(a==="mic"){if(mic){stopMic();await syncTracks();}else await startMic();}
  else if(a==="cam"){if(camera){stopCamera();await syncTracks();}else await startCamera();}
