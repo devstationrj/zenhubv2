@@ -92,3 +92,10 @@
 .meet-room .studio-footer .studio-annotation-info{order:-1;color:var(--mt-muted);font-size:11px;max-width:260px;line-height:1.4}
 .meet-room .studio-footer .studio-annotation-trigger [data-studio-tool-label]{display:inline}
 @media(max-width:520px){.meet-room .studio-footer{gap:5px;padding:5px 8px}.meet-room .studio-footer .studio-annotation-trigger{min-height:32px;padding:5px 8px}.meet-room .studio-footer .studio-quick-pen{min-height:32px;padding:5px}.meet-room .studio-footer .studio-annotation-panel{left:-40px;right:auto;width:min(290px,calc(100vw - 24px));max-height:50dvh}}
+
+.meet-room .presenter-pro-timers{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 0;border-bottom:1px solid var(--mt-line)}
+.meet-room .presenter-pro-timers>div{display:grid;gap:5px;min-width:0}
+.meet-room .presenter-pro-timers small{font-size:10px;color:var(--mt-muted)}
+.meet-room .presenter-pro-timers output{font-size:18px;font-weight:650;font-variant-numeric:tabular-nums;color:var(--mt-ink)}
+.meet-room .presenter-pro-timers>button{grid-column:1/-1;white-space:normal}
+.meet-room [data-present-next-text]{white-space:pre-wrap;overflow-wrap:anywhere;max-height:140px;overflow:auto;background:var(--mt-raised);border:1px solid var(--mt-line);border-radius:var(--mt-radius-control);padding:8px}
