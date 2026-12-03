@@ -39,6 +39,12 @@ const PARECE_EXEMPLO = /troque-esta-chave|insegura|changeme|exemplo/i;
  * Monta a configuracao a partir de variaveis de ambiente.
  * Funcao pura (recebe o ambiente) para poder ser testada.
  */
+export function configuracaoMeetGoogle(env={}){
+  if(env.MEET_GOOGLE_PICKER_ENABLED!=="1")return null;
+  const clientId=String(env.MEET_GOOGLE_CLIENT_ID||"").trim(),apiKey=String(env.MEET_GOOGLE_API_KEY||"").trim(),appId=String(env.MEET_GOOGLE_APP_ID||"").trim();
+  if(!/^[A-Za-z0-9_-]{10,180}\.apps\.googleusercontent\.com$/.test(clientId)||!/^AIza[A-Za-z0-9_-]{30,80}$/.test(apiKey)||!/^\d{6,20}$/.test(appId))return null;
+  return {clientId,apiKey,appId};
+}
 export function montarConfig(env = process.env, raiz = RAIZ) {
   const debug = booleano(env.DEBUG, false);
   const producao = !debug;
@@ -71,6 +77,7 @@ export function montarConfig(env = process.env, raiz = RAIZ) {
   const mfaKey=env.MFA_KEY?chaveMfa(env.MFA_KEY):null;
   if(env.MFA_KEY&&!mfaKey)throw Error("MFA_KEY inválida: use 32 bytes aleatórios em base64url.");
   return {
+    meetGooglePicker: configuracaoMeetGoogle(env),
     mfaKey,
     mfaPiloto: Boolean(mfaKey && env.MFA_PILOTO==="1" && (debug || /^postgres(ql)?:/.test(env.DATABASE_URL||""))),
     debug,
