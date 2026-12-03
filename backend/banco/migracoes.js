@@ -415,6 +415,14 @@ export const MIGRACOES = [
       "CREATE INDEX core_meet_deck_setor ON core_meet_deck_salvo(setor,criado)"
     ]);
   } },
+  { id:"0057_meet_biblioteca_individual", descricao:"Compartilhamentos individuais de quadros e apresentações.", async aplicar(tx){
+    await tx.executarDdl([
+      "CREATE TABLE core_meet_quadro_acesso (item_id varchar(36) NOT NULL REFERENCES core_meet_quadro_salvo(id) ON DELETE CASCADE, usuario_id integer NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE, slot integer NOT NULL CHECK(slot BETWEEN 1 AND 20), PRIMARY KEY(item_id,usuario_id), UNIQUE(item_id,slot))",
+      "CREATE INDEX core_meet_quadro_acesso_usuario ON core_meet_quadro_acesso(usuario_id)",
+      "CREATE TABLE core_meet_deck_acesso (item_id varchar(36) NOT NULL REFERENCES core_meet_deck_salvo(id) ON DELETE CASCADE, usuario_id integer NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE, slot integer NOT NULL CHECK(slot BETWEEN 1 AND 20), PRIMARY KEY(item_id,usuario_id), UNIQUE(item_id,slot))",
+      "CREATE INDEX core_meet_deck_acesso_usuario ON core_meet_deck_acesso(usuario_id)"
+    ]);
+  } },
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */
