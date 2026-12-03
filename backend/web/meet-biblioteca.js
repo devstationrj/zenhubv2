@@ -26,3 +26,38 @@ export function paginaDisponivel(r,id,uid){
  if(!r.navegacaoLivre||uid<0||!r.apresentacao)return null;
  return [...(biblioteca(r).get(r.anotDocumento)?.paginas.values()||[])].find(p=>p.id===id)||null;
 }
+
+/* Delegation is tied to presence, not just the account. */
+export function presenterControl(r){
+ const lease=r.presenterLease,p=lease&&r.presentes.get(lease.uid);
+ if(lease&&(!p||p.externo||p.instancia!==lease.instancia)){
+  r.presenterLease=null;r.presenterVer=(r.presenterVer||0)+1;
+ }
+ return {uid:r.presenterLease?.uid??r.host,versao:r.presenterVer||0};
+}
+export function bumpPresenter(r){r.presenterVer=(r.presenterVer||0)+1;}
+export function resetPresenterControl(r){r.presenterLease=null;bumpPresenter(r);}
+export function alterarControlePresenter(r,uid,host,acao,d,uuid){
+ const err=(erro,status=400)=>({erro,status}),control=presenterControl(r);
+ if(d.versao!==control.versao)return err("Controle atualizado. Tente novamente.",409);
+ if(acao==="presenter_controle"){
+  if(!host&&!(control.uid===uid&&d.usuario===r.host))return err("Somente o organizador delega o controle.",403);
+  if(d.usuario===r.host){resetPresenterControl(r);return null;}
+  if(!r.apresentacao&&!r.slides?.length)return err("Inicie uma apresentação primeiro.",409);
+  const p=r.presentes.get(d.usuario);
+  if(!Number.isSafeInteger(d.usuario)||d.usuario<=0||!p||p.externo)return err("Participante interno indisponível.",403);
+  r.presenterLease={uid:p.id,instancia:p.instancia};bumpPresenter(r);return null;
+ }
+ if(acao!=="presenter_pagina_cache"||control.uid!==uid)return err("Você não controla a apresentação.",403);
+ if(r.apresentacao){
+  if(d.documento!==r.anotDocumento||d.pagina!==r.apresentacao.id)return err("A página mudou. Tente novamente.",409);
+  const page=biblioteca(r).get(r.anotDocumento)?.paginas.get(d.indice);
+  if(!Number.isInteger(d.indice)||!page)return err("Página não disponível no cache.",409);
+  const nova={...page,id:uuid()};biblioteca(r).get(r.anotDocumento).paginas.set(d.indice,nova);
+  r.apresentacao=nova;r.anotVersao=(r.anotVersao||0)+1;r.anotLaser=null;
+ }else{
+  if(d.documento!==null||d.pagina!==r.slide||!Number.isInteger(d.indice)||d.indice<0||d.indice>=r.slides.length)return err("Slide atualizado ou indisponível.",409);
+  r.slide=d.indice;
+ }
+ bumpPresenter(r);return null;
+}
