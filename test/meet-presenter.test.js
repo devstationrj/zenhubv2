@@ -17,6 +17,8 @@ test("Meetings Core: perfis, preferências, qualidade, volume e recuperação",(
  assert.equal(core.preferences({quality:"invalid"}).quality,"balanced");
  assert.equal(core.preferences({noise:false}).noise,false);
  assert.equal(core.videoConstraints("high","cam").width.ideal,1280);
+ assert.equal(core.preferences({quality:"fullhd"}).quality,"fullhd");
+ const fullhd=core.videoConstraints("fullhd","cam");assert.equal(fullhd.width.ideal,1920);assert.equal(fullhd.height.ideal,1080);assert.equal(fullhd.frameRate.ideal,30);assert.equal(fullhd.frameRate.max,30);assert.equal(fullhd.deviceId.exact,"cam");
  assert.equal(core.videoConstraints("economy").frameRate.max,15);
  assert.equal(core.audioConstraints(core.preferences({agc:false}),"mic").autoGainControl,false);
  assert.equal(core.audioConstraints(core.preferences(),"mic").deviceId.exact,"mic");
@@ -169,6 +171,7 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
   assert.match(page.texto,/meet-core\.js/);
   assert.match(page.texto,/data-core-quality="pre"/);
   assert.match(page.texto,/data-core-quality="live"/);
+  assert.equal((page.texto.match(/<option value="fullhd">/g)||[]).length,2);
   assert.match(page.texto,/data-core-reconnect hidden/);
   assert.match(page.texto,/data-chat-hands hidden/);
   assert.match(page.texto,/data-board-prop="corTexto"/);
