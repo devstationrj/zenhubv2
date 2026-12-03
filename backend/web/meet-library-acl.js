@@ -1,5 +1,5 @@
 import {perfilCorporativo,setorValido} from "../dominio/corporativo.js";
-const tables={quadro:{table:"core_meet_quadro_salvo",grants:"core_meet_quadro_acesso",count:"objetos"},deck:{table:"core_meet_deck_salvo",grants:"core_meet_deck_acesso",count:"paginas"}};
+const tables={quadro:{table:"core_meet_quadro_salvo",grants:"core_meet_quadro_acesso",count:"objetos"},deck:{table:"core_meet_deck_salvo",grants:"core_meet_deck_acesso",count:"paginas"},original:{table:"core_meet_original_salvo",grants:"core_meet_original_acesso",count:"versoes"}};
 const err=(erro,status=400)=>({erro,status});
 const validId=id=>typeof id==="string"&&/^[0-9a-f-]{36}$/.test(id);
 export async function acessosIndividuais(banco,tipo,uid){
@@ -17,16 +17,17 @@ export function combinarBiblioteca(own,shared,direct){
  }
  return [...result.values()];
 }
-export async function listarBibliotecaCentral(banco,uid){
+export async function listarBibliotecaCentral(banco,uid,originais=false){
  const perfil=await perfilCorporativo(banco,uid),setor=setorValido(perfil?.setor)?perfil.setor:null;
  const grupos=[];
  for(const [tipo,t] of Object.entries(tables)){
+  if(tipo==="original"&&!originais)continue;
   const fields="id,owner_id,titulo,setor,tamanho,"+t.count+",criado";
   const own=await banco.consultar("SELECT "+fields+" FROM "+t.table+" WHERE owner_id=? ORDER BY criado DESC",[uid]);
   const shared=setor?await banco.consultar("SELECT "+fields+" FROM "+t.table+" WHERE setor=? AND owner_id<>? ORDER BY criado DESC LIMIT 100",[setor,uid]):[];
   const direct=await acessosIndividuais(banco,tipo,uid);
   const grants=await banco.consultar("SELECT g.item_id,g.usuario_id,u.username,r.nome AS nome,u.is_active FROM "+t.grants+" g JOIN "+t.table+" a ON a.id=g.item_id JOIN auth_user u ON u.id=g.usuario_id LEFT JOIN core_responsavel r ON r.usuario_id=u.id WHERE a.owner_id=? ORDER BY g.item_id,u.username",[uid]);
-  grupos.push({tipo,nome:tipo==="quadro"?"Quadros brancos":"Apresentações",limite:tipo==="quadro"?20:5,itens:combinarBiblioteca(own,shared,direct).map(x=>({...x,proprio:Number(x.owner_id)===uid,acessos:grants.filter(g=>g.item_id===x.id)}))});
+  grupos.push({tipo,nome:tipo==="quadro"?"Quadros brancos":tipo==="deck"?"Apresentações rasterizadas":"Documentos originais",limite:tipo==="quadro"?20:tipo==="deck"?5:3,itens:combinarBiblioteca(own,shared,direct).map(x=>({...x,proprio:Number(x.owner_id)===uid,acessos:grants.filter(g=>g.item_id===x.id)}))});
  }
  return {grupos,setor};
 }
