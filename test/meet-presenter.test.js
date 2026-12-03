@@ -4,7 +4,7 @@ import {execFileSync} from "node:child_process";
 import {readFileSync} from "node:fs";
 import vm from "node:vm";
 import {subir} from "./apoio-web.js";
-import {guardarPagina,trocarDocumento,paginaDisponivel,paginasDisponiveis} from "../backend/web/meet-biblioteca.js";
+import {guardarPagina,trocarDocumento,paginaDisponivel,paginasDisponiveis,presenterControl,alterarControlePresenter} from "../backend/web/meet-biblioteca.js";
 import {alterarAnotacoes,estadoAnotacoes} from "../backend/web/meet-anotacoes.js";
 import {alterarFluxo,alterarQuadro,boardHistoryState} from "../backend/web/meet-fluxograma.js";
 import {urlGoogleSlides} from "../backend/web/meet-apresentacoes.js";
@@ -355,4 +355,22 @@ test("Whiteboard 03B.3: arquivo portátil e SVG sem conteúdo ativo",()=>{
  assert.equal(alterarQuadro(target,2,true,"quadro_undo",{boardVer:target.boardVer}),null);assert.equal(target.board.length,0);
  const ctx={save(){},restore(){},measureText(s){return {width:s.length*5}}},shape={tipo:"processo",id:"x",x:.1,y:.1,w:.3,h:.3,cor:"#345fc9",texto:'<script>alert("x")</script>'},stroke={id:"s",pontos:[[0,0],[.05,.05]],cor:"#000000"};
  const svg=api.toSVG([shape,stroke],ctx);assert.ok(svg.includes("&lt;script&gt;"));assert.ok(!svg.includes("<script>"));assert.ok(svg.includes("<polyline"));assert.equal(api.eraseHit([shape],[.15,.15]).id,"x");assert.equal(api.eraseHit([stroke],[.025,.025]).id,"s");
+});
+
+test("Presenter: controle delegado, cache, revogação e instância",()=>{
+ const r={host:1,presentes:new Map([[1,{id:1,instancia:"a"}],[2,{id:2,instancia:"b"}],[-3,{id:-3,instancia:"c",externo:true}]]),slides:["A","B"],slide:0};
+ let n=0;const uuid=()=>String(++n),act=(u,a,d)=>alterarControlePresenter(r,u,u===1,a,{versao:presenterControl(r).versao,...d},uuid);
+ assert.equal(act(2,"presenter_controle",{usuario:2}).status,403);
+ assert.equal(act(1,"presenter_controle",{usuario:-3}).status,403);
+ assert.equal(act(1,"presenter_controle",{usuario:2}),null);assert.equal(presenterControl(r).uid,2);
+ assert.equal(act(1,"presenter_pagina_cache",{documento:null,pagina:0,indice:1}).status,403);
+ assert.equal(act(2,"presenter_pagina_cache",{documento:null,pagina:0,indice:1}),null);assert.equal(r.slide,1);
+ assert.equal(act(2,"presenter_pagina_cache",{documento:null,pagina:0,indice:0}).status,409);
+ assert.equal(act(2,"presenter_controle",{usuario:1}),null);assert.equal(presenterControl(r).uid,1);
+ const page={id:"old",nome:"a.pdf",total:2,indice:0,bytes:Buffer.from([1])};assert.equal(guardarPagina(r,"doc",page),true);trocarDocumento(r,"doc");r.apresentacao=page;r.slides=[];
+ assert.equal(act(1,"presenter_controle",{usuario:2}),null);
+ assert.equal(act(2,"presenter_pagina_cache",{documento:"doc",pagina:"old",indice:1}).status,409);
+ assert.equal(act(2,"presenter_pagina_cache",{documento:"doc",pagina:"old",indice:0}),null);assert.notEqual(r.apresentacao.id,"old");
+ r.presentes.set(2,{id:2,instancia:"nova"});assert.equal(presenterControl(r).uid,1);
+ assert.equal(act(2,"presenter_pagina_cache",{documento:"doc",pagina:r.apresentacao.id,indice:0}).status,403);
 });
