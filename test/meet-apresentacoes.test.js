@@ -52,3 +52,13 @@ test("Google Picker: endpoints fixos e PDF limitado",async()=>{
  await assert.rejects(()=>api.readPdf(new Response("%PDF-1.7",{headers:{"content-type":"application/pdf","content-length":"12000000"}})));
  await assert.rejects(()=>api.downloadSelected({id},"fake-token",undefined,async()=>new Response(JSON.stringify({id,mimeType:"application/pdf",capabilities:{canDownload:false}}))));
 });
+
+test("Office: números, porcentagens, datas e visibilidade de abas",()=>{
+ const ctx={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-importar.js","utf8"),ctx);const api=ctx.window.ZenMeetImport;
+ assert.equal(api.formatCell("1234.56",4),"1.234,56");assert.equal(api.formatCell("0.125",10),"12,50%");assert.equal(api.formatCell("0.5",20),"12:00");
+ assert.equal(api.formatCell("60",14),"29/02/1900");assert.equal(api.formatCell("1",14,true),"02/01/1904");assert.equal(api.formatCell("1",14,false),"01/01/1900");
+ assert.equal(api.formatCell("00123",0),"00123");assert.equal(api.formatCell("abc",4),"abc");
+ assert.equal(api.visibleSheet("hidden"),false);assert.equal(api.visibleSheet("veryHidden"),false);assert.equal(api.visibleSheet("visible"),true);assert.equal(api.visibleSheet(null),true);
+ assert.equal(api.xmlTrue("0",true),false);assert.equal(api.xmlTrue(null,true),true);assert.equal(api.xmlTrue("1"),true);
+ assert.equal(api.fontSpec(24,true,true,"Liberation Sans"),'italic bold 24px "Liberation Sans", Arial');assert.equal(api.fontSpec(24,false,false,'bad";url(x)'),"24px Arial");
+});
