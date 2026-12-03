@@ -42,3 +42,5 @@
 .meet-room .whiteboard-pro-group output,.meet-room .whiteboard-pro-group label{font-size:11px;color:var(--mt-muted);white-space:nowrap}
 .meet-room .whiteboard-pro-group label{display:flex;gap:5px;align-items:center}.meet-room .whiteboard-pro-group input[type=checkbox]{width:14px;height:14px;min-height:0;accent-color:var(--mt-accent)}
 @media(max-width:650px){.meet-room .whiteboard-pro-bar{padding:5px 7px;gap:5px}.meet-room .whiteboard-pro-group+.whiteboard-pro-group{border:0;padding-left:0}}
+
+.meet-room .whiteboard-viewport canvas[data-tool=erase]{cursor:crosshair}
