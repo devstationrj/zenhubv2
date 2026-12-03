@@ -1,5 +1,5 @@
 import {randomUUID} from "node:crypto";
-const shapes=new Set(["processo","decisao","inicio","dados","texto"]),color=v=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v),num=v=>typeof v==="number"&&Number.isFinite(v),label=v=>typeof v==="string"&&v.length<=160;
+const shapes=new Set(["processo","decisao","inicio","dados","texto","postit"]),color=v=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v),num=v=>typeof v==="number"&&Number.isFinite(v),label=v=>typeof v==="string"&&v.length<=160;
 const box=d=>[d.x,d.y,d.w,d.h].every(num)&&d.x>=0&&d.y>=0&&d.w>=.025&&d.h>=.035&&d.x+d.w<=1.000000001&&d.y+d.h<=1.000000001;
 function propriedades(d,old={}){
  const p={corTexto:d.corTexto??old.corTexto??d.cor,preenchimento:d.preenchimento??old.preenchimento??"#ffffff",fonte:d.fonte??old.fonte??15,negrito:d.negrito??old.negrito??false,alinhamento:d.alinhamento??old.alinhamento??"center",borda:d.borda??old.borda??2.5,auto:d.auto??old.auto??true};
@@ -9,6 +9,35 @@ function propriedades(d,old={}){
 export function alterarFluxo(r,uid,host,acao,d){
  const err=(erro,status=400)=>({erro,status});
  const get=id=>typeof id==="string"&&/^[0-9a-f-]{36}$/.test(id)?r.board.find(o=>o.id===id):null,node=id=>{const o=get(id);return o&&shapes.has(o.tipo)?o:null;};
+ // Atomic edit of positions. All objects must still have the expected revision.
+ if(acao==="fluxo_organizar"){
+  if(!Array.isArray(d.itens)||!d.itens.length||d.itens.length>50||new Set(d.itens.map(x=>x?.id)).size!==d.itens.length)return err("Seleção inválida.");
+  const changes=[];
+  for(const v of d.itens){const o=v&&node(v.id);if(!o||o.rev!==v.rev)return err("Seleção desatualizada. Selecione novamente.",409);
+   if(!host&&o.autor!==uid)return err("Você não pode mover todos os objetos selecionados.",403);
+   if(!box({...o,x:v.x,y:v.y}))return err("Posição fora do quadro.");
+   changes.push([o,v]);
+  }
+  for(const [o,v] of changes){o.x=v.x;o.y=v.y;o.rev++;}
+  r.boardVer++;return null;
+ }
+ // Template insertion is all-or-nothing. The server allocates IDs and validates
+ // local indices, so connectors can only reference nodes in the new template.
+ if(acao==="fluxo_modelo"){
+  const itens=d.itens;if(!Array.isArray(itens)||!itens.length||itens.length>50)return err("Modelo inválido.");
+  if(r.board.length+itens.length>250)return err("Quadro cheio.",409);
+  const ids=itens.map(()=>randomUUID()),created=[];
+  for(let i=0;i<itens.length;i++){
+   const v=itens[i];if(!v||!color(v.cor)||!label(v.texto))return err("Modelo inválido.");
+   let item;
+   if(shapes.has(v.tipo)&&box(v))item={tipo:v.tipo,x:v.x,y:v.y,w:v.w,h:v.h};
+   else if(v.tipo==="conector"&&Number.isInteger(v.de)&&Number.isInteger(v.para)&&v.de!==v.para&&shapes.has(itens[v.de]?.tipo)&&shapes.has(itens[v.para]?.tipo))item={tipo:v.tipo,de:ids[v.de],para:ids[v.para]};
+   else return err("Forma ou conexão inválida.");
+   const props=propriedades(v);if(!props)return err("Propriedades inválidas.");
+   created.push({...item,...props,id:ids[i],rev:1,autor:uid,cor:v.cor,texto:v.texto});
+  }
+  r.board.push(...created);r.boardVer++;return null;
+ }
  if(acao==="fluxo_criar"){
   if(r.board.length>=250)return err("Quadro cheio.",409);
   if(!color(d.cor)||!label(d.texto))return err("Cor ou texto inválido.");
