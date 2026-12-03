@@ -95,3 +95,16 @@ window.ZenMeetAnnotations=function(root,{host,send,status}){
  return {attach,update,compor,exportar,version:()=>version};
 };
 })();
+/* Geometry of the object-fit:contain content, without the letterbox. */
+(function(root){
+ function fit(w,h,vw,vh){
+  if(![w,h,vw,vh].every(n=>Number.isFinite(n)&&n>0))return null;
+  const scale=Math.min(w/vw,h/vh),width=vw*scale,height=vh*scale;
+  return {left:(w-width)/2,top:(h-height)/2,width,height};
+ }
+ function point(rect,x,y){
+  if(!rect||rect.width<=0||rect.height<=0)return null;
+  return [Math.max(0,Math.min(1,(x-rect.left)/rect.width)),Math.max(0,Math.min(1,(y-rect.top)/rect.height))];
+ }
+ root.ZenScreenAnnotation={fit,point};
+})(typeof window!=="undefined"?window:globalThis);
