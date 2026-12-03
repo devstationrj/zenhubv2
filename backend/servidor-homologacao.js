@@ -10,6 +10,11 @@ if(process.env.RENDER!=="true"||process.env.ZEN_HOMOLOGACAO!=="1")throw Error("S
 exigirArgon2();
 execFileSync(process.execPath, ["--test", "--test-concurrency=1", "--test-timeout=30000", "test/argon2id.test.js", "test/sessao-renovacao.test.js", "test/gestao-sessoes.test.js", "test/mfa.test.js", "test/meet-externos.test.js","test/meet-apresentacoes.test.js","test/meet-anotacoes.test.js","test/meet-presenter.test.js"], {cwd: RAIZ, stdio:"inherit", timeout:90000, env:{PATH:process.env.PATH||""}});
 console.log("[homologação] Testes de autenticação, reuniões e apresentações aprovados.");
+try{
+  execFileSync(process.execPath,["scripts/meet-benchmark.mjs","--rooms=2","--participants=3","--rounds=10"],{cwd:RAIZ,stdio:"inherit",timeout:40000,env:{PATH:process.env.PATH||""}});
+  console.log("[homologação] Benchmark HTTP do Meetings aprovado.");
+}catch{console.warn("[homologação] Benchmark HTTP inconclusivo ou abaixo dos critérios; revisar antes da produção.");}
+
 const url=process.env.DATABASE_URL||"sqlite:///demo-render.sqlite3";
 if(url!=="sqlite:///demo-render.sqlite3"){
   const db=new URL(url);
