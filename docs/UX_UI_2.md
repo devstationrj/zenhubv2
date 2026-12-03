@@ -298,3 +298,8 @@ Não considerar deploy bem-sucedido como aprovação de homologação.
 - Skeleton de biblioteca vinculado à requisição, aria-busy, estado vazio existente e feedback de erro. Testes estáticos; nenhum teste de navegador ou certificação de acessibilidade. Não altera APIs, geometria, armazenamento, formatos de exportação ou autorização. 
 
 - Em largura interna <760 px, selecionar não abre o inspector automaticamente; botão Propriedades abre explicitamente. Biblioteca fecha menu de arquivos e devolve foco ao menu quando fechada.
+
+### 04C.4 — Biblioteca, agenda, histórico e convidados
+- Biblioteca central: filtros locais por nome (sem acentos, múltiplos termos), tipo e propriedade, contagem de resultados, reset e estado vazio distinto de ausência de materiais. Apenas registros já autorizados e renderizados; sem consulta adicional, alteração de ACL ou exposição de conteúdo. Upload em disclosure, permissões por setor e pessoa separadas, exclusão em área própria com confirmação existente. Limites e alertas do piloto preservados.
+- Agenda: busca e filtro por papel, status disponível/agendada, confirmação explícita de cancelamento em disclosure; histórico pesquisável pelo nome do documento/reunião. Sem alterar rotas ou regras de agendamento. Controles de filtro ficam ocultos sem JS ou sem registros.
+- Convidados externos: modo legível, confirmação antes de regenerar/revogar link, espera e autorizados separados, skeleton até a primeira consulta, sem mudar lógica de autorização ou aprovar automaticamente. Upload de originais com aria-busy durante envio. Superfícies e foco seguem Quiet Stage, com movimento reduzido. Testes de filtros e contratos; validação visual e leitor de tela permanecem pendentes.
