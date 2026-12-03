@@ -83,7 +83,11 @@ function paginas(){
  for(const p of rem)for(const pub of p.trackPublications.values()){
    const yes=pub.kind==="audio"||visible.has(Number(p.identity));
    if(pub.isSubscribed!==yes)pub.setSubscribed(yes);
-   if(pub.kind==="video"&&yes&&pub.setVideoQuality)pub.setVideoQuality(pub.source===window.LivekitClient.Track.Source.ScreenShare?window.LivekitClient.VideoQuality.HIGH:window.LivekitClient.VideoQuality.LOW);
+   if(pub.kind==="video"&&yes&&pub.setVideoQuality){
+    const id=Number(p.identity),focused=presenter??pinned??(layoutMode==="speaker"?(state?.orador??activeSpeaker):null);
+    const L=window.LivekitClient,q=pub.source===L.Track.Source.ScreenShare||id===focused?L.VideoQuality.HIGH:L.VideoQuality.LOW;
+    if(pub.zenRequestedQuality!==q){pub.setVideoQuality(q);pub.zenRequestedQuality=q;}
+   }else if(!yes)delete pub.zenRequestedQuality;
  }
  $("[data-camera-count]").textContent=total+" / "+(state?.limite||50)+" participantes";
  $("[data-camera-page]").textContent=(page+1)+" / "+pages;
@@ -99,7 +103,7 @@ async function connectSfu(cred){
  const L=window.LivekitClient;if(!L||!cred)throw Error("SDK de mídia ausente. Instale o pacote local.");
  room=new L.Room({adaptiveStream:false,dynacast:true});
  const E=L.RoomEvent;
- room.on(E.ActiveSpeakersChanged,ps=>{activeSpeaker=ps.length?Number(ps[0].identity):null;layoutTiles();});
+ room.on(E.ActiveSpeakersChanged,ps=>{activeSpeaker=ps.length?Number(ps[0].identity):null;paginas();});
  room.on(E.ParticipantConnected,p=>{sfuTile(p);paginas();});
  room.on(E.ParticipantDisconnected,p=>{destroyPeer(Number(p.identity));paginas();});
  room.on(E.TrackPublished,(_pub,p)=>{sfuTile(p);paginas();});
@@ -142,6 +146,7 @@ async function restartPeer(p,manual=false){
  }catch{status("Não foi possível reconectar a mídia. Tente sair e entrar novamente.");}
  finally{p.restarting=false;}
 }
+let adaptive=core.adaptiveState(mediaPrefs.quality),cameraAdjustment=Promise.resolve(),adaptiveError="",pollLatency=null;
 let networkTimer=0,networkBusy=false,speakerHistory=null;
 function metric(n,unit){return Number.isFinite(n)?Math.round(n*10)/10+unit:"—";}
 function renderNetwork(summary,details,quality){
@@ -151,15 +156,32 @@ function renderNetwork(summary,details,quality){
  list.replaceChildren();const doc=list.ownerDocument;
  for(const [name,value] of details){const row=doc.createElement("div"),label=doc.createElement("span"),data=doc.createElement("strong");label.textContent=name;data.textContent=value;row.append(label,data);list.append(row);}
 }
+function adaptiveLabel(){
+ const track=camera?.getVideoTracks()[0],settings=track?.getSettings(),quality=adaptive.quality;
+ for(const el of root.querySelectorAll("[data-core-adaptive-status]"))el.textContent=sfu?"SFU: controle de camadas de recepção":!track?"Câmera desligada":!mediaPrefs.adaptive?"Modo fixo":share?"Adaptação pausada durante compartilhamento":adaptiveError||("Perfil efetivo: "+quality+" · "+(settings?.height?settings.height+"p":"resolução em medição"));
+}
+async function adjustAdaptive(grade){
+ if(!joined||sfu||share||settingsBusy||!mediaPrefs.adaptive){adaptive={...adaptive,badSince:null,goodSince:null,last:null};return;}
+ const track=camera?.getVideoTracks()[0];if(!track||track.readyState!=="live")return;
+ const previous=adaptive,next=core.adaptiveStep(previous,mediaPrefs.quality,grade,Date.now());
+ if(previous.quality===next.quality){adaptive=next;return;}
+ const e=epoch;
+ cameraAdjustment=(async()=>{try{
+  await track.applyConstraints(core.cameraConstraints(next.quality,mediaPrefs.quality));
+  if(joined&&epoch===e&&camera?.getVideoTracks()[0]===track){adaptive=next;adaptiveError="";}
+ }catch{if(joined&&epoch===e&&camera?.getVideoTracks()[0]===track){adaptive={...previous,badSince:null,goodSince:null,changed:Date.now()};adaptiveError="Ajuste automático indisponível no dispositivo.";}}})();
+ await cameraAdjustment;
+}
 async function networkStats(){
  if(!joined||sfu||networkBusy)return;networkBusy=true;const e=epoch;
  try{
-  const ps=[...peers.values()],rtts=[],losses=[],jitters=[],levels=[],details=[];
+  const ps=[...peers.values()],rtts=[],losses=[],jitters=[],levels=[],details=[],outgoing=[];
   for(const p of ps){
    if(p.pc.connectionState==="failed"||p.pc.connectionState==="disconnected"&&Date.now()-(p.disconnectedAt||Date.now())>=5000)restartPeer(p).catch(()=>{});
    try{
-    const stats=await p.pc.getStats(),inbound=[];let rtt=null,jitter=null,loss=null;
+    const stats=await p.pc.getStats(),inbound=[],reports=[];let rtt=null,jitter=null,loss=null;
     stats.forEach(x=>{
+     if(x.type==="outbound-rtp"||x.type==="remote-inbound-rtp")reports.push(x);
      if(x.type==="candidate-pair"&&x.state==="succeeded"&&x.nominated&&Number.isFinite(x.currentRoundTripTime))rtt=x.currentRoundTripTime*1000;
      if(x.type==="inbound-rtp"){
       if(Number.isFinite(x.packetsReceived)&&Number.isFinite(x.packetsLost))inbound.push(x);
@@ -167,6 +189,7 @@ async function networkStats(){
      }
     });
     const delta=core.countersDelta(p.lastCounters,inbound);p.lastCounters=delta.counters;loss=delta.loss;
+    const sent=core.outgoingVideo(p.videoCounters,reports);p.videoCounters=sent.counters;if(p.pc.connectionState==="connected"&&p.video?.sender.track===camera?.getVideoTracks()[0]&&camera&&!share)outgoing.push(sent);
     if(Number.isFinite(rtt))rtts.push(rtt);if(Number.isFinite(jitter))jitters.push(jitter);if(Number.isFinite(loss))losses.push(loss);
     const name=state?.participantes.find(o=>o.id===p.id)?.nome||"Participante";
     details.push([name,(p.pc.connectionState==="connected"?"Conectado":"Em conexão")+" · RTT "+metric(rtt," ms")+" · perda "+metric(loss,"%")+" · jitter "+metric(jitter," ms")]);
@@ -174,6 +197,10 @@ async function networkStats(){
   }
   if(!joined||epoch!==e)return;
   const ok=ps.filter(p=>p.pc.connectionState==="connected").length;
+  const grade=outgoing.some(v=>v.grade==="poor")?"poor":outgoing.length&&outgoing.length===ok&&ok===ps.length&&outgoing.every(v=>v.grade==="good")?"good":"unknown";
+  await adjustAdaptive(grade);if(!joined||epoch!==e)return;adaptiveLabel();
+  const rates=outgoing.filter(v=>Number.isFinite(v.bps)),send=rates.length?rates.reduce((sum,v)=>sum+v.bps,0)/1000000:null;
+  details.push(["Envio de câmera (agregado)",metric(send," Mbit/s")],["Limitação de codificador",outgoing.some(v=>v.limitedCpu)?"CPU":outgoing.some(v=>v.limitedBandwidth)?"Banda":outgoing.some(v=>v.grade==="good")?"Sem limitação reportada":"Sem dados suficientes"],["Latência HTTP da sala",metric(pollLatency," ms")],["Adaptação P2P",mediaPrefs.adaptive?(share?"Pausada":adaptiveError||adaptive.quality):"Desativada"]);
   if(micAnalyser&&micTrack?.enabled){const wave=new Float32Array(micAnalyser.fftSize);micAnalyser.getFloatTimeDomainData(wave);levels.push({id:uid,level:Math.sqrt(wave.reduce((s,x)=>s+x*x,0)/wave.length)});}
   speakerHistory=core.speaker(speakerHistory,levels,Date.now());activeSpeaker=speakerHistory?.id??null;layoutTiles();
   const max=xs=>xs.length?Math.max(...xs):null,rtt=max(rtts),loss=max(losses),jitter=max(jitters),q=core.classify({total:ps.length,connected:ok,rtt,loss,jitter});
@@ -465,7 +492,7 @@ function reconnectNotice(message){const el=$("[data-core-reconnect]");el.hidden=
 async function poll(force=false){
  if(!joined||polling||(!force&&Date.now()<nextPollAt))return;polling=true;const e=epoch;
  try{
-  const s=await request("poll",{boardVer,anotVer:annotations.version(),telaVer:state?.telaAnotacoes?.versao??-1,chatVer:state?.chatVer??-1});if(!joined||epoch!==e)return;
+  const started=performance.now(),s=await request("poll",{boardVer,anotVer:annotations.version(),telaVer:state?.telaAnotacoes?.versao??-1,chatVer:state?.chatVer??-1});if(!joined||epoch!==e)return;pollLatency=performance.now()-started;
   const recovered=failures>0;lastPollOK=Date.now();failures=0;nextPollAt=0;reconnectNotice("");
   await apply(s,true);if(recovered)status("Conexão com a sala restabelecida.");
  }catch(err){
@@ -498,10 +525,10 @@ async function startCamera(){
  const token=deviceEpoch,selected=$("[data-cam]").value;
  const s=await navigator.mediaDevices.getUserMedia({video:core.videoConstraints(mediaPrefs.quality,selected),audio:false});
  if(token!==deviceEpoch){s.getTracks().forEach(t=>t.stop());return;}
- camera?.getTracks().forEach(t=>t.stop());camera=s;s.getVideoTracks()[0].onended=()=>{if(camera===s){stopCamera();status("Câmera desconectada. Selecione outro dispositivo e ative-o novamente.");preStatus("Câmera desconectada. Selecione outro dispositivo.");if(joined)syncTracks().catch(()=>{});devices().catch(()=>{});}};
+ camera?.getTracks().forEach(t=>t.stop());camera=s;adaptive=core.adaptiveState(mediaPrefs.quality);adaptiveError="";for(const p of peers.values())p.videoCounters=null;adaptiveLabel();s.getVideoTracks()[0].onended=()=>{if(camera===s){stopCamera();status("Câmera desconectada. Selecione outro dispositivo e ative-o novamente.");preStatus("Câmera desconectada. Selecione outro dispositivo.");if(joined)syncTracks().catch(()=>{});devices().catch(()=>{});}};
  label("cam","Desligar câmera",true);if(joined)await syncTracks();updatePrePreview();await devices().catch(()=>{});
 }
-function stopCamera(){camera?.getTracks().forEach(t=>t.stop());camera=null;label("cam","Ativar câmera",false);updatePrePreview();}
+function stopCamera(){camera?.getTracks().forEach(t=>t.stop());camera=null;adaptive=core.adaptiveState(mediaPrefs.quality);adaptiveError="";adaptiveLabel();label("cam","Ativar câmera",false);updatePrePreview();}
 async function stopShare(){liberarVideo();share?.getTracks().forEach(t=>t.stop());share=null;if(state?.telaAnotacoes?.autor===uid)renderScreenMarks();label("share","Compartilhar tela",false);await syncTracks();}
 const deviceSelectors={audioinput:"[data-mic]",videoinput:"[data-cam]",audiooutput:"[data-output]"};
 const preSelect=k=> $('[data-pre-device="'+k+'"]');
@@ -558,19 +585,24 @@ $("[data-pre-output-test]").onclick=async()=>{
 function syncRanges(){
  for(const [pre,live,applyValue] of [["[data-pre-gain]","[data-gain]",v=>{if(gain)gain.gain.value=v;}],["[data-pre-volume]","[data-volume]",v=>{for(const [id,t] of tiles)if(id!==uid)t.v.volume=core.participantVolume(v,individualVolume.get(id));}]])for(const [from,to] of [[pre,live],[live,pre]])$(from).oninput=()=>{$(to).value=$(from).value;applyValue(Number($(from).value));};
 }
-function renderMediaPreferences(){for(const el of root.querySelectorAll("[data-core-quality]"))el.value=mediaPrefs.quality;for(const el of root.querySelectorAll("[data-core-audio]"))el.checked=mediaPrefs[el.dataset.coreAudio];}
+function renderMediaPreferences(){for(const el of root.querySelectorAll("[data-core-adaptive]"))el.checked=mediaPrefs.adaptive;adaptiveLabel();for(const el of root.querySelectorAll("[data-core-quality]"))el.value=mediaPrefs.quality;for(const el of root.querySelectorAll("[data-core-audio]"))el.checked=mediaPrefs[el.dataset.coreAudio];}
 let settingsBusy=false;
 async function changeMediaPreferences(delta,scope){
  if(settingsBusy||actionBusy||preBusy||busy||outputTestBusy){renderMediaPreferences();return;}
  settingsBusy=true;const old=mediaPrefs;mediaPrefs=core.preferences({...old,...delta});renderMediaPreferences();
  try{
+  await cameraAdjustment.catch(()=>{});
   if(delta.quality&&camera)await startCamera();
-  else if(!delta.quality&&mic)await startMic();
+  else if(Object.hasOwn(delta,"adaptive")){
+   if(camera&&!mediaPrefs.adaptive)await camera.getVideoTracks()[0].applyConstraints(core.cameraConstraints(mediaPrefs.quality,mediaPrefs.quality));
+   adaptive=core.adaptiveState(mediaPrefs.quality);adaptiveError="";for(const p of peers.values())p.videoCounters=null;adaptiveLabel();
+  }else if(!delta.quality&&mic)await startMic();
   try{localStorage.setItem(mediaKey,JSON.stringify(mediaPrefs));}catch{}
   (scope==="pre"?preStatus:status)("Preferências de mídia atualizadas.");
  }catch(e){mediaPrefs=old;renderMediaPreferences();(scope==="pre"?preStatus:status)("Não foi possível aplicar: "+e.message);}
  finally{settingsBusy=false;}
 }
+for(const el of root.querySelectorAll("[data-core-adaptive]"))el.onchange=()=>changeMediaPreferences({adaptive:el.checked},el.dataset.coreAdaptive);
 for(const el of root.querySelectorAll("[data-core-quality]"))el.onchange=()=>changeMediaPreferences({quality:el.value},el.dataset.coreQuality);
 for(const el of root.querySelectorAll("[data-core-audio]"))el.onchange=()=>changeMediaPreferences({[el.dataset.coreAudio]:el.checked},el.dataset.coreScope);
 renderMediaPreferences();syncRanges();updatePrePreview();startMeter();devices().catch(()=>{});let deviceChangeTimer=0;navigator.mediaDevices?.addEventListener?.("devicechange",()=>{clearTimeout(deviceChangeTimer);deviceChangeTimer=setTimeout(()=>devices().catch(()=>{}),350);});
@@ -844,7 +876,7 @@ async function recordStart(){
  recorder.start(1000);
 }
 function moveHeaderActions(live){const header=$(".meet-top"),menu=$("[data-live-header-actions]");for(const el of [$("[data-float]"),$("[data-meet-back]")])if(el)(live?menu:header).append(el);root.classList.toggle("meet-live-clean",live);}
-function cleanup(){if(fitFrame!==null){cancelAnimationFrame(fitFrame);fitFrame=null;}cancelPrivateGoogle();deckListGeneration++;if(deckOperation){deckOperation.cancel=true;deckOperation=null;apresentacaoOcupada=false;}if($("[data-deck-cancel]"))$("[data-deck-cancel]").hidden=true;libraryGeneration++;libraryBusy=false;if(boardLibrary?.open)boardLibrary.close();if(demandRendering){demandRendering=null;apresentacaoOcupada=false;}detachScreenMarks();screenTrack=null;screenCapture=null;screenBusy=false;presenterStarted=presenterPageStarted=0;presenterKey=presenterPageKey="";resetBoardView();ownHandPosition([]);handMark($("[data-chat-hands]"),0,true);reconnectNotice("");failures=0;nextPollAt=0;individualVolume.clear();speakerHistory=null;moveHeaderActions(false);$("[data-rec-dock]").textContent="";cancelBoardStroke();boardSelected=null;boardLink=null;boardSelectedRevision=null;boardOptionsSignature="";boardVer=-1;fecharImportacao();for(const d of root.querySelectorAll(".meet-more-menu,.presenter-annotation-disclosure"))d.open=false;for(const p of ["[data-people-panel]","[data-device-panel]","[data-room-chat]","[data-present-library]","[data-present-notes]"]){const e=$(p);if(e)e.hidden=true;}liberarVideo();const dialog=$("[data-present-preview]");if(dialog?.open)dialog.close();$("[data-present-preview-img]")?.removeAttribute("src");permissionSignature="";browseSignature="";deviceEpoch++;restaurarJanela();annotations.update(null);docIdentity=null;state=null;peopleSignature="";lastChat="";lastSeenChat="";chatVisible=false;root.classList.remove("meet-chat-expanded");$("[data-room-chat-open]").hidden=true;$("[data-room-chat-messages]").replaceChildren();$("[data-chat-empty]").hidden=false;if($("[data-chat-badge]"))$("[data-chat-badge]").hidden=true;if(btn("chat")){btn("chat").setAttribute("aria-expanded","false");btn("chat").setAttribute("aria-pressed","false");}for(const doc of bibliotecaLocal.splice(0))Promise.resolve(doc.dispose?.()).catch(()=>{});notasPrivadas.clear();notesKey="";previewGeneration++;arquivoApresentado=null;ultimaPagina=null;joined=false;epoch++;clearInterval(loop);clearInterval(clockTimer);clearInterval(networkTimer);if($("[data-live-capacity]"))$("[data-live-capacity]").textContent=root.dataset.capacity+" vagas";if($("[data-network]"))$("[data-network]").hidden=true;pinned=null;activeSpeaker=null;lastCallState="";const oldRoom=room;room=null;oldRoom?.disconnect().catch(()=>{});publicados.clear();page=0;if(recorder?.state==="recording")recorder.stop();else recordCleanup?.();stopMic();stopCamera();share?.getTracks().forEach(t=>t.stop());share=null;for(const id of [...tiles.keys()])if(id!==uid)destroyPeer(id);tiles.get(uid)?.box.remove();tiles.delete(uid);if($("[data-join]"))$("[data-join]").disabled=false;$("[data-live]").hidden=true;$("[data-prejoin]").hidden=false;label("cam","Ativar câmera",false);label("share","Compartilhar tela",false);instance="";startMeter();}
+function cleanup(){pollLatency=null;if(fitFrame!==null){cancelAnimationFrame(fitFrame);fitFrame=null;}cancelPrivateGoogle();deckListGeneration++;if(deckOperation){deckOperation.cancel=true;deckOperation=null;apresentacaoOcupada=false;}if($("[data-deck-cancel]"))$("[data-deck-cancel]").hidden=true;libraryGeneration++;libraryBusy=false;if(boardLibrary?.open)boardLibrary.close();if(demandRendering){demandRendering=null;apresentacaoOcupada=false;}detachScreenMarks();screenTrack=null;screenCapture=null;screenBusy=false;presenterStarted=presenterPageStarted=0;presenterKey=presenterPageKey="";resetBoardView();ownHandPosition([]);handMark($("[data-chat-hands]"),0,true);reconnectNotice("");failures=0;nextPollAt=0;individualVolume.clear();speakerHistory=null;moveHeaderActions(false);$("[data-rec-dock]").textContent="";cancelBoardStroke();boardSelected=null;boardLink=null;boardSelectedRevision=null;boardOptionsSignature="";boardVer=-1;fecharImportacao();for(const d of root.querySelectorAll(".meet-more-menu,.presenter-annotation-disclosure"))d.open=false;for(const p of ["[data-people-panel]","[data-device-panel]","[data-room-chat]","[data-present-library]","[data-present-notes]"]){const e=$(p);if(e)e.hidden=true;}liberarVideo();const dialog=$("[data-present-preview]");if(dialog?.open)dialog.close();$("[data-present-preview-img]")?.removeAttribute("src");permissionSignature="";browseSignature="";deviceEpoch++;restaurarJanela();annotations.update(null);docIdentity=null;state=null;peopleSignature="";lastChat="";lastSeenChat="";chatVisible=false;root.classList.remove("meet-chat-expanded");$("[data-room-chat-open]").hidden=true;$("[data-room-chat-messages]").replaceChildren();$("[data-chat-empty]").hidden=false;if($("[data-chat-badge]"))$("[data-chat-badge]").hidden=true;if(btn("chat")){btn("chat").setAttribute("aria-expanded","false");btn("chat").setAttribute("aria-pressed","false");}for(const doc of bibliotecaLocal.splice(0))Promise.resolve(doc.dispose?.()).catch(()=>{});notasPrivadas.clear();notesKey="";previewGeneration++;arquivoApresentado=null;ultimaPagina=null;joined=false;epoch++;clearInterval(loop);clearInterval(clockTimer);clearInterval(networkTimer);if($("[data-live-capacity]"))$("[data-live-capacity]").textContent=root.dataset.capacity+" vagas";if($("[data-network]"))$("[data-network]").hidden=true;pinned=null;activeSpeaker=null;lastCallState="";const oldRoom=room;room=null;oldRoom?.disconnect().catch(()=>{});publicados.clear();page=0;if(recorder?.state==="recording")recorder.stop();else recordCleanup?.();stopMic();stopCamera();share?.getTracks().forEach(t=>t.stop());share=null;for(const id of [...tiles.keys()])if(id!==uid)destroyPeer(id);tiles.get(uid)?.box.remove();tiles.delete(uid);if($("[data-join]"))$("[data-join]").disabled=false;$("[data-live]").hidden=true;$("[data-prejoin]").hidden=false;label("cam","Ativar câmera",false);label("share","Compartilhar tela",false);instance="";startMeter();}
 $("[data-join]").onclick=async()=>{if(busy||joined||preBusy||outputTestBusy||settingsBusy)return;busy=true;$("[data-join]").disabled=true;try{const s=await request("entrar");instance=s.instancia;joined=true;clearInterval(meterTimer);$("[data-pre-meter]").value=0;lastPollOK=Date.now();failures=0;nextPollAt=0;reconnectNotice("");moveHeaderActions(true);chatVisible=!particular;epoch++;mutedSeq=0;boardVer=-1; $("[data-prejoin]").hidden=true;$("[data-live]").hidden=false;updatePrePreview();joinedAt=Date.now();clearInterval(clockTimer);clockTimer=setInterval(()=>{const secs=Math.floor((Date.now()-joinedAt)/1000),m=Math.floor(secs/60),s=secs%60; $("[data-clock]").textContent=String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");updatePresenterClock();},1000);localPreview();if(sfu)await connectSfu(s.credenciais);await apply(s,true);await syncTracks();loop=setInterval(()=>poll(),sfu?1500:1000);if(!sfu&&$("[data-network]")){$("[data-network]").hidden=false;clearInterval(networkTimer);networkTimer=setInterval(()=>networkStats().catch(()=>{}),1500);networkStats().catch(()=>{});}status(particular?(s.chamada==="aceita"?"Chamada em andamento":"Chamando… aguardando o outro participante."):"Você está na sala. Altere os dispositivos quando desejar.");await devices().catch(()=>{});}catch(e){status(e.message);if(joined)await request("sair").catch(()=>{});cleanup();}finally{busy=false;}};
 if($("[data-copy]"))$("[data-copy]").onclick=async()=>{try{await navigator.clipboard.writeText(location.href);status("Link copiado. Apenas os convidados têm acesso.");}catch{status("Copie o endereço da barra do navegador.");}};
 function openPanel(a){
