@@ -108,9 +108,10 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     const uid=Number(req.usuario.id);
     if(originalUploads>=2||uploading.has(uid))return fail(res,"Outro envio está em andamento.",429);
     originalUploads++;uploading.add(uid);let released=false;
-    const release=()=>{if(!released){released=true;originalUploads--;uploading.delete(uid);}};
+    const deadline=setTimeout(()=>req.destroy(),30000);deadline.unref?.();
+    const release=()=>{if(!released){released=true;clearTimeout(deadline);originalUploads--;uploading.delete(uid);}};
     res.once("finish",release);res.once("close",release);
-    rawOriginal(req,res,e=>{if(e)return fail(res,"Envio inválido ou acima de 2 MiB.",e.status===413?413:400);next();});
+    rawOriginal(req,res,e=>{clearTimeout(deadline);if(e)return fail(res,"Envio inválido ou acima de 2 MiB.",e.status===413?413:400);next();});
   };
   async function receberOriginal(req,res,id=null){
     let nome;try{nome=decodeURIComponent(String(req.headers["x-zen-filename"]||""));}catch{return fail(res,"Nome inválido.",400);}
