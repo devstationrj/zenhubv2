@@ -291,3 +291,21 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
  const add=await a.post(invite,{convidados:String(outsider)});assert.equal(add.status,200,add.texto.slice(0,300));assert.equal(JSON.parse(add.texto).adicionados,1);
  assert.equal((await c.get(path)).status,200);assert.equal(JSON.parse((await a.post(invite,{convidados:String(outsider)})).texto).adicionados,0);
 });
+
+
+test("Whiteboard 03B: grupos completos, revisões, camadas e cópia de conexões",()=>{
+ const r={board:[],boardVer:0},shape={tipo:"processo",x:.1,y:.1,w:.15,h:.15,cor:"#345fc9",texto:"A"};
+ assert.equal(alterarFluxo(r,1,false,"fluxo_criar",shape),null);
+ assert.equal(alterarFluxo(r,1,false,"fluxo_criar",{...shape,x:.4,texto:"B"}),null);
+ assert.equal(alterarFluxo(r,2,false,"fluxo_criar",{...shape,x:.7,texto:"C"}),null);
+ const [a,b,c]=r.board;assert.equal(alterarFluxo(r,1,false,"fluxo_criar",{tipo:"conector",de:a.id,para:b.id,cor:"#345fc9",texto:"Sim"}),null);
+ const structure=(op,items,uid=1,host=false,ver=r.boardVer)=>alterarFluxo(r,uid,host,"fluxo_estrutura",{op,boardVer:ver,itens:items.map(o=>({id:o.id,rev:o.rev}))});
+ assert.equal(structure("group",[a,c]).status,403);assert.equal(a.grupo,undefined);
+ assert.equal(structure("group",[a,b]),null);assert.ok(a.grupo);assert.equal(a.grupo,b.grupo);
+ assert.equal(structure("front",[a]).status,409);assert.equal(structure("front",[a,b],1,false,r.boardVer-1).status,409);
+ assert.equal(alterarFluxo(r,1,false,"fluxo_organizar",{itens:[{id:a.id,rev:a.rev,x:.2,y:.2}]}).status,409);
+ assert.equal(alterarFluxo(r,1,false,"fluxo_excluir",{id:a.id,rev:a.rev}).status,409);
+ assert.equal(structure("front",[a,b]),null);assert.deepEqual(r.board.filter(o=>o.tipo==="processo").map(o=>o.id),[c.id,a.id,b.id]);
+ assert.equal(structure("duplicate",[a,b]),null);const copies=r.board.filter(o=>o.tipo==="processo"&&![a.id,b.id,c.id].includes(o.id));assert.equal(copies.length,2);assert.ok(copies[0].grupo);assert.notEqual(copies[0].grupo,a.grupo);assert.equal(copies[0].grupo,copies[1].grupo);assert.ok(r.board.some(o=>o.tipo==="conector"&&o.de===copies[0].id&&o.para===copies[1].id));
+ assert.equal(structure("ungroup",[a,b]),null);assert.equal(a.grupo,undefined);assert.equal(b.grupo,undefined);
+});
