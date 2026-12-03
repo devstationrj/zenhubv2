@@ -5,6 +5,7 @@
 // ALLOWED_HOSTS, DATABASE_URL), para o .env existente continuar valendo.
 
 import { chaveMfa } from "./dominio/mfa.js";
+import {configurarChavesMeet} from "./web/meet-crypto.js";
 import { existsSync, readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import path from "node:path";
@@ -76,7 +77,10 @@ export function montarConfig(env = process.env, raiz = RAIZ) {
 
   const mfaKey=env.MFA_KEY?chaveMfa(env.MFA_KEY):null;
   if(env.MFA_KEY&&!mfaKey)throw Error("MFA_KEY inválida: use 32 bytes aleatórios em base64url.");
+  const meetFileKeys=configurarChavesMeet(env);
+  if(producao&&env.MEET_ORIGINAIS_ENABLED==="1"&&!meetFileKeys)throw Error("Originais em produção exigem chaves de criptografia independentes.");
   return {
+    meetFileKeys,
     meetGooglePicker: configuracaoMeetGoogle(env),
     meetOriginais: env.MEET_ORIGINAIS_ENABLED==="1",
     mfaKey,
