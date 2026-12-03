@@ -859,3 +859,13 @@ test("04C.2: abertura exclusiva dos três painéis e atributos sincronizados",()
  api.setPresenterPanel("library",{focus:true});assert.equal($("[data-present-notes]").hidden,true);assert.equal($("[data-present-library]").hidden,false);assert.equal($("[data-present-library-toggle][aria-controls]").attrs["aria-pressed"],"true");
  api.setPresenterPanel(null);assert.equal($("[data-present-library]").hidden,true);api.presenterReturnFocus("notes");assert.equal(focused,".studio-options>summary");assert.equal(fits,4);
 });
+
+test("04C.3: contratos do Whiteboard — canvas, ferramentas, propriedades e estados",()=>{
+ const html=readFileSync("frontend/templates/paginas/reuniao.html","utf8"),js=readFileSync("frontend/static/js/reunioes.js","utf8"),css=readFileSync("frontend/static/css/whiteboard.css","utf8");
+ assert.match(html,/aria-controls="whiteboard-inspector" aria-expanded="false"/);
+ assert.match(html,/id="whiteboard-inspector"/);assert.match(html,/data-board-inspector-close/);
+ assert.match(html,/class="whiteboard-workspace"/);assert.match(html,/data-board-edit-fields hidden/);
+ assert.match(html,/data-board-library-skeleton aria-hidden="true" hidden/);
+ for(const key of ["data-board-tool","data-board-quick","data-board-object","data-board-save","data-board-delete","data-board-model","data-board-export-svg","data-board-save-file","data-board-open-file","data-board-export-pdf","data-board-library-open","data-board-align","data-board-structure","data-board-undo","data-board-redo"])assert.ok(html.includes(key));
+ assert.match(js,/function closeBoardInspector/);assert.match(js,/boardInspectorOpen=t==="select"/);assert.match(js,/fields.hidden=!o/);assert.match(js,/closeBoardInspector\(true\)/);assert.match(css,/@container \(min-width: 760px\)/);
+});
