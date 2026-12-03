@@ -1,3 +1,5 @@
+import {crc32} from "node:zlib";
+import {criarAuditoriaMeet,listarAuditoriaMeet} from "../backend/web/meet-audit.js";
 import {mesmaSessao,revalidarPresencas,validarSinal,enfileirarSinal} from "../backend/web/meet-security.js";
 import {validarOriginal,salvarOriginal,baixarOriginal} from "../backend/web/meet-originais.js";
 import test from "node:test";
@@ -642,4 +644,37 @@ test("Segurança Meetings: sinalização tipada e limites de fila",()=>{
  const p={id:1,instancia:"a"},q={fila:[]},signal={tipo:"restart"};
  for(let i=0;i<128;i++)assert.equal(enfileirarSinal(p,q,signal,0),true);assert.equal(enfileirarSinal(p,q,signal,0),false);
  q.fila=[];p.signalBudget={start:0,count:300};assert.equal(enfileirarSinal(p,q,signal,9999),false);assert.equal(enfileirarSinal(p,q,signal,10000),true);
+});
+
+test("Originais: pacote OOXML com CRC, limites e entradas recusadas",()=>{
+ function zip(entries){
+  const locals=[],central=[];let offset=0;
+  for(const [name,content] of entries){const n=Buffer.from(name),b=Buffer.from(content),crc=crc32(b),l=Buffer.alloc(30),h=Buffer.alloc(46);
+   l.writeUInt32LE(0x04034b50);l.writeUInt16LE(20,4);l.writeUInt32LE(crc,14);l.writeUInt32LE(b.length,18);l.writeUInt32LE(b.length,22);l.writeUInt16LE(n.length,26);
+   h.writeUInt32LE(0x02014b50);h.writeUInt16LE(20,4);h.writeUInt16LE(20,6);h.writeUInt32LE(crc,16);h.writeUInt32LE(b.length,20);h.writeUInt32LE(b.length,24);h.writeUInt16LE(n.length,28);h.writeUInt32LE(offset,42);
+   locals.push(l,n,b);central.push(h,n);offset+=30+n.length+b.length;
+  }
+  const directory=Buffer.concat(central),end=Buffer.alloc(22);end.writeUInt32LE(0x06054b50);end.writeUInt16LE(entries.length,8);end.writeUInt16LE(entries.length,10);end.writeUInt32LE(directory.length,12);end.writeUInt32LE(offset,16);return Buffer.concat([...locals,directory,end]);
+ }
+ const entries=[["[Content_Types].xml","<Types/>"],["word/document.xml","<document/>"]],valid=zip(entries);
+ assert.equal(validarOriginal("teste.docx",valid).ext,"docx");
+ assert.equal(validarOriginal("teste.xlsx",valid),null);
+ assert.equal(validarOriginal("teste.docx",zip([...entries,["word/vbaProject.bin","x"]])),null);
+ assert.equal(validarOriginal("teste.docx",zip([...entries,["WORD/DOCUMENT.XML","x"]])),null);
+ assert.equal(validarOriginal("teste.docx",zip([...entries,["../outside","x"]])),null);
+ assert.equal(validarOriginal("teste.docx",zip([["[Content_Types].xml","<Types>macroEnabled</Types>"],entries[1]])),null);
+ const bad=Buffer.from(valid);bad[30+Buffer.byteLength(entries[0][0])]^=1;assert.equal(validarOriginal("teste.docx",bad),null);
+ assert.equal(validarOriginal("x\u202egnp.pdf",Buffer.from("%PDF-1.7\n%%EOF")),null);
+});
+test("Meet audit: registro limitado, sem conteúdo e acesso administrativo",async t=>{
+ const s=await subir();t.after(()=>s.encerrar());
+ const admin=await s.criarConta("audit-admin","Administracao",{superusuario:true}),member=await s.criarConta("audit-member","Administracao",{superusuario:false});
+ const log=criarAuditoriaMeet(s.banco);
+ assert.equal(await log({ator:admin,evento:"original_upload",tipo:"original",alvo:"secret-token",status:201}),true);
+ assert.equal(await log({ator:admin,evento:"inventado",tipo:"original",status:200}),false);
+ assert.equal(await log({ator:member,evento:"original_download",tipo:"original",status:404}),true);
+ assert.equal(await log({ator:member,evento:"original_download",tipo:"original",status:404}),false);
+ const rows=await listarAuditoriaMeet(s.banco);assert.equal(rows.length,2);assert.ok(rows.every(x=>x.alvo===null));assert.doesNotMatch(JSON.stringify(rows),/secret-token/);
+ const a=s.navegador(),b=s.navegador();await a.entrar("audit-admin");await b.entrar("audit-member");
+ const url="/chat/reunioes/biblioteca/auditoria/";const page=await a.get(url);assert.equal(page.status,200);assert.match(page.texto,/original_upload/);assert.equal((await b.get(url)).status,404);
 });
