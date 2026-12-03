@@ -8,12 +8,12 @@
  const input=document.querySelector("[data-guest-link]");
  if(input){input.value=new URL(input.value,location.origin).href;document.querySelector("[data-guest-copy]")?.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(input.value);document.querySelector("[data-guest-copy-status]").textContent="Link copiado.";}catch{input.select();}});}
  for(const lobby of document.querySelectorAll("[data-meet-lobby]")){
-   const base="/chat/reunioes/"+lobby.dataset.meetLobby+"/externos/",list=lobby.querySelector("[data-lobby-list]"),status=lobby.querySelector("[data-lobby-status]"),all=lobby.querySelector("[data-lobby-all]");let busy=false,rows=[],signature="";
+   const base="/chat/reunioes/"+lobby.dataset.meetLobby+"/externos/",list=lobby.querySelector("[data-lobby-list]"),status=lobby.querySelector("[data-lobby-status]"),all=lobby.querySelector("[data-lobby-all]");let busy=false,rows=[],signature="",loaded=false;const skeleton=lobby.querySelector("[data-lobby-skeleton]");
    async function decidir(id,decisao){const r=await fetch(base+"decidir/",{method:"POST",headers:{"X-CSRF-Token":csrf,"X-Requested-With":"fetch"},body:new URLSearchParams({id:String(id),decisao})});if(!r.ok)throw Error("Solicitação indisponível.");}
    function render(j){
     rows=j.convidados.filter(x=>x.status==="espera"||x.status==="aceito");
     const waiting=rows.filter(x=>x.status==="espera"),approved=rows.filter(x=>x.status==="aceito"),pending=waiting.length,admitted=approved.length;
-    status.textContent=pending?pending+" aguardando autorização":admitted?"Entrada autorizada; aguardando ingresso":"Nenhuma solicitação pendente";
+    const message=pending?pending+" aguardando autorização":admitted?"Entrada autorizada; aguardando ingresso":"Nenhuma solicitação pendente";if(status.textContent!==message)status.textContent=message;loaded=true;
     for(const [key,value] of [["[data-people-wait-count]",pending],["[data-people-wait-tab]",pending],["[data-people-approved-tab]",admitted]]){const node=document.querySelector(key);if(node)node.textContent=String(value);}
     const mode=lobby.querySelector("[data-people-link-mode]");if(mode)mode.textContent=j.modo==="auto"?"Entrada automática ativa":j.modo==="manual"?"Aprovação manual ativa":"Convite externo desativado";
     const indicator=document.querySelector("[data-lobby-badge]");if(indicator){indicator.hidden=!pending;indicator.textContent=String(pending);}
@@ -30,7 +30,7 @@
      (g.status==="aceito"&&accepted?accepted:list).append(row);
     }
    }
-   async function atualizar(){if(busy)return;busy=true;try{const r=await fetch(base+"fila/",{cache:"no-store",headers:{"X-Requested-With":"fetch"}});if(!r.ok)throw Error();render(await r.json());}catch{status.textContent="Fila indisponível.";}finally{busy=false;}}
+   async function atualizar(){if(busy)return;busy=true;if(!loaded&&skeleton){skeleton.hidden=false;list.setAttribute("aria-busy","true");}try{const r=await fetch(base+"fila/",{cache:"no-store",headers:{"X-Requested-With":"fetch"}});if(!r.ok)throw Error();render(await r.json());}catch{if(status.textContent!=="Fila indisponível.")status.textContent="Fila indisponível."; }finally{busy=false;if(skeleton){skeleton.hidden=true;list.setAttribute("aria-busy","false");}}}
    all.onclick=async()=>{all.disabled=true;try{for(const g of rows.filter(x=>x.status==="espera"))await decidir(g.id,"aceito");}catch{status.textContent="Algumas solicitações mudaram.";}finally{await atualizar();}};
    atualizar();setInterval(atualizar,2500);
  }
