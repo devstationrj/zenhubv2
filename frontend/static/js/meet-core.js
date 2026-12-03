@@ -1,7 +1,7 @@
 /* Pure helpers for local media preferences and connection diagnostics. */
 (function(){
 "use strict";
-const profiles=Object.freeze({economy:{width:320,height:180,fps:15},balanced:{width:640,height:360,fps:24},high:{width:1280,height:720,fps:30}});
+const profiles=Object.freeze({economy:{width:320,height:180,fps:15},balanced:{width:640,height:360,fps:24},high:{width:1280,height:720,fps:30},fullhd:{width:1920,height:1080,fps:30}});
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 function preferences(raw={}){
  return {quality:Object.hasOwn(profiles,raw.quality)?raw.quality:"balanced",noise:raw.noise!==false,echo:raw.echo!==false,agc:raw.agc!==false};
