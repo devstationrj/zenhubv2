@@ -433,6 +433,12 @@ export const MIGRACOES = [
       "CREATE INDEX core_meet_original_acesso_usuario ON core_meet_original_acesso(usuario_id)"
     ]);
   } },
+  { id:"0059_meet_seguranca_eventos", descricao:"Trilha limitada de eventos de segurança do Meetings.", async aplicar(tx){
+    await tx.executarDdl([
+      "CREATE TABLE core_meet_seguranca_evento (id varchar(36) PRIMARY KEY, criado bigint NOT NULL, ator bigint NOT NULL, evento varchar(40) NOT NULL, tipo varchar(20) NOT NULL, alvo varchar(36), status integer NOT NULL)",
+      "CREATE INDEX core_meet_seguranca_criado ON core_meet_seguranca_evento(criado,id)"
+    ]);
+  } },
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */
