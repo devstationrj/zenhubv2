@@ -99,3 +99,8 @@
 .meet-room .presenter-pro-timers output{font-size:18px;font-weight:650;font-variant-numeric:tabular-nums;color:var(--mt-ink)}
 .meet-room .presenter-pro-timers>button{grid-column:1/-1;white-space:normal}
 .meet-room [data-present-next-text]{white-space:pre-wrap;overflow-wrap:anywhere;max-height:140px;overflow:auto;background:var(--mt-raised);border:1px solid var(--mt-line);border-radius:var(--mt-radius-control);padding:8px}
+
+.meet-room .presenter-control-strip{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:4px 12px;background:var(--studio-base);color:var(--studio-text);border-bottom:1px solid var(--studio-line);font-size:12px;flex:none}
+.meet-room .presenter-control-strip[hidden],.meet-room .presenter-control-strip [hidden]{display:none!important}
+.meet-room .presenter-control-options{position:relative;margin:0;max-width:100%}.meet-room .presenter-control-options summary{cursor:pointer}
+.meet-room .presenter-control-strip select{max-width:200px;background:var(--mt-field);color:var(--mt-ink);border:1px solid var(--mt-line-strong);border-radius:6px;padding:4px}
