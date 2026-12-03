@@ -1,36 +1,69 @@
-import {performance} from "node:perf_hooks";
+import {performance,monitorEventLoopDelay} from "node:perf_hooks";
 import {subir} from "../test/apoio-web.js";
-const opts={rooms:2,participants:3,rounds:10},max={rooms:4,participants:6,rounds:30},min={rooms:1,participants:2,rounds:1};
+const opts={rooms:2,participants:3,rounds:10},max={rooms:4,participants:6,rounds:30},min={rooms:1,participants:2,rounds:2};
 for(const arg of process.argv.slice(2)){
  const m=/^--(rooms|participants|rounds)=(\d+)$/.exec(arg);
- if(!m||+m[2]<min[m[1]]||+m[2]>max[m[1]])throw Error("Use --rooms=1..4 --participants=2..6 --rounds=1..30");
+ if(!m||+m[2]<min[m[1]]||+m[2]>max[m[1]])throw Error("Use --rooms=1..4 --participants=2..6 --rounds=2..30");
  opts[m[1]]=+m[2];
 }
-// Force local ephemeral database; never use TESTE_DATABASE_URL or a remote target.
 delete process.env.TESTE_BANCO;delete process.env.TESTE_DATABASE_URL;
-const s=await subir({env:{}}),base="/chat/reunioes/",rooms=[],latencies=[],sizes=[];
-const percentile=(a,p)=>a.length?a[Math.ceil(a.length*p)-1]:null;
-let errors=0;
+const s=await subir({env:{}}),base="/chat/reunioes/",rooms=[],samples={full:[],delta:[]};
+const pct=(a,p)=>a.length?Math.round(a[Math.ceil(a.length*p)-1]*100)/100:null;
+const stats=a=>{const latency=a.map(x=>x.ms).sort((a,b)=>a-b),size=a.map(x=>x.bytes).sort((a,b)=>a-b);return {requests:a.length,errors:a.filter(x=>!x.ok).length,p50:pct(latency,.5),p95:pct(latency,.95),p99:pct(latency,.99),responseP50:pct(size,.5),responseP95:pct(size,.95),totalBytes:size.reduce((n,x)=>n+x,0)};};
+const histogram=monitorEventLoopDelay({resolution:20});
+const act=(p,room,acao,dados={})=>p.nav.post(room.path+"acao/",{acao,instancia:p.instance||"",dados:JSON.stringify(dados)});
+const must=(r,status,action)=>{if(r.status!==status)throw Error(action+": HTTP "+r.status);return r;};
+let admin,metrics;
 try{
  for(let i=0;i<opts.rooms;i++){
   const people=[];
   for(let j=0;j<opts.participants;j++){
    const name="benchmark-"+i+"-"+j,id=await s.criarConta(name,"Administracao",{superusuario:true}),nav=s.navegador();
-   await nav.entrar(name);await nav.get(base);people.push({id,nav});
+   must(await nav.entrar(name),303,"login");must(await nav.get(base),200,"hub");people.push({id,nav});
+   if(!admin){admin=nav;metrics=async()=>JSON.parse(must(await admin.get(base+"desempenho/"),200,"diagnóstico").texto);}
   }
-  const room=await people[0].nav.post(base+"nova/",{titulo:"Benchmark fictício "+i,modo:"agora",convidados:people.slice(1).map(p=>p.id)});
-  if(room.status!==303)throw Error("Criação falhou: "+room.status);
-  for(const p of people){await p.nav.get(room.local);const r=await p.nav.post(room.local+"acao/",{acao:"entrar",dados:"{}",instancia:""});if(r.status!==200)throw Error("Ingresso falhou: "+r.status);p.state=JSON.parse(r.texto);}
-  rooms.push({path:room.local,people});
+  const room=must(await people[0].nav.post(base+"nova/",{titulo:"Benchmark fictício "+i,modo:"agora",convidados:people.slice(1).map(p=>p.id)}),303,"criação");
+  const item={path:room.local,people};rooms.push(item);
+  for(const p of people){
+   must(await p.nav.get(room.local),200,"página");
+   const data=JSON.parse(must(await act(p,item,"entrar"),200,"ingresso").texto);p.instance=data.instancia;p.state=data;
+  }
+  const host=people[0];
+  for(let j=0;j<12;j++)must(await act(host,item,"chat_reuniao",{texto:"Mensagem de teste "+j+" "+("x".repeat(100))}),200,"chat");
+  for(let j=0;j<6;j++)must(await act(host,item,"desenhar",{cor:"#123456",pontos:Array.from({length:20},(_,k)=>[k/20,j/10+k/100])}),200,"quadro");
+  for(const p of people){
+   p.state=JSON.parse(must(await act(p,item,"poll"),200,"aquecimento").texto);
+   if(p.state.participantes.length!==people.length||p.state.chatReuniao?.length!==12||p.state.board?.length!==6)throw Error("Snapshot inicial inconsistente.");
+  }
  }
- const admin=rooms[0].people[0].nav,metrics=async()=>JSON.parse((await admin.get(base+"desempenho/")).texto),before=await metrics(),started=performance.now();
+ const before=await metrics(),cpuStart=process.cpuUsage(),started=performance.now();
+ histogram.enable();
  for(let round=0;round<opts.rounds;round++){
+  const mode=round%2===0?"full":"delta";
   await Promise.all(rooms.flatMap(room=>room.people.map(async p=>{
-   const start=performance.now(),state=p.state;
-   try{const r=await p.nav.post(room.path+"acao/",{acao:"poll",instancia:state.instancia,dados:JSON.stringify({boardVer:state.boardVer,chatVer:state.chatVer,anotVer:state.apresentacao?.anotacoes?.versao??-1,telaVer:state.telaAnotacoes?.versao??-1})});latencies.push(performance.now()-start);sizes.push(Buffer.byteLength(r.texto));if(r.status!==200){errors++;return;}p.state={...state,...JSON.parse(r.texto)};}catch{errors++;}
+   const start=performance.now(),state=p.state,dados=mode==="full"?{}:{boardVer:state.boardVer,chatVer:state.chatVer,anotVer:state.apresentacao?.anotacoes?.versao??-1,telaVer:state.telaAnotacoes?.versao??-1};
+   let bytes=0,ok=false;
+   try{
+    const r=await act(p,room,"poll",dados);bytes=Buffer.byteLength(r.texto);
+    if(r.status===200){
+     const next=JSON.parse(r.texto);
+     ok=next.participantes.length===room.people.length&&next.boardVer===state.boardVer&&next.chatVer===state.chatVer&&(mode==="delta"?(!Object.hasOwn(next,"board")&&!Object.hasOwn(next,"chatReuniao")):(next.board?.length===6&&next.chatReuniao?.length===12));
+     p.state={...state,...next};
+    }
+   }catch{}
+   samples[mode].push({ms:performance.now()-start,bytes,ok});
   })));
  }
- const elapsed=performance.now()-started,after=await metrics();latencies.sort((a,b)=>a-b);sizes.sort((a,b)=>a-b);
- console.log(JSON.stringify({scope:"HTTP local, SQLite descartável; sem áudio/vídeo, sem rede externa",...opts,requests:opts.rooms*opts.participants*opts.rounds,errors,elapsedMs:Math.round(elapsed),latencyMs:{p50:percentile(latencies,.5),p95:percentile(latencies,.95),p99:percentile(latencies,.99)},responseBytes:{p50:percentile(sizes,.5),p95:percentile(sizes,.95)},before,after},null,2));
- if(errors)process.exitCode=1;
-}finally{await s.encerrar();}
+ histogram.disable();
+ const elapsed=performance.now()-started,cpu=process.cpuUsage(cpuStart),after=await metrics(),full=stats(samples.full),delta=stats(samples.delta);
+ for(const room of rooms){
+  for(const p of room.people.slice(1))must(await act(p,room,"sair"),204,"saída");
+  must(await act(room.people[0],room,"encerrar"),204,"encerramento");
+ }
+ const cleanup=await metrics();
+ const reduction=full.responseP50?Math.round((1-delta.responseP50/full.responseP50)*10000)/100:null;
+ const checks={noErrors:full.errors+delta.errors===0,allRequests:full.requests+delta.requests===opts.rooms*opts.participants*opts.rounds,deltaSmaller:reduction>0,latencyWithinSmokeTarget:full.p95<=1500&&delta.p95<=1500,roomsReleased:cleanup.residentes===0&&cleanup.presentes===0&&cleanup.reservadas===0&&cleanup.cacheBytes===0&&cleanup.sinais===0};
+ const report={scope:"HTTP loopback, SQLite descartável, sem áudio/vídeo",...opts,elapsedMs:Math.round(elapsed),cpuMs:Math.round((cpu.user+cpu.system)/1000),eventLoopP95Ms:Math.round(histogram.percentile(95)/1e4)/100,full,delta,reductionPercent:reduction,before,after,cleanup,checks,passed:Object.values(checks).every(Boolean)};
+ console.log("[meet-benchmark] "+JSON.stringify(report));
+ if(!report.passed)process.exitCode=1;
+}finally{histogram.disable();await s.encerrar();}
