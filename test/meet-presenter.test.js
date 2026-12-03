@@ -526,7 +526,7 @@ test("Biblioteca: snapshots privados, acesso por setor, cópia e revogação",as
 
 test("Biblioteca de apresentações: rascunho, autorização e abertura atômica",async()=>{
  const rows=[],profiles={1:{setor:"ti"},2:{setor:"ti"},3:{setor:"financeiro"}},db={
-  um:async(sql,args)=>sql.includes("core_corp_perfil")?profiles[args[0]]:sql.includes("core_meet_deck_acesso")?undefined:rows.find(x=>x.id===args[0]),
+  um:async(sql,args)=>sql.startsWith("SELECT setor,papel")?profiles[args[0]]:sql.includes("FROM core_meet_deck_salvo a")?rows.find(x=>x.id===args[1]&&(x.owner_id===args[0]||!!args[3]&&x.setor===args[3]&&profiles[args[0]]?.setor===args[3])):sql.includes("core_corp_perfil")?profiles[args[0]]:undefined,
   consultar:async(sql,args)=>sql.includes("core_meet_deck_acesso")?[]:sql.includes("WHERE owner_id=")?rows.filter(x=>x.owner_id===args[0]):rows.filter(x=>x.setor===args[0]&&x.owner_id!==args[1]),
   executar:async(sql,args)=>{if(sql.startsWith("INSERT")){const [id,owner_id,slot,titulo,setor,conteudo,tamanho,paginas,criado]=args;rows.push({id,owner_id,slot,titulo,setor,conteudo,tamanho,paginas,criado});return {alterados:1};}if(sql.startsWith("UPDATE")){const x=rows.find(x=>x.id===args[1]&&x.owner_id===args[2]);if(x)x.setor=args[0];return {alterados:x?1:0};}return {alterados:0};}
  };
