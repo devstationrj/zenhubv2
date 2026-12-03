@@ -41,7 +41,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
   const base="/chat/reunioes/";
   function retirarPresenca(r,uid){
     const p=r.presentes.get(uid);if(!p)return;
-    r.presentes.delete(uid);r.anotAutorizados?.delete(uid);
+    r.presentes.delete(uid);if(r.anotAutorizados?.delete(uid))r.anotVersao=(r.anotVersao||0)+1;if(r.anotLaser?.autor===uid)r.anotLaser=null;
     for(const q of r.presentes.values())q.fila=q.fila.filter(s=>s.de!==uid);
     if(r.orador===uid)r.orador=null;
     if(media&&r.midiaCriada)media.retirar(r.id,uid).catch(()=>{});
