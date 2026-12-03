@@ -39,10 +39,10 @@ test("HTTP P2P: entrada externa, aprovação manual/automática, isolamento e li
  };
  const convite=await link("manual");
  assert.ok(!(await a.get(admin)).texto.includes(convite));
- const entrada=await g.get(convite);assert.equal(entrada.status,200);assert.match(entrada.texto,/meet-prejoin\.css/);assert.match(entrada.texto,/meet-public-header/);
+ const entrada=await g.get(convite);assert.equal(entrada.status,200);assert.match(entrada.texto,/meet-prejoin\.css/);assert.match(entrada.texto,/meet-public-header/);assert.match(entrada.texto,/meet-theme\.css/);assert.match(entrada.texto,/data-tema-botao="dia"/);assert.ok(entrada.texto.indexOf("tema.js")<entrada.texto.indexOf("meet-theme.css"));
  assert.equal((await g.post(convite,{nome:"Convidado teste"},{comCsrf:false})).status,403);
  assert.equal((await g.post(convite,{nome:"Convidado teste",empresa:"Empresa teste"})).status,303);
- const espera=await g.get(externa);assert.equal(espera.status,200);assert.match(espera.texto,/prejoin-wait-icon/);assert.match(espera.texto,/meet-prejoin\.css/);
+ const espera=await g.get(externa);assert.equal(espera.status,200);assert.match(espera.texto,/prejoin-wait-icon/);assert.match(espera.texto,/meet-prejoin\.css/);assert.match(espera.texto,/data-tema-botao="auto"/);
  assert.equal(JSON.parse((await g.get(externa+"status/")).texto).status,"espera");
  assert.equal((await acao(g,externa,"entrar")).status,403);
  const ja=await acao(a,path,"entrar");assert.equal(ja.status,200);
@@ -52,7 +52,7 @@ test("HTTP P2P: entrada externa, aprovação manual/automática, isolamento e li
  assert.equal((await b.post(admin+"decidir/",{id:String(id),decisao:"aceito"})).status,404);
  assert.equal((await a.post(admin+"decidir/",{id:String(id),decisao:"aceito"})).status,200);
  assert.equal(JSON.parse((await g.get(externa+"status/")).texto).pronto,true);
- const tela=await g.get(externa);assert.equal(tela.status,200);assert.match(tela.texto,/data-external="1"/);assert.match(tela.texto,/prejoin-preview-heading/);assert.match(tela.texto,/prejoin-advanced/);assert.match(tela.texto,/meet-prejoin\.css/);assert.match(tela.texto,/name="usuario-id" content="-\d+"/);assert.ok(!tela.texto.includes("navtopo-conta"));
+ const tela=await g.get(externa);assert.equal(tela.status,200);assert.match(tela.texto,/data-external="1"/);assert.match(tela.texto,/prejoin-preview-heading/);assert.match(tela.texto,/prejoin-advanced/);assert.match(tela.texto,/meet-prejoin\.css/);assert.equal((tela.texto.match(/meet-theme\.css/g)||[]).length,1);assert.match(tela.texto,/data-tema-botao="noite"/);assert.match(tela.texto,/name="usuario-id" content="-\d+"/);assert.ok(!tela.texto.includes("navtopo-conta"));
  const jg=await acao(g,externa,"entrar");assert.equal(jg.status,200);
  const ig=JSON.parse(jg.texto).instancia;
  assert.equal(JSON.parse((await a.get(admin+"fila/")).texto).convidados.length,0,"convidado presente não deve continuar no lobby");
