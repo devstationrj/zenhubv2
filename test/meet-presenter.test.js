@@ -907,3 +907,12 @@ test("04C.4: atualização de filtros, reset e confirmação sem rede",()=>{
  reset.events.click();assert.equal(q.focused,true);assert.equal(a.hidden,false);assert.equal(b.hidden,false);assert.equal(groupB.hidden,false);assert.equal(empty.hidden,true);
  form.events.submit({preventDefault(){prevented=true;}});assert.equal(prevented,true);prevented=false;allow=true;form.events.submit({preventDefault(){prevented=true;}});assert.equal(prevented,false);
 });
+
+test("Quiet Stage: controles essenciais e disclosures preservam ações",()=>{
+ const read=n=>readFileSync("frontend/templates/paginas/"+n+".html","utf8"),room=read("reuniao"),lib=read("meet-biblioteca"),hub=read("reunioes"),js=readFileSync("frontend/static/js/reunioes.js","utf8");
+ const dock=room.slice(room.indexOf('class="meet-dock"')),menu=dock.slice(dock.indexOf('class="meet-dock-more')>=0?dock.indexOf('class="meet-dock-more'):dock.indexOf('meet-dock-more'),dock.indexOf('controle("leave"'));
+ for(const a of ["mic","cam","share","hand","people","leave"])assert.ok(dock.includes('controle("'+a+'"'));
+ assert.match(menu,/data-action="end"/);assert.match(menu,/Registrar decisão/);assert.match(room,/whiteboard-tool-menu/);
+ assert.match(lib,/<details class="library-material meet-material-accordion"/);assert.match(lib,/meet-material-body/);assert.match(lib,/name="acao" value="excluir"/);
+ assert.match(hub,/data-meet-kebab/);assert.match(hub,/Confirmar cancelamento/);assert.match(js,/meet-person-options/);assert.match(js,/contents.append\(volume\)/);
+});
