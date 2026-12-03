@@ -1,6 +1,7 @@
 import {createHash,randomUUID} from "node:crypto";
 import {crc32,inflateRawSync} from "node:zlib";
 import {perfilCorporativo,setorValido} from "../dominio/corporativo.js";
+import {instanteParaBanco} from "../dominio/tempo.js";
 export const ORIGINAL_MAX=2097152;
 const extPaths={pdf:null,docx:"word/document.xml",pptx:"ppt/presentation.xml",xlsx:"xl/workbook.xml"};
 const err=(erro,status=400)=>({erro,status}),idOk=id=>typeof id==="string"&&/^[0-9a-f-]{36}$/.test(id),sha=b=>createHash("sha256").update(b).digest("hex");
@@ -40,11 +41,14 @@ export function validarOriginal(nome,b){
  }
  return {nome,ext,tamanho:b.length,hash:sha(b)};
 }
-export async function salvarOriginal(banco,uid,nome,bytes,{id=null,esperada=null}={}){
+export async function salvarOriginal(banco,uid,nome,bytes,{id=null,esperada=null,sessaoHash=null}={}){
  const f=validarOriginal(nome,bytes);if(!f)return err("Arquivo inválido ou acima de 2 MiB.",422);
  if(id!==null&&(!idOk(id)||!Number.isInteger(esperada)||esperada<1||esperada>=3))return err("Versão inválida ou limite de três versões.",409);
  try{return await banco.transacao(async tx=>{
   let doc=id,version=1;const now=Date.now();
+  const active=await tx.um("SELECT id FROM auth_user WHERE id=? AND is_active=1 AND senha_provisoria=0",[uid]);
+  if(!active)reject("Conta indisponível.",403);
+  if(sessaoHash!==null&&!await tx.um("SELECT id_hash FROM sessoes WHERE id_hash=? AND usuario_id=? AND expira_em>?",[sessaoHash,uid,instanteParaBanco(new Date(now))]))reject("Sessão expirada.",403);
   if(doc){
    const old=await tx.um("SELECT versoes,ext FROM core_meet_original_salvo WHERE id=? AND owner_id=?",[doc,uid]);
    if(!old)reject("Documento indisponível.",404);
