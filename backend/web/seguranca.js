@@ -48,6 +48,13 @@ const CSP = [
   "object-src 'none'",
 ].join("; ");
 
+// Applied only after authorization of an internal meeting organizer.
+export function cabecalhosMeetGoogle(res){
+  const csp=res.get("Content-Security-Policy");
+  if(typeof csp!=="string")return;
+  res.set("Content-Security-Policy",csp.replace("script-src 'self'","script-src 'self' https://accounts.google.com/gsi/client https://apis.google.com https://www.gstatic.com").replace("connect-src 'self'","connect-src 'self' https://accounts.google.com/gsi/ https://www.googleapis.com https://apis.google.com").replace("style-src 'self' 'unsafe-inline'","style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style")+"; frame-src https://accounts.google.com/gsi/ https://docs.google.com https://drive.google.com https://apis.google.com");
+  res.set("Cross-Origin-Opener-Policy","same-origin-allow-popups");
+}
 export function cabecalhosDeSeguranca(config) {
   return (req, res, next) => {
     // Em producao o painel so fala HTTPS.
