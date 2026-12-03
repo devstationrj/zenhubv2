@@ -104,3 +104,5 @@
 .meet-room .presenter-control-strip[hidden],.meet-room .presenter-control-strip [hidden]{display:none!important}
 .meet-room .presenter-control-options{position:relative;margin:0;max-width:100%}.meet-room .presenter-control-options summary{cursor:pointer}
 .meet-room .presenter-control-strip select{max-width:200px;background:var(--mt-field);color:var(--mt-ink);border:1px solid var(--mt-line-strong);border-radius:6px;padding:4px}
+
+.meet-room .deck-library{display:grid;gap:9px}.meet-room .deck-library h3{font-size:13px;margin:6px 0 0}.meet-room .deck-library select{width:100%;padding:7px;background:var(--mt-field);color:var(--mt-ink);border:1px solid var(--mt-line-strong);border-radius:6px}.meet-room .deck-row{display:grid;gap:5px;border-bottom:1px solid var(--studio-line);padding:9px 0;overflow-wrap:anywhere}.meet-room .deck-row small{color:var(--studio-muted)}.meet-room .deck-row-actions{display:flex;gap:4px;flex-wrap:wrap}.meet-room .deck-library [hidden]{display:none!important}
