@@ -271,3 +271,11 @@
 .meet-room[data-meet-ux] .meet-person-options .meet-core-volume{display:grid;gap:6px}
 .meet-room[data-meet-ux] .meet-person-options .meet-person-actions{display:grid;gap:6px;justify-content:stretch}
 @media(max-width:650px){.meet-compact-menu>.meet-compact-options{width:min(240px,calc(100vw - 32px))}.meet-filter-disclosure{flex-basis:auto}.meet-filter-fields .field{flex-basis:100%}.meet-room[data-meet-ux] .whiteboard-tool-menu>div{right:0}}
+
+.meet-room[data-meet-ux] .meet-people-drawer [data-people] .meet-person-row{flex-wrap:wrap;background:transparent;border:0;border-bottom:1px solid var(--mt-line);border-radius:0;padding:10px 4px!important;align-items:center}
+.meet-room[data-meet-ux] .meet-people-drawer [data-people] .meet-person-row.has-hand{border-left:3px solid var(--mt-warn-border);padding-left:8px!important}
+.meet-room[data-meet-ux] .meet-person-options[open]>summary{margin-left:auto;width:40px}
+.meet-room[data-meet-ux] .whiteboard-header{position:relative;z-index:12}
+.meet-room[data-meet-ux] .whiteboard-tool-menu .whiteboard-quick{display:grid!important}
+.meet-management[data-meet-ux] .meet-hub-hero,.zen-meet-hub[data-meet-ux] .meet-hub-hero,.zen-meet-hub[data-meet-ux] #zen-panel-agenda,.zen-meet-hub[data-meet-ux] #zen-panel-agenda>.body{overflow:visible}
+@media(max-width:420px){.meet-room[data-meet-ux] .whiteboard-tool-menu>div{right:auto;left:0;width:min(200px,calc(100vw - 32px))}}
