@@ -111,12 +111,12 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     return res.renderizar("paginas/reunioes.html",{aba:"chat",titulo:"Reuniões",grupos_convite:gruposConvite,total_contatos:elegiveis.length,conversa_id:cid,agendar:req.query?.agendar==="1"||Boolean(chamado),criar:req.query?.criar==="1"||Boolean(cid)||Boolean(chamado),titulo_sugerido:chamado?"Atendimento TI-"+String(chamado.id).padStart(5,"0"):"",inicio_sugerido:/^\d{4}-\d{2}-\d{2}$/.test(String(req.query?.data||""))?String(req.query.data)+"T09:00":"",modo_sfu:!!media,piloto_externo:pilotoExterno,limite:MAX,limite_convites:MAX_CONVIDADOS_TOTAL,horas:TTL/3600000,salas:atuais,agendadas:futuras});
   });
   const auditarMeet=criarAuditoriaMeet(banco);
-  const originais=!!(config.debug||config.homologacao||config.meetOriginais);
+  const originais=!!(config.debug||config.homologacao||config.meetOriginais&&config.meetFileKeys);
   async function dadosBiblioteca(req){
     const uid=Number(req.usuario.id),data=await listarBibliotecaCentral(banco,uid,originais),contatos=await chat.contasParaConversar(banco,req.usuario);
     const originals=data.grupos.find(g=>g.tipo==="original");
     if(originals){const versions=await listarVersoesOriginais(banco,originals.itens.map(x=>x.id));for(const item of originals.itens)item.historico=versions.filter(v=>v.item_id===item.id);}
-    return {aba:"chat",titulo:"Biblioteca corporativa",...data,contatos,originais,ver_auditoria:!!req.usuario.is_superuser};
+    return {aba:"chat",titulo:"Biblioteca corporativa",...data,contatos,originais,originais_cifrados:!!config.meetFileKeys,ver_auditoria:!!req.usuario.is_superuser};
   }
   app.get(base+"biblioteca/",auth,noCache,async(req,res)=>res.renderizar("paginas/meet-biblioteca.html",await dadosBiblioteca(req)));
   app.get(base+"biblioteca/auditoria/",auth,noCache,async(req,res)=>{
@@ -139,7 +139,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
   };
   async function receberOriginal(req,res,id=null){
     let nome;try{nome=decodeURIComponent(String(req.headers["x-zen-filename"]||""));}catch{return fail(res,"Nome inválido.",400);}
-    const result=await salvarOriginal(banco,Number(req.usuario.id),nome,req.body,{id,esperada:id?Number(req.headers["x-zen-version"]):null,sessaoHash:req.sessao?.idHash||""});
+    const result=await salvarOriginal(banco,Number(req.usuario.id),nome,req.body,{id,esperada:id?Number(req.headers["x-zen-version"]):null,sessaoHash:req.sessao?.idHash||"",ring:config.meetFileKeys});
     await auditarMeet({ator:Number(req.usuario.id),evento:id?"original_version":"original_upload",tipo:"original",alvo:result.id||id,status:result.erro?result.status:201});
     if(result.erro)return fail(res,result.erro,result.status);
     return res.status(201).json(result);
@@ -147,7 +147,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
   app.post(base+"biblioteca/original/enviar/",auth,noCache,podeOriginal,uploadOriginal,(req,res)=>receberOriginal(req,res));
   app.post(base+"biblioteca/original/:id/versao/",auth,noCache,podeOriginal,uploadOriginal,(req,res)=>receberOriginal(req,res,req.params.id));
   app.get(base+"biblioteca/original/:id/:versao/baixar/",auth,noCache,podeOriginal,async(req,res)=>{
-    const result=await baixarOriginal(banco,Number(req.usuario.id),req.params.id,Number(req.params.versao));
+    const result=await baixarOriginal(banco,Number(req.usuario.id),req.params.id,Number(req.params.versao),{ring:config.meetFileKeys,permitirLegado:!config.meetFileKeys&&(config.debug||config.homologacao)});
     await auditarMeet({ator:Number(req.usuario.id),evento:"original_download",tipo:"original",alvo:req.params.id,status:result.erro?result.status:200});
     if(result.erro)return fail(res,result.erro,result.status);
     res.attachment(result.nome);res.type("application/octet-stream");res.set("Cache-Control","private, no-store");return res.send(result.bytes);
