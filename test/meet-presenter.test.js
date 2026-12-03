@@ -108,6 +108,30 @@ test("quadro branco: proporção e coordenadas em diferentes tamanhos e deslocam
  }
  assert.equal(fit(0,500),null);assert.equal(point({width:0,height:1},0,0),null);
 });
+test("Whiteboard Pro: modelos, seleção, alinhamento e organização atômica",()=>{
+ const vmCtx={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-whiteboard.js","utf8"),vmCtx);
+ const api=vmCtx.window.ZenWhiteboard;
+ for(const name of ["process","brainstorm","mindmap"]){
+  const room={board:[],boardVer:0},itens=api.model(name);
+  assert.ok(itens.length>0);assert.equal(alterarFluxo(room,1,false,"fluxo_modelo",{itens}),null);
+  assert.equal(room.board.length,itens.length);assert.equal(room.boardVer,1);
+  for(const o of room.board.filter(x=>x.tipo==="conector")){assert.ok(room.board.some(n=>n.id===o.de));assert.ok(room.board.some(n=>n.id===o.para));}
+ }
+ const r={board:[],boardVer:0},itens=api.model("brainstorm");
+ assert.equal(alterarFluxo(r,1,false,"fluxo_modelo",{itens:[itens[0],{tipo:"conector",de:0,para:9,cor:"#345fc9",texto:""}]}).status,400);
+ assert.equal(r.board.length,0);assert.equal(r.boardVer,0);
+ assert.equal(alterarFluxo(r,1,false,"fluxo_modelo",{itens}),null);
+ const nodes=r.board.slice(0,2),[a,b]=nodes;assert.equal(api.selectRect(r.board,[0,0],[1,1]).length,6);
+ const moved=api.moveGroup(nodes,-5,5);assert.ok(moved.every(o=>o.x>=-1e-9&&o.y+o.h<=1+1e-9));
+ assert.ok(Math.abs((moved[1].x-moved[0].x)-(b.x-a.x))<1e-8);
+ const aligned=api.align([a,r.board[3]],"top");assert.equal(aligned[0].y,aligned[1].y);
+ const changes=nodes.map(o=>({id:o.id,rev:o.rev,x:o.x,y:o.y+.02}));
+ const before=a.y;assert.equal(alterarFluxo(r,2,false,"fluxo_organizar",{itens:changes}).status,403);assert.equal(a.y,before);
+ assert.equal(alterarFluxo(r,1,false,"fluxo_organizar",{itens:[changes[0],{...changes[1],rev:99}]}).status,409);assert.equal(a.y,before);
+ assert.equal(alterarFluxo(r,1,false,"fluxo_organizar",{itens:[changes[0],{...changes[1],x:1}]}).status,400);assert.equal(a.y,before);
+ assert.equal(alterarFluxo(r,1,false,"fluxo_organizar",{itens:changes}),null);assert.equal(a.rev,2);assert.equal(b.rev,2);assert.equal(r.boardVer,2);
+ assert.equal(alterarFluxo(r,1,false,"fluxo_organizar",{itens:changes}).status,409);
+});
 test("fluxograma: criação, conexão, edição, revisão e exclusão em cascata",()=>{
  const r={board:[{cor:"#123456",pontos:[[0,0],[1,1]]}],boardVer:0};
  const shape={tipo:"processo",x:.1,y:.1,w:.2,h:.2,cor:"#345fc9",texto:"Início"};
@@ -207,6 +231,10 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
   assert.match(page.texto,/data-anot-tool="pen"/);
   assert.ok(page.texto.indexOf("data-annotation-bar")<page.texto.indexOf("data-slide-num"));
   assert.match(page.texto,/data-board-viewport/);
+  assert.match(page.texto,/data-board-scroll/);
+  assert.match(page.texto,/data-board-align/);
+  assert.match(page.texto,/data-board-export/);
+  assert.match(page.texto,/data-board-model/);
   assert.match(page.texto,/whiteboard\.css/);
   assert.match(page.texto,/meet-whiteboard\.js/);
   assert.match(page.texto,/meet-chat-drawer\.css/);
@@ -220,6 +248,10 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
  }
  assert.match(hostPage.texto,/data-studio-import hidden/);
  assert.match(hostPage.texto,/data-present-export-pdf/);
+ assert.match(hostPage.texto,/data-present-total-time/);
+ assert.match(hostPage.texto,/data-board-export-pdf/);
+ assert.doesNotMatch(memberPage.texto,/data-present-total-time/);
+ assert.doesNotMatch(memberPage.texto,/data-board-export-pdf/);
  assert.match(hostPage.texto,/data-people-section="present"/);assert.match(hostPage.texto,/data-people-section="wait"/);assert.match(hostPage.texto,/data-people-section="approved"/);assert.match(hostPage.texto,/data-internal-invite-submit/);assert.doesNotMatch(memberPage.texto,/data-internal-invite-submit/);
  assert.doesNotMatch(memberPage.texto,/data-studio-import hidden/);
  assert.doesNotMatch(memberPage.texto,/data-present-export-pdf/);
@@ -233,6 +265,10 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
  assert.equal(sync.board.find(o=>o.id===objeto.id).texto,"Processo");
  assert.equal((await acao(a,"fluxo_editar",{...objeto,texto:"Validado"},ja.instancia)).status,200);
  assert.equal((await acao(b,"fluxo_editar",{...objeto,texto:"Antigo"},jb.instancia)).status,409);
+ const model=await acao(b,"fluxo_modelo",{itens:[{...forma,tipo:"postit",texto:"Ideia",preenchimento:"#fff1b8"}]},jb.instancia);assert.equal(model.status,200);
+ const postit=JSON.parse(model.texto).board.find(o=>o.tipo==="postit");assert.ok(postit.id);
+ const change={itens:[{id:postit.id,rev:postit.rev,x:.3,y:.3}]};assert.equal((await acao(b,"fluxo_organizar",change,jb.instancia)).status,200);
+ assert.equal((await acao(b,"fluxo_organizar",change,jb.instancia)).status,409);
  assert.equal((await acao(a,"limpar_quadro",{},ja.instancia)).status,200);
  const d={documento:"11111111-1111-4111-8111-111111111111",nome:"Planejamento.pdf",total:2,indice:0,jpeg:Buffer.from([255,216,255,0,255,217]).toString("base64")};
  assert.equal((await acao(b,"apresentar_pagina",d,jb.instancia)).status,403);
