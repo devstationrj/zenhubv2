@@ -92,10 +92,55 @@ export function alterarFluxo(r,uid,host,acao,d){
  if(d.rev!==o.rev)return err("Objeto atualizado por outro participante. Selecione novamente.",409);
  if(acao==="fluxo_excluir"){
   if(o.grupo)return err("Desagrupe os blocos antes de excluir.",409);
+  if(!host&&r.board.some(v=>v.tipo==="conector"&&(v.de===o.id||v.para===o.id)&&v.autor!==uid))return err("Uma conexão pertence a outro participante.",403);
   r.board=r.board.filter(v=>v.id!==o.id&&!(v.tipo==="conector"&&(v.de===o.id||v.para===o.id)));r.boardVer++;return null;
  }
  if(acao!=="fluxo_editar"||!color(d.cor)||!label(d.texto))return err("Edição inválida.");
  const props=propriedades(d,o);if(!props)return err("Propriedades inválidas.");
  if(shapes.has(o.tipo)){if(!box(d))return err("Posição inválida.");Object.assign(o,{x:d.x,y:d.y,w:d.w,h:d.h});}
  Object.assign(o,props,{cor:d.cor,texto:d.texto,rev:o.rev+1});r.boardVer++;return null;
+}
+
+export const boardActions=new Set(["fluxo_criar","fluxo_editar","fluxo_excluir","fluxo_organizar","fluxo_modelo","fluxo_estrutura","desenhar","limpar_quadro","quadro_apagar","quadro_undo","quadro_redo"]);
+const MAX_HISTORY_BYTES=1024*1024,MAX_HISTORY_STEPS=20;
+export function boardHistoryState(r){return {undo:r.boardUndo?.at(-1)?.uid??null,redo:r.boardRedo?.at(-1)?.uid??null};}
+function trimHistory(r){
+ const stacks=[r.boardUndo,r.boardRedo];
+ for(const s of stacks)while(s.length>MAX_HISTORY_STEPS)s.shift();
+ let size=stacks.flat().reduce((n,e)=>n+e.snapshot.length*2,0);
+ while(size>MAX_HISTORY_BYTES){const s=r.boardUndo.length?r.boardUndo:r.boardRedo;size-=s.shift().snapshot.length*2;}
+}
+export function alterarQuadro(r,uid,host,acao,d){
+ const err=(erro,status=400)=>({erro,status});
+ r.boardUndo??=[];r.boardRedo??=[];
+ if(acao==="quadro_undo"||acao==="quadro_redo"){
+  if(d.boardVer!==r.boardVer)return err("Quadro atualizado. Tente novamente.",409);
+  const from=acao==="quadro_undo"?r.boardUndo:r.boardRedo,to=acao==="quadro_undo"?r.boardRedo:r.boardUndo,last=from.at(-1);
+  if(!last||last.uid!==uid)return err("Somente o autor da alteração mais recente pode desfazê-la ou refazê-la.",409);
+  const current=JSON.stringify(r.board),restored=JSON.parse(last.snapshot);
+  from.pop();to.push({uid,snapshot:current});
+  r.boardVer++;r.board=restored.map(o=>o.id?{...o,rev:r.boardVer}:o);trimHistory(r);return null;
+ }
+ if(!boardActions.has(acao))return err("Ação inválida.");
+ const before=JSON.stringify(r.board),version=r.boardVer;
+ if(acao==="desenhar"){
+  const pts=d.pontos;
+  if(!Array.isArray(pts)||pts.length<2||pts.length>200||pts.some(v=>!Array.isArray(v)||v.length!==2||v.some(n=>!num(n)||n<0||n>1))||!color(d.cor)||r.board.length>=250)return err("Traço inválido ou quadro cheio.");
+  r.board.push({id:randomUUID(),autor:uid,rev:1,tipo:"traco",pontos:pts.map(p=>[...p]),cor:d.cor});r.boardVer++;
+ }else if(acao==="limpar_quadro"){
+  if(!host)return err("Somente o organizador limpa o quadro.",403);
+  if(r.board.length){r.board=[];r.boardVer++;}
+ }else if(acao==="quadro_apagar"){
+  if(d.boardVer!==r.boardVer)return err("Quadro atualizado. Tente novamente.",409);
+  const o=r.board.find(v=>v.id===d.id&&v.rev===d.rev);
+  if(!o)return err("Objeto atualizado ou inexistente.",409);
+  if(!host&&o.autor!==uid)return err("Apenas o autor ou organizador pode apagar.",403);
+  if(o.grupo)return err("Desagrupe os blocos antes de apagar.",409);
+  if(!host&&r.board.some(v=>v.tipo==="conector"&&(v.de===o.id||v.para===o.id)&&v.autor!==uid))return err("Uma conexão pertence a outro participante.",403);
+  r.board=r.board.filter(v=>v.id!==o.id&&!(v.tipo==="conector"&&(v.de===o.id||v.para===o.id)));r.boardVer++;
+ }else{
+  const error=alterarFluxo(r,uid,host,acao,d);if(error)return error;
+ }
+ if(r.boardVer!==version){r.boardRedo.length=0;r.boardUndo.push({uid,snapshot:before});trimHistory(r);}
+ return null;
 }
