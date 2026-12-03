@@ -1,3 +1,4 @@
+import {listarBibliotecaCentral,gerirBibliotecaCentral} from "../meet-library-acl.js";
 // Protótipo de salas efêmeras em um único processo. Não é um servidor de mídia.
 import { randomUUID } from "node:crypto";
 import { criarLobby,modoExterno,criarConviteExterno,hashConviteExterno } from "../../dominio/meet-externos.js";
@@ -88,6 +89,19 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     const atuais=[...salas.values()].filter(r=>!r.agendada&&r.convidados.has(req.usuario.id)&&r.tipo!=="particular").map(r=>({id:r.id,titulo:r.titulo,n:r.presentes.size,limite:r.limite,organizador:r.host===req.usuario.id}));
     const futuras=agendadas.map(a=>({id:a.id,titulo:a.titulo,inicio:formato(Number(a.inicio)),fim:formato(Number(a.fim)),disponivel:Number(a.inicio)<=Date.now(),organizador:Number(a.host_id)===req.usuario.id,limite:a.limite}));
     return res.renderizar("paginas/reunioes.html",{aba:"chat",titulo:"Reuniões",grupos_convite:gruposConvite,total_contatos:elegiveis.length,conversa_id:cid,agendar:req.query?.agendar==="1"||Boolean(chamado),criar:req.query?.criar==="1"||Boolean(cid)||Boolean(chamado),titulo_sugerido:chamado?"Atendimento TI-"+String(chamado.id).padStart(5,"0"):"",inicio_sugerido:/^\d{4}-\d{2}-\d{2}$/.test(String(req.query?.data||""))?String(req.query.data)+"T09:00":"",modo_sfu:!!media,piloto_externo:pilotoExterno,limite:MAX,limite_convites:MAX_CONVIDADOS_TOTAL,horas:TTL/3600000,salas:atuais,agendadas:futuras});
+  });
+  app.get(base+"biblioteca/",auth,noCache,async(req,res)=>{
+    const uid=Number(req.usuario.id),data=await listarBibliotecaCentral(banco,uid),contatos=await chat.contasParaConversar(banco,req.usuario);
+    return res.renderizar("paginas/meet-biblioteca.html",{aba:"chat",titulo:"Biblioteca corporativa",...data,contatos});
+  });
+  app.post(base+"biblioteca/:tipo/",auth,noCache,async(req,res)=>{
+    const uid=Number(req.usuario.id),d=req.body;
+    const result=await gerirBibliotecaCentral(banco,uid,req.params.tipo,d);
+    if(result.erro){
+      const data=await listarBibliotecaCentral(banco,uid),contatos=await chat.contasParaConversar(banco,req.usuario);
+      return res.status(result.status).renderizar("paginas/meet-biblioteca.html",{aba:"chat",titulo:"Biblioteca corporativa",...data,contatos,erro:result.erro});
+    }
+    return res.redirect(303,base+"biblioteca/");
   });
   app.post(base+"disponibilidade/",auth,noCache,async(req,res)=>{
     const intervalo=intervaloAgendado(req.body.inicio,req.body.duracao,TTL);
