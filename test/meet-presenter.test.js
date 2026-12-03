@@ -277,6 +277,15 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
  const undone=await acao(b,"quadro_undo",{boardVer:eb.boardVer},jb.instancia);assert.equal(undone.status,200);
  assert.ok(JSON.parse(undone.texto).board.some(o=>o.id===st.id));
  assert.equal((await acao(a,"limpar_quadro",{},ja.instancia)).status,200);
+ const boardShape=await acao(a,"fluxo_criar",forma,ja.instancia);assert.equal(boardShape.status,200);
+ const snapshot=JSON.parse(boardShape.texto);
+ assert.equal((await acao(b,"quadro_bib_listar",{},jb.instancia)).status,403);
+ const savedBoard=await acao(a,"quadro_bib_salvar",{titulo:"Fluxo interno",acesso:"privado",boardVer:snapshot.boardVer},ja.instancia);assert.equal(savedBoard.status,200);
+ const savedId=JSON.parse(savedBoard.texto).id,listing=JSON.parse((await acao(a,"quadro_bib_listar",{},ja.instancia)).texto);assert.equal(listing.registros[0].id,savedId);assert.equal(listing.registros[0].setor,null);
+ assert.equal((await acao(a,"quadro_bib_abrir",{id:savedId,boardVer:snapshot.boardVer},ja.instancia)).status,400);
+ const openedBoard=await acao(a,"quadro_bib_abrir",{id:savedId,boardVer:snapshot.boardVer,confirmar:true},ja.instancia);assert.equal(openedBoard.status,200);assert.equal(JSON.parse(openedBoard.texto).board.length,2);
+ assert.equal((await acao(a,"quadro_bib_excluir",{id:savedId},ja.instancia)).status,200);
+ assert.equal((await acao(a,"limpar_quadro",{},ja.instancia)).status,200);
  const d={documento:"11111111-1111-4111-8111-111111111111",nome:"Planejamento.pdf",total:3,indice:0,jpeg:Buffer.from([255,216,255,0,255,217]).toString("base64")};
  assert.equal((await acao(b,"apresentar_pagina",d,jb.instancia)).status,403);
  const pa=await acao(a,"apresentar_pagina",d,ja.instancia);assert.equal(pa.status,200,pa.texto.slice(0,300));const old=JSON.parse(pa.texto).apresentacao.id;
@@ -479,4 +488,7 @@ test("Biblioteca: snapshots privados, acesso por setor, cópia e revogação",as
  assert.equal((await call(b,"quadro_bib_abrir",{id:saved.id,boardVer:target.boardVer,confirmar:true},target)).status,404);
  assert.equal((await call(a,"quadro_bib_excluir",{id:saved.id})).excluido,true);assert.equal(target.board.length,1);
  const archive=arquivarQuadro(r.board);assert.ok(!JSON.stringify(archive).includes(r.board[0].id));assert.ok(!JSON.stringify(archive).includes('"autor"'));
+ for(let i=0;i<20;i++)assert.ok((await call(a,"quadro_bib_salvar",{titulo:"Cópia "+i,acesso:"privado",boardVer:r.boardVer})).id);
+ assert.equal((await call(a,"quadro_bib_salvar",{titulo:"Excesso",acesso:"privado",boardVer:r.boardVer})).status,409);
+ assert.equal((await call(a,"quadro_bib_listar")).registros.length,20);
 });
