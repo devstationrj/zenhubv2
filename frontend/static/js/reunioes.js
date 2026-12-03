@@ -523,7 +523,7 @@ function selectionSet(ids){boardMulti.clear();for(const id of ids)boardMulti.add
 function positionChanges(items){return items.map(o=>({id:o.id,rev:o.rev,x:o.x,y:o.y}));}
 async function organizeBoard(next,remember=true){
  const previous=next.map(o=>objects().find(x=>x.id===o.id));
- if(!next.length||previous.some(o=>!editable(o)||!boardSpace.isNode(o)))return false;
+ if(!next.length||previous.some((o,i)=>!editable(o)||!boardSpace.isNode(o)||o.rev!==next[i].rev)){status("Seleção desatualizada ou sem permissão para mover.");return false;}
  const changed=next.filter((o,i)=>Math.abs(o.x-previous[i].x)>1e-8||Math.abs(o.y-previous[i].y)>1e-8);
  if(!changed.length)return false;
  const before=positionChanges(changed.map(o=>objects().find(x=>x.id===o.id)));
@@ -538,9 +538,9 @@ async function boardHistory(undo){
  if(current.some((o,i)=>!editable(o)||o.rev!==expected[i].rev)){from.length=0;to.length=0;status("Histórico desatualizado por outra edição. Selecione novamente.");drawBoard();return;}
  const updates=target.map((o,i)=>({...o,rev:current[i].rev}));
  if(await organizeBoard(updates,false)){
-  from.pop();const result=positionChanges(updates.map(o=>objects().find(x=>x.id===o.id)));
+  const fresh=updates.map(o=>objects().find(x=>x.id===o.id));if(fresh.some((o,i)=>!o||o.rev!==updates[i].rev+1)){from.length=0;to.length=0;drawBoard();return;}from.pop();const result=positionChanges(fresh);
   to.push(undo?{before:result,after:entry.after}:{before:entry.before,after:result});
-  const next=from.at(-1);if(next){const expectedNext=undo?next.after:next.before;for(const x of expectedNext){const fresh=result.find(y=>y.id===x.id);if(fresh&&Math.abs(fresh.x-x.x)<1e-8&&Math.abs(fresh.y-x.y)<1e-8)x.rev=fresh.rev;}}
+  for(const next of from){const expectedNext=undo?next.after:next.before;for(const x of expectedNext){const revised=result.find(y=>y.id===x.id);if(revised&&Math.abs(revised.x-x.x)<1e-8&&Math.abs(revised.y-x.y)<1e-8)x.rev=revised.rev;}}
   drawBoard();
  }
 }
