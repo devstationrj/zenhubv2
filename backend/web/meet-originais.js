@@ -1,4 +1,5 @@
 import {createHash,randomUUID} from "node:crypto";
+import {crc32,inflateRawSync} from "node:zlib";
 import {perfilCorporativo,setorValido} from "../dominio/corporativo.js";
 export const ORIGINAL_MAX=2097152;
 const extPaths={pdf:null,docx:"word/document.xml",pptx:"ppt/presentation.xml",xlsx:"xl/workbook.xml"};
@@ -7,7 +8,7 @@ class Refusal extends Error{constructor(result){super(result.erro);this.result=r
 const reject=(m,s)=>{throw new Refusal(err(m,s));};
 export function validarOriginal(nome,b){
  if(typeof nome!=="string"||!Buffer.isBuffer(b)||b.length<5||b.length>ORIGINAL_MAX)return null;
- nome=nome.normalize("NFC").trim();if(nome.length<5||nome.length>160||/[\\/\x00-\x1f\x7f]/.test(nome)||nome.startsWith("."))return null;
+ nome=nome.normalize("NFC").trim();if(nome.length<5||nome.length>160||/[\\/\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(nome)||nome.startsWith("."))return null;
  const ext=nome.split(".").at(-1).toLowerCase();if(!Object.hasOwn(extPaths,ext))return null;
  if(ext==="pdf"){if(b.subarray(0,5).toString()!=="%PDF-"||!b.subarray(Math.max(0,b.length-1024)).includes(Buffer.from("%%EOF")))return null;}
  else{
@@ -16,16 +17,26 @@ export function validarOriginal(nome,b){
   if(end<0||b.readUInt16LE(end+4)||b.readUInt16LE(end+6))return null;
   const count=b.readUInt16LE(end+10),size=b.readUInt32LE(end+12),start=b.readUInt32LE(end+16);
   if(count<1||count>1500||b.readUInt16LE(end+8)!==count||start+size!==end)return null;
-  let at=start,total=0;const names=new Set();
+  let at=start,total=0;const names=new Set(),ranges=[];let contentTypes=null;
   for(let i=0;i<count;i++){
    if(at+46>end||b.readUInt32LE(at)!==0x02014b50)return null;
-   const flags=b.readUInt16LE(at+8),method=b.readUInt16LE(at+10),len=b.readUInt32LE(at+24),compressed=b.readUInt32LE(at+20),n=b.readUInt16LE(at+28),next=at+46+n+b.readUInt16LE(at+30)+b.readUInt16LE(at+32),offset=b.readUInt32LE(at+42);
-   total+=len;if(next>end||!n||flags&1||![0,8].includes(method)||len>16777216||total>67108864||offset+30>start||b.readUInt32LE(offset)!==0x04034b50)return null;
-   const ln=b.readUInt16LE(offset+26),le=b.readUInt16LE(offset+28),name=b.subarray(at+46,at+46+n).toString("utf8");
-   if(offset+30+ln+le+compressed>start||!b.subarray(offset+30,offset+30+ln).equals(b.subarray(at+46,at+46+n))||name.startsWith("/")||name.includes("\\")||name.split("/").includes("..")||/[\x00-\x1f]/.test(name)||names.has(name)||/vbaProject|vbaData|activeX|(?:^|\/)embeddings\/|\.exe$|\.dll$/i.test(name))return null;
-   names.add(name);at=next;
+   const flags=b.readUInt16LE(at+8),method=b.readUInt16LE(at+10),crc=b.readUInt32LE(at+16),len=b.readUInt32LE(at+24),compressed=b.readUInt32LE(at+20),n=b.readUInt16LE(at+28),next=at+46+n+b.readUInt16LE(at+30)+b.readUInt16LE(at+32),offset=b.readUInt32LE(at+42);
+   total+=len;if(next>end||!n||(flags&~0x080e)||![0,8].includes(method)||len>8388608||total>16777216||len>Math.max(65536,compressed*250)||offset+30>start||b.readUInt32LE(offset)!==0x04034b50)return null;
+   const ln=b.readUInt16LE(offset+26),le=b.readUInt16LE(offset+28),name=b.subarray(at+46,at+46+n).toString("utf8"),key=name.toLowerCase(),dataStart=offset+30+ln+le,dataEnd=dataStart+compressed;
+   if(b.readUInt16LE(offset+6)!==flags||b.readUInt16LE(offset+8)!==method||dataEnd>start||!b.subarray(offset+30,offset+30+ln).equals(b.subarray(at+46,at+46+n))||name.startsWith("/")||name.includes("\\")||name.split("/").some(x=>x===".."||x===".")||/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(name)||names.has(key)||/vbaProject|vbaData|activeX|(?:^|\/)embeddings\/|\.exe$|\.dll$/i.test(name))return null;
+   if((b.readUInt32LE(at+38)>>>16&0xf000)===0xa000)return null;
+   let finish=dataEnd;
+   if(flags&8){
+    const marker=dataEnd+4<=start&&b.readUInt32LE(dataEnd)===0x08074b50?4:0;finish+=marker+12;
+    if(finish>start||b.readUInt32LE(dataEnd+marker)!==crc||b.readUInt32LE(dataEnd+marker+4)!==compressed||b.readUInt32LE(dataEnd+marker+8)!==len)return null;
+   }else if(b.readUInt32LE(offset+14)!==crc||b.readUInt32LE(offset+18)!==compressed||b.readUInt32LE(offset+22)!==len)return null;
+   let plain;try{const data=b.subarray(dataStart,dataEnd);plain=method===0?data:inflateRawSync(data,{maxOutputLength:Math.max(1,len)});}catch{return null;}
+   if(plain.length!==len||crc32(plain)!==crc)return null;
+   if(key==="[content_types].xml"){if(len>262144)return null;contentTypes=plain.toString("utf8");}
+   ranges.push([offset,finish]);names.add(key);at=next;
   }
-  if(at!==end||!names.has("[Content_Types].xml")||!names.has(extPaths[ext]))return null;
+  ranges.sort((a,b)=>a[0]-b[0]);if(ranges[0]?.[0]!==0||ranges.some((r,i)=>i&&r[0]<ranges[i-1][1]))return null;
+  if(at!==end||!names.has("[content_types].xml")||!names.has(extPaths[ext])||!contentTypes||/macroEnabled|vbaProject|activeX|<!DOCTYPE|<!ENTITY/i.test(contentTypes))return null;
  }
  return {nome,ext,tamanho:b.length,hash:sha(b)};
 }
