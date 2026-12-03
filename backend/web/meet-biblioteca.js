@@ -1,3 +1,4 @@
+import {acessosIndividuais,temAcessoIndividual,combinarBiblioteca} from "./meet-library-acl.js";
 import {perfilCorporativo,setorValido} from "../dominio/corporativo.js";
 // Cache transitório de páginas já apresentadas. Nunca publica arquivos originais.
 const MAX_BYTES=4*1024*1024, MAX_DOCS=8;
@@ -113,7 +114,8 @@ export async function bibliotecaDeck(banco,r,uid,host,acao,d,uuid,validarPagina,
  if(acao==="deck_listar"){
   const own=await banco.consultar("SELECT id,owner_id,titulo,setor,paginas,tamanho,criado FROM core_meet_deck_salvo WHERE owner_id=? ORDER BY criado DESC",[uid]);
   const shared=setor?await banco.consultar("SELECT id,owner_id,titulo,setor,paginas,tamanho,criado FROM core_meet_deck_salvo WHERE setor=? AND owner_id<>? ORDER BY criado DESC LIMIT 50",[setor,uid]):[];
-  return {registros:[...own,...shared].map(metadata),setor,limite:DECK_SLOTS};
+  const direct=await acessosIndividuais(banco,"deck",uid);
+  return {registros:combinarBiblioteca(own,shared,direct).map(x=>({...metadata(x),individual:!!x.individual,porSetor:!!x.porSetor})),setor,limite:DECK_SLOTS};
  }
  if(acao==="deck_iniciar"){
   const titulo=typeof d.titulo==="string"?d.titulo.trim():"";
@@ -151,7 +153,7 @@ export async function bibliotecaDeck(banco,r,uid,host,acao,d,uuid,validarPagina,
  }
  if(typeof d.id!=="string"||!/^[0-9a-f-]{36}$/.test(d.id))return err("Apresentação indisponível.",404);
  const row=await banco.um("SELECT id,owner_id,titulo,setor,paginas,tamanho,conteudo FROM core_meet_deck_salvo WHERE id=?",[d.id]);
- if(!row||!(Number(row.owner_id)===uid||!!setor&&row.setor===setor))return err("Apresentação indisponível.",404);
+ if(!row||!(Number(row.owner_id)===uid||!!setor&&row.setor===setor||await temAcessoIndividual(banco,"deck",d.id,uid)))return err("Apresentação indisponível.",404);
  if(!ativo())return err("Presença expirada.",409);
  if(acao==="deck_abrir"){
   if(d.confirmar!==true)return err("Confirme a publicação para a reunião.");
