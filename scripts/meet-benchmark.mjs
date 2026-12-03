@@ -19,7 +19,7 @@ try{
   const people=[];
   for(let j=0;j<opts.participants;j++){
    const name="benchmark-"+i+"-"+j,id=await s.criarConta(name,"Administracao",{superusuario:true}),nav=s.navegador();
-   must(await nav.entrar(name),303,"login");must(await nav.get(base),200,"hub");people.push({id,nav});
+   must(await nav.entrar(name),302,"login");must(await nav.get(base),200,"hub");people.push({id,nav});
    if(!admin){admin=nav;metrics=async()=>JSON.parse(must(await admin.get(base+"desempenho/"),200,"diagnóstico").texto);}
   }
   const room=must(await people[0].nav.post(base+"nova/",{titulo:"Benchmark fictício "+i,modo:"agora",convidados:people.slice(1).map(p=>p.id)}),303,"criação");
