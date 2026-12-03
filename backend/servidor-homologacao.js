@@ -15,7 +15,7 @@ if(url!=="sqlite:///demo-render.sqlite3"){
   const db=new URL(url);
   if(!["postgres:","postgresql:"].includes(db.protocol)||db.pathname!=="/central_zen_demo_db"||db.username!=="central_zen_demo_db_user"||!/^dpg-dc4q81tg1s2s73fds6m0-a(?:\.|$)/.test(db.hostname))throw Error("DATABASE_URL não corresponde ao banco pessoal de demonstração autorizado.");
 }
-const config=montarConfig({MEET_GOOGLE_PICKER_ENABLED:process.env.MEET_GOOGLE_PICKER_ENABLED,MEET_GOOGLE_CLIENT_ID:process.env.MEET_GOOGLE_CLIENT_ID,MEET_GOOGLE_API_KEY:process.env.MEET_GOOGLE_API_KEY,MEET_GOOGLE_APP_ID:process.env.MEET_GOOGLE_APP_ID,DEBUG:"False",SECRET_KEY:process.env.SECRET_KEY,MFA_KEY:process.env.MFA_KEY,MFA_PILOTO:process.env.MFA_PILOTO,DATABASE_URL:url,HOST:"0.0.0.0",PORT:process.env.PORT||"10000",RENDER_EXTERNAL_HOSTNAME:process.env.RENDER_EXTERNAL_HOSTNAME,MEDIA_ROOT:RAIZ+"/media-demo-render"});
+const config=montarConfig({MEET_FILE_KEYS_JSON:process.env.MEET_FILE_KEYS_JSON,MEET_FILE_ACTIVE_KEY:process.env.MEET_FILE_ACTIVE_KEY,MEET_GOOGLE_PICKER_ENABLED:process.env.MEET_GOOGLE_PICKER_ENABLED,MEET_GOOGLE_CLIENT_ID:process.env.MEET_GOOGLE_CLIENT_ID,MEET_GOOGLE_API_KEY:process.env.MEET_GOOGLE_API_KEY,MEET_GOOGLE_APP_ID:process.env.MEET_GOOGLE_APP_ID,DEBUG:"False",SECRET_KEY:process.env.SECRET_KEY,MFA_KEY:process.env.MFA_KEY,MFA_PILOTO:process.env.MFA_PILOTO,DATABASE_URL:url,HOST:"0.0.0.0",PORT:process.env.PORT||"10000",RENDER_EXTERNAL_HOSTNAME:process.env.RENDER_EXTERNAL_HOSTNAME,MEDIA_ROOT:RAIZ+"/media-demo-render"});
 config.homologacao=true;
 const banco=abrirBanco(url,RAIZ);
 try{
