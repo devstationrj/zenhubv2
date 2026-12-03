@@ -1,0 +1,36 @@
+/* Pure helpers for local media preferences and connection diagnostics. */
+(function(){
+"use strict";
+const profiles=Object.freeze({economy:{width:320,height:180,fps:15},balanced:{width:640,height:360,fps:24},high:{width:1280,height:720,fps:30}});
+const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+function preferences(raw={}){
+ return {quality:Object.hasOwn(profiles,raw.quality)?raw.quality:"balanced",noise:raw.noise!==false,echo:raw.echo!==false,agc:raw.agc!==false};
+}
+function videoConstraints(quality,device){
+ const p=profiles[quality]||profiles.balanced;
+ return {deviceId:device?{exact:device}:undefined,width:{ideal:p.width},height:{ideal:p.height},frameRate:{ideal:p.fps,max:p.fps}};
+}
+function audioConstraints(p,device){return {deviceId:device?{exact:device}:undefined,echoCancellation:p.echo,noiseSuppression:p.noise,autoGainControl:p.agc};}
+function lossDelta(previous,current){
+ if(!previous||!current||!Number.isFinite(current.received)||!Number.isFinite(current.lost))return null;
+ const received=current.received-previous.received,lost=current.lost-previous.lost;
+ return received>=0&&lost>=0&&received+lost>0?100*lost/(received+lost):null;
+}
+function classify({total,connected,rtt,loss,jitter}){
+ if(!total)return "idle";if(!connected)return "offline";
+ if(connected<total||rtt>=450||loss>=8||jitter>=80)return "poor";
+ if(rtt>=220||loss>=3||jitter>=35)return "fair";
+ return Number.isFinite(rtt)||Number.isFinite(loss)||Number.isFinite(jitter)?"good":"unknown";
+}
+function nextPollDelay(failures){return Math.min(8000,1000*2**Math.max(0,Math.min(3,failures)));}
+function speaker(previous,levels,now){
+ const best=[...levels].filter(p=>Number.isFinite(p.level)&&p.level>=.025).sort((a,b)=>b.level-a.level)[0];
+ if(!best)return previous&&now-previous.lastSound<1800?previous:null;
+ if(previous&&best.id!==previous.id&&now-previous.since<2200)return previous;
+ const current=levels.find(p=>p.id===previous?.id);
+ if(previous&&current?.level>=.025&&best.id!==previous.id&&best.level<current.level*1.5)return {...previous,lastSound:now};
+ return {id:best.id,since:previous?.id===best.id?previous.since:now,lastSound:now};
+}
+function participantVolume(global,local){return clamp(Number(global)||0,0,1)*clamp(Number.isFinite(local)?local:1,0,1);}
+window.ZenMeetCore=Object.freeze({profiles,preferences,videoConstraints,audioConstraints,lossDelta,classify,nextPollDelay,speaker,participantVolume});
+})();
