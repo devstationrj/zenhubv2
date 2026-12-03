@@ -62,7 +62,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     }
   };
   const estrutura=(id,titulo,host,convidados,limite,inicio,expira,extra={})=>({id,titulo,host,convidados,limite,inicio,expira,presentes:new Map(),board:[],boardVer:0,slides:[],slide:0,rec:"off",tipo:"reuniao",...extra});
-  const sala=async(req)=>{
+  const sala=async(req,{materializar=true}={})=>{
     limpar();const id=req.params.sala;
     if(terminadas.has(id))return null;
     let r=salas.get(id);
@@ -73,8 +73,10 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     const convidados=new Set((await banco.consultar("SELECT usuario_id FROM core_meet_convite WHERE reuniao_id=?",[id])).map(c=>Number(c.usuario_id)));
     if(terminadas.has(id)||!convidados.has(req.usuario.id))return null;
     if(!salas.has(id)){
+      const nova=estrutura(id,a.titulo,Number(a.host_id),convidados,Number(a.limite),Number(a.inicio),Number(a.fim),{agendada:true,midiaCriada:false});
+      if(!materializar)return nova;
       if(!capacidade.vagasSala())throw semCapacidade();
-      salas.set(id,estrutura(id,a.titulo,Number(a.host_id),convidados,Number(a.limite),Number(a.inicio),Number(a.fim),{agendada:true,midiaCriada:false}));
+      salas.set(id,nova);
     }
     const atual=salas.get(id);return atual&&!atual.encerrada&&atual.convidados.has(req.usuario.id)?atual:null;
   };
@@ -248,11 +250,12 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     r.encerrada=true;if(media&&r.midiaCriada)await media.encerrar(r.id).catch(()=>{});limpar();return res.sendStatus(204);
   });
   app.post(base+"cancelar/",auth,noCache,async(req,res)=>{
-    const r=await sala({...req,params:{sala:txt(req.body.sala,36)}});
+    const r=await sala({...req,params:{sala:txt(req.body.sala,36)}},{materializar:false});
     if(!r||r.host!==req.usuario.id)return fail(res,"Reunião indisponível.",404);
     if(media&&r.midiaCriada)try{await media.encerrar(r.id);}catch{return fail(res,"Falha ao encerrar a mídia.",503);}
     if(r.agendada){await banco.executar("UPDATE core_meet_agenda SET encerrada=1 WHERE id=? AND host_id=?",[r.id,req.usuario.id]);hub?.publicar("agenda");hub?.publicar("visao");}
-    r.encerrada=true;limpar();return res.redirect(303,base);
+    const atual=salas.get(r.id);if(atual&&atual!==r){atual.encerrada=true;if(media&&atual.midiaCriada)await media.encerrar(atual.id).catch(()=>{});}
+    r.encerrada=true;terminadas.set(r.id,Date.now());if(terminadas.size>2048)terminadas.delete(terminadas.keys().next().value);limpar();return res.redirect(303,base);
   });
   app.get(base+"desempenho/",auth,noCache,(req,res)=>{
     if(!req.usuario.is_superuser)return res.sendStatus(404);
