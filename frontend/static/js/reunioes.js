@@ -788,13 +788,13 @@ async function refreshBoardLibrary(){
   if(!data.registros.length){const p=doc.createElement("p");p.textContent="Nenhum quadro disponível.";list.append(p);}
   for(const item of data.registros){
    const row=doc.createElement("div"),body=doc.createElement("div"),title=doc.createElement("strong"),meta=doc.createElement("small"),actions=doc.createElement("div");row.className="board-library-row";actions.className="board-library-actions";
-   title.textContent=item.titulo;meta.textContent=(item.proprio?"Meu quadro":"Compartilhado")+" · "+(item.setor?"Setor "+item.setor:"Privado")+" · "+item.objetos+" elementos";body.append(title,meta);
+   title.textContent=item.titulo;meta.textContent=(item.proprio?"Meu quadro":"Compartilhado")+" · "+(item.porSetor||item.proprio&&item.setor?"Setor "+item.setor:item.individual?"Compartilhado comigo":"Sem setor")+" · "+item.objetos+" elementos";body.append(title,meta);
    const button=(label,fn)=>{const b=doc.createElement("button");b.type="button";b.className="btn tiny";b.textContent=label;b.onclick=fn;actions.append(b);};
    button("Importar cópia",async()=>{if(!confirm("Importar uma cópia de "+item.titulo+" para todos os participantes atuais e futuros desta reunião, inclusive convidados externos autorizados?"))return;
     if(libraryBusy||boardBusy||!joined)return;libraryBusy=true;try{if(await boardAct("quadro_bib_abrir",{id:item.id,boardVer:state.boardVer,confirmar:true})){boardLibrary.close();setBoardTool("select");}}finally{libraryBusy=false;}
    });
    if(item.proprio){
-    button("Tornar privado",()=>changeBoardLibrary("quadro_bib_acesso",{id:item.id,acesso:"privado"}));
+    button("Retirar setor",()=>changeBoardLibrary("quadro_bib_acesso",{id:item.id,acesso:"privado"}));
     if(data.setor)button("Compartilhar no setor",()=>{if(confirm("Usuários autorizados do setor poderão importar uma cópia. Compartilhar?"))changeBoardLibrary("quadro_bib_acesso",{id:item.id,acesso:"setor"});});
     button("Excluir",()=>{if(confirm("Excluir esta cópia salva? Quadros já importados não serão alterados."))changeBoardLibrary("quadro_bib_excluir",{id:item.id});});
    }
@@ -923,10 +923,10 @@ async function refreshDecks(){
   const scope=$("[data-deck-scope]");scope.querySelector('option[value="setor"]').disabled=!data.setor;if(!data.setor)scope.value="privado";
   list.replaceChildren();hint.textContent=data.registros.filter(x=>x.proprio).length+"/"+data.limite+" apresentações próprias";
   for(const item of data.registros){
-   const doc=list.ownerDocument,row=doc.createElement("div"),title=doc.createElement("strong"),meta=doc.createElement("small"),actions=doc.createElement("div");row.className="deck-row";title.textContent=item.titulo;meta.textContent=item.paginas+" páginas · "+(item.setor?"Setor "+item.setor:"Privada");actions.className="deck-row-actions";
+   const doc=list.ownerDocument,row=doc.createElement("div"),title=doc.createElement("strong"),meta=doc.createElement("small"),actions=doc.createElement("div");row.className="deck-row";title.textContent=item.titulo;meta.textContent=item.paginas+" páginas · "+(item.porSetor||item.proprio&&item.setor?"Setor "+item.setor:item.individual?"Compartilhada comigo":"Sem setor");actions.className="deck-row-actions";
    const button=(label,fn)=>{const b=doc.createElement("button");b.type="button";b.className="btn tiny";b.textContent=label;b.onclick=fn;actions.append(b);};
    button("Apresentar",()=>{if(!confirm("Apresentar esta cópia para toda a reunião, inclusive convidados autorizados?"))return;changeDeck("deck_abrir",{id:item.id,confirmar:true,versao:state.presenterControl.versao});});
-   if(item.proprio){button("Privada",()=>changeDeck("deck_acesso",{id:item.id,acesso:"privado"}));if(data.setor)button("Meu setor",()=>{if(confirm("Compartilhar esta cópia com seu setor?"))changeDeck("deck_acesso",{id:item.id,acesso:"setor"});});button("Excluir",()=>{if(confirm("Excluir a cópia armazenada? Apresentações já abertas não serão alteradas."))changeDeck("deck_excluir",{id:item.id});});}
+   if(item.proprio){button("Retirar setor",()=>changeDeck("deck_acesso",{id:item.id,acesso:"privado"}));if(data.setor)button("Meu setor",()=>{if(confirm("Compartilhar esta cópia com seu setor?"))changeDeck("deck_acesso",{id:item.id,acesso:"setor"});});button("Excluir",()=>{if(confirm("Excluir a cópia armazenada? Apresentações já abertas não serão alteradas."))changeDeck("deck_excluir",{id:item.id});});}
    row.append(title,meta,actions);list.append(row);
   }
   if(!data.registros.length){const p=list.ownerDocument.createElement("p");p.textContent="Nenhuma apresentação salva.";list.append(p);}
