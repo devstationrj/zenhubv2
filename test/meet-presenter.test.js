@@ -277,7 +277,7 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
  const undone=await acao(b,"quadro_undo",{boardVer:eb.boardVer},jb.instancia);assert.equal(undone.status,200);
  assert.ok(JSON.parse(undone.texto).board.some(o=>o.id===st.id));
  assert.equal((await acao(a,"limpar_quadro",{},ja.instancia)).status,200);
- const d={documento:"11111111-1111-4111-8111-111111111111",nome:"Planejamento.pdf",total:2,indice:0,jpeg:Buffer.from([255,216,255,0,255,217]).toString("base64")};
+ const d={documento:"11111111-1111-4111-8111-111111111111",nome:"Planejamento.pdf",total:3,indice:0,jpeg:Buffer.from([255,216,255,0,255,217]).toString("base64")};
  assert.equal((await acao(b,"apresentar_pagina",d,jb.instancia)).status,403);
  const pa=await acao(a,"apresentar_pagina",d,ja.instancia);assert.equal(pa.status,200,pa.texto.slice(0,300));const old=JSON.parse(pa.texto).apresentacao.id;
  const pb=await acao(a,"apresentar_pagina",{...d,indice:1},ja.instancia);assert.equal(pb.status,200);
@@ -286,7 +286,7 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
  assert.equal((await acao(a,"presenter_navegacao",{valor:true},ja.instancia)).status,200);
  assert.equal((await b.get(path+"apresentacao/"+old+"/")).status,200);
  assert.equal((await acao(b,"presenter_exportar",{documento:d.documento},jb.instancia)).status,403);
- const exp=await acao(a,"presenter_exportar",{documento:d.documento},ja.instancia);assert.equal(exp.status,200);assert.equal(JSON.parse(exp.texto).total,2);
+ const exp=await acao(a,"presenter_exportar",{documento:d.documento},ja.instancia);assert.equal(exp.status,200);assert.equal(JSON.parse(exp.texto).total,3);
  assert.equal((await c.get(path+"apresentacao/"+old+"/")).status,404);
  const active=JSON.parse((await acao(a,"poll",{},ja.instancia)).texto),delegateId=active.participantes.find(p=>p.id!==active.host&&!p.externo).id;
  const handoff=await acao(a,"presenter_controle",{usuario:delegateId,versao:active.presenterControl.versao},ja.instancia);assert.equal(handoff.status,200);
@@ -298,7 +298,16 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
  const changed=await acao(b,"presenter_pagina_cache",nav,jb.instancia);assert.equal(changed.status,200);
  const moved=JSON.parse(changed.texto);assert.equal(moved.apresentacao.indice,0);
  assert.equal((await acao(b,"presenter_pagina_cache",nav,jb.instancia)).status,409);
- const reclaim=await acao(a,"presenter_controle",{usuario:active.host,versao:moved.presenterControl.versao},ja.instancia);assert.equal(reclaim.status,200);
+ const wanted={versao:moved.presenterControl.versao,documento:d.documento,pagina:moved.apresentacao.id,indice:2};
+ const demand=await acao(b,"presenter_pedir_pagina",wanted,jb.instancia);assert.equal(demand.status,200);
+ const pending=JSON.parse(demand.texto).presenterControl;assert.equal(pending.pendente.indice,2);
+ const delivery={...d,indice:2,pedido:pending.pendente.id,versao:pending.versao};
+ assert.equal((await acao(b,"presenter_entregar_pagina",delivery,jb.instancia)).status,403);
+ assert.equal((await acao(a,"presenter_entregar_pagina",{...delivery,indice:1},ja.instancia)).status,422);
+ const served=await acao(a,"presenter_entregar_pagina",delivery,ja.instancia);assert.equal(served.status,200);
+ const finalPage=JSON.parse(served.texto);assert.equal(finalPage.apresentacao.indice,2);assert.equal(finalPage.presenterControl.pendente,null);assert.equal(finalPage.presenterControl.uid,delegateId);
+ assert.equal((await acao(a,"presenter_entregar_pagina",delivery,ja.instancia)).status,409);
+ const reclaim=await acao(a,"presenter_controle",{usuario:active.host,versao:finalPage.presenterControl.versao},ja.instancia);assert.equal(reclaim.status,200);
  assert.equal(JSON.parse(reclaim.texto).presenterControl.uid,active.host);
  assert.equal((await acao(b,"presenter_pagina_cache",{...nav,versao:JSON.parse(reclaim.texto).presenterControl.versao,pagina:moved.apresentacao.id},jb.instancia)).status,403);
  assert.match((await a.get("/chat/reunioes/historico/")).texto,/Planejamento.pdf/);
