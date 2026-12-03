@@ -12,3 +12,12 @@ docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-
 ```
 
 Importe o PDF resultante no Zen Presenter. Use pasta de saída exclusiva para cada conversão, verifique o arquivo, limpe os temporários e não monte diretórios corporativos inteiros. Não execute como root. Mantenha a imagem atualizada e use isolamento adicional (VM dedicada) para arquivos de origem não confiável. Limite o tempo de execução externamente (por exemplo, timeout do comando e remoção do contêiner) antes de automatizar. A configuração é uma base de desenvolvimento, não um serviço de conversão integrado e não foi construída/testada no ambiente atual. O Render pessoal continua sem LibreOffice. 
+
+## Fluxo recomendado para homologação
+
+1. Abra o DOCX/PPTX/XLSX no aplicativo de origem, revise o conteúdo e exporte como PDF usando as opções de impressão/páginas desejadas. Se não tiver Office, utilize o conversor isolado acima ou LibreOffice local.
+2. No Zen Presenter, selecione **Arquivo do computador** e importe o PDF resultante. O documento original permanece no computador.
+3. Se optar pela prévia Office local do Presenter, confirme o aviso de aproximação, confira o conteúdo e a paginação; não confie na prévia como mecanismo para remover informação confidencial.
+4. Para materiais recorrentes, salve uma cópia rasterizada na biblioteca corporativa (limites próprios).
+
+A conversão Docker não foi ativada no Render; nenhum serviço de conversão é exposto à rede. A qualidade depende de fontes e recursos do conversor instalado. 
