@@ -804,11 +804,21 @@ test("HTTP 04B.3: duas salas, teto global, vagas recuperadas e métricas restrit
  const [a,b,c]=navs,base="/chat/reunioes/",newRoom=(nav,title,convidados=[])=>nav.post(base+"nova/",{titulo:title,modo:"agora",convidados});
  const r1=await newRoom(a,"Capacidade A",[ids[1],ids[2]]),r2=await newRoom(b,"Capacidade B",[ids[2]]);
  assert.equal(r1.status,303);assert.equal(r2.status,303);assert.equal((await newRoom(c,"Capacidade C")).status,429);
+ const inicio=new Date(Date.now()+3600000-10800000).toISOString().slice(0,16);
+ assert.equal((await c.post(base+"nova/",{titulo:"Agendada capacidade",modo:"agendar",inicio,duracao:"30"})).status,303);
+ const agendada=await s.banco.um("SELECT id FROM core_meet_agenda WHERE titulo=?",["Agendada capacidade"]);
+ assert.ok(agendada.id);assert.equal((await c.get(base+agendada.id+"/")).status,429);
+ assert.equal((await c.post(base+"cancelar/",{sala:agendada.id})).status,303);
+ assert.equal(Number((await s.banco.um("SELECT encerrada FROM core_meet_agenda WHERE id=?",[agendada.id])).encerrada),1);
  const act=(nav,room,acao,instancia="",dados={})=>nav.post(room+"acao/",{acao,instancia,dados:JSON.stringify(dados)});
  await a.get(r1.local);await b.get(r2.local);await c.get(r2.local);
  const ja=JSON.parse((await act(a,r1.local,"entrar")).texto),jb=JSON.parse((await act(b,r2.local,"entrar")).texto);
  assert.ok(ja.instancia);assert.ok(jb.instancia);assert.equal((await act(c,r2.local,"entrar")).status,429);
  const snapshot=JSON.parse((await a.get(base+"desempenho/")).texto);assert.equal(snapshot.presentes,2);assert.equal(snapshot.residentes,2);assert.equal(snapshot.reservadas,0);assert.equal(snapshot.limites.presentes,2);assert.ok(snapshot.processo.rss>0);
+ for(let i=0;i<3;i++){
+  const responses=await Promise.all([act(a,r1.local,"poll",ja.instancia,{chatVer:0,boardVer:0}),act(b,r2.local,"poll",jb.instancia,{chatVer:0,boardVer:0})]);
+  for(const response of responses){assert.equal(response.status,200);assert.equal(JSON.parse(response.texto).participantes.length,1);}
+ }
  const member=s.navegador();await member.entrar("capacity-member");assert.equal((await member.get(base+"desempenho/")).status,404);
  assert.equal((await act(a,r1.local,"sair",ja.instancia)).status,204);
  const jc=await act(c,r2.local,"entrar");assert.equal(jc.status,200,jc.texto);
