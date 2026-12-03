@@ -71,6 +71,7 @@ function layoutTiles(){
  renderScreenMarks();
 }
 for(const b of root.querySelectorAll("[data-layout]"))b.addEventListener("click",()=>{layoutMode=b.dataset.layout==="speaker"?"speaker":"gallery";pinned=null;for(const x of root.querySelectorAll("[data-layout]"))x.setAttribute("aria-pressed",String(x.dataset.layout===layoutMode));if(sfu)paginas();else layoutTiles();});
+const requestedSfuQuality=new WeakMap();
 function paginas(){
  if(!room||!sfu)return;
  const rem=[...room.remoteParticipants.values()].sort((a,b)=>Number(a.identity)-Number(b.identity)),total=rem.length+1,pages=Math.max(1,Math.ceil(total/9));
@@ -86,8 +87,8 @@ function paginas(){
    if(pub.kind==="video"&&yes&&pub.setVideoQuality){
     const id=Number(p.identity),focused=presenter??pinned??(layoutMode==="speaker"?(state?.orador??activeSpeaker):null);
     const L=window.LivekitClient,q=pub.source===L.Track.Source.ScreenShare||id===focused?L.VideoQuality.HIGH:L.VideoQuality.LOW;
-    if(pub.zenRequestedQuality!==q){pub.setVideoQuality(q);pub.zenRequestedQuality=q;}
-   }else if(!yes)delete pub.zenRequestedQuality;
+    if(requestedSfuQuality.get(pub)!==q){pub.setVideoQuality(q);requestedSfuQuality.set(pub,q);}
+   }else if(!yes)requestedSfuQuality.delete(pub);
  }
  $("[data-camera-count]").textContent=total+" / "+(state?.limite||50)+" participantes";
  $("[data-camera-page]").textContent=(page+1)+" / "+pages;
@@ -156,8 +157,9 @@ function renderNetwork(summary,details,quality){
  list.replaceChildren();const doc=list.ownerDocument;
  for(const [name,value] of details){const row=doc.createElement("div"),label=doc.createElement("span"),data=doc.createElement("strong");label.textContent=name;data.textContent=value;row.append(label,data);list.append(row);}
 }
+const qualityLabels={economy:"Econômica",balanced:"Equilibrada",high:"Alta",fullhd:"Full HD"};
 function adaptiveLabel(){
- const track=camera?.getVideoTracks()[0],settings=track?.getSettings(),quality=adaptive.quality;
+ const track=camera?.getVideoTracks()[0],settings=track?.getSettings(),quality=qualityLabels[adaptive.quality]||adaptive.quality;
  for(const el of root.querySelectorAll("[data-core-adaptive-status]"))el.textContent=sfu?"SFU: controle de camadas de recepção":!track?"Câmera desligada":!mediaPrefs.adaptive?"Modo fixo":share?"Adaptação pausada durante compartilhamento":adaptiveError||("Perfil efetivo: "+quality+" · "+(settings?.height?settings.height+"p":"resolução em medição"));
 }
 async function adjustAdaptive(grade){
@@ -200,7 +202,8 @@ async function networkStats(){
   const grade=outgoing.some(v=>v.grade==="poor")?"poor":outgoing.length&&outgoing.length===ok&&ok===ps.length&&outgoing.every(v=>v.grade==="good")?"good":"unknown";
   await adjustAdaptive(grade);if(!joined||epoch!==e)return;adaptiveLabel();
   const rates=outgoing.filter(v=>Number.isFinite(v.bps)),send=rates.length?rates.reduce((sum,v)=>sum+v.bps,0)/1000000:null;
-  details.push(["Envio de câmera (agregado)",metric(send," Mbit/s")],["Limitação de codificador",outgoing.some(v=>v.limitedCpu)?"CPU":outgoing.some(v=>v.limitedBandwidth)?"Banda":outgoing.some(v=>v.grade==="good")?"Sem limitação reportada":"Sem dados suficientes"],["Latência HTTP da sala",metric(pollLatency," ms")],["Adaptação P2P",mediaPrefs.adaptive?(share?"Pausada":adaptiveError||adaptive.quality):"Desativada"]);
+  const sentLoss=outgoing.map(v=>v.loss).filter(Number.isFinite),sentRtt=outgoing.map(v=>v.rtt).filter(Number.isFinite),sentFps=outgoing.map(v=>v.fps).filter(Number.isFinite);
+  details.push(["Envio de câmera (agregado)",metric(send," Mbit/s")],["Perda remota de vídeo (máx.)",metric(sentLoss.length?Math.max(...sentLoss):null,"%")],["RTT de vídeo enviado (máx.)",metric(sentRtt.length?Math.max(...sentRtt):null," ms")],["FPS de envio (mín.)",metric(sentFps.length?Math.min(...sentFps):null," fps")],["Limitação de codificador",outgoing.some(v=>v.limitedCpu)?"CPU":outgoing.some(v=>v.limitedBandwidth)?"Banda":outgoing.some(v=>v.grade==="good")?"Sem limitação reportada":"Sem dados suficientes"],["Latência HTTP da sala",metric(pollLatency," ms")],["Adaptação P2P",mediaPrefs.adaptive?(share?"Pausada":adaptiveError||qualityLabels[adaptive.quality]):"Desativada"]);
   if(micAnalyser&&micTrack?.enabled){const wave=new Float32Array(micAnalyser.fftSize);micAnalyser.getFloatTimeDomainData(wave);levels.push({id:uid,level:Math.sqrt(wave.reduce((s,x)=>s+x*x,0)/wave.length)});}
   speakerHistory=core.speaker(speakerHistory,levels,Date.now());activeSpeaker=speakerHistory?.id??null;layoutTiles();
   const max=xs=>xs.length?Math.max(...xs):null,rtt=max(rtts),loss=max(losses),jitter=max(jitters),q=core.classify({total:ps.length,connected:ok,rtt,loss,jitter});
@@ -592,7 +595,7 @@ async function changeMediaPreferences(delta,scope){
  settingsBusy=true;const old=mediaPrefs;mediaPrefs=core.preferences({...old,...delta});renderMediaPreferences();
  try{
   await cameraAdjustment.catch(()=>{});
-  if(delta.quality&&camera)await startCamera();
+  if(delta.quality){if(camera)await startCamera();else{adaptive=core.adaptiveState(mediaPrefs.quality);adaptiveError="";adaptiveLabel();}}
   else if(Object.hasOwn(delta,"adaptive")){
    if(camera&&!mediaPrefs.adaptive)await camera.getVideoTracks()[0].applyConstraints(core.cameraConstraints(mediaPrefs.quality,mediaPrefs.quality));
    adaptive=core.adaptiveState(mediaPrefs.quality);adaptiveError="";for(const p of peers.values())p.videoCounters=null;adaptiveLabel();
