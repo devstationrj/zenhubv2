@@ -409,6 +409,12 @@ export const MIGRACOES = [
       "CREATE INDEX core_meet_quadro_setor ON core_meet_quadro_salvo(setor,criado)"
     ]);
   } },
+  { id:"0056_meet_biblioteca_apresentacoes", descricao:"Cópias rasterizadas de apresentações, privadas ou por setor.", async aplicar(tx){
+    await tx.executarDdl([
+      "CREATE TABLE core_meet_deck_salvo (id varchar(36) PRIMARY KEY, owner_id integer NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE, slot integer NOT NULL CHECK(slot BETWEEN 1 AND 5), titulo varchar(100) NOT NULL, setor varchar(30), conteudo text NOT NULL, tamanho integer NOT NULL CHECK(tamanho BETWEEN 1 AND 2097152), paginas integer NOT NULL CHECK(paginas BETWEEN 1 AND 30), criado bigint NOT NULL, UNIQUE(owner_id,slot))",
+      "CREATE INDEX core_meet_deck_setor ON core_meet_deck_salvo(setor,criado)"
+    ]);
+  } },
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */
