@@ -403,6 +403,12 @@ export const MIGRACOES = [
   { id:"0054_meet_convites_ampliaveis", descricao:"Autoriza ampliar convites somente em reuniões novas sem origem restrita a conversa.", async aplicar(tx){
     await tx.executarDdl(["CREATE TABLE core_meet_ampliavel (reuniao_id varchar(36) PRIMARY KEY REFERENCES core_meet_agenda(id) ON DELETE CASCADE)"]);
   } },
+  { id:"0055_meet_biblioteca_quadros", descricao:"Biblioteca privada ou por setor de quadros editáveis.", async aplicar(tx){
+    await tx.executarDdl([
+      "CREATE TABLE core_meet_quadro_salvo (id varchar(36) PRIMARY KEY, owner_id integer NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE, slot integer NOT NULL CHECK(slot BETWEEN 1 AND 20), titulo varchar(100) NOT NULL, setor varchar(30), conteudo text NOT NULL, tamanho integer NOT NULL CHECK(tamanho BETWEEN 1 AND 262144), objetos integer NOT NULL CHECK(objetos BETWEEN 1 AND 250), criado bigint NOT NULL, UNIQUE(owner_id,slot))",
+      "CREATE INDEX core_meet_quadro_setor ON core_meet_quadro_salvo(setor,criado)"
+    ]);
+  } },
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */
