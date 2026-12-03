@@ -10,7 +10,7 @@ import { guardarReuniao } from "../../dominio/agenda-reunioes.js";
 import { chamadoOrigem } from "../../dominio/integracoes-ux.js";
 import { intervaloAgendado, disponibilidadeReunioes } from "../../dominio/disponibilidade.js";
 import { validarPagina, importarGoogleSlides } from "../meet-apresentacoes.js";
-import { biblioteca,guardarPagina,trocarDocumento,paginasDisponiveis,paginaDisponivel,presenterControl,bumpPresenter,resetPresenterControl,alterarControlePresenter,alterarPaginaSobDemanda } from "../meet-biblioteca.js";
+import { biblioteca,guardarPagina,trocarDocumento,paginasDisponiveis,paginaDisponivel,presenterControl,bumpPresenter,resetPresenterControl,alterarControlePresenter,alterarPaginaSobDemanda,acoesDeck,bibliotecaDeck,limparRascunhoDeck } from "../meet-biblioteca.js";
 import { alterarQuadro,boardActions,boardHistoryState,acoesBibliotecaQuadro,bibliotecaQuadro } from "../meet-fluxograma.js";
 import { estadoAnotacoes, alterarAnotacoes,atualizarTela,estadoTela,alterarTela } from "../meet-anotacoes.js";
 const TTL_P2P=2*60*60*1000,TTL_SFU=8*60*60*1000;
@@ -66,7 +66,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
   };
   const conversaAcessivel=async(req,id)=>id?chat.acessoAConversa(banco,req.usuario,id):null;
   const nome=u=>u.responsavel?.nome||u.nome||u.username;
-  const state=(r,ver=-1,anotVer=-1,telaVer=-1)=>({id:r.id,titulo:r.titulo,host:r.host,expira:r.expira,limite:r.limite,tipo:r.tipo,chamada:r.chamada||null,modo:media?"sfu":"p2p",orador:r.presentes.has(r.orador)?r.orador:null,participantes:[...r.presentes.values()].map(({id,nome,mao,maoDesde,mute,consent,instancia,camera,microfone,tela,externo})=>({id,nome,mao,maoDesde:mao?maoDesde||0:0,externo:!!externo,mute,consent,instancia,camera:!!camera,microfone:!!microfone,tela:!!tela})),...(ver===r.boardVer?{}:{board:r.board}),boardVer:r.boardVer,boardHistory:boardHistoryState(r),presenterControl:presenterControl(r),telaAnotacoes:estadoTela(r,telaVer),slides:r.slides,slide:r.slide,apresentacao:r.apresentacao?{id:r.apresentacao.id,nome:r.apresentacao.nome,indice:r.apresentacao.indice,total:r.apresentacao.total,documento:r.anotDocumento,navegacaoLivre:!!r.navegacaoLivre,paginas:paginasDisponiveis(r),anotacoes:estadoAnotacoes(r,anotVer)}:null,chatReuniao:r.chatReuniao||[],rec:r.rec});
+  const state=(r,ver=-1,anotVer=-1,telaVer=-1)=>(limparRascunhoDeck(r),{id:r.id,titulo:r.titulo,host:r.host,expira:r.expira,limite:r.limite,tipo:r.tipo,chamada:r.chamada||null,modo:media?"sfu":"p2p",orador:r.presentes.has(r.orador)?r.orador:null,participantes:[...r.presentes.values()].map(({id,nome,mao,maoDesde,mute,consent,instancia,camera,microfone,tela,externo})=>({id,nome,mao,maoDesde:mao?maoDesde||0:0,externo:!!externo,mute,consent,instancia,camera:!!camera,microfone:!!microfone,tela:!!tela})),...(ver===r.boardVer?{}:{board:r.board}),boardVer:r.boardVer,boardHistory:boardHistoryState(r),presenterControl:presenterControl(r),telaAnotacoes:estadoTela(r,telaVer),slides:r.slides,slide:r.slide,apresentacao:r.apresentacao?{id:r.apresentacao.id,nome:r.apresentacao.nome,indice:r.apresentacao.indice,total:r.apresentacao.total,documento:r.anotDocumento,bibliotecaSalva:!!biblioteca(r).get(r.anotDocumento)?.salvo,navegacaoLivre:!!r.navegacaoLivre,paginas:paginasDisponiveis(r),anotacoes:estadoAnotacoes(r,anotVer)}:null,chatReuniao:r.chatReuniao||[],rec:r.rec});
   const noCache=(req,res,next)=>{res.set("Cache-Control","no-store");next();};
   if(media)app.get(base+"sdk/",auth,noCache,(_req,res)=>res.type("application/javascript").sendFile(media.sdkFile));
   app.get(base,auth,noCache,async(req,res)=>{
@@ -354,6 +354,12 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
       const alvos=[...r.presentes.values()].filter(q=>q.id!==uid&&(d.todos===true||q.id===Number(d.id)));
       if(media)try{await media.silenciar(r.id,alvos.map(q=>q.id));}catch{return fail(res,"Não foi possível silenciar pelo servidor de mídia.",503);}
       for(const q of alvos)q.mute++;
+    }else if(acoesDeck.has(acao)){
+      if(ator.externo||!host)return fail(res,"Biblioteca disponível ao organizador interno.",403);
+      const result=await bibliotecaDeck(banco,r,uid,host,acao,d,randomUUID,validarPagina,()=>!r.encerrada&&salas.get(r.id)===r&&r.presentes.get(uid)?.instancia===p.instancia);
+      if(result.erro)return fail(res,result.erro,result.status);
+      if(acao!=="deck_abrir")return res.json(result);
+      if(r.agendada&&r.apresentacao)await banco.executar("INSERT INTO core_meet_apresentacao_historico (reuniao_id,documento,nome,total,primeira,ultima) VALUES (?,?,?,?,?,?) ON CONFLICT(reuniao_id,documento) DO UPDATE SET ultima=excluded.ultima",[r.id,r.anotDocumento,r.apresentacao.nome,r.apresentacao.total,Date.now(),Date.now()]);
     }else if(acoesBibliotecaQuadro.has(acao)){
       if(ator.externo||!host)return fail(res,"Biblioteca disponível ao organizador interno.",403);
       const result=await bibliotecaQuadro(banco,r,uid,host,acao,d,()=>!r.encerrada&&salas.get(r.id)===r&&r.presentes.get(uid)?.instancia===p.instancia);
