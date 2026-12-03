@@ -305,6 +305,18 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
  assert.doesNotMatch((await b.get("/chat/reunioes/historico/")).texto,/Planejamento.pdf/);
  assert.equal((await acao(a,"parar_apresentacao",{},ja.instancia)).status,200);
  assert.equal((await b.get(path+"apresentacao/"+old+"/")).status,404);
+ const capture=await acao(a,"midia",{tela:true,telaAnotavel:true,telaCaptura:"33333333-3333-4333-8333-333333333333"},ja.instancia);assert.equal(capture.status,200);
+ const ss=JSON.parse(capture.texto).telaAnotacoes;assert.ok(ss.id);
+ const marking={tela:ss.id,versao:ss.versao,tipo:"pen",cor:"#ff3232",pontos:[[.1,.1],[.2,.2]]};
+ assert.equal((await acao(b,"tela_marcar",marking,jb.instancia)).status,403);
+ const permit=await acao(a,"tela_permissao",{tela:ss.id,versao:ss.versao,valor:true},ja.instancia);assert.equal(permit.status,200);
+ const ps=JSON.parse(permit.texto).telaAnotacoes;
+ const marked=await acao(b,"tela_marcar",{...marking,versao:ps.versao},jb.instancia);assert.equal(marked.status,200);
+ const ms=JSON.parse(marked.texto).telaAnotacoes;assert.equal(ms.itens.length,1);
+ assert.equal((await acao(b,"tela_marcar",{...marking,versao:ps.versao},jb.instancia)).status,409);
+ const polled=JSON.parse((await acao(a,"poll",{telaVer:ms.versao},ja.instancia)).texto);assert.equal(polled.telaAnotacoes.itens,undefined);
+ const stopped=await acao(a,"midia",{tela:false},ja.instancia);assert.equal(stopped.status,200);assert.equal(JSON.parse(stopped.texto).telaAnotacoes.id,null);
+ assert.equal((await acao(b,"tela_marcar",{...marking,versao:ms.versao},jb.instancia)).status,409);
  const invite=path+"convites/";assert.equal((await b.get(invite)).status,404);assert.equal((await c.get(invite)).status,404);
  const directory=JSON.parse((await a.get(invite)).texto);assert.equal(directory.ampliavel,true);assert.ok(directory.disponiveis.some(p=>p.id===outsider));
  assert.equal((await b.post(invite,{convidados:String(outsider)})).status,404);
