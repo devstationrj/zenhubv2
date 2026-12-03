@@ -367,12 +367,15 @@ function updatePresenterClock(s=state){
  else if(next)next.hidden=true;
 }
 $("[data-present-timer-reset]")?.addEventListener("click",()=>{presenterStarted=presenterPageStarted=presenterKey?Date.now():0;updatePresenterClock();});
+let demandRendering=null;
 function renderPresenterControl(s){
  const panel=$("[data-present-control]");if(!panel)return;
  const control=s.presenterControl||{uid:s.host,versao:0},a=s.apresentacao,active=!!a||!!s.slides.length;
  panel.hidden=!active;
  const name=s.participantes.find(p=>p.id===control.uid)?.nome||(control.uid===s.host?"Organizador":"Participante");
- $("[data-present-control-name]").textContent=control.uid===uid?"Você está com o controle":"Controle: "+name;
+ const pending=control.pendente;
+ $("[data-present-control-name]").textContent=(control.uid===uid?"Você está com o controle":"Controle: "+name)+(pending?" · Preparando página "+(pending.indice+1)+"…":control.aviso?" · "+control.aviso:"");
+ const cancel=$("[data-present-demand-cancel]");if(cancel)cancel.hidden=!pending||!(host||control.uid===uid);
  const select=$("[data-present-delegate]");if(select){
   const eligible=s.participantes.filter(p=>!p.externo&&p.id>0&&p.id!==s.host);
   const signature=JSON.stringify([eligible.map(p=>[p.id,p.nome]),control.uid]);
@@ -382,15 +385,35 @@ function renderPresenterControl(s){
  const giveBack=$("[data-present-give-back]");if(giveBack)giveBack.hidden=control.uid!==uid||host;
  const nav=$("[data-present-cache-nav]");if(nav){
   nav.hidden=host||control.uid!==uid||!active;
-  const options=a?(a.paginas||[]).map(p=>p.indice):s.slides.map((_,i)=>i),current=a?a.indice:s.slide;
-  const sig=JSON.stringify([options,current,a?.documento]);if(nav.dataset.signature!==sig){nav.dataset.signature=sig;nav.replaceChildren();
-   for(const i of options){const o=panel.ownerDocument.createElement("option");o.value=String(i);o.textContent="Página "+(i+1);nav.append(o);}nav.value=String(current);}
-  $("[data-present-cache-go]").hidden=nav.hidden;$("[data-present-cache-go]").disabled=nav.hidden||!options.length;
+  const cached=new Set((a?.paginas||[]).map(p=>p.indice)),ownerOnline=s.participantes.some(p=>p.id===s.host);
+  const options=a?(ownerOnline?Array.from({length:a.total},(_,i)=>i):[...cached]):s.slides.map((_,i)=>i),current=a?a.indice:s.slide;
+  const sig=JSON.stringify([options,[...cached],current,a?.documento]);if(nav.dataset.signature!==sig){nav.dataset.signature=sig;nav.replaceChildren();
+   for(const i of options){const o=panel.ownerDocument.createElement("option");o.value=String(i);o.textContent="Página "+(i+1)+(a&&!cached.has(i)?" · sob demanda":"");nav.append(o);}nav.value=String(current);}
+  nav.disabled=!!pending;$("[data-present-cache-go]").hidden=nav.hidden;$("[data-present-cache-go]").disabled=nav.hidden||!options.length||!!pending;
  }
 }
 $("[data-present-delegate-apply]")?.addEventListener("click",()=>{if(joined&&host&&state?.presenterControl)act("presenter_controle",{usuario:Number($("[data-present-delegate]").value),versao:state.presenterControl.versao});});
 $("[data-present-give-back]")?.addEventListener("click",()=>{if(joined&&state?.presenterControl?.uid===uid)act("presenter_controle",{usuario:state.host,versao:state.presenterControl.versao});});
-$("[data-present-cache-go]")?.addEventListener("click",()=>{if(!joined||state?.presenterControl?.uid!==uid)return;const a=state.apresentacao;act("presenter_pagina_cache",{versao:state.presenterControl.versao,documento:a?.documento??null,pagina:a?.id??state.slide,indice:Number($("[data-present-cache-nav]").value)});});
+$("[data-present-cache-go]")?.addEventListener("click",()=>{if(!joined||state?.presenterControl?.uid!==uid||state.presenterControl.pendente)return;const a=state.apresentacao,indice=Number($("[data-present-cache-nav]").value),cached=!a||a.paginas?.some(p=>p.indice===indice);act(cached?"presenter_pagina_cache":"presenter_pedir_pagina",{versao:state.presenterControl.versao,documento:a?.documento??null,pagina:a?.id??state.slide,indice});});
+$("[data-present-demand-cancel]")?.addEventListener("click",()=>{const control=state?.presenterControl;if(joined&&control?.pendente&&(host||control.uid===uid))act("presenter_cancelar_pagina",{versao:control.versao,pedido:control.pendente.id});});
+async function renderDemandPage(){
+ const control=state?.presenterControl,p=control?.pendente;
+ if(!host||!joined||!p||demandRendering||apresentacaoOcupada)return;
+ const key={epoch,id:p.id};demandRendering=key;apresentacaoOcupada=true;
+ const current=()=>joined&&epoch===key.epoch&&state?.presenterControl?.pendente?.id===key.id;
+ try{
+  const doc=bibliotecaLocal.find(x=>x.documento===p.documento);
+  if(!doc||!window.ZenMeetImport)throw Error("Arquivo original indisponível.");
+  progresso("Preparando página "+(p.indice+1)+" para o apresentador…");
+  const canvas=await doc.render(p.indice),jpeg=await window.ZenMeetImport.jpeg(canvas);
+  if(!current())return;
+  const s=await request("presenter_entregar_pagina",{pedido:p.id,versao:state.presenterControl.versao,documento:p.documento,nome:doc.nome,total:doc.total,indice:p.indice,jpeg});
+  if(joined&&epoch===key.epoch){await apply(s);atualizarBiblioteca();progresso("Página solicitada sincronizada.");}
+ }catch(e){
+  if(current()){try{const s=await request("presenter_falhar_pagina",{pedido:p.id,versao:state.presenterControl.versao});if(joined&&epoch===key.epoch)await apply(s);}catch{}}
+  if(joined&&epoch===key.epoch)progresso(e.message);
+ }finally{if(demandRendering===key){demandRendering=null;apresentacaoOcupada=false;}}
+}
 function renderState(s){
  const oldScreen=state?.telaAnotacoes,newScreen=s.telaAnotacoes;
  if(oldScreen&&newScreen){if(newScreen.versao<oldScreen.versao)s.telaAnotacoes=oldScreen;else if(newScreen.versao===oldScreen.versao&&!newScreen.itens)newScreen.itens=oldScreen.itens||[];}
@@ -424,6 +447,7 @@ function renderState(s){
 }
 async function apply(s,withSignals=false){
  if(!s||!joined)return;renderState(s);
+ if(host)renderDemandPage().catch(()=>{});
  if(sfu){paginas();return;}
  if(!withSignals)return;
  const others=s.participantes.filter(p=>p.id!==uid);
@@ -772,7 +796,7 @@ async function recordStart(){
  recorder.start(1000);
 }
 function moveHeaderActions(live){const header=$(".meet-top"),menu=$("[data-live-header-actions]");for(const el of [$("[data-float]"),$("[data-meet-back]")])if(el)(live?menu:header).append(el);root.classList.toggle("meet-live-clean",live);}
-function cleanup(){detachScreenMarks();screenTrack=null;screenCapture=null;screenBusy=false;presenterStarted=presenterPageStarted=0;presenterKey=presenterPageKey="";resetBoardView();ownHandPosition([]);handMark($("[data-chat-hands]"),0,true);reconnectNotice("");failures=0;nextPollAt=0;individualVolume.clear();speakerHistory=null;moveHeaderActions(false);$("[data-rec-dock]").textContent="";cancelBoardStroke();boardSelected=null;boardLink=null;boardSelectedRevision=null;boardOptionsSignature="";boardVer=-1;fecharImportacao();for(const d of root.querySelectorAll(".meet-more-menu,.presenter-annotation-disclosure"))d.open=false;for(const p of ["[data-people-panel]","[data-device-panel]","[data-room-chat]","[data-present-library]","[data-present-notes]"]){const e=$(p);if(e)e.hidden=true;}liberarVideo();const dialog=$("[data-present-preview]");if(dialog?.open)dialog.close();$("[data-present-preview-img]")?.removeAttribute("src");permissionSignature="";browseSignature="";deviceEpoch++;restaurarJanela();annotations.update(null);docIdentity=null;state=null;peopleSignature="";lastChat="";lastSeenChat="";chatVisible=false;root.classList.remove("meet-chat-expanded");$("[data-room-chat-open]").hidden=true;$("[data-room-chat-messages]").replaceChildren();$("[data-chat-empty]").hidden=false;if($("[data-chat-badge]"))$("[data-chat-badge]").hidden=true;if(btn("chat")){btn("chat").setAttribute("aria-expanded","false");btn("chat").setAttribute("aria-pressed","false");}for(const doc of bibliotecaLocal.splice(0))Promise.resolve(doc.dispose?.()).catch(()=>{});notasPrivadas.clear();notesKey="";previewGeneration++;arquivoApresentado=null;ultimaPagina=null;joined=false;epoch++;clearInterval(loop);clearInterval(clockTimer);clearInterval(networkTimer);if($("[data-live-capacity]"))$("[data-live-capacity]").textContent=root.dataset.capacity+" vagas";if($("[data-network]"))$("[data-network]").hidden=true;pinned=null;activeSpeaker=null;lastCallState="";const oldRoom=room;room=null;oldRoom?.disconnect().catch(()=>{});publicados.clear();page=0;if(recorder?.state==="recording")recorder.stop();else recordCleanup?.();stopMic();stopCamera();share?.getTracks().forEach(t=>t.stop());share=null;for(const id of [...tiles.keys()])if(id!==uid)destroyPeer(id);tiles.get(uid)?.box.remove();tiles.delete(uid);if($("[data-join]"))$("[data-join]").disabled=false;$("[data-live]").hidden=true;$("[data-prejoin]").hidden=false;label("cam","Ativar câmera",false);label("share","Compartilhar tela",false);instance="";}
+function cleanup(){if(demandRendering){demandRendering=null;apresentacaoOcupada=false;}detachScreenMarks();screenTrack=null;screenCapture=null;screenBusy=false;presenterStarted=presenterPageStarted=0;presenterKey=presenterPageKey="";resetBoardView();ownHandPosition([]);handMark($("[data-chat-hands]"),0,true);reconnectNotice("");failures=0;nextPollAt=0;individualVolume.clear();speakerHistory=null;moveHeaderActions(false);$("[data-rec-dock]").textContent="";cancelBoardStroke();boardSelected=null;boardLink=null;boardSelectedRevision=null;boardOptionsSignature="";boardVer=-1;fecharImportacao();for(const d of root.querySelectorAll(".meet-more-menu,.presenter-annotation-disclosure"))d.open=false;for(const p of ["[data-people-panel]","[data-device-panel]","[data-room-chat]","[data-present-library]","[data-present-notes]"]){const e=$(p);if(e)e.hidden=true;}liberarVideo();const dialog=$("[data-present-preview]");if(dialog?.open)dialog.close();$("[data-present-preview-img]")?.removeAttribute("src");permissionSignature="";browseSignature="";deviceEpoch++;restaurarJanela();annotations.update(null);docIdentity=null;state=null;peopleSignature="";lastChat="";lastSeenChat="";chatVisible=false;root.classList.remove("meet-chat-expanded");$("[data-room-chat-open]").hidden=true;$("[data-room-chat-messages]").replaceChildren();$("[data-chat-empty]").hidden=false;if($("[data-chat-badge]"))$("[data-chat-badge]").hidden=true;if(btn("chat")){btn("chat").setAttribute("aria-expanded","false");btn("chat").setAttribute("aria-pressed","false");}for(const doc of bibliotecaLocal.splice(0))Promise.resolve(doc.dispose?.()).catch(()=>{});notasPrivadas.clear();notesKey="";previewGeneration++;arquivoApresentado=null;ultimaPagina=null;joined=false;epoch++;clearInterval(loop);clearInterval(clockTimer);clearInterval(networkTimer);if($("[data-live-capacity]"))$("[data-live-capacity]").textContent=root.dataset.capacity+" vagas";if($("[data-network]"))$("[data-network]").hidden=true;pinned=null;activeSpeaker=null;lastCallState="";const oldRoom=room;room=null;oldRoom?.disconnect().catch(()=>{});publicados.clear();page=0;if(recorder?.state==="recording")recorder.stop();else recordCleanup?.();stopMic();stopCamera();share?.getTracks().forEach(t=>t.stop());share=null;for(const id of [...tiles.keys()])if(id!==uid)destroyPeer(id);tiles.get(uid)?.box.remove();tiles.delete(uid);if($("[data-join]"))$("[data-join]").disabled=false;$("[data-live]").hidden=true;$("[data-prejoin]").hidden=false;label("cam","Ativar câmera",false);label("share","Compartilhar tela",false);instance="";}
 $("[data-join]").onclick=async()=>{if(busy||joined||preBusy||outputTestBusy||settingsBusy)return;busy=true;$("[data-join]").disabled=true;try{const s=await request("entrar");instance=s.instancia;joined=true;lastPollOK=Date.now();failures=0;nextPollAt=0;reconnectNotice("");moveHeaderActions(true);chatVisible=!particular;epoch++;mutedSeq=0;boardVer=-1; $("[data-prejoin]").hidden=true;$("[data-live]").hidden=false;updatePrePreview();joinedAt=Date.now();clearInterval(clockTimer);clockTimer=setInterval(()=>{const secs=Math.floor((Date.now()-joinedAt)/1000),m=Math.floor(secs/60),s=secs%60; $("[data-clock]").textContent=String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");updatePresenterClock();},1000);localPreview();if(sfu)await connectSfu(s.credenciais);await apply(s,true);await syncTracks();loop=setInterval(()=>poll(),sfu?1500:1000);if(!sfu&&$("[data-network]")){$("[data-network]").hidden=false;clearInterval(networkTimer);networkTimer=setInterval(()=>networkStats().catch(()=>{}),1500);networkStats().catch(()=>{});}status(particular?(s.chamada==="aceita"?"Chamada em andamento":"Chamando… aguardando o outro participante."):"Você está na sala. Altere os dispositivos quando desejar.");await devices().catch(()=>{});}catch(e){status(e.message);if(joined)await request("sair").catch(()=>{});cleanup();}finally{busy=false;}};
 if($("[data-copy]"))$("[data-copy]").onclick=async()=>{try{await navigator.clipboard.writeText(location.href);status("Link copiado. Apenas os convidados têm acesso.");}catch{status("Copie o endereço da barra do navegador.");}};
 function openPanel(a){
