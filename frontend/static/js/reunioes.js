@@ -963,7 +963,7 @@ function atualizarBiblioteca(){
  for(const doc of bibliotecaLocal){
    const row=document.createElement("div"),b=document.createElement("button"),small=document.createElement("small");
    row.className="presenter-file-row";b.type="button";b.className="btn";b.textContent=doc.nome;b.setAttribute("aria-pressed",String(doc===arquivoApresentado));b.onclick=()=>escolherPagina(doc,doc.indice||0);
-   small.textContent=doc.total+" páginas"+(doc===arquivoApresentado?" · atual":"");row.append(b,small);const save=document.createElement("button");save.type="button";save.className="btn tiny";save.textContent="Salvar cópia";save.disabled=doc.total>30;save.title=doc.total>30?"Limite de 30 páginas":"Salvar versão rasterizada na biblioteca corporativa";save.onclick=()=>saveDeck(doc);row.append(save);list.append(row);
+   small.textContent=doc.total+" páginas"+(doc.previaOffice?" · prévia Office":"")+(doc===arquivoApresentado?" · atual":"");row.append(b,small);const save=document.createElement("button");save.type="button";save.className="btn tiny";save.textContent="Salvar cópia";save.disabled=doc.total>30;save.title=doc.total>30?"Limite de 30 páginas":"Salvar versão rasterizada na biblioteca corporativa";save.onclick=()=>saveDeck(doc);row.append(save);list.append(row);
  }
  const doc=state?.apresentacao?arquivoApresentado:null;if(!doc){$("[data-present-thumbs]").replaceChildren();$("[data-present-next]").hidden=true;const key=state?.slides?.length?"text:"+JSON.stringify(state.slides)+":"+state.slide:"";if(notesKey!==key){notesKey=key;$("[data-present-note]").value=notasPrivadas.get(key)||"";}updatePresenterClock();return;}
  const jump=$("[data-present-jump]");jump.max=doc.total;jump.value=(doc.indice||0)+1;
@@ -1002,6 +1002,7 @@ async function importarArquivo(file,apresentar=true){
  try{
    progresso("Importando "+file.name+"…");if(!window.ZenMeetImport)throw Error("Importador indisponível.");
    doc=await window.ZenMeetImport.carregar(file);if(!joined){await doc.dispose?.();return;}
+   if(doc.previaOffice&&!confirm("Este arquivo Office será exibido como prévia local aproximada. Confira a formatação e o conteúdo visível; para fidelidade maior, exporte para PDF no Office ou LibreOffice. Continuar?")){await doc.dispose?.();doc=null;progresso("Importação cancelada.");return;}
    doc.documento=crypto.randomUUID();doc.indice=0;bibliotecaLocal.push(doc);
    if(apresentar||!arquivoApresentado)await apresentarPagina(doc,0);
    else progresso("Arquivo incluído na biblioteca.");
