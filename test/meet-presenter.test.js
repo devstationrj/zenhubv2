@@ -575,6 +575,7 @@ test("HTTP: Google Picker opt-in restrito ao organizador interno",async t=>{
  const s=await subir({config:{meetGooglePicker:google}});t.after(()=>s.encerrar());
  await s.criarConta("picker-host","Administracao",{superusuario:true});const id=await s.criarConta("picker-member","Administracao",{superusuario:true});
  const a=s.navegador(),b=s.navegador();await a.entrar("picker-host");await b.entrar("picker-member");
+ assert.equal((await a.get("/chat/reunioes/")).status,200);assert.equal((await b.get("/chat/reunioes/")).status,200);
  const nova=await a.post("/chat/reunioes/nova/",{titulo:"Picker teste",convidados:String(id),modo:"agora"});assert.equal(nova.status,303);
  const hostPage=await a.get(nova.local),memberPage=await b.get(nova.local);
  assert.equal(hostPage.status,200);assert.equal(memberPage.status,200);
