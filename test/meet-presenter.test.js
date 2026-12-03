@@ -753,3 +753,31 @@ test("HTTP 04B: chat inalterado omitido e atualização completa compatível",as
  const next=JSON.parse((await act(a,"poll",{chatVer:1},ja.instancia)).texto);assert.equal(Object.hasOwn(next,"chatReuniao"),false);
  const legacy=JSON.parse((await act(a,"poll",{},ja.instancia)).texto);assert.equal(legacy.chatReuniao.length,1);
 });
+
+test("04B.2: adaptação com histerese, teto manual e amostra ausente",()=>{
+ const context={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-core.js","utf8"),context);const k=context.window.ZenMeetCore;
+ let s=k.adaptiveState("fullhd");
+ for(let t=0;t<=6000;t+=1500)s=k.adaptiveStep(s,"fullhd","poor",t);
+ assert.equal(s.quality,"high");assert.equal(s.changed,6000);
+ for(let t=7500;t<=13500;t+=1500)s=k.adaptiveStep(s,"fullhd","poor",t);
+ assert.equal(s.quality,"high");
+ s=k.adaptiveStep(s,"fullhd","poor",16500);assert.equal(s.quality,"balanced");
+ for(let t=18000;t<=39000;t+=1500)s=k.adaptiveStep(s,"fullhd","good",t);
+ assert.equal(s.quality,"high");
+ s=k.adaptiveStep(s,"fullhd","unknown",40000);assert.equal(s.goodSince,null);
+ assert.equal(k.adaptiveStep(s,"balanced","good",42000).quality,"balanced");
+ let p=k.adaptiveState("economy");for(let t=0;t<=30000;t+=1500)p=k.adaptiveStep(p,"economy","poor",t);assert.equal(p.quality,"economy");
+ assert.equal(k.cameraConstraints("high","fullhd").height.max,720);assert.equal(k.cameraConstraints("fullhd","fullhd").height.max,undefined);
+ assert.equal(k.preferences({adaptive:false}).adaptive,false);
+});
+test("04B.2: bitrate de saída, limitação e sinais desconhecidos",()=>{
+ const context={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-core.js","utf8"),context);const k=context.window.ZenMeetCore;
+ const first=[{type:"outbound-rtp",kind:"video",id:"v",bytesSent:1000,timestamp:1000,qualityLimitationReason:"none",remoteId:"r"}];
+ const a=k.outgoingVideo(null,first);assert.equal(a.grade,"unknown");assert.equal(a.bps,null);
+ const next=[{...first[0],bytesSent:126000,timestamp:2000},{type:"remote-inbound-rtp",id:"r",fractionLost:.01,roundTripTime:.1}];
+ const b=k.outgoingVideo(a.counters,next);assert.equal(b.bps,1000000);assert.equal(b.grade,"good");
+ assert.equal(k.outgoingVideo(a.counters,[{...next[0],qualityLimitationReason:"cpu"},next[1]]).grade,"poor");
+ assert.equal(k.outgoingVideo(a.counters,[next[0]]).grade,"unknown");
+ assert.equal(k.outgoingVideo(a.counters,[next[0],{...next[1],fractionLost:.1}]).grade,"poor");
+ assert.equal(k.outgoingVideo(b.counters,next).grade,"unknown");
+});
