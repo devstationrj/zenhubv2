@@ -708,6 +708,16 @@ $("[data-board-undo]").onclick=()=>boardHistory(true);$("[data-board-redo]").onc
 $("[data-board-model]").onchange=async e=>{const name=e.target.value;e.target.value="";if(!name)return;if((state?.board||[]).length&&!confirm("Inserir o modelo sobre o quadro atual? Os objetos existentes serão mantidos."))return;const itens=boardSpace.model(name);if(itens.length&&await boardAct("fluxo_modelo",{itens}))setBoardTool("select");};
 $("[data-board-export]").onclick=()=>{if(!joined)return;const out=canvas.ownerDocument.createElement("canvas");out.width=2000;out.height=1100;renderBoard(out,false);out.toBlob(blob=>{if(!blob)return;downloadBoard(blob,"png");},"image/png");};
 $("[data-board-export-svg]").onclick=()=>{if(!joined)return;try{const xml=boardSpace.toSVG(state?.board||[],ctx);downloadBoard(new Blob([xml],{type:"image/svg+xml;charset=utf-8"}),"svg");}catch(e){status("Exportação SVG: "+e.message);}};
+$("[data-board-save-file]").onclick=()=>{if(!joined)return;const archive=boardSpace.toArchive(state?.board||[]);if(!archive.itens.length){status("O quadro está vazio.");return;}const json=JSON.stringify(archive);if(new Blob([json]).size>256*1024){status("Quadro acima do limite do arquivo editável. Exporte SVG ou PNG.");return;}downloadBoard(new Blob([json],{type:"application/json;charset=utf-8"}),"zenboard");};
+const boardFile=$("[data-board-file]");
+$("[data-board-open-file]")?.addEventListener("click",()=>{if(host&&joined&&!boardBusy)boardFile.click();});
+boardFile?.addEventListener("change",async()=>{
+ const file=boardFile.files?.[0];boardFile.value="";if(!file||!host||!joined)return;
+ try{if(file.size>256*1024)throw Error("Arquivo acima de 256 KiB.");const arquivo=JSON.parse(await file.text());if(arquivo?.format!=="zen-whiteboard"||arquivo.version!==1||!Array.isArray(arquivo.itens)||!arquivo.itens.length||arquivo.itens.length>250)throw Error("Formato de quadro inválido.");
+  if(!confirm("Importar "+arquivo.itens.length+" elementos? Os elementos atuais serão mantidos e os importados pertencerão ao organizador."))return;
+  if(await boardAct("quadro_importar",{arquivo,boardVer:state.boardVer}))setBoardTool("select");
+ }catch(e){status("Importação: "+e.message);}
+});
 function downloadBoard(blob,extension){const url=URL.createObjectURL(blob),a=canvas.ownerDocument.createElement("a");a.href=url;a.download="zen-whiteboard-"+Date.now()+"."+extension;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 $("[data-board-export-pdf]")?.addEventListener("click",async()=>{if(!host||!joined||!window.ZenMeetExport)return;try{const out=canvas.ownerDocument.createElement("canvas");out.width=2000;out.height=1100;renderBoard(out,false);const writer=window.ZenMeetExport.pdfWriter(1);await writer.page(out);downloadBoard(await writer.finish(),"pdf");}catch(e){status("Exportação do quadro: "+e.message);}});
 async function recordStart(){
