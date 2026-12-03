@@ -141,5 +141,17 @@
   }
   return out.join("")+"</svg>";
  }
- root.ZenWhiteboard={WIDTH,HEIGHT,fit,point,bounds,isNode,hit,draw,fitText,selectRect,moveGroup,align,model,eraseHit,toSVG};
+
+ function toArchive(items){
+  const ids=new Map(items.map((o,i)=>[o.id,i])),groups=new Map();
+  return {format:"zen-whiteboard",version:1,itens:items.map(o=>{
+   if(Array.isArray(o.pontos))return {tipo:"traco",cor:o.cor,pontos:o.pontos.map(p=>[...p])};
+   const v={tipo:o.tipo,cor:o.cor,texto:o.texto||""};
+   for(const k of ["corTexto","preenchimento","fonte","negrito","alinhamento","borda","auto"])if(o[k]!==undefined)v[k]=o[k];
+   if(o.tipo==="conector"){v.de=ids.get(o.de);v.para=ids.get(o.para);}
+   else{Object.assign(v,{x:o.x,y:o.y,w:o.w,h:o.h});if(o.grupo){if(!groups.has(o.grupo))groups.set(o.grupo,groups.size);v.grupo=groups.get(o.grupo);}}
+   return v;
+  })};
+ }
+ root.ZenWhiteboard={WIDTH,HEIGHT,fit,point,bounds,isNode,hit,draw,fitText,selectRect,moveGroup,align,model,eraseHit,toSVG,toArchive};
 })(typeof window!=="undefined"?window:globalThis);
