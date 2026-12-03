@@ -69,3 +69,46 @@
 .meet-library-central .library-error{padding:12px;border:1px solid var(--mt-line-strong);border-radius:8px}
 
 .meet-library-central .library-original-upload{display:flex;flex-wrap:wrap;align-items:end;gap:10px;padding:10px 0}.meet-library-central .library-original-upload label{flex:1;min-width:160px;max-width:100%}.meet-library-central .library-original-upload input{max-width:100%}.meet-library-central .library-original-upload p{flex-basis:100%;margin:0;font-size:12px;color:var(--mt-muted)}
+
+/* 04C.3 Quiet Stage — canvas first, contextual inspector and compact actions. */
+.meet-room[data-meet-ux] .zen-whiteboard{border-radius:var(--mt-radius-panel);container-type:inline-size}
+.meet-room[data-meet-ux] .whiteboard-header{padding:8px 12px;gap:8px}
+.meet-room[data-meet-ux] .whiteboard-title{min-width:100px;flex:1 1 auto}
+.meet-room[data-meet-ux] .whiteboard-title h2{font-size:var(--mt-type-body);font-weight:var(--mt-weight-semibold)}
+.meet-room[data-meet-ux] .whiteboard-actions{flex:0 1 auto;gap:6px}
+.meet-room[data-meet-ux] .whiteboard-quick{display:flex;flex-wrap:wrap;gap:4px}
+.meet-room[data-meet-ux] .whiteboard-quick button[aria-pressed=true]{background:var(--mt-selected);border-color:var(--mt-focus);color:var(--mt-ink)}
+.meet-room[data-meet-ux] .whiteboard-header :is(button,select){min-height:36px}
+.meet-room[data-meet-ux] .whiteboard-palette{border:0;padding:0;gap:6px}
+.meet-room[data-meet-ux] .whiteboard-swatch{min-height:28px!important;width:28px;flex-basis:28px;height:28px;border-radius:var(--mt-radius-control)}
+.meet-room[data-meet-ux] .whiteboard-help{min-height:26px;padding:5px 12px;background:var(--mt-surface);color:var(--mt-muted);font-size:var(--mt-type-small)}
+.meet-room[data-meet-ux] .whiteboard-workspace{position:relative;display:flex;min-height:0;min-width:0;flex:1 1 0;overflow:hidden;background:var(--mt-workspace)}
+.meet-room[data-meet-ux] .whiteboard-workspace .whiteboard-viewport{min-width:0;min-height:0;flex:1 1 0;padding:12px}
+.meet-room[data-meet-ux] .whiteboard-viewport canvas[data-board]{box-shadow:none}
+.meet-room[data-meet-ux] .whiteboard-inspector{position:absolute;right:8px;top:8px;bottom:8px;width:min(310px,calc(100% - 16px));display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:12px;overflow:auto;overscroll-behavior:contain;padding:12px;background:var(--mt-surface);border:1px solid var(--mt-line);border-radius:var(--mt-radius-panel);box-shadow:var(--mt-elevation);scroll-padding-block:48px 12px}
+.meet-room[data-meet-ux] .whiteboard-inspector>header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--mt-surface);border-bottom:1px solid var(--mt-line);padding:4px 0 8px;z-index:2}
+.meet-room[data-meet-ux] .whiteboard-inspector h3{font-size:var(--mt-type-heading);margin:0}
+.meet-room[data-meet-ux] .whiteboard-inspector-hint{font-size:var(--mt-type-small);color:var(--mt-muted);margin:0}
+.meet-room[data-meet-ux] .whiteboard-inspector [data-board-edit-fields]{display:grid;gap:12px}
+.meet-room[data-meet-ux] .whiteboard-inspector :is(select,input:not([type=checkbox]):not([type=color])){min-height:36px;max-width:100%}
+.meet-room[data-meet-ux] .whiteboard-inspector>label select,.meet-room[data-meet-ux] .whiteboard-label input{width:100%}
+.meet-room[data-meet-ux] .whiteboard-properties summary{background:var(--mt-raised);border-color:var(--mt-line);min-height:36px}
+.meet-room[data-meet-ux] .whiteboard-property-grid{position:static;display:grid;grid-template-columns:1fr;gap:12px;width:auto;max-width:none;max-height:none;padding:8px 0;overflow:visible;border:0;background:transparent;box-shadow:none}
+.meet-room[data-meet-ux] .whiteboard-property-grid fieldset{border:0;border-top:1px solid var(--mt-line);border-radius:0;padding:8px 0;gap:10px}
+.meet-room[data-meet-ux] .whiteboard-property-grid label{justify-content:space-between;min-height:28px}
+.meet-room[data-meet-ux] .whiteboard-property-grid input[type=checkbox]{width:20px;height:20px}
+.meet-room[data-meet-ux] .whiteboard-inspector-actions{display:flex;gap:8px;flex-wrap:wrap}
+.meet-room[data-meet-ux] .whiteboard-inspector-actions button{min-height:40px}
+.meet-room[data-meet-ux] .whiteboard-pro-bar{position:relative;border-top:1px solid var(--mt-line);border-bottom:0;padding:6px 10px;gap:8px;z-index:10}
+.meet-room[data-meet-ux] .whiteboard-pro-group :is(button,select),.meet-room[data-meet-ux] .whiteboard-more summary{min-height:36px}
+.meet-room[data-meet-ux] .whiteboard-more{position:relative;margin-left:auto;max-width:100%}
+.meet-room[data-meet-ux] .whiteboard-more>div.whiteboard-file-menu{top:auto;bottom:calc(100% + 6px);right:0;left:auto;width:min(280px,calc(100vw - 32px));min-width:0;display:grid;gap:6px;max-height:50dvh;overflow:auto;padding:12px;background:var(--mt-surface);border:1px solid var(--mt-line);border-radius:var(--mt-radius-panel);box-shadow:var(--mt-elevation)}
+.meet-room[data-meet-ux] .whiteboard-file-menu label{display:grid;gap:6px;color:var(--mt-muted);font-size:var(--mt-type-small)}
+.meet-room[data-meet-ux] .whiteboard-file-menu select{width:100%;min-height:36px;color:var(--mt-ink);background:var(--mt-field);border:1px solid var(--mt-line-strong)}
+.meet-room[data-meet-ux] .whiteboard-menu-heading{border-top:1px solid var(--mt-line);padding-top:8px;color:var(--mt-muted);font-size:var(--mt-type-small)}
+.meet-room[data-meet-ux] .whiteboard-file-menu .btn{justify-content:flex-start;min-height:36px}
+.meet-room[data-meet-ux] .board-library-dialog{border-radius:var(--mt-radius-panel);box-shadow:var(--mt-elevation)}
+@container (min-width: 760px){.meet-room[data-meet-ux] .whiteboard-inspector{position:relative;inset:auto;flex:0 0 280px;width:280px;border:0;border-left:1px solid var(--mt-line);border-radius:0;box-shadow:none}}
+@container (max-width: 600px){.meet-room[data-meet-ux] .whiteboard-header{padding:6px;gap:6px}.meet-room[data-meet-ux] .whiteboard-actions{justify-content:flex-start}.meet-room[data-meet-ux] .whiteboard-quick{display:none}.meet-room[data-meet-ux] .whiteboard-tool select{width:140px}.meet-room[data-meet-ux] .whiteboard-pro-bar{gap:4px;padding:4px 6px}.meet-room[data-meet-ux] .whiteboard-workspace .whiteboard-viewport{padding:6px}.meet-room[data-meet-ux] .whiteboard-more{margin-left:0}}
+.meet-room[data-meet-ux] .whiteboard-more:not([open])>div.whiteboard-file-menu{display:none}
+.meet-room[data-meet-ux] .whiteboard-inspector[hidden],.meet-room[data-meet-ux] .whiteboard-inspector [hidden]{display:none!important}
