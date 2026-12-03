@@ -12,7 +12,7 @@ import { intervaloAgendado, disponibilidadeReunioes } from "../../dominio/dispon
 import { validarPagina, importarGoogleSlides } from "../meet-apresentacoes.js";
 import { biblioteca,guardarPagina,trocarDocumento,paginasDisponiveis,paginaDisponivel,presenterControl,bumpPresenter,resetPresenterControl,alterarControlePresenter } from "../meet-biblioteca.js";
 import { alterarQuadro,boardActions,boardHistoryState } from "../meet-fluxograma.js";
-import { estadoAnotacoes, alterarAnotacoes } from "../meet-anotacoes.js";
+import { estadoAnotacoes, alterarAnotacoes,atualizarTela,estadoTela,alterarTela } from "../meet-anotacoes.js";
 const TTL_P2P=2*60*60*1000,TTL_SFU=8*60*60*1000;
 // Convites e vagas simultâneas são limites distintos.
 const MAX_CONVIDADOS_TOTAL=100;
@@ -66,7 +66,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
   };
   const conversaAcessivel=async(req,id)=>id?chat.acessoAConversa(banco,req.usuario,id):null;
   const nome=u=>u.responsavel?.nome||u.nome||u.username;
-  const state=(r,ver=-1,anotVer=-1)=>({id:r.id,titulo:r.titulo,host:r.host,expira:r.expira,limite:r.limite,tipo:r.tipo,chamada:r.chamada||null,modo:media?"sfu":"p2p",orador:r.presentes.has(r.orador)?r.orador:null,participantes:[...r.presentes.values()].map(({id,nome,mao,maoDesde,mute,consent,instancia,camera,microfone,tela,externo})=>({id,nome,mao,maoDesde:mao?maoDesde||0:0,externo:!!externo,mute,consent,instancia,camera:!!camera,microfone:!!microfone,tela:!!tela})),...(ver===r.boardVer?{}:{board:r.board}),boardVer:r.boardVer,boardHistory:boardHistoryState(r),presenterControl:presenterControl(r),slides:r.slides,slide:r.slide,apresentacao:r.apresentacao?{id:r.apresentacao.id,nome:r.apresentacao.nome,indice:r.apresentacao.indice,total:r.apresentacao.total,documento:r.anotDocumento,navegacaoLivre:!!r.navegacaoLivre,paginas:paginasDisponiveis(r),anotacoes:estadoAnotacoes(r,anotVer)}:null,chatReuniao:r.chatReuniao||[],rec:r.rec});
+  const state=(r,ver=-1,anotVer=-1,telaVer=-1)=>({id:r.id,titulo:r.titulo,host:r.host,expira:r.expira,limite:r.limite,tipo:r.tipo,chamada:r.chamada||null,modo:media?"sfu":"p2p",orador:r.presentes.has(r.orador)?r.orador:null,participantes:[...r.presentes.values()].map(({id,nome,mao,maoDesde,mute,consent,instancia,camera,microfone,tela,externo})=>({id,nome,mao,maoDesde:mao?maoDesde||0:0,externo:!!externo,mute,consent,instancia,camera:!!camera,microfone:!!microfone,tela:!!tela})),...(ver===r.boardVer?{}:{board:r.board}),boardVer:r.boardVer,boardHistory:boardHistoryState(r),presenterControl:presenterControl(r),telaAnotacoes:estadoTela(r,telaVer),slides:r.slides,slide:r.slide,apresentacao:r.apresentacao?{id:r.apresentacao.id,nome:r.apresentacao.nome,indice:r.apresentacao.indice,total:r.apresentacao.total,documento:r.anotDocumento,navegacaoLivre:!!r.navegacaoLivre,paginas:paginasDisponiveis(r),anotacoes:estadoAnotacoes(r,anotVer)}:null,chatReuniao:r.chatReuniao||[],rec:r.rec});
   const noCache=(req,res,next)=>{res.set("Cache-Control","no-store");next();};
   if(media)app.get(base+"sdk/",auth,noCache,(_req,res)=>res.type("application/javascript").sendFile(media.sdkFile));
   app.get(base,auth,noCache,async(req,res)=>{
@@ -332,7 +332,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     const p=r.presentes.get(uid);
     if(!p||p.instancia!==req.body.instancia)return fail(res,"Entre novamente na sala.",409);
     p.ultimo=Date.now();
-    if(acao==="poll"){const sinais=p.fila.splice(0);return res.json({...state(r,Number.isInteger(d.boardVer)?d.boardVer:-1,Number.isInteger(d.anotVer)?d.anotVer:-1),sinais});}
+    if(acao==="poll"){const sinais=p.fila.splice(0);return res.json({...state(r,Number.isInteger(d.boardVer)?d.boardVer:-1,Number.isInteger(d.anotVer)?d.anotVer:-1,Number.isInteger(d.telaVer)?d.telaVer:-1),sinais});}
     if(acao==="sair"){r.presentes.delete(uid);if(r.orador===uid)r.orador=null;if(media)await media.retirar(r.id,uid).catch(()=>{});if(r.rec!=="off")r.rec="off";if(r.tipo==="particular"){r.encerrada=true;if(media&&r.midiaCriada)await media.encerrar(r.id).catch(()=>{});}return res.sendStatus(204);}
     if(acao==="encerrar"){if(!host)return fail(res,"Somente o organizador.",403);if(media)try{await media.encerrar(r.id);}catch{return fail(res,"Não foi possível encerrar a mídia. Tente novamente.",503);}if(r.agendada){await banco.executar("UPDATE core_meet_agenda SET encerrada=1 WHERE id=?",[r.id]);hub?.publicar("agenda");hub?.publicar("visao");}r.encerrada=true;return res.sendStatus(204);}
     if(r.tipo==="particular"&&!["sinal","poll","sair","encerrar","midia"].includes(acao))return fail(res,"Recurso exclusivo de reuniões.",403);
@@ -344,7 +344,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
       if(alvo.fila.length>=256)return fail(res,"Fila de sinalização cheia.",429);
       alvo.fila.push({de:uid,instancia:p.instancia,sinal:s});return res.sendStatus(204);
     }
-    if(acao==="midia"){p.camera=d.camera===true;p.microfone=d.microfone===true;p.tela=d.tela===true;}
+    if(acao==="midia"){p.camera=d.camera===true;p.microfone=d.microfone===true;atualizarTela(r,p,d,randomUUID);}
     else if(acao==="mao"){const valor=d.valor===true;if(valor&&!p.mao){r.maoSeq=Math.max(Date.now(),(r.maoSeq||0)+1);p.maoDesde=r.maoSeq;}p.mao=valor;if(!valor)p.maoDesde=0;}
     else if(acao==="orador"){if(!host)return fail(res,"Somente o organizador.",403);if(d.id===null){r.orador=null;}else{const alvo=r.presentes.get(Number(d.id));if(!alvo)return fail(res,"Participante não está na sala.",409);r.orador=alvo.id;alvo.mao=false;alvo.maoDesde=0;}}
     else if(acao==="proximo_orador"){if(!host)return fail(res,"Somente o organizador.",403);const alvo=[...r.presentes.values()].filter(x=>x.mao).sort((a,b)=>a.maoDesde-b.maoDesde||a.id-b.id)[0];if(!alvo)return fail(res,"Não há mãos levantadas.",409);r.orador=alvo.id;alvo.mao=false;alvo.maoDesde=0;}
@@ -381,6 +381,9 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
       if(r.agendada){
         await banco.executar("INSERT INTO core_meet_apresentacao_historico (reuniao_id,documento,nome,total,primeira,ultima) VALUES (?,?,?,?,?,?) ON CONFLICT(reuniao_id,documento) DO UPDATE SET ultima=excluded.ultima",[r.id,documento,a.nome,a.total,Date.now(),Date.now()]);
       }
+    }else if(acao.startsWith("tela_")){
+      if(ator.externo)return fail(res,"Marcações indisponíveis para convidados externos.",403);
+      const e=alterarTela(r,uid,acao,d,randomUUID);if(e)return fail(res,e.erro,e.status);
     }else if(acao.startsWith("anot_")){
       if(acao==="anot_laser"&&Date.now()-(p.ultimoLaser||0)<250)return res.json(state(r));
       const e=alterarAnotacoes(r,uid,acao,d,randomUUID);if(e)return fail(res,e.erro,e.status);
