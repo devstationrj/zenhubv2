@@ -92,5 +92,54 @@
    if(o.id&&(selected instanceof Set?selected.has(o.id):o.id===selected)){ctx.save();ctx.strokeStyle="#345fc9";ctx.lineWidth=1.5;ctx.setLineDash([5,4]);ctx.strokeRect(x-4,y-4,w+8,h+8);ctx.restore();}
   }
  }
- root.ZenWhiteboard={WIDTH,HEIGHT,fit,point,bounds,isNode,hit,draw,fitText,selectRect,moveGroup,align,model};
+
+ function segmentDistance(p,a,b){
+  const [x,y]=p,[u,v]=a,[w,z]=b,dx=w-u,dy=z-v,t=Math.max(0,Math.min(1,((x-u)*dx+(y-v)*dy)/(dx*dx+dy*dy||1)));
+  return Math.hypot(x-u-t*dx,y-v-t*dy);
+ }
+ function eraseHit(items,p){
+  const n=hit(items,p);if(n)return n;
+  const q=[p[0]*WIDTH,p[1]*HEIGHT];
+  for(const o of [...items].reverse().filter(o=>o.tipo==="conector")){
+   const a=items.find(v=>v.id===o.de),b=items.find(v=>v.id===o.para);
+   if(a&&b&&segmentDistance(q,anchor(a,b),anchor(b,a))<=8)return o;
+  }
+  for(const o of [...items].reverse().filter(o=>o.id&&Array.isArray(o.pontos))){
+   const pts=o.pontos.map(([x,y])=>[x*WIDTH,y*HEIGHT]);
+   if(pts.some((v,i)=>i>0&&segmentDistance(q,pts[i-1],v)<=8))return o;
+  }
+  return null;
+ }
+ function toSVG(items,ctx){
+  const esc=s=>String(s??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[ch])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,"");
+  const col=(v,f="#345fc9")=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v)?v:f;
+  const fmt=n=>Number(n.toFixed(3)),out=['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 550" width="1000" height="550"><rect width="1000" height="550" fill="#ffffff"/>'];
+  const txt=(s,x,y,o,align="middle")=>'<text x="'+fmt(x)+'" y="'+fmt(y)+'" text-anchor="'+align+'" dominant-baseline="central" font-family="sans-serif" font-size="'+(o.fonte||15)+'" font-weight="'+(o.negrito?700:500)+'" fill="'+col(o.corTexto,col(o.cor))+'">'+esc(s)+'</text>';
+  for(const o of items.filter(v=>Array.isArray(v.pontos)&&v.pontos.length)){
+   const points=o.pontos.map(([x,y])=>fmt(x*WIDTH)+","+fmt(y*HEIGHT)).join(" ");
+   out.push('<polyline points="'+points+'" fill="none" stroke="'+col(o.cor)+'" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>');
+   if(o.pontos.every(([x,y])=>x===o.pontos[0][0]&&y===o.pontos[0][1]))out.push('<circle cx="'+fmt(o.pontos[0][0]*WIDTH)+'" cy="'+fmt(o.pontos[0][1]*HEIGHT)+'" r="1.5" fill="'+col(o.cor)+'"/>');
+  }
+  for(const o of items.filter(v=>v.tipo==="conector")){
+   const a=items.find(v=>v.id===o.de),b=items.find(v=>v.id===o.para);if(!a||!b)continue;
+   const [x,y]=anchor(a,b),[u,v]=anchor(b,a),angle=Math.atan2(v-y,u-x);if(Math.hypot(u-x,v-y)<2)continue;
+   const color=col(o.cor);out.push('<line x1="'+fmt(x)+'" y1="'+fmt(y)+'" x2="'+fmt(u)+'" y2="'+fmt(v)+'" stroke="'+color+'" stroke-width="'+(o.borda||2.5)+'"/>');
+   out.push('<polygon points="'+[[u,v],[u-12*Math.cos(angle-.5),v-12*Math.sin(angle-.5)],[u-12*Math.cos(angle+.5),v-12*Math.sin(angle+.5)]].map(p=>p.map(fmt).join(",")).join(" ")+'" fill="'+color+'"/>');
+   if(o.texto){ctx.save();ctx.font=font(o);const w=Math.min(WIDTH,ctx.measureText(o.texto).width+10),h=(o.fonte||15)*1.3;ctx.restore();out.push('<rect x="'+fmt((x+u)/2-w/2)+'" y="'+fmt((y+v)/2-h/2)+'" width="'+fmt(w)+'" height="'+fmt(h)+'" fill="'+col(o.preenchimento,"#ffffff")+'"/>',txt(o.texto,(x+u)/2,(y+v)/2,o));}
+  }
+  let index=0;
+  for(const o of items.filter(isNode)){
+   const x=o.x*WIDTH,y=o.y*HEIGHT,w=o.w*WIDTH,h=o.h*HEIGHT,st=Math.min(w*.15,18);
+   const rect='<rect x="'+fmt(x)+'" y="'+fmt(y)+'" width="'+fmt(w)+'" height="'+fmt(h)+'"'+(o.tipo==="inicio"?' rx="'+fmt(Math.min(w,h)/2)+'"':'');
+   const poly=o.tipo==="decisao"?[[x+w/2,y],[x+w,y+h/2],[x+w/2,y+h],[x,y+h/2]]:o.tipo==="dados"?[[x+st,y],[x+w,y],[x+w-st,y+h],[x,y+h]]:null;
+   const shape=poly?'<polygon points="'+poly.map(p=>p.map(fmt).join(",")).join(" ")+'"':rect;
+   if(o.tipo!=="texto")out.push(shape+' fill="'+col(o.preenchimento,"#ffffff")+'" stroke="'+col(o.cor)+'" stroke-width="'+(o.borda||2.5)+'"/>');
+   const id="clip"+(++index);out.push('<defs><clipPath id="'+id+'">'+shape+'/></clipPath></defs><g clip-path="url(#'+id+')">');
+   ctx.save();ctx.font=font(o);const size=o.fonte||15,lh=size*1.25,usable=Math.max(12,w*(o.tipo==="decisao"?.5:.82)),lines=linesFor(ctx,o.texto,usable),max=Math.max(1,Math.floor(h*(o.tipo==="decisao"?.5:.78)/lh)),visible=lines.slice(0,max);ctx.restore();if(lines.length>max)visible[max-1]+="…";
+   const al=o.alinhamento==="left"?"start":o.alinhamento==="right"?"end":"middle",tx=al==="start"?x+(w-usable)/2:al==="end"?x+(w+usable)/2:x+w/2;
+   visible.forEach((s,i)=>out.push(txt(s,tx,y+h/2+(i-(visible.length-1)/2)*lh,o,al)));out.push('</g>');
+  }
+  return out.join("")+"</svg>";
+ }
+ root.ZenWhiteboard={WIDTH,HEIGHT,fit,point,bounds,isNode,hit,draw,fitText,selectRect,moveGroup,align,model,eraseHit,toSVG};
 })(typeof window!=="undefined"?window:globalThis);
