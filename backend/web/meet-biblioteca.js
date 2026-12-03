@@ -1,3 +1,4 @@
+import {perfilCorporativo,setorValido} from "../dominio/corporativo.js";
 // Cache transitório de páginas já apresentadas. Nunca publica arquivos originais.
 const MAX_BYTES=4*1024*1024, MAX_DOCS=8;
 export function biblioteca(r){return r.biblioteca??=new Map();}
@@ -93,4 +94,86 @@ export function alterarPaginaSobDemanda(r,uid,host,acao,d,uuid,validarPagina){
  const nova={...page,id:uuid()};
  if(!guardarPagina(r,p.documento,nova))return err("Biblioteca temporária cheia.",409);
  r.apresentacao=nova;r.anotVersao=(r.anotVersao||0)+1;r.anotLaser=null;bumpPresenter(r);return null;
+}
+
+const DECK_BYTES=2*1024*1024,DECK_PAGES=30,DECK_SLOTS=5;
+export const acoesDeck=new Set(["deck_listar","deck_iniciar","deck_pagina","deck_concluir","deck_cancelar","deck_abrir","deck_acesso","deck_excluir"]);
+export function limparRascunhoDeck(r){
+ const p=r.deckDraft;if(p&&(p.expira<=Date.now()||r.presentes.get(r.host)?.instancia!==p.instancia))r.deckDraft=null;
+}
+export async function bibliotecaDeck(banco,r,uid,host,acao,d,uuid,validarPagina,ativo=()=>true){
+ const err=(erro,status=400)=>({erro,status});
+ if(!host||uid!==r.host||!ativo())return err("Biblioteca disponível ao organizador interno.",403);
+ limparRascunhoDeck(r);
+ const perfil=await perfilCorporativo(banco,uid),setor=setorValido(perfil?.setor)?perfil.setor:null;
+ if(!ativo())return err("Presença expirada.",409);
+ const scope=()=>["privado","setor"].includes(d.acesso)&&(d.acesso!=="setor"||!!setor);
+ const owner=r.presentes.get(uid),draft=r.deckDraft;
+ const metadata=x=>({id:x.id,titulo:x.titulo,setor:x.setor??null,proprio:Number(x.owner_id)===uid,paginas:Number(x.paginas),tamanho:Number(x.tamanho),criado:Number(x.criado)});
+ if(acao==="deck_listar"){
+  const own=await banco.consultar("SELECT id,owner_id,titulo,setor,paginas,tamanho,criado FROM core_meet_deck_salvo WHERE owner_id=? ORDER BY criado DESC",[uid]);
+  const shared=setor?await banco.consultar("SELECT id,owner_id,titulo,setor,paginas,tamanho,criado FROM core_meet_deck_salvo WHERE setor=? AND owner_id<>? ORDER BY criado DESC LIMIT 50",[setor,uid]):[];
+  return {registros:[...own,...shared].map(metadata),setor,limite:DECK_SLOTS};
+ }
+ if(acao==="deck_iniciar"){
+  const titulo=typeof d.titulo==="string"?d.titulo.trim():"";
+  if(!titulo||titulo.length>100||!scope()||!Number.isInteger(d.total)||d.total<1||d.total>DECK_PAGES)return err("Título, acesso ou total inválido (até 30 páginas).");
+  if(draft)return err("Já existe uma cópia sendo preparada.",409);
+  if(!owner)return err("Entre novamente na sala.",409);
+  r.deckDraft={id:uuid(),instancia:owner.instancia,titulo,total:d.total,acesso:d.acesso,setor,paginas:[],bytes:0,expira:Date.now()+300000,concluindo:false};
+  return {id:r.deckDraft.id};
+ }
+ if(["deck_pagina","deck_concluir","deck_cancelar"].includes(acao)){
+  if(!draft||draft.id!==d.id||draft.instancia!==owner?.instancia||draft.concluindo)return err("Envio indisponível ou concluindo.",409);
+  if(acao==="deck_cancelar"){r.deckDraft=null;return {cancelado:true};}
+  if(acao==="deck_pagina"){
+   if(d.indice!==draft.paginas.length)return err("Envie as páginas em sequência.",409);
+   const page=validarPagina({nome:draft.titulo,total:draft.total,indice:d.indice,jpeg:d.jpeg});
+   if(!page)return err("Página inválida.",422);
+   if(draft.bytes+page.bytes.length>DECK_BYTES)return err("Limite de 2 MiB atingido. Use um arquivo menor.",413);
+   draft.paginas.push(d.jpeg);draft.bytes+=page.bytes.length;draft.expira=Date.now()+300000;return {recebidas:draft.paginas.length};
+  }
+  if(draft.paginas.length!==draft.total)return err("Ainda faltam páginas.",409);
+  if(draft.acesso==="setor"&&(!setor||setor!==draft.setor))return err("Seu setor mudou. Reinicie a cópia.",403);
+  draft.concluindo=true;
+  try{
+   const conteudo=JSON.stringify(draft.paginas),id=uuid();
+   for(let i=0;i<3;i++){
+    const slots=await banco.consultar("SELECT slot FROM core_meet_deck_salvo WHERE owner_id=?",[uid]),used=new Set(slots.map(x=>Number(x.slot)));
+    const slot=Array.from({length:DECK_SLOTS},(_,j)=>j+1).find(j=>!used.has(j));
+    if(!slot)return err("Limite de cinco apresentações. Exclua uma cópia antes de salvar.",409);
+    if(!ativo()||r.deckDraft!==draft)return err("Envio cancelado.",409);
+    const result=await banco.executar("INSERT INTO core_meet_deck_salvo(id,owner_id,slot,titulo,setor,conteudo,tamanho,paginas,criado) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(owner_id,slot) DO NOTHING",[id,uid,slot,draft.titulo,draft.acesso==="setor"?setor:null,conteudo,draft.bytes,draft.total,Date.now()]);
+    if(result.alterados===1){r.deckDraft=null;return {id};}
+   }
+   return err("Biblioteca ocupada. Tente novamente.",409);
+  }finally{draft.concluindo=false;}
+ }
+ if(typeof d.id!=="string"||!/^[0-9a-f-]{36}$/.test(d.id))return err("Apresentação indisponível.",404);
+ const row=await banco.um("SELECT id,owner_id,titulo,setor,paginas,tamanho,conteudo FROM core_meet_deck_salvo WHERE id=?",[d.id]);
+ if(!row||!(Number(row.owner_id)===uid||!!setor&&row.setor===setor))return err("Apresentação indisponível.",404);
+ if(!ativo())return err("Presença expirada.",409);
+ if(acao==="deck_abrir"){
+  if(d.confirmar!==true)return err("Confirme a publicação para a reunião.");
+  const control=presenterControl(r);if(control.uid!==uid||d.versao!==control.versao)return err("Retome o controle e tente novamente.",409);
+  let pages;try{pages=JSON.parse(row.conteudo);}catch{return err("Cópia inválida.",422);}
+  if(!Array.isArray(pages)||pages.length!==Number(row.paginas)||pages.length<1||pages.length>DECK_PAGES)return err("Cópia inválida.",422);
+  const document=uuid(),decoded=pages.map((jpeg,indice)=>validarPagina({nome:row.titulo,total:pages.length,indice,jpeg}));
+  if(decoded.some(p=>!p)||decoded.reduce((n,p)=>n+p.bytes.length,0)>DECK_BYTES)return err("Cópia inválida ou acima do limite.",422);
+  // Copy the cache before inserting; an unsuccessful open never changes the live room.
+  const shadow={biblioteca:new Map([...biblioteca(r)].map(([id,doc])=>[id,{...doc,paginas:new Map(doc.paginas)}]))};
+  if(shadow.biblioteca.size>=MAX_DOCS)return err("Biblioteca temporária cheia. Abra uma nova reunião.",409);
+  for(const page of decoded)if(!guardarPagina(shadow,document,{...page,id:uuid()}))return err("Biblioteca temporária cheia.",409);
+  const doc=shadow.biblioteca.get(document);if(doc.paginas.size!==decoded.length)return err("Cópia acima do limite do cache.",409);
+  doc.salvo=true;r.biblioteca=shadow.biblioteca;trocarDocumento(r,document);r.apresentacao=doc.paginas.get(0);r.slides=[];r.slide=0;r.anotVersao=(r.anotVersao||0)+1;r.navegacaoLivre=false;bumpPresenter(r);return {aberto:true};
+ }
+ if(Number(row.owner_id)!==uid)return err("Somente o proprietário pode alterar ou excluir.",403);
+ if(acao==="deck_excluir"){
+  const result=await banco.executar("DELETE FROM core_meet_deck_salvo WHERE id=? AND owner_id=?",[d.id,uid]);return result.alterados===1?{excluido:true}:err("Apresentação indisponível.",404);
+ }
+ if(acao==="deck_acesso"){
+  if(!scope())return err("Acesso inválido.",403);
+  const result=await banco.executar("UPDATE core_meet_deck_salvo SET setor=? WHERE id=? AND owner_id=?",[d.acesso==="setor"?setor:null,d.id,uid]);return result.alterados===1?{atualizado:true}:err("Apresentação indisponível.",404);
+ }
+ return err("Ação inválida.");
 }
