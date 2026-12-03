@@ -11,7 +11,7 @@ import { chamadoOrigem } from "../../dominio/integracoes-ux.js";
 import { intervaloAgendado, disponibilidadeReunioes } from "../../dominio/disponibilidade.js";
 import { validarPagina, importarGoogleSlides } from "../meet-apresentacoes.js";
 import { biblioteca,guardarPagina,trocarDocumento,paginasDisponiveis,paginaDisponivel,presenterControl,bumpPresenter,resetPresenterControl,alterarControlePresenter,alterarPaginaSobDemanda } from "../meet-biblioteca.js";
-import { alterarQuadro,boardActions,boardHistoryState } from "../meet-fluxograma.js";
+import { alterarQuadro,boardActions,boardHistoryState,acoesBibliotecaQuadro,bibliotecaQuadro } from "../meet-fluxograma.js";
 import { estadoAnotacoes, alterarAnotacoes,atualizarTela,estadoTela,alterarTela } from "../meet-anotacoes.js";
 const TTL_P2P=2*60*60*1000,TTL_SFU=8*60*60*1000;
 // Convites e vagas simultâneas são limites distintos.
@@ -354,6 +354,11 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
       const alvos=[...r.presentes.values()].filter(q=>q.id!==uid&&(d.todos===true||q.id===Number(d.id)));
       if(media)try{await media.silenciar(r.id,alvos.map(q=>q.id));}catch{return fail(res,"Não foi possível silenciar pelo servidor de mídia.",503);}
       for(const q of alvos)q.mute++;
+    }else if(acoesBibliotecaQuadro.has(acao)){
+      if(ator.externo||!host)return fail(res,"Biblioteca disponível ao organizador interno.",403);
+      const result=await bibliotecaQuadro(banco,r,uid,host,acao,d,()=>!r.encerrada&&salas.get(r.id)===r&&r.presentes.get(uid)?.instancia===p.instancia);
+      if(result.erro)return fail(res,result.erro,result.status);
+      if(acao!=="quadro_bib_abrir")return res.json(result);
     }else if(boardActions.has(acao)){
       if(ator.externo)return fail(res,"Quadro indisponível para convidados externos.",403);
       const erro=alterarQuadro(r,uid,host,acao,d);if(erro)return fail(res,erro.erro,erro.status);
