@@ -4,7 +4,7 @@ import {execFileSync} from "node:child_process";
 import {readFileSync} from "node:fs";
 import vm from "node:vm";
 import {subir} from "./apoio-web.js";
-import {guardarPagina,trocarDocumento,paginaDisponivel,paginasDisponiveis,presenterControl,alterarControlePresenter} from "../backend/web/meet-biblioteca.js";
+import {guardarPagina,trocarDocumento,paginaDisponivel,paginasDisponiveis,presenterControl,alterarControlePresenter,alterarPaginaSobDemanda} from "../backend/web/meet-biblioteca.js";
 import {alterarAnotacoes,estadoAnotacoes,atualizarTela,estadoTela,alterarTela} from "../backend/web/meet-anotacoes.js";
 import {alterarFluxo,alterarQuadro,boardHistoryState} from "../backend/web/meet-fluxograma.js";
 import {urlGoogleSlides} from "../backend/web/meet-apresentacoes.js";
@@ -425,4 +425,26 @@ test("Marcações em tela: geometria sem barras de vídeo",()=>{
  assert.equal(wide.width,800);assert.equal(wide.height,450);assert.equal(wide.top,75);assert.equal(portrait.width,337.5);assert.equal(portrait.height,600);
  const p=api.point({left:30,top:40,width:wide.width,height:wide.height},430,265);assert.equal(p[0],.5);assert.equal(p[1],.5);
  assert.equal(api.fit(0,600,1920,1080),null);
+});
+
+test("Presenter: página inédita sob demanda, autorização, cancelamento e resposta",()=>{
+ const r={host:1,presentes:new Map([[1,{id:1,instancia:"a"}],[2,{id:2,instancia:"b"}],[3,{id:3,instancia:"c"}]]),slides:[],slide:0};
+ let n=0;const uuid=()=>String(++n),page={id:"old",nome:"a.pdf",total:3,indice:0,bytes:Buffer.from([1])};
+ guardarPagina(r,"doc",page);trocarDocumento(r,"doc");r.apresentacao=page;
+ const ctl=(uid,acao,d)=>alterarControlePresenter(r,uid,uid===1,acao,{versao:presenterControl(r).versao,...d},uuid);
+ const act=(uid,acao,d)=>alterarPaginaSobDemanda(r,uid,uid===1,acao,{versao:presenterControl(r).versao,...d},uuid,v=>v.jpeg==="ok"?{nome:v.nome,total:v.total,indice:v.indice,bytes:Buffer.from([2])}:null);
+ assert.equal(ctl(1,"presenter_controle",{usuario:2}),null);
+ const wanted={documento:"doc",pagina:"old",indice:2};assert.equal(act(3,"presenter_pedir_pagina",wanted).status,403);
+ assert.equal(act(2,"presenter_pedir_pagina",wanted),null);const p=presenterControl(r).pendente;assert.equal(p.indice,2);
+ assert.equal(act(2,"presenter_pedir_pagina",wanted).status,409);
+ const response={pedido:p.id,documento:"doc",nome:"a.pdf",total:3,indice:2,jpeg:"ok"};
+ assert.equal(act(2,"presenter_entregar_pagina",response).status,403);
+ assert.equal(act(1,"presenter_entregar_pagina",{...response,indice:1}).status,422);
+ assert.equal(act(1,"presenter_entregar_pagina",response),null);assert.equal(r.apresentacao.indice,2);assert.equal(presenterControl(r).pendente,null);assert.equal(presenterControl(r).uid,2);
+ assert.equal(act(1,"presenter_entregar_pagina",response).status,409);
+ assert.equal(act(2,"presenter_pedir_pagina",{documento:"doc",pagina:r.apresentacao.id,indice:1}),null);
+ const q=presenterControl(r).pendente;assert.equal(act(2,"presenter_cancelar_pagina",{pedido:q.id}),null);assert.equal(presenterControl(r).pendente,null);
+ assert.equal(act(1,"presenter_entregar_pagina",{...response,pedido:q.id,indice:1}).status,409);
+ assert.equal(act(2,"presenter_pedir_pagina",{documento:"doc",pagina:r.apresentacao.id,indice:1}),null);
+ r.presentes.delete(1);assert.equal(presenterControl(r).pendente,null);assert.equal(act(2,"presenter_pedir_pagina",{documento:"doc",pagina:r.apresentacao.id,indice:1}).status,409);
 });
