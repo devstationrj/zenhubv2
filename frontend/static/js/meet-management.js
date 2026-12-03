@@ -6,7 +6,24 @@
   const terms=norm(query).split(/\s+/).filter(Boolean),name=norm(row.name);
   return (!kind||row.kind===kind)&&(!scope||row.scope===scope)&&terms.every(t=>name.includes(t));
  }
- function init(doc){
+ 
+function wireKebabs(doc){
+ const root=doc.documentElement;
+ if(!root||root.dataset.meetKebabsBound)return;
+ root.dataset.meetKebabsBound="1";
+ const selector="details[data-meet-kebab],details.meet-person-options,details.meet-more-menu";
+ doc.addEventListener("click",e=>{
+  const target=e.target;if(!target?.closest)return;
+  for(const menu of doc.querySelectorAll(selector))if(menu.open&&!menu.contains(target)&&!target.closest("dialog[open]"))menu.open=false;
+ });
+ doc.addEventListener("keydown",e=>{
+  if(e.key!=="Escape"||e.defaultPrevented)return;
+  const menu=e.target?.closest?.(selector);if(!menu?.open)return;
+  menu.open=false;menu.querySelector("summary")?.focus();e.preventDefault();e.stopPropagation();
+ },true);
+}
+
+ function init(doc){wireKebabs(doc);
   for(const area of doc.querySelectorAll("[data-meet-filter-root]")){
    const controls=area.querySelector("[data-meet-filter-controls]"),query=area.querySelector("[data-meet-filter-query]"),kind=area.querySelector("[data-meet-filter-kind]"),scope=area.querySelector("[data-meet-filter-scope]"),count=area.querySelector("[data-meet-filter-count]"),empty=area.querySelector("[data-meet-filter-empty]"),rows=[...area.querySelectorAll("[data-meet-filter-row]")],groups=[...area.querySelectorAll("[data-meet-filter-group]")];
    if(!controls||!query||!count||!empty)continue;
