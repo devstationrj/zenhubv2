@@ -40,6 +40,6 @@ function wireKebabs(doc){
   }
   for(const form of doc.querySelectorAll("form[data-meet-confirm]"))form.addEventListener("submit",e=>{if(!root.confirm(form.dataset.meetConfirm))e.preventDefault();});
  }
- root.ZenMeetManagement=Object.freeze({matches});
+ root.ZenMeetManagement=Object.freeze({matches,wireKebabs});
  if(root.document)init(root.document);
 })(window);
