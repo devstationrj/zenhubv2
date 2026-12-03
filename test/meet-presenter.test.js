@@ -203,6 +203,9 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
  const hub=await a.get("/chat/reunioes/");assert.equal(hub.status,200);assert.match(hub.texto,/data-invite-selected-list/);assert.match(hub.texto,/data-invite-sector/);assert.match(hub.texto,/meet-theme\.css/);await b.get("/chat/reunioes/");await c.get("/chat/reunioes/");
  const nova=await a.post("/chat/reunioes/nova/",{titulo:"Presenter teste",convidados:String(id),modo:"agora"});assert.equal(nova.status,303);const path=nova.local;
  const hostPage=await a.get(path),memberPage=await b.get(path);
+ assert.match(hostPage.texto,/Integração autenticada não configurada/);
+ assert.doesNotMatch(hostPage.texto,/data-google-picker data-client-id/);
+ assert.doesNotMatch(memberPage.texto,/data-google-picker data-client-id/);
  assert.equal(hostPage.status,200);assert.equal(memberPage.status,200);
  for(const page of [hostPage,memberPage]){
   assert.match(page.texto,/presenter-studio\.css/);
@@ -565,4 +568,16 @@ test("Biblioteca central: compartilhamento individual independente, revogação 
 test("Biblioteca central: mescla permissões sem duplicar entradas",()=>{
  const a={id:"a"},b={id:"b"},c={id:"c"};
  const list=combinarBiblioteca([a],[b],[b,c]);assert.equal(list.length,3);assert.equal(list[0].proprio,true);assert.equal(list[1].porSetor,true);assert.equal(list[1].individual,true);assert.equal(list[2].individual,true);
+});
+
+test("HTTP: Google Picker opt-in restrito ao organizador interno",async t=>{
+ const google={clientId:"1234567890-test.apps.googleusercontent.com",apiKey:"AIza"+"x".repeat(35),appId:"1234567890"};
+ const s=await subir({config:{meetGooglePicker:google}});t.after(()=>s.encerrar());
+ await s.criarConta("picker-host","Administracao",{superusuario:true});const id=await s.criarConta("picker-member","Administracao",{superusuario:true});
+ const a=s.navegador(),b=s.navegador();await a.entrar("picker-host");await b.entrar("picker-member");
+ const nova=await a.post("/chat/reunioes/nova/",{titulo:"Picker teste",convidados:String(id),modo:"agora"});assert.equal(nova.status,303);
+ const hostPage=await a.get(nova.local),memberPage=await b.get(nova.local);
+ assert.equal(hostPage.status,200);assert.equal(memberPage.status,200);
+ assert.match(hostPage.texto,/data-google-picker data-client-id=/);assert.match(hostPage.texto,/meet-google-picker\.js/);
+ assert.doesNotMatch(memberPage.texto,/data-google-picker data-client-id=/);assert.doesNotMatch(memberPage.texto,/meet-google-picker\.js/);
 });
