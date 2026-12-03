@@ -880,3 +880,14 @@ test("04C.3: selecionar mantém canvas livre em viewport estreito",()=>{
  panel.clientWidth=900;api.setBoardTool("select");assert.equal(api.state().boardInspectorOpen,true);
  api.setBoardTool("pen");assert.equal(api.state().boardInspectorOpen,false);assert.equal(canvas.dataset.tool,"pen");assert.equal(quick[1]["aria-pressed"],"true");assert.equal(redraws,3);
 });
+
+test("04C.4: filtros locais por nome, tipo e propriedade",()=>{
+ const context={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-management.js","utf8"),context);const m=context.window.ZenMeetManagement.matches;
+ const row={name:"Reunião de Operações",kind:"deck",scope:"own"};
+ assert.equal(m(row,{query:"operacoes reuniao"}),true);assert.equal(m(row,{query:"OPERAÇÕES"}),true);assert.equal(m(row,{query:"financeiro"}),false);assert.equal(m(row,{kind:"original"}),false);assert.equal(m(row,{scope:"shared"}),false);assert.equal(m(row,{kind:"deck",scope:"own",query:"   "}),true);assert.equal(m(row,{}),true);
+});
+test("04C.4: contratos de biblioteca, agenda, histórico e convidados",()=>{
+ const base="frontend/templates/paginas/",read=n=>readFileSync(base+n+".html","utf8"),lib=read("meet-biblioteca"),agenda=read("reunioes"),history=read("meet-historico"),guest=read("meet-externos-admin");
+ for(const html of [lib,agenda,history]){assert.match(html,/data-meet-filter-root/);assert.match(html,/data-meet-filter-row/);assert.match(html,/data-meet-filter-controls hidden/);assert.match(html,/js\/meet-management.js/);}
+ assert.match(lib,/name="acao" value="conceder"/);assert.match(lib,/name="acao" value="revogar"/);assert.match(lib,/name="acao" value="excluir"/);assert.match(lib,/data-original-upload/);assert.match(agenda,/Confirmar cancelamento/);assert.match(guest,/data-lobby-approved/);assert.match(guest,/data-lobby-skeleton/);assert.match(guest,/data-meet-confirm/);
+});
