@@ -54,7 +54,7 @@ export async function salvarOriginal(banco,uid,nome,bytes,{id=null,esperada=null
 export async function baixarOriginal(banco,uid,id,versao){
  if(!idOk(id)||!Number.isInteger(versao)||versao<1||versao>3)return err("Documento indisponível.",404);
  const p=await perfilCorporativo(banco,uid),setor=setorValido(p?.setor)?p.setor:null;
- const row=await banco.um("SELECT v.nome,v.tamanho,v.hash,v.conteudo FROM core_meet_original_versao v JOIN core_meet_original_salvo a ON a.id=v.item_id JOIN auth_user u ON u.id=? AND u.is_active=1 WHERE v.item_id=? AND v.versao=? AND (a.owner_id=? OR a.setor=? OR EXISTS (SELECT 1 FROM core_meet_original_acesso g WHERE g.item_id=a.id AND g.usuario_id=?))",[uid,id,versao,uid,setor,uid]);
+ const row=await banco.um("SELECT v.nome,v.tamanho,v.hash,v.conteudo FROM core_meet_original_versao v JOIN core_meet_original_salvo a ON a.id=v.item_id JOIN auth_user u ON u.id=? AND u.is_active=1 AND u.senha_provisoria=0 WHERE v.item_id=? AND v.versao=? AND (a.owner_id=? OR (a.setor=? AND EXISTS (SELECT 1 FROM core_corp_perfil p WHERE p.usuario_id=u.id AND p.setor=a.setor)) OR EXISTS (SELECT 1 FROM core_meet_original_acesso g WHERE g.item_id=a.id AND g.usuario_id=?))",[uid,id,versao,uid,setor,uid]);
  if(!row)return err("Documento indisponível.",404);
  const bytes=Buffer.from(row.conteudo);if(bytes.length!==Number(row.tamanho)||sha(bytes)!==row.hash)return err("Integridade inválida.",409);
  return {nome:row.nome,bytes};
