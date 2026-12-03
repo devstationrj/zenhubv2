@@ -607,6 +607,8 @@ test("Originais: versões, integridade, ACL e upload autenticado",async t=>{
  assert.equal((await b.get(download)).status,200);assert.equal((await b.get(url+id+"/3/baixar/")).status,200);
  assert.equal((await a.post(base+"original/",{id,acao:"revogar",usuario:String(recipient)})).status,303);
  assert.equal((await b.get(download)).status,404);
+ assert.equal((await s.banco.executar("UPDATE core_meet_original_versao SET hash=? WHERE item_id=? AND versao=1",["0".repeat(64),id])).alterados,1);
+ assert.equal((await a.get(download)).status,409);
  assert.equal((await a.post(base+"original/",{id,acao:"excluir"})).status,303);
  assert.equal((await a.get(download)).status,404);
  assert.equal((await s.banco.consultar("SELECT item_id FROM core_meet_original_versao WHERE item_id=?",[id])).length,0);
