@@ -1,3 +1,4 @@
+import {validarOriginal,salvarOriginal,baixarOriginal} from "../backend/web/meet-originais.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
@@ -581,4 +582,35 @@ test("HTTP: Google Picker opt-in restrito ao organizador interno",async t=>{
  assert.equal(hostPage.status,200);assert.equal(memberPage.status,200);
  assert.match(hostPage.texto,/data-google-picker data-client-id=/);assert.match(hostPage.texto,/meet-google-picker\.js/);
  assert.doesNotMatch(memberPage.texto,/data-google-picker data-client-id=/);assert.doesNotMatch(memberPage.texto,/meet-google-picker\.js/);
+});
+
+test("Originais: versões, integridade, ACL e upload autenticado",async t=>{
+ const s=await subir();t.after(()=>s.encerrar());
+ const owner=await s.criarConta("original-owner","Administracao",{superusuario:true}),recipient=await s.criarConta("original-peer","Administracao",{superusuario:true});
+ const pdf=Buffer.from("%PDF-1.7\nmaterial de teste\n%%EOF\n");
+ assert.equal(validarOriginal("teste.exe",pdf),null);assert.equal(validarOriginal("../teste.pdf",pdf),null);assert.equal(validarOriginal("teste.pdf",Buffer.from("bad")),null);
+ assert.equal(validarOriginal("teste.pdf",pdf).ext,"pdf");
+ const a=s.navegador(),b=s.navegador();await a.entrar("original-owner");await b.entrar("original-peer");
+ const base="/chat/reunioes/biblioteca/",url=base+"original/";await a.get(base);await b.get(base);
+ const send=(nav,path,version,csrf=true)=>nav.pedir(path,{metodo:"POST",corpo:pdf,cabecalhos:{"content-type":"application/octet-stream","x-csrf-token":csrf?nav.csrf:"invalid","x-requested-with":"fetch","x-zen-filename":"teste.pdf","x-zen-version":String(version||"")}});
+ assert.equal((await send(a,url+"enviar/",null,false)).status,403);
+ const upload=await send(a,url+"enviar/");assert.equal(upload.status,201,upload.texto);const id=JSON.parse(upload.texto).id;
+ assert.match((await a.get(base)).texto,/teste.pdf/);assert.doesNotMatch((await b.get(base)).texto,/teste.pdf/);
+ const download=url+id+"/1/baixar/";assert.equal((await b.get(download)).status,404);
+ const got=await a.get(download);assert.equal(got.status,200);assert.equal(got.texto,pdf.toString());assert.match(got.cabecalhos.get("content-disposition"),/attachment/);
+ assert.equal((await send(b,url+id+"/versao/",1)).status,404);
+ assert.equal((await send(a,url+id+"/versao/",1)).status,201);
+ assert.equal((await send(a,url+id+"/versao/",1)).status,409);
+ assert.equal((await send(a,url+id+"/versao/",2)).status,201);
+ assert.equal((await send(a,url+id+"/versao/",3)).status,409);
+ assert.equal((await a.post(base+"original/",{id,acao:"conceder",usuario:String(recipient)})).status,303);
+ assert.equal((await b.get(download)).status,200);assert.equal((await b.get(url+id+"/3/baixar/")).status,200);
+ assert.equal((await a.post(base+"original/",{id,acao:"revogar",usuario:String(recipient)})).status,303);
+ assert.equal((await b.get(download)).status,404);
+ assert.equal((await a.post(base+"original/",{id,acao:"excluir"})).status,303);
+ assert.equal((await a.get(download)).status,404);
+ assert.equal((await s.banco.consultar("SELECT item_id FROM core_meet_original_versao WHERE item_id=?",[id])).length,0);
+ for(let i=0;i<3;i++)assert.ok((await salvarOriginal(s.banco,owner,"teste.pdf",pdf)).id);
+ assert.equal((await salvarOriginal(s.banco,owner,"teste.pdf",pdf)).status,409);
+ assert.equal((await baixarOriginal(s.banco,recipient,id,1)).status,404);
 });
