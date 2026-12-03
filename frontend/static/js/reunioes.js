@@ -1102,6 +1102,7 @@ $("[data-google-picker]")?.addEventListener("click",async()=>{
   cancel.hidden=false;hint.textContent="Autorize e selecione um arquivo no Google.";
   const file=await privateGoogle.choose();
   if(!active()||!file)return;
+  cancel.hidden=true;
   if(!confirm("Importar e apresentar "+file.name+" para os participantes desta reunião? O arquivo será renderizado localmente.")){hint.textContent="Importação cancelada.";return;}
   if(apresentacaoOcupada)throw Error("Outra apresentação está em processamento. Tente novamente.");
   hint.textContent="Importando documento selecionado…";await importarArquivo(file,true);
