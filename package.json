@@ -26,7 +26,9 @@
     "demo:render": "node backend/servidor-homologacao.js",
     "preparar:apresentacoes": "node scripts/instalar-apresentacoes.mjs",
     "postinstall": "npm run preparar:apresentacoes",
-    "auditar:dependencias": "node scripts/auditar-dependencias.mjs"
+    "auditar:dependencias": "node scripts/auditar-dependencias.mjs",
+    "meet:criptografia": "node scripts/meet-criptografia.mjs",
+    "meet:backup:sqlite": "node scripts/meet-backup-sqlite.mjs"
   },
   "dependencies": {
     "busboy": "^1.6.0",
