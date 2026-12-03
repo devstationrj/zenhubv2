@@ -63,3 +63,27 @@
 .meet-room .meet-top .meet-theme-control{flex:none}
 @media(max-width:700px){.meet-room .meet-top{flex-wrap:wrap}.meet-room .meet-top .meet-theme-control{order:4;flex-basis:100%}.meet-room .meet-top .meet-title{min-width:100px}.meet-room .meet-more-content>.meet-theme-control{max-width:100%}}
 @media(prefers-reduced-motion:reduce){.meet-theme-control *{transition:none!important;animation:none!important}}
+
+/* Meetings Core — local preferences and connection recovery. */
+.meet-room .meet-core-audio{display:grid;gap:8px;border:1px solid var(--mt-line);padding:10px;border-radius:var(--mt-radius-control);min-width:0}
+.meet-room .meet-core-audio legend{font-size:12px;font-weight:600;color:var(--mt-ink)}
+.meet-room .meet-core-audio label{display:flex;align-items:center;gap:7px;font-size:12px;cursor:pointer}
+.meet-room .meet-core-audio input{width:16px;height:16px;min-height:0;accent-color:var(--mt-accent);flex:none}
+.meet-room .meet-core-hint{font-size:11px;color:var(--mt-muted);line-height:1.5}
+.meet-room .meet-core-device-settings{display:grid;gap:10px}
+.meet-room .meet-core-reconnect{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--mt-warn-soft);color:var(--mt-warn);border-bottom:1px solid var(--mt-warn-border);padding:7px 14px;font-size:12px}
+.meet-room .meet-network{position:relative;z-index:28;flex-wrap:wrap}
+.meet-room .meet-network[data-quality=good]{color:var(--mt-success)}
+.meet-room .meet-network[data-quality=fair],.meet-room .meet-network[data-quality=poor]{color:var(--mt-warn)}
+.meet-room .meet-network[data-quality=offline]{color:var(--mt-danger-ink)}
+.meet-room .meet-core-network-detail{font-size:11px;color:var(--mt-ink);position:relative;flex:none}
+.meet-room .meet-core-network-detail summary{cursor:pointer;padding:4px 8px}
+.meet-room .meet-core-network-detail [data-core-network-detail]{position:absolute;right:0;top:calc(100% + 6px);z-index:35;width:min(400px,92vw);max-height:45vh;overflow:auto;padding:10px;background:var(--mt-surface);border:1px solid var(--mt-line-strong);border-radius:var(--mt-radius-panel);box-shadow:var(--mt-shadow-heavy)}
+.meet-room [data-core-network-detail]>div{display:grid;gap:3px;padding:8px;border-bottom:1px solid var(--mt-line)}
+.meet-room [data-core-network-detail]>div:last-child{border:0}
+.meet-room [data-core-network-detail]>div>span{color:var(--mt-muted)}
+.meet-room [data-core-network-detail] strong{font-size:11px;overflow-wrap:anywhere}
+.meet-room .zen-meet-tile.meet-core-unstable{border-color:var(--mt-warn-border)}
+.meet-room .meet-core-volume{display:grid;gap:3px;margin-top:5px;font-size:11px}
+.meet-room .meet-core-volume input{height:18px;min-height:0;width:100%;accent-color:var(--mt-accent)}
+@media(max-width:550px){.meet-room .meet-core-network-detail [data-core-network-detail]{position:fixed;top:65px;right:8px;width:calc(100vw - 16px)}}
