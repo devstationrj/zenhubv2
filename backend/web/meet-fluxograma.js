@@ -1,3 +1,4 @@
+import {acessosIndividuais,temAcessoIndividual,combinarBiblioteca} from "./meet-library-acl.js";
 import {randomUUID} from "node:crypto";
 import {perfilCorporativo,setorValido} from "../dominio/corporativo.js";
 const shapes=new Set(["processo","decisao","inicio","dados","texto","postit"]),color=v=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v),num=v=>typeof v==="number"&&Number.isFinite(v),label=v=>typeof v==="string"&&v.length<=160;
@@ -197,7 +198,8 @@ export async function bibliotecaQuadro(banco,r,uid,host,acao,d,ativo=()=>true){
  if(acao==="quadro_bib_listar"){
   const own=await banco.consultar("SELECT id,owner_id,titulo,setor,objetos,tamanho,criado FROM core_meet_quadro_salvo WHERE owner_id=? ORDER BY criado DESC",[uid]);
   const shared=setor?await banco.consultar("SELECT id,owner_id,titulo,setor,objetos,tamanho,criado FROM core_meet_quadro_salvo WHERE setor=? AND owner_id<>? ORDER BY criado DESC LIMIT 100",[setor,uid]):[];
-  return {registros:[...own,...shared].map(metadata),setor,limite:20};
+  const direct=await acessosIndividuais(banco,"quadro",uid);
+  return {registros:combinarBiblioteca(own,shared,direct).map(x=>({...metadata(x),individual:!!x.individual,porSetor:!!x.porSetor})),setor,limite:20};
  }
  if(acao==="quadro_bib_salvar"){
   const titulo=typeof d.titulo==="string"?d.titulo.trim():"";
@@ -220,7 +222,7 @@ export async function bibliotecaQuadro(banco,r,uid,host,acao,d,ativo=()=>true){
  }
  if(typeof d.id!=="string"||!/^[0-9a-f-]{36}$/.test(d.id))return err("Quadro indisponível.",404);
  const row=await banco.um("SELECT id,owner_id,setor,conteudo FROM core_meet_quadro_salvo WHERE id=?",[d.id]);
- if(!row||!(Number(row.owner_id)===uid||!!setor&&row.setor===setor))return err("Quadro indisponível.",404);
+ if(!row||!(Number(row.owner_id)===uid||!!setor&&row.setor===setor||await temAcessoIndividual(banco,"quadro",d.id,uid)))return err("Quadro indisponível.",404);
  if(!ativo())return err("Sua presença na reunião expirou.",409);
  if(acao==="quadro_bib_abrir"){
   if(d.confirmar!==true)return err("Confirme a publicação de uma cópia para a reunião.",400);
