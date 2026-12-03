@@ -2,7 +2,7 @@ import {listarBibliotecaCentral,gerirBibliotecaCentral} from "../meet-library-ac
 // Protótipo de salas efêmeras em um único processo. Não é um servidor de mídia.
 import { randomUUID } from "node:crypto";
 import { criarLobby,modoExterno,criarConviteExterno,hashConviteExterno } from "../../dominio/meet-externos.js";
-import { exigirAba,garantirSessao } from "../seguranca.js";
+import { exigirAba,garantirSessao,cabecalhosMeetGoogle } from "../seguranca.js";
 import * as chat from "../../dominio/chat.js";
 import { SETORES } from "../../dominio/corporativo.js";
 import { idDe } from "./comum.js";
@@ -325,7 +325,9 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
   });
   app.get(base+":sala/",auth,noCache,async(req,res)=>{
     const r=await sala(req);if(!r)return fail(res,"Sala inexistente ou expirada.",404);
-    return res.renderizar("paginas/reuniao.html",{aba:"chat",titulo:r.tipo==="particular"&&r.host!==req.usuario.id?"Chamada particular · "+r.hostNome:r.titulo,sala_id:r.id,sala_host:r.host===req.usuario.id,piloto_externo:pilotoExterno&&r.tipo!=="particular",expira:r.expira,modo_sfu:!!media,limite:r.limite,total_convidados:r.convidados.size,particular:r.tipo==="particular",disponivel:r.inicio<=Date.now(),inicio_texto:formato(r.inicio)});
+    const googlePicker=r.host===req.usuario.id&&r.tipo!=="particular"?config.meetGooglePicker:null;
+    if(googlePicker)cabecalhosMeetGoogle(res);
+    return res.renderizar("paginas/reuniao.html",{google_picker:googlePicker,aba:"chat",titulo:r.tipo==="particular"&&r.host!==req.usuario.id?"Chamada particular · "+r.hostNome:r.titulo,sala_id:r.id,sala_host:r.host===req.usuario.id,piloto_externo:pilotoExterno&&r.tipo!=="particular",expira:r.expira,modo_sfu:!!media,limite:r.limite,total_convidados:r.convidados.size,particular:r.tipo==="particular",disponivel:r.inicio<=Date.now(),inicio_texto:formato(r.inicio)});
   });
   app.post(base+":sala/acao/",auth,noCache,async(req,res)=>{
     const r=await sala(req);if(!r)return fail(res,"Sala inexistente ou expirada.",404);
