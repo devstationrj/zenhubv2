@@ -845,3 +845,17 @@ test("04C.2: contratos do Presenter, estados e navegação por teclado",()=>{
  for(const key of ["data-present-notes-close","data-local-library-empty","data-deck-skeleton","data-present-next-empty","data-present-feedback"])assert.ok(html.includes(key));
  assert.match(js,/function setPresenterPanel/);assert.match(js,/presenterReturnFocus\(presenterOpen\[0\]\)/);assert.match(js,/list.setAttribute\("aria-busy","true"\)/);assert.match(js,/b.setAttribute\("aria-busy","false"\)/);assert.match(css,/@container \(min-width: 760px\)/);assert.match(css,/presenter-tool-heading/);
 });
+
+test("04C.2: abertura exclusiva dos três painéis e atributos sincronizados",()=>{
+ const js=readFileSync("frontend/static/js/reunioes.js","utf8"),start=js.indexOf("const presenterPanels="),end=js.indexOf("function fecharImportacao",start);
+ const nodes=new Map();let focused="",fits=0;
+ for(const sel of ["[data-studio-import]","[data-present-library]","[data-present-notes]","[data-import-toggle]","[data-present-library-toggle][aria-controls]","[data-present-notes-toggle]",".studio-options>summary"]){
+  nodes.set(sel,{hidden:true,attrs:{},setAttribute(k,v){this.attrs[k]=v;},querySelector(){return {focus(){focused=sel;}};},focus(){focused=sel;}});
+ }
+ const $=s=>nodes.get(s);
+ const api=new Function("$","scheduleFit", "let previewGeneration=0;"+js.slice(start,end)+";return {setPresenterPanel,presenterReturnFocus}")($,()=>fits++);
+ api.setPresenterPanel("import",{focus:true});assert.equal(focused,"[data-studio-import]");assert.equal($("[data-studio-import]").hidden,false);
+ api.setPresenterPanel("notes",{focus:true});assert.equal($("[data-studio-import]").hidden,true);assert.equal($("[data-present-notes]").hidden,false);assert.equal($("[data-import-toggle]").attrs["aria-expanded"],"false");assert.equal($("[data-present-notes-toggle]").attrs["aria-expanded"],"true");
+ api.setPresenterPanel("library",{focus:true});assert.equal($("[data-present-notes]").hidden,true);assert.equal($("[data-present-library]").hidden,false);assert.equal($("[data-present-library-toggle][aria-controls]").attrs["aria-pressed"],"true");
+ api.setPresenterPanel(null);assert.equal($("[data-present-library]").hidden,true);api.presenterReturnFocus("notes");assert.equal(focused,".studio-options>summary");assert.equal(fits,4);
+});
