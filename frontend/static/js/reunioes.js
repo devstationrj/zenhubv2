@@ -365,7 +365,7 @@ function updatePresenterClock(s=state){
 }
 $("[data-present-timer-reset]")?.addEventListener("click",()=>{presenterStarted=presenterPageStarted=presenterKey?Date.now():0;updatePresenterClock();});
 function renderState(s){
- if(s.boardVer<boardVer){s.boardVer=boardVer;s.board=state?.board||[];}else if(!s.board)s.board=state?.board||[];state=s;updatePresenterClock(s);const me=s.participantes.find(p=>p.id===uid);
+ if(s.boardVer<boardVer){s.boardVer=boardVer;s.board=state?.board||[];s.boardHistory=state?.boardHistory;}else if(!s.board)s.board=state?.board||[];state=s;updatePresenterClock(s);const me=s.participantes.find(p=>p.id===uid);
  renderPeople(s);
  const raised=filaMao(s),speaker=$("[data-speaker-status]");
  for(const el of root.querySelectorAll("[data-chat-hands]"))handMark(el,raised.length,true);const next=$("[data-next-speaker]");if(next){next.hidden=!raised.length;next.textContent=raised.length?"Passar palavra a "+raised[0].nome:"Passar palavra ao próximo";}
@@ -515,35 +515,24 @@ for(const el of root.querySelectorAll("[data-core-quality]"))el.onchange=()=>cha
 for(const el of root.querySelectorAll("[data-core-audio]"))el.onchange=()=>changeMediaPreferences({[el.dataset.coreAudio]:el.checked},el.dataset.coreScope);
 renderMediaPreferences();syncRanges();updatePrePreview();startMeter();devices().catch(()=>{});let deviceChangeTimer=0;navigator.mediaDevices?.addEventListener?.("devicechange",()=>{clearTimeout(deviceChangeTimer);deviceChangeTimer=setTimeout(()=>devices().catch(()=>{}),350);});
 const boardSpace=window.ZenWhiteboard,boardViewport=$("[data-board-viewport]");let boardPointer=null,boardTool="pen",boardSelected=null,boardLink=null,boardGesture=null,boardBusy=false,boardOptionsSignature="",boardSelectedRevision=null;
-const boardMulti=new Set(),boardUndo=[],boardRedo=[];let boardZoom=1,boardGrid=false;
+const boardMulti=new Set();let boardZoom=1,boardGrid=false;
 const boardScroll=$("[data-board-scroll]");
 function selectedNodes(){return objects().filter(o=>boardMulti.has(o.id)&&boardSpace.isNode(o));}
-function resetBoardView(){boardViewport.scrollLeft=0;boardViewport.scrollTop=0;boardMulti.clear();boardUndo.length=0;boardRedo.length=0;boardZoom=1;boardGrid=false;$("[data-board-grid]").checked=false;$("[data-board-zoom-label]").textContent="100%";}
+function resetBoardView(){boardViewport.scrollLeft=0;boardViewport.scrollTop=0;boardMulti.clear();boardZoom=1;boardGrid=false;$("[data-board-grid]").checked=false;$("[data-board-zoom-label]").textContent="100%";}
 function expandBoardSelection(ids){const all=objects(),set=new Set(ids),groups=new Set(all.filter(o=>set.has(o.id)&&o.grupo).map(o=>o.grupo));for(const o of all)if(o.grupo&&groups.has(o.grupo))set.add(o.id);return [...set];}
 function selectionSet(ids){boardMulti.clear();for(const id of expandBoardSelection(ids))boardMulti.add(id);boardSelected=boardMulti.size===1?[...boardMulti][0]:null;boardSelectedRevision=null;drawBoard();}
 function positionChanges(items){return items.map(o=>({id:o.id,rev:o.rev,x:o.x,y:o.y}));}
-async function organizeBoard(next,remember=true){
+async function organizeBoard(next){
  const previous=next.map(o=>objects().find(x=>x.id===o.id));
  if(!next.length||previous.some((o,i)=>!editable(o)||!boardSpace.isNode(o)||o.rev!==next[i].rev)){status("Seleção desatualizada ou sem permissão para mover.");return false;}
- const changed=next.filter((o,i)=>Math.abs(o.x-previous[i].x)>1e-8||Math.abs(o.y-previous[i].y)>1e-8);
- if(!changed.length)return false;
- const before=positionChanges(changed.map(o=>objects().find(x=>x.id===o.id)));
- if(!await boardAct("fluxo_organizar",{itens:positionChanges(changed)}))return false;
- if(remember){const after=changed.map(o=>objects().find(x=>x.id===o.id));if(after.some((o,i)=>!o||o.rev!==changed[i].rev+1)){boardUndo.length=0;boardRedo.length=0;return true;}boardUndo.push({before,after:positionChanges(after)});if(boardUndo.length>30)boardUndo.shift();boardRedo.length=0;drawBoard();}
- return true;
+ if(!next.some((o,i)=>Math.abs(o.x-previous[i].x)>1e-8||Math.abs(o.y-previous[i].y)>1e-8))return false;
+ return boardAct("fluxo_organizar",{itens:positionChanges(next)});
 }
 async function boardHistory(undo){
- if(boardBusy)return;const from=undo?boardUndo:boardRedo,to=undo?boardRedo:boardUndo,entry=from.at(-1);if(!entry)return;
- const expected=undo?entry.after:entry.before,target=undo?entry.before:entry.after;
- const current=expected.map(o=>objects().find(x=>x.id===o.id));
- if(current.some((o,i)=>!editable(o)||o.rev!==expected[i].rev)){from.length=0;to.length=0;status("Histórico desatualizado por outra edição. Selecione novamente.");drawBoard();return;}
- const updates=target.map((o,i)=>({...o,rev:current[i].rev}));
- if(await organizeBoard(updates,false)){
-  const fresh=updates.map(o=>objects().find(x=>x.id===o.id));if(fresh.some((o,i)=>!o||o.rev!==updates[i].rev+1)){from.length=0;to.length=0;drawBoard();return;}from.pop();const result=positionChanges(fresh);
-  to.push(undo?{before:result,after:entry.after}:{before:entry.before,after:result});
-  for(const next of from){const expectedNext=undo?next.after:next.before;for(const x of expectedNext){const revised=result.find(y=>y.id===x.id);if(revised&&Math.abs(revised.x-x.x)<1e-8&&Math.abs(revised.y-x.y)<1e-8)x.rev=revised.rev;}}
-  drawBoard();
- }
+ if(boardBusy||!joined)return;
+ const op=undo?"undo":"redo";
+ if(state?.boardHistory?.[op]!==uid)return;
+ if(await boardAct(undo?"quadro_undo":"quadro_redo",{boardVer:state.boardVer}))selectionSet([]);
 }
 function refreshBoardPro(){
  const live=new Set(objects().map(o=>o.id));for(const id of boardMulti)if(!live.has(id))boardMulti.delete(id);
@@ -555,7 +544,7 @@ function refreshBoardPro(){
  structure.disabled=!valid;
  for(const opt of structure.options){if(opt.value==="group")opt.disabled=selected.length<2||selected.some(o=>o.grupo);else if(opt.value==="ungroup")opt.disabled=!selected.some(o=>o.grupo);}
 
- $("[data-board-undo]").disabled=boardBusy||!boardUndo.length;$("[data-board-redo]").disabled=boardBusy||!boardRedo.length;
+ $("[data-board-undo]").disabled=boardBusy||!joined||state?.boardHistory?.undo!==uid;$("[data-board-redo]").disabled=boardBusy||!joined||state?.boardHistory?.redo!==uid;
  $("[data-board-model]").disabled=boardBusy||!joined;$("[data-board-export]").disabled=!joined;
 }
 function renderBoard(target,preview=false){
@@ -597,12 +586,12 @@ function appendBoardPoint(e){
  drawStroke.pontos.push(p);
 }
 const toolInput=$("[data-board-tool]"),objectInput=$("[data-board-object]"),boardText=$("[data-board-text]"),inspector=$("[data-board-inspector]"),boardHelp=$("[data-board-help]");
-const objects=()=> (state?.board||[]).filter(o=>o.id);
+const objects=()=> (state?.board||[]).filter(o=>o.id&&!Array.isArray(o.pontos));
 const editable=o=>!!o&&(host||o.autor===uid);
 const selected=()=>objects().find(o=>o.id===boardSelected);
 function setBoardTool(t){
  boardTool=t;toolInput.value=t;canvas.dataset.tool=t;boardLink=null;boardSelected=null;boardMulti.clear();boardSelectedRevision=null;boardOptionsSignature="";
- boardHelp.textContent=t==="pen"?"Caneta: desenhe livremente.":t==="pan"?"Arraste para navegar pelo quadro ampliado.":t==="select"?"Clique para selecionar; Shift + clique ou arraste em área vazia para selecionar vários.":t==="conector"?"Clique no bloco de origem e depois no de destino.":"Arraste no quadro para inserir a forma. Depois selecione o objeto para editar seu texto.";
+ boardHelp.textContent=t==="erase"?"Borracha: clique em uma forma, conexão ou traço inteiro. Somente o autor ou organizador pode apagar.":t==="pen"?"Caneta: desenhe livremente.":t==="pan"?"Arraste para navegar pelo quadro ampliado.":t==="select"?"Clique para selecionar; Shift + clique ou arraste em área vazia para selecionar vários.":t==="conector"?"Clique no bloco de origem e depois no de destino.":"Arraste no quadro para inserir a forma. Depois selecione o objeto para editar seu texto.";
  drawBoard();
 }
 function selectBoardObject(id){
@@ -650,6 +639,11 @@ $("[data-board-save]").addEventListener("click",()=>{const o=selected();if(edita
 $("[data-board-delete]").addEventListener("click",async()=>{const o=selected();if(editable(o)&&await boardAct("fluxo_excluir",{id:o.id,rev:o.rev}))selectBoardObject(null);});
 canvas.onpointerdown=e=>{
  if(!joined||boardBusy||boardPointer!==null||e.button!==0||e.isPrimary===false)return;const p=pt(e);if(!p)return;e.preventDefault();
+ if(boardTool==="erase"){
+  const o=boardSpace.eraseHit(state?.board||[],p);if(!o)return;
+  if(!editable(o)){status("Apenas o autor ou organizador pode apagar.");return;}
+  boardAct("quadro_apagar",{id:o.id,rev:o.rev,boardVer:state.boardVer});return;
+ }
  if(boardTool==="conector"){
   const hit=boardSpace.hit(objects(),p);if(!hit)return;
   if(!boardLink){boardLink=hit.id;boardHelp.textContent="Agora selecione o bloco de destino.";drawBoard();return;}
@@ -706,14 +700,14 @@ $("[data-board-structure]").onchange=async e=>{
  if(chosen.some(o=>o.grupo)&&expandBoardSelection(chosen.map(o=>o.id)).length!==chosen.length){selectionSet(chosen.map(o=>o.id));status("Seleção atualizada. Repita a ação.");return;}
  const before=new Set(objects().map(o=>o.id));
  if(await boardAct("fluxo_estrutura",{op,boardVer:state.boardVer,itens:chosen.map(o=>({id:o.id,rev:o.rev}))})){
-  boardUndo.length=0;boardRedo.length=0;
-  if(op==="duplicate")selectionSet(objects().filter(o=>boardSpace.isNode(o)&&o.autor===uid&&!before.has(o.id)).map(o=>o.id));else selectionSet(chosen.map(o=>o.id));
+   if(op==="duplicate")selectionSet(objects().filter(o=>boardSpace.isNode(o)&&o.autor===uid&&!before.has(o.id)).map(o=>o.id));else selectionSet(chosen.map(o=>o.id));
   status({group:"Blocos agrupados.",ungroup:"Blocos desagrupados.",front:"Seleção movida para frente.",back:"Seleção movida para trás.",duplicate:"Seleção duplicada."}[op]);
  }
 };
 $("[data-board-undo]").onclick=()=>boardHistory(true);$("[data-board-redo]").onclick=()=>boardHistory(false);
 $("[data-board-model]").onchange=async e=>{const name=e.target.value;e.target.value="";if(!name)return;if((state?.board||[]).length&&!confirm("Inserir o modelo sobre o quadro atual? Os objetos existentes serão mantidos."))return;const itens=boardSpace.model(name);if(itens.length&&await boardAct("fluxo_modelo",{itens}))setBoardTool("select");};
 $("[data-board-export]").onclick=()=>{if(!joined)return;const out=canvas.ownerDocument.createElement("canvas");out.width=2000;out.height=1100;renderBoard(out,false);out.toBlob(blob=>{if(!blob)return;downloadBoard(blob,"png");},"image/png");};
+$("[data-board-export-svg]").onclick=()=>{if(!joined)return;try{const xml=boardSpace.toSVG(state?.board||[],ctx);downloadBoard(new Blob([xml],{type:"image/svg+xml;charset=utf-8"}),"svg");}catch(e){status("Exportação SVG: "+e.message);}};
 function downloadBoard(blob,extension){const url=URL.createObjectURL(blob),a=canvas.ownerDocument.createElement("a");a.href=url;a.download="zen-whiteboard-"+Date.now()+"."+extension;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 $("[data-board-export-pdf]")?.addEventListener("click",async()=>{if(!host||!joined||!window.ZenMeetExport)return;try{const out=canvas.ownerDocument.createElement("canvas");out.width=2000;out.height=1100;renderBoard(out,false);const writer=window.ZenMeetExport.pdfWriter(1);await writer.page(out);downloadBoard(await writer.finish(),"pdf");}catch(e){status("Exportação do quadro: "+e.message);}});
 async function recordStart(){
@@ -947,7 +941,7 @@ root.addEventListener("click",async e=>{
  else if(a==="chat"){setChatOpen($("[data-room-chat]").hidden,true);}
  else if(a==="muteAll")await act("mutar",{todos:true});
  else if(a==="board"||a==="slides"||a==="devices"||a==="people"){openPanel(a);if(a==="devices")await devices();}
- else if(a==="clear")await act("limpar_quadro");
+ else if(a==="clear"){if(confirm("Limpar todos os elementos do quadro?"))await boardAct("limpar_quadro",{});}
  else if(a==="importGoogle")await importarGoogle();
  else if(a==="stopPresentation"){if(!apresentacaoOcupada&&await act("parar_apresentacao")){arquivoApresentado=null;ultimaPagina=null;previewGeneration++;progresso("Apresentação encerrada. Biblioteca local preservada.");}}
  else if(a==="publish"){if(!apresentacaoOcupada&&await act("slides",{slides:$("[data-slide-text]").value.split(/^\s*---\s*$/m).map(x=>x.trim()).filter(Boolean)})){arquivoApresentado=null;previewGeneration++;fecharImportacao();}}
