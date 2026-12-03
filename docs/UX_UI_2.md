@@ -184,3 +184,5 @@ Não considerar deploy bem-sucedido como aprovação de homologação.
 - Testes de funções puras, sintaxe e estrutura adicionados ao conjunto de homologação. Testes reais de áudio/vídeo, desconexão, múltiplos navegadores, dispositivos USB e concorrência ainda pendentes; não certificar qualidade de mídia nem produção. SFU/TURN corporativos, fundos virtuais, legendas, IA e gravações persistentes continuam no roadmap. Sem novos custos.
 
 - Complemento MTG-CORE: perfil Full HD 1920×1080 a 30 fps, selecionável antes e durante a chamada, persistido na preferência local. Mantém 360p/24 como padrão. A resolução de captura é solicitada por constraints ideais, sem garantia da resolução transmitida (adaptação WebRTC, câmera, CPU e banda); diagnóstico atual informa a captura local. Sem alterações de capacidade, SFU/TURN ou custos.
+
+- Correção de alinhamento da fila de fala: indicador ancorado no canto superior direito de Pessoas, ícone e número contidos no mesmo espaço; contador do lobby usa o canto inferior direito quando ambos estão visíveis. Preserva tema, ação de abrir fila e demais indicadores. Validação visual em navegador pendente.
