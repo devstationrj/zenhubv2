@@ -538,7 +538,7 @@ function stopCamera(){camera?.getTracks().forEach(t=>t.stop());camera=null;adapt
 async function stopShare(){liberarVideo();share?.getTracks().forEach(t=>t.stop());share=null;if(state?.telaAnotacoes?.autor===uid)renderScreenMarks();label("share","Compartilhar tela",false);await syncTracks();}
 const deviceSelectors={audioinput:"[data-mic]",videoinput:"[data-cam]",audiooutput:"[data-output]"};
 const preSelect=k=> $('[data-pre-device="'+k+'"]');
-const preStatus=t=>{const e=$("[data-pre-status]");if(e)e.textContent=t;};
+const preStatus=(t,kind="info")=>{const e=$("[data-pre-status]");if(e){e.dataset.kind=kind;e.textContent=t;}};
 function updatePrePreview(){
  const v=$("[data-pre-video]"),a=$("[data-pre-avatar]");if(!v)return;
  const on=!!camera&&!joined;v.hidden=!on;a.hidden=on;
@@ -551,7 +551,7 @@ function startMeter(){
  clearInterval(meterTimer);let data=null;meterTimer=setInterval(()=>{const m=$("[data-pre-meter]");if(joined||!micAnalyser){if(Number(m.value)!==0)m.value=0;return;}if(data?.length!==micAnalyser.fftSize)data=new Float32Array(micAnalyser.fftSize);micAnalyser.getFloatTimeDomainData(data);const rms=Math.sqrt(data.reduce((n,v)=>n+v*v,0)/data.length);m.value=Math.min(1,rms*4);},100);
 }
 async function devices(){
- if(!navigator.mediaDevices?.enumerateDevices){preStatus("Dispositivos indisponíveis. Use HTTPS e um navegador compatível.");return;}
+ if(!navigator.mediaDevices?.enumerateDevices){const message="Dispositivos indisponíveis. Use HTTPS e um navegador compatível.";preStatus(message,"error");throw Error(message);}
  const list=await navigator.mediaDevices.enumerateDevices();
  for(const [kind,sel] of Object.entries(deviceSelectors)){
   const s=$(sel),p=preSelect(kind),actual=kind==="audioinput"?mic?.getAudioTracks()[0]?.getSettings().deviceId:kind==="videoinput"?camera?.getVideoTracks()[0]?.getSettings().deviceId:outputId,val=s.value||actual||"";
@@ -572,8 +572,8 @@ async function escolherSaida(id){
  $("[data-output]").value=id;preSelect("audiooutput").value=id;
 }
 async function preOperacao(fn){if(preBusy||busy||joined||outputTestBusy||settingsBusy)return;preBusy=true;const skeleton=$("[data-device-skeleton]");if(skeleton)skeleton.hidden=false;const fields=$(".meet-pre-settings");fields.setAttribute("aria-busy","true");const join=$("[data-join]"),was=join.disabled;join.disabled=true;for(const b of root.querySelectorAll("[data-pre-toggle],[data-pre-refresh],[data-pre-device],[data-pre-output-choose]"))b.disabled=true;
- try{await fn();preStatus("Dispositivos preparados. Você pode entrar com áudio e vídeo desligados ou ligados.");}
- catch(e){preStatus(e.message||"Não foi possível acessar o dispositivo.");}
+ try{await fn();preStatus("Dispositivos preparados. Você pode entrar com áudio e vídeo desligados ou ligados.","success");}
+ catch(e){preStatus(e.message||"Não foi possível acessar o dispositivo.","error");}
  finally{preBusy=false;fields.setAttribute("aria-busy","false");if(skeleton)skeleton.hidden=true;join.disabled=was;for(const b of root.querySelectorAll("[data-pre-toggle],[data-pre-refresh],[data-pre-device],[data-pre-output-choose]"))b.disabled=false;preSelect("audiooutput").disabled=typeof HTMLMediaElement.prototype.setSinkId!=="function";updatePrePreview();}
 }
 for(const b of root.querySelectorAll("[data-pre-toggle]"))b.onclick=()=>preOperacao(async()=>{if(!navigator.mediaDevices?.getUserMedia)throw Error("O navegador não permite acessar dispositivos.");if(b.dataset.preToggle==="mic"){if(mic)stopMic();else await startMic();}else{if(camera)stopCamera();else await startCamera();}});
@@ -611,7 +611,7 @@ async function changeMediaPreferences(delta,scope){
 for(const el of root.querySelectorAll("[data-core-adaptive]"))el.onchange=()=>changeMediaPreferences({adaptive:el.checked},el.dataset.coreAdaptive);
 for(const el of root.querySelectorAll("[data-core-quality]"))el.onchange=()=>changeMediaPreferences({quality:el.value},el.dataset.coreQuality);
 for(const el of root.querySelectorAll("[data-core-audio]"))el.onchange=()=>changeMediaPreferences({[el.dataset.coreAudio]:el.checked},el.dataset.coreScope);
-renderMediaPreferences();syncRanges();updatePrePreview();startMeter();devices().catch(()=>{});let deviceChangeTimer=0;navigator.mediaDevices?.addEventListener?.("devicechange",()=>{clearTimeout(deviceChangeTimer);deviceChangeTimer=setTimeout(()=>devices().catch(()=>{}),350);});
+renderMediaPreferences();syncRanges();updatePrePreview();startMeter();preOperacao(devices);let deviceChangeTimer=0;navigator.mediaDevices?.addEventListener?.("devicechange",()=>{clearTimeout(deviceChangeTimer);deviceChangeTimer=setTimeout(()=>devices().catch(()=>{}),350);});
 const boardSpace=window.ZenWhiteboard,boardViewport=$("[data-board-viewport]");let boardPointer=null,boardTool="pen",boardSelected=null,boardLink=null,boardGesture=null,boardBusy=false,boardOptionsSignature="",boardSelectedRevision=null;
 const boardMulti=new Set();let boardZoom=1,boardGrid=false;
 const boardScroll=$("[data-board-scroll]");
