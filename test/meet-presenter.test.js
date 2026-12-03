@@ -5,7 +5,7 @@ import {readFileSync} from "node:fs";
 import vm from "node:vm";
 import {subir} from "./apoio-web.js";
 import {guardarPagina,trocarDocumento,paginaDisponivel,paginasDisponiveis,presenterControl,alterarControlePresenter} from "../backend/web/meet-biblioteca.js";
-import {alterarAnotacoes,estadoAnotacoes} from "../backend/web/meet-anotacoes.js";
+import {alterarAnotacoes,estadoAnotacoes,atualizarTela,estadoTela,alterarTela} from "../backend/web/meet-anotacoes.js";
 import {alterarFluxo,alterarQuadro,boardHistoryState} from "../backend/web/meet-fluxograma.js";
 import {urlGoogleSlides} from "../backend/web/meet-apresentacoes.js";
 test("scripts do presenter têm sintaxe válida",()=>{
@@ -386,4 +386,31 @@ test("Presenter: controle delegado, cache, revogação e instância",()=>{
  assert.equal(act(2,"presenter_pagina_cache",{documento:"doc",pagina:"old",indice:0}),null);assert.notEqual(r.apresentacao.id,"old");
  r.presentes.set(2,{id:2,instancia:"nova"});assert.equal(presenterControl(r).uid,1);
  assert.equal(act(2,"presenter_pagina_cache",{documento:"doc",pagina:r.apresentacao.id,indice:0}).status,403);
+});
+
+test("Marcações em tela: sessão de captura, permissões, revisão e limpeza",()=>{
+ const p={id:1},q={id:2},guest={id:-1,externo:true},r={host:1,tipo:"reuniao",presentes:new Map([[1,p],[2,q],[-1,guest]])};
+ let n=0;const uuid=()=>String(++n),token="11111111-1111-4111-8111-111111111111";
+ atualizarTela(r,p,{tela:true,telaAnotavel:true,telaCaptura:token},uuid);
+ const first=estadoTela(r),act=(uid,a,d={})=>{const s=estadoTela(r);return alterarTela(r,uid,a,{tela:s.id,versao:s.versao,...d},uuid);};
+ assert.ok(first.id);assert.equal(first.autor,1);assert.equal(first.liberado,false);
+ const mark={tipo:"arrow",cor:"#ff3232",pontos:[[.2,.3],[.4,.5]]};
+ assert.equal(act(2,"tela_marcar",mark).status,403);assert.equal(act(-1,"tela_marcar",mark).status,403);
+ assert.equal(act(1,"tela_permissao",{valor:true}),null);assert.equal(act(2,"tela_marcar",mark),null);
+ assert.equal(estadoTela(r).itens.length,1);assert.equal(estadoTela(r,estadoTela(r).versao).itens,undefined);
+ assert.equal(act(1,"tela_desfazer").status,409);assert.equal(act(2,"tela_desfazer"),null);
+ assert.equal(act(2,"tela_limpar").status,403);assert.equal(act(1,"tela_marcar",mark),null);
+ assert.equal(act(1,"tela_marcar",{...mark,versao:first.versao}).status,409);
+ atualizarTela(r,p,{tela:true,telaAnotavel:true,telaCaptura:token},uuid);assert.equal(estadoTela(r).id,first.id);
+ atualizarTela(r,p,{tela:true,telaAnotavel:true,telaCaptura:"22222222-2222-4222-8222-222222222222"},uuid);
+ assert.notEqual(estadoTela(r).id,first.id);assert.equal(estadoTela(r).itens.length,0);assert.equal(estadoTela(r).liberado,false);
+ atualizarTela(r,p,{tela:false},uuid);assert.equal(estadoTela(r).id,null);
+ atualizarTela(r,q,{tela:true,telaAnotavel:true,telaCaptura:token},uuid);assert.equal(estadoTela(r).autor,2);r.presentes.delete(2);assert.equal(estadoTela(r).id,null);
+});
+test("Marcações em tela: geometria sem barras de vídeo",()=>{
+ const context={window:{},document:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-anotacoes.js","utf8"),context);
+ const api=context.window.ZenScreenAnnotation,wide=api.fit(800,600,1920,1080),portrait=api.fit(800,600,1080,1920);
+ assert.equal(wide.width,800);assert.equal(wide.height,450);assert.equal(wide.top,75);assert.equal(portrait.width,337.5);assert.equal(portrait.height,600);
+ const p=api.point({left:30,top:40,width:wide.width,height:wide.height},430,265);assert.equal(p[0],.5);assert.equal(p[1],.5);
+ assert.equal(api.fit(0,600,1920,1080),null);
 });
