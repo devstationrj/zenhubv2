@@ -1,0 +1,46 @@
+/* Zen Meetings — semantic design tokens. Follow the existing Central Zen theme.
+   No theme-specific layout. Media, documents, drawing colors and paper stay independent. */
+:root{
+ --mt-bg:#f1f4f8;--mt-surface:#ffffff;--mt-raised:#eaf0f6;--mt-control:#e5edf5;--mt-hover:#d7e4f2;--mt-selected:#d6e5f6;--mt-field:#f8fafc;
+ --mt-line:#cbd5e1;--mt-line-strong:#a3b3c7;--mt-ink:#182638;--mt-muted:#50627a;--mt-accent:#315e94;--mt-accent-hover:#244b7d;--mt-on-accent:#ffffff;--mt-focus:#315e94;
+ --mt-avatar:#d0e0f1;--mt-avatar-ink:#294663;--mt-tile:#e5edf5;--mt-tile-glow:#f1f6fc;--mt-tile-line:#b7c8dc;--mt-brand:#182638;
+ --mt-danger:#b63e47;--mt-danger-border:#b63e47;--mt-danger-soft:#fce9eb;--mt-danger-ink:#9b2632;--mt-on-danger:#ffffff;
+ --mt-warn:#80530a;--mt-warn-soft:#fff0d0;--mt-warn-border:#b4812d;--mt-warn-badge:#ffdf95;--mt-on-warn:#372a13;
+ --mt-success:#246645;--mt-chat-own:#dce9f9;--mt-hero:#e6edf7;--mt-hero-control:#d3e2f3;--mt-workspace:#e3e8ef;--mt-workspace-ink:#253549;--mt-workspace-muted:#4f637b;
+ --mt-scroll:#91a2b7;--mt-shadow:0 8px 28px #14263e26;--mt-shadow-heavy:0 12px 40px #14263e30;
+ --mt-paper:#ffffff;--mt-paper-line:#cbd3df;--mt-paper-ink:#253549;--mt-media-bg:#101722;--mt-media-overlay:#101722de;--mt-media-ink:#ffffff;--mt-media-line:#42566d;
+ --mt-radius:10px;--mt-radius-control:7px;--mt-radius-panel:12px;--mt-gap:12px;--mt-control-size:43px;
+ --meet-bg:var(--mt-bg);--meet-surface:var(--mt-surface);--meet-tile:var(--mt-tile);--meet-line:var(--mt-line);--meet-ink:var(--mt-ink);--meet-muted:var(--mt-muted);--meet-accent:var(--mt-accent);
+ --comfort-panel:var(--mt-surface);--comfort-border:var(--mt-line);--comfort-text:var(--mt-ink);--comfort-muted:var(--mt-muted);
+ --studio-base:var(--mt-surface);--studio-surface:var(--mt-raised);--studio-line:var(--mt-line);--studio-muted:var(--mt-muted);--studio-text:var(--mt-ink);
+}
+:root[data-tema="noite"]{
+ --mt-bg:#101722;--mt-surface:#172231;--mt-raised:#202e40;--mt-control:#253347;--mt-hover:#31435a;--mt-selected:#395576;--mt-field:#101a28;
+ --mt-line:#435368;--mt-line-strong:#50637b;--mt-ink:#edf3fa;--mt-muted:#b4c3d5;--mt-accent:#9fc8ff;--mt-accent-hover:#c5dfff;--mt-on-accent:#14243a;--mt-focus:#a9d2ff;
+ --mt-avatar:#365577;--mt-avatar-ink:#e8f4ff;--mt-tile:#1c2a3b;--mt-tile-glow:#2b4561;--mt-tile-line:#394c62;--mt-brand:#f4f7ff;
+ --mt-danger:#bb4249;--mt-danger-border:#dc6970;--mt-danger-soft:#49313c;--mt-danger-ink:#ffd3dc;--mt-warn:#ffdf95;--mt-warn-soft:#49371f;--mt-warn-border:#c6994b;
+ --mt-success:#b6e4cf;--mt-chat-own:#304965;--mt-hero:#14263e;--mt-hero-control:#253d5b;--mt-workspace:#182330;--mt-workspace-ink:#edf3fa;--mt-workspace-muted:#b4c3d5;
+ --mt-scroll:#71849a;--mt-shadow:0 8px 28px #0006;--mt-shadow-heavy:0 12px 40px #0008;
+}
+.meet-room,.meet-public-page{color-scheme:light}
+:root[data-tema="noite"] :is(.meet-room,.meet-public-page){color-scheme:dark}
+.meet-theme-control{display:flex;gap:4px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--mt-muted)}
+.meet-theme-control button{appearance:none;cursor:pointer;font:inherit;font-weight:500;min-height:30px;padding:5px 8px;border:1px solid var(--mt-line);background:var(--mt-surface);color:var(--mt-ink);border-radius:var(--mt-radius-control);white-space:nowrap}
+.meet-theme-control button:hover{background:var(--mt-hover)}
+.meet-theme-control button[aria-pressed="true"]{background:var(--mt-accent);border-color:var(--mt-accent);color:var(--mt-on-accent);font-weight:650}
+.meet-theme-control button:focus-visible{outline:2px solid var(--mt-focus);outline-offset:2px}
+.meet-room .meet-more-content>.meet-theme-control{padding:8px 5px;border-top:1px solid var(--mt-line)}
+.meet-room .meet-more-content>.meet-theme-control>span{width:100%}
+.meet-public-header{flex-wrap:wrap}
+.meet-public-header .meet-theme-control{width:100%}
+.meet-management{display:grid;gap:16px;min-width:0}
+.meet-management .meet-hub-hero{display:flex;justify-content:space-between;flex-wrap:wrap}
+.meet-management .panel{border-radius:var(--mt-radius-panel)}
+.meet-room .meet-control.meet-hangup{color:var(--mt-on-danger)}
+.meet-room .zen-meet-tile .meet-tile-nameplate>span,.meet-room .meet-tile-mic,.meet-room .meet-pin,.meet-room .meet-preview [data-pre-camera-status]{color:var(--mt-media-ink)}
+.meet-room .meet-tile-nameplate,.meet-room .meet-tile-mic,.meet-room .meet-pin,.meet-room .meet-preview [data-pre-camera-status]{background:var(--mt-media-overlay);border-color:var(--mt-media-line)}
+.meet-room .meet-tile-nameplate .meet-hand-mark{color:var(--mt-warn-badge)}
+.meet-room .meet-preview [data-pre-video],.meet-room .presenter-video-player video{background:var(--mt-media-bg)}
+.meet-room .whiteboard-viewport canvas[data-board],.meet-room .studio-canvas .meet-doc-paper{background:var(--mt-paper)}
+.meet-room .studio-canvas .meet-doc-paper{border-color:var(--mt-paper-line)}
+@media(max-width:550px){.meet-room .meet-top .meet-theme-control{gap:2px}.meet-room .meet-top .meet-theme-control>span{display:none}.meet-room .meet-top .meet-theme-control button{font-size:10px;padding:4px 5px;min-height:28px}}
