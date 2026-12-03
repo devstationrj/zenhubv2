@@ -1,4 +1,5 @@
 import {randomUUID} from "node:crypto";
+import {perfilCorporativo,setorValido} from "../dominio/corporativo.js";
 const shapes=new Set(["processo","decisao","inicio","dados","texto","postit"]),color=v=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v),num=v=>typeof v==="number"&&Number.isFinite(v),label=v=>typeof v==="string"&&v.length<=160;
 const box=d=>[d.x,d.y,d.w,d.h].every(num)&&d.x>=0&&d.y>=0&&d.w>=.025&&d.h>=.035&&d.x+d.w<=1.000000001&&d.y+d.h<=1.000000001;
 function propriedades(d,old={}){
@@ -173,4 +174,68 @@ export function alterarQuadro(r,uid,host,acao,d){
  }
  if(r.boardVer!==version){r.boardRedo.length=0;r.boardUndo.push({uid,snapshot:before});trimHistory(r);}
  return null;
+}
+
+export function arquivarQuadro(board){
+ const ids=new Map(board.map((o,i)=>[o.id,i])),groups=new Map();
+ return {format:"zen-whiteboard",version:1,itens:board.map(o=>{
+  if(Array.isArray(o.pontos))return {tipo:"traco",cor:o.cor,pontos:o.pontos.map(p=>[...p])};
+  const v={tipo:o.tipo,cor:o.cor,texto:o.texto||""};
+  for(const k of ["corTexto","preenchimento","fonte","negrito","alinhamento","borda","auto"])if(o[k]!==undefined)v[k]=o[k];
+  if(o.tipo==="conector"){v.de=ids.get(o.de);v.para=ids.get(o.para);}
+  else{Object.assign(v,{x:o.x,y:o.y,w:o.w,h:o.h});if(o.grupo){if(!groups.has(o.grupo))groups.set(o.grupo,groups.size);v.grupo=groups.get(o.grupo);}}
+  return v;
+ })};
+}
+export const acoesBibliotecaQuadro=new Set(["quadro_bib_listar","quadro_bib_salvar","quadro_bib_abrir","quadro_bib_excluir","quadro_bib_acesso"]);
+export async function bibliotecaQuadro(banco,r,uid,host,acao,d,ativo=()=>true){
+ const err=(erro,status=400)=>({erro,status});
+ if(!host)return err("Somente o organizador utiliza a biblioteca nesta reunião.",403);
+ const perfil=await perfilCorporativo(banco,uid),setor=setorValido(perfil?.setor)?perfil.setor:null;
+ if(!ativo())return err("Sua presença na reunião expirou.",409);
+ const metadata=row=>({id:row.id,titulo:row.titulo,setor:row.setor??null,proprio:Number(row.owner_id)===uid,objetos:Number(row.objetos),tamanho:Number(row.tamanho),criado:Number(row.criado)});
+ if(acao==="quadro_bib_listar"){
+  const own=await banco.consultar("SELECT id,owner_id,titulo,setor,objetos,tamanho,criado FROM core_meet_quadro_salvo WHERE owner_id=? ORDER BY criado DESC",[uid]);
+  const shared=setor?await banco.consultar("SELECT id,owner_id,titulo,setor,objetos,tamanho,criado FROM core_meet_quadro_salvo WHERE setor=? AND owner_id<>? ORDER BY criado DESC LIMIT 100",[setor,uid]):[];
+  return {registros:[...own,...shared].map(metadata),setor,limite:20};
+ }
+ if(acao==="quadro_bib_salvar"){
+  const titulo=typeof d.titulo==="string"?d.titulo.trim():"";
+  if(!titulo||titulo.length>100||!["privado","setor"].includes(d.acesso))return err("Nome ou acesso inválido.");
+  if(d.acesso==="setor"&&!setor)return err("Seu perfil não possui setor válido.",403);
+  if(d.boardVer!==r.boardVer)return err("Quadro atualizado. Confira e tente novamente.",409);
+  if(!r.board.length||r.board.length>250)return err("Quadro vazio ou acima do limite.");
+  const archive=arquivarQuadro(r.board),conteudo=JSON.stringify(archive),tamanho=Buffer.byteLength(conteudo,"utf8");
+  if(tamanho>262144)return err("Quadro acima de 256 KiB.",413);
+  const id=randomUUID(),criado=Date.now(),visibility=d.acesso==="setor"?setor:null;
+  for(let i=0;i<3;i++){
+   const rows=await banco.consultar("SELECT slot FROM core_meet_quadro_salvo WHERE owner_id=?",[uid]),used=new Set(rows.map(x=>Number(x.slot)));
+   const slot=Array.from({length:20},(_,j)=>j+1).find(j=>!used.has(j));
+   if(!slot)return err("Limite de 20 quadros salvos. Exclua uma cópia antes de salvar.",409);
+   if(!ativo())return err("Sua presença na reunião expirou.",409);
+   const result=await banco.executar("INSERT INTO core_meet_quadro_salvo(id,owner_id,slot,titulo,setor,conteudo,tamanho,objetos,criado) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(owner_id,slot) DO NOTHING",[id,uid,slot,titulo,visibility,conteudo,tamanho,archive.itens.length,criado]);
+   if(result.alterados===1)return {id};
+  }
+  return err("Biblioteca ocupada. Tente novamente.",409);
+ }
+ if(typeof d.id!=="string"||!/^[0-9a-f-]{36}$/.test(d.id))return err("Quadro indisponível.",404);
+ const row=await banco.um("SELECT id,owner_id,setor,conteudo FROM core_meet_quadro_salvo WHERE id=?",[d.id]);
+ if(!row||!(Number(row.owner_id)===uid||!!setor&&row.setor===setor))return err("Quadro indisponível.",404);
+ if(!ativo())return err("Sua presença na reunião expirou.",409);
+ if(acao==="quadro_bib_abrir"){
+  if(d.confirmar!==true)return err("Confirme a publicação de uma cópia para a reunião.",400);
+  let arquivo;try{arquivo=JSON.parse(row.conteudo);}catch{return err("Arquivo salvo inválido.",409);}
+  const error=alterarQuadro(r,uid,host,"quadro_importar",{arquivo,boardVer:d.boardVer});
+  return error||{aberto:true};
+ }
+ if(Number(row.owner_id)!==uid)return err("Somente o proprietário modifica o acesso ou exclui.",403);
+ if(acao==="quadro_bib_excluir"){
+  const result=await banco.executar("DELETE FROM core_meet_quadro_salvo WHERE id=? AND owner_id=?",[d.id,uid]);return result.alterados===1?{excluido:true}:err("Quadro indisponível.",404);
+ }
+ if(acao==="quadro_bib_acesso"){
+  if(!["privado","setor"].includes(d.acesso))return err("Acesso inválido.");
+  if(d.acesso==="setor"&&!setor)return err("Seu perfil não possui setor válido.",403);
+  const result=await banco.executar("UPDATE core_meet_quadro_salvo SET setor=? WHERE id=? AND owner_id=?",[d.acesso==="setor"?setor:null,d.id,uid]);return result.alterados===1?{atualizado:true}:err("Quadro indisponível.",404);
+ }
+ return err("Ação inválida.");
 }
