@@ -47,7 +47,8 @@ export async function revisarCifrasMeet(banco,ring,{aplicar=false}={}){
    if(row.chave_id===ring.active)continue;
    if(aplicar){
     const out=cifrarOriginal(bytes,m.item_id,m.versao,ring);
-    const result=await tx.executar("UPDATE core_meet_original_versao SET conteudo=?,chave_id=? WHERE item_id=? AND versao=? AND hash=? AND (chave_id=? OR (chave_id IS NULL AND ? IS NULL))",[out.conteudo,out.keyId,m.item_id,m.versao,row.hash,row.chave_id,row.chave_id]);
+    const legacy=row.chave_id==null;
+    const result=await tx.executar("UPDATE core_meet_original_versao SET conteudo=?,chave_id=? WHERE item_id=? AND versao=? AND hash=? AND "+(legacy?"chave_id IS NULL":"chave_id=?"),[out.conteudo,out.keyId,m.item_id,m.versao,row.hash,...(legacy?[]:[row.chave_id])]);
     if(result.alterados!==1)throw Error("Alteração concorrente. Operação cancelada.");
    }
    convertidos++;
