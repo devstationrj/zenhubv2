@@ -6,7 +6,7 @@ import vm from "node:vm";
 import {subir} from "./apoio-web.js";
 import {guardarPagina,trocarDocumento,paginaDisponivel,paginasDisponiveis} from "../backend/web/meet-biblioteca.js";
 import {alterarAnotacoes,estadoAnotacoes} from "../backend/web/meet-anotacoes.js";
-import {alterarFluxo} from "../backend/web/meet-fluxograma.js";
+import {alterarFluxo,alterarQuadro,boardHistoryState} from "../backend/web/meet-fluxograma.js";
 import {urlGoogleSlides} from "../backend/web/meet-apresentacoes.js";
 test("scripts do presenter têm sintaxe válida",()=>{
  for(const path of ["frontend/static/js/reunioes.js","frontend/static/js/meet-anotacoes.js","frontend/static/js/meet-importar.js","frontend/static/js/meet-exportar.js","frontend/static/js/meet-whiteboard.js","frontend/static/js/meet-core.js"])execFileSync(process.execPath,["--check",path]);
@@ -269,6 +269,13 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
  const postit=JSON.parse(model.texto).board.find(o=>o.tipo==="postit");assert.ok(postit.id);
  const change={itens:[{id:postit.id,rev:postit.rev,x:.3,y:.3}]};assert.equal((await acao(b,"fluxo_organizar",change,jb.instancia)).status,200);
  assert.equal((await acao(b,"fluxo_organizar",change,jb.instancia)).status,409);
+ const stroke=await acao(b,"desenhar",{cor:"#345fc9",pontos:[[.1,.1],[.2,.2]]},jb.instancia);assert.equal(stroke.status,200);
+ const sb=JSON.parse(stroke.texto),st=sb.board.find(o=>o.tipo==="traco");assert.ok(st.id);
+ assert.equal((await acao(a,"quadro_undo",{boardVer:sb.boardVer},ja.instancia)).status,409);
+ const erased=await acao(b,"quadro_apagar",{id:st.id,rev:st.rev,boardVer:sb.boardVer},jb.instancia);assert.equal(erased.status,200);
+ const eb=JSON.parse(erased.texto);assert.ok(!eb.board.some(o=>o.id===st.id));
+ const undone=await acao(b,"quadro_undo",{boardVer:eb.boardVer},jb.instancia);assert.equal(undone.status,200);
+ assert.ok(JSON.parse(undone.texto).board.some(o=>o.id===st.id));
  assert.equal((await acao(a,"limpar_quadro",{},ja.instancia)).status,200);
  const d={documento:"11111111-1111-4111-8111-111111111111",nome:"Planejamento.pdf",total:2,indice:0,jpeg:Buffer.from([255,216,255,0,255,217]).toString("base64")};
  assert.equal((await acao(b,"apresentar_pagina",d,jb.instancia)).status,403);
@@ -308,4 +315,24 @@ test("Whiteboard 03B: grupos completos, revisões, camadas e cópia de conexões
  assert.equal(structure("front",[a,b]),null);assert.deepEqual(r.board.filter(o=>o.tipo==="processo").map(o=>o.id),[c.id,a.id,b.id]);
  assert.equal(structure("duplicate",[a,b]),null);const copies=r.board.filter(o=>o.tipo==="processo"&&![a.id,b.id,c.id].includes(o.id));assert.equal(copies.length,2);assert.ok(copies[0].grupo);assert.notEqual(copies[0].grupo,a.grupo);assert.equal(copies[0].grupo,copies[1].grupo);assert.ok(r.board.some(o=>o.tipo==="conector"&&o.de===copies[0].id&&o.para===copies[1].id));
  assert.equal(structure("ungroup",[a,b]),null);assert.equal(a.grupo,undefined);assert.equal(b.grupo,undefined);
+});
+
+test("Whiteboard 03B.2: histórico causal, restauração e borracha",()=>{
+ const r={board:[],boardVer:0},shape={tipo:"processo",x:.1,y:.1,w:.15,h:.15,cor:"#345fc9",texto:"A"};
+ const action=(uid,acao,d={})=>alterarQuadro(r,uid,false,acao,d);
+ assert.equal(action(1,"fluxo_criar",shape),null);const id=r.board[0].id,rev=r.board[0].rev;
+ assert.equal(action(2,"desenhar",{pontos:[[.2,.2],[.3,.3]],cor:"#123456"}),null);
+ const st=r.board[1];assert.equal(action(1,"quadro_undo",{boardVer:r.boardVer}).status,409);
+ assert.equal(action(1,"quadro_apagar",{id:st.id,rev:st.rev,boardVer:r.boardVer}).status,403);
+ assert.equal(action(2,"quadro_apagar",{id:st.id,rev:st.rev,boardVer:r.boardVer}),null);
+ assert.equal(r.board.length,1);assert.deepEqual(boardHistoryState(r),{undo:2,redo:null});
+ assert.equal(action(2,"quadro_undo",{boardVer:r.boardVer-1}).status,409);
+ assert.equal(action(2,"quadro_undo",{boardVer:r.boardVer}),null);assert.equal(r.board.length,2);
+ assert.ok(r.board[0].rev>rev);assert.equal(action(2,"quadro_redo",{boardVer:r.boardVer}),null);assert.equal(r.board.length,1);
+ assert.equal(action(2,"quadro_undo",{boardVer:r.boardVer}),null);
+ assert.equal(action(1,"fluxo_editar",{...r.board.find(o=>o.id===id),texto:"Novo"}),null);assert.equal(boardHistoryState(r).redo,null);
+ assert.equal(action(1,"quadro_undo",{boardVer:r.boardVer}),null);assert.equal(r.board.find(o=>o.id===id).texto,"A");
+ assert.equal(action(1,"limpar_quadro",{}).status,403);
+ for(let i=0;i<30;i++)assert.equal(action(1,"fluxo_editar",{...r.board.find(o=>o.id===id),texto:String(i)}),null);
+ assert.ok(r.boardUndo.length<=20);
 });
