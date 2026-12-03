@@ -11,6 +11,29 @@ import {urlGoogleSlides} from "../backend/web/meet-apresentacoes.js";
 test("scripts do presenter têm sintaxe válida",()=>{
  for(const path of ["frontend/static/js/reunioes.js","frontend/static/js/meet-anotacoes.js","frontend/static/js/meet-importar.js","frontend/static/js/meet-exportar.js","frontend/static/js/meet-whiteboard.js"])execFileSync(process.execPath,["--check",path]);
 });
+test("design system Meetings: tokens resolvidos e contraste dos pares essenciais",()=>{
+ const files=["reunioes","meetings-v2","presenter-v2","meetings-comfort","presenter-studio","whiteboard","meet-chat-drawer","meet-participantes","meet-prejoin","meet-palco-fila","meet-theme"];
+ const css=files.map(n=>readFileSync("frontend/static/css/"+n+".css","utf8")),tokens=css.at(-1),defined=new Set([...tokens.matchAll(/(--mt-[\w-]+)\s*:/g)].map(m=>m[1]));
+ for(const source of css)for(const m of source.matchAll(/var\((--mt-[\w-]+)/g))assert.ok(defined.has(m[1]),m[1]+" indefinido");
+ const parse=s=>Object.fromEntries([...s.matchAll(/--mt-([\w-]+):(#(?:[\da-f]{6}))\b/gi)].map(m=>[m[1],m[2]]));
+ const day=parse(tokens.slice(tokens.indexOf(":root{"),tokens.indexOf(':root[data-tema'))),night={...day,...parse(tokens.slice(tokens.indexOf(':root[data-tema'),tokens.indexOf('.meet-room,.meet-public-page')))};
+ const luminance=s=>[.2126,.7152,.0722].reduce((r,k,i)=>{const x=parseInt(s.slice(i*2+1,i*2+3),16)/255;return r+k*(x<=.04045?x/12.92:((x+.055)/1.055)**2.4)},0);
+ for(const p of [day,night])for(const [a,b] of [["ink","surface"],["muted","surface"],["muted","bg"],["ink","control"],["on-accent","accent"],["on-danger","danger"],["danger-ink","danger-soft"],["warn","warn-soft"],["avatar-ink","avatar"],["on-warn","warn-badge"],["workspace-ink","workspace"],["workspace-muted","workspace"],["ink","chat-own"],["accent","surface"]]){
+   const x=luminance(p[a]),y=luminance(p[b]);assert.ok((Math.max(x,y)+.05)/(Math.min(x,y)+.05)>=4.5,a+"/"+b);
+ }
+ assert.equal(day.paper,night.paper);assert.equal(day["media-overlay"],night["media-overlay"]);
+ const partial=readFileSync("frontend/templates/parciais/_meet_estilos.html","utf8");for(const name of files)assert.ok(partial.includes("css/"+name+".css"));
+});
+test("tema central: preferência explícita, auto, armazenamento e abas",()=>{
+ const attrs=new Map(),values=new Map([["central-zen:tema","noite"]]),events={},docEvents={},buttons=["dia","noite","auto"].map(v=>({v,pressed:null,setAttribute(k,x){if(k==="aria-pressed")this.pressed=x;},getAttribute(){return this.v;}}));
+ const doc={documentElement:{setAttribute:(k,v)=>attrs.set(k,v),getAttribute:k=>attrs.get(k)??null,classList:{add(){}}},querySelectorAll:q=>q==="[data-tema-botao]"?buttons:[],dispatchEvent(){},addEventListener:(k,fn)=>docEvents[k]=fn};
+ const context={document:doc,window:{addEventListener:(k,fn)=>events[k]=fn},localStorage:{getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v)},Date:class{getHours(){return 10;}},setInterval(){},CustomEvent:class{}};
+ vm.runInNewContext(readFileSync("frontend/static/js/tema.js","utf8"),context);
+ assert.equal(attrs.get("data-tema"),"noite");assert.equal(buttons[1].pressed,"true");
+ assert.equal(context.window.ZenTema.escolher("invalido"),false);assert.equal(attrs.get("data-tema"),"noite");
+ assert.equal(context.window.ZenTema.escolher("auto"),true);assert.equal(attrs.get("data-tema"),"dia");assert.equal(attrs.get("data-tema-escolha"),"auto");assert.equal(buttons[2].pressed,"true");
+ values.set("central-zen:tema","noite");events.storage({key:"central-zen:tema"});assert.equal(attrs.get("data-tema"),"noite");assert.equal(buttons[1].pressed,"true");
+});
 test("paleta de anotação: organizador, autorização individual e revogação",()=>{
  const nodes=new Map(),node=()=>({hidden:true,open:false,dataset:{},setAttribute(){},getAttribute(){return "Caneta";},addEventListener(){},focus(){},classList:{contains(){return false;}}});
  const ctx={window:{},document:{querySelector:()=>({content:"2"})},clearTimeout(){}};
@@ -109,7 +132,7 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
  const outsider=await s.criarConta("presenter-outsider","Administracao",{superusuario:true});
  const a=s.navegador(),b=s.navegador(),c=s.navegador();
  await a.entrar("presenter-host");await b.entrar("presenter-member");await c.entrar("presenter-outsider");
- const hub=await a.get("/chat/reunioes/");assert.equal(hub.status,200);assert.match(hub.texto,/data-invite-selected-list/);assert.match(hub.texto,/data-invite-sector/);await b.get("/chat/reunioes/");await c.get("/chat/reunioes/");
+ const hub=await a.get("/chat/reunioes/");assert.equal(hub.status,200);assert.match(hub.texto,/data-invite-selected-list/);assert.match(hub.texto,/data-invite-sector/);assert.match(hub.texto,/meet-theme\.css/);await b.get("/chat/reunioes/");await c.get("/chat/reunioes/");
  const nova=await a.post("/chat/reunioes/nova/",{titulo:"Presenter teste",convidados:String(id),modo:"agora"});assert.equal(nova.status,303);const path=nova.local;
  const hostPage=await a.get(path),memberPage=await b.get(path);
  assert.equal(hostPage.status,200);assert.equal(memberPage.status,200);
@@ -124,6 +147,9 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
   assert.match(page.texto,/data-board-prop="preenchimento"/);
   assert.match(page.texto,/data-board-prop="fonte"/);
   assert.match(page.texto,/meet-prejoin\.css/);
+  assert.equal((page.texto.match(/meet-theme\.css/g)||[]).length,1);
+  assert.equal((page.texto.match(/data-tema-botao="dia"/g)||[]).length>=2,true);
+  assert.match(page.texto,/data-tema-botao="auto"/);
   assert.match(page.texto,/prejoin-preview-heading/);
   assert.match(page.texto,/prejoin-advanced/);
   assert.equal((page.texto.match(/data-pre-refresh/g)||[]).length,1);
