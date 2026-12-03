@@ -728,3 +728,28 @@ test("Recuperação SQLite: snapshot consistente, restauração isolada e sem so
  finally{copy.close();}
  assert.throws(()=>run(source,dest));assert.equal(db.prepare("SELECT COUNT(*) AS n FROM ficticio").get().n,2);
 });
+
+test("04B: sincronização do chat, snapshots atrasados, contadores RTP e cadência",()=>{
+ const context={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-core.js","utf8"),context);const core=context.window.ZenMeetCore;
+ const previous={chatVer:4,chatReuniao:[{id:"a"}]};
+ assert.equal(core.mergeChat(previous,{chatVer:4}).chatReuniao[0].id,"a");
+ assert.equal(core.mergeChat(previous,{chatVer:3,chatReuniao:[]}).chatVer,4);
+ assert.equal(core.mergeChat(previous,{chatVer:5,chatReuniao:[{id:"b"}]}).chatReuniao[0].id,"b");
+ assert.equal(core.mergeChat(null,{chatVer:0,chatReuniao:[]}).chatReuniao.length,0);
+ assert.equal(core.frameDue(-Infinity,0),true);assert.equal(core.frameDue(0,16),false);assert.equal(core.frameDue(0,50),true);
+ const old=new Map([["dead",{received:10,lost:1}],["live",{received:100,lost:0}]]);
+ const delta=core.countersDelta(old,[{id:"live",packetsReceived:190,packetsLost:10}]);
+ assert.equal(delta.counters.size,1);assert.equal(delta.counters.has("dead"),false);assert.equal(delta.loss,10);
+});
+test("HTTP 04B: chat inalterado omitido e atualização completa compatível",async t=>{
+ const s=await subir();t.after(()=>s.encerrar());await s.criarConta("perf-host","Administracao",{superusuario:true});const id=await s.criarConta("perf-peer","Administracao",{superusuario:true});
+ const a=s.navegador(),b=s.navegador();await a.entrar("perf-host");await b.entrar("perf-peer");await a.get("/chat/reunioes/");await b.get("/chat/reunioes/");
+ const created=await a.post("/chat/reunioes/nova/",{titulo:"Desempenho",convidados:String(id),modo:"agora"});assert.equal(created.status,303);const path=created.local;await a.get(path);await b.get(path);
+ const act=(nav,acao,dados={},instancia="")=>nav.post(path+"acao/",{acao,dados:JSON.stringify(dados),instancia});
+ const ja=JSON.parse((await act(a,"entrar")).texto),jb=JSON.parse((await act(b,"entrar")).texto);assert.equal(ja.chatVer,0);assert.deepEqual(ja.chatReuniao,[]);
+ const idle=JSON.parse((await act(a,"poll",{chatVer:0},ja.instancia)).texto);assert.equal(Object.hasOwn(idle,"chatReuniao"),false);
+ const sent=await act(b,"chat_reuniao",{texto:"Mensagem fictícia"},jb.instancia);assert.equal(sent.status,200,sent.texto);
+ const updated=JSON.parse((await act(a,"poll",{chatVer:0},ja.instancia)).texto);assert.equal(updated.chatVer,1);assert.equal(updated.chatReuniao[0].texto,"Mensagem fictícia");
+ const next=JSON.parse((await act(a,"poll",{chatVer:1},ja.instancia)).texto);assert.equal(Object.hasOwn(next,"chatReuniao"),false);
+ const legacy=JSON.parse((await act(a,"poll",{},ja.instancia)).texto);assert.equal(legacy.chatReuniao.length,1);
+});
