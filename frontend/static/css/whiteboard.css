@@ -56,3 +56,14 @@
 .meet-room .board-library-row{padding:10px 0;border-bottom:1px solid var(--mt-line)}
 .meet-room .board-library-row strong,.meet-room .board-library-row small{display:block;overflow-wrap:anywhere}
 .meet-room .board-library-actions{display:flex;flex-wrap:wrap;gap:4px}
+
+.meet-library-central .library-material{padding:14px 0;border-bottom:1px solid var(--mt-line)}
+.meet-library-central .library-material>header{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.meet-library-central .library-material h3{margin:0;overflow-wrap:anywhere;font-size:16px}
+.meet-library-central .library-material small{display:block;color:var(--mt-muted);font-size:12px}
+.meet-library-central .library-manage{margin-top:8px}
+.meet-library-central .library-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.meet-library-central .library-controls form{display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%}
+.meet-library-central .library-controls select{max-width:100%;min-width:0;background:var(--mt-field);color:var(--mt-ink);border:1px solid var(--mt-line-strong);border-radius:6px;padding:7px}
+.meet-library-central .library-grant{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:5px 0}
+.meet-library-central .library-error{padding:12px;border:1px solid var(--mt-line-strong);border-radius:8px}
