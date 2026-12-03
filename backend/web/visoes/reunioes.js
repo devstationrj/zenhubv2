@@ -1,5 +1,6 @@
+import {criarCapacidadeMeet} from "../meet-capacity.js";
 import {criarAuditoriaMeet,listarAuditoriaMeet} from "../meet-audit.js";
-import {mesmaSessao,revalidarPresencas,validarSinal,enfileirarSinal} from "../meet-security.js";
+import {mesmaSessao,revalidarPresencas,validarSinal,enfileirarSinal,drenarSinais,removerSinaisDe} from "../meet-security.js";
 import {instanteParaBanco} from "../../dominio/tempo.js";
 import express from "express";
 import {ORIGINAL_MAX,salvarOriginal,baixarOriginal,listarVersoesOriginais} from "../meet-originais.js";
@@ -27,7 +28,8 @@ const fail=(res,erro,status=400)=>res.status(status).json({erro});
 export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
   const media=meetMedia??criarMidiaReuniao(config,env);
   const MAX=media?50:6,TTL=media?TTL_SFU:TTL_P2P;
-  const salas=new Map();
+  const salas=new Map(),capacidade=criarCapacidadeMeet(salas,{sfu:!!media,maxSalas:config.meetMaxRooms,maxPresentes:config.meetMaxParticipants});
+  const semCapacidade=()=>Object.assign(Error("Capacidade temporária de reuniões atingida."),{status:429,code:"MEET_CAPACITY"});
   const externos=criarLobby(),pilotoExterno=!media&&Boolean(config?.homologacao||config?.debug);
   const gravar=hub?chat.criarGravacoesDoChat({banco,hub}):null;
   const terminadas=new Map();
@@ -43,7 +45,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
   function retirarPresenca(r,uid){
     const p=r.presentes.get(uid);if(!p)return;
     r.presentes.delete(uid);if(r.anotAutorizados?.delete(uid))r.anotVersao=(r.anotVersao||0)+1;if(r.anotLaser?.autor===uid)r.anotLaser=null;
-    for(const q of r.presentes.values())q.fila=q.fila.filter(s=>s.de!==uid);
+    for(const q of r.presentes.values())removerSinaisDe(q,uid);
     if(r.orador===uid)r.orador=null;
     if(media&&r.midiaCriada)media.retirar(r.id,uid).catch(()=>{});
     if(r.rec!=="off")r.rec="off";
@@ -54,7 +56,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     const now=Date.now();
     for(const [id,t] of terminadas)if(now-t>TTL)terminadas.delete(id);
     for(const [id,r] of salas){
-      if(now>=r.expira||r.encerrada||(r.tipo==="particular"&&r.chamada==="tocando"&&now>=r.toqueFim)){salas.delete(id);terminadas.set(id,now);if(media&&!r.encerrada&&r.midiaCriada!==false)media.encerrar(id).catch(()=>{});continue;}
+      if(now>=r.expira||r.encerrada||(r.tipo==="particular"&&r.chamada==="tocando"&&now>=r.toqueFim)){salas.delete(id);externos.invalidar(id);terminadas.set(id,now);if(terminadas.size>2048)terminadas.delete(terminadas.keys().next().value);if(media&&!r.encerrada&&r.midiaCriada!==false)media.encerrar(id).catch(()=>{});continue;}
       for(const [uid,p] of r.presentes)if(now-p.ultimo>60000)retirarPresenca(r,uid);
       limparRascunhoDeck(r);
     }
@@ -69,8 +71,12 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     const a=await banco.um("SELECT a.* FROM core_meet_agenda a JOIN core_meet_convite c ON c.reuniao_id=a.id WHERE a.id=? AND c.usuario_id=? AND a.encerrada=0",[id,req.usuario.id]);
     if(!a||Number(a.fim)<=Date.now())return null;
     const convidados=new Set((await banco.consultar("SELECT usuario_id FROM core_meet_convite WHERE reuniao_id=?",[id])).map(c=>Number(c.usuario_id)));
-    if(!salas.has(id))salas.set(id,estrutura(id,a.titulo,Number(a.host_id),convidados,Number(a.limite),Number(a.inicio),Number(a.fim),{agendada:true,midiaCriada:false}));
-    return salas.get(id);
+    if(terminadas.has(id)||!convidados.has(req.usuario.id))return null;
+    if(!salas.has(id)){
+      if(!capacidade.vagasSala())throw semCapacidade();
+      salas.set(id,estrutura(id,a.titulo,Number(a.host_id),convidados,Number(a.limite),Number(a.inicio),Number(a.fim),{agendada:true,midiaCriada:false}));
+    }
+    const atual=salas.get(id);return atual&&!atual.encerrada&&atual.convidados.has(req.usuario.id)?atual:null;
   };
   async function prepararMidia(r){
     if(!media||r.midiaCriada!==false)return;
@@ -207,10 +213,12 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
       await notificar(req,ids,"Reunião agendada: "+titulo+" · "+formato(inicio)+" (Brasília) · "+link(id));
       return res.redirect(303,base);
     }
-    if(salas.size>=50||[...salas.values()].filter(r=>r.host===req.usuario.id&&r.inicio<=Date.now()&&!r.encerrada).length>=3)return fail(res,"Limite de salas temporárias atingido.",429);
-    if(media)try{await media.criar(id,limite,TTL/1000);}catch{return fail(res,"Servidor de mídia indisponível. Verifique o LiveKit local.",503);}
-    try{await banco.transacao(tx=>guardarReuniao(tx,{id,titulo,host:req.usuario.id,inicio,fim,limite,ids,ampliavel:!cid}));}catch(e){if(media)await media.encerrar(id).catch(()=>{});throw e;}
-    salas.set(id,estrutura(id,titulo,req.usuario.id,ids,limite,inicio,fim,{agendada:true,midiaCriada:!!media}));
+    if(!capacidade.reservar(id,req.usuario.id))return fail(res,"Limite de salas temporárias atingido. Tente novamente após encerrar outra reunião.",429);
+    try{
+      if(media)try{await media.criar(id,limite,TTL/1000);}catch{return fail(res,"Servidor de mídia indisponível. Verifique o LiveKit local.",503);}
+      try{await banco.transacao(tx=>guardarReuniao(tx,{id,titulo,host:req.usuario.id,inicio,fim,limite,ids,ampliavel:!cid}));}catch(e){if(media)await media.encerrar(id).catch(()=>{});throw e;}
+      salas.set(id,estrutura(id,titulo,req.usuario.id,ids,limite,inicio,fim,{agendada:true,midiaCriada:!!media}));
+    }finally{capacidade.liberar(id);}
     hub?.publicar("agenda");hub?.publicar("visao");
     await notificar(req,ids,"Reunião iniciada: "+titulo+" · "+link(id));
     return res.redirect(303,link(id));
@@ -222,7 +230,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     if(outros.length!==1)return fail(res,"Contato indisponível.",409);
     const outro=outros[0],ids=new Set([req.usuario.id,outro.id]);
     if([...salas.values()].some(r=>r.tipo==="particular"&&[...ids].some(uid=>r.convidados.has(uid))))return fail(res,"Um dos participantes já tem uma chamada pendente ou ativa.",409);
-    if(salas.size>=50)return fail(res,"Limite de salas atingido.",429);
+    if(!capacidade.vagasSala())return fail(res,"Limite de salas atingido. Tente novamente mais tarde.",429);
     const id=randomUUID(),now=Date.now(),titulo="Chamada particular · "+outro.nome;
     // Reservar antes de qualquer await evita duas chamadas simultâneas para a mesma conta.
     const r=estrutura(id,titulo,req.usuario.id,ids,2,now,now+TTL,{tipo:"particular",chamada:"tocando",hostNome:nome(req.usuario),toqueFim:now+90000,midiaCriada:false});
@@ -245,6 +253,11 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     if(media&&r.midiaCriada)try{await media.encerrar(r.id);}catch{return fail(res,"Falha ao encerrar a mídia.",503);}
     if(r.agendada){await banco.executar("UPDATE core_meet_agenda SET encerrada=1 WHERE id=? AND host_id=?",[r.id,req.usuario.id]);hub?.publicar("agenda");hub?.publicar("visao");}
     r.encerrada=true;limpar();return res.redirect(303,base);
+  });
+  app.get(base+"desempenho/",auth,noCache,(req,res)=>{
+    if(!req.usuario.is_superuser)return res.sendStatus(404);
+    limpar();const m=process.memoryUsage();
+    return res.json({modo:media?"sfu":"p2p",...capacidade.estado(),processo:{rss:m.rss,heapUsed:m.heapUsed,heapTotal:m.heapTotal,external:m.external,arrayBuffers:m.arrayBuffers,uptimeSeconds:Math.floor(process.uptime())}});
   });
   app.get(base+"historico/",auth,noCache,async(req,res)=>{
     const rows=await banco.consultar("SELECT h.nome,h.total,h.primeira,h.ultima,a.titulo FROM core_meet_apresentacao_historico h JOIN core_meet_agenda a ON a.id=h.reuniao_id WHERE a.host_id=? ORDER BY h.ultima DESC LIMIT 100",[req.usuario.id]);
@@ -402,6 +415,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
       if(r.rec!=="off")return fail(res,"Gravação em andamento ou aguardando consentimento. Aguarde o encerramento.",409);
       if(r.presentes.has(uid))return fail(res,"Sua conta já está nesta sala. Feche a outra aba ou aguarde 60 segundos.",409);
       if(r.presentes.size>=r.limite||(!host&&!r.presentes.has(r.host)&&r.presentes.size>=r.limite-1))return fail(res,"Todas as "+r.limite+" vagas simultâneas estão ocupadas. Seu convite continua válido; tente novamente quando houver uma vaga.",409);
+      if(!capacidade.vagaPresenca())return fail(res,"Limite de conexões simultâneas do ambiente atingido. Tente novamente mais tarde.",429);
       const instancia=randomUUID();
       r.presentes.set(uid,{id:uid,nome:ator.nome,externo:ator.externo,instancia,sessaoHash:req.sessao.idHash,ultimo:Date.now(),mao:false,mute:0,consent:false,fila:[]});
       try{await prepararMidia(r);if(r.encerrada||!salas.has(r.id)){if(media&&r.midiaCriada)await media.encerrar(r.id).catch(()=>{});return fail(res,"Chamada encerrada.",409);}const credenciais=media?await media.token(r.id,uid,ator.nome):null;if(r.encerrada||salas.get(r.id)!==r||r.presentes.get(uid)?.instancia!==instancia)return fail(res,"Presença expirada.",409);if(r.tipo==="particular"&&uid!==r.host)r.chamada="aceita";return res.json({instancia,...state(r),credenciais});}catch{if(r.presentes.get(uid)?.instancia===instancia)retirarPresenca(r,uid);return fail(res,"Não foi possível autorizar a mídia.",503);}
@@ -409,7 +423,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     const p=r.presentes.get(uid);
     if(!mesmaSessao(p,req)||p.instancia!==req.body.instancia){void auditarMeet({ator:uid,evento:"presenca_negada",tipo:"sala",alvo:r.id,status:409});return fail(res,"Entre novamente na sala.",409);}
     p.ultimo=Date.now();
-    if(acao==="poll"){const sinais=p.fila.splice(0),snapshot=state(r,Number.isInteger(d.boardVer)?d.boardVer:-1,Number.isInteger(d.anotVer)?d.anotVer:-1,Number.isInteger(d.telaVer)?d.telaVer:-1);if(d.chatVer===snapshot.chatVer)delete snapshot.chatReuniao;return res.json({...snapshot,sinais});}
+    if(acao==="poll"){const sinais=drenarSinais(p),snapshot=state(r,Number.isInteger(d.boardVer)?d.boardVer:-1,Number.isInteger(d.anotVer)?d.anotVer:-1,Number.isInteger(d.telaVer)?d.telaVer:-1);if(d.chatVer===snapshot.chatVer)delete snapshot.chatReuniao;return res.json({...snapshot,sinais});}
     if(acao==="sair"){retirarPresenca(r,uid);return res.sendStatus(204);}
     if(acao==="encerrar"){if(!host)return fail(res,"Somente o organizador.",403);if(media)try{await media.encerrar(r.id);}catch{return fail(res,"Não foi possível encerrar a mídia. Tente novamente.",503);}if(r.agendada){await banco.executar("UPDATE core_meet_agenda SET encerrada=1 WHERE id=?",[r.id]);hub?.publicar("agenda");hub?.publicar("visao");}r.encerrada=true;return res.sendStatus(204);}
     if(r.tipo==="particular"&&!["sinal","poll","sair","encerrar","midia"].includes(acao))return fail(res,"Recurso exclusivo de reuniões.",403);
@@ -508,4 +522,8 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     }else return fail(res,"Ação inválida.");
     return res.json(state(r));
   }
+  app.use((erro,req,res,next)=>{
+    if(erro?.code==="MEET_CAPACITY"&&!res.headersSent){res.set("Retry-After","30");return fail(res,erro.message,429);}
+    return next(erro);
+  });
 }
