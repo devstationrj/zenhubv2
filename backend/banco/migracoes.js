@@ -423,6 +423,16 @@ export const MIGRACOES = [
       "CREATE INDEX core_meet_deck_acesso_usuario ON core_meet_deck_acesso(usuario_id)"
     ]);
   } },
+  { id:"0058_meet_originais", descricao:"Documentos originais privados, versões limitadas e ACL própria.", async aplicar(tx){
+    const binary=tx.dialeto==="sqlite"?"BLOB":"BYTEA";
+    await tx.executarDdl([
+      "CREATE TABLE core_meet_original_salvo (id varchar(36) PRIMARY KEY, owner_id integer NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE, slot integer NOT NULL CHECK(slot BETWEEN 1 AND 3), titulo varchar(160) NOT NULL, setor varchar(30), tamanho integer NOT NULL CHECK(tamanho BETWEEN 1 AND 2097152), versoes integer NOT NULL CHECK(versoes BETWEEN 1 AND 3), ext varchar(4) NOT NULL, criado bigint NOT NULL, UNIQUE(owner_id,slot))",
+      "CREATE INDEX core_meet_original_setor ON core_meet_original_salvo(setor,criado)",
+      "CREATE TABLE core_meet_original_versao (item_id varchar(36) NOT NULL REFERENCES core_meet_original_salvo(id) ON DELETE CASCADE, versao integer NOT NULL CHECK(versao BETWEEN 1 AND 3), global_slot integer NOT NULL UNIQUE CHECK(global_slot BETWEEN 1 AND 100), nome varchar(160) NOT NULL, tamanho integer NOT NULL CHECK(tamanho BETWEEN 1 AND 2097152), hash varchar(64) NOT NULL, conteudo "+binary+" NOT NULL, criado bigint NOT NULL, PRIMARY KEY(item_id,versao))",
+      "CREATE TABLE core_meet_original_acesso (item_id varchar(36) NOT NULL REFERENCES core_meet_original_salvo(id) ON DELETE CASCADE, usuario_id integer NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE, slot integer NOT NULL CHECK(slot BETWEEN 1 AND 20), PRIMARY KEY(item_id,usuario_id), UNIQUE(item_id,slot))",
+      "CREATE INDEX core_meet_original_acesso_usuario ON core_meet_original_acesso(usuario_id)"
+    ]);
+  } },
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */
