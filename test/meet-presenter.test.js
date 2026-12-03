@@ -1,3 +1,4 @@
+import {mesmaSessao,revalidarPresencas,validarSinal,enfileirarSinal} from "../backend/web/meet-security.js";
 import {validarOriginal,salvarOriginal,baixarOriginal} from "../backend/web/meet-originais.js";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -262,6 +263,11 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
  assert.doesNotMatch(memberPage.texto,/data-present-export-pdf/);
  const acao=(n,acao,dados={},instancia="")=>n.post(path+"acao/",{acao,dados:JSON.stringify(dados),instancia});
  const ja=JSON.parse((await acao(a,"entrar")).texto),jb=JSON.parse((await acao(b,"entrar")).texto);
+ const outraSessao=s.navegador();await outraSessao.entrar("presenter-host");assert.equal((await outraSessao.get(path)).status,200);
+ assert.equal((await acao(outraSessao,"poll",{},ja.instancia)).status,409);
+ assert.equal((await acao(outraSessao,"encerrar",{},ja.instancia)).status,409);
+ assert.equal((await acao(outraSessao,"entrar")).status,409);
+ assert.equal((await acao(a,"sinal",{para:jb.participantes.find(p=>p.id!==ja.host).id,instancia:jb.instancia,sinal:{tipo:"offer",sdp:42}},ja.instancia)).status,409);
  const forma={tipo:"processo",x:.1,y:.1,w:.2,h:.2,cor:"#345fc9",texto:"Processo"};
  const criado=await acao(b,"fluxo_criar",forma,jb.instancia);assert.equal(criado.status,200);
  const objeto=JSON.parse(criado.texto).board.find(o=>o.tipo==="processo");
@@ -294,6 +300,7 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
  const d={documento:"11111111-1111-4111-8111-111111111111",nome:"Planejamento.pdf",total:3,indice:0,jpeg:Buffer.from([255,216,255,0,255,217]).toString("base64")};
  assert.equal((await acao(b,"apresentar_pagina",d,jb.instancia)).status,403);
  const pa=await acao(a,"apresentar_pagina",d,ja.instancia);assert.equal(pa.status,200,pa.texto.slice(0,300));const old=JSON.parse(pa.texto).apresentacao.id;
+ assert.equal((await outraSessao.get(path+"apresentacao/"+old+"/")).status,404);assert.equal((await a.get(path+"apresentacao/"+old+"/")).status,200);
  const pb=await acao(a,"apresentar_pagina",{...d,indice:1},ja.instancia);assert.equal(pb.status,200);
  assert.equal((await b.get(path+"apresentacao/"+old+"/")).status,404);
  assert.equal((await acao(b,"presenter_navegacao",{valor:true},jb.instancia)).status,403);
@@ -615,4 +622,24 @@ test("Originais: versões, integridade, ACL e upload autenticado",async t=>{
  for(let i=0;i<3;i++)assert.ok((await salvarOriginal(s.banco,owner,"teste.pdf",pdf)).id);
  assert.equal((await salvarOriginal(s.banco,owner,"teste.pdf",pdf)).status,409);
  assert.equal((await baixarOriginal(s.banco,recipient,id,1)).status,404);
+});
+
+test("Segurança Meetings: presença por sessão e revalidação sem remover nova conexão",async()=>{
+ const p={sessaoHash:"a",id:1,externo:false},q={sessaoHash:"b",id:2,externo:false},g={sessaoHash:"c",id:-1,externo:true},m={sessaoHash:"d",id:3,externo:false};
+ assert.equal(mesmaSessao(p,{sessao:{idHash:"a"}}),true);assert.equal(mesmaSessao(p,{sessao:{idHash:"b"}}),false);assert.equal(mesmaSessao(p,{}),false);
+ const r={presentes:new Map([[1,p],[2,q],[-1,g],[3,m]])},salas=new Map([["x",r]]);
+ const db={consultar:async()=>[{id_hash:"a",usuario_id:1,is_active:1,senha_provisoria:0},{id_hash:"b",usuario_id:2,is_active:0},{id_hash:"c",usuario_id:null},{id_hash:"d",usuario_id:9,is_active:1}]};
+ await revalidarPresencas(db,salas,"now",(room,id)=>room.presentes.delete(id));
+ assert.equal(r.presentes.has(1),true);assert.equal(r.presentes.has(2),false);assert.equal(r.presentes.has(-1),true);assert.equal(r.presentes.has(3),false);
+ const next={sessaoHash:"e",id:1};await revalidarPresencas({consultar:async()=>{r.presentes.set(1,next);return [];}},salas,"now",(room,id)=>room.presentes.delete(id));
+ assert.equal(r.presentes.get(1),next);assert.equal(r.presentes.has(-1),false);
+});
+test("Segurança Meetings: sinalização tipada e limites de fila",()=>{
+ assert.equal(validarSinal({tipo:"offer",sdp:5}),null);assert.equal(validarSinal({tipo:"offer",sdp:"v=0"+"x".repeat(48000)}),null);
+ assert.equal(validarSinal({tipo:"ice",candidate:{candidate:"x",sdpMLineIndex:-1}}),null);
+ assert.deepEqual(validarSinal({tipo:"restart",extra:"ignorar"}),{tipo:"restart"});
+ assert.deepEqual(validarSinal({tipo:"answer",sdp:"v=0\r\n",extra:"ignorar"}),{tipo:"answer",sdp:"v=0\r\n"});
+ const p={id:1,instancia:"a"},q={fila:[]},signal={tipo:"restart"};
+ for(let i=0;i<128;i++)assert.equal(enfileirarSinal(p,q,signal,0),true);assert.equal(enfileirarSinal(p,q,signal,0),false);
+ q.fila=[];p.signalBudget={start:0,count:300};assert.equal(enfileirarSinal(p,q,signal,9999),false);assert.equal(enfileirarSinal(p,q,signal,10000),true);
 });
