@@ -1,3 +1,5 @@
+import {criarCapacidadeMeet} from "../backend/web/meet-capacity.js";
+import {drenarSinais,removerSinaisDe} from "../backend/web/meet-security.js";
 import {DatabaseSync} from "node:sqlite";
 import {mkdtempSync,rmSync} from "node:fs";
 import os from "node:os";
@@ -780,4 +782,36 @@ test("04B.2: bitrate de saída, limitação e sinais desconhecidos",()=>{
  assert.equal(k.outgoingVideo(a.counters,[next[0]]).grade,"unknown");
  assert.equal(k.outgoingVideo(a.counters,[next[0],{...next[1],fractionLost:.1}]).grade,"poor");
  assert.equal(k.outgoingVideo(b.counters,next).grade,"unknown");
+});
+
+test("04B.3: reservas concorrentes, limites globais e liberação",()=>{
+ const salas=new Map(),cap=criarCapacidadeMeet(salas,{maxSalas:2,maxPresentes:2});
+ assert.equal(cap.reservar("a",1),true);assert.equal(cap.reservar("b",2),true);assert.equal(cap.reservar("c",3),false);
+ salas.set("a",{host:1,inicio:0,presentes:new Map([[1,{fila:[]}],[2,{fila:[]}]]),board:[]});cap.liberar("a");
+ assert.equal(cap.vagasSala(),false);assert.equal(cap.vagaPresenca(),false);assert.equal(cap.estado().presentes,2);
+ cap.liberar("b");assert.equal(cap.vagasSala(),true);salas.get("a").presentes.delete(2);assert.equal(cap.vagaPresenca(),true);
+ salas.delete("a");assert.equal(cap.estado().residentes,0);assert.equal(cap.estado().cacheBytes,0);
+ const p={id:1,instancia:"x"},q={fila:[]},other={id:2,instancia:"y"};
+ assert.equal(enfileirarSinal(p,q,{tipo:"restart"},0),true);assert.equal(enfileirarSinal(other,q,{tipo:"restart"},0),true);assert.ok(q.filaBytes>0);
+ removerSinaisDe(q,1);assert.equal(q.fila.length,1);assert.equal(q.filaBytes,JSON.stringify(q.fila[0]).length*2);assert.equal(drenarSinais(q).length,1);assert.equal(q.filaBytes,0);
+});
+test("HTTP 04B.3: duas salas, teto global, vagas recuperadas e métricas restritas",async t=>{
+ const s=await subir({config:{meetMaxRooms:2,meetMaxParticipants:2}});t.after(()=>s.encerrar());
+ const names=["capacity-a","capacity-b","capacity-c"];const ids=[];
+ for(const name of names)ids.push(await s.criarConta(name,"Administracao",{superusuario:true}));
+ await s.criarConta("capacity-member","Administracao",{superusuario:false});
+ const navs=names.map(()=>s.navegador());for(let i=0;i<names.length;i++){await navs[i].entrar(names[i]);await navs[i].get("/chat/reunioes/");}
+ const [a,b,c]=navs,base="/chat/reunioes/",newRoom=(nav,title,convidados=[])=>nav.post(base+"nova/",{titulo:title,modo:"agora",convidados});
+ const r1=await newRoom(a,"Capacidade A",[ids[1],ids[2]]),r2=await newRoom(b,"Capacidade B",[ids[2]]);
+ assert.equal(r1.status,303);assert.equal(r2.status,303);assert.equal((await newRoom(c,"Capacidade C")).status,429);
+ const act=(nav,room,acao,instancia="",dados={})=>nav.post(room+"acao/",{acao,instancia,dados:JSON.stringify(dados)});
+ await a.get(r1.local);await b.get(r2.local);await c.get(r2.local);
+ const ja=JSON.parse((await act(a,r1.local,"entrar")).texto),jb=JSON.parse((await act(b,r2.local,"entrar")).texto);
+ assert.ok(ja.instancia);assert.ok(jb.instancia);assert.equal((await act(c,r2.local,"entrar")).status,429);
+ const snapshot=JSON.parse((await a.get(base+"desempenho/")).texto);assert.equal(snapshot.presentes,2);assert.equal(snapshot.residentes,2);assert.equal(snapshot.reservadas,0);assert.equal(snapshot.limites.presentes,2);assert.ok(snapshot.processo.rss>0);
+ const member=s.navegador();await member.entrar("capacity-member");assert.equal((await member.get(base+"desempenho/")).status,404);
+ assert.equal((await act(a,r1.local,"sair",ja.instancia)).status,204);
+ const jc=await act(c,r2.local,"entrar");assert.equal(jc.status,200,jc.texto);
+ assert.equal((await act(b,r2.local,"encerrar",jb.instancia)).status,204);
+ assert.equal((await newRoom(c,"Capacidade C após encerramento")).status,303);
 });
