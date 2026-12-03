@@ -220,6 +220,10 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
  assert.doesNotMatch(memberPage.texto,/data-google-picker data-client-id/);
  assert.equal(hostPage.status,200);assert.equal(memberPage.status,200);
  for(const page of [hostPage,memberPage]){
+  assert.match(page.texto,/data-meet-ux="quiet-stage"/);
+  assert.match(page.texto,/data-device-skeleton aria-hidden="true" hidden/);
+  assert.match(page.texto,/id="meet-people-drawer"/);
+  assert.match(page.texto,/id="meet-device-drawer"/);
   assert.match(page.texto,/presenter-studio\.css/);
   assert.match(page.texto,/class="studio-header"/);
   assert.match(page.texto,/class="studio-footer"/);
