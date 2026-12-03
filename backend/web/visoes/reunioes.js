@@ -354,7 +354,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
       const alvos=[...r.presentes.values()].filter(q=>q.id!==uid&&(d.todos===true||q.id===Number(d.id)));
       if(media)try{await media.silenciar(r.id,alvos.map(q=>q.id));}catch{return fail(res,"Não foi possível silenciar pelo servidor de mídia.",503);}
       for(const q of alvos)q.mute++;
-    }else if(["fluxo_criar","fluxo_editar","fluxo_excluir"].includes(acao)){
+    }else if(["fluxo_criar","fluxo_editar","fluxo_excluir","fluxo_organizar","fluxo_modelo"].includes(acao)){
       if(ator.externo)return fail(res,"Quadro indisponível para convidados externos.",403);
       const erro=alterarFluxo(r,uid,host,acao,d);if(erro)return fail(res,erro.erro,erro.status);
     }else if(acao==="desenhar"){
