@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block estilos %}{% include "parciais/_meet_estilos.html" %}{% endblock %}
+{% block conteudo %}
+<div class="meet-management"><div class="meet-hub-hero"><div><h2>Auditoria de segurança</h2><p>Últimos 100 eventos · até 30 dias e 2.000 registros.</p></div><a class="btn" href="/chat/reunioes/biblioteca/">Voltar à biblioteca</a></div><section class="panel"><div class="body"><p class="tip">Acesso restrito a superusuários. Registro operacional parcial, sem conteúdo dos documentos, tokens ou senhas. Eventos rejeitados repetidos podem ser limitados; não é trilha inviolável.</p><div style="overflow-x:auto"><table><thead><tr><th>Data</th><th>Conta/ID</th><th>Evento</th><th>Tipo</th><th>Alvo</th><th>Status</th></tr></thead><tbody>{% for e in eventos %}<tr><td>{{ e.quando }}</td><td>{{ e.ator }}</td><td>{{ e.evento }}</td><td>{{ e.tipo }}</td><td>{{ e.alvo or '—' }}</td><td>{{ e.status }}</td></tr>{% else %}<tr><td colspan="6">Nenhum evento registrado.</td></tr>{% endfor %}</tbody></table></div></div></section></div>
+{% endblock %}
