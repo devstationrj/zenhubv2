@@ -1,59 +1,59 @@
 /* Participant picker: quiet, task-oriented layout inside the meeting hub. */
-.zen-meet-hub .invite-step{display:grid;gap:14px;padding:20px 0;border-bottom:1px solid var(--line,#d8dee7);min-width:0}
+.zen-meet-hub .invite-step{display:grid;gap:14px;padding:20px 0;border-bottom:1px solid var(--mt-line);min-width:0}
 .zen-meet-hub .invite-step:last-child{border-bottom:0}
 .invite-step>header{display:flex;align-items:flex-start;gap:12px;padding:0;background:none;border:0}
-.invite-step-number{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:8px;background:#14263e;color:#fff;font-size:13px;font-weight:650}
+.invite-step-number{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:8px;background:var(--mt-accent);color:var(--mt-on-accent);font-size:13px;font-weight:650}
 .invite-step h3{font-size:16px;margin:0 0 4px;font-weight:650}.invite-step header p,.invite-external-note p{font-size:12px;line-height:1.5;margin:0;color:var(--muted)}
 .zen-meet-hub .invite-picker{padding:0;border:0;min-width:0}
 .invite-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .invite-picker-layout{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;align-items:start}
-.invite-directory,.invite-review{border:1px solid var(--line,#d8dee7);border-radius:10px;min-width:0;overflow:hidden}
+.invite-directory,.invite-review{border:1px solid var(--mt-line);border-radius:10px;min-width:0;overflow:hidden}
 .invite-directory-head{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:10px;padding:14px 14px 10px}.invite-directory-head .field{min-width:0}.invite-directory-head input,.invite-directory-head select{width:100%;min-width:0}
-.invite-directory .zen-meet-invite-toolbar{padding:8px 14px 12px;border-bottom:1px solid var(--line,#d8dee7);font-size:12px}.invite-directory .zen-meet-invite-toolbar small{color:var(--muted)}
+.invite-directory .zen-meet-invite-toolbar{padding:8px 14px 12px;border-bottom:1px solid var(--mt-line);font-size:12px}.invite-directory .zen-meet-invite-toolbar small{color:var(--muted)}
 .invite-directory .zen-meet-invites{max-height:420px;overflow:auto;padding:10px 12px;gap:6px}
 .invite-directory .zen-meet-invite-group{padding:0;border-radius:7px}
 .invite-directory .zen-meet-invite-group>summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;padding:12px;font-size:13px}.invite-directory summary::-webkit-details-marker{display:none}
 .invite-directory summary::before{content:"›";font-size:18px;line-height:1;color:var(--muted);transition:transform .15s}.invite-directory details[open]>summary::before{transform:rotate(90deg)}.invite-directory summary strong{flex:1;min-width:0}
 .invite-directory [data-meet-sector-count]{font-size:11px;white-space:nowrap;color:var(--muted);font-variant-numeric:tabular-nums}
-.invite-directory .invite-sector-select{display:flex;align-items:center;gap:7px;padding:8px 12px;border-top:1px solid var(--line,#d8dee7);font-size:12px;color:var(--muted);cursor:pointer}
+.invite-directory .invite-sector-select{display:flex;align-items:center;gap:7px;padding:8px 12px;border-top:1px solid var(--mt-line);font-size:12px;color:var(--muted);cursor:pointer}
 .invite-directory .zen-meet-invite-people{padding:4px 10px 10px;gap:3px}
 .invite-directory [data-invite-person]{padding:8px;border:1px solid transparent;border-radius:7px;cursor:pointer;min-width:0}
-.invite-directory [data-invite-person]:has(input:checked){background:var(--surface-2,#edf1f5);border-color:var(--line,#d8dee7)}
+.invite-directory [data-invite-person]:has(input:checked){background:var(--mt-raised);border-color:var(--mt-line)}
 .invite-directory [data-invite-person] span:last-child{min-width:0;overflow-wrap:anywhere}
-.invite-avatar{display:grid;place-items:center;width:30px;height:30px;flex:none;border-radius:50%;background:#dce7f3;color:#294663;font-size:12px;font-weight:650}
-.invite-review{background:var(--surface-2,#f5f6f8);padding:14px;display:grid;gap:10px}.invite-review-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.invite-review-head h4{margin:0;font-size:14px}.invite-review-head h4 span{font-variant-numeric:tabular-nums;font-size:12px;color:var(--muted)}
-.invite-self,.invite-selected-person{display:flex;align-items:center;gap:9px;border-bottom:1px solid var(--line,#d8dee7);padding:10px 0;min-width:0}.invite-self>div,.invite-selected-person>div{flex:1;min-width:0;display:grid;gap:3px}
+.invite-avatar{display:grid;place-items:center;width:30px;height:30px;flex:none;border-radius:50%;background:var(--mt-avatar);color:var(--mt-avatar-ink);font-size:12px;font-weight:650}
+.invite-review{background:var(--mt-raised);padding:14px;display:grid;gap:10px}.invite-review-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.invite-review-head h4{margin:0;font-size:14px}.invite-review-head h4 span{font-variant-numeric:tabular-nums;font-size:12px;color:var(--muted)}
+.invite-self,.invite-selected-person{display:flex;align-items:center;gap:9px;border-bottom:1px solid var(--mt-line);padding:10px 0;min-width:0}.invite-self>div,.invite-selected-person>div{flex:1;min-width:0;display:grid;gap:3px}
 .invite-self strong,.invite-selected-person strong{font-size:13px;overflow-wrap:anywhere}.invite-self small,.invite-selected-person small{color:var(--muted);font-size:11px;overflow-wrap:anywhere}.invite-selected-person .btn{flex:none}
 .invite-selected-list{max-height:320px;overflow:auto}.invite-empty{padding:12px 4px;color:var(--muted);font-size:12px;line-height:1.5;margin:0}.invite-review .zen-meet-invite-count{font-weight:600;margin:0;line-height:1.5}
-.invite-external-note{border:1px solid var(--line,#d8dee7);border-radius:8px;padding:12px 14px}.invite-external-note strong{font-size:13px}.invite-external-note p{margin-top:4px}
+.invite-external-note{border:1px solid var(--mt-line);border-radius:8px;padding:12px 14px}.invite-external-note strong{font-size:13px}.invite-external-note p{margin-top:4px}
 .zen-meet-hub [hidden]{display:none!important}
 @media(max-width:850px){.invite-picker-layout{grid-template-columns:1fr}.invite-selected-list{max-height:220px}.zen-meet-hub .invite-step{padding:14px 0}.invite-directory-head{grid-template-columns:1fr}.invite-directory .zen-meet-invites{max-height:310px}}
 /* Live room: one participant task at a time, never shrink the stage. */
 .meet-room .meet-main>.meet-people-drawer{width:min(435px,calc(100% - 28px));padding:0;display:flex;gap:0;overflow:hidden;border-radius:12px}
 .meet-room .meet-people-drawer .people-panel-head{position:static;display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:16px 16px 12px;flex:none}
-.people-panel-head h2{margin:0;font-size:17px}.people-panel-head small{font-size:12px;color:#aebed0;display:block;margin-top:5px}
+.people-panel-head h2{margin:0;font-size:17px}.people-panel-head small{font-size:12px;color:var(--mt-muted);display:block;margin-top:5px}
 .people-panel-metrics{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;padding:0 16px 14px;flex:none}
-.people-panel-metrics>div{min-width:0;display:grid;gap:5px;background:#202e40;border:1px solid #34475e;border-radius:8px;padding:10px}
-.people-panel-metrics strong{font-size:21px;font-variant-numeric:tabular-nums;line-height:1}.people-panel-metrics small{font-size:10px;color:#b4c3d5;line-height:1.3}
-.people-tabs{display:flex;gap:2px;overflow-x:auto;padding:0 10px;border-bottom:1px solid #435368;flex:none}
-.meet-room .people-tabs button{border:0;border-bottom:2px solid transparent;background:transparent;color:#aebed0;padding:11px 6px;white-space:nowrap;font:inherit;font-size:11px;cursor:pointer;flex:1}
-.meet-room .people-tabs button[aria-selected=true]{border-bottom-color:#9fc8ff;color:#edf3fa;font-weight:650}.people-tabs button span{color:#9fc8ff;font-variant-numeric:tabular-nums}
+.people-panel-metrics>div{min-width:0;display:grid;gap:5px;background:var(--mt-raised);border:1px solid var(--mt-line);border-radius:8px;padding:10px}
+.people-panel-metrics strong{font-size:21px;font-variant-numeric:tabular-nums;line-height:1}.people-panel-metrics small{font-size:10px;color:var(--mt-muted);line-height:1.3}
+.people-tabs{display:flex;gap:2px;overflow-x:auto;padding:0 10px;border-bottom:1px solid var(--mt-line);flex:none}
+.meet-room .people-tabs button{border:0;border-bottom:2px solid transparent;background:transparent;color:var(--mt-muted);padding:11px 6px;white-space:nowrap;font:inherit;font-size:11px;cursor:pointer;flex:1}
+.meet-room .people-tabs button[aria-selected=true]{border-bottom-color:var(--mt-accent);color:var(--mt-ink);font-weight:650}.people-tabs button span{color:var(--mt-accent);font-variant-numeric:tabular-nums}
 .meet-room .meet-people-drawer [data-people-section]{padding:14px 16px;display:grid;align-content:start;gap:12px;min-height:0;overflow:auto;flex:1 1 auto}
-.meet-room .meet-people-drawer [data-people-section] h3{margin:0;font-size:14px}.people-muted,.people-empty{color:#aebed0;font-size:12px;line-height:1.55;margin:0}.people-empty{padding:18px 8px;text-align:center;background:#202e40;border-radius:8px}
+.meet-room .meet-people-drawer [data-people-section] h3{margin:0;font-size:14px}.people-muted,.people-empty{color:var(--mt-muted);font-size:12px;line-height:1.55;margin:0}.people-empty{padding:18px 8px;text-align:center;background:var(--mt-raised);border-radius:8px}
 .people-filter{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:9px}.people-filter select{width:100%;min-width:0}.people-filter .meet-people-search{min-width:0}
-.meet-room .meet-people-drawer [data-people]{gap:8px;flex:none}.meet-room .meet-people-drawer [data-people] .meet-person-row{border:1px solid #34475e;background:#202e40;border-radius:9px;padding:12px!important;gap:8px 10px;align-items:start}
-.meet-room .meet-people-drawer .meet-person-row.has-hand{border-left:3px solid #e0b759;padding-left:10px!important}
-.meet-room .meet-people-drawer .meet-person-info strong{font-size:13px}.meet-room .meet-people-drawer .meet-person-info small{font-size:11px;line-height:1.4}.people-device-status{display:flex;flex-wrap:wrap;gap:5px;margin-top:3px}.people-device-status span{font-size:10px;padding:3px 5px;border-radius:4px;background:#172231;color:#b4c3d5}.people-device-status span.is-on{color:#b6e4cf}.people-device-status span.is-off{color:#c6cdd7}
+.meet-room .meet-people-drawer [data-people]{gap:8px;flex:none}.meet-room .meet-people-drawer [data-people] .meet-person-row{border:1px solid var(--mt-line);background:var(--mt-raised);border-radius:9px;padding:12px!important;gap:8px 10px;align-items:start}
+.meet-room .meet-people-drawer .meet-person-row.has-hand{border-left:3px solid var(--mt-warn-border);padding-left:10px!important}
+.meet-room .meet-people-drawer .meet-person-info strong{font-size:13px}.meet-room .meet-people-drawer .meet-person-info small{font-size:11px;line-height:1.4}.people-device-status{display:flex;flex-wrap:wrap;gap:5px;margin-top:3px}.people-device-status span{font-size:10px;padding:3px 5px;border-radius:4px;background:var(--mt-surface);color:var(--mt-muted)}.people-device-status span.is-on{color:var(--mt-success)}.people-device-status span.is-off{color:var(--mt-muted)}
 .meet-room .meet-people-drawer .meet-person-actions{grid-column:1/-1;display:flex;justify-content:flex-end;gap:7px}.meet-room .meet-people-drawer .meet-person-actions .btn{min-height:32px}
-.meet-room .meet-people-drawer .people-lobby{display:contents}.meet-room .meet-people-drawer [data-meet-lobby]{padding:0;margin:0;border:0}.meet-room .meet-people-drawer .people-lobby-status{padding:6px 16px;font-size:11px;line-height:1.4;color:#aebed0;flex:none}
+.meet-room .meet-people-drawer .people-lobby{display:contents}.meet-room .meet-people-drawer [data-meet-lobby]{padding:0;margin:0;border:0}.meet-room .meet-people-drawer .people-lobby-status{padding:6px 16px;font-size:11px;line-height:1.4;color:var(--mt-muted);flex:none}
 .meet-room .meet-people-drawer [data-lobby-list],.meet-room .meet-people-drawer [data-lobby-approved]{display:grid;gap:8px}
-.people-guest-card{display:grid!important;grid-template-columns:34px minmax(0,1fr);align-items:center;gap:8px;padding:12px!important;border:1px solid #34475e;border-radius:9px;background:#202e40}
-.people-guest-avatar{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#365577;color:#e8f4ff;font-size:12px;font-weight:650}
+.people-guest-card{display:grid!important;grid-template-columns:34px minmax(0,1fr);align-items:center;gap:8px;padding:12px!important;border:1px solid var(--mt-line);border-radius:9px;background:var(--mt-raised)}
+.people-guest-avatar{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--mt-avatar);color:var(--mt-avatar-ink);font-size:12px;font-weight:650}
 .people-guest-info{display:grid;gap:4px;min-width:0}.people-guest-info strong{font-size:13px;overflow-wrap:anywhere}.people-guest-info small{font-size:11px;overflow-wrap:anywhere}
 .people-guest-actions{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px}.people-guest-actions .btn{min-height:32px}
-.people-invite-card{display:grid;gap:8px;padding:14px;background:#202e40;border:1px solid #34475e;border-radius:9px}.people-invite-card strong{font-size:13px}.people-invite-card p,.people-invite-card small{font-size:12px;line-height:1.5;color:#b4c3d5;margin:0}.people-invite-card small{overflow-wrap:anywhere}.people-invite-card .btn{min-height:36px}
+.people-invite-card{display:grid;gap:8px;padding:14px;background:var(--mt-raised);border:1px solid var(--mt-line);border-radius:9px}.people-invite-card strong{font-size:13px}.people-invite-card p,.people-invite-card small{font-size:12px;line-height:1.5;color:var(--mt-muted);margin:0}.people-invite-card small{overflow-wrap:anywhere}.people-invite-card .btn{min-height:36px}
 @media(max-width:850px){.meet-room .meet-main>.meet-people-drawer{width:min(410px,calc(100% - 14px))}}
 @media(max-width:430px){.meet-room .meet-people-drawer .people-panel-head{padding:12px}.people-panel-metrics{padding:0 10px 10px;gap:5px}.people-panel-metrics>div{padding:8px}.people-panel-metrics strong{font-size:18px}.meet-room .meet-people-drawer [data-people-section]{padding:10px}.people-filter{grid-template-columns:1fr}.meet-room .people-tabs button{font-size:10px;padding:9px 4px}}
 @media(prefers-reduced-motion:reduce){.invite-directory summary::before{transition:none}}
 
-.meet-room .people-invite-options{display:grid;gap:4px;max-height:190px;overflow:auto;margin:8px 0}.meet-room .people-invite-options label{display:flex;align-items:center;gap:8px;padding:7px 8px;background:#172231;border-radius:5px;font-size:12px;overflow-wrap:anywhere}.meet-room .people-invite-options input[type=checkbox]{flex:none;width:15px;height:15px;min-height:0}.meet-room [data-internal-invite-state]{font-size:11px;line-height:1.5;color:#b4c3d5}.meet-room .people-invited-detail{padding:8px 0;border-top:1px solid #435368;font-size:12px;line-height:1.55}.meet-room .people-invited-detail summary{cursor:pointer;font-weight:600}.meet-room [data-internal-invited]{padding:8px 0;display:grid;gap:5px;color:#b4c3d5}.meet-room [data-internal-invite-submit]{width:100%}
+.meet-room .people-invite-options{display:grid;gap:4px;max-height:190px;overflow:auto;margin:8px 0}.meet-room .people-invite-options label{display:flex;align-items:center;gap:8px;padding:7px 8px;background:var(--mt-surface);border-radius:5px;font-size:12px;overflow-wrap:anywhere}.meet-room .people-invite-options input[type=checkbox]{flex:none;width:15px;height:15px;min-height:0}.meet-room [data-internal-invite-state]{font-size:11px;line-height:1.5;color:var(--mt-muted)}.meet-room .people-invited-detail{padding:8px 0;border-top:1px solid var(--mt-line);font-size:12px;line-height:1.55}.meet-room .people-invited-detail summary{cursor:pointer;font-weight:600}.meet-room [data-internal-invited]{padding:8px 0;display:grid;gap:5px;color:var(--mt-muted)}.meet-room [data-internal-invite-submit]{width:100%}
