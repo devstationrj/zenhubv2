@@ -36,5 +36,21 @@ function handQueue(participants=[]){
 }
 function handPosition(queue,id){return queue.findIndex(p=>p.id===id)+1;}
 function participantVolume(global,local){return clamp(Number(global)||0,0,1)*clamp(Number.isFinite(local)?local:1,0,1);}
-window.ZenMeetCore=Object.freeze({profiles,preferences,videoConstraints,audioConstraints,lossDelta,classify,nextPollDelay,speaker,participantVolume,handQueue,handPosition});
+
+function mergeChat(previous,incoming){
+ if(!Number.isSafeInteger(incoming.chatVer))return incoming;
+ const current=previous?.chatVer;
+ if(Number.isSafeInteger(current)&&(incoming.chatVer<current||incoming.chatVer===current&&!Array.isArray(incoming.chatReuniao)))return {...incoming,chatVer:current,chatReuniao:previous.chatReuniao||[]};
+ // A changed version always arrives with a complete snapshot, including eviction.
+ return incoming;
+}
+function frameDue(last,now,fps=20){
+ return !Number.isFinite(last)||now-last>=1000/fps-0.5;
+}
+function countersDelta(previous,inbound){
+ const counters=new Map();let loss=null;
+ for(const x of inbound){const counter={received:x.packetsReceived,lost:x.packetsLost},l=lossDelta(previous?.get(x.id),counter);counters.set(x.id,counter);if(l!==null)loss=Math.max(loss??0,l);}
+ return {counters,loss};
+}
+window.ZenMeetCore=Object.freeze({profiles,preferences,videoConstraints,audioConstraints,lossDelta,classify,nextPollDelay,speaker,participantVolume,handQueue,handPosition,mergeChat,frameDue,countersDelta});
 })();
