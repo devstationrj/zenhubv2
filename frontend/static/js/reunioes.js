@@ -360,7 +360,7 @@ function updatePresenterClock(s=state){
  const fmt=t=>{const sec=t?Math.max(0,Math.floor((now-t)/1000)):0;return String(Math.floor(sec/60)).padStart(2,"0")+":"+String(sec%60).padStart(2,"0");};
  total.textContent=fmt(presenterStarted);page.textContent=fmt(presenterPageStarted);
  const next=$("[data-present-next-text]");
- if(next&&!a){next.hidden=!s?.slides?.length||s.slide+1>=s.slides.length;next.textContent=next.hidden?"":s.slides[s.slide+1];if(s?.slides?.length)$("[data-present-next]").hidden=true;}
+ if(next&&!a){next.hidden=!s?.slides?.length||s.slide+1>=s.slides.length;next.textContent=next.hidden?"":s.slides[s.slide+1];if(s?.slides?.length){$("[data-present-next]").hidden=true;const key="text:"+JSON.stringify(s.slides)+":"+s.slide;if(notesKey!==key){notesKey=key;$("[data-present-note]").value=notasPrivadas.get(key)||"";}}}
  else if(next)next.hidden=true;
 }
 $("[data-present-timer-reset]")?.addEventListener("click",()=>{presenterStarted=presenterPageStarted=presenterKey?Date.now():0;updatePresenterClock();});
@@ -518,7 +518,7 @@ const boardSpace=window.ZenWhiteboard,boardViewport=$("[data-board-viewport]");l
 const boardMulti=new Set(),boardUndo=[],boardRedo=[];let boardZoom=1,boardGrid=false;
 const boardScroll=$("[data-board-scroll]");
 function selectedNodes(){return objects().filter(o=>boardMulti.has(o.id)&&boardSpace.isNode(o));}
-function resetBoardView(){boardMulti.clear();boardUndo.length=0;boardRedo.length=0;boardZoom=1;boardGrid=false;$("[data-board-grid]").checked=false;$("[data-board-zoom-label]").textContent="100%";}
+function resetBoardView(){boardViewport.scrollLeft=0;boardViewport.scrollTop=0;boardMulti.clear();boardUndo.length=0;boardRedo.length=0;boardZoom=1;boardGrid=false;$("[data-board-grid]").checked=false;$("[data-board-zoom-label]").textContent="100%";}
 function selectionSet(ids){boardMulti.clear();for(const id of ids)boardMulti.add(id);boardSelected=boardMulti.size===1?[...boardMulti][0]:null;boardSelectedRevision=null;drawBoard();}
 function positionChanges(items){return items.map(o=>({id:o.id,rev:o.rev,x:o.x,y:o.y}));}
 async function organizeBoard(next,remember=true){
@@ -528,7 +528,7 @@ async function organizeBoard(next,remember=true){
  if(!changed.length)return false;
  const before=positionChanges(changed.map(o=>objects().find(x=>x.id===o.id)));
  if(!await boardAct("fluxo_organizar",{itens:positionChanges(changed)}))return false;
- if(remember){boardUndo.push({before,after:positionChanges(changed.map(o=>objects().find(x=>x.id===o.id)))});if(boardUndo.length>30)boardUndo.shift();boardRedo.length=0;drawBoard();}
+ if(remember){const after=changed.map(o=>objects().find(x=>x.id===o.id));if(after.some((o,i)=>!o||o.rev!==changed[i].rev+1)){boardUndo.length=0;boardRedo.length=0;return true;}boardUndo.push({before,after:positionChanges(after)});if(boardUndo.length>30)boardUndo.shift();boardRedo.length=0;drawBoard();}
  return true;
 }
 async function boardHistory(undo){
@@ -697,7 +697,9 @@ $("[data-board-grid]").onchange=e=>{boardGrid=e.target.checked;drawBoard();};
 $("[data-board-align]").onchange=async e=>{const mode=e.target.value;e.target.value="";if(!mode)return;const next=boardSpace.align(selectedNodes(),mode);if(!next.length){status("Não há espaço suficiente para distribuir os objetos.");return;}await organizeBoard(next);};
 $("[data-board-undo]").onclick=()=>boardHistory(true);$("[data-board-redo]").onclick=()=>boardHistory(false);
 $("[data-board-model]").onchange=async e=>{const name=e.target.value;e.target.value="";if(!name)return;if((state?.board||[]).length&&!confirm("Inserir o modelo sobre o quadro atual? Os objetos existentes serão mantidos."))return;const itens=boardSpace.model(name);if(itens.length&&await boardAct("fluxo_modelo",{itens}))setBoardTool("select");};
-$("[data-board-export]").onclick=()=>{if(!joined)return;const out=canvas.ownerDocument.createElement("canvas");out.width=2000;out.height=1100;renderBoard(out,false);out.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob),a=canvas.ownerDocument.createElement("a");a.href=url;a.download="zen-whiteboard-"+Date.now()+".png";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},"image/png");};
+$("[data-board-export]").onclick=()=>{if(!joined)return;const out=canvas.ownerDocument.createElement("canvas");out.width=2000;out.height=1100;renderBoard(out,false);out.toBlob(blob=>{if(!blob)return;downloadBoard(blob,"png");},"image/png");};
+function downloadBoard(blob,extension){const url=URL.createObjectURL(blob),a=canvas.ownerDocument.createElement("a");a.href=url;a.download="zen-whiteboard-"+Date.now()+"."+extension;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+$("[data-board-export-pdf]")?.addEventListener("click",async()=>{if(!host||!joined||!window.ZenMeetExport)return;try{const out=canvas.ownerDocument.createElement("canvas");out.width=2000;out.height=1100;renderBoard(out,false);const writer=window.ZenMeetExport.pdfWriter(1);await writer.page(out);downloadBoard(await writer.finish(),"pdf");}catch(e){status("Exportação do quadro: "+e.message);}});
 async function recordStart(){
  if(typeof MediaRecorder==="undefined"||!HTMLCanvasElement.prototype.captureStream)throw Error("Gravação não suportada neste navegador.");
  const c=document.createElement("canvas");c.width=1280;c.height=720;const g=c.getContext("2d"),ac=new AudioContext();await ac.resume();const dest=ac.createMediaStreamDestination(),nodes=new Map();
