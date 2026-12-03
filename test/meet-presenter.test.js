@@ -9,7 +9,31 @@ import {alterarAnotacoes,estadoAnotacoes} from "../backend/web/meet-anotacoes.js
 import {alterarFluxo} from "../backend/web/meet-fluxograma.js";
 import {urlGoogleSlides} from "../backend/web/meet-apresentacoes.js";
 test("scripts do presenter têm sintaxe válida",()=>{
- for(const path of ["frontend/static/js/reunioes.js","frontend/static/js/meet-anotacoes.js","frontend/static/js/meet-importar.js","frontend/static/js/meet-exportar.js","frontend/static/js/meet-whiteboard.js"])execFileSync(process.execPath,["--check",path]);
+ for(const path of ["frontend/static/js/reunioes.js","frontend/static/js/meet-anotacoes.js","frontend/static/js/meet-importar.js","frontend/static/js/meet-exportar.js","frontend/static/js/meet-whiteboard.js","frontend/static/js/meet-core.js"])execFileSync(process.execPath,["--check",path]);
+});
+test("Meetings Core: perfis, preferências, qualidade, volume e recuperação",()=>{
+ const context={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-core.js","utf8"),context);
+ const core=context.window.ZenMeetCore;
+ assert.equal(core.preferences({quality:"invalid"}).quality,"balanced");
+ assert.equal(core.preferences({noise:false}).noise,false);
+ assert.equal(core.videoConstraints("high","cam").width.ideal,1280);
+ assert.equal(core.videoConstraints("economy").frameRate.max,15);
+ assert.equal(core.audioConstraints(core.preferences({agc:false}),"mic").autoGainControl,false);
+ assert.equal(core.audioConstraints(core.preferences(),"mic").deviceId.exact,"mic");
+ assert.equal(core.lossDelta({received:100,lost:2},{received:190,lost:12}),10);
+ assert.equal(core.lossDelta({received:100,lost:2},{received:5,lost:0}),null);
+ assert.equal(core.classify({total:2,connected:2,rtt:null,loss:null,jitter:null}),"unknown");
+ assert.equal(core.classify({total:2,connected:2,rtt:80,loss:0,jitter:10}),"good");
+ assert.equal(core.classify({total:2,connected:2,rtt:250,loss:0,jitter:10}),"fair");
+ assert.equal(core.classify({total:2,connected:1,rtt:80}),"poor");
+ assert.equal(core.classify({total:2,connected:0}),"offline");
+ assert.equal(core.nextPollDelay(1),2000);assert.equal(core.nextPollDelay(20),8000);
+ assert.equal(core.participantVolume(.8,.5),.4);assert.equal(core.participantVolume(.8,0),0);
+ assert.equal(core.participantVolume(.8,undefined),.8);
+ const first=core.speaker(null,[{id:1,level:.1}],1000);
+ assert.equal(core.speaker(first,[{id:2,level:.5}],2000).id,1);
+ assert.equal(core.speaker(first,[{id:2,level:.5}],3500).id,2);
+ assert.equal(core.speaker(first,[],4000),null);
 });
 test("design system Meetings: tokens resolvidos e contraste dos pares essenciais",()=>{
  const files=["reunioes","meetings-v2","presenter-v2","meetings-comfort","presenter-studio","whiteboard","meet-chat-drawer","meet-participantes","meet-prejoin","meet-palco-fila","meet-theme"];
@@ -142,6 +166,10 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
   assert.match(page.texto,/class="studio-footer"/);
   assert.match(page.texto,/meet-palco-fila\.css/);
   assert.match(page.texto,/data-live-header-actions/);
+  assert.match(page.texto,/meet-core\.js/);
+  assert.match(page.texto,/data-core-quality="pre"/);
+  assert.match(page.texto,/data-core-quality="live"/);
+  assert.match(page.texto,/data-core-reconnect hidden/);
   assert.match(page.texto,/data-chat-hands hidden/);
   assert.match(page.texto,/data-board-prop="corTexto"/);
   assert.match(page.texto,/data-board-prop="preenchimento"/);
