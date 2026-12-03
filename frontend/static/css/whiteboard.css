@@ -28,3 +28,17 @@
 .meet-room .whiteboard-property-grid input[type=checkbox]{width:15px;height:15px;min-height:0;flex:none}
 .meet-room .whiteboard-property-grid select{width:100%}
 @media(max-width:600px){.meet-room .whiteboard-property-grid{position:fixed;top:auto;right:8px;bottom:80px;max-height:45vh;width:calc(100vw - 16px);max-width:360px}}
+
+/* Whiteboard Pro: fixed canonical board, local zoom and scrollable viewport. */
+.meet-room .whiteboard-viewport{display:block;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;background:var(--mt-workspace)}
+.meet-room .whiteboard-scroll-content{margin:auto;min-width:0;min-height:0}
+.meet-room .whiteboard-viewport canvas[data-tool=pan]{cursor:grab}
+.meet-room .whiteboard-viewport canvas[data-tool=pan]:active{cursor:grabbing}
+.meet-room .whiteboard-pro-bar{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:7px 12px;border-bottom:1px solid var(--mt-line);background:var(--mt-surface);flex:none}
+.meet-room .whiteboard-pro-group{display:flex;align-items:center;flex-wrap:wrap;gap:5px;min-width:0}
+.meet-room .whiteboard-pro-group+.whiteboard-pro-group{border-left:1px solid var(--mt-line);padding-left:9px}
+.meet-room .whiteboard-pro-group :is(button,select){min-height:30px;font-size:11px;padding:4px 7px}
+.meet-room .whiteboard-pro-group select{background:var(--mt-field);color:var(--mt-ink);border:1px solid var(--mt-line-strong);border-radius:var(--mt-radius-control);max-width:100%}
+.meet-room .whiteboard-pro-group output,.meet-room .whiteboard-pro-group label{font-size:11px;color:var(--mt-muted);white-space:nowrap}
+.meet-room .whiteboard-pro-group label{display:flex;gap:5px;align-items:center}.meet-room .whiteboard-pro-group input[type=checkbox]{width:14px;height:14px;min-height:0;accent-color:var(--mt-accent)}
+@media(max-width:650px){.meet-room .whiteboard-pro-bar{padding:5px 7px;gap:5px}.meet-room .whiteboard-pro-group+.whiteboard-pro-group{border:0;padding-left:0}}
