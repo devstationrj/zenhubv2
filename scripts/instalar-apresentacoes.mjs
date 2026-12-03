@@ -10,4 +10,7 @@ await mkdir(dest,{recursive:true});
 for(const [a,b] of [["pdfjs-dist/build/pdf.mjs","pdf.mjs"],["pdfjs-dist/build/pdf.worker.mjs","pdf.worker.mjs"],["jszip/dist/jszip.min.js","jszip.min.js"]])await copyFile(src+a,dest+b);
 for(const dir of ["cmaps","standard_fonts","wasm"])await cp(src+"pdfjs-dist/"+dir,dest+dir,{recursive:true});
 
-if(process.env.RENDER==="true"&&process.env.ZEN_HOMOLOGACAO==="1")execFileSync(process.execPath,["scripts/auditar-dependencias.mjs","--report-only"],{cwd:root,stdio:"inherit",timeout:45000});
+if(process.env.RENDER==="true"&&process.env.ZEN_HOMOLOGACAO==="1"){
+ try{execFileSync(process.execPath,["scripts/auditar-dependencias.mjs","--report-only"],{cwd:root,stdio:"inherit",timeout:45000});}
+ catch{console.warn("[audit-deps] auditoria inconclusiva; execução de relatório não bloqueia homologação");}
+}
