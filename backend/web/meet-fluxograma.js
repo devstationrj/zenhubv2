@@ -97,7 +97,8 @@ export function alterarFluxo(r,uid,host,acao,d){
   if(!host&&r.board.some(v=>v.tipo==="conector"&&(v.de===o.id||v.para===o.id)&&v.autor!==uid))return err("Uma conexão pertence a outro participante.",403);
   r.board=r.board.filter(v=>v.id!==o.id&&!(v.tipo==="conector"&&(v.de===o.id||v.para===o.id)));r.boardVer++;return null;
  }
- if(acao!=="fluxo_editar"||!color(d.cor)||!label(d.texto))return err("Edição inválida.");
+ if(acao!=="fluxo_editar"||(!shapes.has(o.tipo)&&o.tipo!=="conector")||!color(d.cor)||!label(d.texto))return err("Edição inválida.");
+ if(o.grupo&&shapes.has(o.tipo)&&(d.x!==o.x||d.y!==o.y||d.w!==o.w||d.h!==o.h))return err("Desagrupe ou mova o grupo completo antes de alterar a geometria.",409);
  const props=propriedades(d,o);if(!props)return err("Propriedades inválidas.");
  if(shapes.has(o.tipo)){if(!box(d))return err("Posição inválida.");Object.assign(o,{x:d.x,y:d.y,w:d.w,h:d.h});}
  Object.assign(o,props,{cor:d.cor,texto:d.texto,rev:o.rev+1});r.boardVer++;return null;
