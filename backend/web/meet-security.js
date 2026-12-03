@@ -36,6 +36,10 @@ export function enfileirarSinal(p,alvo,sinal,now=Date.now()){
  if(p.signalBudget.count>=300)return false;
  const entry={de:p.id,instancia:p.instancia,sinal};
  const size=JSON.stringify(entry).length*2;
- if(alvo.fila.length>=128||alvo.fila.reduce((sum,x)=>sum+JSON.stringify(x).length*2,0)+size>524288)return false;
- p.signalBudget.count++;alvo.fila.push(entry);return true;
+ const used=alvo.fila.length===0?0:(alvo.filaBytes??alvo.fila.reduce((sum,x)=>sum+JSON.stringify(x).length*2,0));
+ if(alvo.fila.length>=128||used+size>524288)return false;
+ p.signalBudget.count++;alvo.fila.push(entry);alvo.filaBytes=used+size;return true;
 }
+export function drenarSinais(p){const out=p.fila.splice(0);p.filaBytes=0;return out;}
+export function removerSinaisDe(p,uid){p.fila=p.fila.filter(s=>s.de!==uid);p.filaBytes=p.fila.reduce((n,x)=>n+JSON.stringify(x).length*2,0);}
+
