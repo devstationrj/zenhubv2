@@ -88,7 +88,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
   };
   const conversaAcessivel=async(req,id)=>id?chat.acessoAConversa(banco,req.usuario,id):null;
   const nome=u=>u.responsavel?.nome||u.nome||u.username;
-  const state=(r,ver=-1,anotVer=-1,telaVer=-1)=>(limparRascunhoDeck(r),{id:r.id,titulo:r.titulo,host:r.host,expira:r.expira,limite:r.limite,tipo:r.tipo,chamada:r.chamada||null,modo:media?"sfu":"p2p",orador:r.presentes.has(r.orador)?r.orador:null,participantes:[...r.presentes.values()].map(({id,nome,mao,maoDesde,mute,consent,instancia,camera,microfone,tela,externo})=>({id,nome,mao,maoDesde:mao?maoDesde||0:0,externo:!!externo,mute,consent,instancia,camera:!!camera,microfone:!!microfone,tela:!!tela})),...(ver===r.boardVer?{}:{board:r.board}),boardVer:r.boardVer,boardHistory:boardHistoryState(r),presenterControl:presenterControl(r),telaAnotacoes:estadoTela(r,telaVer),slides:r.slides,slide:r.slide,apresentacao:r.apresentacao?{id:r.apresentacao.id,nome:r.apresentacao.nome,indice:r.apresentacao.indice,total:r.apresentacao.total,documento:r.anotDocumento,bibliotecaSalva:!!biblioteca(r).get(r.anotDocumento)?.salvo,navegacaoLivre:!!r.navegacaoLivre,paginas:paginasDisponiveis(r),anotacoes:estadoAnotacoes(r,anotVer)}:null,chatReuniao:r.chatReuniao||[],rec:r.rec});
+  const state=(r,ver=-1,anotVer=-1,telaVer=-1)=>(limparRascunhoDeck(r),{id:r.id,titulo:r.titulo,host:r.host,expira:r.expira,limite:r.limite,tipo:r.tipo,chamada:r.chamada||null,modo:media?"sfu":"p2p",orador:r.presentes.has(r.orador)?r.orador:null,participantes:[...r.presentes.values()].map(({id,nome,mao,maoDesde,mute,consent,instancia,camera,microfone,tela,externo})=>({id,nome,mao,maoDesde:mao?maoDesde||0:0,externo:!!externo,mute,consent,instancia,camera:!!camera,microfone:!!microfone,tela:!!tela})),...(ver===r.boardVer?{}:{board:r.board}),boardVer:r.boardVer,boardHistory:boardHistoryState(r),presenterControl:presenterControl(r),telaAnotacoes:estadoTela(r,telaVer),slides:r.slides,slide:r.slide,apresentacao:r.apresentacao?{id:r.apresentacao.id,nome:r.apresentacao.nome,indice:r.apresentacao.indice,total:r.apresentacao.total,documento:r.anotDocumento,bibliotecaSalva:!!biblioteca(r).get(r.anotDocumento)?.salvo,navegacaoLivre:!!r.navegacaoLivre,paginas:paginasDisponiveis(r),anotacoes:estadoAnotacoes(r,anotVer)}:null,chatVer:r.chatVer||0,chatReuniao:r.chatReuniao||[],rec:r.rec});
   const noCache=(req,res,next)=>{res.set("Cache-Control","no-store");next();};
   if(media)app.get(base+"sdk/",auth,noCache,(_req,res)=>res.type("application/javascript").sendFile(media.sdkFile));
   app.get(base,auth,noCache,async(req,res)=>{
@@ -409,7 +409,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     const p=r.presentes.get(uid);
     if(!mesmaSessao(p,req)||p.instancia!==req.body.instancia){void auditarMeet({ator:uid,evento:"presenca_negada",tipo:"sala",alvo:r.id,status:409});return fail(res,"Entre novamente na sala.",409);}
     p.ultimo=Date.now();
-    if(acao==="poll"){const sinais=p.fila.splice(0);return res.json({...state(r,Number.isInteger(d.boardVer)?d.boardVer:-1,Number.isInteger(d.anotVer)?d.anotVer:-1,Number.isInteger(d.telaVer)?d.telaVer:-1),sinais});}
+    if(acao==="poll"){const sinais=p.fila.splice(0),snapshot=state(r,Number.isInteger(d.boardVer)?d.boardVer:-1,Number.isInteger(d.anotVer)?d.anotVer:-1,Number.isInteger(d.telaVer)?d.telaVer:-1);if(d.chatVer===snapshot.chatVer)delete snapshot.chatReuniao;return res.json({...snapshot,sinais});}
     if(acao==="sair"){retirarPresenca(r,uid);return res.sendStatus(204);}
     if(acao==="encerrar"){if(!host)return fail(res,"Somente o organizador.",403);if(media)try{await media.encerrar(r.id);}catch{return fail(res,"Não foi possível encerrar a mídia. Tente novamente.",503);}if(r.agendada){await banco.executar("UPDATE core_meet_agenda SET encerrada=1 WHERE id=?",[r.id]);hub?.publicar("agenda");hub?.publicar("visao");}r.encerrada=true;return res.sendStatus(204);}
     if(r.tipo==="particular"&&!["sinal","poll","sair","encerrar","midia"].includes(acao))return fail(res,"Recurso exclusivo de reuniões.",403);
@@ -481,7 +481,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     }else if(acao==="chat_reuniao"){
       const mensagem=txt(d.texto,500);if(!mensagem)return fail(res,"Digite uma mensagem.");
       if(Date.now()-(p.ultimoChat||0)<500)return fail(res,"Aguarde antes de enviar outra mensagem.",429);
-      p.ultimoChat=Date.now();r.chatReuniao??=[];r.chatReuniao.push({id:randomUUID(),autor:uid,nome:p.nome,texto:mensagem,hora:Date.now()});if(r.chatReuniao.length>60)r.chatReuniao.shift();
+      p.ultimoChat=Date.now();r.chatReuniao??=[];r.chatReuniao.push({id:randomUUID(),autor:uid,nome:p.nome,texto:mensagem,hora:Date.now()});if(r.chatReuniao.length>60)r.chatReuniao.shift();r.chatVer=(r.chatVer||0)+1;
     }else if(acao==="parar_apresentacao"){
       if(!host)return fail(res,"Somente o organizador.",403);r.apresentacao=null;trocarDocumento(r,null);r.slides=[];r.slide=0;resetPresenterControl(r);
     }else if(acao==="slides"){
