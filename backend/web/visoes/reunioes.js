@@ -11,7 +11,7 @@ import { chamadoOrigem } from "../../dominio/integracoes-ux.js";
 import { intervaloAgendado, disponibilidadeReunioes } from "../../dominio/disponibilidade.js";
 import { validarPagina, importarGoogleSlides } from "../meet-apresentacoes.js";
 import { biblioteca,guardarPagina,trocarDocumento,paginasDisponiveis,paginaDisponivel } from "../meet-biblioteca.js";
-import { alterarFluxo } from "../meet-fluxograma.js";
+import { alterarQuadro,boardActions,boardHistoryState } from "../meet-fluxograma.js";
 import { estadoAnotacoes, alterarAnotacoes } from "../meet-anotacoes.js";
 const TTL_P2P=2*60*60*1000,TTL_SFU=8*60*60*1000;
 // Convites e vagas simultâneas são limites distintos.
@@ -66,7 +66,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
   };
   const conversaAcessivel=async(req,id)=>id?chat.acessoAConversa(banco,req.usuario,id):null;
   const nome=u=>u.responsavel?.nome||u.nome||u.username;
-  const state=(r,ver=-1,anotVer=-1)=>({id:r.id,titulo:r.titulo,host:r.host,expira:r.expira,limite:r.limite,tipo:r.tipo,chamada:r.chamada||null,modo:media?"sfu":"p2p",orador:r.presentes.has(r.orador)?r.orador:null,participantes:[...r.presentes.values()].map(({id,nome,mao,maoDesde,mute,consent,instancia,camera,microfone,tela,externo})=>({id,nome,mao,maoDesde:mao?maoDesde||0:0,externo:!!externo,mute,consent,instancia,camera:!!camera,microfone:!!microfone,tela:!!tela})),...(ver===r.boardVer?{}:{board:r.board}),boardVer:r.boardVer,slides:r.slides,slide:r.slide,apresentacao:r.apresentacao?{id:r.apresentacao.id,nome:r.apresentacao.nome,indice:r.apresentacao.indice,total:r.apresentacao.total,documento:r.anotDocumento,navegacaoLivre:!!r.navegacaoLivre,paginas:paginasDisponiveis(r),anotacoes:estadoAnotacoes(r,anotVer)}:null,chatReuniao:r.chatReuniao||[],rec:r.rec});
+  const state=(r,ver=-1,anotVer=-1)=>({id:r.id,titulo:r.titulo,host:r.host,expira:r.expira,limite:r.limite,tipo:r.tipo,chamada:r.chamada||null,modo:media?"sfu":"p2p",orador:r.presentes.has(r.orador)?r.orador:null,participantes:[...r.presentes.values()].map(({id,nome,mao,maoDesde,mute,consent,instancia,camera,microfone,tela,externo})=>({id,nome,mao,maoDesde:mao?maoDesde||0:0,externo:!!externo,mute,consent,instancia,camera:!!camera,microfone:!!microfone,tela:!!tela})),...(ver===r.boardVer?{}:{board:r.board}),boardVer:r.boardVer,boardHistory:boardHistoryState(r),slides:r.slides,slide:r.slide,apresentacao:r.apresentacao?{id:r.apresentacao.id,nome:r.apresentacao.nome,indice:r.apresentacao.indice,total:r.apresentacao.total,documento:r.anotDocumento,navegacaoLivre:!!r.navegacaoLivre,paginas:paginasDisponiveis(r),anotacoes:estadoAnotacoes(r,anotVer)}:null,chatReuniao:r.chatReuniao||[],rec:r.rec});
   const noCache=(req,res,next)=>{res.set("Cache-Control","no-store");next();};
   if(media)app.get(base+"sdk/",auth,noCache,(_req,res)=>res.type("application/javascript").sendFile(media.sdkFile));
   app.get(base,auth,noCache,async(req,res)=>{
@@ -354,16 +354,9 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
       const alvos=[...r.presentes.values()].filter(q=>q.id!==uid&&(d.todos===true||q.id===Number(d.id)));
       if(media)try{await media.silenciar(r.id,alvos.map(q=>q.id));}catch{return fail(res,"Não foi possível silenciar pelo servidor de mídia.",503);}
       for(const q of alvos)q.mute++;
-    }else if(["fluxo_criar","fluxo_editar","fluxo_excluir","fluxo_organizar","fluxo_modelo","fluxo_estrutura"].includes(acao)){
+    }else if(boardActions.has(acao)){
       if(ator.externo)return fail(res,"Quadro indisponível para convidados externos.",403);
-      const erro=alterarFluxo(r,uid,host,acao,d);if(erro)return fail(res,erro.erro,erro.status);
-    }else if(acao==="desenhar"){
-      const pts=d.pontos;
-      if(!Array.isArray(pts)||pts.length<2||pts.length>200||pts.some(v=>!Array.isArray(v)||v.length!==2||v.some(n=>typeof n!=="number"||n<0||n>1))||!/^#[0-9a-f]{6}$/i.test(d.cor)||r.board.length>=250)return fail(res,"Traço inválido ou quadro cheio.");
-      r.board.push({pontos:pts,cor:d.cor});r.boardVer++;
-    }else if(acao==="limpar_quadro"){
-      if(!host)return fail(res,"Somente o organizador limpa o quadro.",403);
-      r.board=[];r.boardVer++;
+      const erro=alterarQuadro(r,uid,host,acao,d);if(erro)return fail(res,erro.erro,erro.status);
     }else if(acao==="presenter_exportar"){
       if(!host)return fail(res,"Somente o organizador.",403);
       const doc=biblioteca(r).get(d.documento);
