@@ -37,12 +37,22 @@ test("Meetings Core: perfis, preferências, qualidade, volume e recuperação",(
  assert.equal(core.speaker(first,[{id:2,level:.5}],3500).id,2);
  assert.equal(core.speaker(first,[],4000),null);
 });
-test("fila de fala: indicador ancorado no botão Pessoas sem colidir com o lobby",()=>{
+test("fila de fala: posição individual, ordem e atualização",()=>{
+ const context={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-core.js","utf8"),context);
+ const core=context.window.ZenMeetCore;
+ const users=[{id:3,mao:true,maoDesde:300},{id:2,mao:true,maoDesde:100},{id:1,mao:true,maoDesde:200},{id:4,mao:false,maoDesde:50}];
+ const queue=core.handQueue(users);
+ assert.equal(queue.map(p=>p.id).join(","),"2,1,3");
+ assert.equal(core.handPosition(queue,3),3);assert.equal(core.handPosition(queue,4),0);
+ const next=core.handQueue(users.filter(p=>p.id!==2));assert.equal(core.handPosition(next,3),2);
+ assert.equal(core.handPosition(core.handQueue([]),3),0);
  const css=readFileSync("frontend/static/css/meet-palco-fila.css","utf8");
- assert.match(css,/\.meet-people-control \.meet-queue-dock\{[^}]*left:auto;right:0;top:-10px/);
- assert.match(css,/\.meet-queue-dock \.meet-hand-number\{[^}]*right:0;top:0/);
- assert.match(css,/\.meet-people-control:has\(\.meet-queue-dock:not\(\[hidden\]\)\) \.meet-lobby-badge\{top:auto;bottom:-4px;right:0/);
- assert.doesNotMatch(css,/\.meet-queue-dock\{[^}]*left:-\d/);
+ assert.match(css,/\.meet-hand-icon\{[^}]*position:relative/);
+ assert.match(css,/\.meet-hand-number\{[^}]*border-radius:0;background:transparent;color:inherit/);
+ assert.doesNotMatch(css,/\.meet-queue-dock/);
+ const template=readFileSync("frontend/templates/paginas/reuniao.html","utf8");
+ assert.match(template,/<sup class="meet-hand-number" data-own-hand-position aria-hidden="true" hidden>/);
+ assert.doesNotMatch(template,/data-hands-alert/);
 });
 test("design system Meetings: tokens resolvidos e contraste dos pares essenciais",()=>{
  const files=["reunioes","meetings-v2","presenter-v2","meetings-comfort","presenter-studio","whiteboard","meet-chat-drawer","meet-participantes","meet-prejoin","meet-palco-fila","meet-theme"];
@@ -181,6 +191,8 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
   assert.equal((page.texto.match(/<option value="fullhd">/g)||[]).length,2);
   assert.match(page.texto,/data-core-reconnect hidden/);
   assert.match(page.texto,/data-chat-hands hidden/);
+  assert.match(page.texto,/data-own-hand-position aria-hidden="true" hidden/);
+  assert.doesNotMatch(page.texto,/data-hands-alert/);
   assert.match(page.texto,/data-board-prop="corTexto"/);
   assert.match(page.texto,/data-board-prop="preenchimento"/);
   assert.match(page.texto,/data-board-prop="fonte"/);
