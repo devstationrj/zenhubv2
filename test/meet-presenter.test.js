@@ -5,6 +5,7 @@ import {readFileSync} from "node:fs";
 import vm from "node:vm";
 import {subir} from "./apoio-web.js";
 import {guardarPagina,trocarDocumento,paginaDisponivel,paginasDisponiveis,presenterControl,alterarControlePresenter,alterarPaginaSobDemanda,bibliotecaDeck} from "../backend/web/meet-biblioteca.js";
+import {gerirBibliotecaCentral,listarBibliotecaCentral,combinarBiblioteca} from "../backend/web/meet-library-acl.js";
 import {alterarAnotacoes,estadoAnotacoes,atualizarTela,estadoTela,alterarTela} from "../backend/web/meet-anotacoes.js";
 import {alterarFluxo,alterarQuadro,boardHistoryState,arquivarQuadro,bibliotecaQuadro} from "../backend/web/meet-fluxograma.js";
 import {urlGoogleSlides} from "../backend/web/meet-apresentacoes.js";
@@ -514,8 +515,8 @@ test("Biblioteca: snapshots privados, acesso por setor, cópia e revogação",as
 
 test("Biblioteca de apresentações: rascunho, autorização e abertura atômica",async()=>{
  const rows=[],profiles={1:{setor:"ti"},2:{setor:"ti"},3:{setor:"financeiro"}},db={
-  um:async(sql,args)=>sql.includes("core_corp_perfil")?profiles[args[0]]:rows.find(x=>x.id===args[0]),
-  consultar:async(sql,args)=>sql.includes("WHERE owner_id=")?rows.filter(x=>x.owner_id===args[0]):rows.filter(x=>x.setor===args[0]&&x.owner_id!==args[1]),
+  um:async(sql,args)=>sql.includes("core_corp_perfil")?profiles[args[0]]:sql.includes("core_meet_deck_acesso")?undefined:rows.find(x=>x.id===args[0]),
+  consultar:async(sql,args)=>sql.includes("core_meet_deck_acesso")?[]:sql.includes("WHERE owner_id=")?rows.filter(x=>x.owner_id===args[0]):rows.filter(x=>x.setor===args[0]&&x.owner_id!==args[1]),
   executar:async(sql,args)=>{if(sql.startsWith("INSERT")){const [id,owner_id,slot,titulo,setor,conteudo,tamanho,paginas,criado]=args;rows.push({id,owner_id,slot,titulo,setor,conteudo,tamanho,paginas,criado});return {alterados:1};}if(sql.startsWith("UPDATE")){const x=rows.find(x=>x.id===args[1]&&x.owner_id===args[2]);if(x)x.setor=args[0];return {alterados:x?1:0};}return {alterados:0};}
  };
  let n=0;const uuid=()=> "00000000-0000-4000-8000-"+String(++n).padStart(12,"0"),room=uid=>({host:uid,presentes:new Map([[uid,{id:uid,instancia:"a"}]]),slides:[],slide:0});
@@ -541,4 +542,27 @@ test("Biblioteca de apresentações: rascunho, autorização e abertura atômica
  const partial=await call(a,"deck_iniciar",{titulo:"Rascunho",total:1,acesso:"privado"});assert.ok(partial.id);a.deckDraft.expira=Date.now()-1;
  assert.equal((await call(a,"deck_pagina",{id:partial.id,indice:0,jpeg:"ok"})).status,409);assert.equal(a.deckDraft,null);
  const next=await call(a,"deck_iniciar",{titulo:"Cancelar",total:1,acesso:"privado"});assert.ok(next.id);assert.equal((await call(a,"deck_cancelar",{id:next.id})).cancelado,true);assert.equal(a.deckDraft,null);
+});
+
+test("Biblioteca central: compartilhamento individual independente, revogação e isolamento",async t=>{
+ const s=await subir();t.after(()=>s.encerrar());
+ const a=await s.criarConta("acl-owner","Administracao",{superusuario:true}),b=await s.criarConta("acl-recipient","Administracao",{superusuario:true}),c=await s.criarConta("acl-other","Administracao",{superusuario:true});
+ for(const [uid,setor] of [[a,"ti"],[b,"financeiro"],[c,"financeiro"]])await s.banco.executar("INSERT INTO core_corp_perfil(usuario_id,setor,papel) VALUES (?,?,?) ON CONFLICT(usuario_id) DO UPDATE SET setor=excluded.setor,papel=excluded.papel",[uid,setor,"colaborador"]);
+ const r={board:[],boardVer:0};assert.equal(alterarQuadro(r,a,true,"fluxo_criar",{tipo:"processo",x:.1,y:.1,w:.2,h:.2,cor:"#345fc9",texto:"Confidencial"}),null);
+ const saved=await bibliotecaQuadro(s.banco,r,a,true,"quadro_bib_salvar",{titulo:"Quadro ACL",acesso:"privado",boardVer:r.boardVer});assert.ok(saved.id);
+ const owner=s.navegador(),recipient=s.navegador(),other=s.navegador();await owner.entrar("acl-owner");await recipient.entrar("acl-recipient");await other.entrar("acl-other");
+ const url="/chat/reunioes/biblioteca/";assert.match((await owner.get(url)).texto,/Quadro ACL/);assert.doesNotMatch((await recipient.get(url)).texto,/Quadro ACL/);
+ assert.equal((await recipient.post(url+"quadro/",{id:saved.id,acao:"conceder",usuario:String(c)})).status,404);
+ assert.equal((await owner.post(url+"quadro/",{id:saved.id,acao:"conceder",usuario:String(b)})).status,303);
+ assert.match((await recipient.get(url)).texto,/Quadro ACL/);assert.doesNotMatch((await other.get(url)).texto,/Quadro ACL/);
+ const list=await bibliotecaQuadro(s.banco,{board:[],boardVer:0},b,true,"quadro_bib_listar",{});assert.equal(list.registros[0].individual,true);
+ const target={board:[],boardVer:0};assert.equal((await bibliotecaQuadro(s.banco,target,b,true,"quadro_bib_abrir",{id:saved.id,boardVer:0,confirmar:true})).aberto,true);
+ assert.equal((await owner.post(url+"quadro/",{id:saved.id,acao:"setor",acesso:"privado"})).status,303);assert.match((await recipient.get(url)).texto,/Quadro ACL/);
+ assert.equal((await owner.post(url+"quadro/",{id:saved.id,acao:"revogar",usuario:String(b)})).status,303);assert.doesNotMatch((await recipient.get(url)).texto,/Quadro ACL/);assert.equal(target.board.length,1);
+ assert.equal((await gerirBibliotecaCentral(s.banco,b,"quadro",{id:saved.id,acao:"excluir"})).status,404);
+ const d=await listarBibliotecaCentral(s.banco,a);assert.equal(d.grupos[0].itens[0].acessos.length,0);
+});
+test("Biblioteca central: mescla permissões sem duplicar entradas",()=>{
+ const a={id:"a"},b={id:"b"},c={id:"c"};
+ const list=combinarBiblioteca([a],[b],[b,c]);assert.equal(list.length,3);assert.equal(list[0].proprio,true);assert.equal(list[1].porSetor,true);assert.equal(list[1].individual,true);assert.equal(list[2].individual,true);
 });
