@@ -28,7 +28,8 @@
     "postinstall": "npm run preparar:apresentacoes",
     "auditar:dependencias": "node scripts/auditar-dependencias.mjs",
     "meet:criptografia": "node scripts/meet-criptografia.mjs",
-    "meet:backup:sqlite": "node scripts/meet-backup-sqlite.mjs"
+    "meet:backup:sqlite": "node scripts/meet-backup-sqlite.mjs",
+    "meet:benchmark": "node scripts/meet-benchmark.mjs"
   },
   "dependencies": {
     "busboy": "^1.6.0",
