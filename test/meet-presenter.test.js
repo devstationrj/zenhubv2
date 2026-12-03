@@ -927,3 +927,12 @@ test("Quiet Stage: kebab fecha fora e Escape restaura foco",()=>{
  menu.open=true;let prevented=false,stopped=false;events.keydown({target:inside,key:"Escape",preventDefault(){prevented=true;},stopPropagation(){stopped=true;}});
  assert.equal(menu.open,false);assert.equal(summary.focused,true);assert.equal(prevented,true);assert.equal(stopped,true);
 });
+
+test("Quiet Stage: quadro, configurações e gravação acessíveis diretamente na dock",()=>{
+ const html=readFileSync("frontend/templates/paginas/reuniao.html","utf8"),dock=html.slice(html.indexOf('class="meet-dock"'),html.indexOf("</footer>",html.indexOf('class="meet-dock"'))),i=dock.indexOf('<details class="meet-more-menu meet-dock-more">'),primary=dock.slice(0,i),more=dock.slice(i);
+ for(const action of ["mic","cam","share","hand","people","slides","board","devices","rec"])assert.ok(primary.includes('controle("'+action+'"'),action);
+ assert.match(primary,/{% if not particular and not externo %}{{ controle\("board"/);
+ assert.match(primary,/{% if not particular and sala_host %}{{ controle\("rec","Solicitar gravação"/);
+ for(const action of ["board","devices","rec"])assert.ok(!more.includes('controle("'+action+'"'),action);
+ assert.ok(!more.includes('<span data-label>Mais</span>'));assert.match(more,/aria-label="Mais opções"/);assert.match(more,/data-action="end"/);assert.match(more,/data-action="withdraw"/);assert.match(more,/controle\("leave"/);
+});
