@@ -9,6 +9,39 @@ function propriedades(d,old={}){
 export function alterarFluxo(r,uid,host,acao,d){
  const err=(erro,status=400)=>({erro,status});
  const get=id=>typeof id==="string"&&/^[0-9a-f-]{36}$/.test(id)?r.board.find(o=>o.id===id):null,node=id=>{const o=get(id);return o&&shapes.has(o.tipo)?o:null;};
+ // Structural commands use an exact board revision and complete groups.
+ if(acao==="fluxo_estrutura"){
+  if(d.boardVer!==r.boardVer)return err("Quadro atualizado. Selecione novamente.",409);
+  if(!["group","ungroup","front","back","duplicate"].includes(d.op)||!Array.isArray(d.itens)||!d.itens.length||d.itens.length>50||new Set(d.itens.map(v=>v?.id)).size!==d.itens.length)return err("Seleção inválida.");
+  const selected=[];
+  for(const v of d.itens){const o=v&&node(v.id);if(!o||o.rev!==v.rev)return err("Seleção desatualizada.",409);if(!host&&o.autor!==uid)return err("Sem permissão para editar a seleção.",403);selected.push(o);}
+  const ids=new Set(selected.map(o=>o.id)),groups=new Set(selected.map(o=>o.grupo).filter(Boolean));
+  if(r.board.some(o=>o.grupo&&groups.has(o.grupo)&&!ids.has(o.id)))return err("Selecione todos os membros do grupo.",409);
+  if(d.op==="group"){
+   if(selected.length<2||groups.size)return err("Selecione dois ou mais blocos sem grupo.");
+   const grupo=randomUUID();for(const o of selected){o.grupo=grupo;o.rev++;}
+  }else if(d.op==="ungroup"){
+   if(!groups.size)return err("Nenhum grupo selecionado.");
+   for(const o of selected)if(o.grupo){delete o.grupo;o.rev++;}
+  }else if(d.op==="front"||d.op==="back"){
+   const nodes=r.board.filter(o=>shapes.has(o.tipo)),a=nodes.filter(o=>ids.has(o.id)),b=nodes.filter(o=>!ids.has(o.id));
+   const ordered=d.op==="front"?[...b,...a]:[...a,...b];let i=0;
+   r.board=r.board.map(o=>shapes.has(o.tipo)?ordered[i++]:o);
+   for(const o of selected)o.rev++;
+  }else{
+   const links=r.board.filter(o=>o.tipo==="conector"&&ids.has(o.de)&&ids.has(o.para));
+   if(links.some(o=>!host&&o.autor!==uid))return err("Uma conexão interna pertence a outro participante.",403);
+   if(r.board.length+selected.length+links.length>250||selected.length+links.length>50)return err("Limite de duplicação atingido.",409);
+   const minX=Math.min(...selected.map(o=>o.x)),minY=Math.min(...selected.map(o=>o.y)),maxX=Math.max(...selected.map(o=>o.x+o.w)),maxY=Math.max(...selected.map(o=>o.y+o.h));
+   const offset=(min,max)=>max<=.97?.03:min>=.03?-.03:0,dx=offset(minX,maxX),dy=offset(minY,maxY);
+   if(!dx&&!dy)return err("Sem espaço para deslocar a cópia.");
+   const copies=new Map(selected.map(o=>[o.id,randomUUID()])),groupIds=new Map([...groups].map(g=>[g,randomUUID()]));
+   const cloned=r.board.filter(o=>ids.has(o.id)).map(o=>{const v={...o,id:copies.get(o.id),autor:uid,rev:1,x:o.x+dx,y:o.y+dy};if(o.grupo)v.grupo=groupIds.get(o.grupo);return v;});
+   if(cloned.some(o=>!box(o)))return err("Cópia fora do quadro.");
+   r.board.push(...cloned,...links.map(o=>({...o,id:randomUUID(),autor:uid,rev:1,de:copies.get(o.de),para:copies.get(o.para)})));
+  }
+  r.boardVer++;return null;
+ }
  // Atomic edit of positions. All objects must still have the expected revision.
  if(acao==="fluxo_organizar"){
   if(!Array.isArray(d.itens)||!d.itens.length||d.itens.length>50||new Set(d.itens.map(x=>x?.id)).size!==d.itens.length)return err("Seleção inválida.");
@@ -17,6 +50,11 @@ export function alterarFluxo(r,uid,host,acao,d){
    if(!host&&o.autor!==uid)return err("Você não pode mover todos os objetos selecionados.",403);
    if(!box({...o,x:v.x,y:v.y}))return err("Posição fora do quadro.");
    changes.push([o,v]);
+  }
+  const byId=new Map(changes.map(([o,v])=>[o.id,v]));
+  for(const [o,v] of changes)if(o.grupo){
+   const dx=v.x-o.x,dy=v.y-o.y;
+   if(r.board.some(n=>n.grupo===o.grupo&&(!byId.has(n.id)||Math.abs(byId.get(n.id).x-n.x-dx)>1e-8||Math.abs(byId.get(n.id).y-n.y-dy)>1e-8)))return err("Mova o grupo completo sem alterar sua geometria.",409);
   }
   for(const [o,v] of changes){o.x=v.x;o.y=v.y;o.rev++;}
   r.boardVer++;return null;
@@ -53,6 +91,7 @@ export function alterarFluxo(r,uid,host,acao,d){
  if(!host&&o.autor!==uid)return err("Apenas o autor ou organizador pode editar.",403);
  if(d.rev!==o.rev)return err("Objeto atualizado por outro participante. Selecione novamente.",409);
  if(acao==="fluxo_excluir"){
+  if(o.grupo)return err("Desagrupe os blocos antes de excluir.",409);
   r.board=r.board.filter(v=>v.id!==o.id&&!(v.tipo==="conector"&&(v.de===o.id||v.para===o.id)));r.boardVer++;return null;
  }
  if(acao!=="fluxo_editar"||!color(d.cor)||!label(d.texto))return err("Edição inválida.");
