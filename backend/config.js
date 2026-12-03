@@ -78,6 +78,7 @@ export function montarConfig(env = process.env, raiz = RAIZ) {
   if(env.MFA_KEY&&!mfaKey)throw Error("MFA_KEY inválida: use 32 bytes aleatórios em base64url.");
   return {
     meetGooglePicker: configuracaoMeetGoogle(env),
+    meetOriginais: env.MEET_ORIGINAIS_ENABLED==="1",
     mfaKey,
     mfaPiloto: Boolean(mfaKey && env.MFA_PILOTO==="1" && (debug || /^postgres(ql)?:/.test(env.DATABASE_URL||""))),
     debug,
