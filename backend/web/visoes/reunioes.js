@@ -139,7 +139,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
   };
   async function receberOriginal(req,res,id=null){
     let nome;try{nome=decodeURIComponent(String(req.headers["x-zen-filename"]||""));}catch{return fail(res,"Nome inválido.",400);}
-    const result=await salvarOriginal(banco,Number(req.usuario.id),nome,req.body,{id,esperada:id?Number(req.headers["x-zen-version"]):null});
+    const result=await salvarOriginal(banco,Number(req.usuario.id),nome,req.body,{id,esperada:id?Number(req.headers["x-zen-version"]):null,sessaoHash:req.sessao?.idHash||""});
     await auditarMeet({ator:Number(req.usuario.id),evento:id?"original_version":"original_upload",tipo:"original",alvo:result.id||id,status:result.erro?result.status:201});
     if(result.erro)return fail(res,result.erro,result.status);
     return res.status(201).json(result);
