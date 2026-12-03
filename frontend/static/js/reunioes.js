@@ -692,7 +692,7 @@ const objects=()=> (state?.board||[]).filter(o=>o.id&&!Array.isArray(o.pontos));
 const editable=o=>!!o&&(host||o.autor===uid);
 const selected=()=>objects().find(o=>o.id===boardSelected);
 function setBoardTool(t){
- boardInspectorOpen=t==="select";boardTool=t;toolInput.value=t;for(const b of root.querySelectorAll("[data-board-quick]"))b.setAttribute("aria-pressed",String(b.dataset.boardQuick===t));canvas.dataset.tool=t;boardLink=null;boardSelected=null;boardMulti.clear();boardSelectedRevision=null;boardOptionsSignature="";
+ boardInspectorOpen=t==="select"&&$("[data-board-panel]").clientWidth>=760;boardTool=t;toolInput.value=t;for(const b of root.querySelectorAll("[data-board-quick]"))b.setAttribute("aria-pressed",String(b.dataset.boardQuick===t));canvas.dataset.tool=t;boardLink=null;boardSelected=null;boardMulti.clear();boardSelectedRevision=null;boardOptionsSignature="";
  boardHelp.textContent=t==="erase"?"Borracha: clique em uma forma, conexão ou traço inteiro. Somente o autor ou organizador pode apagar.":t==="pen"?"Caneta: desenhe livremente.":t==="pan"?"Arraste para navegar pelo quadro ampliado.":t==="select"?"Clique para selecionar; Shift + clique ou arraste em área vazia para selecionar vários.":t==="conector"?"Clique no bloco de origem e depois no de destino.":"Arraste no quadro para inserir a forma. Depois selecione o objeto para editar seu texto.";
  drawBoard();
 }
@@ -740,7 +740,7 @@ async function boardAct(action,data){
 toolInput.addEventListener("change",()=>{cancelBoardStroke();boardGesture=null;setBoardTool(toolInput.value);});
 for(const b of root.querySelectorAll("[data-board-quick]"))b.addEventListener("click",()=>{cancelBoardStroke();setBoardTool(b.dataset.boardQuick);});
 function closeBoardInspector(focus=false){boardInspectorOpen=false;refreshBoardInspector();if(focus)$("[data-board-inspector-toggle]").focus();}
-$("[data-board-inspector-toggle]").onclick=()=>{if(boardTool!=="select"){cancelBoardStroke();setBoardTool("select");}else{boardInspectorOpen=!boardInspectorOpen;refreshBoardInspector();}if(boardInspectorOpen)objectInput.focus();};
+$("[data-board-inspector-toggle]").onclick=()=>{if(boardTool!=="select"){cancelBoardStroke();setBoardTool("select");boardInspectorOpen=true;refreshBoardInspector();}else{boardInspectorOpen=!boardInspectorOpen;refreshBoardInspector();}if(boardInspectorOpen)objectInput.focus();};
 $("[data-board-inspector-close]").onclick=()=>closeBoardInspector(true);
 objectInput.addEventListener("change",()=>selectBoardObject(objectInput.value||null));
 $("[data-board-save]").addEventListener("click",()=>{const o=selected();if(editable(o)){for(const e of boardProps)if(!e.disabled&&!e.checkValidity()){e.reportValidity();return;}boardAct("fluxo_editar",boardPayload(o));}});
@@ -861,7 +861,8 @@ async function changeBoardLibrary(action,data){
  catch(e){if(session===epoch)$("[data-board-library-status]").textContent=e.message;}
  finally{if(session===epoch)libraryBusy=false;}
 }
-$("[data-board-library-open]")?.addEventListener("click",()=>{if(!joined||!host)return;boardLibrary.showModal();refreshBoardLibrary();});
+$("[data-board-library-open]")?.addEventListener("click",()=>{if(!joined||!host)return;const menu=$(".whiteboard-more");if(menu)menu.open=false;boardLibrary.showModal();refreshBoardLibrary();});
+boardLibrary?.addEventListener("close",()=>{if(joined&&!$("[data-board-panel]").hidden)$(".whiteboard-more>summary")?.focus();});
 $("[data-board-library-close]")?.addEventListener("click",()=>boardLibrary.close());
 $("[data-board-library-save]")?.addEventListener("click",async()=>{
  if(!joined||!host||boardBusy||libraryBusy)return;
