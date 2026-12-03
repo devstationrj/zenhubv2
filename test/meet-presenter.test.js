@@ -891,3 +891,19 @@ test("04C.4: contratos de biblioteca, agenda, histórico e convidados",()=>{
  for(const html of [lib,agenda,history]){assert.match(html,/data-meet-filter-root/);assert.match(html,/data-meet-filter-row/);assert.match(html,/data-meet-filter-controls hidden/);assert.match(html,/js\/meet-management.js/);}
  assert.match(lib,/name="acao" value="conceder"/);assert.match(lib,/name="acao" value="revogar"/);assert.match(lib,/name="acao" value="excluir"/);assert.match(lib,/data-original-upload/);assert.match(agenda,/Confirmar cancelamento/);assert.match(guest,/data-lobby-approved/);assert.match(guest,/data-lobby-skeleton/);assert.match(guest,/data-meet-confirm/);
 });
+
+test("04C.4: atualização de filtros, reset e confirmação sem rede",()=>{
+ const make=(dataset={})=>({dataset,hidden:false,value:"",textContent:"",events:{},addEventListener(k,fn){this.events[k]=fn;},focus(){this.focused=true;}});
+ const a=make({name:"Plano de ação",kind:"deck",scope:"own"}),b=make({name:"Fluxo comercial",kind:"quadro",scope:"shared"}),q=make(),k=make(),s=make(),controls=make(),count=make(),empty=make(),reset=make(),form=make({meetConfirm:"Confirmar?"});
+ const groupA=make(),groupB=make();groupA.querySelector=()=>a.hidden?null:a;groupB.querySelector=()=>b.hidden?null:b;
+ const selectors={"[data-meet-filter-controls]":controls,"[data-meet-filter-query]":q,"[data-meet-filter-kind]":k,"[data-meet-filter-scope]":s,"[data-meet-filter-count]":count,"[data-meet-filter-empty]":empty};
+ const area={querySelector:sel=>selectors[sel],querySelectorAll:sel=>sel==="[data-meet-filter-row]"?[a,b]:sel==="[data-meet-filter-group]"?[groupA,groupB]:[reset]};
+ let prevented=false,allow=false;
+ const document={querySelectorAll:sel=>sel==="[data-meet-filter-root]"?[area]:[form]};
+ vm.runInNewContext(readFileSync("frontend/static/js/meet-management.js","utf8"),{window:{document,confirm:()=>allow}});
+ assert.equal(count.textContent,"2 de 2 resultados");
+ q.value="acao";q.events.input();assert.equal(a.hidden,false);assert.equal(b.hidden,true);assert.equal(groupB.hidden,true);
+ s.value="shared";s.events.change();assert.equal(empty.hidden,false);assert.equal(count.textContent,"0 de 2 resultados");
+ reset.events.click();assert.equal(q.focused,true);assert.equal(a.hidden,false);assert.equal(b.hidden,false);assert.equal(groupB.hidden,false);assert.equal(empty.hidden,true);
+ form.events.submit({preventDefault(){prevented=true;}});assert.equal(prevented,true);prevented=false;allow=true;form.events.submit({preventDefault(){prevented=true;}});assert.equal(prevented,false);
+});
