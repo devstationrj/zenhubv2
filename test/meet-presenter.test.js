@@ -6,7 +6,7 @@ import vm from "node:vm";
 import {subir} from "./apoio-web.js";
 import {guardarPagina,trocarDocumento,paginaDisponivel,paginasDisponiveis,presenterControl,alterarControlePresenter,alterarPaginaSobDemanda} from "../backend/web/meet-biblioteca.js";
 import {alterarAnotacoes,estadoAnotacoes,atualizarTela,estadoTela,alterarTela} from "../backend/web/meet-anotacoes.js";
-import {alterarFluxo,alterarQuadro,boardHistoryState} from "../backend/web/meet-fluxograma.js";
+import {alterarFluxo,alterarQuadro,boardHistoryState,arquivarQuadro,bibliotecaQuadro} from "../backend/web/meet-fluxograma.js";
 import {urlGoogleSlides} from "../backend/web/meet-apresentacoes.js";
 test("scripts do presenter têm sintaxe válida",()=>{
  for(const path of ["frontend/static/js/reunioes.js","frontend/static/js/meet-anotacoes.js","frontend/static/js/meet-importar.js","frontend/static/js/meet-exportar.js","frontend/static/js/meet-whiteboard.js","frontend/static/js/meet-core.js"])execFileSync(process.execPath,["--check",path]);
@@ -456,4 +456,27 @@ test("Presenter: página inédita sob demanda, autorização, cancelamento e res
  assert.equal(act(1,"presenter_entregar_pagina",{...response,pedido:q.id,indice:1}).status,409);
  assert.equal(act(2,"presenter_pedir_pagina",{documento:"doc",pagina:r.apresentacao.id,indice:1}),null);
  r.presentes.delete(1);assert.equal(presenterControl(r).pendente,null);assert.equal(act(2,"presenter_pedir_pagina",{documento:"doc",pagina:r.apresentacao.id,indice:1}).status,409);
+});
+
+test("Biblioteca: snapshots privados, acesso por setor, cópia e revogação",async t=>{
+ const s=await subir();t.after(()=>s.encerrar());
+ const a=await s.criarConta("library-owner","Administracao",{superusuario:true}),b=await s.criarConta("library-peer","Administracao",{superusuario:true}),c=await s.criarConta("library-other","Administracao",{superusuario:true});
+ for(const [uid,setor] of [[a,"ti"],[b,"ti"],[c,"financeiro"]])await s.banco.executar("INSERT INTO core_corp_perfil(usuario_id,setor,papel) VALUES (?,?,?) ON CONFLICT(usuario_id) DO UPDATE SET setor=excluded.setor,papel=excluded.papel",[uid,setor,"colaborador"]);
+ const r={board:[],boardVer:0};assert.equal(alterarQuadro(r,a,true,"fluxo_criar",{tipo:"processo",x:.1,y:.1,w:.2,h:.2,cor:"#345fc9",texto:"Processo"}),null);
+ const call=(uid,acao,d={},room=r,host=true)=>bibliotecaQuadro(s.banco,room,uid,host,acao,d);
+ assert.equal((await call(b,"quadro_bib_listar",{},r,false)).status,403);
+ assert.equal((await call(a,"quadro_bib_salvar",{titulo:"Teste",acesso:"privado",boardVer:0})).status,409);
+ const saved=await call(a,"quadro_bib_salvar",{titulo:"Teste",acesso:"privado",boardVer:r.boardVer});assert.ok(saved.id);
+ assert.equal((await call(a,"quadro_bib_listar")).registros.length,1);assert.equal((await call(b,"quadro_bib_listar")).registros.length,0);
+ const target={board:[],boardVer:0};assert.equal((await call(b,"quadro_bib_abrir",{id:saved.id,boardVer:0,confirmar:true},target)).status,404);
+ assert.equal((await call(a,"quadro_bib_acesso",{id:saved.id,acesso:"setor"})).atualizado,true);
+ assert.equal((await call(b,"quadro_bib_listar")).registros.length,1);assert.equal((await call(c,"quadro_bib_listar")).registros.length,0);
+ assert.equal((await call(b,"quadro_bib_excluir",{id:saved.id})).status,403);
+ assert.equal((await call(b,"quadro_bib_abrir",{id:saved.id,boardVer:0},target)).status,400);
+ assert.equal((await call(b,"quadro_bib_abrir",{id:saved.id,boardVer:0,confirmar:true},target)).aberto,true);
+ assert.equal(target.board[0].autor,b);assert.notEqual(target.board[0].id,r.board[0].id);
+ assert.equal((await call(a,"quadro_bib_acesso",{id:saved.id,acesso:"privado"})).atualizado,true);
+ assert.equal((await call(b,"quadro_bib_abrir",{id:saved.id,boardVer:target.boardVer,confirmar:true},target)).status,404);
+ assert.equal((await call(a,"quadro_bib_excluir",{id:saved.id})).excluido,true);assert.equal(target.board.length,1);
+ const archive=arquivarQuadro(r.board);assert.ok(!JSON.stringify(archive).includes(r.board[0].id));assert.ok(!JSON.stringify(archive).includes('"autor"'));
 });
