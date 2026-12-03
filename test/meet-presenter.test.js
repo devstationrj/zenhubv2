@@ -838,3 +838,10 @@ test("04C.1: app shell, carregamento real e contratos de drawer",()=>{
  assert.match(js,/function closeSidePanel/);assert.match(js,/drawerTrigger\(action\)\?\.focus\(\)/);assert.match(js,/focusin/);
  assert.match(css,/--mt-space-6:32px/);assert.match(css,/--mt-control-size:44px/);assert.match(css,/prefers-reduced-motion:reduce/);assert.match(css,/meet-side-expanded/);
 });
+
+test("04C.2: contratos do Presenter, estados e navegação por teclado",()=>{
+ const html=readFileSync("frontend/templates/paginas/reuniao.html","utf8"),js=readFileSync("frontend/static/js/reunioes.js","utf8"),css=readFileSync("frontend/static/css/presenter-studio.css","utf8");
+ for(const id of ["presenter-import","presenter-library","presenter-notes"]){assert.ok(html.includes('id="'+id+'"'));assert.ok(html.includes('aria-controls="'+id+'"'));}
+ for(const key of ["data-present-notes-close","data-local-library-empty","data-deck-skeleton","data-present-next-empty","data-present-feedback"])assert.ok(html.includes(key));
+ assert.match(js,/function setPresenterPanel/);assert.match(js,/presenterReturnFocus\(presenterOpen\[0\]\)/);assert.match(js,/list.setAttribute\("aria-busy","true"\)/);assert.match(js,/b.setAttribute\("aria-busy","false"\)/);assert.match(css,/@container \(min-width: 760px\)/);assert.match(css,/presenter-tool-heading/);
+});
