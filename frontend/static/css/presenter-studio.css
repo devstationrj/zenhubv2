@@ -106,3 +106,44 @@
 .meet-room .presenter-control-strip select{max-width:200px;background:var(--mt-field);color:var(--mt-ink);border:1px solid var(--mt-line-strong);border-radius:6px;padding:4px}
 
 .meet-room .deck-library{display:grid;gap:9px}.meet-room .deck-library h3{font-size:13px;margin:6px 0 0}.meet-room .deck-library select{width:100%;padding:7px;background:var(--mt-field);color:var(--mt-ink);border:1px solid var(--mt-line-strong);border-radius:6px}.meet-room .deck-row{display:grid;gap:5px;border-bottom:1px solid var(--studio-line);padding:9px 0;overflow-wrap:anywhere}.meet-room .deck-row small{color:var(--studio-muted)}.meet-room .deck-row-actions{display:flex;gap:4px;flex-wrap:wrap}.meet-room .deck-library [hidden]{display:none!important}
+
+/* 04C.2 Quiet Stage — document-first workspace, contextual inspectors. */
+.meet-room[data-meet-ux] .studio-header,.meet-room[data-meet-ux] .studio-footer{border-radius:0;gap:var(--mt-space-2);padding:var(--mt-space-2) var(--mt-space-3);box-shadow:none}
+.meet-room[data-meet-ux].meet-studio-open .meet-files{border-radius:var(--mt-radius-panel);overflow:visible}
+.meet-room[data-meet-ux] .studio-document h2{font-size:var(--mt-type-body);font-weight:var(--mt-weight-semibold)}
+.meet-room[data-meet-ux] .studio-actions{flex-wrap:wrap;flex-shrink:1;justify-content:flex-end}
+.meet-room[data-meet-ux] .studio-button{min-height:40px;border-radius:var(--mt-radius-control)}
+.meet-room[data-meet-ux] .studio-actions .studio-button svg{width:18px;height:18px}
+.meet-room[data-meet-ux] .studio-workspace{container-type:inline-size;flex-wrap:nowrap;overflow:hidden;gap:0;min-height:0}
+.meet-room[data-meet-ux] .studio-workspace>.studio-canvas{padding:var(--mt-space-4);min-height:0;flex:1 1 0}
+.meet-room[data-meet-ux] .studio-canvas .meet-doc-paper{box-shadow:none}
+.meet-room[data-meet-ux] .studio-empty h3{font-size:var(--mt-type-heading);font-weight:var(--mt-weight-semibold)}
+.meet-room[data-meet-ux] .studio-empty>svg{width:36px;height:36px;stroke-width:1.5}
+.meet-room[data-meet-ux] .studio-empty{gap:var(--mt-space-2);min-width:0}
+.meet-room[data-meet-ux] .studio-workspace :is(.studio-import,.presenter-library,.presenter-notes){width:min(330px,calc(100% - 16px));max-height:none;min-height:0;min-width:0;padding:var(--mt-space-4);gap:var(--mt-space-3);border-radius:var(--mt-radius-panel);box-shadow:var(--mt-elevation);scroll-padding-block:56px 12px;overscroll-behavior:contain}
+.meet-room[data-meet-ux] .studio-workspace :is(.studio-import,.presenter-library,.presenter-notes)>header{position:sticky;top:0;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:8px 0;background:var(--mt-surface);border-bottom:1px solid var(--mt-line);z-index:2}
+.meet-room[data-meet-ux] .studio-workspace :is(.studio-import,.presenter-library,.presenter-notes)>header :is(h3,strong){font-size:var(--mt-type-heading);font-weight:var(--mt-weight-semibold);margin:0}
+.meet-room[data-meet-ux] .studio-workspace .presenter-notes textarea{resize:vertical;min-height:112px}
+.meet-room[data-meet-ux] .studio-workspace :is(input,textarea,select):not([type=checkbox]):not([type=color]){min-height:40px}
+.meet-room[data-meet-ux] .studio-workspace .presenter-thumbs{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.meet-room[data-meet-ux] .studio-workspace .presenter-thumb{min-height:86px;border-radius:var(--mt-radius-control)}
+.meet-room[data-meet-ux] .studio-workspace .presenter-thumb[aria-busy=true]{background:var(--mt-raised)}
+.meet-room[data-meet-ux] .studio-workspace .presenter-thumb[aria-busy=true]::before{content:"";display:block;width:100%;aspect-ratio:16/9;background:var(--mt-control);border-radius:3px}
+.meet-room[data-meet-ux] .presenter-empty-note{font-size:var(--mt-type-small);color:var(--mt-muted);line-height:1.5;padding:10px 0;margin:0}
+.meet-room[data-meet-ux] .presenter-feedback{padding:5px 12px;flex:none;min-height:24px;font-size:var(--mt-type-small);color:var(--mt-muted);background:var(--mt-surface);border-top:1px solid var(--mt-line);overflow-wrap:anywhere}
+.meet-room[data-meet-ux] .presenter-feedback[data-kind=error]{color:var(--mt-danger-ink);background:var(--mt-danger-soft)}
+.meet-room[data-meet-ux] .studio-footer .studio-annotation-panel{border-radius:var(--mt-radius-panel);box-shadow:var(--mt-elevation);width:min(354px,calc(100vw - 32px));padding:12px;max-height:min(440px,52dvh);scroll-padding-block:12px}
+.meet-room[data-meet-ux] .studio-footer .meet-annotation-tools{gap:6px}
+.meet-room[data-meet-ux] .presenter-tool-heading{grid-column:1/-1;font-size:var(--mt-type-small);font-weight:var(--mt-weight-semibold);color:var(--mt-muted);border-top:1px solid var(--mt-line);padding-top:8px;margin-top:4px}
+.meet-room[data-meet-ux] .presenter-tool-heading:first-child{border:0;margin:0;padding:0}
+.meet-room[data-meet-ux] .studio-footer .meet-annotation-tool{min-height:40px;white-space:normal;overflow-wrap:anywhere}
+.meet-room[data-meet-ux] .studio-footer .meet-doc-toolbar{flex-wrap:wrap;gap:4px}
+.meet-room[data-meet-ux] .studio-footer .meet-doc-toolbar .btn{min-height:36px;min-width:32px}
+.meet-room[data-meet-ux] .presenter-control-strip{font-size:var(--mt-type-small);padding:4px 12px}
+.meet-room[data-meet-ux] .presenter-control-options[open]{flex:1 1 100%;padding:4px 0}
+@container (min-width: 760px){
+ .meet-room[data-meet-ux] .studio-workspace :is(.studio-import,.presenter-library,.presenter-notes){position:relative;inset:auto;flex:0 0 310px;width:310px;max-width:310px;border:0;border-radius:0;box-shadow:none}
+ .meet-room[data-meet-ux] .studio-workspace :is(.studio-import,.presenter-library){order:-1;border-right:1px solid var(--mt-line)}
+ .meet-room[data-meet-ux] .studio-workspace .presenter-notes{order:2;border-left:1px solid var(--mt-line)}
+}
+@media(max-width:650px){.meet-room[data-meet-ux] .studio-header{flex-wrap:wrap;padding:8px}.meet-room[data-meet-ux] .studio-actions{flex:1 1 auto;justify-content:flex-start}.meet-room[data-meet-ux] .studio-workspace>.studio-canvas{padding:8px}.meet-room[data-meet-ux] .studio-footer{gap:4px;padding:6px}.meet-room[data-meet-ux] .studio-footer .studio-annotation-panel{left:0;right:auto;width:min(300px,calc(100vw - 40px))}.meet-room[data-meet-ux] .studio-footer .meet-doc-toolbar{padding-left:0;border:0}.meet-room[data-meet-ux] .studio-footer .meet-doc-toolbar [data-doc-reset]{display:inline-flex}}
