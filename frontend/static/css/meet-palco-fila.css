@@ -12,7 +12,12 @@
 .meet-room .meet-queue-button{cursor:pointer}.meet-room .meet-queue-button:hover{color:var(--mt-warn)}
 .meet-room .meet-queue-button svg,.meet-room .meet-queue-inline svg,.meet-room .meet-tile-nameplate .meet-hand-mark svg{width:19px;height:19px;flex:none}
 .meet-room .meet-hand-number{position:absolute;right:-4px;top:-4px;min-width:15px;height:15px;border-radius:50%;background:var(--mt-warn-badge);color:var(--mt-on-warn);font:700 10px/15px system-ui,sans-serif;text-align:center;padding:0 2px;box-sizing:border-box}
-.meet-room .meet-people-control .meet-queue-dock{position:absolute;z-index:5;left:-9px;top:-8px;background:var(--mt-surface);border-radius:50%;width:23px;height:23px}
+.meet-room .meet-people-control .meet-queue-dock{position:absolute;z-index:5;left:auto;right:0;top:-10px;display:flex;align-items:center;justify-content:flex-start;box-sizing:border-box;width:26px;height:22px;padding:3px 0 0 3px;background:var(--mt-surface);border:1px solid var(--mt-line);border-radius:8px;overflow:visible}
+.meet-room .meet-people-control .meet-queue-dock svg{width:15px;height:15px}
+.meet-room .meet-people-control .meet-queue-dock .meet-hand-number{right:0;top:0;min-width:13px;height:13px;font-size:9px;line-height:13px;padding:0 2px}
+/* The two indicators must never overlap when external guests are waiting. */
+.meet-room .meet-people-control:has(.meet-queue-dock:not([hidden])) .meet-lobby-badge{top:auto;bottom:-4px;right:0}
+.meet-room .meet-people-control .meet-queue-dock:focus-visible{outline:2px solid var(--mt-focus);outline-offset:2px}
 .meet-room .meet-chat-drawer header .meet-queue-button{margin-left:auto;margin-right:7px}
 .meet-room .meet-tile-nameplate{position:absolute;bottom:8px;left:8px;z-index:3;display:flex;align-items:center;gap:8px;max-width:calc(100% - 76px);background:var(--mt-media-overlay);border-radius:6px;padding:4px 8px;min-width:0}
 .meet-room .zen-meet-tile .meet-tile-nameplate>span{position:static;background:transparent;padding:0;max-width:none;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
@@ -33,4 +38,3 @@
 
 .meet-room .meet-live-clean .meet-top{display:none!important}
 @media(max-width:850px){.meet-room.meet-live-clean .meet-time:has([data-rec-dock]:not(:empty)){display:grid;min-width:0}.meet-room.meet-live-clean .meet-time:has([data-rec-dock]:not(:empty)) [data-clock]{display:none}}
-.meet-room .meet-people-control .meet-queue-dock{left:-8px;top:-8px}
