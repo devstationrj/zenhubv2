@@ -355,7 +355,7 @@ function renderState(s){
  const clear=$("[data-clear-speaker]");if(clear)clear.hidden=s.orador==null;
  const capacity=$("[data-live-capacity]");if(capacity)capacity.textContent=s.participantes.length+" / "+s.limite+" participantes";const dockCapacity=$("[data-dock-capacity]");if(dockCapacity)dockCapacity.textContent=s.participantes.length+" / "+s.limite+" participantes";
  if($("[data-people-count]"))$("[data-people-count]").textContent=String(s.participantes.length);if($("[data-people-hands]"))$("[data-people-hands]").textContent=String(raised.length);if($("[data-people-summary]"))$("[data-people-summary]").textContent=s.participantes.length+" de "+s.limite+" vagas ocupadas";if(particular){const callState=s.chamada+":"+s.participantes.length;if(lastCallState!==callState){lastCallState=callState;status(s.chamada==="aceita"&&s.participantes.length===2?"Chamada em andamento":"Aguardando o outro participante…");}}
- if(me&&me.mute!==mutedSeq){mutedSeq=me.mute;stopMic();syncTracks().catch(()=>{});status("O organizador silenciou seu microfone. Você pode reativá-lo quando desejar.");}
+ if(me&&me.mute!==mutedSeq){mutedSeq=me.mute;deviceEpoch++;stopMic();syncTracks().catch(()=>{});status("O organizador silenciou seu microfone. Você pode reativá-lo quando desejar.");}
  label("hand",me?.mao?"Baixar mão":"Levantar mão",me?.mao);
  if(s.boardVer!==boardVer){boardVer=s.boardVer;drawBoard();}
  const slide=$("[data-slide]"),a=s.apresentacao;const annotationInfo=$("[data-annotation-info]");if(annotationInfo){const canAnnotate=!!a&&(host||root.dataset.external!=="1"&&(a.anotacoes?.liberado||a.anotacoes?.autorizados?.includes(uid)));annotationInfo.hidden=canAnnotate||(!a&&!s.slides.length);annotationInfo.textContent=a?"Anotações disponíveis após autorização do organizador.":"Anotações: importe um arquivo para desenhar sobre as páginas.";}atualizarConsulta(a); $("[data-rail-count]").textContent="("+s.participantes.length+")";renderRoomChat(s);
@@ -470,7 +470,7 @@ for(const [kind,sel] of Object.entries(deviceSelectors))preSelect(kind).onchange
 $("[data-pre-refresh]").onclick=()=>preOperacao(devices);
 $("[data-pre-output-choose]").onclick=()=>preOperacao(async()=>{const d=await navigator.mediaDevices.selectAudioOutput();await escolherSaida(d.deviceId);await devices();});
 $("[data-pre-output-test]").onclick=async()=>{
- if(outputTestBusy||preBusy||busy||joined)return;outputTestBusy=true;const b=$("[data-pre-output-test]"),join=$("[data-join]"),was=join.disabled;b.disabled=true;join.disabled=true;let ac,audio;
+ if(outputTestBusy||preBusy||busy||joined||settingsBusy)return;outputTestBusy=true;const b=$("[data-pre-output-test]"),join=$("[data-join]"),was=join.disabled;b.disabled=true;join.disabled=true;let ac,audio;
  try{
   ac=new AudioContext();const dest=ac.createMediaStreamDestination(),o=ac.createOscillator(),g=ac.createGain();audio=new Audio();audio.srcObject=dest.stream;audio.volume=Number($("[data-pre-volume]").value);if(audio.setSinkId)await audio.setSinkId(outputId);
   o.frequency.value=520;g.gain.value=.07;o.connect(g).connect(dest);await ac.resume();await audio.play();o.start();o.stop(ac.currentTime+.6);await new Promise(resolve=>setTimeout(resolve,700));preStatus("Teste reproduzido na saída selecionada.");
@@ -483,7 +483,7 @@ function syncRanges(){
 function renderMediaPreferences(){for(const el of root.querySelectorAll("[data-core-quality]"))el.value=mediaPrefs.quality;for(const el of root.querySelectorAll("[data-core-audio]"))el.checked=mediaPrefs[el.dataset.coreAudio];}
 let settingsBusy=false;
 async function changeMediaPreferences(delta,scope){
- if(settingsBusy||actionBusy||preBusy||busy){renderMediaPreferences();return;}
+ if(settingsBusy||actionBusy||preBusy||busy||outputTestBusy){renderMediaPreferences();return;}
  settingsBusy=true;const old=mediaPrefs;mediaPrefs=core.preferences({...old,...delta});renderMediaPreferences();
  try{
   if(delta.quality&&camera)await startCamera();
@@ -834,12 +834,13 @@ async function importarGoogle(){
 }
 
 root.addEventListener("click",async e=>{
- const b=e.target.closest("[data-action]");if(!b||!joined||actionBusy||settingsBusy)return;
- const a=b.dataset.action;const menu=b.closest(".meet-more-menu");if(menu)menu.open=false;actionBusy=true;
+ const b=e.target.closest("[data-action]");if(!b||!joined)return;
+ const a=b.dataset.action;if((actionBusy||settingsBusy)&&a!=="leave")return;
+ if(a==="leave"&&(actionBusy||settingsBusy)){request("sair").catch(()=>{});cleanup();status("Você saiu da reunião.");return;}const menu=b.closest(".meet-more-menu");if(menu)menu.open=false;actionBusy=true;
  try{
  if(a==="mic"){if(mic){stopMic();await syncTracks();}else await startMic();}
  else if(a==="cam"){if(camera){stopCamera();await syncTracks();}else await startCamera();}
- else if(a==="share"){if(share)await stopShare();else{share=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});share.getVideoTracks()[0].onended=()=>stopShare().catch(()=>{});label("share","Parar compartilhamento",true);await syncTracks();}}
+ else if(a==="share"){if(share)await stopShare();else{const e=epoch,stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});if(!joined||e!==epoch){stream.getTracks().forEach(t=>t.stop());return;}share=stream;share.getVideoTracks()[0].onended=()=>stopShare().catch(()=>{});label("share","Parar compartilhamento",true);await syncTracks();}}
  else if(a==="hand")await act("mao",{valor:!state.participantes.find(p=>p.id===uid)?.mao});
  else if(a==="chat"){setChatOpen($("[data-room-chat]").hidden,true);}
  else if(a==="muteAll")await act("mutar",{todos:true});
