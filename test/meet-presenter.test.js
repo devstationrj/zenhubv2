@@ -1,3 +1,5 @@
+import {configurarChavesMeet,cifrarOriginal,decifrarOriginal,revisarCifrasMeet} from "../backend/web/meet-crypto.js";
+import {randomBytes,createHash} from "node:crypto";
 import {crc32} from "node:zlib";
 import {criarAuditoriaMeet,listarAuditoriaMeet} from "../backend/web/meet-audit.js";
 import {mesmaSessao,revalidarPresencas,validarSinal,enfileirarSinal} from "../backend/web/meet-security.js";
@@ -678,4 +680,32 @@ test("Meet audit: registro limitado, sem conteúdo e acesso administrativo",asyn
  const rows=await listarAuditoriaMeet(s.banco);assert.equal(rows.length,2);assert.ok(rows.every(x=>x.alvo===null));assert.doesNotMatch(JSON.stringify(rows),/secret-token/);
  const a=s.navegador(),b=s.navegador();await a.entrar("audit-admin");await b.entrar("audit-member");
  const url="/chat/reunioes/biblioteca/auditoria/";const page=await a.get(url);assert.equal(page.status,200);assert.match(page.texto,/original_upload/);assert.equal((await b.get(url)).status,404);
+});
+
+test("Criptografia: chave independente, adulteração, vínculo à versão e rotação",()=>{
+ const a=randomBytes(32).toString("base64url"),b=randomBytes(32).toString("base64url");
+ const env={MEET_FILE_KEYS_JSON:JSON.stringify({v1:a,v2:b}),MEET_FILE_ACTIVE_KEY:"v1"},ring=configurarChavesMeet(env),next=configurarChavesMeet({...env,MEET_FILE_ACTIVE_KEY:"v2"});
+ assert.equal(configurarChavesMeet({}),null);assert.throws(()=>configurarChavesMeet({...env,MFA_KEY:a}));assert.throws(()=>configurarChavesMeet({...env,MEET_FILE_ACTIVE_KEY:"missing"}));
+ const plain=Buffer.from("dados de teste"),hash=createHash("sha256").update(plain).digest("hex"),id="11111111-1111-4111-8111-111111111111",out=cifrarOriginal(plain,id,1,ring);
+ const row={chave_id:out.keyId,conteudo:out.conteudo,tamanho:plain.length,hash};
+ assert.equal(out.conteudo.length,plain.length+28);assert.notDeepEqual(out.conteudo,cifrarOriginal(plain,id,1,ring).conteudo);
+ assert.deepEqual(decifrarOriginal(row,id,1,next),plain);assert.throws(()=>decifrarOriginal(row,id,2,next));assert.throws(()=>decifrarOriginal(row,id+"x",1,next));assert.throws(()=>decifrarOriginal(row,id,1,null));
+ const tampered=Buffer.from(out.conteudo);tampered[28]^=1;assert.throws(()=>decifrarOriginal({...row,conteudo:tampered},id,1,next));
+ assert.throws(()=>decifrarOriginal({...row,hash:"0".repeat(64)},id,1,next));
+ assert.throws(()=>decifrarOriginal({...row,chave_id:null,conteudo:plain},id,1,next));
+ assert.deepEqual(decifrarOriginal({...row,chave_id:null,conteudo:plain},id,1,next,{permitirLegado:true}),plain);
+});
+test("Criptografia: legado, manutenção explícita, upload e download",async t=>{
+ const s=await subir();t.after(()=>s.encerrar());const uid=await s.criarConta("crypto-owner","Administracao",{superusuario:true});
+ const p=Buffer.from("%PDF-1.7\nficcional\n%%EOF\n"),ring=configurarChavesMeet({MEET_FILE_KEYS_JSON:JSON.stringify({k1:randomBytes(32).toString("base64url")}),MEET_FILE_ACTIVE_KEY:"k1"});
+ const old=await salvarOriginal(s.banco,uid,"legado.pdf",p),fresh=await salvarOriginal(s.banco,uid,"cifrado.pdf",p,{ring});
+ assert.ok(old.id);assert.ok(fresh.id);
+ assert.equal((await baixarOriginal(s.banco,uid,old.id,1,{ring})).status,409);
+ assert.deepEqual((await baixarOriginal(s.banco,uid,fresh.id,1,{ring})).bytes,p);
+ const raw=await s.banco.um("SELECT conteudo,chave_id FROM core_meet_original_versao WHERE item_id=?",[fresh.id]);assert.equal(raw.chave_id,"k1");assert.notDeepEqual(Buffer.from(raw.conteudo),p);
+ assert.deepEqual(await revisarCifrasMeet(s.banco,ring),{verificados:2,pendentesOuConvertidos:1,aplicado:false});
+ assert.equal((await baixarOriginal(s.banco,uid,old.id,1,{ring})).status,409);
+ assert.equal((await revisarCifrasMeet(s.banco,ring,{aplicar:true})).pendentesOuConvertidos,1);
+ assert.deepEqual((await baixarOriginal(s.banco,uid,old.id,1,{ring})).bytes,p);
+ assert.equal((await revisarCifrasMeet(s.banco,ring)).pendentesOuConvertidos,0);
 });
