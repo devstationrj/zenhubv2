@@ -44,3 +44,22 @@
 .meet-room .whiteboard-viewport canvas[data-board],.meet-room .studio-canvas .meet-doc-paper{background:var(--mt-paper)}
 .meet-room .studio-canvas .meet-doc-paper{border-color:var(--mt-paper-line)}
 @media(max-width:550px){.meet-room .meet-top .meet-theme-control{gap:2px}.meet-room .meet-top .meet-theme-control>span{display:none}.meet-room .meet-top .meet-theme-control button{font-size:10px;padding:4px 5px;min-height:28px}}
+
+/* Shared component contracts: same geometry and focus treatment in both themes. */
+.meet-room :is(.meet-drawer,.meet-main>.meet-chat-drawer,.zen-whiteboard,.meet-files),.meet-public-page .meet-public-card{border-radius:var(--mt-radius-panel)}
+.meet-room :is(.btn,.studio-button,.studio-primary,.meet-chat-close),.meet-public-page .btn{border-radius:var(--mt-radius-control)}
+.meet-room :is(.meet-pre-settings,.meet-drawer,.meet-chat-drawer,.studio-import,.studio-annotation-panel,.whiteboard-property-grid) :is(input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=color]),select,textarea){color:var(--mt-ink);background:var(--mt-field);border-color:var(--mt-line-strong)}
+.meet-room :is(input,textarea)::placeholder,.meet-public-page input::placeholder{color:var(--mt-muted);opacity:1}
+.meet-room :is(button,a,input,select,textarea,summary):focus-visible,.meet-public-page :is(button,a,input,select,textarea,summary):focus-visible{outline:2px solid var(--mt-focus);outline-offset:2px}
+.meet-room .btn.primary:hover,.meet-public-page .btn.primary:hover{background:var(--mt-accent-hover);color:var(--mt-on-accent)}
+.meet-room .meet-control.meet-hangup:hover{background:var(--mt-danger);color:var(--mt-on-danger);filter:brightness(.94)}
+.meet-room .meet-control[data-action=mic][aria-pressed=false],.meet-room .meet-control[data-action=cam][aria-pressed=false]{color:var(--mt-danger-ink);background:var(--mt-danger-soft);border-color:var(--mt-danger-border)}
+.zen-meet-hub[data-zen-meet-hub] .zen-meet-tabs button{background:var(--mt-surface);border-color:var(--mt-line);color:var(--mt-ink)}
+.zen-meet-hub[data-zen-meet-hub] .zen-meet-tabs button[aria-selected=true]{background:var(--mt-selected);border-color:var(--mt-accent);color:var(--mt-ink)}
+.zen-meet-hub[data-zen-meet-hub] .zen-meet-mode .btn[aria-pressed=true]{background:var(--mt-selected);border-color:var(--mt-accent);color:var(--mt-ink)}
+.meet-management [data-lobby-list]{display:grid;gap:8px}
+.meet-management .people-guest-card{color:var(--mt-ink)}
+.meet-management .zen-meet-row{border-bottom:1px solid var(--mt-line)}
+.meet-room .meet-top .meet-theme-control{flex:none}
+@media(max-width:700px){.meet-room .meet-top{flex-wrap:wrap}.meet-room .meet-top .meet-theme-control{order:4;flex-basis:100%}.meet-room .meet-top .meet-title{min-width:100px}.meet-room .meet-more-content>.meet-theme-control{max-width:100%}}
+@media(prefers-reduced-motion:reduce){.meet-theme-control *{transition:none!important;animation:none!important}}
