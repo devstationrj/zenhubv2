@@ -1,4 +1,4 @@
-import {acessosIndividuais,temAcessoIndividual,combinarBiblioteca} from "./meet-library-acl.js";
+import {acessosIndividuais,combinarBiblioteca} from "./meet-library-acl.js";
 import {perfilCorporativo,setorValido} from "../dominio/corporativo.js";
 // Cache transitório de páginas já apresentadas. Nunca publica arquivos originais.
 const MAX_BYTES=4*1024*1024, MAX_DOCS=8;
@@ -152,8 +152,8 @@ export async function bibliotecaDeck(banco,r,uid,host,acao,d,uuid,validarPagina,
   }finally{draft.concluindo=false;}
  }
  if(typeof d.id!=="string"||!/^[0-9a-f-]{36}$/.test(d.id))return err("Apresentação indisponível.",404);
- const row=await banco.um("SELECT id,owner_id,titulo,setor,paginas,tamanho,conteudo FROM core_meet_deck_salvo WHERE id=?",[d.id]);
- if(!row||!(Number(row.owner_id)===uid||!!setor&&row.setor===setor||await temAcessoIndividual(banco,"deck",d.id,uid)))return err("Apresentação indisponível.",404);
+ const row=await banco.um("SELECT a.id,a.owner_id,a.titulo,a.setor,a.paginas,a.tamanho,a.conteudo FROM core_meet_deck_salvo a JOIN auth_user u ON u.id=? AND u.is_active=1 AND u.senha_provisoria=0 WHERE a.id=? AND (a.owner_id=? OR (a.setor=? AND EXISTS (SELECT 1 FROM core_corp_perfil p WHERE p.usuario_id=u.id AND p.setor=a.setor)) OR EXISTS (SELECT 1 FROM core_meet_deck_acesso g WHERE g.item_id=a.id AND g.usuario_id=u.id))",[uid,d.id,uid,setor]);
+ if(!row)return err("Apresentação indisponível.",404);
  if(!ativo())return err("Presença expirada.",409);
  if(acao==="deck_abrir"){
   if(d.confirmar!==true)return err("Confirme a publicação para a reunião.");
