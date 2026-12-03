@@ -279,3 +279,18 @@
 .meet-room[data-meet-ux] .whiteboard-tool-menu .whiteboard-quick{display:grid!important}
 .meet-management[data-meet-ux] .meet-hub-hero,.zen-meet-hub[data-meet-ux] .meet-hub-hero,.zen-meet-hub[data-meet-ux] #zen-panel-agenda,.zen-meet-hub[data-meet-ux] #zen-panel-agenda>.body{overflow:visible}
 @media(max-width:420px){.meet-room[data-meet-ux] .whiteboard-tool-menu>div{right:auto;left:0;width:min(200px,calc(100vw - 32px))}}
+
+/* Quiet Stage — start-aligned tool groups; avoid space-between after moving end actions to kebab. */
+.meet-room[data-meet-ux] .meet-dock{justify-content:flex-start}
+.meet-room[data-meet-ux] .zen-meet-controls{justify-content:flex-start;min-width:0}
+.meet-room[data-meet-ux] .whiteboard-header{justify-content:flex-start;column-gap:16px}
+.meet-room[data-meet-ux] .whiteboard-title{flex:0 0 auto;min-width:0}
+.meet-room[data-meet-ux] .whiteboard-actions{justify-content:flex-start;min-width:0}
+.meet-room[data-meet-ux] .whiteboard-pro-bar{justify-content:flex-start}
+.meet-room[data-meet-ux] .whiteboard-more{margin-left:0}
+.meet-room[data-meet-ux] .whiteboard-more>div.whiteboard-file-menu{left:0;right:auto}
+@container (max-width:600px){
+ .meet-room[data-meet-ux] .whiteboard-header{column-gap:8px}
+ .meet-room[data-meet-ux] .whiteboard-actions{flex:0 1 100%}
+ .meet-room[data-meet-ux] .whiteboard-more>div.whiteboard-file-menu{width:min(220px,calc(100vw - 32px))}
+}
