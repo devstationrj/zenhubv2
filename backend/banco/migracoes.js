@@ -439,6 +439,9 @@ export const MIGRACOES = [
       "CREATE INDEX core_meet_seguranca_criado ON core_meet_seguranca_evento(criado,id)"
     ]);
   } },
+  { id:"0060_meet_originais_cifra", descricao:"Identificador de chave para originais cifrados.", async aplicar(tx){
+    await tx.executarDdl(["ALTER TABLE core_meet_original_versao ADD COLUMN chave_id varchar(32)"]);
+  } },
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */
