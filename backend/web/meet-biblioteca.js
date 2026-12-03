@@ -31,11 +31,15 @@ export function paginaDisponivel(r,id,uid){
 export function presenterControl(r){
  const lease=r.presenterLease,p=lease&&r.presentes.get(lease.uid);
  if(lease&&(!p||p.externo||p.instancia!==lease.instancia)){
-  r.presenterLease=null;r.presenterVer=(r.presenterVer||0)+1;
+  r.presenterLease=null;bumpPresenter(r);
  }
- return {uid:r.presenterLease?.uid??r.host,versao:r.presenterVer||0};
+ const pending=r.presenterPending,owner=r.presentes.get(r.host);
+ if(pending&&(pending.expira<=Date.now()||!owner||owner.instancia!==pending.hostInstancia||!r.presenterLease||r.presenterLease.uid!==pending.uid||r.anotDocumento!==pending.documento||r.apresentacao?.id!==pending.pagina)){
+  bumpPresenter(r);r.presenterNotice="Solicitação de página expirou ou ficou indisponível.";
+ }
+ return {uid:r.presenterLease?.uid??r.host,versao:r.presenterVer||0,pendente:r.presenterPending?{id:r.presenterPending.id,indice:r.presenterPending.indice,documento:r.presenterPending.documento,uid:r.presenterPending.uid,expira:r.presenterPending.expira}:null,aviso:r.presenterNotice||null};
 }
-export function bumpPresenter(r){r.presenterVer=(r.presenterVer||0)+1;}
+export function bumpPresenter(r){r.presenterVer=(r.presenterVer||0)+1;r.presenterPending=null;r.presenterNotice=null;}
 export function resetPresenterControl(r){r.presenterLease=null;bumpPresenter(r);}
 export function alterarControlePresenter(r,uid,host,acao,d,uuid){
  const err=(erro,status=400)=>({erro,status}),control=presenterControl(r);
@@ -60,4 +64,33 @@ export function alterarControlePresenter(r,uid,host,acao,d,uuid){
   r.slide=d.indice;
  }
  bumpPresenter(r);return null;
+}
+
+export function alterarPaginaSobDemanda(r,uid,host,acao,d,uuid,validarPagina){
+ const err=(erro,status=400)=>({erro,status}),control=presenterControl(r),a=r.apresentacao;
+ if(d.versao!==control.versao)return err("Controle atualizado. Tente novamente.",409);
+ if(acao==="presenter_pedir_pagina"){
+  if(host||control.uid!==uid||!r.presenterLease)return err("Somente o apresentador delegado pode solicitar uma página.",403);
+  if(!a||d.documento!==r.anotDocumento||d.pagina!==a.id||!Number.isInteger(d.indice)||d.indice<0||d.indice>=a.total)return err("Página ou documento indisponível.",409);
+  if(r.presenterPending)return err("Já existe uma página solicitada. Aguarde ou cancele.",409);
+  const owner=r.presentes.get(r.host);
+  if(!owner)return err("O organizador precisa estar conectado com o arquivo original.",409);
+  if(biblioteca(r).get(r.anotDocumento)?.paginas.has(d.indice))return alterarControlePresenter(r,uid,host,"presenter_pagina_cache",d,uuid);
+  bumpPresenter(r);r.presenterPending={id:uuid(),uid,documento:r.anotDocumento,pagina:a.id,indice:d.indice,hostInstancia:owner.instancia,expira:Date.now()+30000};
+  return null;
+ }
+ const p=r.presenterPending;
+ if(!p||d.pedido!==p.id)return err("Solicitação encerrada ou atualizada.",409);
+ if(acao==="presenter_cancelar_pagina"){
+  if(!host&&control.uid!==uid)return err("Sem permissão para cancelar.",403);
+  bumpPresenter(r);r.presenterNotice="Solicitação de página cancelada.";return null;
+ }
+ if(!host||r.presentes.get(r.host)?.instancia!==p.hostInstancia)return err("Somente o navegador do organizador pode responder.",403);
+ if(acao==="presenter_falhar_pagina"){bumpPresenter(r);r.presenterNotice="O arquivo ou a página não está disponível no navegador do organizador.";return null;}
+ if(acao!=="presenter_entregar_pagina")return err("Ação inválida.");
+ const page=validarPagina(d);
+ if(!page||!a||page.nome!==a.nome||page.total!==a.total||page.indice!==p.indice||d.documento!==p.documento)return err("Página divergente da solicitação.",422);
+ const nova={...page,id:uuid()};
+ if(!guardarPagina(r,p.documento,nova))return err("Biblioteca temporária cheia.",409);
+ r.apresentacao=nova;r.anotVersao=(r.anotVersao||0)+1;r.anotLaser=null;bumpPresenter(r);return null;
 }
