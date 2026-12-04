@@ -693,7 +693,7 @@ function renderBoard(target,preview=false){
  if(preview&&boardTool==="select"){ctx.save();ctx.strokeStyle="#345fc9";ctx.lineWidth=1.5;ctx.setLineDash([5,4]);for(const s of items.filter(o=>boardMulti.has(o.id)&&Array.isArray(o.pontos))){const xs=s.pontos.map(p=>p[0]*WIDTH),ys=s.pontos.map(p=>p[1]*HEIGHT);ctx.strokeRect(Math.min(...xs)-4,Math.min(...ys)-4,Math.max(...xs)-Math.min(...xs)+8,Math.max(...ys)-Math.min(...ys)+8);}ctx.restore();const o=items.find(o=>o.id===boardSelected);if(o&&boardSpace.isNode(o)&&!o.grupo&&editable(o)){const rect=canvas.getBoundingClientRect();if(rect.width&&rect.height){const hw=4*WIDTH/rect.width,hh=4*HEIGHT/rect.height;ctx.save();ctx.fillStyle="#fff";ctx.strokeStyle="#345fc9";ctx.lineWidth=Math.max(WIDTH/rect.width,HEIGHT/rect.height);for(const h of boardSpace.resizeHandles(o)){ctx.fillRect(h.x*WIDTH-hw,h.y*HEIGHT-hh,hw*2,hh*2);ctx.strokeRect(h.x*WIDTH-hw,h.y*HEIGHT-hh,hw*2,hh*2);}ctx.restore();}}}
  if(preview&&boardGesture?.marquee){const [a,b]=boardGesture.marquee;ctx.save();ctx.strokeStyle="#345fc9";ctx.fillStyle="#345fc91a";ctx.lineWidth=1.5;ctx.setLineDash([5,3]);const x=Math.min(a[0],b[0])*WIDTH,y=Math.min(a[1],b[1])*HEIGHT,w=Math.abs(a[0]-b[0])*WIDTH,h=Math.abs(a[1]-b[1])*HEIGHT;ctx.fillRect(x,y,w,h);ctx.strokeRect(x,y,w,h);ctx.restore();}
 }
-function drawBoard(){syncBoardImages();renderBoard(canvas,true);refreshBoardInspector();refreshBoardPro();}
+function drawBoard(){syncBoardImages();renderBoard(canvas,true);refreshBoardInspector();refreshBoardPro();syncBoardColorAvailability();}
 function resizeBoard(){
  const css=boardViewport.ownerDocument.defaultView.getComputedStyle(boardViewport),w=boardViewport.clientWidth-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight),h=boardViewport.clientHeight-parseFloat(css.paddingTop)-parseFloat(css.paddingBottom),size=boardSpace.fit(w,h);
  if(!size)return;
@@ -706,10 +706,25 @@ function resizeBoard(){
 if(typeof ResizeObserver!=="undefined")new ResizeObserver(resizeBoard).observe(boardViewport);
 window.addEventListener("resize",resizeBoard);
 const pt=e=>boardSpace.point(canvas.getBoundingClientRect(),e.clientX,e.clientY);
-const colorInput=$("[data-color]"),swatches=[...root.querySelectorAll("[data-board-color]")];
-function syncBoardColor(){for(const b of swatches)b.setAttribute("aria-pressed",String(b.dataset.boardColor.toLowerCase()===colorInput.value.toLowerCase()));$(".whiteboard-tool-menu")?.style.setProperty("--wb-current-color",colorInput.value);}
-for(const b of swatches)b.addEventListener("click",()=>{colorInput.value=b.dataset.boardColor;syncBoardColor();const prop=$('[data-board-prop="cor"]');if(boardTool==="select"&&prop)prop.value=colorInput.value;const menu=b.closest("details");if(menu){menu.open=false;menu.querySelector("summary")?.focus();}});
-colorInput.addEventListener("input",()=>{syncBoardColor();const prop=$('[data-board-prop="cor"]');if(boardTool==="select"&&prop)prop.value=colorInput.value;});colorInput.addEventListener("change",syncBoardColor);
+const colorInput=$("[data-color]"),swatches=[...root.querySelectorAll("[data-board-color]")],boardHue=$("[data-board-hue]"),colorTools=$("[data-board-color-tools]");
+function boardHexHue(hex){
+ const [r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255),max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min;
+ if(!Number.isFinite(d)||d===0)return null;
+ const h=max===r?(g-b)/d:max===g?(b-r)/d+2:(r-g)/d+4;
+ return Math.round((h*60+360)%360)%360;
+}
+function boardHueHex(h){
+ const hue=((Number(h)%360)+360)%360,s=.72,l=.48,a=s*Math.min(l,1-l);
+ const channel=n=>{const k=(n+hue/30)%12;return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,"0");};
+ return "#"+channel(0)+channel(8)+channel(4);
+}
+function boardUsesColor(t){return !["select","pan","erase"].includes(t);}
+function syncBoardColor(){const hex=colorInput.value.toLowerCase();for(const b of swatches)b.setAttribute("aria-pressed",String(b.dataset.boardColor.toLowerCase()===hex));const h=boardHexHue(hex);if(h!==null)boardHue.value=String(h);boardHue.setAttribute("aria-valuetext",boardHue.value+" graus, "+hex);}
+function applyBoardColor(hex){colorInput.value=hex;syncBoardColor();const prop=$('[data-board-prop="cor"]');if(boardTool==="select"&&prop)prop.value=colorInput.value;}
+function syncBoardColorAvailability(){const disabled=!boardUsesColor(boardTool);if(colorTools.disabled!==disabled)colorTools.disabled=disabled;}
+for(const b of swatches)b.addEventListener("click",()=>applyBoardColor(b.dataset.boardColor));
+colorInput.addEventListener("input",()=>applyBoardColor(colorInput.value));colorInput.addEventListener("change",syncBoardColor);
+boardHue.addEventListener("input",()=>{const h=boardHue.value;applyBoardColor(boardHueHex(h));boardHue.value=h;boardHue.setAttribute("aria-valuetext",h+" graus, "+colorInput.value);});syncBoardColor();
 function cancelBoardStroke(){boardGesture=null;const id=boardPointer;boardPointer=null;drawStroke=null;if(id!==null&&canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);drawBoard();}
 function appendBoardPoint(e){
  const p=pt(e);if(!p||!drawStroke)return;
