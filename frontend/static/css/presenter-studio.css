@@ -163,3 +163,8 @@
 
 .meet-room[data-meet-ux] .meet-doc-overlay[data-tool=delete] [data-anot-id]{pointer-events:visiblePainted}
 .meet-room[data-meet-ux] .presenter-annotation-rail .wb-hue-label input[type=range]{min-height:28px}
+
+/* The document hand tool must not interfere with the annotation overlay. */
+.meet-room[data-meet-ux] .studio-canvas.meet-file-page:has(.meet-doc-overlay[data-tool=pan]) .meet-doc-paper{cursor:grab}
+.meet-room[data-meet-ux] .studio-canvas[data-doc-panning],.meet-room[data-meet-ux] .studio-canvas[data-doc-panning] .meet-doc-paper{cursor:grabbing;user-select:none}
+.meet-room[data-meet-ux] .studio-canvas.meet-file-page .meet-doc-paper img{-webkit-user-drag:none;user-select:none}
