@@ -14,7 +14,7 @@
   let w=Math.max(.08,Math.abs(b[0]-a[0])),h=Math.max(.07,Math.abs(b[1]-a[1]));
   return {x:Math.min(Math.min(a[0],b[0]),1-w),y:Math.min(Math.min(a[1],b[1]),1-h),w,h};
  }
- const isNode=o=>["processo","decisao","inicio","dados","texto","postit"].includes(o.tipo);
+ const isNode=o=>["processo","decisao","inicio","dados","texto","postit","imagem"].includes(o.tipo);
  function hit(items,p){return [...items].reverse().find(o=>isNode(o)&&p[0]>=o.x&&p[0]<=o.x+o.w&&p[1]>=o.y&&p[1]<=o.y+o.h)||null;}
  function anchor(o,target){
   const cx=o.x+o.w/2,cy=o.y+o.h/2,dx=target.x+target.w/2-cx,dy=target.y+target.h/2-cy;
@@ -33,7 +33,7 @@
   }return lines;
  }
  function fitText(ctx,o){
-  if(!isNode(o)||o.auto===false)return o;
+  if(!isNode(o)||o.tipo==="imagem"||o.auto===false)return o;
   ctx.save();ctx.font=font(o);const size=o.fonte||15,fx=o.tipo==="decisao"?.5:.82,fy=o.tipo==="decisao"?.5:.78;
   const required=Math.max(80,Math.min(760,(ctx.measureText(o.texto||"").width+24)/fx)),w=Math.min(1,Math.max(o.w,required/WIDTH)),lines=linesFor(ctx,o.texto,w*WIDTH*fx);
   const h=Math.min(1,Math.max(o.h,(lines.length*size*1.25+16)/fy/HEIGHT));ctx.restore();
@@ -69,7 +69,7 @@
   if(name==="mindmap")return [node("processo",.37,.36,.26,.25,"Tema central","#d9edff"),node("processo",.04,.07,.24,.18,"Ramo 1"),node("processo",.72,.07,.24,.18,"Ramo 2"),node("processo",.04,.75,.24,.18,"Ramo 3"),node("processo",.72,.75,.24,.18,"Ramo 4"),link(0,1),link(0,2),link(0,3),link(0,4)];
   return [];
  }
- function draw(ctx,items,selected){
+ function draw(ctx,items,selected,resolveImage=()=>null){
   for(const o of items.filter(o=>o.tipo==="conector")){
    const a=items.find(n=>n.id===o.de),b=items.find(n=>n.id===o.para);if(!a||!b)continue;
    const [x,y]=anchor(a,b),[u,v]=anchor(b,a),angle=Math.atan2(v-y,u-x);if(Math.hypot(u-x,v-y)<2)continue;
@@ -79,6 +79,7 @@
   }
   for(const o of items.filter(isNode)){
    const x=o.x*WIDTH,y=o.y*HEIGHT,w=o.w*WIDTH,h=o.h*HEIGHT;
+   if(o.tipo==="imagem"){const img=resolveImage(o);ctx.save();if(img?.naturalWidth&&img.naturalHeight){const scale=Math.min(w/img.naturalWidth,h/img.naturalHeight),iw=img.naturalWidth*scale,ih=img.naturalHeight*scale;ctx.drawImage(img,x+(w-iw)/2,y+(h-ih)/2,iw,ih);}else{ctx.fillStyle="#e7ebee";ctx.fillRect(x,y,w,h);ctx.fillStyle="#4c5d65";ctx.font="12px sans-serif";ctx.fillText("Imagem",x+6,y+16,w-12);}if(o.id&&(selected instanceof Set?selected.has(o.id):o.id===selected)){ctx.strokeStyle="#345fc9";ctx.lineWidth=1.5;ctx.setLineDash([5,4]);ctx.strokeRect(x-4,y-4,w+8,h+8);}ctx.restore();continue;}
    ctx.save();ctx.strokeStyle=o.cor;ctx.fillStyle=o.preenchimento||"#ffffff";ctx.lineWidth=o.borda||2.5;ctx.beginPath();
    if(o.tipo==="decisao"){ctx.moveTo(x+w/2,y);ctx.lineTo(x+w,y+h/2);ctx.lineTo(x+w/2,y+h);ctx.lineTo(x,y+h/2);ctx.closePath();}
    else if(o.tipo==="dados"){const s=Math.min(w*.15,18);ctx.moveTo(x+s,y);ctx.lineTo(x+w,y);ctx.lineTo(x+w-s,y+h);ctx.lineTo(x,y+h);ctx.closePath();}
@@ -115,11 +116,6 @@
   const col=(v,f="#345fc9")=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v)?v:f;
   const fmt=n=>Number(n.toFixed(3)),out=['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 550" width="1000" height="550"><rect width="1000" height="550" fill="#ffffff"/>'];
   const txt=(s,x,y,o,align="middle")=>'<text x="'+fmt(x)+'" y="'+fmt(y)+'" text-anchor="'+align+'" dominant-baseline="central" font-family="sans-serif" font-size="'+(o.fonte||15)+'" font-weight="'+(o.negrito?700:500)+'" fill="'+col(o.corTexto,col(o.cor))+'">'+esc(s)+'</text>';
-  for(const o of items.filter(v=>Array.isArray(v.pontos)&&v.pontos.length)){
-   const points=o.pontos.map(([x,y])=>fmt(x*WIDTH)+","+fmt(y*HEIGHT)).join(" ");
-   out.push('<polyline points="'+points+'" fill="none" stroke="'+col(o.cor)+'" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>');
-   if(o.pontos.every(([x,y])=>x===o.pontos[0][0]&&y===o.pontos[0][1]))out.push('<circle cx="'+fmt(o.pontos[0][0]*WIDTH)+'" cy="'+fmt(o.pontos[0][1]*HEIGHT)+'" r="1.5" fill="'+col(o.cor)+'"/>');
-  }
   for(const o of items.filter(v=>v.tipo==="conector")){
    const a=items.find(v=>v.id===o.de),b=items.find(v=>v.id===o.para);if(!a||!b)continue;
    const [x,y]=anchor(a,b),[u,v]=anchor(b,a),angle=Math.atan2(v-y,u-x);if(Math.hypot(u-x,v-y)<2)continue;
@@ -130,6 +126,7 @@
   let index=0;
   for(const o of items.filter(isNode)){
    const x=o.x*WIDTH,y=o.y*HEIGHT,w=o.w*WIDTH,h=o.h*HEIGHT,st=Math.min(w*.15,18);
+   if(o.tipo==="imagem"){if(typeof o.jpeg!=="string"||o.jpeg.length>48000||!/^[A-Za-z0-9+/]+={0,2}$/.test(o.jpeg))throw Error("Imagem inválida.");out.push('<image x="'+fmt(x)+'" y="'+fmt(y)+'" width="'+fmt(w)+'" height="'+fmt(h)+'" preserveAspectRatio="xMidYMid meet" href="data:image/jpeg;base64,'+o.jpeg+'"/>');continue;}
    const rect='<rect x="'+fmt(x)+'" y="'+fmt(y)+'" width="'+fmt(w)+'" height="'+fmt(h)+'"'+(o.tipo==="inicio"?' rx="'+fmt(Math.min(w,h)/2)+'"':'');
    const poly=o.tipo==="decisao"?[[x+w/2,y],[x+w,y+h/2],[x+w/2,y+h],[x,y+h/2]]:o.tipo==="dados"?[[x+st,y],[x+w,y],[x+w-st,y+h],[x,y+h]]:null;
    const shape=poly?'<polygon points="'+poly.map(p=>p.map(fmt).join(",")).join(" ")+'"':rect;
@@ -139,6 +136,11 @@
    const al=o.alinhamento==="left"?"start":o.alinhamento==="right"?"end":"middle",tx=al==="start"?x+(w-usable)/2:al==="end"?x+(w+usable)/2:x+w/2;
    visible.forEach((s,i)=>out.push(txt(s,tx,y+h/2+(i-(visible.length-1)/2)*lh,o,al)));out.push('</g>');
   }
+  for(const o of items.filter(v=>Array.isArray(v.pontos)&&v.pontos.length)){
+   const points=o.pontos.map(([x,y])=>fmt(x*WIDTH)+","+fmt(y*HEIGHT)).join(" ");
+   out.push('<polyline points="'+points+'" fill="none" stroke="'+col(o.cor)+'" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>');
+   if(o.pontos.every(([x,y])=>x===o.pontos[0][0]&&y===o.pontos[0][1]))out.push('<circle cx="'+fmt(o.pontos[0][0]*WIDTH)+'" cy="'+fmt(o.pontos[0][1]*HEIGHT)+'" r="1.5" fill="'+col(o.cor)+'"/>');
+  }
   return out.join("")+"</svg>";
  }
 
@@ -146,7 +148,7 @@
   const ids=new Map(items.map((o,i)=>[o.id,i])),groups=new Map();
   return {format:"zen-whiteboard",version:1,itens:items.map(o=>{
    if(Array.isArray(o.pontos))return {tipo:"traco",cor:o.cor,pontos:o.pontos.map(p=>[...p])};
-   const v={tipo:o.tipo,cor:o.cor,texto:o.texto||""};
+   const v={tipo:o.tipo,cor:o.cor,texto:o.texto||""};if(o.tipo==="imagem")v.jpeg=o.jpeg;
    for(const k of ["corTexto","preenchimento","fonte","negrito","alinhamento","borda","auto"])if(o[k]!==undefined)v[k]=o[k];
    if(o.tipo==="conector"){v.de=ids.get(o.de);v.para=ids.get(o.para);}
    else{Object.assign(v,{x:o.x,y:o.y,w:o.w,h:o.h});if(o.grupo){if(!groups.has(o.grupo))groups.set(o.grupo,groups.size);v.grupo=groups.get(o.grupo);}}
