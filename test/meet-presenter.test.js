@@ -912,7 +912,7 @@ test("Quiet Stage: controles essenciais e disclosures preservam ações",()=>{
  const read=n=>readFileSync("frontend/templates/paginas/"+n+".html","utf8"),room=read("reuniao"),lib=read("meet-biblioteca"),hub=read("reunioes"),js=readFileSync("frontend/static/js/reunioes.js","utf8");
  const dock=room.slice(room.indexOf('class="meet-dock"')),menu=dock.slice(dock.indexOf('class="meet-dock-more')>=0?dock.indexOf('class="meet-dock-more'):dock.indexOf('meet-dock-more'),dock.indexOf('controle("leave"'));
  for(const a of ["mic","cam","share","hand","people","leave"])assert.ok(dock.includes('controle("'+a+'"'));
- assert.match(menu,/data-action="end"/);assert.match(menu,/Registrar decisão/);assert.match(room,/whiteboard-tool-menu/);
+ assert.match(menu,/data-action="end"/);assert.match(menu,/Registrar decisão/);assert.match(room,/data-board-color-tools/);
  assert.match(lib,/<details class="library-material meet-material-accordion"/);assert.match(lib,/meet-material-body/);assert.match(lib,/name="acao" value="excluir"/);
  assert.match(hub,/data-meet-kebab/);assert.match(hub,/Confirmar cancelamento/);assert.match(js,/meet-person-options/);assert.match(js,/contents.append\(volume\)/);
 });
@@ -1012,4 +1012,16 @@ test("Reuniões: composição fluida, grupos de ações e seletores nativos",()=
  assert.match(css,/meet-floating \.meet-control-group/);
  assert.match(css,/meet-chat-empty\[hidden\]/);
  assert.doesNotMatch(css,/canvas\[data-board\]/);
+});
+
+test("Whiteboard: cores integradas à barra e slider de matiz",()=>{
+ const html=readFileSync("frontend/templates/paginas/reuniao.html","utf8"),js=readFileSync("frontend/static/js/reunioes.js","utf8"),css=readFileSync("frontend/static/css/meet-fluid.css","utf8");
+ const rail=html.slice(html.indexOf('class="wb-toolrail"'),html.indexOf('class="whiteboard-viewport"'));
+ assert.match(rail,/data-board-color-tools/);assert.match(rail,/type="range" min="0" max="359" step="1"/);assert.match(rail,/type="color" data-color/);assert.equal((rail.match(/data-board-color="/g)||[]).length,4);assert.doesNotMatch(html,/class="whiteboard-tool-menu/);
+ const a=js.indexOf("function boardHexHue("),b=js.indexOf("function syncBoardColor()",a),api=new Function(js.slice(a,b)+";return {boardHexHue,boardHueHex,boardUsesColor}")();
+ for(const [hex,h] of [["#ff0000",0],["#00ff00",120],["#0000ff",240],["#ffffff",null],["#000000",null]])assert.equal(api.boardHexHue(hex),h);
+ for(const h of [0,60,120,180,240,300,359]){const hex=api.boardHueHex(h);assert.match(hex,/^#[a-f0-9]{6}$/);const delta=Math.abs(api.boardHexHue(hex)-h);assert.ok(Math.min(delta,360-delta)<=1);}
+ for(const t of ["select","pan","erase"])assert.equal(api.boardUsesColor(t),false);
+ for(const t of ["pen","postit","processo","decisao","inicio","dados","texto","conector"])assert.equal(api.boardUsesColor(t),true);
+ assert.match(js,/boardHue.addEventListener\("input"/);assert.match(js,/syncBoardColorAvailability\(\);}/);assert.match(css,/wb-hue-label input::-webkit-slider-runnable-track/);assert.match(css,/wb-hue-label input::-moz-range-track/);
 });
