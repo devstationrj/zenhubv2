@@ -843,17 +843,17 @@ test("04C.2: contratos do Presenter, estados e navegação por teclado",()=>{
  const html=readFileSync("frontend/templates/paginas/reuniao.html","utf8"),js=readFileSync("frontend/static/js/reunioes.js","utf8"),css=readFileSync("frontend/static/css/presenter-studio.css","utf8");
  for(const id of ["presenter-import","presenter-library","presenter-notes"]){assert.ok(html.includes('id="'+id+'"'));assert.ok(html.includes('aria-controls="'+id+'"'));}
  for(const key of ["data-present-notes-close","data-local-library-empty","data-deck-skeleton","data-present-next-empty","data-present-feedback"])assert.ok(html.includes(key));
- assert.match(js,/function setPresenterPanel/);assert.match(js,/presenterReturnFocus\(presenterOpen\[0\]\)/);assert.match(js,/list.setAttribute\("aria-busy","true"\)/);assert.match(js,/b.setAttribute\("aria-busy","false"\)/);assert.match(css,/@container \(min-width: 760px\)/);assert.match(css,/presenter-tool-heading/);
+ assert.match(readFileSync("frontend/static/js/meet-presenter-panels.js","utf8"),/function setPresenterPanel/);assert.match(js,/presenterReturnFocus\(presenterOpen\[0\]\)/);assert.match(js,/list.setAttribute\("aria-busy","true"\)/);assert.match(js,/b.setAttribute\("aria-busy","false"\)/);assert.match(css,/@container \(min-width: 760px\)/);assert.match(css,/presenter-tool-heading/);
 });
 
 test("04C.2: abertura exclusiva dos três painéis e atributos sincronizados",()=>{
- const js=readFileSync("frontend/static/js/reunioes.js","utf8"),start=js.indexOf("const presenterPanels="),end=js.indexOf("function fecharImportacao",start);
+ const context={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-presenter-panels.js","utf8"),context);
  const nodes=new Map();let focused="",fits=0;
  for(const sel of ["[data-studio-import]","[data-present-library]","[data-present-notes]","[data-import-toggle]","[data-present-library-toggle][aria-controls]","[data-present-notes-toggle]",".studio-options>summary"]){
   nodes.set(sel,{hidden:true,attrs:{},setAttribute(k,v){this.attrs[k]=v;},querySelector(){return {focus(){focused=sel;}};},focus(){focused=sel;}});
  }
  const $=s=>nodes.get(s);
- const api=new Function("$","scheduleFit", "let previewGeneration=0;"+js.slice(start,end)+";return {setPresenterPanel,presenterReturnFocus}")($,()=>fits++);
+ const api=context.window.ZenMeetPresenterPanels.create({root:{querySelector:$},invalidate:()=>{},scheduleFit:()=>fits++});
  api.setPresenterPanel("import",{focus:true});assert.equal(focused,"[data-studio-import]");assert.equal($("[data-studio-import]").hidden,false);
  api.setPresenterPanel("notes",{focus:true});assert.equal($("[data-studio-import]").hidden,true);assert.equal($("[data-present-notes]").hidden,false);assert.equal($("[data-import-toggle]").attrs["aria-expanded"],"false");assert.equal($("[data-present-notes-toggle]").attrs["aria-expanded"],"true");
  api.setPresenterPanel("library",{focus:true});assert.equal($("[data-present-notes]").hidden,true);assert.equal($("[data-present-library]").hidden,false);assert.equal($("[data-present-library-toggle][aria-controls]").attrs["aria-pressed"],"true");
@@ -1216,4 +1216,26 @@ test("Whiteboard: borracha 20 mil pontos em traço longo mantém geometria e his
  assert.equal(alterarQuadro(r,1,false,"quadro_undo",{boardVer:r.boardVer}),null);assert.equal(JSON.stringify(r.board[0].pontos),JSON.stringify(pts));
  const body=new URLSearchParams({acao:"quadro_borracha",dados:JSON.stringify({caminho:path,raio:10,boardVer:r.boardVer})}).toString();assert.ok(body.length<2*1024*1024);
  const js=readFileSync("frontend/static/js/reunioes.js","utf8");assert.match(js,/g.path.length>=boardSpace.MAX_ERASER_POINTS/);assert.doesNotMatch(js,/boardSpace.eraseStroke\(/);
+});
+
+test("04C.6.4: geometria do Presenter preserva proporção e zoom",()=>{
+ const context={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-presenter-viewport.js","utf8"),context);const api=context.window.ZenMeetPresenterViewport;
+ const wide=api.geometry(1200,600,16/9);assert.equal(wide.mode,"page");assert.equal(wide.width,1067);assert.equal(wide.height,600);
+ const portrait=api.geometry(1200,600,.75);assert.equal(portrait.mode,"width");assert.equal(portrait.width,920);assert.equal(portrait.height,1227);
+ const zoom=api.geometry(1200,600,.75,"page",2);assert.equal(zoom.width,900);assert.equal(zoom.height,1200);assert.equal(zoom.mb,"0px");
+ assert.equal(api.geometry(0,600,1),null);assert.equal(api.geometry(1200,600,0),null);
+});
+test("04C.6.4: exportação anotada e renderização interrompidas entre etapas",async()=>{
+ const context={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-presenter-operations.js","utf8"),context);const api=context.window.ZenMeetPresenterOperations,calls=[];let current=true;
+ const doc={documento:"doc",total:2,async render(i){calls.push("render"+i);return {i};}};
+ const args={doc,request:async(a,d)=>{calls.push(a+":"+d.documento);return {total:2,paginas:[{indice:1,itens:["mark"]}]};},writerFactory:()=>({async page(c){calls.push("page"+c.i);},finish(){calls.push("finish");return "pdf";}}),compose:async(c,items)=>calls.push("mark"+c.i+items[0]),current:()=>current,progress:(i)=>calls.push("progress"+i)};
+ assert.equal(await api.exportPdf(args),"pdf");assert.equal(calls.join(","),"presenter_exportar:doc,progress0,render0,page0,progress1,render1,mark1mark,page1,finish");
+ calls.length=0;await assert.rejects(api.renderPage({doc:{async render(){current=false;return {}; }},index:0,encode:async()=>{calls.push("encode");return "jpeg";},current:()=>current}),/encerrada/);assert.equal(calls.length,0);
+ current=true;await assert.rejects(api.exportPdf({...args,compose:async()=>{current=false;}}),/interrompida/);assert.equal(calls.includes("page1"),false);assert.equal(calls.includes("finish"),false);
+ current=true;assert.equal(await api.renderPage({doc,index:1,encode:async c=>"jpeg"+c.i,current:()=>current}),"jpeg1");
+});
+test("04C.6.4: módulos Presenter e guardas de sessão na integração",()=>{
+ const html=readFileSync("frontend/templates/paginas/reuniao.html","utf8"),js=readFileSync("frontend/static/js/reunioes.js","utf8");
+ for(const name of ["meet-presenter-panels","meet-presenter-viewport","meet-presenter-operations"])assert.ok(html.indexOf("js/"+name+".js")>=0&&html.indexOf("js/"+name+".js")<html.indexOf("js/reunioes.js"));
+ assert.match(js,/if\(!current\(\)\)\{await doc.dispose/);assert.match(js,/i<files.length&&joined&&epoch===session/);assert.match(js,/ops.assertCurrent\(current\);const s=await request\("apresentar_pagina"/);assert.match(js,/window.ZenMeetPresenterOperations.exportPdf/);assert.match(js,/function cleanup\(\)\{apresentacaoOcupada=false/);
 });
