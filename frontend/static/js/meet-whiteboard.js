@@ -79,7 +79,7 @@
   }
   for(const o of items.filter(isNode)){
    const x=o.x*WIDTH,y=o.y*HEIGHT,w=o.w*WIDTH,h=o.h*HEIGHT;
-   if(o.tipo==="imagem"){const img=resolveImage(o);ctx.save();if(img?.naturalWidth&&img.naturalHeight){const scale=Math.min(w/img.naturalWidth,h/img.naturalHeight),iw=img.naturalWidth*scale,ih=img.naturalHeight*scale;ctx.drawImage(img,x+(w-iw)/2,y+(h-ih)/2,iw,ih);}else{ctx.fillStyle="#e7ebee";ctx.fillRect(x,y,w,h);ctx.fillStyle="#4c5d65";ctx.font="12px sans-serif";ctx.fillText("Imagem",x+6,y+16,w-12);}if(o.id&&(selected instanceof Set?selected.has(o.id):o.id===selected)){ctx.strokeStyle="#345fc9";ctx.lineWidth=1.5;ctx.setLineDash([5,4]);ctx.strokeRect(x-4,y-4,w+8,h+8);}ctx.restore();continue;}
+   if(o.tipo==="imagem"){const img=resolveImage(o);ctx.save();if(img?.naturalWidth&&img.naturalHeight){const r=o.rotacao||0,quarter=r===90||r===270,scale=Math.min((quarter?h:w)/img.naturalWidth,(quarter?w:h)/img.naturalHeight),iw=img.naturalWidth*scale,ih=img.naturalHeight*scale;ctx.save();ctx.translate(x+w/2,y+h/2);ctx.rotate(r*Math.PI/180);ctx.drawImage(img,-iw/2,-ih/2,iw,ih);ctx.restore();}else{ctx.fillStyle="#e7ebee";ctx.fillRect(x,y,w,h);ctx.fillStyle="#4c5d65";ctx.font="12px sans-serif";ctx.fillText("Imagem",x+6,y+16,w-12);}if(o.id&&(selected instanceof Set?selected.has(o.id):o.id===selected)){ctx.strokeStyle="#345fc9";ctx.lineWidth=1.5;ctx.setLineDash([5,4]);ctx.strokeRect(x-4,y-4,w+8,h+8);}ctx.restore();continue;}
    ctx.save();ctx.strokeStyle=o.cor;ctx.fillStyle=o.preenchimento||"#ffffff";ctx.lineWidth=o.borda||2.5;ctx.beginPath();
    if(o.tipo==="decisao"){ctx.moveTo(x+w/2,y);ctx.lineTo(x+w,y+h/2);ctx.lineTo(x+w/2,y+h);ctx.lineTo(x,y+h/2);ctx.closePath();}
    else if(o.tipo==="dados"){const s=Math.min(w*.15,18);ctx.moveTo(x+s,y);ctx.lineTo(x+w,y);ctx.lineTo(x+w-s,y+h);ctx.lineTo(x,y+h);ctx.closePath();}
@@ -99,15 +99,12 @@
   return Math.hypot(x-u-t*dx,y-v-t*dy);
  }
  function eraseHit(items,p){
-  const n=hit(items,p);if(n)return n;
   const q=[p[0]*WIDTH,p[1]*HEIGHT];
+  for(const o of [...items].reverse().filter(o=>o.id&&Array.isArray(o.pontos))){const pts=o.pontos.map(([x,y])=>[x*WIDTH,y*HEIGHT]);if(pts.some((v,i)=>i>0&&segmentDistance(q,pts[i-1],v)<=8))return o;}
+  const n=hit(items,p);if(n)return n;
   for(const o of [...items].reverse().filter(o=>o.tipo==="conector")){
    const a=items.find(v=>v.id===o.de),b=items.find(v=>v.id===o.para);
    if(a&&b&&segmentDistance(q,anchor(a,b),anchor(b,a))<=8)return o;
-  }
-  for(const o of [...items].reverse().filter(o=>o.id&&Array.isArray(o.pontos))){
-   const pts=o.pontos.map(([x,y])=>[x*WIDTH,y*HEIGHT]);
-   if(pts.some((v,i)=>i>0&&segmentDistance(q,pts[i-1],v)<=8))return o;
   }
   return null;
  }
@@ -126,7 +123,7 @@
   let index=0;
   for(const o of items.filter(isNode)){
    const x=o.x*WIDTH,y=o.y*HEIGHT,w=o.w*WIDTH,h=o.h*HEIGHT,st=Math.min(w*.15,18);
-   if(o.tipo==="imagem"){if(typeof o.jpeg!=="string"||o.jpeg.length>48000||!/^[A-Za-z0-9+/]+={0,2}$/.test(o.jpeg))throw Error("Imagem inválida.");out.push('<image x="'+fmt(x)+'" y="'+fmt(y)+'" width="'+fmt(w)+'" height="'+fmt(h)+'" preserveAspectRatio="xMidYMid meet" href="data:image/jpeg;base64,'+o.jpeg+'"/>');continue;}
+   if(o.tipo==="imagem"){if(typeof o.jpeg!=="string"||o.jpeg.length>48000||!/^[A-Za-z0-9+/]+={0,2}$/.test(o.jpeg))throw Error("Imagem inválida.");const r=[0,90,180,270].includes(o.rotacao)?o.rotacao:0,quarter=r===90||r===270,iw=quarter?h:w,ih=quarter?w:h;out.push('<image x="'+fmt(-iw/2)+'" y="'+fmt(-ih/2)+'" width="'+fmt(iw)+'" height="'+fmt(ih)+'" transform="translate('+fmt(x+w/2)+' '+fmt(y+h/2)+') rotate('+r+')" preserveAspectRatio="xMidYMid meet" href="data:image/jpeg;base64,'+o.jpeg+'"/>');continue;}
    const rect='<rect x="'+fmt(x)+'" y="'+fmt(y)+'" width="'+fmt(w)+'" height="'+fmt(h)+'"'+(o.tipo==="inicio"?' rx="'+fmt(Math.min(w,h)/2)+'"':'');
    const poly=o.tipo==="decisao"?[[x+w/2,y],[x+w,y+h/2],[x+w/2,y+h],[x,y+h/2]]:o.tipo==="dados"?[[x+st,y],[x+w,y],[x+w-st,y+h],[x,y+h]]:null;
    const shape=poly?'<polygon points="'+poly.map(p=>p.map(fmt).join(",")).join(" ")+'"':rect;
@@ -148,7 +145,7 @@
   const ids=new Map(items.map((o,i)=>[o.id,i])),groups=new Map();
   return {format:"zen-whiteboard",version:1,itens:items.map(o=>{
    if(Array.isArray(o.pontos))return {tipo:"traco",cor:o.cor,pontos:o.pontos.map(p=>[...p])};
-   const v={tipo:o.tipo,cor:o.cor,texto:o.texto||""};if(o.tipo==="imagem")v.jpeg=o.jpeg;
+   const v={tipo:o.tipo,cor:o.cor,texto:o.texto||""};if(o.tipo==="imagem"){v.jpeg=o.jpeg;v.rotacao=o.rotacao??0;}
    for(const k of ["corTexto","preenchimento","fonte","negrito","alinhamento","borda","auto"])if(o[k]!==undefined)v[k]=o[k];
    if(o.tipo==="conector"){v.de=ids.get(o.de);v.para=ids.get(o.para);}
    else{Object.assign(v,{x:o.x,y:o.y,w:o.w,h:o.h});if(o.grupo){if(!groups.has(o.grupo))groups.set(o.grupo,groups.size);v.grupo=groups.get(o.grupo);}}
