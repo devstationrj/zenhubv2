@@ -112,3 +112,8 @@
 @container (max-width: 600px){.meet-room[data-meet-ux] .whiteboard-header{padding:6px;gap:6px}.meet-room[data-meet-ux] .whiteboard-actions{justify-content:flex-start}.meet-room[data-meet-ux] .whiteboard-quick{display:none}.meet-room[data-meet-ux] .whiteboard-tool select{width:140px}.meet-room[data-meet-ux] .whiteboard-pro-bar{gap:4px;padding:4px 6px}.meet-room[data-meet-ux] .whiteboard-workspace .whiteboard-viewport{padding:6px}.meet-room[data-meet-ux] .whiteboard-more{margin-left:0}}
 .meet-room[data-meet-ux] .whiteboard-more:not([open])>div.whiteboard-file-menu{display:none}
 .meet-room[data-meet-ux] .whiteboard-inspector[hidden],.meet-room[data-meet-ux] .whiteboard-inspector [hidden]{display:none!important}
+
+/* The paper must never interpolate its size while coordinates are being captured. */
+.meet-room[data-meet-ux] .whiteboard-viewport{scrollbar-gutter:stable;overflow-anchor:none}
+.meet-room[data-meet-ux] .whiteboard-scroll-content,.meet-room[data-meet-ux] .whiteboard-viewport canvas[data-board]{transition:none!important;animation:none!important}
+.meet-room[data-meet-ux] .whiteboard-help{flex:none;height:26px;box-sizing:border-box;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
