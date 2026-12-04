@@ -951,3 +951,10 @@ test("04C.5: conteúdo prioritário, conexão contextual e marca removida",()=>{
 test("04C.5: todas as páginas da seção sem marca Zen Meetings",()=>{
  for(const path of ["frontend/templates/paginas/reunioes.html","frontend/templates/paginas/meet-biblioteca.html","frontend/templates/paginas/meet-historico.html","frontend/templates/paginas/meet-externos-admin.html","frontend/templates/meet-externo-base.html","frontend/templates/paginas/meet-externo-entrada.html","frontend/templates/paginas/meet-externo-espera.html"]){const html=readFileSync(path,"utf8");assert.doesNotMatch(html,/class="meet-(?:hub-)?brand"|<title>Zen Meetings<\/title>/i,path);}
 });
+
+test("Reuniões: sem hero duplicado, materiais na seção Arquivos",()=>{
+ const read=n=>readFileSync("frontend/templates/paginas/"+n+".html","utf8"),hub=read("reunioes"),files=read("arquivos"),lib=read("meet-biblioteca"),history=read("meet-historico"),routes=readFileSync("backend/web/visoes/reunioes.js","utf8");
+ assert.doesNotMatch(hub,/meet-hub-hero|_meet_tema|href="\/chat\/reunioes\/biblioteca\//);assert.match(hub,/data-zen-meet-tab="rooms"/);assert.match(hub,/data-zen-meet-tab="create"/);assert.match(hub,/data-zen-meet-tab="agenda"/);
+ for(const page of [files,lib,history]){assert.match(page,/data-file-sections/);assert.match(page,/href="\/chat\/reunioes\/biblioteca\//);assert.match(page,/href="\/chat\/reunioes\/historico\//);}
+ assert.doesNotMatch(lib,/_meet_tema/);assert.doesNotMatch(history,/_meet_tema/);assert.match(routes,/const auth=exigirAba\("chat"\)/);assert.match(routes,/aba:req.veAba\("arquivos"\)\?"arquivos":"chat"/);
+});
