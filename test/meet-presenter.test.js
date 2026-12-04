@@ -1136,3 +1136,12 @@ test("04C.6.2: diagnóstico RTP isolado e módulos carregados antes do orquestra
  for(const name of ["meet-devices","meet-media"])assert.ok(html.indexOf("js/"+name+".js")>=0&&html.indexOf("js/"+name+".js")<html.indexOf("js/reunioes.js"));
  assert.match(js,/publicados=new Map\(\);filaMidia=Promise.resolve\(\);page=0/);assert.match(js,/if\(networkBusy===token\)networkBusy=null/);assert.match(js,/media.sessionListener\(current,fn\)/);
 });
+
+test("04C.6.2: ciclo de entrada e callbacks de mídia não iniciam loop após sair",()=>{
+ const js=readFileSync("frontend/static/js/reunioes.js","utf8");
+ assert.match(js,/const session=epoch;if\(sfu\)await connectSfu\(s.credenciais\);if\(!joined\|\|epoch!==session\)return/);
+ assert.match(js,/await apply\(s,true\);if\(!joined\|\|epoch!==session\)return;await syncTracks\(\);if\(!joined\|\|epoch!==session\)return/);
+ assert.match(js,/for\(const o of others\)\{if\(!current\(\)\)return/);
+ assert.match(js,/setRemoteDescription\(\{type:s.tipo,sdp:s.sdp\}\);if\(!current\(\)\)return/);
+ assert.match(js,/p.pc.onconnectionstatechange=null;p.pc.close\(\)/);
+});
