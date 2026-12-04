@@ -66,7 +66,7 @@
 .meet-room[data-meet-ux] .wb-share[aria-pressed=true]{background:var(--mt-selected);border-color:var(--mt-focus);color:var(--mt-accent)}
 .meet-room[data-meet-ux] :is(.whiteboard-header,.whiteboard-pro-bar) .btn:not(.wb-share):not([data-board-view]),.meet-room[data-meet-ux] .studio-button{background:transparent;border-color:transparent}
 .meet-room[data-meet-ux] .whiteboard-header [data-board-inspector-toggle][aria-expanded=true]{background:var(--mt-selected)}
-.meet-room[data-meet-ux] .whiteboard-tool-menu[open]>summary,.meet-room[data-meet-ux] .whiteboard-more[open]>summary{background:var(--mt-selected)}
+.meet-room[data-meet-ux] .whiteboard-more[open]>summary{background:var(--mt-selected)}
 .meet-room[data-meet-ux] .studio-primary{border-radius:var(--meet-fluid-round)}
 .meet-room[data-meet-ux] .meet-main>.meet-chat-drawer{border-radius:14px}
 .meet-room[data-meet-ux] .meet-chat-drawer header{padding:10px 14px}
@@ -95,3 +95,25 @@
 .meet-room[data-meet-ux].meet-floating .meet-control.meet-hangup{width:45px;height:34px}
 .meet-room[data-meet-ux].meet-floating .meet-control-group:has(.meet-control[data-action=devices]):not(:has(.meet-control[data-action=share])){display:none}
 @media(prefers-reduced-motion:reduce){.meet-room[data-meet-ux] :is(.meet-control,.meet-pre-icon,.wb-tool-icon,.wb-share,.meet-chat-close,.meet-pre-refresh-icon){transition:none!important;transform:none!important}}
+
+/* Inline color tools: no popup, no extra toolbar width, no canvas overlap. */
+.meet-room[data-meet-ux] .wb-color-tools{display:grid;gap:6px;min-width:0;margin:8px 0 0;padding:6px 0 4px;border:0;border-top:1px solid var(--mt-line);box-sizing:border-box}
+.meet-room[data-meet-ux] .wb-color-tools legend{padding:0 4px 0 0;font-size:11px;color:var(--mt-muted);font-weight:600}
+.meet-room[data-meet-ux] .wb-color-current{display:block;width:100%;min-width:0;margin:0}
+.meet-room[data-meet-ux] .wb-color-current input[type=color]{display:block;appearance:none;-webkit-appearance:none;box-sizing:border-box;width:100%;min-width:0;max-width:100%;height:30px;min-height:30px;padding:3px;margin:0;background:var(--mt-surface);border:1px solid var(--mt-line-strong);border-radius:8px;cursor:pointer}
+.meet-room[data-meet-ux] .wb-color-current input::-webkit-color-swatch-wrapper{padding:0}
+.meet-room[data-meet-ux] .wb-color-current input::-webkit-color-swatch,.meet-room[data-meet-ux] .wb-color-current input::-moz-color-swatch{border:0;border-radius:4px}
+.meet-room[data-meet-ux] .wb-color-current input::-webkit-color-swatch{border:0;border-radius:4px}
+.meet-room[data-meet-ux] .wb-color-current input::-moz-color-swatch{border:0;border-radius:4px}
+.meet-room[data-meet-ux] .wb-hue-label{display:block;min-width:0;margin:0}
+.meet-room[data-meet-ux] .wb-hue-label input[type=range]{appearance:none;-webkit-appearance:none;display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;height:28px;min-height:28px;margin:0;padding:0;border:0;background:transparent;cursor:pointer}
+.meet-room[data-meet-ux] .wb-hue-label input::-webkit-slider-runnable-track{height:12px;border-radius:8px;background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+.meet-room[data-meet-ux] .wb-hue-label input::-moz-range-track{height:12px;border-radius:8px;background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+.meet-room[data-meet-ux] .wb-hue-label input::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:16px;height:16px;margin-top:-2px;background:white;border:2px solid #202830;border-radius:50%;box-shadow:0 0 0 1px white}
+.meet-room[data-meet-ux] .wb-hue-label input::-moz-range-thumb{width:12px;height:12px;background:white;border:2px solid #202830;border-radius:50%;box-shadow:0 0 0 1px white}
+.meet-room[data-meet-ux] .wb-quick-colors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.meet-room[data-meet-ux] .wb-quick-colors .whiteboard-swatch{width:100%;min-width:0;height:26px;min-height:26px!important;border-radius:7px}
+.meet-room[data-meet-ux] .wb-quick-colors .whiteboard-swatch[aria-pressed=true]{outline-offset:1px}
+.meet-room[data-meet-ux] .wb-color-tools:disabled{opacity:.48}
+.meet-room[data-meet-ux] .wb-color-tools :disabled{cursor:not-allowed}
+.meet-room[data-meet-ux] .wb-color-tools :is(input,button):focus-visible{outline:2px solid var(--mt-focus);outline-offset:1px}
