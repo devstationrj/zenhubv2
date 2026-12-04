@@ -129,8 +129,8 @@ export function alterarCompartilhamentoQuadro(r,uid,host,acao){
  r.boardShareVersion=(r.boardShareVersion||0)+1;return null;
 }
 // Index capsule bounds once per gesture, not once per ink stroke.
-function prepareEraser(path,radius){
- const W=1000,H=550,R=radius+1.5,brush=path.map(p=>[p[0]*W,p[1]*H]),segments=[],seen=new Set();
+export function prepareEraser(path,radius,H=550,padding=1.5){
+ const W=1000,R=radius+padding,brush=path.map(p=>[p[0]*W,p[1]*H]),segments=[],seen=new Set();
  for(let i=0;i<brush.length;i++){
   const a=brush[Math.max(0,i-1)],b=brush[i],ak=a.join(","),bk=b.join(","),key=ak<bk?ak+";"+bk:bk+";"+ak;
   if(seen.has(key))continue;seen.add(key);
@@ -148,8 +148,8 @@ function prepareEraser(path,radius){
  }
  return build(segments);
 }
-function eraseStroke(points,path,radius,index=prepareEraser(path,radius)){
- const W=1000,H=550,eps=1e-9,R=radius+1.5,xy=p=>[p[0]*W,p[1]*H];
+export function eraseStroke(points,path,radius,index=prepareEraser(path,radius),H=550,padding=1.5){
+ const W=1000,eps=1e-9,R=radius+padding,xy=p=>[p[0]*W,p[1]*H];
  const overlaps=(s,x0,y0,x1,y1)=>s&&x1>=s.x0&&x0<=s.x1&&y1>=s.y0&&y0<=s.y1;
  const strokeBounds=points.reduce((b,p)=>[Math.min(b[0],p[0]*W),Math.min(b[1],p[1]*H),Math.max(b[2],p[0]*W),Math.max(b[3],p[1]*H)],[Infinity,Infinity,-Infinity,-Infinity]);
  if(!overlaps(index,...strokeBounds))return null;
