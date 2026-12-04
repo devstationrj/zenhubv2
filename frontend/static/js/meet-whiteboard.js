@@ -16,6 +16,27 @@
  }
  const isNode=o=>["processo","decisao","inicio","dados","texto","postit","imagem"].includes(o.tipo);
  function hit(items,p){return [...items].reverse().find(o=>isNode(o)&&p[0]>=o.x&&p[0]<=o.x+o.w&&p[1]>=o.y&&p[1]<=o.y+o.h)||null;}
+ function resizeHandles(o){return ["nw","ne","sw","se"].map(key=>({key,x:o.x+(key.includes("e")?o.w:0),y:o.y+(key.includes("s")?o.h:0)}));}
+ function resizeHit(o,p,rect,radius=9){if(!o||!rect?.width||!rect?.height)return null;return resizeHandles(o).find(h=>Math.abs(p[0]-h.x)*rect.width<=radius&&Math.abs(p[1]-h.y)*rect.height<=radius)?.key||null;}
+ function resizeNode(o,key,delta,proportional=o.tipo==="imagem"){
+  if(!["nw","ne","sw","se"].includes(key)||!delta.every(Number.isFinite))return {...o};
+  const east=key.includes("e"),south=key.includes("s"),ax=east?o.x:o.x+o.w,ay=south?o.y:o.y+o.h,maxW=east?1-ax:ax,maxH=south?1-ay:ay;
+  let w=o.w+(east?delta[0]:-delta[0]),h=o.h+(south?delta[1]:-delta[1]);
+  if(proportional){const sx=w/o.w,sy=h/o.h,scale=Math.max(Math.max(.025/o.w,.035/o.h),Math.min(Math.min(maxW/o.w,maxH/o.h),Math.abs(sx-1)>=Math.abs(sy-1)?sx:sy));w=o.w*scale;h=o.h*scale;}
+  else{w=Math.min(maxW,Math.max(.025,w));h=Math.min(maxH,Math.max(.035,h));}
+  return {...o,x:Math.max(0,east?ax:ax-w),y:Math.max(0,south?ay:ay-h),w,h,auto:false};
+ }
+ function copySelection(items,ids){
+  const set=new Set(ids),nodes=new Set(items.filter(o=>set.has(o.id)&&isNode(o)).map(o=>o.id));
+  return toArchive(items.filter(o=>o.tipo==="conector"?nodes.has(o.de)&&nodes.has(o.para):set.has(o.id)));
+ }
+ function offsetArchive(archive){
+  const items=archive.itens,coords=items.flatMap(o=>o.tipo==="traco"?o.pontos:isNode(o)?[[o.x,o.y],[o.x+o.w,o.y+o.h]]:[]);
+  if(!coords.length)return archive;
+  const minX=Math.min(...coords.map(p=>p[0])),maxX=Math.max(...coords.map(p=>p[0])),minY=Math.min(...coords.map(p=>p[1])),maxY=Math.max(...coords.map(p=>p[1]));
+  const dx=maxX<=.97?.03:minX>=.03?-.03:0,dy=maxY<=.97?.03:minY>=.03?-.03:0;
+  return {...archive,itens:items.map(o=>o.tipo==="traco"?{...o,pontos:o.pontos.map(([x,y])=>[clamp(x+dx),clamp(y+dy)])}:isNode(o)?{...o,x:clamp(o.x+dx),y:clamp(o.y+dy)}:o)};
+ }
  function anchor(o,target){
   const cx=o.x+o.w/2,cy=o.y+o.h/2,dx=target.x+target.w/2-cx,dy=target.y+target.h/2-cy;
   const scale=o.tipo==="decisao"?1/(Math.abs(dx)/(o.w/2)+Math.abs(dy)/(o.h/2)||1):Math.min(dx?o.w/2/Math.abs(dx):Infinity,dy?o.h/2/Math.abs(dy):Infinity);
@@ -152,5 +173,5 @@
    return v;
   })};
  }
- root.ZenWhiteboard={WIDTH,HEIGHT,fit,point,bounds,isNode,hit,draw,fitText,selectRect,moveGroup,align,model,eraseHit,toSVG,toArchive};
+ root.ZenWhiteboard={WIDTH,HEIGHT,fit,point,bounds,isNode,hit,resizeHandles,resizeHit,resizeNode,copySelection,offsetArchive,draw,fitText,selectRect,moveGroup,align,model,eraseHit,toSVG,toArchive};
 })(typeof window!=="undefined"?window:globalThis);
