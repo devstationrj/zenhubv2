@@ -96,7 +96,7 @@
    const [x,y]=anchor(a,b),[u,v]=anchor(b,a),angle=Math.atan2(v-y,u-x);if(Math.hypot(u-x,v-y)<2)continue;
    ctx.save();ctx.strokeStyle=o.cor;ctx.fillStyle=o.cor;ctx.lineWidth=o.borda||2.5;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke();ctx.beginPath();ctx.moveTo(u,v);ctx.lineTo(u-12*Math.cos(angle-.5),v-12*Math.sin(angle-.5));ctx.lineTo(u-12*Math.cos(angle+.5),v-12*Math.sin(angle+.5));ctx.closePath();ctx.fill();
    if(o.texto){ctx.font=font(o);ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle=o.preenchimento||"#fff";const w=Math.min(WIDTH,ctx.measureText(o.texto).width+10),h=(o.fonte||15)*1.3;ctx.fillRect((x+u)/2-w/2,(y+v)/2-h/2,w,h);ctx.fillStyle=o.corTexto||o.cor;ctx.fillText(o.texto,(x+u)/2,(y+v)/2,w-10);}
-   ctx.restore();
+   if(o.id&&(selected instanceof Set?selected.has(o.id):o.id===selected)){ctx.strokeStyle="#345fc9";ctx.lineWidth=1.5;ctx.setLineDash([5,4]);ctx.strokeRect(Math.min(x,u)-5,Math.min(y,v)-5,Math.abs(u-x)+10,Math.abs(v-y)+10);}ctx.restore();
   }
   for(const o of items.filter(isNode)){
    const x=o.x*WIDTH,y=o.y*HEIGHT,w=o.w*WIDTH,h=o.h*HEIGHT;
