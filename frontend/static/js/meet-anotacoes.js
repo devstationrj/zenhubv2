@@ -6,7 +6,6 @@ window.ZenMeetAnnotations=function(root,{host,send,status}){
  let tool="pan",page=null,version=-1,items=[],allowed=false,svg=null,layer=null,preview=null,laserLayer=null,img=null,gesture=null,busy=null,laserTimer=0,pending=null,raf=null,mask=null,maskPath=null,maskDot=null,hover=null,erasable=[],maskActive=false;
  const palette=$("[data-presenter-color-tools]"),hue=$("[data-anot-hue]"),eraser=$("[data-anot-radius]"),font=$("[data-anot-font]"),fontSize=$("[data-anot-font-size]"),bold=$("[data-anot-bold]");
  const board=()=>window.ZenWhiteboard,uid=Number(document.querySelector('meta[name="usuario-id"]')?.content),free=t=>t==="pen"||t==="highlight",editable=i=>host||i.autor===uid;
- const families={sans:"sans-serif",arial:"Arial, sans-serif",segoe:"Segoe UI, Arial, sans-serif",verdana:"Verdana, sans-serif",tahoma:"Tahoma, sans-serif",trebuchet:"Trebuchet MS, sans-serif",georgia:"Georgia, serif",times:"Times New Roman, serif",courier:"Courier New, monospace",mono:"monospace"};
  const colors=window.ZenMeetBoardColors,swatches=[...root.querySelectorAll("[data-anot-swatch]")];
  function syncColor(){if(!colors||!hue)return;const h=colors.boardHexHue(color.value);if(h!==null)hue.value=String(h);hue.setAttribute("aria-valuetext",hue.value+" graus, "+color.value);for(const b of swatches)b.setAttribute("aria-pressed",String(b.dataset.anotSwatch===color.value));}
  if(colors){color.addEventListener("input",syncColor);hue?.addEventListener("input",()=>{const h=hue.value;color.value=colors.boardHueHex(h);syncColor();hue.value=h;});for(const b of swatches)b.addEventListener("click",()=>{color.value=b.dataset.anotSwatch;syncColor();});syncColor();}
@@ -32,7 +31,7 @@ window.ZenMeetAnnotations=function(root,{host,send,status}){
   }else if(item.tipo==="rect")e=create("rect",{...attrs,x:Math.min(a[0],b[0]),y:Math.min(a[1],b[1]),width:Math.abs(b[0]-a[0]),height:Math.abs(b[1]-a[1])});
   else if(item.tipo==="ellipse")e=create("ellipse",{...attrs,cx:(a[0]+b[0])/2,cy:(a[1]+b[1])/2,rx:Math.abs(a[0]-b[0])/2,ry:Math.abs(a[1]-b[1])/2});
   else if(["text","note","comment"].includes(item.tipo)){
-   const family=Object.hasOwn(families,item.familiaFonte)?families[item.familiaFonte]:families.arial,weight=item.negrito===false?"400":"600",card=item.tipo!=="text";
+   const family=board().fontFamily({familiaFonte:item.familiaFonte||"arial"}),weight=item.negrito===false?"500":"700",card=item.tipo!=="text";
    const measure=root.ownerDocument.createElement("canvas").getContext("2d");
    const pad=card?6*w/1000:0,limit=Math.max(1,w*(card?.4:.92)-2*pad);
    let fs=(item.fonte||22)*w/1000,lines=[];
