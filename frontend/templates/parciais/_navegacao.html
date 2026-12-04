@@ -34,7 +34,7 @@
 {% endmacro %}
 {% macro item(chave, rota, rotulo, dev=false) %}
 {% if ve_aba(chave) %}
-<a class="aba" href="{{ url(rota) }}" title="{{ rotulo }}" {% if aba == chave and not (chave == "chat" and titulo == "Reuniões") %}aria-current="page"{% endif %}>{{ icone(chave) }}<span>{{ rotulo }}</span>{% if dev and usuario.is_superuser %}<i class="aba-dev" title="Padrão restrito. Configure o acesso por equipe na Administração.">dev</i>{% endif %}</a>
+<a class="aba" href="{{ url(rota) }}" title="{{ rotulo }}" {% if aba == chave and not (chave == "chat" and (titulo == "Reuniões" or titulo == "Materiais de reuniões" or titulo == "Histórico de apresentações")) %}aria-current="page"{% endif %}>{{ icone(chave) }}<span>{{ rotulo }}</span>{% if dev and usuario.is_superuser %}<i class="aba-dev" title="Padrão restrito. Configure o acesso por equipe na Administração.">dev</i>{% endif %}</a>
 {% endif %}
 {% endmacro %}
 <aside class="navtopo">
