@@ -1,0 +1,39 @@
+/* Transport operations: callers provide a session-specific peer/room snapshot. */
+(function(){
+"use strict";
+async function replacePeerTracks(peers,audio,video){
+ return Promise.allSettled([...peers].flatMap(p=>[[p.audio,audio],[p.video,video]].filter(([t])=>t?.sender).map(([t,track])=>Promise.resolve().then(()=>t.sender.replaceTrack(track)))));
+}
+function wantedTracks({micTrack,camera,share}){
+ return new Map([["mic",micTrack],["cam",share?null:camera?.getVideoTracks()[0]],["share",share?.getVideoTracks()[0]]]);
+}
+async function syncSfu({participant,sources,published,wanted,isCurrent}){
+ for(const [key,old] of published)if(wanted.get(key)!==old){
+  if(!isCurrent())return false;
+  await participant.unpublishTrack(old,false);if(!isCurrent())return false;published.delete(key);
+ }
+ for(const [key,track] of wanted)if(track&&track.readyState==="live"&&!published.has(key)){
+  if(!isCurrent())return false;
+  const source=key==="mic"?sources.Microphone:key==="cam"?sources.Camera:sources.ScreenShare;
+  await participant.publishTrack(track,{source,simulcast:key==="cam",name:key});
+  if(!isCurrent()){try{await participant.unpublishTrack(track,false);}catch{}return false;}
+  published.set(key,track);
+ }
+ return isCurrent();
+}
+function sessionListener(current,fn){return (...args)=>{if(current())return fn(...args);};}
+function readPeerStats(core,stats,previous,previousVideo,hasMic){
+ const inbound=[],reports=[];let rtt=null,jitter=null,level=null;
+ stats.forEach(x=>{
+  if(x.type==="outbound-rtp"||x.type==="remote-inbound-rtp")reports.push(x);
+  if(x.type==="candidate-pair"&&x.state==="succeeded"&&x.nominated&&Number.isFinite(x.currentRoundTripTime))rtt=x.currentRoundTripTime*1000;
+  if(x.type==="inbound-rtp"){
+   if(Number.isFinite(x.packetsReceived)&&Number.isFinite(x.packetsLost))inbound.push(x);
+   if(x.kind==="audio"||x.mediaType==="audio"){if(hasMic&&Number.isFinite(x.audioLevel))level=Math.max(level??0,x.audioLevel);if(Number.isFinite(x.jitter))jitter=Math.max(jitter??0,x.jitter*1000);}
+  }
+ });
+ const delta=core.countersDelta(previous,inbound),sent=core.outgoingVideo(previousVideo,reports);
+ return {rtt,jitter,level,loss:delta.loss,counters:delta.counters,sent};
+}
+window.ZenMeetMedia=Object.freeze({replacePeerTracks,wantedTracks,syncSfu,sessionListener,readPeerStats});
+})();
