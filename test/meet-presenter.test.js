@@ -1313,3 +1313,43 @@ test("Presenter: prévia da borracha durante gesto e salvamento, caneta preserva
  api.update(state(2,items));assert.equal(layer.children[0].attrs.mask,undefined);resolveSend(true);await done;
  buttons[0].onclick();svg.events.pointerdown(event(0,100));const samples=Array.from({length:20000},(_,i)=>event((i+1)/21,100+Math.sin(i/10)*10));svg.events.pointermove({...samples.at(-1),getCoalescedEvents:()=>samples});const pen=svg.events.pointerup(samples.at(-1));assert.equal(calls[1].a,"anot_adicionar");assert.equal(calls[1].d.pontos.length,20000);assert.equal(calls[1].d.pontos[0][0],0);assert.ok(calls[1].d.pontos[100][0]>0);resolveSend(true);await pen;
 });
+
+
+test("Presenter: navegação por arraste, zoom ancorado e cancelamento",()=>{
+ const events={},attrs=new Set(),controls=new Map();let captured=null;
+ const overlay={dataset:{tool:"pan"}},image={naturalWidth:1000,naturalHeight:1500},paper={style:{},isConnected:true,querySelector:()=>overlay};
+ const view={clientWidth:500,clientHeight:300,clientLeft:0,clientTop:0,scrollLeft:0,scrollTop:0,scrollWidth:1000,scrollHeight:1500,
+  ownerDocument:{defaultView:{getComputedStyle:()=>({paddingLeft:"0",paddingRight:"0",paddingTop:"0",paddingBottom:"0"})}},
+  querySelector:s=>s==="img"?image:paper,getBoundingClientRect:()=>({left:0,top:0,width:500,height:300}),
+  addEventListener:(k,f)=>events[k]=f,setAttribute:k=>attrs.add(k),removeAttribute:k=>attrs.delete(k),
+  setPointerCapture:id=>{captured=id},hasPointerCapture:id=>captured===id,releasePointerCapture:()=>{captured=null}};
+ paper.getBoundingClientRect=()=>({left:-view.scrollLeft,top:-view.scrollTop,width:parseFloat(paper.style.width)||500,height:parseFloat(paper.style.height)||750});
+ const root={querySelector:s=>{if(s==="[data-slide]")return view;if(!controls.has(s))controls.set(s,{});return controls.get(s);},querySelectorAll:()=>[]};
+ const context={window:{},requestAnimationFrame:()=>1,cancelAnimationFrame(){}};
+ vm.runInNewContext(readFileSync("frontend/static/js/meet-presenter-viewport.js","utf8"),context);
+ const api=context.window.ZenMeetPresenterViewport.create({root});
+ api.adjustDoc("auto",2,{resetPosition:true});view.scrollLeft=200;view.scrollTop=300;
+ const before=paper.getBoundingClientRect(),anchor=[(250-before.left)/before.width,(150-before.top)/before.height];
+ api.adjustDoc("auto",2.5);
+ const after=paper.getBoundingClientRect();
+ assert.ok(Math.abs(after.left+anchor[0]*after.width-250)<1e-8);
+ assert.ok(Math.abs(after.top+anchor[1]*after.height-150)<1e-8);
+ const e=(x,y,id=1,type="mouse")=>({target:{closest:()=>paper},button:0,pointerId:id,pointerType:type,clientX:x,clientY:y,preventDefault(){}});
+ const left=view.scrollLeft,top=view.scrollTop;
+ events.pointerdown(e(200,150));assert.equal(captured,1);assert.ok(attrs.has("data-doc-panning"));
+ events.pointermove(e(150,100,2));assert.equal(view.scrollLeft,left);
+ events.pointermove(e(150,100));assert.equal(view.scrollLeft,left+50);assert.equal(view.scrollTop,top+50);
+ events.pointercancel(e(150,100));assert.equal(captured,null);assert.ok(!attrs.has("data-doc-panning"));
+ overlay.dataset.tool="pen";events.pointerdown(e(200,150));assert.equal(captured,null);
+ overlay.dataset.tool="pan";events.pointerdown(e(200,150,1,"touch"));assert.equal(captured,null);
+ events.pointerdown(e(200,150));api.reset();assert.equal(captured,null);
+ controls.get("[data-doc-reset]").onclick();assert.equal(view.scrollLeft,0);assert.equal(view.scrollTop,0);
+});
+
+test("Presenter: tipografia e estados de navegação reutilizam o Whiteboard",()=>{
+ const source=readFileSync("frontend/static/js/meet-anotacoes.js","utf8");
+ assert.match(source,/board\(\)\.fontFamily\(/);
+ assert.doesNotMatch(source,/const families=\{/);
+ const css=readFileSync("frontend/static/css/presenter-studio.css","utf8");
+ assert.match(css,/data-doc-panning/);assert.match(css,/cursor:grabbing/);
+});
