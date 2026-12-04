@@ -1156,7 +1156,7 @@ test("Whiteboard: caneta preserva os pontos antigos em traços longos",()=>{
  for(let i=0;i<1200;i++)assert.equal(api.appendStrokePoint(pts,[i/2000,.5+.2*Math.sin(i/15)]),true);
  const prefix=JSON.stringify(pts);for(let i=1200;i<2000;i++)api.appendStrokePoint(pts,[i/2000,.5+.2*Math.sin(i/15)]);
  assert.equal(pts.length,2000);assert.equal(JSON.stringify(pts.slice(0,1200)),prefix);assert.equal(api.appendStrokePoint(pts,[1,1]),false);assert.equal(pts.length,2000);
- const js=readFileSync("frontend/static/js/reunioes.js","utf8");assert.doesNotMatch(js,/drawStroke\.pontos=points\.filter/);assert.match(js,/pendingStroke=d;try\{await boardAct\("desenhar",d\)/);
+ const js=readFileSync("frontend/static/js/reunioes.js","utf8");assert.doesNotMatch(js,/drawStroke\.pontos=points\.filter/);assert.match(js,/pendingStroke=d;flushPenFrame\(\);try\{await boardAct\("desenhar",d\)/);
 });
 test("Whiteboard: traços longos preservados no servidor, arquivo, borracha e histórico",()=>{
  const context={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-whiteboard.js","utf8"),context);const api=context.window.ZenWhiteboard,pts=Array.from({length:1600},(_,i)=>[Math.round(i/1599*1e6)/1e6,.5]),r={board:[],boardVer:0};
@@ -1166,4 +1166,19 @@ test("Whiteboard: traços longos preservados no servidor, arquivo, borracha e hi
  const path=[[.5,.4],[.5,.6]],parts=api.eraseStroke(pts,path,10);assert.equal(parts.length,2);assert.equal(alterarQuadro(r,1,false,"quadro_borracha",{caminho:path,raio:10,boardVer:r.boardVer}),null);assert.equal(JSON.stringify(r.board.map(o=>o.pontos)),JSON.stringify(parts));
  assert.equal(alterarQuadro(r,1,false,"quadro_undo",{boardVer:r.boardVer}),null);assert.equal(JSON.stringify(r.board[0].pontos),JSON.stringify(pts));
  const body=new URLSearchParams({acao:"desenhar",dados:JSON.stringify({pontos:Array.from({length:2000},(_,i)=>[.123456+i/1000000,.654321]),cor:"#345fc9"})}).toString();assert.ok(body.length<100*1024);
+});
+
+test("Whiteboard: captura da caneta usa uma transformação fixa e detecta mudança de papel",()=>{
+ const context={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-whiteboard.js","utf8"),context);const api=context.window.ZenWhiteboard,rect={left:100,top:50,width:1000,height:550},frame=api.penCapture(rect);
+ assert.equal(JSON.stringify(frame.point(200,160)),JSON.stringify([.1,.2]));assert.equal(frame.matches(rect),true);
+ rect.left=200;rect.width=800;assert.equal(frame.matches(rect),false);assert.equal(JSON.stringify(frame.point(200,160)),JSON.stringify([.1,.2]));
+ assert.equal(frame.matches({left:100.2,top:50.1,width:1000.1,height:550.1}),true);assert.equal(api.penCapture({width:0,height:550}),null);
+ const a={clientX:101,clientY:60},b={clientX:102,clientY:61},event={clientX:103,clientY:62,getCoalescedEvents:()=>[a,b]};const samples=api.pointerSamples(event);assert.equal(samples.length,3);assert.equal(samples[2],event);assert.equal(api.pointerSamples(a)[0],a);
+ const points=[];for(const s of samples)api.appendStrokePoint(points,frame.point(s.clientX,s.clientY));assert.equal(points.length,3);assert.equal(points[2][0],.003);
+});
+test("Whiteboard: desenho adia resize e não atualiza controles a cada evento",()=>{
+ const js=readFileSync("frontend/static/js/reunioes.js","utf8"),css=readFileSync("frontend/static/css/whiteboard.css","utf8");
+ assert.match(js,/if\(penFrame\)\{boardResizePending=true;return;\}/);assert.match(js,/if\(!penFrame.matches\(canvas.getBoundingClientRect\(\)\)\)\{penInterrupted=true/);
+ assert.match(js,/for\(const sample of boardSpace.pointerSamples\(e\)\)appendBoardPoint\(sample\);schedulePenPaint\(\);return/);
+ assert.match(js,/if\(penFrame\)return;refreshBoardInspector/);assert.match(js,/pendingStroke=d;flushPenFrame\(\);try/);assert.match(css,/scrollbar-gutter:stable/);
 });
