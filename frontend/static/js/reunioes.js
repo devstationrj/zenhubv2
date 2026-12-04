@@ -655,7 +655,7 @@ function renderBoard(target,preview=false){
  const items=(state?.board||[]).filter(o=>o.id).map(o=>moved.get(o.id)||o);
  if(preview&&boardGesture?.draft)items.push(boardGesture.draft);
  boardSpace.draw(ctx,items,preview?(boardMulti.size?boardMulti:boardSelected||boardLink):null,o=>{const entry=boardImage(o);return entry.ready?entry.img:null;});
- const erasing=preview&&boardGesture?.eraser;const strokes=(state?.board||[]).filter(s=>Array.isArray(s.pontos)).flatMap(s=>erasing&&editable(s)&&erasing.parts.has(s.id)?erasing.parts.get(s.id).map(pontos=>({...s,pontos})): [s]);
+ const erasing=preview&&boardGesture?.eraser?.version===state?.boardVer&&boardGesture?.eraser;const strokes=(state?.board||[]).filter(s=>Array.isArray(s.pontos)).flatMap(s=>erasing&&editable(s)&&erasing.parts.has(s.id)?erasing.parts.get(s.id).map(pontos=>({...s,pontos})): [s]);
  for(const s of [...strokes,...(preview&&drawStroke?[drawStroke]:[])]){
   ctx.strokeStyle=s.cor;ctx.fillStyle=s.cor;ctx.lineWidth=3;ctx.lineCap="round";ctx.lineJoin="round";ctx.beginPath();
   s.pontos.forEach(([x,y],i)=>{const a=x*WIDTH,b=y*HEIGHT;i?ctx.lineTo(a,b):ctx.moveTo(a,b);});ctx.stroke();
@@ -818,7 +818,7 @@ canvas.onpointerdown=e=>{
  boardPointer=e.pointerId;canvas.setPointerCapture(e.pointerId);drawBoard();
 };
 function extendEraser(p){
- const g=boardGesture?.eraser;if(!g)return;eraseHover=p;
+ const g=boardGesture?.eraser;if(!g)return;eraseHover=p;if(state?.boardVer!==g.version){boardHelp.textContent="Quadro atualizado por outro participante. Solte e tente novamente.";return;}
  const last=g.path.at(-1);if(last&&Math.hypot((p[0]-last[0])*boardSpace.WIDTH,(p[1]-last[1])*boardSpace.HEIGHT)<1)return;
  if(g.path.length>=256){boardHelp.textContent="Solte a borracha e continue em um novo gesto.";return;}
  g.path.push(p);const sweep=last?[last,p]:[p];
@@ -850,7 +850,7 @@ canvas.onpointerup=async e=>{
  if(e.pointerId!==boardPointer)return;
  if(boardGesture)updateBoardGesture(e);else if(drawStroke)appendBoardPoint(e);
  const d=drawStroke,g=boardGesture;drawStroke=null;boardGesture=null;boardPointer=null;if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);
- if(g?.eraser){if(g.eraser.parts.size)await boardAct("quadro_borracha",{boardVer:g.eraser.version,caminho:g.eraser.path,raio:g.eraser.radius});}
+ if(g?.eraser){if(g.eraser.version!==state?.boardVer)status("Quadro atualizado. Repita o gesto da borracha.");else if(g.eraser.parts.size)await boardAct("quadro_borracha",{boardVer:g.eraser.version,caminho:g.eraser.path,raio:g.eraser.radius});}
  else if(d){if(d.pontos.length===1)d.pontos.push([...d.pontos[0]]);await boardAct("desenhar",d);}
  else if(g?.draft){const before=new Set(objects().map(o=>o.id));if(await boardAct("fluxo_criar",g.draft)){const created=objects().filter(o=>o.autor===uid&&!before.has(o.id)).at(-1);setBoardTool("select");selectBoardObject(created?.id||null);if(boardInspectorOpen)boardText.focus();else canvas.focus();}}
  else if(g?.resizePreview){const {id,rev,x,y,w,h,cor,texto,fonte}=g.resizePreview,old=g.resizeOriginal;if([x,y,w,h].some((v,i)=>Math.abs(v-[old.x,old.y,old.w,old.h][i])>1e-8))await boardAct("fluxo_editar",{id,rev,x,y,w,h,cor,texto,auto:false,...(old.tipo!=="imagem"?{fonte}:{})});}
@@ -1250,7 +1250,7 @@ root.addEventListener("click",async e=>{
  else if(a==="chat"){if(focusPresentation)focusPresentation=false;boardFocus=false;setChatOpen($("[data-room-chat]").hidden,true);}
  else if(a==="muteAll")await act("mutar",{todos:true});
  else if(a==="board"||a==="slides"||a==="devices"||a==="people"){openPanel(a);if(a==="devices")await devices();}
- else if(a==="clear"){if(confirm("Limpar todos os elementos do quadro?"))await boardAct("limpar_quadro",{});}
+ else if(a==="clear"){if(!boardBusy&&confirm("Limpar todos os elementos do quadro?")){cancelBoardStroke();await boardAct("limpar_quadro",{});}}
  else if(a==="importGoogle")await importarGoogle();
  else if(a==="stopPresentation"){if(!apresentacaoOcupada&&await act("parar_apresentacao")){arquivoApresentado=null;ultimaPagina=null;previewGeneration++;progresso("Apresentação encerrada. Biblioteca local preservada.");}}
  else if(a==="publish"){if(!apresentacaoOcupada&&await act("slides",{slides:$("[data-slide-text]").value.split(/^\s*---\s*$/m).map(x=>x.trim()).filter(Boolean)})){arquivoApresentado=null;previewGeneration++;fecharImportacao();}}
