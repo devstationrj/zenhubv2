@@ -24,7 +24,7 @@
   let w=o.w+(east?delta[0]:-delta[0]),h=o.h+(south?delta[1]:-delta[1]);
   if(proportional){const sx=w/o.w,sy=h/o.h,scale=Math.max(Math.max(.025/o.w,.035/o.h),Math.min(Math.min(maxW/o.w,maxH/o.h),Math.abs(sx-1)>=Math.abs(sy-1)?sx:sy));w=o.w*scale;h=o.h*scale;}
   else{w=Math.min(maxW,Math.max(.025,w));h=Math.min(maxH,Math.max(.035,h));}
-  return {...o,x:Math.max(0,east?ax:ax-w),y:Math.max(0,south?ay:ay-h),w,h,auto:false};
+  return {...o,x:Math.max(0,east?ax:ax-w),y:Math.max(0,south?ay:ay-h),w,h,auto:false,...(o.tipo!=="imagem"?{fonte:scaleFont(o,w,h)}:{})};
  }
  function copySelection(items,ids){
   const set=new Set(ids),nodes=new Set(items.filter(o=>set.has(o.id)&&isNode(o)).map(o=>o.id));
@@ -42,7 +42,24 @@
   const scale=o.tipo==="decisao"?1/(Math.abs(dx)/(o.w/2)+Math.abs(dy)/(o.h/2)||1):Math.min(dx?o.w/2/Math.abs(dx):Infinity,dy?o.h/2/Math.abs(dy):Infinity);
   return Number.isFinite(scale)?[(cx+dx*scale)*WIDTH,(cy+dy*scale)*HEIGHT]:[cx*WIDTH,cy*HEIGHT];
  }
- function font(o){return (o.negrito?"700":"500")+" "+(o.fonte||15)+"px sans-serif";}
+ const fontFamilies=Object.freeze({"sans":"sans-serif","arial":"Arial, Helvetica, sans-serif","segoe":"'Segoe UI', Arial, sans-serif","verdana":"Verdana, Geneva, sans-serif","tahoma":"Tahoma, Geneva, sans-serif","trebuchet":"'Trebuchet MS', Arial, sans-serif","georgia":"Georgia, 'Times New Roman', serif","times":"'Times New Roman', Times, serif","courier":"'Courier New', Courier, monospace","mono":"monospace"});
+ function fontFamily(o){return Object.hasOwn(fontFamilies,o.familiaFonte)?fontFamilies[o.familiaFonte]:fontFamilies.sans;}
+ function font(o,size=o.fonte||15){return (o.negrito?"700":"500")+" "+size+"px "+fontFamily(o);}
+ function scaleFont(o,w,h,size=o.fonte||15){
+  if(!isNode(o)||o.tipo==="imagem"||o.fonteAuto===false)return size;
+  if(!o.w||!o.h||!Number.isFinite(w)||!Number.isFinite(h))return size;
+  return Math.max(6,Math.min(96,Math.round(size*Math.sqrt(w/o.w*h/o.h))));
+ }
+ function textLayout(ctx,o,w,h){
+  const usable=Math.max(1,w*(o.tipo==="decisao"?.5:.82)),height=Math.max(1,h*(o.tipo==="decisao"?.5:.78));
+  let size=Math.max(6,Math.min(96,Math.round(o.fonte||15))),lines;
+  const measure=n=>{ctx.font=font(o,n);const rows=linesFor(ctx,o.texto,usable);return {rows,fits:rows.length*n*1.25<=height&&rows.every(t=>ctx.measureText(t).width<=usable)};};
+  let result=measure(size);
+  if(o.fonteAuto!==false&&!result.fits){let lo=6,hi=size-1,best=6;while(lo<=hi){const mid=Math.floor((lo+hi)/2);if(measure(mid).fits){best=mid;lo=mid+1;}else hi=mid-1;}size=best;result=measure(size);}
+  lines=result.rows;const lh=size*1.25,max=Math.max(1,Math.floor(height/lh)),visible=lines.slice(0,max);
+  if(lines.length>max){let last=visible[max-1];while(last&&ctx.measureText(last+"…").width>usable)last=last.slice(0,-1);visible[max-1]=last+"…";}
+  return {size,lh,usable,visible};
+ }
  function linesFor(ctx,txt,max){
   const lines=[];for(const paragraph of String(txt||"").split("\n")){let line="";
    for(const word of paragraph.split(/\s+/).filter(Boolean)){const candidate=line?line+" "+word:word;
@@ -108,7 +125,7 @@
    else ctx.rect(x,y,w,h);
    if(o.tipo!=="texto"){ctx.fill();ctx.stroke();}
    ctx.clip();ctx.fillStyle=o.corTexto||o.cor;ctx.textAlign=o.alinhamento||"center";ctx.textBaseline="middle";ctx.font=font(o);
-   const size=o.fonte||15,lh=size*1.25,usable=Math.max(12,w*(o.tipo==="decisao"?.5:.82)),lines=linesFor(ctx,o.texto,usable),max=Math.max(1,Math.floor(h*(o.tipo==="decisao"?.5:.78)/lh)),visible=lines.slice(0,max);if(lines.length>max)visible[max-1]+="…";
+   const {size,lh,usable,visible}=textLayout(ctx,o,w,h);
    const tx=ctx.textAlign==="left"?x+(w-usable)/2:ctx.textAlign==="right"?x+(w+usable)/2:x+w/2;
    visible.forEach((t,i)=>ctx.fillText(t,tx,y+h/2+(i-(visible.length-1)/2)*lh,usable));ctx.restore();
    if(o.id&&(selected instanceof Set?selected.has(o.id):o.id===selected)){ctx.save();ctx.strokeStyle="#345fc9";ctx.lineWidth=1.5;ctx.setLineDash([5,4]);ctx.strokeRect(x-4,y-4,w+8,h+8);ctx.restore();}
@@ -133,7 +150,7 @@
   const esc=s=>String(s??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[ch])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,"");
   const col=(v,f="#345fc9")=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v)?v:f;
   const fmt=n=>Number(n.toFixed(3)),out=['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 550" width="1000" height="550"><rect width="1000" height="550" fill="#ffffff"/>'];
-  const txt=(s,x,y,o,align="middle")=>'<text x="'+fmt(x)+'" y="'+fmt(y)+'" text-anchor="'+align+'" dominant-baseline="central" font-family="sans-serif" font-size="'+(o.fonte||15)+'" font-weight="'+(o.negrito?700:500)+'" fill="'+col(o.corTexto,col(o.cor))+'">'+esc(s)+'</text>';
+  const txt=(s,x,y,o,align="middle")=>'<text x="'+fmt(x)+'" y="'+fmt(y)+'" text-anchor="'+align+'" dominant-baseline="central" font-family="'+esc(fontFamily(o))+'" font-size="'+(o.fonte||15)+'" font-weight="'+(o.negrito?700:500)+'" fill="'+col(o.corTexto,col(o.cor))+'">'+esc(s)+'</text>';
   for(const o of items.filter(v=>v.tipo==="conector")){
    const a=items.find(v=>v.id===o.de),b=items.find(v=>v.id===o.para);if(!a||!b)continue;
    const [x,y]=anchor(a,b),[u,v]=anchor(b,a),angle=Math.atan2(v-y,u-x);if(Math.hypot(u-x,v-y)<2)continue;
@@ -150,9 +167,9 @@
    const shape=poly?'<polygon points="'+poly.map(p=>p.map(fmt).join(",")).join(" ")+'"':rect;
    if(o.tipo!=="texto")out.push(shape+' fill="'+col(o.preenchimento,"#ffffff")+'" stroke="'+col(o.cor)+'" stroke-width="'+(o.borda||2.5)+'"/>');
    const id="clip"+(++index);out.push('<defs><clipPath id="'+id+'">'+shape+'/></clipPath></defs><g clip-path="url(#'+id+')">');
-   ctx.save();ctx.font=font(o);const size=o.fonte||15,lh=size*1.25,usable=Math.max(12,w*(o.tipo==="decisao"?.5:.82)),lines=linesFor(ctx,o.texto,usable),max=Math.max(1,Math.floor(h*(o.tipo==="decisao"?.5:.78)/lh)),visible=lines.slice(0,max);ctx.restore();if(lines.length>max)visible[max-1]+="…";
+   ctx.save();const {size,lh,usable,visible}=textLayout(ctx,o,w,h);ctx.restore();
    const al=o.alinhamento==="left"?"start":o.alinhamento==="right"?"end":"middle",tx=al==="start"?x+(w-usable)/2:al==="end"?x+(w+usable)/2:x+w/2;
-   visible.forEach((s,i)=>out.push(txt(s,tx,y+h/2+(i-(visible.length-1)/2)*lh,o,al)));out.push('</g>');
+   visible.forEach((s,i)=>out.push(txt(s,tx,y+h/2+(i-(visible.length-1)/2)*lh,{...o,fonte:size},al)));out.push('</g>');
   }
   for(const o of items.filter(v=>Array.isArray(v.pontos)&&v.pontos.length)){
    const points=o.pontos.map(([x,y])=>fmt(x*WIDTH)+","+fmt(y*HEIGHT)).join(" ");
@@ -167,11 +184,11 @@
   return {format:"zen-whiteboard",version:1,itens:items.map(o=>{
    if(Array.isArray(o.pontos))return {tipo:"traco",cor:o.cor,pontos:o.pontos.map(p=>[...p])};
    const v={tipo:o.tipo,cor:o.cor,texto:o.texto||""};if(o.tipo==="imagem"){v.jpeg=o.jpeg;v.rotacao=o.rotacao??0;}
-   for(const k of ["corTexto","preenchimento","fonte","negrito","alinhamento","borda","auto"])if(o[k]!==undefined)v[k]=o[k];
+   for(const k of ["corTexto","preenchimento","fonte","familiaFonte","fonteAuto","negrito","alinhamento","borda","auto"])if(o[k]!==undefined)v[k]=o[k];
    if(o.tipo==="conector"){v.de=ids.get(o.de);v.para=ids.get(o.para);}
    else{Object.assign(v,{x:o.x,y:o.y,w:o.w,h:o.h});if(o.grupo){if(!groups.has(o.grupo))groups.set(o.grupo,groups.size);v.grupo=groups.get(o.grupo);}}
    return v;
   })};
  }
- root.ZenWhiteboard={WIDTH,HEIGHT,fit,point,bounds,isNode,hit,resizeHandles,resizeHit,resizeNode,copySelection,offsetArchive,draw,fitText,selectRect,moveGroup,align,model,eraseHit,toSVG,toArchive};
+ root.ZenWhiteboard={WIDTH,HEIGHT,fit,point,bounds,isNode,hit,resizeHandles,resizeHit,resizeNode,scaleFont,fontFamily,textLayout,copySelection,offsetArchive,draw,fitText,selectRect,moveGroup,align,model,eraseHit,toSVG,toArchive};
 })(typeof window!=="undefined"?window:globalThis);
