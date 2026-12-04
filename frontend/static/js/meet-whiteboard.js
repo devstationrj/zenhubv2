@@ -10,6 +10,18 @@
   if(!rect||rect.width<=0||rect.height<=0||!Number.isFinite(x)||!Number.isFinite(y))return null;
   return [clamp((x-rect.left)/rect.width),clamp((y-rect.top)/rect.height)];
  }
+ // Snapshot the coordinate transform once, rather than mixing coordinate systems
+ // when the meeting layout changes between pointer events.
+ function penCapture(rect){
+  if(!rect||rect.width<=0||rect.height<=0)return null;
+  const frame={left:rect.left,top:rect.top,width:rect.width,height:rect.height};
+  return Object.freeze({point:(x,y)=>point(frame,x,y),matches:r=>Math.abs(r.left-frame.left)<.5&&Math.abs(r.top-frame.top)<.5&&Math.abs(r.width-frame.width)<.5&&Math.abs(r.height-frame.height)<.5});
+ }
+ function pointerSamples(event){
+  const samples=event.getCoalescedEvents?.()||[];
+  // Some implementations omit the parent event; duplicate positions are harmless.
+  return [...samples,event];
+ }
  const MAX_STROKE_POINTS=2000;
  function appendStrokePoint(points,p){
   if(!p)return false;
@@ -227,5 +239,5 @@ function eraseStroke(points,path,radius){
    return v;
   })};
  }
- root.ZenWhiteboard={WIDTH,HEIGHT,MAX_STROKE_POINTS,appendStrokePoint,fit,point,bounds,isNode,hit,resizeHandles,resizeHit,resizeNode,scaleFont,fontFamily,textLayout,copySelection,offsetArchive,draw,fitText,selectRect,moveGroup,align,model,eraseHit,eraseStroke,toSVG,toArchive};
+ root.ZenWhiteboard={WIDTH,HEIGHT,MAX_STROKE_POINTS,appendStrokePoint,penCapture,pointerSamples,fit,point,bounds,isNode,hit,resizeHandles,resizeHit,resizeNode,scaleFont,fontFamily,textLayout,copySelection,offsetArchive,draw,fitText,selectRect,moveGroup,align,model,eraseHit,eraseStroke,toSVG,toArchive};
 })(typeof window!=="undefined"?window:globalThis);
