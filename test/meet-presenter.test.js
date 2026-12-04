@@ -936,3 +936,14 @@ test("Quiet Stage: quadro, configurações e gravação acessíveis diretamente 
  for(const action of ["board","devices","rec"])assert.ok(!more.includes('controle("'+action+'"'),action);
  assert.ok(!more.includes('<span data-label>Mais</span>'));assert.match(more,/aria-label="Mais opções"/);assert.match(more,/data-action="end"/);assert.match(more,/data-action="withdraw"/);assert.match(more,/controle\("leave"/);
 });
+
+test("04C.5: conteúdo prioritário, conexão contextual e marca removida",()=>{
+ const html=readFileSync("frontend/templates/paginas/reuniao.html","utf8"),js=readFileSync("frontend/static/js/reunioes.js","utf8"),css=readFileSync("frontend/static/css/meet-theme.css","utf8");
+ assert.ok(!html.includes('class="meet-brand"'));
+ assert.ok(html.indexOf("data-network hidden")>html.indexOf('id="meet-device-drawer"'));
+ assert.ok(html.indexOf('data-layout="speaker"')>html.indexOf('class="meet-dock"'));
+ assert.match(html,/data-network-alert hidden/);assert.match(html,/data-rec-dock role="status"/);
+ assert.match(js,/el.hidden=!t/);assert.match(js,/alert.hidden=quality!=="poor"&&quality!=="offline"/);
+ assert.match(js,/!\(active&&focusPresentation\)/);assert.match(js,/\(k==="slides"\|\|k==="board"\)/);
+ assert.match(css,/flex:0 0 clamp\(280px,25vw,340px\)/);assert.match(css,/box-sizing:border-box/);assert.match(css,/meet-stage-toolbar:not\(:has/);
+});
