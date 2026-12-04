@@ -310,7 +310,7 @@ async function loadInternalInvites(){
 }
 $("[data-internal-invite-search]")?.addEventListener("input",renderInternalInvites);
 $("[data-internal-invite-submit]")?.addEventListener("click",async()=>{
- if(!joined||internalInviteBusy||!internalSelected.size)return;const session=epoch,current=()=>joined&&epoch===session;internalInviteBusy=true;updateInternalInviteButton();const info=$("[data-internal-invite-state]"),body=new URLSearchParams();
+ if(!joined||internalInviteBusy||!internalSelected.size)return;const session=epoch,current=()=>joined&&epoch===session;internalInviteBusy=true;updateInternalInviteButton();const body=new URLSearchParams();
  for(const id of internalSelected)body.append("convidados",String(id));
  try{const r=await fetch(roomBase+"convites/",{method:"POST",headers:{"X-CSRF-Token":csrf,"X-Requested-With":"fetch"},body});if(!r.ok){const err=await r.json().catch(()=>({}));throw Error(err.erro||"Não foi possível adicionar.");}const data=await r.json();if(!current())return;internalSelected.clear();status(data.adicionados+" convite(s) adicionado(s).");}
  catch(e){if(current())status(e.message);}finally{if(current()){internalInviteBusy=false;await loadInternalInvites();}}
