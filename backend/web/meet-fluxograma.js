@@ -18,9 +18,10 @@ export function validarImagemQuadro(jpeg){
  return null;
 }
 const rotation=v=>[0,90,180,270].includes(v);const imageBudget=items=>{const imgs=items.filter(o=>o.tipo==="imagem");return imgs.length<=MAX_BOARD_IMAGES&&imgs.reduce((n,o)=>n+(o.jpeg?.length||0),0)<=MAX_IMAGE_TOTAL;};
+const fontFamilies=new Set(["sans","arial","segoe","verdana","tahoma","trebuchet","georgia","times","courier","mono"]);
 function propriedades(d,old={}){
- const p={corTexto:d.corTexto??old.corTexto??d.cor,preenchimento:d.preenchimento??old.preenchimento??"#ffffff",fonte:d.fonte??old.fonte??15,negrito:d.negrito??old.negrito??false,alinhamento:d.alinhamento??old.alinhamento??"center",borda:d.borda??old.borda??2.5,auto:d.auto??old.auto??true};
- if(!color(p.corTexto)||!color(p.preenchimento)||!num(p.fonte)||p.fonte<10||p.fonte>40||typeof p.negrito!=="boolean"||!["left","center","right"].includes(p.alinhamento)||!num(p.borda)||p.borda<1||p.borda>8||typeof p.auto!=="boolean")return null;
+ const p={corTexto:d.corTexto??old.corTexto??d.cor,preenchimento:d.preenchimento??old.preenchimento??"#ffffff",fonte:d.fonte??old.fonte??15,familiaFonte:d.familiaFonte??old.familiaFonte??"sans",fonteAuto:d.fonteAuto??old.fonteAuto??true,negrito:d.negrito??old.negrito??false,alinhamento:d.alinhamento??old.alinhamento??"center",borda:d.borda??old.borda??2.5,auto:d.auto??old.auto??true};
+ if(!color(p.corTexto)||!color(p.preenchimento)||!num(p.fonte)||p.fonte<6||p.fonte>96||!fontFamilies.has(p.familiaFonte)||typeof p.fonteAuto!=="boolean"||typeof p.negrito!=="boolean"||!["left","center","right"].includes(p.alinhamento)||!num(p.borda)||p.borda<1||p.borda>8||typeof p.auto!=="boolean")return null;
  return p;
 }
 export function alterarFluxo(r,uid,host,acao,d){
@@ -213,7 +214,7 @@ export function arquivarQuadro(board){
  return {format:"zen-whiteboard",version:1,itens:board.map(o=>{
   if(Array.isArray(o.pontos))return {tipo:"traco",cor:o.cor,pontos:o.pontos.map(p=>[...p])};
   const v={tipo:o.tipo,cor:o.cor,texto:o.texto||""};if(o.tipo==="imagem"){v.jpeg=o.jpeg;v.rotacao=o.rotacao??0;}
-  for(const k of ["corTexto","preenchimento","fonte","negrito","alinhamento","borda","auto"])if(o[k]!==undefined)v[k]=o[k];
+  for(const k of ["corTexto","preenchimento","fonte","familiaFonte","fonteAuto","negrito","alinhamento","borda","auto"])if(o[k]!==undefined)v[k]=o[k];
   if(o.tipo==="conector"){v.de=ids.get(o.de);v.para=ids.get(o.para);}
   else{Object.assign(v,{x:o.x,y:o.y,w:o.w,h:o.h});if(o.grupo){if(!groups.has(o.grupo))groups.set(o.grupo,groups.size);v.grupo=groups.get(o.grupo);}}
   return v;
