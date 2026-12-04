@@ -136,6 +136,35 @@
   const [x,y]=p,[u,v]=a,[w,z]=b,dx=w-u,dy=z-v,t=Math.max(0,Math.min(1,((x-u)*dx+(y-v)*dy)/(dx*dx+dy*dy||1)));
   return Math.hypot(x-u-t*dx,y-v-t*dy);
  }
+function eraseStroke(points,path,radius){
+ const W=1000,H=550,eps=1e-9,R=radius+1.5,xy=p=>[p[0]*W,p[1]*H],brush=path.map(xy),segments=[];
+ for(let i=0;i<brush.length;i++){const a=brush[Math.max(0,i-1)],b=brush[i];segments.push({a,b,x0:Math.min(a[0],b[0])-R,x1:Math.max(a[0],b[0])+R,y0:Math.min(a[1],b[1])-R,y1:Math.max(a[1],b[1])+R});}
+ const pieces=[];let run=[],changed=false;
+ const same=(a,b)=>Math.abs(a[0]-b[0])<eps&&Math.abs(a[1]-b[1])<eps;
+ const flush=()=>{if(run.length>=2){for(let i=0;i<run.length-1;i+=199)pieces.push(run.slice(i,i+200));}run=[];};
+ for(let i=1;i<points.length;i++){
+  const a=xy(points[i-1]),b=xy(points[i]),dx=b[0]-a[0],dy=b[1]-a[1],dd=dx*dx+dy*dy,intervals=[];
+  const add=(lo,hi)=>{lo=Math.max(0,lo);hi=Math.min(1,hi);if(hi-lo>eps)intervals.push([lo,hi]);};
+  for(const s of segments){
+   if(Math.max(a[0],b[0])<s.x0||Math.min(a[0],b[0])>s.x1||Math.max(a[1],b[1])<s.y0||Math.min(a[1],b[1])>s.y1)continue;
+   for(const p of [s.a,s.b]){
+    const x=a[0]-p[0],y=a[1]-p[1],C=x*x+y*y-R*R;
+    if(dd<eps){if(C<=0)add(0,1);continue;}
+    const B=x*dx+y*dy,D=B*B-dd*C;if(D>0){const root=Math.sqrt(D);add((-B-root)/dd,(-B+root)/dd);}
+   }
+   const ux=s.b[0]-s.a[0],uy=s.b[1]-s.a[1],len=Math.hypot(ux,uy);if(len<eps)continue;
+   const x=a[0]-s.a[0],y=a[1]-s.a[1],limits=[[ (x*ux+y*uy)/len,(dx*ux+dy*uy)/len,0,len],[(x*uy-y*ux)/len,(dx*uy-dy*ux)/len,-R,R]];
+   let lo=0,hi=1;
+   for(const [v,d,min,max] of limits){if(Math.abs(d)<eps){if(v<min||v>max){hi=-1;break;}}else{const t0=(min-v)/d,t1=(max-v)/d;lo=Math.max(lo,Math.min(t0,t1));hi=Math.min(hi,Math.max(t0,t1));}}
+   add(lo,hi);
+  }
+  const point=t=>[Math.max(0,Math.min(1,(a[0]+dx*t)/W)),Math.max(0,Math.min(1,(a[1]+dy*t)/H))];
+  const keep=(lo,hi)=>{if(hi-lo<=eps)return;const first=point(lo),last=point(hi);if(run.length&&!same(run.at(-1),first))flush();if(!run.length)run.push(first);run.push(last);};
+  if(!intervals.length){keep(0,1);continue;}
+  changed=true;intervals.sort((x,y)=>x[0]-y[0]);let end=0;for(const [lo,hi] of intervals){if(lo>end+eps)keep(end,lo);if(hi>end){flush();end=hi;}}if(end<1-eps)keep(end,1);
+ }
+ flush();return changed?pieces:null;
+}
  function eraseHit(items,p){
   const q=[p[0]*WIDTH,p[1]*HEIGHT];
   for(const o of [...items].reverse().filter(o=>o.id&&Array.isArray(o.pontos))){const pts=o.pontos.map(([x,y])=>[x*WIDTH,y*HEIGHT]);if(pts.some((v,i)=>i>0&&segmentDistance(q,pts[i-1],v)<=8))return o;}
@@ -190,5 +219,5 @@
    return v;
   })};
  }
- root.ZenWhiteboard={WIDTH,HEIGHT,fit,point,bounds,isNode,hit,resizeHandles,resizeHit,resizeNode,scaleFont,fontFamily,textLayout,copySelection,offsetArchive,draw,fitText,selectRect,moveGroup,align,model,eraseHit,toSVG,toArchive};
+ root.ZenWhiteboard={WIDTH,HEIGHT,fit,point,bounds,isNode,hit,resizeHandles,resizeHit,resizeNode,scaleFont,fontFamily,textLayout,copySelection,offsetArchive,draw,fitText,selectRect,moveGroup,align,model,eraseHit,eraseStroke,toSVG,toArchive};
 })(typeof window!=="undefined"?window:globalThis);
