@@ -1025,3 +1025,16 @@ test("Whiteboard: cores integradas à barra e slider de matiz",()=>{
  for(const t of ["pen","postit","processo","decisao","inicio","dados","texto","conector"])assert.equal(api.boardUsesColor(t),true);
  assert.match(js,/boardHue.addEventListener\("input"/);assert.match(js,/syncBoardColorAvailability\(\);}/);assert.match(css,/wb-hue-label input::-webkit-slider-runnable-track/);assert.match(css,/wb-hue-label input::-moz-range-track/);
 });
+
+test("Whiteboard: slider, atalhos e cor personalizada permanecem sincronizados",()=>{
+ const js=readFileSync("frontend/static/js/reunioes.js","utf8"),a=js.indexOf("const colorInput="),b=js.indexOf("function cancelBoardStroke",a);
+ const make=(value="")=>({value,disabled:false,attrs:{},events:{},setAttribute(k,v){this.attrs[k]=v;},addEventListener(k,fn){this.events[k]=fn;}});
+ const input=make("#345fc9"),hue=make("222"),tools=make(),prop=make(),swatches=["#345fc9","#18212e","#c83240","#168252"].map(v=>({...make(),dataset:{boardColor:v}}));
+ const nodes={"[data-color]":input,"[data-board-hue]":hue,"[data-board-color-tools]":tools,'[data-board-prop="cor"]':prop},root={querySelectorAll:()=>swatches};
+ const api=new Function("$","root","let boardTool='pen';"+js.slice(a,b)+";return {setTool(t){boardTool=t;syncBoardColorAvailability();}}")(k=>nodes[k],root);
+ assert.equal(swatches[0].attrs["aria-pressed"],"true");
+ hue.value="120";hue.events.input();assert.equal(hue.value,"120");assert.match(input.value,/^#[a-f0-9]{6}$/);assert.equal(swatches[0].attrs["aria-pressed"],"false");assert.match(hue.attrs["aria-valuetext"],/^120 graus/);
+ swatches[2].events.click();assert.equal(input.value,"#c83240");assert.equal(swatches[2].attrs["aria-pressed"],"true");
+ input.value="#0000ff";input.events.input();assert.equal(hue.value,"240");assert.equal(swatches[2].attrs["aria-pressed"],"false");
+ api.setTool("erase");assert.equal(tools.disabled,true);api.setTool("select");assert.equal(tools.disabled,true);api.setTool("pen");assert.equal(tools.disabled,false);assert.equal(input.value,"#0000ff");
+});
