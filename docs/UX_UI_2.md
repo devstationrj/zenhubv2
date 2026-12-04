@@ -348,3 +348,6 @@ Não considerar deploy bem-sucedido como aprovação de homologação.
 
 ### Whiteboard — capacidade ampliada
 - Limite de 20.000 pontos por gesto (anteriormente 2.000), mantido orçamento total de 50.000 pontos por quadro. Importação, cópia e exportação editável local até 1 MiB; biblioteca persistente mantém 256 KiB por quadro (sem migração). Histórico limitado a 4 MiB/20 operações por sala. Formulário de ações internas de reunião admite até 2 MiB somente com sessão e cabeçalho CSRF válidos; demais rotas conservam 256 KiB. Testes com 20.000 pontos, incluindo recorte e undo. Não implica homologação de desempenho de mídia ou navegador.
+
+### Whiteboard — resposta imediata da borracha
+- Prévia raster local com máscara `destination-out` em camada transparente, aplicada só aos traços editáveis, mantendo a ordem de sobreposição. Movimentos agrupados por frame; sem recorte vetorial a cada amostra. Ao soltar, mantém a máscara até a versão autoritativa chegar ou falha confirmada, evitando reaparecimento do traço durante a requisição. Recorte vetorial e histórico no servidor preservados. Até 1.024 pontos por gesto de borracha, com descarte de traços distantes no servidor. Próximo gesto ainda depende da confirmação da ação anterior; testes isolados não medem FPS real nem latência de rede.
