@@ -10,6 +10,14 @@
   if(!rect||rect.width<=0||rect.height<=0||!Number.isFinite(x)||!Number.isFinite(y))return null;
   return [clamp((x-rect.left)/rect.width),clamp((y-rect.top)/rect.height)];
  }
+ const MAX_STROKE_POINTS=2000;
+ function appendStrokePoint(points,p){
+  if(!p)return false;
+  const next=p.map(v=>Math.round(clamp(v)*1e6)/1e6),last=points.at(-1);
+  if(last&&last[0]===next[0]&&last[1]===next[1])return false;
+  if(points.length>=MAX_STROKE_POINTS)return false;
+  points.push(next);return true;
+ }
  function bounds(a,b){
   let w=Math.max(.08,Math.abs(b[0]-a[0])),h=Math.max(.07,Math.abs(b[1]-a[1]));
   return {x:Math.min(Math.min(a[0],b[0]),1-w),y:Math.min(Math.min(a[1],b[1]),1-h),w,h};
@@ -141,7 +149,7 @@ function eraseStroke(points,path,radius){
  for(let i=0;i<brush.length;i++){const a=brush[Math.max(0,i-1)],b=brush[i];segments.push({a,b,x0:Math.min(a[0],b[0])-R,x1:Math.max(a[0],b[0])+R,y0:Math.min(a[1],b[1])-R,y1:Math.max(a[1],b[1])+R});}
  const pieces=[];let run=[],changed=false;
  const same=(a,b)=>Math.abs(a[0]-b[0])<eps&&Math.abs(a[1]-b[1])<eps;
- const flush=()=>{if(run.length>=2){for(let i=0;i<run.length-1;i+=199)pieces.push(run.slice(i,i+200));}run=[];};
+ const flush=()=>{if(run.length>=2){for(let i=0;i<run.length-1;i+=1999)pieces.push(run.slice(i,i+2000));}run=[];};
  for(let i=1;i<points.length;i++){
   const a=xy(points[i-1]),b=xy(points[i]),dx=b[0]-a[0],dy=b[1]-a[1],dd=dx*dx+dy*dy,intervals=[];
   const add=(lo,hi)=>{lo=Math.max(0,lo);hi=Math.min(1,hi);if(hi-lo>eps)intervals.push([lo,hi]);};
@@ -219,5 +227,5 @@ function eraseStroke(points,path,radius){
    return v;
   })};
  }
- root.ZenWhiteboard={WIDTH,HEIGHT,fit,point,bounds,isNode,hit,resizeHandles,resizeHit,resizeNode,scaleFont,fontFamily,textLayout,copySelection,offsetArchive,draw,fitText,selectRect,moveGroup,align,model,eraseHit,eraseStroke,toSVG,toArchive};
+ root.ZenWhiteboard={WIDTH,HEIGHT,MAX_STROKE_POINTS,appendStrokePoint,fit,point,bounds,isNode,hit,resizeHandles,resizeHit,resizeNode,scaleFont,fontFamily,textLayout,copySelection,offsetArchive,draw,fitText,selectRect,moveGroup,align,model,eraseHit,eraseStroke,toSVG,toArchive};
 })(typeof window!=="undefined"?window:globalThis);
