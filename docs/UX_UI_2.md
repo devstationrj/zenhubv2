@@ -342,3 +342,6 @@ Não considerar deploy bem-sucedido como aprovação de homologação.
 
 ### Whiteboard — estabilidade da caneta
 - Removida a redução destrutiva de pontos a cada 200 amostras. Cada gesto mantém os pontos já desenhados; coordenadas normalizadas com precisão de seis casas, sem alteração visual perceptível. Limite de 2.000 pontos por gesto, aviso para continuar em outro gesto, e orçamento total de 50.000 pontos por quadro. Prévia preservada até resposta da gravação. Servidor, arquivo editável e borracha compatíveis com traços longos, mantendo uma operação de histórico por gesto. Testes isolados e validação visual pendente.
+
+### Whiteboard — captura estável e renderização da caneta
+- Transformação de coordenadas congelada por gesto; resize de bitmap/CSS adiado até soltura; se o papel se deslocar, a captura interrompe novos pontos sem alterar os anteriores. Amostras coalescidas e evento final preservados. Renderização visual por requestAnimationFrame durante o movimento, sem recalcular inspector/paleta/seleção a cada evento. CSS sem transição de dimensões, com gutter estável e faixa de ajuda de altura fixa. Testes de transformação, sequência de eventos e contrato. Ainda requer reprodução visual no ambiente real.
