@@ -119,7 +119,7 @@ export function alterarFluxo(r,uid,host,acao,d){
  if(o.tipo==="imagem")o.rotacao=d.rotacao??o.rotacao??0;Object.assign(o,props,{cor:d.cor,texto:d.texto,rev:o.rev+1});r.boardVer++;return null;
 }
 
-export const boardActions=new Set(["fluxo_criar","fluxo_editar","fluxo_excluir","fluxo_organizar","fluxo_modelo","fluxo_estrutura","desenhar","limpar_quadro","quadro_apagar","quadro_undo","quadro_redo","quadro_importar"]);
+export const boardActions=new Set(["fluxo_criar","fluxo_editar","fluxo_excluir","fluxo_organizar","fluxo_modelo","fluxo_estrutura","desenhar","limpar_quadro","quadro_apagar","quadro_undo","quadro_redo","quadro_importar","quadro_colar","quadro_excluir_selecao"]);
 const MAX_HISTORY_BYTES=1024*1024,MAX_HISTORY_STEPS=20;
 export function boardHistoryState(r){return {undo:r.boardUndo?.at(-1)?.uid??null,redo:r.boardRedo?.at(-1)?.uid??null};}
 function trimHistory(r){
@@ -148,11 +148,18 @@ export function alterarQuadro(r,uid,host,acao,d){
  }else if(acao==="limpar_quadro"){
   if(!host)return err("Somente o organizador limpa o quadro.",403);
   if(r.board.length){r.board=[];r.boardVer++;}
- }else if(acao==="quadro_importar"){
-  if(!host)return err("Somente o organizador importa quadros.",403);
+ }else if(acao==="quadro_excluir_selecao"){
+  if(d.boardVer!==r.boardVer)return err("Quadro atualizado. Tente novamente.",409);
+  if(!Array.isArray(d.itens)||!d.itens.length||d.itens.length>250||new Set(d.itens.map(v=>v?.id)).size!==d.itens.length)return err("Seleção inválida.");
+  const ids=new Set();for(const v of d.itens){const o=v&&r.board.find(o=>o.id===v.id&&o.rev===v.rev);if(!o)return err("Seleção desatualizada.",409);if(!host&&o.autor!==uid)return err("Apenas o autor ou organizador pode excluir.",403);ids.add(o.id);}
+  const groups=new Set(r.board.filter(o=>ids.has(o.id)&&o.grupo).map(o=>o.grupo));if(r.board.some(o=>o.grupo&&groups.has(o.grupo)&&!ids.has(o.id)))return err("Selecione todo o grupo.",409);
+  for(const o of r.board)if(o.tipo==="conector"&&(ids.has(o.de)||ids.has(o.para))){if(!host&&o.autor!==uid)return err("Uma conexão pertence a outro participante.",403);ids.add(o.id);}
+  r.board=r.board.filter(o=>!ids.has(o.id));r.boardVer++;
+ }else if(acao==="quadro_importar"||acao==="quadro_colar"){
+  if(acao==="quadro_importar"&&!host)return err("Somente o organizador importa quadros.",403);
   if(d.boardVer!==r.boardVer)return err("Quadro atualizado. Tente novamente.",409);
   const archive=d.arquivo,itens=archive?.itens;
-  if(archive?.format!=="zen-whiteboard"||archive.version!==1||!Array.isArray(itens)||!itens.length||itens.length>250||JSON.stringify(archive).length>256*1024)return err("Arquivo de quadro inválido ou muito grande.");
+  if(archive?.format!=="zen-whiteboard"||archive.version!==1||!Array.isArray(itens)||!itens.length||itens.length>(acao==="quadro_colar"?50:250)||JSON.stringify(archive).length>256*1024)return err("Arquivo de quadro inválido ou muito grande.");
   if(r.board.length+itens.length>250)return err("Quadro cheio. Libere espaço antes de importar.",409);
   const ids=itens.map(()=>randomUUID()),groups=new Map(),created=[];
   for(let i=0;i<itens.length;i++){
