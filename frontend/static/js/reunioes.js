@@ -837,8 +837,9 @@ function scheduleEraserPaint(){
 }
 function extendEraser(p){
  const g=boardGesture?.eraser;if(!g)return;eraseHover=p;if(state?.boardVer!==g.version){boardHelp.textContent="Quadro atualizado por outro participante. Solte e tente novamente.";return;}
+ p=p.map(v=>Math.round(v*1e6)/1e6);
  const last=g.path.at(-1);if(last&&Math.hypot((p[0]-last[0])*boardSpace.WIDTH,(p[1]-last[1])*boardSpace.HEIGHT)<1)return;
- if(g.path.length>=boardSpace.MAX_ERASER_POINTS){boardHelp.textContent="Solte a borracha e continue em um novo gesto.";return;}
+ if(g.path.length>=boardSpace.MAX_ERASER_POINTS){boardHelp.textContent="Limite de 20.000 pontos. Solte a borracha e continue em um novo gesto.";return;}
  g.path.push(p);
 }
 eraserSize.addEventListener("input",()=>{$("[data-board-eraser-size]").textContent=String(Number(eraserSize.value)*2);if(!boardGesture)drawBoard();});
