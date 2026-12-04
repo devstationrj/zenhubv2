@@ -1291,3 +1291,25 @@ test("Presenter: barra lateral e reutilização do motor de captura",()=>{
  assert.match(js,/board\(\)\.penCapture/);assert.match(js,/board\(\)\.appendStrokePoint/);assert.doesNotMatch(js,/pts\.filter\(\(_,i\)=>i%2/);assert.match(js,/pending=g;paint\(\);try/);assert.match(js,/maskUnits:"userSpaceOnUse"/);assert.match(js,/free\(i.tipo\)&&editable\(i\)/);
  assert.match(css,/data-tool=delete\] \[data-anot-id\]\{pointer-events:visiblePainted\}/);assert.match(js,/for\(const item of items\)draw\(item,overlay/);assert.match(html,/data-presenter-history hidden/);
 });
+
+test("Presenter: prévia da borracha durante gesto e salvamento, caneta preservada",async()=>{
+ const nodes=new Map(),frames=new Map();let frameId=0,resolveSend;
+ function element(type){return {type,attrs:{},children:[],dataset:{},style:{},hidden:false,events:{},value:"",setAttribute(k,v){this.attrs[k]=String(v)},removeAttribute(k){delete this.attrs[k]},append(...es){this.children.push(...es)},replaceChildren(...es){this.children=es},get firstChild(){return this.children[0]},get lastChild(){return this.children.at(-1)},addEventListener(k,fn){this.events[k]=fn},getAttribute(k){return this.attrs[k]},getBoundingClientRect(){return {left:0,top:0,width:1000,height:550}},setPointerCapture(){},focus(){},classList:{contains(){return false}}};}
+ const doc={querySelector:()=>({content:"2"}),createElementNS:(ns,t)=>element(t),createElement:()=>({getContext:()=>({measureText:t=>({width:t.length*10})})})};
+ function node(s){if(!nodes.has(s))nodes.set(s,element(s));return nodes.get(s);}
+ const buttons=["pen","erase","pan"].map(t=>Object.assign(element("button"),{dataset:{anotTool:t}}));
+ const root={ownerDocument:doc,dataset:{external:"0"},querySelector:node,querySelectorAll:s=>s==="[data-anot-tool]"?buttons:[]};
+ node("[data-anot-color]").value="#345fc9";node("[data-anot-size]").value="4";node("[data-anot-radius]").value="10";
+ const ctx={window:{},document:doc,clearTimeout(){},requestAnimationFrame:fn=>{frames.set(++frameId,fn);return frameId},cancelAnimationFrame:id=>frames.delete(id)};
+ for(const name of ["meet-whiteboard","meet-anotacoes"])vm.runInNewContext(readFileSync("frontend/static/js/"+name+".js","utf8"),ctx);
+ const calls=[];const api=ctx.window.ZenMeetAnnotations(root,{host:false,status(){},send:(a,d)=>{calls.push({a,d});return new Promise(r=>resolveSend=r)}});
+ const items=[{id:"own",autor:2,tipo:"pen",pontos:[[.1,.5],[.9,.5]],cor:"#345fc9",espessura:4},{id:"protected",autor:3,tipo:"pen",pontos:[[.1,.6],[.9,.6]],cor:"#345fc9",espessura:4}];
+ const state=(v,itens)=>({id:"p1",anotacoes:{versao:v,liberado:true,itens}});
+ const paper=element("paper"),img=Object.assign(element("img"),{naturalWidth:1000,naturalHeight:550});api.attach(paper,img);api.update(state(1,items));
+ const svg=paper.firstChild,mask=svg.children[0].firstChild,layer=svg.children[1],path=mask.children[1],event=(x,y)=>({pointerId:1,button:0,clientX:x,clientY:y,preventDefault(){}});
+ buttons[1].onclick();svg.events.pointerdown(event(500,275));assert.equal(layer.children[0].attrs.mask,"url(#presenter-erase-mask)");assert.equal(layer.children[1].attrs.mask,undefined);assert.ok(path.attrs.d);
+ svg.events.pointermove(event(510,280));for(const [i,fn] of [...frames]){frames.delete(i);fn();}assert.match(path.attrs.d,/L/);
+ const done=svg.events.pointerup(event(520,285));assert.equal(calls[0].a,"anot_borracha");assert.equal(calls[0].d.caminho.length,3);assert.ok(path.attrs.d);assert.equal(layer.children[0].attrs.mask,"url(#presenter-erase-mask)");
+ api.update(state(2,items));assert.equal(layer.children[0].attrs.mask,undefined);resolveSend(true);await done;
+ buttons[0].onclick();svg.events.pointerdown(event(0,100));const samples=Array.from({length:20000},(_,i)=>event((i+1)/21,100+Math.sin(i/10)*10));svg.events.pointermove({...samples.at(-1),getCoalescedEvents:()=>samples});const pen=svg.events.pointerup(samples.at(-1));assert.equal(calls[1].a,"anot_adicionar");assert.equal(calls[1].d.pontos.length,20000);assert.equal(calls[1].d.pontos[0][0],0);assert.ok(calls[1].d.pontos[100][0]>0);resolveSend(true);await pen;
+});
