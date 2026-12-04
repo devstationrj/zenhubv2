@@ -160,3 +160,6 @@
 .meet-room[data-meet-ux] .presenter-annotation-rail :is(input,button,select,textarea):focus-visible{outline:2px solid var(--mt-focus);outline-offset:1px}
 .meet-room[data-meet-ux] .meet-doc-overlay[data-tool=erase]{cursor:crosshair;touch-action:none}
 @media(max-width:650px){.meet-room[data-meet-ux] .studio-workspace>.presenter-annotation-rail{flex-basis:76px;width:76px;padding:4px}}
+
+.meet-room[data-meet-ux] .meet-doc-overlay[data-tool=delete] [data-anot-id]{pointer-events:visiblePainted}
+.meet-room[data-meet-ux] .presenter-annotation-rail .wb-hue-label input[type=range]{min-height:28px}
