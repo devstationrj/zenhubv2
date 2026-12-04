@@ -958,3 +958,12 @@ test("Reuniões: sem hero duplicado, materiais na seção Arquivos",()=>{
  for(const page of [files,lib,history]){assert.match(page,/data-file-sections/);assert.match(page,/href="\/chat\/reunioes\/biblioteca\//);assert.match(page,/href="\/chat\/reunioes\/historico\//);}
  assert.doesNotMatch(lib,/_meet_tema/);assert.doesNotMatch(history,/_meet_tema/);assert.match(routes,/const auth=exigirAba\("chat"\)/);assert.match(routes,/aba:req.veAba\("arquivos"\)\?"arquivos":"chat"/);
 });
+
+test("Arquivos: navegação integrada mantém biblioteca e histórico acessíveis",async t=>{
+ const s=await subir();t.after(()=>s.encerrar());
+ await s.criarConta("arquivos-meet","Administracao",{superusuario:true});const nav=s.navegador();await nav.entrar("arquivos-meet");
+ const hub=await nav.get("/chat/reunioes/");assert.equal(hub.status,200);assert.doesNotMatch(hub.texto,/class="zen-meet-overview meet-hub-hero"/);
+ for(const path of ["/arquivos/","/chat/reunioes/biblioteca/","/chat/reunioes/historico/"]){
+  const page=await nav.get(path);assert.equal(page.status,200,path);assert.match(page.texto,/data-file-sections/);assert.match(page.texto,/data-area="arquivos"/);
+ }
+});
