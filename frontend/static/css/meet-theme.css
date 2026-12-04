@@ -348,3 +348,5 @@
 .meet-room[data-meet-ux] .whiteboard-pro-bar [data-board-organize] select{width:auto;max-width:180px}
 .meet-room[data-meet-ux] .whiteboard-inspector [data-board-text-props][hidden]{display:none!important}
 @container(max-width:500px){.meet-room[data-meet-ux] .wb-toolrail{flex-basis:76px;width:76px;padding:4px}.meet-room[data-meet-ux] .wb-tool-icon{height:32px;min-height:32px}.meet-room[data-meet-ux] .wb-tool-icon svg{width:18px;height:18px}}
+
+.meet-room[data-meet-ux] canvas[data-board]:focus-visible{outline:2px solid var(--mt-focus);outline-offset:-2px}
