@@ -1,8 +1,23 @@
 import {acessosIndividuais,combinarBiblioteca} from "./meet-library-acl.js";
 import {randomUUID} from "node:crypto";
 import {perfilCorporativo,setorValido} from "../dominio/corporativo.js";
-const shapes=new Set(["processo","decisao","inicio","dados","texto","postit"]),color=v=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v),num=v=>typeof v==="number"&&Number.isFinite(v),label=v=>typeof v==="string"&&v.length<=160;
+const shapes=new Set(["processo","decisao","inicio","dados","texto","postit","imagem"]),color=v=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v),num=v=>typeof v==="number"&&Number.isFinite(v),label=v=>typeof v==="string"&&v.length<=160;
 const box=d=>[d.x,d.y,d.w,d.h].every(num)&&d.x>=0&&d.y>=0&&d.w>=.025&&d.h>=.035&&d.x+d.w<=1.000000001&&d.y+d.h<=1.000000001;
+const MAX_IMAGE_BASE64=48000,MAX_BOARD_IMAGES=6,MAX_IMAGE_TOTAL=144000;
+export function validarImagemQuadro(jpeg){
+ if(typeof jpeg!=="string"||jpeg.length>MAX_IMAGE_BASE64||jpeg.length%4||!/^[A-Za-z0-9+/]+={0,2}$/.test(jpeg))return null;
+ const b=Buffer.from(jpeg,"base64");if(b.toString("base64")!==jpeg||b.length<16||b[0]!==255||b[1]!==216||b.at(-2)!==255||b.at(-1)!==217)return null;
+ let dimensions=null;
+ for(let p=2;p+3<b.length;){
+  if(b[p++]!==255)return null;while(b[p]===255)p++;const m=b[p++];if(p+2>b.length)return null;
+  const len=b.readUInt16BE(p);if(len<2||p+len>b.length)return null;
+  if(m===0xc0||m===0xc2){if(len<8||dimensions||b[p+2]!==8)return null;const h=b.readUInt16BE(p+3),w=b.readUInt16BE(p+5);if(!w||!h||w>1280||h>1280||w*h>1280*1280)return null;dimensions={w,h};}
+  if(m===0xda)return dimensions&&p+len<b.length-2?dimensions:null;
+  if(m===0xd9)return null;p+=len;
+ }
+ return null;
+}
+const imageBudget=items=>{const imgs=items.filter(o=>o.tipo==="imagem");return imgs.length<=MAX_BOARD_IMAGES&&imgs.reduce((n,o)=>n+(o.jpeg?.length||0),0)<=MAX_IMAGE_TOTAL;};
 function propriedades(d,old={}){
  const p={corTexto:d.corTexto??old.corTexto??d.cor,preenchimento:d.preenchimento??old.preenchimento??"#ffffff",fonte:d.fonte??old.fonte??15,negrito:d.negrito??old.negrito??false,alinhamento:d.alinhamento??old.alinhamento??"center",borda:d.borda??old.borda??2.5,auto:d.auto??old.auto??true};
  if(!color(p.corTexto)||!color(p.preenchimento)||!num(p.fonte)||p.fonte<10||p.fonte>40||typeof p.negrito!=="boolean"||!["left","center","right"].includes(p.alinhamento)||!num(p.borda)||p.borda<1||p.borda>8||typeof p.auto!=="boolean")return null;
@@ -39,7 +54,7 @@ export function alterarFluxo(r,uid,host,acao,d){
    if(!dx&&!dy)return err("Sem espaço para deslocar a cópia.");
    const copies=new Map(selected.map(o=>[o.id,randomUUID()])),groupIds=new Map([...groups].map(g=>[g,randomUUID()]));
    const cloned=r.board.filter(o=>ids.has(o.id)).map(o=>{const v={...o,id:copies.get(o.id),autor:uid,rev:1,x:o.x+dx,y:o.y+dy};if(o.grupo)v.grupo=groupIds.get(o.grupo);return v;});
-   if(cloned.some(o=>!box(o)))return err("Cópia fora do quadro.");
+   if(cloned.some(o=>!box(o)))return err("Cópia fora do quadro.");if(!imageBudget([...r.board,...cloned]))return err("Limite de imagens do quadro atingido.",413);
    r.board.push(...cloned,...links.map(o=>({...o,id:randomUUID(),autor:uid,rev:1,de:copies.get(o.de),para:copies.get(o.para)})));
   }
   r.boardVer++;return null;
@@ -70,7 +85,7 @@ export function alterarFluxo(r,uid,host,acao,d){
   for(let i=0;i<itens.length;i++){
    const v=itens[i];if(!v||!color(v.cor)||!label(v.texto))return err("Modelo inválido.");
    let item;
-   if(shapes.has(v.tipo)&&box(v))item={tipo:v.tipo,x:v.x,y:v.y,w:v.w,h:v.h};
+   if(shapes.has(v.tipo)&&v.tipo!=="imagem"&&box(v))item={tipo:v.tipo,x:v.x,y:v.y,w:v.w,h:v.h};
    else if(v.tipo==="conector"&&Number.isInteger(v.de)&&Number.isInteger(v.para)&&v.de!==v.para&&shapes.has(itens[v.de]?.tipo)&&shapes.has(itens[v.para]?.tipo))item={tipo:v.tipo,de:ids[v.de],para:ids[v.para]};
    else return err("Forma ou conexão inválida.");
    const props=propriedades(v);if(!props)return err("Propriedades inválidas.");
@@ -82,7 +97,7 @@ export function alterarFluxo(r,uid,host,acao,d){
   if(r.board.length>=250)return err("Quadro cheio.",409);
   if(!color(d.cor)||!label(d.texto))return err("Cor ou texto inválido.");
   let item;
-  if(shapes.has(d.tipo)&&box(d))item={tipo:d.tipo,x:d.x,y:d.y,w:d.w,h:d.h};
+  if(shapes.has(d.tipo)&&box(d)){item={tipo:d.tipo,x:d.x,y:d.y,w:d.w,h:d.h};if(d.tipo==="imagem"){if(!validarImagemQuadro(d.jpeg))return err("Imagem inválida ou acima do limite.",422);item.jpeg=d.jpeg;if(!imageBudget([...r.board,item]))return err("Limite de imagens do quadro atingido.",413);}}
   else if(d.tipo==="conector"&&d.de!==d.para&&node(d.de)&&node(d.para))item={tipo:d.tipo,de:d.de,para:d.para};
   else return err("Forma ou conexão inválida.");
   const props=propriedades(d);if(!props)return err("Propriedades inválidas.");
@@ -150,7 +165,7 @@ export function alterarQuadro(r,uid,host,acao,d){
     const props=propriedades(v);if(!props||!label(v.texto))return err("Propriedades inválidas no arquivo.");
     Object.assign(item,props,{texto:v.texto});
     if(shapes.has(v.tipo)&&box(v)){
-     Object.assign(item,{x:v.x,y:v.y,w:v.w,h:v.h});
+     Object.assign(item,{x:v.x,y:v.y,w:v.w,h:v.h});if(v.tipo==="imagem"){if(!validarImagemQuadro(v.jpeg))return err("Imagem inválida no arquivo.");item.jpeg=v.jpeg;}
      if(v.grupo!==undefined){
       if(!Number.isInteger(v.grupo)||v.grupo<0||v.grupo>=250)return err("Grupo inválido.");
       if(!groups.has(v.grupo))groups.set(v.grupo,{id:randomUUID(),count:0});
@@ -161,7 +176,7 @@ export function alterarQuadro(r,uid,host,acao,d){
    }
    created.push(item);
   }
-  if([...groups.values()].some(g=>g.count<2))return err("Grupo incompleto.");
+  if([...groups.values()].some(g=>g.count<2))return err("Grupo incompleto.");if(!imageBudget([...r.board,...created]))return err("Limite de imagens do quadro atingido.",413);
   r.board.push(...created);r.boardVer++;
  }else if(acao==="quadro_apagar"){
   if(d.boardVer!==r.boardVer)return err("Quadro atualizado. Tente novamente.",409);
@@ -182,7 +197,7 @@ export function arquivarQuadro(board){
  const ids=new Map(board.map((o,i)=>[o.id,i])),groups=new Map();
  return {format:"zen-whiteboard",version:1,itens:board.map(o=>{
   if(Array.isArray(o.pontos))return {tipo:"traco",cor:o.cor,pontos:o.pontos.map(p=>[...p])};
-  const v={tipo:o.tipo,cor:o.cor,texto:o.texto||""};
+  const v={tipo:o.tipo,cor:o.cor,texto:o.texto||""};if(o.tipo==="imagem")v.jpeg=o.jpeg;
   for(const k of ["corTexto","preenchimento","fonte","negrito","alinhamento","borda","auto"])if(o[k]!==undefined)v[k]=o[k];
   if(o.tipo==="conector"){v.de=ids.get(o.de);v.para=ids.get(o.para);}
   else{Object.assign(v,{x:o.x,y:o.y,w:o.w,h:o.h});if(o.grupo){if(!groups.has(o.grupo))groups.set(o.grupo,groups.size);v.grupo=groups.get(o.grupo);}}
