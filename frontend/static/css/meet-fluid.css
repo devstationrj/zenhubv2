@@ -121,4 +121,3 @@
 .meet-room[data-meet-ux] .wb-eraser-tools[hidden]{display:none!important}
 .meet-room[data-meet-ux] .wb-eraser-tools label{display:grid;gap:4px}.meet-room[data-meet-ux] .wb-eraser-tools input{width:100%;min-width:0;margin:0;accent-color:var(--mt-accent)}
 .meet-room[data-meet-ux] .whiteboard-pro-bar .whiteboard-clear{display:inline-flex;align-items:center;gap:5px;color:var(--mt-danger-ink);border-radius:10px}.meet-room[data-meet-ux] .whiteboard-pro-bar .whiteboard-clear:hover{background:var(--mt-danger-soft)}
-.meet-room[data-meet-ux] canvas[data-board][data-tool=erase]{cursor:crosshair}
