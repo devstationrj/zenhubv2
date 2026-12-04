@@ -746,8 +746,8 @@ function selectBoardObject(id){
 }
 const boardProps=[...root.querySelectorAll("[data-board-prop]")];
 function loadBoardProps(o){
- const defaults={cor:"#345fc9",corTexto:o?.cor||"#345fc9",preenchimento:"#ffffff",fonte:15,borda:2.5,alinhamento:"center",negrito:false,auto:true,largura:20,altura:15,rotacao:0};
- const values={...defaults,...o,largura:Math.round((o?.w||.2)*100),altura:Math.round((o?.h||.15)*100)};
+ const defaults={cor:"#345fc9",corTexto:o?.cor||"#345fc9",preenchimento:"#ffffff",fonte:15,familiaFonte:"sans",fonteAuto:true,borda:2.5,alinhamento:"center",negrito:false,auto:true,largura:20,altura:15,rotacao:0};
+ const values={...defaults,...o,largura:Number(((o?.w||.2)*100).toFixed(2)),altura:Number(((o?.h||.15)*100).toFixed(2))};
  for(const e of boardProps){const v=values[e.dataset.boardProp];if(e.type==="checkbox")e.checked=!!v;else e.value=String(v);}
 }
 function boardPayload(o){
@@ -755,8 +755,8 @@ function boardPayload(o){
  for(const e of boardProps){const key=e.dataset.boardProp;d[key]=e.type==="checkbox"?e.checked:e.type==="number"?Number(e.value):e.value;}
  if(o.tipo==="imagem"){delete d.jpeg;d.rotacao=Number(d.rotacao);d.auto=false;d.w=Math.min(1,Math.max(.08,d.largura/100));d.h=Math.min(1,Math.max(.07,d.altura/100));d.x=Math.max(0,Math.min(d.x,1-d.w));d.y=Math.max(0,Math.min(d.y,1-d.h));}
  else if(boardSpace.isNode(o)){
-  if(!d.auto){d.w=Math.min(1,Math.max(.08,d.largura/100));d.h=Math.min(1,Math.max(.07,d.altura/100));d.x=Math.max(0,Math.min(d.x,1-d.w));d.y=Math.max(0,Math.min(d.y,1-d.h));}
-  else Object.assign(d,boardSpace.fitText(ctx,d));
+  if(!d.auto){d.w=Math.min(1,Math.max(.025,d.largura===Number((o.w*100).toFixed(2))?o.w:d.largura/100));d.h=Math.min(1,Math.max(.035,d.altura===Number((o.h*100).toFixed(2))?o.h:d.altura/100));d.x=Math.max(0,Math.min(d.x,1-d.w));d.y=Math.max(0,Math.min(d.y,1-d.h));if(d.fonteAuto&&d.fonte===(o.fonte||15))d.fonte=boardSpace.scaleFont({...o,fonteAuto:d.fonteAuto},d.w,d.h);}
+  else Object.assign(d,boardSpace.fitText(canvas.getContext("2d"),d));
  }
  delete d.largura;delete d.altura;if(o.tipo!=="imagem")delete d.rotacao;return d;
 }
@@ -776,7 +776,7 @@ function refreshBoardInspector(){
  objectInput.value=boardSelected||"";
  const key=o?o.id+":"+o.rev:"";
  if(boardSelectedRevision!==key){boardSelectedRevision=key;boardText.value=o?.texto||"";if(o){colorInput.value=o.cor;syncBoardColor();}loadBoardProps(o);}
- for(const e of boardProps){const k=e.dataset.boardProp;e.disabled=!editable(o)||boardBusy||(o?.tipo==="imagem"&&!["largura","altura","rotacao"].includes(k))||(o?.tipo!=="imagem"&&k==="rotacao")||(o?.tipo==="conector"&&["auto","largura","altura","alinhamento"].includes(k));}
+ for(const e of boardProps){const k=e.dataset.boardProp;e.disabled=!editable(o)||boardBusy||(o?.tipo==="imagem"&&!["largura","altura","rotacao"].includes(k))||(o?.tipo!=="imagem"&&k==="rotacao")||(o?.tipo==="conector"&&["auto","largura","altura","alinhamento","fonteAuto"].includes(k));}
  boardText.disabled=!editable(o)||boardBusy||o?.tipo==="imagem";$("[data-board-text-props]").hidden=o?.tipo==="imagem";$("[data-board-image-rotation]").hidden=o?.tipo!=="imagem";$("[data-board-save]").disabled=!editable(o)||boardBusy;$("[data-board-delete]").disabled=!editable(o)||boardBusy;
 }
 async function boardAct(action,data){
@@ -885,7 +885,7 @@ canvas.onpointerup=async e=>{
  const d=drawStroke,g=boardGesture;drawStroke=null;boardGesture=null;boardPointer=null;if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);
  if(d){if(d.pontos.length===1)d.pontos.push([...d.pontos[0]]);await boardAct("desenhar",d);}
  else if(g?.draft){const before=new Set(objects().map(o=>o.id));if(await boardAct("fluxo_criar",g.draft)){const created=objects().filter(o=>o.autor===uid&&!before.has(o.id)).at(-1);setBoardTool("select");selectBoardObject(created?.id||null);if(boardInspectorOpen)boardText.focus();else canvas.focus();}}
- else if(g?.resizePreview){const {id,rev,x,y,w,h,cor,texto}=g.resizePreview,old=g.resizeOriginal;if([x,y,w,h].some((v,i)=>Math.abs(v-[old.x,old.y,old.w,old.h][i])>1e-8))await boardAct("fluxo_editar",{id,rev,x,y,w,h,cor,texto,auto:false});}
+ else if(g?.resizePreview){const {id,rev,x,y,w,h,cor,texto,fonte}=g.resizePreview,old=g.resizeOriginal;if([x,y,w,h].some((v,i)=>Math.abs(v-[old.x,old.y,old.w,old.h][i])>1e-8))await boardAct("fluxo_editar",{id,rev,x,y,w,h,cor,texto,auto:false,...(old.tipo!=="imagem"?{fonte}:{})});}
  else if(g?.marquee){selectionSet([...new Set([...g.add,...boardSpace.selectRect(objects(),...g.marquee).map(o=>o.id)])]);}
  else if(g?.movingGroup)await organizeBoard(g.movingGroup);
  drawBoard();
