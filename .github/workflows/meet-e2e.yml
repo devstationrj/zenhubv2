@@ -1,0 +1,42 @@
+name: Reuniões — E2E Chromium
+
+on:
+  push:
+    branches: [demo-ux-ui-2.0]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: meet-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  chromium:
+    if: github.ref == 'refs/heads/demo-ux-ui-2.0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Instalar Playwright isolado das dependências do produto
+        run: npm install --prefix e2e --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.56.1
+      - name: Instalar Chromium
+        run: npm exec --prefix e2e -- playwright install --with-deps chromium
+      - name: Validar sintaxe
+        run: node --check e2e/meetings.spec.mjs
+      - name: Testes no navegador
+        run: node --test --test-timeout=180000 e2e/meetings.spec.mjs
+      - name: Evidências visuais
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reunioes-chromium
+          path: e2e/artifacts/
+          if-no-files-found: ignore
+          retention-days: 7
