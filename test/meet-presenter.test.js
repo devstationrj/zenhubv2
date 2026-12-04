@@ -1202,6 +1202,18 @@ test("Whiteboard: borracha visual imediata preserva ordem e traços protegidos",
 });
 test("Whiteboard: borracha aceita gesto ampliado e limita o servidor",()=>{
  const r={board:[],boardVer:0};assert.equal(alterarQuadro(r,1,false,"desenhar",{cor:"#345fc9",pontos:[[.1,.5],[.9,.5]]}),null);
- const path=Array.from({length:1024},(_,i)=>[.5,i/1023]);assert.equal(alterarQuadro(r,1,false,"quadro_borracha",{boardVer:r.boardVer,caminho:path,raio:10}),null);assert.equal(r.board.length,2);
+ const path=Array.from({length:20000},(_,i)=>[.5,Math.round(i/19999*1e6)/1e6]);assert.equal(alterarQuadro(r,1,false,"quadro_borracha",{boardVer:r.boardVer,caminho:path,raio:10}),null);assert.equal(r.board.length,2);
  assert.equal(alterarQuadro(r,1,false,"quadro_borracha",{boardVer:r.boardVer,caminho:[...path,[.5,1]],raio:10}).status,400);
+});
+
+test("Whiteboard: borracha 20 mil pontos em traço longo mantém geometria e histórico",()=>{
+ const context={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-whiteboard.js","utf8"),context);const api=context.window.ZenWhiteboard;
+ assert.equal(api.MAX_ERASER_POINTS,20000);assert.equal(api.MAX_STROKE_POINTS,20000);
+ const r={board:[],boardVer:0},pts=Array.from({length:20000},(_,i)=>[Math.round(i/19999*1e6)/1e6,.5]),path=Array.from({length:20000},(_,i)=>[.5,Math.round(i/19999*1e6)/1e6]);
+ assert.equal(alterarQuadro(r,1,false,"desenhar",{pontos:pts,cor:"#345fc9"}),null);const version=r.boardVer;
+ assert.equal(alterarQuadro(r,1,false,"quadro_borracha",{boardVer:version,caminho:path,raio:10}),null);assert.equal(r.board.length,2);assert.equal(r.board[0].pontos[0][0],0);assert.equal(r.board[1].pontos.at(-1)[0],1);
+ assert.ok(Math.abs(r.board[0].pontos.at(-1)[0]-.4885)<1e-8);assert.ok(Math.abs(r.board[1].pontos[0][0]-.5115)<1e-8);
+ assert.equal(alterarQuadro(r,1,false,"quadro_undo",{boardVer:r.boardVer}),null);assert.equal(JSON.stringify(r.board[0].pontos),JSON.stringify(pts));
+ const body=new URLSearchParams({acao:"quadro_borracha",dados:JSON.stringify({caminho:path,raio:10,boardVer:r.boardVer})}).toString();assert.ok(body.length<2*1024*1024);
+ const js=readFileSync("frontend/static/js/reunioes.js","utf8");assert.match(js,/g.path.length>=boardSpace.MAX_ERASER_POINTS/);assert.doesNotMatch(js,/boardSpace.eraseStroke\(/);
 });
