@@ -133,7 +133,7 @@ function eraseStroke(points,path,radius){
  for(let i=0;i<brush.length;i++){const a=brush[Math.max(0,i-1)],b=brush[i];segments.push({a,b,x0:Math.min(a[0],b[0])-R,x1:Math.max(a[0],b[0])+R,y0:Math.min(a[1],b[1])-R,y1:Math.max(a[1],b[1])+R});}
  const pieces=[];let run=[],changed=false;
  const same=(a,b)=>Math.abs(a[0]-b[0])<eps&&Math.abs(a[1]-b[1])<eps;
- const flush=()=>{if(run.length>=2){for(let i=0;i<run.length-1;i+=1999)pieces.push(run.slice(i,i+2000));}run=[];};
+ const flush=()=>{if(run.length>=2){for(let i=0;i<run.length-1;i+=19999)pieces.push(run.slice(i,i+20000));}run=[];};
  for(let i=1;i<points.length;i++){
   const a=xy(points[i-1]),b=xy(points[i]),dx=b[0]-a[0],dy=b[1]-a[1],dd=dx*dx+dy*dy,intervals=[];
   const add=(lo,hi)=>{lo=Math.max(0,lo);hi=Math.min(1,hi);if(hi-lo>eps)intervals.push([lo,hi]);};
@@ -158,7 +158,7 @@ function eraseStroke(points,path,radius){
  flush();return changed?pieces:null;
 }
 export const boardActions=new Set(["fluxo_criar","fluxo_editar","fluxo_excluir","fluxo_organizar","fluxo_modelo","fluxo_estrutura","desenhar","limpar_quadro","quadro_apagar","quadro_borracha","quadro_undo","quadro_redo","quadro_importar","quadro_colar","quadro_excluir_selecao"]);
-const MAX_HISTORY_BYTES=1024*1024,MAX_HISTORY_STEPS=20,MAX_STROKE_POINTS=2000,MAX_BOARD_POINTS=50000;
+const MAX_HISTORY_BYTES=4*1024*1024,MAX_HISTORY_STEPS=20,MAX_STROKE_POINTS=20000,MAX_BOARD_POINTS=50000;
 const pointCount=items=>items.reduce((n,o)=>n+(o.tipo==="traco"?o.pontos.length:0),0);
 export function boardHistoryState(r){return {undo:r.boardUndo?.at(-1)?.uid??null,redo:r.boardRedo?.at(-1)?.uid??null};}
 function trimHistory(r){
@@ -199,7 +199,7 @@ export function alterarQuadro(r,uid,host,acao,d){
   if(acao==="quadro_importar"&&!host)return err("Somente o organizador importa quadros.",403);
   if(d.boardVer!==r.boardVer)return err("Quadro atualizado. Tente novamente.",409);
   const archive=d.arquivo,itens=archive?.itens;
-  if(archive?.format!=="zen-whiteboard"||archive.version!==1||!Array.isArray(itens)||!itens.length||itens.length>(acao==="quadro_colar"?50:250)||JSON.stringify(archive).length>256*1024)return err("Arquivo de quadro inválido ou muito grande.");
+  if(archive?.format!=="zen-whiteboard"||archive.version!==1||!Array.isArray(itens)||!itens.length||itens.length>(acao==="quadro_colar"?50:250)||JSON.stringify(archive).length>1024*1024)return err("Arquivo de quadro inválido ou muito grande.");
   if(r.board.length+itens.length>250)return err("Quadro cheio. Libere espaço antes de importar.",409);
   const ids=itens.map(()=>randomUUID()),groups=new Map(),created=[];
   for(let i=0;i<itens.length;i++){
