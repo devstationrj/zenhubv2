@@ -128,7 +128,36 @@ export function alterarCompartilhamentoQuadro(r,uid,host,acao){
  else return {erro:"Ação inválida.",status:400};
  r.boardShareVersion=(r.boardShareVersion||0)+1;return null;
 }
-export const boardActions=new Set(["fluxo_criar","fluxo_editar","fluxo_excluir","fluxo_organizar","fluxo_modelo","fluxo_estrutura","desenhar","limpar_quadro","quadro_apagar","quadro_undo","quadro_redo","quadro_importar","quadro_colar","quadro_excluir_selecao"]);
+function eraseStroke(points,path,radius){
+ const W=1000,H=550,eps=1e-9,R=radius+1.5,xy=p=>[p[0]*W,p[1]*H],brush=path.map(xy),segments=[];
+ for(let i=0;i<brush.length;i++){const a=brush[Math.max(0,i-1)],b=brush[i];segments.push({a,b,x0:Math.min(a[0],b[0])-R,x1:Math.max(a[0],b[0])+R,y0:Math.min(a[1],b[1])-R,y1:Math.max(a[1],b[1])+R});}
+ const pieces=[];let run=[],changed=false;
+ const same=(a,b)=>Math.abs(a[0]-b[0])<eps&&Math.abs(a[1]-b[1])<eps;
+ const flush=()=>{if(run.length>=2){for(let i=0;i<run.length-1;i+=199)pieces.push(run.slice(i,i+200));}run=[];};
+ for(let i=1;i<points.length;i++){
+  const a=xy(points[i-1]),b=xy(points[i]),dx=b[0]-a[0],dy=b[1]-a[1],dd=dx*dx+dy*dy,intervals=[];
+  const add=(lo,hi)=>{lo=Math.max(0,lo);hi=Math.min(1,hi);if(hi-lo>eps)intervals.push([lo,hi]);};
+  for(const s of segments){
+   if(Math.max(a[0],b[0])<s.x0||Math.min(a[0],b[0])>s.x1||Math.max(a[1],b[1])<s.y0||Math.min(a[1],b[1])>s.y1)continue;
+   for(const p of [s.a,s.b]){
+    const x=a[0]-p[0],y=a[1]-p[1],C=x*x+y*y-R*R;
+    if(dd<eps){if(C<=0)add(0,1);continue;}
+    const B=x*dx+y*dy,D=B*B-dd*C;if(D>0){const root=Math.sqrt(D);add((-B-root)/dd,(-B+root)/dd);}
+   }
+   const ux=s.b[0]-s.a[0],uy=s.b[1]-s.a[1],len=Math.hypot(ux,uy);if(len<eps)continue;
+   const x=a[0]-s.a[0],y=a[1]-s.a[1],limits=[[ (x*ux+y*uy)/len,(dx*ux+dy*uy)/len,0,len],[(x*uy-y*ux)/len,(dx*uy-dy*ux)/len,-R,R]];
+   let lo=0,hi=1;
+   for(const [v,d,min,max] of limits){if(Math.abs(d)<eps){if(v<min||v>max){hi=-1;break;}}else{const t0=(min-v)/d,t1=(max-v)/d;lo=Math.max(lo,Math.min(t0,t1));hi=Math.min(hi,Math.max(t0,t1));}}
+   add(lo,hi);
+  }
+  const point=t=>[Math.max(0,Math.min(1,(a[0]+dx*t)/W)),Math.max(0,Math.min(1,(a[1]+dy*t)/H))];
+  const keep=(lo,hi)=>{if(hi-lo<=eps)return;const first=point(lo),last=point(hi);if(run.length&&!same(run.at(-1),first))flush();if(!run.length)run.push(first);run.push(last);};
+  if(!intervals.length){keep(0,1);continue;}
+  changed=true;intervals.sort((x,y)=>x[0]-y[0]);let end=0;for(const [lo,hi] of intervals){if(lo>end+eps)keep(end,lo);if(hi>end){flush();end=hi;}}if(end<1-eps)keep(end,1);
+ }
+ flush();return changed?pieces:null;
+}
+export const boardActions=new Set(["fluxo_criar","fluxo_editar","fluxo_excluir","fluxo_organizar","fluxo_modelo","fluxo_estrutura","desenhar","limpar_quadro","quadro_apagar","quadro_borracha","quadro_undo","quadro_redo","quadro_importar","quadro_colar","quadro_excluir_selecao"]);
 const MAX_HISTORY_BYTES=1024*1024,MAX_HISTORY_STEPS=20;
 export function boardHistoryState(r){return {undo:r.boardUndo?.at(-1)?.uid??null,redo:r.boardRedo?.at(-1)?.uid??null};}
 function trimHistory(r){
@@ -194,6 +223,18 @@ export function alterarQuadro(r,uid,host,acao,d){
   }
   if([...groups.values()].some(g=>g.count<2))return err("Grupo incompleto.");if(!imageBudget([...r.board,...created]))return err("Limite de imagens do quadro atingido.",413);
   r.board.push(...created);r.boardVer++;
+ }else if(acao==="quadro_borracha"){
+  if(d.boardVer!==r.boardVer)return err("Quadro atualizado. Tente novamente.",409);
+  const path=d.caminho,radius=d.raio;
+  if(!Array.isArray(path)||!path.length||path.length>256||path.some(p=>!Array.isArray(p)||p.length!==2||p.some(n=>!num(n)||n<0||n>1))||!num(radius)||radius<4||radius>40)return err("Borracha inválida.");
+  const next=[];let changed=false;
+  for(const o of r.board){
+   if(o.tipo!=="traco"||(!host&&o.autor!==uid)){next.push(o);continue;}
+   const parts=eraseStroke(o.pontos,path,radius);if(parts===null){next.push(o);continue;}
+   changed=true;for(let i=0;i<parts.length;i++)next.push({...o,id:i===0?o.id:randomUUID(),rev:i===0?o.rev+1:1,pontos:parts[i]});
+  }
+  if(next.length>250)return err("Limite de elementos atingido. Apague traços completos ou libere espaço.",409);
+  if(changed){r.board=next;r.boardVer++;}
  }else if(acao==="quadro_apagar"){
   if(d.boardVer!==r.boardVer)return err("Quadro atualizado. Tente novamente.",409);
   const o=r.board.find(v=>v.id===d.id&&v.rev===d.rev);
