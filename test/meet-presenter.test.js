@@ -1089,3 +1089,50 @@ test("04C.6: ordem dos módulos e isolamento de polling",()=>{
  for(const name of ["meet-session","meet-board-sharing","meet-board-colors"]){const i=html.indexOf("js/"+name+".js");assert.ok(i>=0&&i<html.indexOf("js/reunioes.js"));new Function(readFileSync("frontend/static/js/"+name+".js","utf8"));}
  assert.match(js,/if\(polling===token\)polling=null/);assert.match(js,/epoch\+\+;polling=null/);assert.doesNotMatch(js,/function boardHexHue\(/);assert.doesNotMatch(js,/function syncBoardSharing\(/);
 });
+
+test("04C.6.2: captura de câmera valida track e descarta solicitação atrasada",async()=>{
+ const ctx={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-devices.js","utf8"),ctx);const api=ctx.window.ZenMeetDevices;
+ let stops=0,allowed=true;const track={readyState:"live",stop(){stops++;}},stream={getTracks:()=>[track],getVideoTracks:()=>[track]},devices={getUserMedia:async()=>stream};
+ const ok=await api.captureCamera({devices,constraints:{width:640},isCurrent:()=>allowed});assert.equal(ok.track,track);assert.equal(stops,0);
+ allowed=false;assert.equal(await api.captureCamera({devices,constraints:{},isCurrent:()=>allowed}),null);assert.equal(stops,1);
+ allowed=true;track.readyState="ended";await assert.rejects(api.captureCamera({devices,constraints:{},isCurrent:()=>allowed}),/Câmera indisponível/);assert.equal(stops,2);
+});
+test("04C.6.2: microfone libera stream e contexto em falha, cancelamento e encerramento",async()=>{
+ const ctx={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-devices.js","utf8"),ctx);const api=ctx.window.ZenMeetDevices;
+ let stopped=0,outputs=0,closed=0,allowed=true,fail=false,cancel=false;
+ const track={readyState:"live",stop(){stopped++;}},out={readyState:"live",stop(){outputs++;}},stream={getTracks:()=>[track],getAudioTracks:()=>[track]},dest={stream:{getTracks:()=>[out],getAudioTracks:()=>[out]}};
+ const node=()=>({gain:{value:0},connect(){}});class AC{async resume(){if(cancel)allowed=false;if(fail)throw Error("resume");}createGain(){return node();}createAnalyser(){return node();}createMediaStreamDestination(){return dest;}createMediaStreamSource(){return node();}async close(){closed++;}}
+ const args={devices:{getUserMedia:async()=>stream},AudioContext:AC,constraints:{},volume:.8,isCurrent:()=>allowed};
+ const ok=await api.captureMic(args);assert.equal(ok.output,out);assert.equal(ok.gain.gain.value,.8);assert.equal(stopped,0);assert.equal(closed,0);
+ await api.releaseMic({stream:ok.stream,output:ok.output,context:ok.context});assert.equal(stopped,1);assert.equal(outputs,1);assert.equal(closed,1);
+ fail=true;await assert.rejects(api.captureMic(args),/resume/);assert.equal(stopped,2);assert.equal(closed,2);fail=false;cancel=true;
+ assert.equal(await api.captureMic(args),null);assert.equal(stopped,3);assert.equal(closed,3);
+ allowed=false;assert.equal(await api.captureMic(args),null);assert.equal(stopped,4);assert.equal(closed,3);
+});
+test("04C.6.2: opções de dispositivos e rollback de saída",async()=>{
+ const ctx={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-devices.js","utf8"),ctx);const api=ctx.window.ZenMeetDevices;
+ const opts=api.deviceOptions([{kind:"audiooutput",deviceId:"a",label:""},{kind:"audioinput",deviceId:"b",label:"Mic"}],"audiooutput","c");assert.equal(opts.length,3);assert.equal(opts[1][0],"Dispositivo 1");assert.equal(opts[2][1],"c");
+ const calls=[];const tile=(pid,fail)=>({v:{async setSinkId(id){calls.push([pid,id]);if(fail&&id==="new")throw Error("sink");}}});const tiles=new Map([[1,tile(1,false)],[2,tile(2,false)],[3,tile(3,true)]]);
+ await assert.rejects(api.switchOutput(tiles,1,"new","old"),/sink/);assert.ok(calls.some(c=>c[0]===2&&c[1]==="old"));assert.ok(calls.some(c=>c[0]===3&&c[1]==="old"));assert.equal(calls.some(c=>c[0]===1),false);
+});
+test("04C.6.2: transportes, SFU idempotente e callbacks de sessão",async()=>{
+ const ctx={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-media.js","utf8"),ctx);const api=ctx.window.ZenMeetMedia;
+ const mic={readyState:"live"},cam={readyState:"live"},screen={readyState:"live"},camera={getVideoTracks:()=>[cam]},share={getVideoTracks:()=>[screen]},calls=[];
+ const sender={replaceTrack:t=>{calls.push(t);}},bad={replaceTrack(){throw Error("peer");}};
+ const result=await api.replacePeerTracks([{audio:{sender},video:{sender:bad}}],mic,cam);assert.equal(result[0].status,"fulfilled");assert.equal(result[1].status,"rejected");assert.equal(calls[0],mic);
+ const published=new Map();let current=true;const participant={async publishTrack(t,opts){calls.push(["pub",t,opts]);},async unpublishTrack(t,stop){calls.push(["unpub",t,stop]);}};
+ const args={participant,sources:{Microphone:"mic",Camera:"cam",ScreenShare:"screen"},published,isCurrent:()=>current};
+ assert.equal(await api.syncSfu({...args,wanted:api.wantedTracks({micTrack:mic,camera})}),true);assert.equal(published.size,2);
+ const n=calls.length;await api.syncSfu({...args,wanted:api.wantedTracks({micTrack:mic,camera})});assert.equal(calls.length,n);
+ await api.syncSfu({...args,wanted:api.wantedTracks({micTrack:mic,camera,share})});assert.equal(published.has("cam"),false);assert.equal(published.get("share"),screen);
+ let events=0;const listener=api.sessionListener(()=>current,()=>events++);listener();current=false;listener();assert.equal(events,1);
+ const pending=new Map(),late={async publishTrack(){current=false;},async unpublishTrack(t){calls.push(["late",t]);}};current=true;assert.equal(await api.syncSfu({...args,participant:late,published:pending,wanted:new Map([["mic",mic]])}),false);assert.equal(pending.size,0);assert.equal(calls.at(-1)[0],"late");
+});
+test("04C.6.2: diagnóstico RTP isolado e módulos carregados antes do orquestrador",()=>{
+ const ctx={window:{}};for(const name of ["meet-core","meet-media"])vm.runInNewContext(readFileSync("frontend/static/js/"+name+".js","utf8"),ctx);const {ZenMeetMedia:api,ZenMeetCore:core}=ctx.window;
+ const stats=[{type:"candidate-pair",state:"succeeded",nominated:true,currentRoundTripTime:.05},{id:"a",type:"inbound-rtp",kind:"audio",audioLevel:.1,jitter:.02,packetsReceived:190,packetsLost:10}];
+ const r=api.readPeerStats(core,stats,new Map([["a",{received:100,lost:0}]]),null,true);assert.equal(r.rtt,50);assert.equal(r.jitter,20);assert.equal(r.loss,10);assert.equal(r.level,.1);assert.equal(api.readPeerStats(core,stats,null,null,false).level,null);
+ const html=readFileSync("frontend/templates/paginas/reuniao.html","utf8"),js=readFileSync("frontend/static/js/reunioes.js","utf8");
+ for(const name of ["meet-devices","meet-media"])assert.ok(html.indexOf("js/"+name+".js")>=0&&html.indexOf("js/"+name+".js")<html.indexOf("js/reunioes.js"));
+ assert.match(js,/publicados=new Map\(\);filaMidia=Promise.resolve\(\);page=0/);assert.match(js,/if\(networkBusy===token\)networkBusy=null/);assert.match(js,/media.sessionListener\(current,fn\)/);
+});
