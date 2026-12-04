@@ -41,7 +41,7 @@ export function alterarAnotacoes(r,uid,acao,d,uuid){
  if(acao==="anot_undo"||acao==="anot_redo"){
   const origem=acao==="anot_undo"?p.undo:p.redo,destino=acao==="anot_undo"?p.redo:p.undo;
   if(!origem.length)return erro("Nada para alterar.",409);
-  destino.push(p.itens);if(destino.length>12)destino.shift();const next=origem.at(-1);if(documentCount(r,p,next)>MAX_DOCUMENT_POINTS){destino.pop();return erro("Limite de pontos do documento.",409);}p.itens=origem.pop();trimHistory(r);r.anotVersao++;return null;
+  const next=origem.at(-1);if(documentCount(r,p,next)>MAX_DOCUMENT_POINTS||[...r.anotPaginas.values()].reduce((n,x)=>n+(x===p?next.length:x.itens.length),0)>300)return erro("Limite de marcações ou pontos do documento.",409);destino.push(p.itens);if(destino.length>12)destino.shift();p.itens=origem.pop();trimHistory(r);r.anotVersao++;return null;
  }
  let next;
  if(acao==="anot_limpar"){next=[];}
