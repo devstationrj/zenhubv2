@@ -324,3 +324,6 @@ Não considerar deploy bem-sucedido como aprovação de homologação.
 
 ### Reuniões — composição fluida
 - Camada visual dedicada `meet-fluid.css`, carregada depois dos tokens e componentes. Dock à esquerda com três grupos semânticos, botões circulares e ação de saída distinta; seleção, mídia desligada, hover, foco, estados desabilitados e redução de movimento. Prévia maior, controles circulares, seletores de dispositivo em linhas iconográficas e ação principal em cápsula. Whiteboard com paleta de baixo ruído visual, modos segmentados, compartilhamento como ação primária e ferramentas transparentes; chat com cabeçalho e compositor compactos. Preserva geometria de vídeo/canvas, IDs, ações, permissões, temas e PiP. Testes de contrato; homologação em navegador permanece pendente.
+
+### Whiteboard — cores na barra de ferramentas
+- Seletor removido do cabeçalho; cor atual (picker nativo), slider horizontal de matiz 0–359° e quatro atalhos integrados à barra de duas colunas. Sem popover sobre o canvas ou aumento de largura. Matiz gera cor saturada, ajuste fino por seletor nativo. Controles ficam desabilitados em selecionar, navegar e apagar, mantendo dimensões estáveis; cores de objetos existentes continuam no inspector. Sem mudanças de protocolo ou permissões. Testes de conversão e contratos; validação visual pendente.
