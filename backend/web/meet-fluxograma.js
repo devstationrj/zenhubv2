@@ -131,6 +131,9 @@ export function alterarCompartilhamentoQuadro(r,uid,host,acao){
 function eraseStroke(points,path,radius){
  const W=1000,H=550,eps=1e-9,R=radius+1.5,xy=p=>[p[0]*W,p[1]*H],brush=path.map(xy),segments=[];
  for(let i=0;i<brush.length;i++){const a=brush[Math.max(0,i-1)],b=brush[i];segments.push({a,b,x0:Math.min(a[0],b[0])-R,x1:Math.max(a[0],b[0])+R,y0:Math.min(a[1],b[1])-R,y1:Math.max(a[1],b[1])+R});}
+ const brushBounds=segments.reduce((b,s)=>[Math.min(b[0],s.x0),Math.min(b[1],s.y0),Math.max(b[2],s.x1),Math.max(b[3],s.y1)],[Infinity,Infinity,-Infinity,-Infinity]);
+ const strokeBounds=points.reduce((b,p)=>[Math.min(b[0],p[0]*W),Math.min(b[1],p[1]*H),Math.max(b[2],p[0]*W),Math.max(b[3],p[1]*H)],[Infinity,Infinity,-Infinity,-Infinity]);
+ if(strokeBounds[2]<brushBounds[0]||strokeBounds[0]>brushBounds[2]||strokeBounds[3]<brushBounds[1]||strokeBounds[1]>brushBounds[3])return null;
  const pieces=[];let run=[],changed=false;
  const same=(a,b)=>Math.abs(a[0]-b[0])<eps&&Math.abs(a[1]-b[1])<eps;
  const flush=()=>{if(run.length>=2){for(let i=0;i<run.length-1;i+=19999)pieces.push(run.slice(i,i+20000));}run=[];};
@@ -229,7 +232,7 @@ export function alterarQuadro(r,uid,host,acao,d){
  }else if(acao==="quadro_borracha"){
   if(d.boardVer!==r.boardVer)return err("Quadro atualizado. Tente novamente.",409);
   const path=d.caminho,radius=d.raio;
-  if(!Array.isArray(path)||!path.length||path.length>256||path.some(p=>!Array.isArray(p)||p.length!==2||p.some(n=>!num(n)||n<0||n>1))||!num(radius)||radius<4||radius>40)return err("Borracha inválida.");
+  if(!Array.isArray(path)||!path.length||path.length>1024||path.some(p=>!Array.isArray(p)||p.length!==2||p.some(n=>!num(n)||n<0||n>1))||!num(radius)||radius<4||radius>40)return err("Borracha inválida.");
   const next=[];let changed=false;
   for(const o of r.board){
    if(o.tipo!=="traco"||(!host&&o.autor!==uid)){next.push(o);continue;}
