@@ -327,3 +327,6 @@ Não considerar deploy bem-sucedido como aprovação de homologação.
 
 ### Whiteboard — cores na barra de ferramentas
 - Seletor removido do cabeçalho; cor atual (picker nativo), slider horizontal de matiz 0–359° e quatro atalhos integrados à barra de duas colunas. Sem popover sobre o canvas ou aumento de largura. Matiz gera cor saturada, ajuste fino por seletor nativo. Controles ficam desabilitados em selecionar, navegar e apagar, mantendo dimensões estáveis; cores de objetos existentes continuam no inspector. Sem mudanças de protocolo ou permissões. Testes de conversão e contratos; validação visual pendente.
+
+### Whiteboard — tipografia adaptativa
+- Tamanho base de 6–96 px lógicos, escala proporcional à raiz da variação da área durante resize de formas; ajuste adicional ao espaço de texto por medida e quebra de linhas, até mínimo de 6 px. Opção de tamanho fixo (`fonteAuto=false`), independente do ajuste de geometria ao texto (`auto`). Dez famílias/estilos permitidos, com fallbacks locais, sem fontes externas. Canvas e SVG utilizam o mesmo cálculo; PNG/PDF reutilizam canvas. Família e escala salvas na sessão, histórico, cópia e arquivo editável v1; arquivos antigos usam padrão. Fontes específicas dependem da instalação local. Validação visual em navegador pendente.
