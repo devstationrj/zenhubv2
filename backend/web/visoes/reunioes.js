@@ -124,13 +124,13 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     const uid=Number(req.usuario.id),data=await listarBibliotecaCentral(banco,uid,originais),contatos=await chat.contasParaConversar(banco,req.usuario);
     const originals=data.grupos.find(g=>g.tipo==="original");
     if(originals){const versions=await listarVersoesOriginais(banco,originals.itens.map(x=>x.id));for(const item of originals.itens)item.historico=versions.filter(v=>v.item_id===item.id);}
-    return {aba:"chat",titulo:"Biblioteca corporativa",...data,contatos,originais,originais_cifrados:!!config.meetFileKeys,ver_auditoria:!!req.usuario.is_superuser};
+    return {aba:req.veAba("arquivos")?"arquivos":"chat",titulo:"Materiais de reuniões",...data,contatos,originais,originais_cifrados:!!config.meetFileKeys,ver_auditoria:!!req.usuario.is_superuser};
   }
   app.get(base+"biblioteca/",auth,noCache,async(req,res)=>res.renderizar("paginas/meet-biblioteca.html",await dadosBiblioteca(req)));
   app.get(base+"biblioteca/auditoria/",auth,noCache,async(req,res)=>{
     if(!req.usuario.is_superuser)return fail(res,"Acesso indisponível.",404);
     const eventos=(await listarAuditoriaMeet(banco)).map(e=>({...e,quando:formato(Number(e.criado))}));
-    return res.renderizar("paginas/meet-auditoria.html",{aba:"chat",titulo:"Auditoria de segurança",eventos});
+    return res.renderizar("paginas/meet-auditoria.html",{aba:req.veAba("arquivos")?"arquivos":"chat",titulo:"Auditoria de segurança",eventos});
   });
   const rawOriginal=express.raw({type:"application/octet-stream",limit:ORIGINAL_MAX,inflate:false});
   const podeOriginal=(req,res,next)=>originais?next():fail(res,"Recurso indisponível.",404);
@@ -264,7 +264,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
   });
   app.get(base+"historico/",auth,noCache,async(req,res)=>{
     const rows=await banco.consultar("SELECT h.nome,h.total,h.primeira,h.ultima,a.titulo FROM core_meet_apresentacao_historico h JOIN core_meet_agenda a ON a.id=h.reuniao_id WHERE a.host_id=? ORDER BY h.ultima DESC LIMIT 100",[req.usuario.id]);
-    return res.renderizar("paginas/meet-historico.html",{aba:"chat",titulo:"Histórico de apresentações",registros:rows.map(x=>({...x,ultima:formato(Number(x.ultima))}))});
+    return res.renderizar("paginas/meet-historico.html",{aba:req.veAba("arquivos")?"arquivos":"chat",titulo:"Histórico de apresentações",registros:rows.map(x=>({...x,ultima:formato(Number(x.ultima))}))});
   });
   app.get(base+":sala/apresentacao/:pagina/",auth,noCache,async(req,res)=>{
     const r=await sala(req),a=r&&paginaDisponivel(r,req.params.pagina,req.usuario.id);
