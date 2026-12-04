@@ -116,3 +116,9 @@
 .meet-room[data-meet-ux] .wb-color-tools:disabled{opacity:.48}
 .meet-room[data-meet-ux] .wb-color-tools :disabled{cursor:not-allowed}
 .meet-room[data-meet-ux] .wb-color-tools :is(input,button):focus-visible{outline:2px solid var(--mt-focus);outline-offset:1px}
+
+.meet-room[data-meet-ux] .wb-eraser-tools{margin:8px 0 0;padding:6px 0;border:0;border-top:1px solid var(--mt-line);min-width:0;font-size:11px;color:var(--mt-muted)}
+.meet-room[data-meet-ux] .wb-eraser-tools[hidden]{display:none!important}
+.meet-room[data-meet-ux] .wb-eraser-tools label{display:grid;gap:4px}.meet-room[data-meet-ux] .wb-eraser-tools input{width:100%;min-width:0;margin:0;accent-color:var(--mt-accent)}
+.meet-room[data-meet-ux] .whiteboard-pro-bar .whiteboard-clear{display:inline-flex;align-items:center;gap:5px;color:var(--mt-danger-ink);border-radius:10px}.meet-room[data-meet-ux] .whiteboard-pro-bar .whiteboard-clear:hover{background:var(--mt-danger-soft)}
+.meet-room[data-meet-ux] canvas[data-board][data-tool=erase]{cursor:crosshair}
