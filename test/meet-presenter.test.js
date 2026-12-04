@@ -947,3 +947,7 @@ test("04C.5: conteúdo prioritário, conexão contextual e marca removida",()=>{
  assert.match(js,/!\(active&&focusPresentation\)/);assert.match(js,/\(k==="slides"\|\|k==="board"\)/);
  assert.match(css,/flex:0 0 clamp\(280px,25vw,340px\)/);assert.match(css,/box-sizing:border-box/);assert.match(css,/meet-stage-toolbar:not\(:has/);
 });
+
+test("04C.5: todas as páginas da seção sem marca Zen Meetings",()=>{
+ for(const path of ["frontend/templates/paginas/reunioes.html","frontend/templates/paginas/meet-biblioteca.html","frontend/templates/paginas/meet-historico.html","frontend/templates/paginas/meet-externos-admin.html","frontend/templates/meet-externo-base.html","frontend/templates/paginas/meet-externo-entrada.html","frontend/templates/paginas/meet-externo-espera.html"]){const html=readFileSync(path,"utf8");assert.doesNotMatch(html,/class="meet-(?:hub-)?brand"|<title>Zen Meetings<\/title>/i,path);}
+});
