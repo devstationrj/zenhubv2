@@ -1,6 +1,17 @@
+import {prepareEraser,eraseStroke} from "./meet-fluxograma.js";
+const MAX_POINTS=20000,MAX_DOCUMENT_POINTS=50000,MAX_HISTORY_POINTS=150000;
+const families=new Set(["sans","arial","segoe","verdana","tahoma","trebuchet","georgia","times","courier","mono"]);
+const ink=i=>i.tipo==="pen"||i.tipo==="highlight";
+const count=items=>items.reduce((n,i)=>n+i.pontos.length,0);
+const documentCount=(r,p,next)=>[...r.anotPaginas.values()].reduce((n,x)=>n+count(x===p?next:x.itens),0);
+function trimHistory(r){
+ const pages=[...r.anotPaginas.values()];let total=pages.reduce((n,p)=>n+[...p.undo,...p.redo].reduce((a,s)=>a+count(s),0),0);
+ for(const p of pages)for(const stack of [p.undo,p.redo])while(total>MAX_HISTORY_POINTS&&stack.length)total-=count(stack.shift());
+}
 const tipos=new Set(["pen","highlight","line","arrow","rect","ellipse","text","note","comment"]);
 const ponto=p=>Array.isArray(p)&&p.length===2&&p.every(n=>typeof n==="number"&&Number.isFinite(n)&&n>=0&&n<=1);
 const arred=p=>p.map(n=>Math.round(n*10000)/10000);
+const precise=p=>p.map(n=>Math.round(n*1e6)/1e6);
 export function iniciarAnotacoes(r,documento){
  if(r.anotDocumento!==documento){r.anotDocumento=documento;r.anotPaginas=new Map();r.anotPermissao=false;r.anotLaser=null;r.anotVersao=(r.anotVersao||0)+1;}
 }
@@ -30,7 +41,7 @@ export function alterarAnotacoes(r,uid,acao,d,uuid){
  if(acao==="anot_undo"||acao==="anot_redo"){
   const origem=acao==="anot_undo"?p.undo:p.redo,destino=acao==="anot_undo"?p.redo:p.undo;
   if(!origem.length)return erro("Nada para alterar.",409);
-  destino.push(p.itens);if(destino.length>12)destino.shift();p.itens=origem.pop();r.anotVersao++;return null;
+  destino.push(p.itens);if(destino.length>12)destino.shift();const next=origem.at(-1);if(documentCount(r,p,next)>MAX_DOCUMENT_POINTS){destino.pop();return erro("Limite de pontos do documento.",409);}p.itens=origem.pop();trimHistory(r);r.anotVersao++;return null;
  }
  let next;
  if(acao==="anot_limpar"){next=[];}
@@ -38,16 +49,33 @@ export function alterarAnotacoes(r,uid,acao,d,uuid){
   const alvo=p.itens.find(x=>x.id===d.id);if(!alvo)return erro("Marcação não encontrada.",404);
   if(!host&&alvo.autor!==uid)return erro("Você só pode apagar suas próprias marcações.",403);
   next=p.itens.filter(x=>x.id!==alvo.id);
+ }else if(acao==="anot_borracha"){
+  if(d.versao!==r.anotVersao)return erro("A página foi atualizada. Repita o gesto.",409);
+  const path=d.caminho,R=d.raio,H=d.altura;
+  if(!Array.isArray(path)||!path.length||path.length>MAX_POINTS||!path.every(ponto)||!Number.isFinite(R)||R<4||R>40||!Number.isFinite(H)||H<100||H>10000)return erro("Borracha inválida.");
+  const indexes=new Map();next=[];let changed=false;
+  for(const o of p.itens){
+   if(!ink(o)||(!host&&o.autor!==uid)){next.push(o);continue;}
+   const padding=(o.tipo==="highlight"?Math.max(o.espessura*3,12):o.espessura)/2;
+   if(!indexes.has(padding))indexes.set(padding,prepareEraser(path,R,H,padding));
+   const parts=eraseStroke(o.pontos,path,R,indexes.get(padding),H,padding);
+   if(parts===null){next.push(o);continue;}changed=true;
+   for(let i=0;i<parts.length;i++){if(next.length>=80)return erro("Limite de marcações da página.",409);next.push({...o,id:i?uuid():o.id,pontos:parts[i].map(precise)});}
+  }
+  if(!changed)return null;
  }else if(acao==="anot_adicionar"){
-  if(!tipos.has(d.tipo)||!/^#[0-9a-f]{6}$/i.test(d.cor)||![2,4,7,12].includes(d.espessura)||!Array.isArray(d.pontos)||!d.pontos.every(ponto)||d.pontos.length>100)return erro("Marcação inválida.");
+  if(!tipos.has(d.tipo)||!/^#[0-9a-f]{6}$/i.test(d.cor)||![2,4,7,12].includes(d.espessura)||!Array.isArray(d.pontos)||!d.pontos.every(ponto)||d.pontos.length>MAX_POINTS)return erro("Marcação inválida.");
   if(["text","note","comment"].includes(d.tipo)?d.pontos.length!==1:d.tipo==="pen"||d.tipo==="highlight"?d.pontos.length<2:d.pontos.length!==2)return erro("Traço inválido.");
   const texto=["text","note","comment"].includes(d.tipo)&&typeof d.texto==="string"?d.texto.trim().slice(0,180):"";
   if(["text","note","comment"].includes(d.tipo)&&!texto)return erro("Digite uma anotação.");
   const total=[...r.anotPaginas.values()].reduce((n,x)=>n+x.itens.length,0);
   if(total>=300||p.itens.length>=80)return erro("Limite de marcações atingido. Limpe algumas antes de continuar.",409);
-  next=[...p.itens,{id:uuid(),autor:uid,autorNome:r.presentes?.get(uid)?.nome||"Participante",tipo:d.tipo,cor:d.cor,espessura:d.espessura,pontos:d.pontos.map(arred),texto}];
+  const textProps={familiaFonte:d.familiaFonte??"arial",fonte:d.fonte??22,negrito:d.negrito??true};
+  if(!families.has(textProps.familiaFonte)||!Number.isInteger(textProps.fonte)||textProps.fonte<6||textProps.fonte>96||typeof textProps.negrito!=="boolean")return erro("Tipografia inválida.");
+  next=[...p.itens,{id:uuid(),autor:uid,autorNome:r.presentes?.get(uid)?.nome||"Participante",tipo:d.tipo,cor:d.cor,espessura:d.espessura,pontos:d.pontos.map(precise),texto,...(["text","note","comment"].includes(d.tipo)?textProps:{})}];
  }else return erro("Ação de anotação inválida.");
- p.undo.push(p.itens);if(p.undo.length>12)p.undo.shift();p.redo=[];p.itens=next;r.anotVersao++;return null;
+ if(next.length>80||[...r.anotPaginas.values()].reduce((n,x)=>n+(x===p?next.length:x.itens.length),0)>300||documentCount(r,p,next)>MAX_DOCUMENT_POINTS)return erro("Limite de marcações ou pontos do documento.",409);
+ p.undo.push(p.itens);if(p.undo.length>12)p.undo.shift();p.redo=[];p.itens=next;trimHistory(r);r.anotVersao++;return null;
 }
 
 /* Live screen annotations are separate from document annotations and tied to
