@@ -1272,3 +1272,12 @@ test("04C.6.6: tokens compartilhados, ordem da cascata e paleta antiga removida"
  assert.match(css,/prefers-reduced-motion:reduce/);assert.match(css,/whiteboard-viewport canvas\[data-board\]\{transition:none!important;animation:none!important\}/);
  assert.match(fluid,/\.wb-color-tools\{/);assert.match(fluid,/\.wb-eraser-tools\{/);
 });
+
+test("Presenter: traços e borracha 20 mil, autoria e fontes",()=>{
+ const r={host:1,apresentacao:{id:"p1",indice:0},anotPaginas:new Map(),anotPermissao:true,anotVersao:0,presentes:new Map()};let id=0;const uuid=()=>String(++id),pts=Array.from({length:20000},(_,i)=>[Math.round(i/19999*1e6)/1e6,.5]),path=Array.from({length:20000},(_,i)=>[.5,Math.round(i/19999*1e6)/1e6]);
+ const add=(uid,t,p,props={})=>alterarAnotacoes(r,uid,"anot_adicionar",{pagina:"p1",tipo:t,pontos:p,espessura:4,cor:"#345fc9",...props},uuid);
+ assert.equal(add(2,"pen",pts),null);assert.equal(add(1,"highlight",[[.1,.5],[.9,.5]]),null);assert.equal(add(2,"text",[[.2,.2]],{texto:"Teste",familiaFonte:"georgia",fonte:36,negrito:false}),null);
+ assert.equal(add(2,"pen",[...pts,[.1,.1]]).status,400);assert.equal(add(2,"text",[[.2,.2]],{texto:"X",familiaFonte:"url(evil)"}).status,400);
+ const v=r.anotVersao;assert.equal(alterarAnotacoes(r,2,"anot_borracha",{pagina:"p1",versao:v,caminho:path,raio:10,altura:1500},uuid),null);const items=estadoAnotacoes(r).itens;assert.equal(items.length,4);assert.equal(items[2].tipo,"highlight");assert.equal(items[3].familiaFonte,"georgia");assert.equal(items[3].fonte,36);assert.equal(items[3].negrito,false);assert.ok(Math.abs(items[0].pontos.at(-1)[0]-.488)<1e-6);
+ assert.equal(alterarAnotacoes(r,2,"anot_borracha",{pagina:"p1",versao:v,caminho:path,raio:10,altura:1500},uuid).status,409);assert.equal(alterarAnotacoes(r,1,"anot_undo",{pagina:"p1"},uuid),null);assert.equal(JSON.stringify(estadoAnotacoes(r).itens[0].pontos),JSON.stringify(pts));
+});
