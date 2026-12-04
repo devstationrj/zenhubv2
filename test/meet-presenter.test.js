@@ -1239,3 +1239,21 @@ test("04C.6.4: módulos Presenter e guardas de sessão na integração",()=>{
  for(const name of ["meet-presenter-panels","meet-presenter-viewport","meet-presenter-operations"])assert.ok(html.indexOf("js/"+name+".js")>=0&&html.indexOf("js/"+name+".js")<html.indexOf("js/reunioes.js"));
  assert.match(js,/if\(!current\(\)\)\{await doc.dispose/);assert.match(js,/i<files.length&&joined&&epoch===session/);assert.match(js,/ops.assertCurrent\(current\);const s=await request\("apresentar_pagina"/);assert.match(js,/window.ZenMeetPresenterOperations.exportPdf/);assert.match(js,/function cleanup\(\)\{apresentacaoOcupada=false/);
 });
+
+test("04C.6.5: fila, filtros e mensagens não lidas",()=>{
+ const context={window:{}};for(const name of ["meet-room-chat","meet-people"])vm.runInNewContext(readFileSync("frontend/static/js/"+name+".js","utf8"),context);
+ const {ZenMeetRoomChat:chat,ZenMeetPeople:people}=context.window;
+ const messages=[{id:"a",autor:1},{id:"b",autor:2},{id:"c",autor:1},{id:"d",autor:3}];assert.equal(chat.unreadCount(messages,"a",1),2);assert.equal(chat.unreadCount(messages,"d",1),0);assert.equal(chat.unreadCount(messages,"missing",1),2);
+ const s={host:1,orador:4,participantes:[{id:1,nome:"Ana"},{id:2,nome:"Beto",mao:true,maoDesde:2},{id:3,nome:"Caio",mao:true,maoDesde:1,externo:true},{id:4,nome:"Dora"}]};
+ assert.equal(people.sortedPeople(s).map(p=>p.id).join(","),"3,2,4,1");assert.equal(people.sortedPeople(s,"","internal").map(p=>p.id).join(","),"2,4,1");assert.equal(people.sortedPeople(s,"","external").length,1);assert.equal(people.sortedPeople(s,"be","hand")[0].id,2);assert.equal(s.participantes[0].id,1);
+});
+test("04C.6.5: envio antigo não limpa a nova mensagem nem libera novo envio",async()=>{
+ const context={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-room-chat.js","utf8"),context);
+ const field={value:"antiga",focus(){}},send={disabled:false},form={elements:{texto:field},querySelector:()=>send},nodes={"[data-room-chat-form]":form,"[data-room-chat]":{hidden:false},"[data-room-chat-messages]":{replaceChildren(){}},"[data-chat-empty]":{},"[data-chat-badge]":{},"[data-room-chat-count]":{}};
+ let epoch=1,resolve;const controller=context.window.ZenMeetRoomChat.create({root:{querySelector:s=>nodes[s]},uid:1,btn:()=>null,act:()=>new Promise(r=>{resolve=r}),isJoined:()=>true,getEpoch:()=>epoch,isVisible:()=>true});
+ const event={preventDefault(){}};const old=form.onsubmit(event),finishOld=resolve;assert.equal(send.disabled,true);epoch++;controller.reset();field.value="nova";const next=form.onsubmit(event),finishNext=resolve;finishOld(true);await old;assert.equal(field.value,"nova");assert.equal(send.disabled,true);finishNext(true);await next;assert.equal(field.value,"");assert.equal(send.disabled,false);
+});
+test("04C.6.5: módulos e isolamento de gravação e convites",()=>{
+ const html=readFileSync("frontend/templates/paginas/reuniao.html","utf8"),js=readFileSync("frontend/static/js/reunioes.js","utf8");for(const name of ["meet-room-chat","meet-people"])assert.ok(html.indexOf("js/"+name+".js")>=0&&html.indexOf("js/"+name+".js")<html.indexOf("js/reunioes.js"));
+ assert.match(js,/const owns=\(\)=>recorder===own&&joined&&epoch===session/);assert.match(js,/type:own.mimeType/);assert.match(js,/if\(recorder===own\)/);assert.match(js,/recorder=null;recordCleanup=null;if\(oldRecorder/);assert.match(js,/const data=await response.json\(\);if\(!current\(\)\)return;internalInvites=data/);assert.match(js,/internalInvites=null;internalInviteBusy=false;internalSelected.clear\(\)/);
+});
