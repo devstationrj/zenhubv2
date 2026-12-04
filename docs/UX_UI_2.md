@@ -345,3 +345,6 @@ Não considerar deploy bem-sucedido como aprovação de homologação.
 
 ### Whiteboard — captura estável e renderização da caneta
 - Transformação de coordenadas congelada por gesto; resize de bitmap/CSS adiado até soltura; se o papel se deslocar, a captura interrompe novos pontos sem alterar os anteriores. Amostras coalescidas e evento final preservados. Renderização visual por requestAnimationFrame durante o movimento, sem recalcular inspector/paleta/seleção a cada evento. CSS sem transição de dimensões, com gutter estável e faixa de ajuda de altura fixa. Testes de transformação, sequência de eventos e contrato. Ainda requer reprodução visual no ambiente real.
+
+### Whiteboard — capacidade ampliada
+- Limite de 20.000 pontos por gesto (anteriormente 2.000), mantido orçamento total de 50.000 pontos por quadro. Importação, cópia e exportação editável local até 1 MiB; biblioteca persistente mantém 256 KiB por quadro (sem migração). Histórico limitado a 4 MiB/20 operações por sala. Formulário de ações internas de reunião admite até 2 MiB somente com sessão e cabeçalho CSRF válidos; demais rotas conservam 256 KiB. Testes com 20.000 pontos, incluindo recorte e undo. Não implica homologação de desempenho de mídia ou navegador.
