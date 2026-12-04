@@ -997,3 +997,19 @@ test("HTTP: compartilhar quadro, ingresso tardio e encerramento autorizado",asyn
 
 test("Whiteboard: estado de compartilhamento é independente, autorizado e idempotente",()=>{const r={boardVer:12},state=()=>estadoCompartilhamentoQuadro(r),act=(uid,host,a)=>alterarCompartilhamentoQuadro(r,uid,host,a);assert.deepEqual(state(),{uid:null,versao:0});assert.equal(act(5,false,"quadro_compartilhar"),null);assert.deepEqual(state(),{uid:5,versao:1});assert.equal(act(5,false,"quadro_compartilhar"),null);assert.deepEqual(state(),{uid:5,versao:1});assert.equal(act(8,true,"quadro_compartilhar").status,409);assert.equal(act(8,false,"quadro_parar_compartilhamento").status,403);assert.equal(act(8,true,"quadro_parar_compartilhamento"),null);assert.deepEqual(state(),{uid:null,versao:2});assert.equal(act(8,true,"quadro_parar_compartilhamento"),null);assert.deepEqual(state(),{uid:null,versao:2});assert.equal(r.boardVer,12);});
 test("Whiteboard: compartilhamento abre sem roubar foco e respeita fechamento local",()=>{const js=readFileSync("frontend/static/js/reunioes.js","utf8"),start=js.indexOf("function syncBoardSharing(s)"),end=js.indexOf('$("[data-board-share]")?.addEventListener',start);const make=()=>({hidden:true,disabled:false,textContent:"",setAttribute(k,v){this[k]=v;}}),nodes=new Map(["[data-board-share]","[data-board-share-indicator]","[data-board-share-status]","[data-board-share-label]","[data-board-panel]","[data-slides-panel]"].map(k=>[k,make()]));const $=k=>nodes.get(k);$("[data-slides-panel]").hidden=false;const calls=[];const openPanel=(name,options)=>{calls.push([name,options.focus]);$("[data-board-panel]").hidden=name!=="board";$("[data-slides-panel]").hidden=name!=="slides";};const api=new Function("$","openPanel","let boardShareSeen=-1,boardAutoOpened=false,boardPreviousPanel=null,boardShareBusy=false;const root={dataset:{}},uid=1,host=false,particular=false;"+js.slice(start,end)+";return {syncBoardSharing}")($,openPanel);const snap=(uid,versao)=>({boardShare:{uid,versao},participantes:[{id:2,nome:"Ana"}]});api.syncBoardSharing(snap(2,1));assert.equal(calls.length,1);assert.deepEqual(calls[0],["board",false]);assert.equal($("[data-board-share]").disabled,true);assert.equal($("[data-board-share-indicator]").hidden,false);api.syncBoardSharing(snap(2,1));assert.equal(calls.length,1);api.syncBoardSharing(snap(null,0));assert.equal($("[data-board-share-indicator]").hidden,false);api.syncBoardSharing(snap(null,2));assert.deepEqual(calls[1],["slides",false]);assert.equal($("[data-board-share-indicator]").hidden,true);});
+
+test("Reuniões: composição fluida, grupos de ações e seletores nativos",()=>{
+ const html=readFileSync("frontend/templates/paginas/reuniao.html","utf8"),includes=readFileSync("frontend/templates/parciais/_meet_estilos.html","utf8"),css=readFileSync("frontend/static/css/meet-fluid.css","utf8");
+ assert.ok(includes.indexOf("meet-fluid.css")>includes.indexOf("meet-theme.css"));
+ assert.equal((html.match(/class="meet-control-group"/g)||[]).length,3);
+ for(const name of ["Áudio, vídeo e compartilhamento","Interação com participantes","Ferramentas da reunião"])assert.ok(html.includes('aria-label="'+name+'"'));
+ for(const kind of ["audioinput","videoinput","audiooutput"])assert.ok(html.includes('data-pre-device="'+kind+'"'));
+ assert.match(html,/data-pre-refresh aria-label="Atualizar dispositivos"/);
+ assert.match(html,/data-board-share aria-pressed="false"/);
+ assert.match(css,/meet-control-group.*border-radius:var\(--meet-fluid-round\)/);
+ assert.match(css,/prefers-reduced-motion:reduce/);
+ assert.match(css,/@media\(max-width:380px\)/);
+ assert.match(css,/meet-floating \.meet-control-group/);
+ assert.match(css,/meet-chat-empty\[hidden\]/);
+ assert.doesNotMatch(css,/canvas\[data-board\]/);
+});
