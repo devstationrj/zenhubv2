@@ -339,3 +339,6 @@ Não considerar deploy bem-sucedido como aprovação de homologação.
 
 ### Whiteboard — borracha de precisão
 - Limpar quadro separado de Arquivos, confirmação e autorização do organizador preservadas. Borracha vetorial por arraste com raio ajustável (4–40 px lógicos), recorte de segmentos em cápsulas circulares, prévia local e commit atômico ao soltar. Apenas traços autorizados são afetados; formas/imagens permanecem para seleção e Delete. Limites de 256 pontos por gesto e 250 objetos no quadro; histórico e exportações usam os segmentos restantes. Validação visual pendente.
+
+### Whiteboard — estabilidade da caneta
+- Removida a redução destrutiva de pontos a cada 200 amostras. Cada gesto mantém os pontos já desenhados; coordenadas normalizadas com precisão de seis casas, sem alteração visual perceptível. Limite de 2.000 pontos por gesto, aviso para continuar em outro gesto, e orçamento total de 50.000 pontos por quadro. Prévia preservada até resposta da gravação. Servidor, arquivo editável e borracha compatíveis com traços longos, mantendo uma operação de histórico por gesto. Testes isolados e validação visual pendente.
