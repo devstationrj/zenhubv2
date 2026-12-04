@@ -70,6 +70,7 @@ test("fila de fala: posição individual, ordem e atualização",()=>{
 test("design system Meetings: tokens resolvidos e contraste dos pares essenciais",()=>{
  const files=["reunioes","meetings-v2","presenter-v2","meetings-comfort","presenter-studio","whiteboard","meet-chat-drawer","meet-participantes","meet-prejoin","meet-palco-fila","meet-theme"];
  const css=files.map(n=>readFileSync("frontend/static/css/"+n+".css","utf8")),tokens=css.at(-1),defined=new Set([...tokens.matchAll(/(--mt-[\w-]+)\s*:/g)].map(m=>m[1]));
+ files.push("meet-fluid");css.push(readFileSync("frontend/static/css/meet-fluid.css","utf8"));
  for(const source of css)for(const m of source.matchAll(/var\((--mt-[\w-]+)/g))assert.ok(defined.has(m[1]),m[1]+" indefinido");
  const parse=s=>Object.fromEntries([...s.matchAll(/--mt-([\w-]+):(#(?:[\da-f]{6}))\b/gi)].map(m=>[m[1],m[2]]));
  const day=parse(tokens.slice(tokens.indexOf(":root{"),tokens.indexOf(':root[data-tema'))),night={...day,...parse(tokens.slice(tokens.indexOf(':root[data-tema'),tokens.indexOf('.meet-room,.meet-public-page')))};
@@ -1256,4 +1257,18 @@ test("04C.6.5: envio antigo não limpa a nova mensagem nem libera novo envio",as
 test("04C.6.5: módulos e isolamento de gravação e convites",()=>{
  const html=readFileSync("frontend/templates/paginas/reuniao.html","utf8"),js=readFileSync("frontend/static/js/reunioes.js","utf8");for(const name of ["meet-room-chat","meet-people"])assert.ok(html.indexOf("js/"+name+".js")>=0&&html.indexOf("js/"+name+".js")<html.indexOf("js/reunioes.js"));
  assert.match(js,/const owns=\(\)=>recorder===own&&joined&&epoch===session/);assert.match(js,/type:own.mimeType/);assert.match(js,/if\(recorder===own\)/);assert.match(js,/recorder=null;recordCleanup=null;if\(oldRecorder/);assert.match(js,/const data=await response.json\(\);if\(!current\(\)\)return;internalInvites=data/);assert.match(js,/internalInvites=null;internalInviteBusy=false;internalSelected.clear\(\)/);
+});
+
+test("04C.6.6: tokens compartilhados, ordem da cascata e paleta antiga removida",()=>{
+ const partial=readFileSync("frontend/templates/parciais/_meet_estilos.html","utf8"),names=[...partial.matchAll(/css\/([\w-]+)\.css/g)].map(m=>m[1]);
+ assert.equal(names.length,12);assert.equal(new Set(names).size,names.length);assert.equal(names.at(-2),"meet-theme");assert.equal(names.at(-1),"meet-fluid");
+ const css=names.map(n=>readFileSync("frontend/static/css/"+n+".css","utf8")).join("\n");
+ assert.doesNotMatch(css,/\.whiteboard-(palette|custom|tool-menu|quick)\b/);
+ assert.doesNotMatch(css,/--meet-fluid-active\b/);
+ const tokens=readFileSync("frontend/static/css/meet-theme.css","utf8"),fluid=readFileSync("frontend/static/css/meet-fluid.css","utf8");
+ for(const [name,value] of [["radius-pill","999px"],["control-size","44px"],["control-compact","40px"],["control-floating","34px"],["control-prejoin","48px"],["room-radius","14px"],["room-control-radius","10px"],["room-panel-radius","14px"],["fluid-duration","150ms"]])assert.ok(tokens.includes("--mt-"+name+":"+value));
+ assert.match(fluid,/--mt-radius:var\(--mt-room-radius\)/);assert.match(fluid,/width:var\(--mt-control-size\);height:var\(--mt-control-size\)/);assert.match(fluid,/width:var\(--mt-control-compact\)/);assert.match(fluid,/width:var\(--mt-control-floating\)/);
+ assert.match(fluid,/\.meet-join\{border-radius:var\(--meet-fluid-round\)!important/);assert.doesNotMatch(tokens,/\.meet-join-actions \.meet-join\{[^}]*border-radius:[^}]*!important/);
+ assert.match(css,/prefers-reduced-motion:reduce/);assert.match(css,/whiteboard-viewport canvas\[data-board\]\{transition:none!important;animation:none!important\}/);
+ assert.match(fluid,/\.wb-color-tools\{/);assert.match(fluid,/\.wb-eraser-tools\{/);
 });
