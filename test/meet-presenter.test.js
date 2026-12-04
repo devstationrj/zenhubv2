@@ -1153,19 +1153,19 @@ test("Whiteboard: borracha respeita arrastes longos e limite de fragmentos",()=>
 
 test("Whiteboard: caneta preserva os pontos antigos em traços longos",()=>{
  const context={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-whiteboard.js","utf8"),context);const api=context.window.ZenWhiteboard,pts=[];
- for(let i=0;i<1200;i++)assert.equal(api.appendStrokePoint(pts,[i/2000,.5+.2*Math.sin(i/15)]),true);
- const prefix=JSON.stringify(pts);for(let i=1200;i<2000;i++)api.appendStrokePoint(pts,[i/2000,.5+.2*Math.sin(i/15)]);
- assert.equal(pts.length,2000);assert.equal(JSON.stringify(pts.slice(0,1200)),prefix);assert.equal(api.appendStrokePoint(pts,[1,1]),false);assert.equal(pts.length,2000);
+ for(let i=0;i<12000;i++)assert.equal(api.appendStrokePoint(pts,[i/20000,.5+.2*Math.sin(i/15)]),true);
+ const prefix=JSON.stringify(pts);for(let i=12000;i<20000;i++)api.appendStrokePoint(pts,[i/20000,.5+.2*Math.sin(i/15)]);
+ assert.equal(pts.length,20000);assert.equal(JSON.stringify(pts.slice(0,12000)),prefix);assert.equal(api.appendStrokePoint(pts,[1,1]),false);assert.equal(pts.length,20000);
  const js=readFileSync("frontend/static/js/reunioes.js","utf8");assert.doesNotMatch(js,/drawStroke\.pontos=points\.filter/);assert.match(js,/pendingStroke=d;flushPenFrame\(\);try\{await boardAct\("desenhar",d\)/);
 });
 test("Whiteboard: traços longos preservados no servidor, arquivo, borracha e histórico",()=>{
- const context={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-whiteboard.js","utf8"),context);const api=context.window.ZenWhiteboard,pts=Array.from({length:1600},(_,i)=>[Math.round(i/1599*1e6)/1e6,.5]),r={board:[],boardVer:0};
+ const context={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-whiteboard.js","utf8"),context);const api=context.window.ZenWhiteboard,pts=Array.from({length:20000},(_,i)=>[Math.round(i/19999*1e6)/1e6,.5]),r={board:[],boardVer:0};
  assert.equal(alterarQuadro(r,1,false,"desenhar",{pontos:pts,cor:"#345fc9"}),null);assert.equal(r.board.length,1);assert.equal(JSON.stringify(r.board[0].pontos),JSON.stringify(pts));
- assert.equal(alterarQuadro(r,1,false,"desenhar",{pontos:Array.from({length:2001},()=>[.1,.1]),cor:"#345fc9"}).status,400);
- const archive=api.toArchive(r.board);assert.equal(archive.itens[0].pontos.length,1600);const target={board:[],boardVer:0};assert.equal(alterarQuadro(target,2,false,"quadro_colar",{arquivo:archive,boardVer:0}),null);assert.equal(JSON.stringify(target.board[0].pontos),JSON.stringify(pts));
+ assert.equal(alterarQuadro(r,1,false,"desenhar",{pontos:Array.from({length:20001},()=>[.1,.1]),cor:"#345fc9"}).status,400);
+ const archive=api.toArchive(r.board);assert.equal(archive.itens[0].pontos.length,20000);const target={board:[],boardVer:0};assert.equal(alterarQuadro(target,2,false,"quadro_colar",{arquivo:archive,boardVer:0}),null);assert.equal(JSON.stringify(target.board[0].pontos),JSON.stringify(pts));
  const path=[[.5,.4],[.5,.6]],parts=api.eraseStroke(pts,path,10);assert.equal(parts.length,2);assert.equal(alterarQuadro(r,1,false,"quadro_borracha",{caminho:path,raio:10,boardVer:r.boardVer}),null);assert.equal(JSON.stringify(r.board.map(o=>o.pontos)),JSON.stringify(parts));
  assert.equal(alterarQuadro(r,1,false,"quadro_undo",{boardVer:r.boardVer}),null);assert.equal(JSON.stringify(r.board[0].pontos),JSON.stringify(pts));
- const body=new URLSearchParams({acao:"desenhar",dados:JSON.stringify({pontos:Array.from({length:2000},(_,i)=>[.123456+i/1000000,.654321]),cor:"#345fc9"})}).toString();assert.ok(body.length<100*1024);
+ const body=new URLSearchParams({acao:"desenhar",dados:JSON.stringify({pontos:Array.from({length:20000},(_,i)=>[Math.round((.123456+i/1000000)*1e6)/1e6,.654321]),cor:"#345fc9"})}).toString();assert.ok(body.length<2*1024*1024);assert.ok(body.length>256*1024);
 });
 
 test("Whiteboard: captura da caneta usa uma transformação fixa e detecta mudança de papel",()=>{
@@ -1182,3 +1182,5 @@ test("Whiteboard: desenho adia resize e não atualiza controles a cada evento",(
  assert.match(js,/for\(const sample of boardSpace.pointerSamples\(e\)\)appendBoardPoint\(sample\);schedulePenPaint\(\);return/);
  assert.match(js,/if\(penFrame\)return;refreshBoardInspector/);assert.match(js,/pendingStroke=d;flushPenFrame\(\);try/);assert.match(css,/scrollbar-gutter:stable/);
 });
+
+test("Whiteboard: transporte ampliado é restrito à rota interna autenticada",()=>{const source=readFileSync("backend/web/uploads.js","utf8");assert.match(source,/limit: "256kb", parameterLimit: 200/);assert.match(source,/limit: "2mb", parameterLimit: 10/);assert.match(source,/req.headers\["x-csrf-token"\] === req.sessao.csrf/);assert.match(source,/\(meetingAction \? meetingBody : urlencoded\)/);});
