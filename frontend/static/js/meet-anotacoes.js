@@ -9,7 +9,7 @@ window.ZenMeetAnnotations=function(root,{host,send,status}){
  const colors=window.ZenMeetBoardColors,swatches=[...root.querySelectorAll("[data-anot-swatch]")];
  function syncColor(){if(!colors||!hue)return;const h=colors.boardHexHue(color.value);if(h!==null)hue.value=String(h);hue.setAttribute("aria-valuetext",hue.value+" graus, "+color.value);for(const b of swatches)b.setAttribute("aria-pressed",String(b.dataset.anotSwatch===color.value));}
  if(colors){color.addEventListener("input",syncColor);hue?.addEventListener("input",()=>{const h=hue.value;color.value=colors.boardHueHex(h);syncColor();hue.value=h;});for(const b of swatches)b.addEventListener("click",()=>{color.value=b.dataset.anotSwatch;syncColor();});syncColor();}
- eraser?.addEventListener("input",()=>{const out=$("[data-anot-radius-value]");if(out)out.textContent=String(Number(eraser.value)*2);});
+ eraser?.addEventListener("input",()=>{const out=$("[data-anot-radius-value]");if(out)out.textContent=String(Number(eraser.value)*2);if(!gesture)paint();});
  const create=(type,attrs={})=>{const e=(svg?.ownerDocument||root.ownerDocument).createElementNS(NS,type);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));return e;};
  function select(t){hover=null;if(gesture)cancel();tool=t;if(palette)palette.disabled=["pan","erase","delete","laser"].includes(t);const e=$("[data-anot-eraser-tools]"),f=$("[data-anot-text-tools]");if(e)e.hidden=t!=="erase";if(f)f.hidden=!["text","note","comment"].includes(t);const label=$("[data-studio-tool-label]"),reset=$("[data-studio-tool-reset]");if(label)label.textContent=t==="pan"?"Anotar":(buttons.find(b=>b.dataset.anotTool===t&&!b.classList.contains("studio-quick-pen"))?.getAttribute("aria-label")||"Anotar");if(reset)reset.hidden=t==="pan";for(const b of buttons)b.setAttribute("aria-pressed",String(b.dataset.anotTool===t));txt.hidden=!["text","note","comment"].includes(t);if(svg){svg.dataset.tool=t;svg.style.pointerEvents=allowed&&t!=="pan"?"auto":"none";}if(svg)paint();if(["text","note","comment"].includes(t)&&allowed)txt.focus();}
  buttons.forEach(b=>b.onclick=()=>{
@@ -79,7 +79,7 @@ window.ZenMeetAnnotations=function(root,{host,send,status}){
    const g=gesture;if(!g||g.interrupted)return;
    if(!g.frame.matches(svg.getBoundingClientRect())){g.interrupted=true;status("A área da página mudou. Solte a ferramenta para continuar.");return;}
    for(const s of board().pointerSamples(e)){const p=g.frame.point(s.clientX,s.clientY);if(!p)continue;
-    if(free(g.tipo)||g.tipo==="erase"){board().appendStrokePoint(g.pontos,p);if(g.pontos.length>=board().MAX_STROKE_POINTS&&!g.limit){g.limit=true;status("Limite de 20.000 pontos. Continue em outro gesto.");}}
+    if(free(g.tipo)||g.tipo==="erase"){board().appendStrokePoint(g.pontos,p);if(g.pontos.length>=(g.tipo==="erase"?board().MAX_ERASER_POINTS:board().MAX_STROKE_POINTS)&&!g.limit){g.limit=true;status("Limite de 20.000 pontos. Continue em outro gesto.");}}
     else g.pontos[1]=p;
    }
   }
@@ -87,7 +87,8 @@ window.ZenMeetAnnotations=function(root,{host,send,status}){
   svg.addEventListener("pointerleave",()=>{if(svg===attached&&!gesture){hover=null;schedule();}});
   svg.addEventListener("pointerup",async e=>{
    if(svg!==attached||!gesture||gesture.pointer!==e.pointerId)return;sample(e);const g=gesture;gesture=null;if(raf!==null){cancelAnimationFrame(raf);raf=null;}
-   if(g.pagina!==page||!allowed||g.tipo==="erase"&&g.versao!==version){paint();return;}
+   if(g.pagina!==page||!allowed){paint();return;}
+   if(g.tipo==="erase"&&(g.versao!==version||g.interrupted)){status("A página mudou durante o gesto. Repita o movimento da borracha.");paint();return;}
    if(free(g.tipo)&&g.pontos.length===1)g.pontos.push([...g.pontos[0]]);
    pending=g;paint();try{if(g.tipo==="erase")await action("anot_borracha",{caminho:g.pontos,raio:g.raio,altura:g.altura,versao:g.versao});else await action("anot_adicionar",{tipo:g.tipo,cor:g.cor,espessura:g.espessura,pontos:g.pontos});}finally{if(pending===g){pending=null;paint();}}
   });
