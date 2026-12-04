@@ -30,6 +30,36 @@
   if(points.length>=MAX_STROKE_POINTS)return false;
   points.push(next);return true;
  }
+ // Raster preview only. The server computes authoritative vector cuts on release.
+ const MAX_ERASER_POINTS=1024,inkPaths=new WeakMap();
+ function paintInk(ctx,s,cache=false){
+  const pts=s.pontos;if(!pts?.length)return;
+  ctx.strokeStyle=s.cor;ctx.fillStyle=s.cor;ctx.lineWidth=3;ctx.lineCap="round";ctx.lineJoin="round";
+  let path=cache&&typeof Path2D!=="undefined"?inkPaths.get(pts):null;
+  if(!path&&cache&&typeof Path2D!=="undefined"){path=new Path2D();pts.forEach(([x,y],i)=>i?path.lineTo(x*WIDTH,y*HEIGHT):path.moveTo(x*WIDTH,y*HEIGHT));inkPaths.set(pts,path);}
+  if(path)ctx.stroke(path);else{ctx.beginPath();pts.forEach(([x,y],i)=>i?ctx.lineTo(x*WIDTH,y*HEIGHT):ctx.moveTo(x*WIDTH,y*HEIGHT));ctx.stroke();}
+  if(pts.every(([x,y])=>x===pts[0][0]&&y===pts[0][1])){ctx.beginPath();ctx.arc(pts[0][0]*WIDTH,pts[0][1]*HEIGHT,1.5,0,Math.PI*2);ctx.fill();}
+ }
+ function eraseMask(ctx,path,radius){
+  if(!path.length)return;ctx.save();ctx.globalCompositeOperation="destination-out";ctx.strokeStyle="#000";ctx.fillStyle="#000";ctx.lineWidth=radius*2;ctx.lineCap="round";ctx.lineJoin="round";
+  ctx.beginPath();path.forEach(([x,y],i)=>i?ctx.lineTo(x*WIDTH,y*HEIGHT):ctx.moveTo(x*WIDTH,y*HEIGHT));ctx.stroke();
+  ctx.beginPath();ctx.arc(path[0][0]*WIDTH,path[0][1]*HEIGHT,radius,0,Math.PI*2);ctx.fill();ctx.restore();
+ }
+ function activeEraser(gesture,pending,version){return gesture?.version===version?gesture:pending?.version===version?pending:null;}
+ function drawInk(ctx,strokes,eraser,editable,scratch){
+  if(!eraser?.path.length||!scratch){for(const s of strokes)paintInk(ctx,s,true);return;}
+  // Render contiguous editable runs into a reusable transparent layer so protected
+  // ink and shapes retain their original z-order and are never erased.
+  const w=ctx.canvas.width,h=ctx.canvas.height;if(scratch.width!==w)scratch.width=w;if(scratch.height!==h)scratch.height=h;
+  const layer=scratch.getContext("2d");let run=false;
+  function flush(){if(!run)return;eraseMask(layer,eraser.path,eraser.radius);ctx.drawImage(scratch,0,0,WIDTH,HEIGHT);run=false;}
+  for(const s of strokes){
+   if(!editable(s)){flush();paintInk(ctx,s,true);continue;}
+   if(!run){layer.setTransform(w/WIDTH,0,0,h/HEIGHT,0,0);layer.clearRect(0,0,WIDTH,HEIGHT);run=true;}
+   paintInk(layer,s,true);
+  }
+  flush();
+ }
  function bounds(a,b){
   let w=Math.max(.08,Math.abs(b[0]-a[0])),h=Math.max(.07,Math.abs(b[1]-a[1]));
   return {x:Math.min(Math.min(a[0],b[0]),1-w),y:Math.min(Math.min(a[1],b[1]),1-h),w,h};
@@ -239,5 +269,5 @@ function eraseStroke(points,path,radius){
    return v;
   })};
  }
- root.ZenWhiteboard={WIDTH,HEIGHT,MAX_STROKE_POINTS,appendStrokePoint,penCapture,pointerSamples,fit,point,bounds,isNode,hit,resizeHandles,resizeHit,resizeNode,scaleFont,fontFamily,textLayout,copySelection,offsetArchive,draw,fitText,selectRect,moveGroup,align,model,eraseHit,eraseStroke,toSVG,toArchive};
+ root.ZenWhiteboard={WIDTH,HEIGHT,MAX_STROKE_POINTS,MAX_ERASER_POINTS,paintInk,activeEraser,drawInk,appendStrokePoint,penCapture,pointerSamples,fit,point,bounds,isNode,hit,resizeHandles,resizeHit,resizeNode,scaleFont,fontFamily,textLayout,copySelection,offsetArchive,draw,fitText,selectRect,moveGroup,align,model,eraseHit,eraseStroke,toSVG,toArchive};
 })(typeof window!=="undefined"?window:globalThis);
