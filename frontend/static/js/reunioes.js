@@ -267,7 +267,7 @@ $("[data-studio-annotation-close]")?.addEventListener("click",()=>{const d=$(".p
 root.addEventListener("keydown",e=>{if(e.key==="Escape"){if(boardLibrary?.open)return;const side=[ $("[data-people-panel]"),$("[data-device-panel]") ].find(p=>!p.hidden);if(side){closeSidePanel(side);e.preventDefault();return;}const menu=e.target.closest?.(".meet-more-menu[open]");if(menu){menu.open=false;menu.querySelector("summary")?.focus();e.preventDefault();return;}const tools=$(".presenter-annotation-disclosure");if(tools?.open){tools.open=false;tools.querySelector("summary")?.focus();e.preventDefault();return;}if(!$("[data-board-panel]").hidden&&boardInspectorOpen){closeBoardInspector(true);e.preventDefault();return;}const presenterOpen=Object.entries(presenterPanels).find(([k,sel])=>$(sel)&&!$(sel).hidden&&!$("[data-slides-panel]").hidden);if(presenterOpen){setPresenterPanel(null);presenterReturnFocus(presenterOpen[0]);e.preventDefault();return;}if(chatVisible&&!$("[data-room-chat]").hidden){setChatOpen(false,true);e.preventDefault();return;}fecharImportacao();$('[data-anot-tool="pan"]')?.click();for(const d of root.querySelectorAll(".studio-options,.presenter-annotation-disclosure"))d.open=false;for(const p of ["[data-present-library]","[data-present-notes]"]){const panel=$(p);if(panel)panel.hidden=true;}}});
 function setChatOpen(open,focus=false){
  chatVisible=!!open&&!particular;
- if(chatVisible){
+ if(chatVisible){focusPresentation=false;
   for(const [p,selector] of [["people","[data-people-panel]"],["devices","[data-device-panel]"]]){$(selector).hidden=true;if(btn(p))btn(p).setAttribute("aria-pressed","false");}
   lastSeenChat=lastChat;
  }
