@@ -133,7 +133,7 @@ function eraseStroke(points,path,radius){
  for(let i=0;i<brush.length;i++){const a=brush[Math.max(0,i-1)],b=brush[i];segments.push({a,b,x0:Math.min(a[0],b[0])-R,x1:Math.max(a[0],b[0])+R,y0:Math.min(a[1],b[1])-R,y1:Math.max(a[1],b[1])+R});}
  const pieces=[];let run=[],changed=false;
  const same=(a,b)=>Math.abs(a[0]-b[0])<eps&&Math.abs(a[1]-b[1])<eps;
- const flush=()=>{if(run.length>=2){for(let i=0;i<run.length-1;i+=199)pieces.push(run.slice(i,i+200));}run=[];};
+ const flush=()=>{if(run.length>=2){for(let i=0;i<run.length-1;i+=1999)pieces.push(run.slice(i,i+2000));}run=[];};
  for(let i=1;i<points.length;i++){
   const a=xy(points[i-1]),b=xy(points[i]),dx=b[0]-a[0],dy=b[1]-a[1],dd=dx*dx+dy*dy,intervals=[];
   const add=(lo,hi)=>{lo=Math.max(0,lo);hi=Math.min(1,hi);if(hi-lo>eps)intervals.push([lo,hi]);};
@@ -158,7 +158,8 @@ function eraseStroke(points,path,radius){
  flush();return changed?pieces:null;
 }
 export const boardActions=new Set(["fluxo_criar","fluxo_editar","fluxo_excluir","fluxo_organizar","fluxo_modelo","fluxo_estrutura","desenhar","limpar_quadro","quadro_apagar","quadro_borracha","quadro_undo","quadro_redo","quadro_importar","quadro_colar","quadro_excluir_selecao"]);
-const MAX_HISTORY_BYTES=1024*1024,MAX_HISTORY_STEPS=20;
+const MAX_HISTORY_BYTES=1024*1024,MAX_HISTORY_STEPS=20,MAX_STROKE_POINTS=2000,MAX_BOARD_POINTS=50000;
+const pointCount=items=>items.reduce((n,o)=>n+(o.tipo==="traco"?o.pontos.length:0),0);
 export function boardHistoryState(r){return {undo:r.boardUndo?.at(-1)?.uid??null,redo:r.boardRedo?.at(-1)?.uid??null};}
 function trimHistory(r){
  const stacks=[r.boardUndo,r.boardRedo];
@@ -181,7 +182,8 @@ export function alterarQuadro(r,uid,host,acao,d){
  const before=JSON.stringify(r.board),version=r.boardVer;
  if(acao==="desenhar"){
   const pts=d.pontos;
-  if(!Array.isArray(pts)||pts.length<2||pts.length>200||pts.some(v=>!Array.isArray(v)||v.length!==2||v.some(n=>!num(n)||n<0||n>1))||!color(d.cor)||r.board.length>=250)return err("Traço inválido ou quadro cheio.");
+  if(!Array.isArray(pts)||pts.length<2||pts.length>MAX_STROKE_POINTS||pts.some(v=>!Array.isArray(v)||v.length!==2||v.some(n=>!num(n)||n<0||n>1))||!color(d.cor)||r.board.length>=250)return err("Traço inválido ou quadro cheio.");
+  if(pointCount(r.board)+pts.length>MAX_BOARD_POINTS)return err("Limite de pontos do quadro atingido.",409);
   r.board.push({id:randomUUID(),autor:uid,rev:1,tipo:"traco",pontos:pts.map(p=>[...p]),cor:d.cor});r.boardVer++;
  }else if(acao==="limpar_quadro"){
   if(!host)return err("Somente o organizador limpa o quadro.",403);
@@ -204,7 +206,7 @@ export function alterarQuadro(r,uid,host,acao,d){
    const v=itens[i];if(!v||!color(v.cor))return err("Cor inválida no arquivo.");
    let item={id:ids[i],autor:uid,rev:1,tipo:v.tipo,cor:v.cor};
    if(v.tipo==="traco"){
-    const pts=v.pontos;if(!Array.isArray(pts)||pts.length<2||pts.length>200||pts.some(p=>!Array.isArray(p)||p.length!==2||p.some(n=>!num(n)||n<0||n>1)))return err("Traço inválido no arquivo.");
+    const pts=v.pontos;if(!Array.isArray(pts)||pts.length<2||pts.length>MAX_STROKE_POINTS||pts.some(p=>!Array.isArray(p)||p.length!==2||p.some(n=>!num(n)||n<0||n>1)))return err("Traço inválido no arquivo.");
     item.pontos=pts.map(p=>[...p]);
    }else{
     const props=propriedades(v);if(!props||!label(v.texto))return err("Propriedades inválidas no arquivo.");
@@ -222,6 +224,7 @@ export function alterarQuadro(r,uid,host,acao,d){
    created.push(item);
   }
   if([...groups.values()].some(g=>g.count<2))return err("Grupo incompleto.");if(!imageBudget([...r.board,...created]))return err("Limite de imagens do quadro atingido.",413);
+  if(pointCount(r.board)+pointCount(created)>MAX_BOARD_POINTS)return err("Limite de pontos do quadro atingido.",409);
   r.board.push(...created);r.boardVer++;
  }else if(acao==="quadro_borracha"){
   if(d.boardVer!==r.boardVer)return err("Quadro atualizado. Tente novamente.",409);
@@ -234,6 +237,7 @@ export function alterarQuadro(r,uid,host,acao,d){
    changed=true;if(next.length+parts.length>250)return err("Limite de elementos atingido. Libere espaço no quadro.",409);for(let i=0;i<parts.length;i++)next.push({...o,id:i===0?o.id:randomUUID(),rev:i===0?o.rev+1:1,pontos:parts[i]});
   }
   if(next.length>250)return err("Limite de elementos atingido. Apague traços completos ou libere espaço.",409);
+  if(pointCount(next)>MAX_BOARD_POINTS)return err("Limite de pontos do quadro atingido.",409);
   if(changed){r.board=next;r.boardVer++;}
  }else if(acao==="quadro_apagar"){
   if(d.boardVer!==r.boardVer)return err("Quadro atualizado. Tente novamente.",409);
