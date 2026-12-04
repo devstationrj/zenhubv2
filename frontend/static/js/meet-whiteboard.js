@@ -175,7 +175,7 @@
    else ctx.rect(x,y,w,h);
    if(o.tipo!=="texto"){ctx.fill();ctx.stroke();}
    ctx.clip();ctx.fillStyle=o.corTexto||o.cor;ctx.textAlign=o.alinhamento||"center";ctx.textBaseline="middle";ctx.font=font(o);
-   const {size,lh,usable,visible}=textLayout(ctx,o,w,h);
+   const {lh,usable,visible}=textLayout(ctx,o,w,h);
    const tx=ctx.textAlign==="left"?x+(w-usable)/2:ctx.textAlign==="right"?x+(w+usable)/2:x+w/2;
    visible.forEach((t,i)=>ctx.fillText(t,tx,y+h/2+(i-(visible.length-1)/2)*lh,usable));ctx.restore();
    if(o.id&&(selected instanceof Set?selected.has(o.id):o.id===selected)){ctx.save();ctx.strokeStyle="#345fc9";ctx.lineWidth=1.5;ctx.setLineDash([5,4]);ctx.strokeRect(x-4,y-4,w+8,h+8);ctx.restore();}
