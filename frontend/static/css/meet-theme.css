@@ -336,3 +336,15 @@
 }
 @media(max-width:999px){.meet-room[data-meet-ux] .meet-main>:is(.meet-chat-drawer,.meet-drawer){box-sizing:border-box;max-width:calc(100% - 16px)}}
 @media(max-width:650px){.meet-room[data-meet-ux] .meet-dock{padding:4px 8px max(4px,env(safe-area-inset-bottom));gap:4px}.meet-room[data-meet-ux] .meet-main{padding:4px}.meet-room[data-meet-ux] .meet-live-recording{min-height:22px}}
+
+/* Whiteboard: compact left-hand icon grid, content remains the flexible column. */
+.meet-room[data-meet-ux] .whiteboard-tool[hidden],.meet-room[data-meet-ux] [data-board-organize][hidden],.meet-room[data-meet-ux] .wb-toolrail [hidden]{display:none!important}
+.meet-room[data-meet-ux] .wb-toolrail{box-sizing:border-box;flex:0 0 94px;width:94px;min-width:0;padding:6px;overflow:auto;background:var(--mt-surface);border-right:1px solid var(--mt-line);scrollbar-width:thin}
+.meet-room[data-meet-ux] .wb-toolgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.meet-room[data-meet-ux] .wb-tool-icon{box-sizing:border-box;width:100%;min-width:0;min-height:36px;height:38px;padding:0;display:grid;place-items:center;border-radius:var(--mt-radius-control);background:var(--mt-control);border:1px solid var(--mt-line-strong);color:var(--mt-ink)}
+.meet-room[data-meet-ux] .wb-tool-icon[aria-pressed=true]{background:var(--mt-selected);border-color:var(--mt-focus);color:var(--mt-accent)}
+.meet-room[data-meet-ux] .wb-tool-icon:nth-child(5),.meet-room[data-meet-ux] .wb-tool-icon:nth-child(6){margin-top:6px}
+.meet-room[data-meet-ux] .whiteboard-pro-bar [data-board-organize]{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.meet-room[data-meet-ux] .whiteboard-pro-bar [data-board-organize] select{width:auto;max-width:180px}
+.meet-room[data-meet-ux] .whiteboard-inspector [data-board-text-props][hidden]{display:none!important}
+@container(max-width:500px){.meet-room[data-meet-ux] .wb-toolrail{flex-basis:76px;width:76px;padding:4px}.meet-room[data-meet-ux] .wb-tool-icon{height:32px;min-height:32px}.meet-room[data-meet-ux] .wb-tool-icon svg{width:18px;height:18px}}
