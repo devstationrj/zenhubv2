@@ -1038,3 +1038,28 @@ test("Whiteboard: slider, atalhos e cor personalizada permanecem sincronizados",
  input.value="#0000ff";input.events.input();assert.equal(hue.value,"240");assert.equal(swatches[2].attrs["aria-pressed"],"false");
  api.setTool("erase");assert.equal(tools.disabled,true);api.setTool("select");assert.equal(tools.disabled,true);api.setTool("pen");assert.equal(tools.disabled,false);assert.equal(input.value,"#0000ff");
 });
+
+test("Whiteboard: tipografia escala com formas, preserva tamanho fixo e limita overflow",()=>{
+ const context={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-whiteboard.js","utf8"),context);const api=context.window.ZenWhiteboard;
+ const o={tipo:"processo",x:.1,y:.1,w:.2,h:.2,fonte:20,texto:"Fluxo de aprovação",familiaFonte:"georgia",cor:"#345fc9"};
+ assert.equal(api.resizeNode(o,"se",[.2,.2]).fonte,40);assert.equal(api.resizeNode(o,"se",[-.1,-.1]).fonte,10);
+ assert.equal(api.resizeNode({...o,fonteAuto:false},"se",[.2,.2]).fonte,20);
+ assert.equal(api.scaleFont({...o,fonte:96},.4,.4),96);assert.equal(api.scaleFont({...o,fonte:6},.025,.035),6);
+ assert.equal(api.fontFamily(o),"Georgia, 'Times New Roman', serif");assert.equal(api.fontFamily({...o,familiaFonte:"constructor"}),"sans-serif");
+ const ctx={font:"",save(){},restore(){},measureText(t){return {width:t.length*Number(this.font.match(/ ([0-9]+)px/)?.[1]||15)*.55};}};
+ const big={...o,fonte:70,texto:"Uma decisão que precisa ser legível"};const fit=api.textLayout(ctx,big,200,110);assert.ok(fit.size<70);assert.ok(fit.visible.join(" ").includes("legível"));assert.ok(fit.lh*fit.visible.length<=110*.78);
+ const fixed=api.textLayout(ctx,{...big,fonteAuto:false},200,110);assert.equal(fixed.size,70);
+ const svg=api.toSVG([big],ctx);assert.match(svg,/font-family="Georgia, &apos;Times New Roman&apos;, serif"/);assert.ok(svg.includes('font-size="'+fit.size+'"'));assert.equal(api.toArchive([{...o,fonteAuto:false}]).itens[0].fonteAuto,false);
+});
+test("Whiteboard: famílias validadas, persistência, retrocompatibilidade e autorização",()=>{
+ const r={board:[],boardVer:0},o={tipo:"processo",x:.1,y:.1,w:.2,h:.2,texto:"A",cor:"#345fc9",fonte:64,familiaFonte:"verdana",fonteAuto:false};
+ assert.equal(alterarQuadro(r,1,false,"fluxo_criar",o),null);const v=r.board[0];assert.equal(v.familiaFonte,"verdana");assert.equal(v.fonteAuto,false);
+ assert.equal(alterarQuadro(r,2,false,"fluxo_editar",{...v,familiaFonte:"georgia"}).status,403);
+ assert.equal(alterarQuadro(r,1,false,"fluxo_editar",{...v,familiaFonte:"url(evil)"}).status,400);
+ assert.equal(alterarQuadro(r,1,false,"fluxo_editar",{...v,fonteAuto:"false"}).status,400);
+ assert.equal(alterarQuadro(r,1,false,"fluxo_editar",{...v,fonte:97}).status,400);
+ assert.equal(alterarQuadro(r,1,false,"fluxo_editar",{...v,fonte:32,familiaFonte:"georgia",fonteAuto:true}),null);
+ const archive=arquivarQuadro(r.board);assert.equal(archive.itens[0].familiaFonte,"georgia");assert.equal(archive.itens[0].fonteAuto,true);
+ const target={board:[],boardVer:0};assert.equal(alterarQuadro(target,2,false,"quadro_colar",{arquivo:archive,boardVer:0}),null);assert.equal(target.board[0].fonte,32);assert.equal(target.board[0].familiaFonte,"georgia");
+ const legacy={...o};delete legacy.familiaFonte;delete legacy.fonteAuto;assert.equal(alterarQuadro(target,2,false,"fluxo_criar",legacy),null);assert.equal(target.board[1].familiaFonte,"sans");assert.equal(target.board[1].fonteAuto,true);
+});
