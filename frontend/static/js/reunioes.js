@@ -642,6 +642,7 @@ async function boardHistory(undo){
 }
 function refreshBoardPro(){
  const live=new Set((state?.board||[]).map(o=>o.id));for(const id of boardMulti)if(!live.has(id))boardMulti.delete(id);
+ if(boardSelected&&!boardMulti.has(boardSelected))boardSelected=null;else if(boardMulti.size===1)boardSelected=[...boardMulti][0];
  const selected=selectedNodes(),group=$("[data-board-organize]");
  group.hidden=boardTool!=="select"||selected.length===0;
  $("[data-board-selection]").textContent=selected.length+" selecionado"+(selected.length===1?"":"s");
@@ -675,7 +676,7 @@ function renderBoard(target,preview=false){
   s.pontos.forEach(([x,y],i)=>{const a=x*WIDTH,b=y*HEIGHT;i?ctx.lineTo(a,b):ctx.moveTo(a,b);});ctx.stroke();
   if(s.pontos.length&&s.pontos.every(([x,y])=>x===s.pontos[0][0]&&y===s.pontos[0][1])){ctx.beginPath();ctx.arc(s.pontos[0][0]*WIDTH,s.pontos[0][1]*HEIGHT,1.5,0,Math.PI*2);ctx.fill();}
  }
- if(preview&&boardTool==="select"){const o=items.find(o=>o.id===boardSelected);if(o&&boardSpace.isNode(o)&&!o.grupo&&editable(o)){const rect=canvas.getBoundingClientRect();if(rect.width&&rect.height){const hw=4*WIDTH/rect.width,hh=4*HEIGHT/rect.height;ctx.save();ctx.fillStyle="#fff";ctx.strokeStyle="#345fc9";ctx.lineWidth=Math.max(WIDTH/rect.width,HEIGHT/rect.height);for(const h of boardSpace.resizeHandles(o)){ctx.fillRect(h.x*WIDTH-hw,h.y*HEIGHT-hh,hw*2,hh*2);ctx.strokeRect(h.x*WIDTH-hw,h.y*HEIGHT-hh,hw*2,hh*2);}ctx.restore();}}}
+ if(preview&&boardTool==="select"){ctx.save();ctx.strokeStyle="#345fc9";ctx.lineWidth=1.5;ctx.setLineDash([5,4]);for(const s of items.filter(o=>boardMulti.has(o.id)&&Array.isArray(o.pontos))){const xs=s.pontos.map(p=>p[0]*WIDTH),ys=s.pontos.map(p=>p[1]*HEIGHT);ctx.strokeRect(Math.min(...xs)-4,Math.min(...ys)-4,Math.max(...xs)-Math.min(...xs)+8,Math.max(...ys)-Math.min(...ys)+8);}ctx.restore();const o=items.find(o=>o.id===boardSelected);if(o&&boardSpace.isNode(o)&&!o.grupo&&editable(o)){const rect=canvas.getBoundingClientRect();if(rect.width&&rect.height){const hw=4*WIDTH/rect.width,hh=4*HEIGHT/rect.height;ctx.save();ctx.fillStyle="#fff";ctx.strokeStyle="#345fc9";ctx.lineWidth=Math.max(WIDTH/rect.width,HEIGHT/rect.height);for(const h of boardSpace.resizeHandles(o)){ctx.fillRect(h.x*WIDTH-hw,h.y*HEIGHT-hh,hw*2,hh*2);ctx.strokeRect(h.x*WIDTH-hw,h.y*HEIGHT-hh,hw*2,hh*2);}ctx.restore();}}}
  if(preview&&boardGesture?.marquee){const [a,b]=boardGesture.marquee;ctx.save();ctx.strokeStyle="#345fc9";ctx.fillStyle="#345fc91a";ctx.lineWidth=1.5;ctx.setLineDash([5,3]);const x=Math.min(a[0],b[0])*WIDTH,y=Math.min(a[1],b[1])*HEIGHT,w=Math.abs(a[0]-b[0])*WIDTH,h=Math.abs(a[1]-b[1])*HEIGHT;ctx.fillRect(x,y,w,h);ctx.strokeRect(x,y,w,h);ctx.restore();}
 }
 function drawBoard(){syncBoardImages();renderBoard(canvas,true);refreshBoardInspector();refreshBoardPro();}
@@ -772,14 +773,14 @@ async function importBoardImage(file){
   if(!jpeg||jpeg.length>48000)throw Error("Não foi possível compactar a imagem.");
   if(!joined||epoch!==session||$("[data-board-panel]").hidden||boardBusy)return;
   const h=Math.min(.65,.65*boardSpace.WIDTH/(ratio*boardSpace.HEIGHT)),w=Math.min(.65,h*ratio*boardSpace.HEIGHT/boardSpace.WIDTH),bw=Math.max(.025,w),bh=Math.max(.035,h),before=new Set(objects().map(o=>o.id));
-  if(await boardAct("fluxo_criar",{tipo:"imagem",jpeg,cor:"#345fc9",texto:"Imagem",auto:false,x:(1-bw)/2,y:(1-bh)/2,w:bw,h:bh})&&joined&&epoch===session){const o=objects().find(o=>o.tipo==="imagem"&&o.autor===uid&&!before.has(o.id));setBoardTool("select");selectBoardObject(o?.id||null);boardHelp.textContent="Imagem adicionada. Arraste para mover ou abra Propriedades para redimensionar e girar.";focusBoardTool();}
+  if(await boardAct("fluxo_criar",{tipo:"imagem",jpeg,cor:"#345fc9",texto:"Imagem",auto:false,x:(1-bw)/2,y:(1-bh)/2,w:bw,h:bh})&&joined&&epoch===session){const o=objects().find(o=>o.tipo==="imagem"&&o.autor===uid&&!before.has(o.id));setBoardTool("select");selectBoardObject(o?.id||null);boardHelp.textContent="Imagem adicionada. Arraste os cantos para redimensionar ou o centro para mover.";canvas.focus();}
  }catch(e){if(joined&&epoch===session)status("Importação de imagem: "+e.message,"error");}
  finally{bitmap?.close();imageImportBusy=false;imageButton.disabled=false;imageButton.setAttribute("aria-busy","false");}
 }
 imageButton.addEventListener("click",()=>{if(joined&&!imageImportBusy)imageFile.click();});
 imageFile.addEventListener("change",()=>{const file=imageFile.files?.[0];imageFile.value="";if(file)importBoardImage(file);});
-let boardClipboard=null,boardClipboardSerial=0;
-function boardShortcut(e){return joined&&!$("[data-board-panel]").hidden&&!e.defaultPrevented&&!!e.target?.closest?.("[data-board-panel]")&&!e.target.closest("input,textarea,select,[contenteditable],dialog,[data-board-inspector]");}
+let boardClipboard=null;
+function boardShortcut(e){return joined&&!boardBusy&&!$("[data-board-panel]").hidden&&!e.defaultPrevented&&!!e.target?.closest?.("[data-board-panel]")&&!e.target.closest("input,textarea,select,[contenteditable],dialog,[data-board-inspector]");}
 function clipboardSelection(){return boardSpace.copySelection(state?.board||[],[...boardMulti]);}
 async function pasteBoardSelection(archive){
  if(!joined||boardBusy||!archive?.itens?.length)return;
@@ -792,7 +793,7 @@ async function deleteBoardSelection(){
  if(!items.length||items.some(o=>!editable(o))){status("Somente o autor ou organizador pode excluir a seleção.","error");return;}
  if(await boardAct("quadro_excluir_selecao",{boardVer:state.boardVer,itens:items.map(o=>({id:o.id,rev:o.rev}))})){selectionSet([]);canvas.focus();boardHelp.textContent="Seleção excluída. Use Desfazer para recuperar.";}
 }
-root.addEventListener("copy",e=>{if(!boardShortcut(e)||boardTool!=="select"||!boardMulti.size)return;const archive=clipboardSelection();if(!archive.itens.length||archive.itens.length>50){status("Selecione até 50 objetos; conectores precisam dos dois blocos.","error");return;}const marker="Zen Whiteboard / "+epoch+"/"+(++boardClipboardSerial);boardClipboard={archive,marker};e.clipboardData?.setData("text/plain",marker);e.preventDefault();boardHelp.textContent=archive.itens.length+" elemento(s) copiado(s). Use Ctrl+V.";});
+root.addEventListener("copy",e=>{if(!boardShortcut(e)||boardTool!=="select"||!boardMulti.size)return;const archive=clipboardSelection();if(!archive.itens.length||archive.itens.length>50||JSON.stringify(archive).length>256*1024){status("Selecione até 50 objetos; conectores precisam dos dois blocos.","error");return;}const marker="Zen Whiteboard / "+crypto.randomUUID();boardClipboard={archive,marker};e.clipboardData?.setData("text/plain",marker);e.preventDefault();boardHelp.textContent=archive.itens.length+" elemento(s) copiado(s). Use Ctrl+V.";});
 root.addEventListener("paste",e=>{if(!boardShortcut(e))return;const file=[...(e.clipboardData?.files||[])].find(f=>["image/png","image/jpeg","image/webp"].includes(f.type));if(file){e.preventDefault();importBoardImage(file);return;}if(boardClipboard&&e.clipboardData?.getData("text/plain")===boardClipboard.marker){e.preventDefault();pasteBoardSelection(boardClipboard.archive);}});
 root.addEventListener("keydown",e=>{if(!boardShortcut(e)||boardTool!=="select"||e.repeat||e.altKey)return;if(e.key==="Delete"&&!e.ctrlKey&&!e.metaKey&&boardMulti.size){e.preventDefault();deleteBoardSelection();}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="d"&&boardMulti.size){e.preventDefault();const archive=clipboardSelection();if(archive.itens.length&&archive.itens.length<=50)pasteBoardSelection(archive);}});
 
@@ -854,7 +855,7 @@ canvas.onpointerup=async e=>{
  if(boardGesture)updateBoardGesture(e);else if(drawStroke)appendBoardPoint(e);
  const d=drawStroke,g=boardGesture;drawStroke=null;boardGesture=null;boardPointer=null;if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);
  if(d){if(d.pontos.length===1)d.pontos.push([...d.pontos[0]]);await boardAct("desenhar",d);}
- else if(g?.draft){const before=new Set(objects().map(o=>o.id));if(await boardAct("fluxo_criar",g.draft)){const created=objects().filter(o=>o.autor===uid&&!before.has(o.id)).at(-1);setBoardTool("select");selectBoardObject(created?.id||null);boardText.focus();}}
+ else if(g?.draft){const before=new Set(objects().map(o=>o.id));if(await boardAct("fluxo_criar",g.draft)){const created=objects().filter(o=>o.autor===uid&&!before.has(o.id)).at(-1);setBoardTool("select");selectBoardObject(created?.id||null);if(boardInspectorOpen)boardText.focus();else canvas.focus();}}
  else if(g?.resizePreview){const {id,rev,x,y,w,h,cor,texto}=g.resizePreview,old=g.resizeOriginal;if([x,y,w,h].some((v,i)=>Math.abs(v-[old.x,old.y,old.w,old.h][i])>1e-8))await boardAct("fluxo_editar",{id,rev,x,y,w,h,cor,texto,auto:false});}
  else if(g?.marquee){selectionSet([...new Set([...g.add,...boardSpace.selectRect(objects(),...g.marquee).map(o=>o.id)])]);}
  else if(g?.movingGroup)await organizeBoard(g.movingGroup);
