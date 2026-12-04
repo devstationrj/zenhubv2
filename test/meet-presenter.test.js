@@ -1184,3 +1184,24 @@ test("Whiteboard: desenho adia resize e não atualiza controles a cada evento",(
 });
 
 test("Whiteboard: transporte ampliado é restrito à rota interna autenticada",()=>{const source=readFileSync("backend/web/uploads.js","utf8");assert.match(source,/limit: "256kb", parameterLimit: 200/);assert.match(source,/limit: "2mb", parameterLimit: 10/);assert.match(source,/req.headers\["x-csrf-token"\] === req.sessao.csrf/);assert.match(source,/\(meetingAction \? meetingBody : urlencoded\)/);});
+
+test("Whiteboard: borracha visual imediata preserva ordem e traços protegidos",()=>{
+ const context={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-whiteboard.js","utf8"),context);const api=context.window.ZenWhiteboard,calls=[];
+ function mock(name){return {canvas:{width:1000,height:550},globalCompositeOperation:"source-over",save(){this.saved=this.globalCompositeOperation;},restore(){this.globalCompositeOperation=this.saved;},setTransform(){},clearRect(){calls.push(name+":clear");},beginPath(){},moveTo(){},lineTo(){},arc(){},fill(){},stroke(){calls.push(name+":"+this.globalCompositeOperation+":"+this.strokeStyle);},drawImage(){calls.push(name+":composite");}};}
+ const ctx=mock("main"),layer=mock("layer"),scratch={width:1000,height:550,getContext:()=>layer};
+ const ink=[{autor:1,cor:"#111111",pontos:[[.1,.5],[.9,.5]]},{autor:2,cor:"#222222",pontos:[[.1,.5],[.9,.5]]},{autor:1,cor:"#333333",pontos:[[.1,.5],[.9,.5]]}];
+ const gesture={version:7,path:[[.5,.5]],radius:10};
+ api.drawInk(ctx,ink,gesture,o=>o.autor===1,scratch);
+ assert.equal(calls.join("|"),"layer:clear|layer:source-over:#111111|layer:destination-out:#000|main:composite|main:source-over:#222222|layer:clear|layer:source-over:#333333|layer:destination-out:#000|main:composite");
+ assert.equal(api.activeEraser(gesture,null,7),gesture);assert.equal(api.activeEraser(null,gesture,7),gesture);assert.equal(api.activeEraser(null,gesture,8),null);assert.equal(api.activeEraser(null,null,7),null);
+ assert.equal(ink[0].pontos.length,2);assert.equal(layer.globalCompositeOperation,"source-over");
+ const js=readFileSync("frontend/static/js/reunioes.js","utf8");
+ assert.match(js,/pendingEraser=gesture;renderBoard\(canvas,true\);try/);
+ assert.match(js,/scheduleEraserPaint\(\);return/);assert.doesNotMatch(js,/boardSpace.eraseStroke\(/);
+ assert.match(js,/if\(pendingEraser===gesture\)pendingEraser=null/);
+});
+test("Whiteboard: borracha aceita gesto ampliado e limita o servidor",()=>{
+ const r={board:[],boardVer:0};assert.equal(alterarQuadro(r,1,false,"desenhar",{cor:"#345fc9",pontos:[[.1,.5],[.9,.5]]}),null);
+ const path=Array.from({length:1024},(_,i)=>[.5,i/1023]);assert.equal(alterarQuadro(r,1,false,"quadro_borracha",{boardVer:r.boardVer,caminho:path,raio:10}),null);assert.equal(r.board.length,2);
+ assert.equal(alterarQuadro(r,1,false,"quadro_borracha",{boardVer:r.boardVer,caminho:[...path,[.5,1]],raio:10}).status,400);
+});
