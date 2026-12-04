@@ -17,7 +17,7 @@ export function validarImagemQuadro(jpeg){
  }
  return null;
 }
-const imageBudget=items=>{const imgs=items.filter(o=>o.tipo==="imagem");return imgs.length<=MAX_BOARD_IMAGES&&imgs.reduce((n,o)=>n+(o.jpeg?.length||0),0)<=MAX_IMAGE_TOTAL;};
+const rotation=v=>[0,90,180,270].includes(v);const imageBudget=items=>{const imgs=items.filter(o=>o.tipo==="imagem");return imgs.length<=MAX_BOARD_IMAGES&&imgs.reduce((n,o)=>n+(o.jpeg?.length||0),0)<=MAX_IMAGE_TOTAL;};
 function propriedades(d,old={}){
  const p={corTexto:d.corTexto??old.corTexto??d.cor,preenchimento:d.preenchimento??old.preenchimento??"#ffffff",fonte:d.fonte??old.fonte??15,negrito:d.negrito??old.negrito??false,alinhamento:d.alinhamento??old.alinhamento??"center",borda:d.borda??old.borda??2.5,auto:d.auto??old.auto??true};
  if(!color(p.corTexto)||!color(p.preenchimento)||!num(p.fonte)||p.fonte<10||p.fonte>40||typeof p.negrito!=="boolean"||!["left","center","right"].includes(p.alinhamento)||!num(p.borda)||p.borda<1||p.borda>8||typeof p.auto!=="boolean")return null;
@@ -97,7 +97,7 @@ export function alterarFluxo(r,uid,host,acao,d){
   if(r.board.length>=250)return err("Quadro cheio.",409);
   if(!color(d.cor)||!label(d.texto))return err("Cor ou texto inválido.");
   let item;
-  if(shapes.has(d.tipo)&&box(d)){item={tipo:d.tipo,x:d.x,y:d.y,w:d.w,h:d.h};if(d.tipo==="imagem"){if(!validarImagemQuadro(d.jpeg))return err("Imagem inválida ou acima do limite.",422);item.jpeg=d.jpeg;if(!imageBudget([...r.board,item]))return err("Limite de imagens do quadro atingido.",413);}}
+  if(shapes.has(d.tipo)&&box(d)){item={tipo:d.tipo,x:d.x,y:d.y,w:d.w,h:d.h};if(d.tipo==="imagem"){if(!validarImagemQuadro(d.jpeg))return err("Imagem inválida ou acima do limite.",422);if(!rotation(d.rotacao??0))return err("Rotação inválida.");item.rotacao=d.rotacao??0;item.jpeg=d.jpeg;if(!imageBudget([...r.board,item]))return err("Limite de imagens do quadro atingido.",413);}}
   else if(d.tipo==="conector"&&d.de!==d.para&&node(d.de)&&node(d.para))item={tipo:d.tipo,de:d.de,para:d.para};
   else return err("Forma ou conexão inválida.");
   const props=propriedades(d);if(!props)return err("Propriedades inválidas.");
@@ -114,9 +114,9 @@ export function alterarFluxo(r,uid,host,acao,d){
  }
  if(acao!=="fluxo_editar"||(!shapes.has(o.tipo)&&o.tipo!=="conector")||!color(d.cor)||!label(d.texto))return err("Edição inválida.");
  if(o.grupo&&shapes.has(o.tipo)&&(d.x!==o.x||d.y!==o.y||d.w!==o.w||d.h!==o.h))return err("Desagrupe ou mova o grupo completo antes de alterar a geometria.",409);
- const props=propriedades(d,o);if(!props)return err("Propriedades inválidas.");
+ const props=propriedades(d,o);if(!props)return err("Propriedades inválidas.");if(o.tipo==="imagem"&&!rotation(d.rotacao??o.rotacao??0))return err("Rotação inválida.");
  if(shapes.has(o.tipo)){if(!box(d))return err("Posição inválida.");Object.assign(o,{x:d.x,y:d.y,w:d.w,h:d.h});}
- Object.assign(o,props,{cor:d.cor,texto:d.texto,rev:o.rev+1});r.boardVer++;return null;
+ if(o.tipo==="imagem")o.rotacao=d.rotacao??o.rotacao??0;Object.assign(o,props,{cor:d.cor,texto:d.texto,rev:o.rev+1});r.boardVer++;return null;
 }
 
 export const boardActions=new Set(["fluxo_criar","fluxo_editar","fluxo_excluir","fluxo_organizar","fluxo_modelo","fluxo_estrutura","desenhar","limpar_quadro","quadro_apagar","quadro_undo","quadro_redo","quadro_importar"]);
@@ -165,7 +165,7 @@ export function alterarQuadro(r,uid,host,acao,d){
     const props=propriedades(v);if(!props||!label(v.texto))return err("Propriedades inválidas no arquivo.");
     Object.assign(item,props,{texto:v.texto});
     if(shapes.has(v.tipo)&&box(v)){
-     Object.assign(item,{x:v.x,y:v.y,w:v.w,h:v.h});if(v.tipo==="imagem"){if(!validarImagemQuadro(v.jpeg))return err("Imagem inválida no arquivo.");item.jpeg=v.jpeg;}
+     Object.assign(item,{x:v.x,y:v.y,w:v.w,h:v.h});if(v.tipo==="imagem"){if(!validarImagemQuadro(v.jpeg))return err("Imagem inválida no arquivo.");if(!rotation(v.rotacao??0))return err("Rotação inválida no arquivo.");item.rotacao=v.rotacao??0;item.jpeg=v.jpeg;}
      if(v.grupo!==undefined){
       if(!Number.isInteger(v.grupo)||v.grupo<0||v.grupo>=250)return err("Grupo inválido.");
       if(!groups.has(v.grupo))groups.set(v.grupo,{id:randomUUID(),count:0});
@@ -197,7 +197,7 @@ export function arquivarQuadro(board){
  const ids=new Map(board.map((o,i)=>[o.id,i])),groups=new Map();
  return {format:"zen-whiteboard",version:1,itens:board.map(o=>{
   if(Array.isArray(o.pontos))return {tipo:"traco",cor:o.cor,pontos:o.pontos.map(p=>[...p])};
-  const v={tipo:o.tipo,cor:o.cor,texto:o.texto||""};if(o.tipo==="imagem")v.jpeg=o.jpeg;
+  const v={tipo:o.tipo,cor:o.cor,texto:o.texto||""};if(o.tipo==="imagem"){v.jpeg=o.jpeg;v.rotacao=o.rotacao??0;}
   for(const k of ["corTexto","preenchimento","fonte","negrito","alinhamento","borda","auto"])if(o[k]!==undefined)v[k]=o[k];
   if(o.tipo==="conector"){v.de=ids.get(o.de);v.para=ids.get(o.para);}
   else{Object.assign(v,{x:o.x,y:o.y,w:o.w,h:o.h});if(o.grupo){if(!groups.has(o.grupo))groups.set(o.grupo,groups.size);v.grupo=groups.get(o.grupo);}}
