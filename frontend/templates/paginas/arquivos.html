@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block conteudo %}
+{% if ve_aba("chat") %}<nav class="filtro-tipos" aria-label="Seções de arquivos" data-file-sections>{% if ve_aba("arquivos") %}<a class="filtro-tipo" href="{{ url('arquivos') }}" aria-current="page">Arquivos gerais</a>{% endif %}<a class="filtro-tipo" href="/chat/reunioes/biblioteca/">Materiais de reuniões</a><a class="filtro-tipo" href="/chat/reunioes/historico/">Histórico de apresentações</a></nav>{% endif %}
 <div class="vivo-solto" data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="arquivos">
   {% include "parciais/_arquivos.html" %}
 </div>
