@@ -119,6 +119,14 @@ export function alterarFluxo(r,uid,host,acao,d){
  if(o.tipo==="imagem")o.rotacao=d.rotacao??o.rotacao??0;Object.assign(o,props,{cor:d.cor,texto:d.texto,rev:o.rev+1});r.boardVer++;return null;
 }
 
+export function estadoCompartilhamentoQuadro(r){return {uid:r.boardShareUid??null,versao:r.boardShareVersion||0};}
+export function alterarCompartilhamentoQuadro(r,uid,host,acao){
+ const current=r.boardShareUid??null;
+ if(acao==="quadro_compartilhar"){if(current!==null&&current!==uid)return {erro:"Outro participante já está compartilhando o quadro.",status:409};if(current===uid)return null;r.boardShareUid=uid;}
+ else if(acao==="quadro_parar_compartilhamento"){if(current===null)return null;if(current!==uid&&!host)return {erro:"Somente quem compartilha ou o organizador pode parar.",status:403};r.boardShareUid=null;}
+ else return {erro:"Ação inválida.",status:400};
+ r.boardShareVersion=(r.boardShareVersion||0)+1;return null;
+}
 export const boardActions=new Set(["fluxo_criar","fluxo_editar","fluxo_excluir","fluxo_organizar","fluxo_modelo","fluxo_estrutura","desenhar","limpar_quadro","quadro_apagar","quadro_undo","quadro_redo","quadro_importar","quadro_colar","quadro_excluir_selecao"]);
 const MAX_HISTORY_BYTES=1024*1024,MAX_HISTORY_STEPS=20;
 export function boardHistoryState(r){return {undo:r.boardUndo?.at(-1)?.uid??null,redo:r.boardRedo?.at(-1)?.uid??null};}
