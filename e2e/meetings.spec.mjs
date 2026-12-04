@@ -172,3 +172,58 @@ test("04C.6.7: temas e responsividade no navegador",async t=>{
   }
   assert.deepEqual(errors,[],"Erros JavaScript não tratados");
 });
+
+
+test("Presenter: página vertical, navegação local e anotações após zoom",async t=>{
+  const {host,member,errors}=await room(t);
+  try{
+    await actionButton(host,"slides").click();
+    const png=await host.evaluate(()=>{
+      const c=document.createElement("canvas");c.width=800;c.height=1200;
+      const ctx=c.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);
+      ctx.fillStyle="#26364b";ctx.font="28px sans-serif";ctx.fillText("Página vertical",30,70);
+      return c.toDataURL("image/png").split(",")[1];
+    });
+    await requestFor(host,"apresentar_pagina",()=>selector(host,"[data-present-file]").setInputFiles({
+      name:"vertical.png",mimeType:"image/png",buffer:Buffer.from(png,"base64")
+    }));
+    await visible(host,".meet-doc-overlay");await visible(member,".meet-doc-overlay");
+    await host.waitForFunction(()=>document.querySelector(".meet-doc-paper img")?.naturalWidth>0);
+    await selector(host,'[data-doc-mode="page"]').click();
+    await selector(host,'[data-annotation-tools] [data-anot-tool="pen"]').click();
+    await requestFor(host,"anot_adicionar",()=>drag(host,".meet-doc-overlay",[.25,.45],[.75,.45]));
+    await visible(host,".meet-doc-overlay [data-anot-id]");
+    await visible(member,".meet-doc-overlay [data-anot-id]");
+    const geometry=page=>page.evaluate(()=>{
+      const p=document.querySelector(".meet-doc-paper"),v=document.querySelector("[data-slide]"),o=document.querySelector(".meet-doc-overlay"),r=p.getBoundingClientRect(),s=o.getBoundingClientRect();
+      return {ratio:r.width/r.height,aligned:Math.abs(r.width-s.width)<2&&Math.abs(r.height-s.height)<2&&Math.abs(r.left-s.left)<2&&Math.abs(r.top-s.top)<2,
+        top:v.scrollTop,left:v.scrollLeft,range:v.scrollHeight-v.clientHeight,zoom:document.querySelector("[data-doc-zoom-value]").textContent,
+        ink:o.querySelector("[data-anot-id] polyline")?.getAttribute("points")};
+    });
+    const before=await geometry(host),other=await geometry(member);
+    assert.ok(before.aligned&&Math.abs(before.ratio-2/3)<.01);
+    await selector(host,'[data-annotation-tools] [data-anot-tool="pan"]').click();
+    await selector(host,'[data-doc-mode="width"]').click();
+    await selector(host,'[data-doc-zoom="1"]').click();
+    await selector(host,'[data-doc-zoom="1"]').click();
+    const zoomed=await geometry(host);
+    assert.equal(zoomed.zoom,"150%");assert.ok(zoomed.aligned&&zoomed.range>100);
+    assert.equal(zoomed.ink,before.ink,"O zoom não deve alterar as coordenadas da anotação");
+    // Começar o arraste na interseção visível do papel com a viewport.
+    await host.evaluate(()=>{const v=document.querySelector("[data-slide]");v.scrollTop=0;});
+    const point=await host.evaluate(()=>{
+      const p=document.querySelector(".meet-doc-paper").getBoundingClientRect(),v=document.querySelector("[data-slide]").getBoundingClientRect();
+      return {x:(Math.max(p.left,v.left)+Math.min(p.right,v.right))/2,y:(Math.max(p.top,v.top)+Math.min(p.bottom,v.bottom))/2};
+    });
+    await host.mouse.move(point.x,point.y);await host.mouse.down();
+    try{await host.mouse.move(point.x,point.y-70,{steps:8});}finally{await host.mouse.up();}
+    const panned=await geometry(host);assert.ok(panned.top>30,"Ferramenta de mão deve mover a página");
+    assert.equal((await geometry(member)).zoom,other.zoom,"Zoom deve permanecer local");
+    assert.equal((await geometry(member)).ink,before.ink,"A navegação não deve modificar as anotações remotas");
+    await screenshot(host,"presenter-portrait-zoom");
+    await selector(host,"[data-doc-reset]").click();
+    assert.equal((await geometry(host)).zoom,"100%");
+    assert.equal((await geometry(host)).top,0);
+    assert.deepEqual(errors,[]);
+  }catch(error){await screenshot(host,"presenter-portrait-failure").catch(()=>{});throw error;}
+});
