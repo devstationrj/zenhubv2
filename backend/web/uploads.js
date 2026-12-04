@@ -422,6 +422,8 @@ function lerImportacaoTrello(req, res, next) {
 export function lerCorpo({ pastaMidia } = {}) {
   const anexosDoChat = pastaMidia ? lerAnexosParaODisco(pastaMidia) : null;
   const urlencoded = express.urlencoded({ extended: false, limit: "256kb", parameterLimit: 200 });
+  // Long whiteboard strokes and editable archives; only authenticated internal meeting actions.
+  const meetingBody = express.urlencoded({ extended: false, limit: "2mb", parameterLimit: 10 });
   return (req, res, next) => {
     // Busboy pode concluir fora do contexto assíncrono da sessão. Preserva o
     // autor para notificações e histórico também nos formulários com arquivo.
@@ -453,7 +455,8 @@ export function lerCorpo({ pastaMidia } = {}) {
       if (req.path === "/demandas/importar/trello/") return lerImportacaoTrello(req, res, continuar);
       return lerMultipart(req, res, continuar);
     }
-    urlencoded(req, res, (erro) => {
+    const meetingAction = req.method === "POST" && /^\/chat\/reunioes\/[0-9a-f-]{36}\/acao\/$/.test(req.path) && Boolean(req.usuario && req.sessao?.csrf && req.headers["x-csrf-token"] === req.sessao.csrf);
+    (meetingAction ? meetingBody : urlencoded)(req, res, (erro) => {
       req.body ??= Object.create(null);
       continuar(erro);
     });
