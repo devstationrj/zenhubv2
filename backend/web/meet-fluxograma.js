@@ -231,7 +231,7 @@ export function alterarQuadro(r,uid,host,acao,d){
   for(const o of r.board){
    if(o.tipo!=="traco"||(!host&&o.autor!==uid)){next.push(o);continue;}
    const parts=eraseStroke(o.pontos,path,radius);if(parts===null){next.push(o);continue;}
-   changed=true;for(let i=0;i<parts.length;i++)next.push({...o,id:i===0?o.id:randomUUID(),rev:i===0?o.rev+1:1,pontos:parts[i]});
+   changed=true;if(next.length+parts.length>250)return err("Limite de elementos atingido. Libere espaço no quadro.",409);for(let i=0;i<parts.length;i++)next.push({...o,id:i===0?o.id:randomUUID(),rev:i===0?o.rev+1:1,pontos:parts[i]});
   }
   if(next.length>250)return err("Limite de elementos atingido. Apague traços completos ou libere espaço.",409);
   if(changed){r.board=next;r.boardVer++;}
