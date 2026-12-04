@@ -31,7 +31,7 @@
   points.push(next);return true;
  }
  // Raster preview only. The server computes authoritative vector cuts on release.
- const MAX_ERASER_POINTS=1024,inkPaths=new WeakMap();
+ const MAX_ERASER_POINTS=20000,inkPaths=new WeakMap();
  function paintInk(ctx,s,cache=false){
   const pts=s.pontos;if(!pts?.length)return;
   ctx.strokeStyle=s.cor;ctx.fillStyle=s.cor;ctx.lineWidth=3;ctx.lineCap="round";ctx.lineJoin="round";
