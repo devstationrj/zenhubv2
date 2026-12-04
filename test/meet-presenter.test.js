@@ -1281,3 +1281,13 @@ test("Presenter: traços e borracha 20 mil, autoria e fontes",()=>{
  const v=r.anotVersao;assert.equal(alterarAnotacoes(r,2,"anot_borracha",{pagina:"p1",versao:v,caminho:path,raio:10,altura:1500},uuid),null);const items=estadoAnotacoes(r).itens;assert.equal(items.length,4);assert.equal(items[2].tipo,"highlight");assert.equal(items[3].familiaFonte,"georgia");assert.equal(items[3].fonte,36);assert.equal(items[3].negrito,false);assert.ok(Math.abs(items[0].pontos.at(-1)[0]-.488)<1e-6);
  assert.equal(alterarAnotacoes(r,2,"anot_borracha",{pagina:"p1",versao:v,caminho:path,raio:10,altura:1500},uuid).status,409);assert.equal(alterarAnotacoes(r,1,"anot_undo",{pagina:"p1"},uuid),null);assert.equal(JSON.stringify(estadoAnotacoes(r).itens[0].pontos),JSON.stringify(pts));
 });
+
+test("Presenter: barra lateral e reutilização do motor de captura",()=>{
+ const html=readFileSync("frontend/templates/paginas/reuniao.html","utf8"),js=readFileSync("frontend/static/js/meet-anotacoes.js","utf8"),css=readFileSync("frontend/static/css/presenter-studio.css","utf8");
+ const start=html.indexOf('class="wb-toolrail presenter-annotation-rail"'),end=html.indexOf("</aside>",start),rail=html.slice(start,end);
+ assert.ok(start>html.indexOf('class="presenter-workspace studio-workspace"'));assert.ok(end<html.indexOf('data-slide tabindex'));
+ for(const t of ["pan","pen","highlight","line","arrow","rect","ellipse","text","erase","laser","note","comment","delete"])assert.ok(rail.includes('data-anot-tool="'+t+'"'));
+ assert.equal((rail.match(/data-anot-swatch=/g)||[]).length,4);assert.match(rail,/data-anot-hue/);assert.match(rail,/data-anot-radius/);assert.match(rail,/data-anot-font-size/);
+ assert.match(js,/board\(\)\.penCapture/);assert.match(js,/board\(\)\.appendStrokePoint/);assert.doesNotMatch(js,/pts\.filter\(\(_,i\)=>i%2/);assert.match(js,/pending=g;paint\(\);try/);assert.match(js,/maskUnits:"userSpaceOnUse"/);assert.match(js,/free\(i.tipo\)&&editable\(i\)/);
+ assert.match(css,/data-tool=delete\] \[data-anot-id\]\{pointer-events:visiblePainted\}/);assert.match(js,/for\(const item of items\)draw\(item,overlay/);assert.match(html,/data-presenter-history hidden/);
+});
