@@ -301,3 +301,38 @@
 .meet-room[data-meet-ux] .zen-meet-controls{flex:0 1 auto;max-width:100%;flex-wrap:wrap;justify-content:flex-start}
 .meet-room[data-meet-ux] .meet-dock-more>div{left:auto;right:0;transform:none;overflow-y:auto}
 @media(max-width:480px){.meet-room[data-meet-ux] .zen-meet-controls{gap:6px}.meet-room[data-meet-ux] .meet-dock{align-items:center}}
+
+/* 04C.5 — Reuniões, content-first. No duplicated brand or permanent technical bars. */
+.meet-room[data-meet-ux] .meet-live,.meet-room[data-meet-ux] .meet-main{min-width:0;min-height:0;width:100%;max-width:100%;box-sizing:border-box}
+.meet-room[data-meet-ux] .meet-main{padding:8px;gap:8px}
+.meet-room[data-meet-ux] .meet-content{flex:1 1 0;min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden}
+.meet-room[data-meet-ux] .meet-status[hidden],.meet-room[data-meet-ux] .meet-stage-toolbar:not(:has([data-screen-tools]:not([hidden]))),.meet-room[data-meet-ux] .meet-live-recording:empty,.meet-room[data-meet-ux] .meet-activity-strip:not(:has(>:not([hidden]))){display:none!important}
+.meet-room[data-meet-ux].meet-present-focus .meet-status:not([hidden]){display:block}
+.meet-room[data-meet-ux] .meet-stage-toolbar{padding:0 0 4px;min-height:0;justify-content:flex-start}
+.meet-room[data-meet-ux] .meet-layout-options{display:grid;gap:4px;padding:6px 0;border-block:1px solid var(--mt-line)}
+.meet-room[data-meet-ux] .meet-layout-options small{color:var(--mt-muted)}
+.meet-room[data-meet-ux] .meet-layout-options .meet-layout-switch{display:flex;gap:4px}
+.meet-room[data-meet-ux] .meet-layout-options .meet-layout-switch button{flex:1 1 0}
+.meet-room[data-meet-ux] .meet-dock{min-height:60px;flex-wrap:wrap;align-content:center;padding:6px 12px max(6px,env(safe-area-inset-bottom))}
+.meet-room[data-meet-ux] .zen-meet-controls{padding:0;gap:6px}
+.meet-room[data-meet-ux] .meet-live-recording{color:var(--mt-danger-ink);font-size:var(--mt-type-small);font-weight:var(--mt-weight-semibold)}
+.meet-room[data-meet-ux] .meet-network-alert{color:var(--mt-warn);border-color:var(--mt-warn-border);min-height:36px}
+.meet-room[data-meet-ux] .meet-network-alert[hidden]{display:none!important}
+.meet-room[data-meet-ux] .meet-drawer .meet-network{display:grid;justify-items:start;gap:8px;min-width:0;padding:12px 0;border:0;border-top:1px solid var(--mt-line);background:transparent}
+.meet-room[data-meet-ux] .meet-drawer .meet-network[hidden]{display:none!important}
+.meet-room[data-meet-ux] .meet-drawer .meet-core-network-detail{width:100%;min-width:0}
+.meet-room[data-meet-ux] .meet-drawer .meet-core-network-detail [data-core-network-detail]{position:static;box-sizing:border-box;width:100%;max-height:300px;box-shadow:none;padding:8px}
+.meet-room[data-meet-ux] .meet-chat-drawer header{padding:10px 12px}
+.meet-room[data-meet-ux] .meet-chat-drawer form{padding:8px 10px}
+.meet-room[data-meet-ux] .meet-chat-drawer .meet-chat-empty{padding:16px 12px}
+.zen-meet-hub[data-meet-ux] .meet-hub-hero,.meet-management[data-meet-ux] .meet-hub-hero{background:transparent;border:0;border-bottom:1px solid var(--mt-line);border-radius:0;padding:8px 0 12px;box-shadow:none}
+.zen-meet-hub[data-meet-ux] .meet-hub-hero h2,.meet-management[data-meet-ux] .meet-hub-hero h2{font-size:var(--mt-type-heading);margin:0;font-weight:var(--mt-weight-semibold)}
+.meet-room[data-meet-ux] .meet-top{min-height:48px;padding:6px 12px}
+.meet-public-page .meet-public-header{justify-content:space-between}
+@media(min-width:1000px){
+ .meet-room[data-meet-ux]:not(.meet-floating) .meet-main{padding:8px;display:flex;align-items:stretch}
+ .meet-room[data-meet-ux]:is(.meet-chat-expanded,.meet-side-expanded):not(.meet-floating) .meet-main{padding:8px}
+ .meet-room[data-meet-ux]:not(.meet-floating) .meet-main>:is(.meet-chat-drawer,.meet-drawer){position:relative;inset:auto;flex:0 0 clamp(280px,25vw,340px);width:clamp(280px,25vw,340px);max-width:100%;height:auto;min-width:0;min-height:0;box-sizing:border-box;box-shadow:none;animation:none}
+}
+@media(max-width:999px){.meet-room[data-meet-ux] .meet-main>:is(.meet-chat-drawer,.meet-drawer){box-sizing:border-box;max-width:calc(100% - 16px)}}
+@media(max-width:650px){.meet-room[data-meet-ux] .meet-dock{padding:4px 8px max(4px,env(safe-area-inset-bottom));gap:4px}.meet-room[data-meet-ux] .meet-main{padding:4px}.meet-room[data-meet-ux] .meet-live-recording{min-height:22px}}
