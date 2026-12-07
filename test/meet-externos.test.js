@@ -97,7 +97,7 @@ test("HTTP P2P: entrada externa, aprovação manual/automática, isolamento e li
 test("Chamadas: áudio direto, convite privado, recusa e isolamento da agenda",async t=>{
  const s=await subir();t.after(()=>s.encerrar());
  const aid=await s.criarConta("call-host","Administracao",{superusuario:true,pessoa:"Call Host"}),bid=await s.criarConta("call-member","Administracao",{superusuario:true,pessoa:"Call Member"});await s.criarConta("call-outside","Administracao",{superusuario:true,pessoa:"Call Outside"});
- const a=s.navegador(),b=s.navegador(),c=s.navegador();await a.entrar("call-host");await b.entrar("call-member");await c.entrar("call-outside");for(const n of [a,b,c])await n.get("/chat/");
+ const a=s.navegador(),b=s.navegador(),c=s.navegador();await a.entrar("call-host");await b.entrar("call-member");await c.entrar("call-outside");for(const n of [a,b,c])assert.equal((await n.get("/chat/reunioes/")).status,200);
  const direct=await a.post("/chat/com/"+bid+"/",{});assert.ok([302,303].includes(direct.status),direct.texto);const cid=Number(direct.local.split("/").filter(Boolean).at(-1));
  const chatPage=await a.get(direct.local);assert.match(chatPage.texto,/aria-label="Chamada de áudio"/);assert.match(chatPage.texto,/aria-label="Chamada de vídeo"/);assert.doesNotMatch(chatPage.texto,/Marcar reunião|Reunir agora/);
  assert.equal((await c.post("/chat/chamadas/ligar/",{conversa:cid,modo:"audio"})).status,404);
@@ -122,7 +122,7 @@ test("Chamadas de grupo: recusa individual, convite após primeiro aceite e saí
  const s=await subir();t.after(()=>s.encerrar());
  const users=["group-call-a","group-call-b","group-call-c","group-call-d","group-call-outside"];
  const ids=[];for(const user of users)ids.push(await s.criarConta(user,"Administracao",{superusuario:true,pessoa:user}));
- const ns=users.map(()=>s.navegador());for(let i=0;i<ns.length;i++){await ns[i].entrar(users[i]);await ns[i].get("/chat/");}
+ const ns=users.map(()=>s.navegador());for(let i=0;i<ns.length;i++){await ns[i].entrar(users[i]);assert.equal((await ns[i].get("/chat/reunioes/")).status,200);}
  const [a,b,c,d,out]=ns;
  const group=await a.post("/chat/grupos/novo/",{nome:"Grupo de chamadas",pessoas:ids.slice(1,4).map(String)});
  assert.ok([302,303].includes(group.status),group.texto.slice(0,400));const cid=Number(group.local.split("/").filter(Boolean).at(-1));
