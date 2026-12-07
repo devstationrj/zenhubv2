@@ -1,0 +1,42 @@
+# ZenHub — 05.1 Preparação para produção e arquitetura de mídia híbrida
+
+Estado: proposta técnica para homologação, sem provisionamento, sem contratação e sem alteração do ambiente demo-ux-ui-2.0. Base: 7d434e7.
+
+## Decisão de transporte
+
+- Chamadas instantâneas do chat: P2P (1:1 ou grupos de até 6 pessoas, incluindo o iniciador). Não criar salas SFU para chamadas do chat. STUN e TURN de contingência, com credenciais temporárias.
+- Reuniões com capacidade definida de até 6 pessoas simultâneas: P2P.
+- Reuniões com capacidade acima de 6: SFU LiveKit desde a criação/primeira entrada, com objetivo de homologar 60 a 80 participantes. A lista de convites não equivale ao número de vagas simultâneas.
+- A decisão de mídia deve ser persistida por sala no agendamento, validada no servidor e imutável durante a primeira versão. Não promover uma sala P2P em andamento silenciosamente; ao atingir 6, recusar a sétima entrada sem interromper os demais. Se necessário, criar uma reunião SFU. Uma migração ao vivo requer projeto e testes próprios.
+- Falha do SFU não pode causar fallback para mesh acima de 6. Conservar autorização, isolamento das conversas, moderação, agenda, compartilhamento e Presenter independentemente do transporte.
+
+## Diagnóstico do código
+
+backend/web/visoes/reunioes.js escolhe MAX e TTL globalmente conforme meetMedia, e frontend/static/js/reunioes.js escolhe sfu pelo atributo data-sfu da sala. backend/web/meet-media.js é um adaptador exclusivamente local (não funciona em produção e usa endpoint local). A conexão P2P atual usa STUN, sem TURN autenticado. Não considerar o modo híbrido implantado até a execução das tarefas seguintes.
+
+## Infraestrutura
+
+- Render: aplicação Node 24, HTTPS, sinalização, autorização, agenda, banco PostgreSQL 16 e arquivos persistentes. Preservar serviço pessoal gratuito e dados fictícios. Criar produção isolada com nomes e credenciais próprios após aprovação financeira e de dados.
+- Perfil piloto sugerido: 1 CPU/2 GiB para aplicação, banco de 1 GiB de RAM, 10 GiB iniciais para mídia (revisar cotas e crescimento). Um processo enquanto presença, sinais, documentos e quadro são mantidos em memória. Não habilitar múltiplas réplicas sem armazenamento compartilhado e coordenação.
+- Usar /saude/ como health check (revalidar comportamento e dependências), backups criptografados externos e restauração isolada conforme docs/MEET_RECUPERACAO.md. Antes de receber dados reais, aprovar região, transferências internacionais/LGPD, política de retenção e acessos.
+- LiveKit Cloud: https://cloud.livekit.io/ — projeto de homologação gratuito primeiro. Preço e quotas: https://livekit.com/pricing e https://docs.livekit.io/deploy/admin/quotas-and-limits/. Confirmar residência de dados e condições do plano; há região São Paulo. Não usar APIs de IA/telefonia desnecessárias.
+- TURN para P2P: Cloudflare Realtime TURN (https://developers.cloudflare.com/realtime/turn/) ou coturn próprio em VPS com IP público e UDP/TLS. O Render Web Service não expõe as portas UDP necessárias a um SFU/coturn convencional. Não reutilizar credenciais locais, nem enviar API secret ao navegador.
+- Configuração futura: endpoint SFU wss/https autorizado explicitamente na CSP, API key/secret no servidor, tokens de curta duração vinculados ao usuário, sala e sessão; integração TURN com credenciais efêmeras por participante autenticado, limites de requisição e expiração. Não registrar segredos, SDP, tokens ou mídia em logs. Os nomes das novas variáveis devem ser definidos com implementação e testes, e não são operacionais ainda.
+
+## Sequência de implementação
+
+1. Preparar isolamento, health check e orçamento (sem criar serviços até aprovação).
+2. Separar política de transporte por sala e persistir escolha em migração; testar chat P2P com SFU disponível, reuniões P2P de 6 e SFU de 7+, agendamento/recarregamento, rejeição da sétima entrada e limites.
+3. Implementar adaptador LiveKit de homologação externo atrás de configuração opt-in, com TLS, tokens e moderação; credenciais nunca no Git. Atualizar interface e CSP por sala. Testar falha do provedor.
+4. Integrar TURN para P2P e verificar pares ICE direct/relay, UDP bloqueado e renovação de credenciais; manter testes locais sem tráfego externo.
+5. Testar mídia real em redes distintas e aumento progressivo de salas SFU (7, 15, 25, 50, 60, 80), coletando perda, RTT, bitrate, CPU/memória, duração, GB e custo; validar a UX e recursos colaborativos.
+6. Homologar restauração/rollback e operação real. Somente então promover versão e liberar produção.
+
+## Critérios de aceite
+
+- Nenhuma chamada de chat solicita credenciais SFU, inclusive quando SFU está configurado.
+- A sala nunca mistura transportes; P2P jamais excede seis presenças.
+- SFU indisponível retorna erro controlado, sem acesso indevido ou downgrade inseguro.
+- 60–80 participantes é uma meta, não capacidade comprovada; medir uso real e limites do servidor, clientes e fornecedor.
+- Suítes existentes SQLite/PostgreSQL/Chromium continuam aprovadas. Testes com provedores reais separados das suítes locais.
+- Ambiente de homologação anterior permanece online. Sem chaves no Git, cobrança automática ou recursos pagos nesta etapa.
