@@ -50,3 +50,30 @@ A escolha é derivada do limite já persistido na agenda (até 6 = P2P, acima = 
 TURN REST compatível com coturn: MEET_TURN_ENABLED=1, MEET_TURN_URLS e MEET_TURN_SECRET (exclusivo, no cofre e no coturn, nunca no Git). Credenciais de retransmissão são emitidas somente no ingresso autorizado P2P, têm validade até o fim da sala (máximo 2 h + 10 min) e não aparecem no poll. ICE conserva STUN e seleciona relay quando necessário. Não há revogação individual instantânea do TURN; dimensionar cotas por usuário, limite total de banda, bloqueio de destinos privados e multicast, monitoramento e rotação do segredo. Não ativar relay aberto. O modo externo de Cloudflare com API de emissão de credenciais é distinto e não está implementado. Testar UDP, TCP/TLS e relay real em redes diferentes.
 
 SFU Cloud: MEET_SFU_ENABLED=1, MEET_SFU_URL=wss://<projeto>.livekit.cloud, MEET_SFU_API_KEY e MEET_SFU_API_SECRET. Dependências isoladas em infra/meetings: instalar em ambiente de homologação com npm install --prefix infra/meetings --omit=dev; gerar e revisar lockfile antes de produção. Credenciais só no ambiente, nunca no navegador; tokens de ingresso 60 s, vinculados à sala e conta, sem permissão de dados. CSP adiciona apenas o endpoint configurado em páginas SFU autorizadas. Rotação e revogação de credenciais/tokens, reconexão e remoção real devem ser testadas no provedor. Integrações desativadas por padrão; nenhum serviço comprado. O servidor demo Render atual não passa essas variáveis e não foi alterado. Não ativar antes de CI e testes de rede.
+
+## 05.1.6 — validação de contingência
+
+GitHub Actions: os runs 47900014995 e 47899828372 retornaram startup_failure sem jobs; reexecução de falhas foi recusada pela API com 403. Causa não confirmada. No checkout da branch, com Node 24 LTS, executar:
+
+```sh
+git fetch origin
+git switch prep-producao-05-1
+git pull --ff-only
+npm ci --no-audit --no-fund
+node --test test/meet-transport-config.test.js test/reunioes-sfu.test.js test/reunioes-convites.test.js test/reunioes-agenda-particular.test.js
+npm run auditar
+npm test
+npm install --prefix e2e --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.56.1
+npm exec --prefix e2e -- playwright install chromium
+node --test --test-timeout=180000 e2e/meetings.spec.mjs
+```
+
+PostgreSQL: repetir a suíte usando banco descartável PostgreSQL 16 e TESTE_BANCO=pg-real, TESTE_DATABASE_URL de teste. Não apontar ao banco corporativo. Os dois testes unitários de configuração de mídia passaram em Node 22.16.0, em cópias dos arquivos do commit c600d41 verificadas pelos hashes de blob do Git; sem rede, sem SDK real. Isso não substitui as suítes do projeto em Node 24. Corrigida a fixture de recuperação da agenda: mantém o provedor disponível até o cenário explicitamente offline.
+
+## 05.1.7 — piloto separado (preparado, não provisionado)
+
+Criar manualmente Web Service gratuito separado no Render, nome sugerido zenhub-midia-hml, branch prep-producao-05-1, auto-deploy desligado, somente depois de aprovar CI/local. Não usar o Blueprint render.yaml de produção. Build: `npm ci --omit=dev --no-audit --no-fund && npm install --prefix infra/meetings --omit=dev --no-audit --no-fund`. Start: `npm run demo:render`. Health check: `/saude/`. Variáveis: NODE_VERSION=24, ZEN_HOMOLOGACAO=1, ZEN_HOMOLOGACAO_MIDIA=1, SECRET_KEY, DEMO_PASSWORD, DEMO_ADMIN_PASSWORD (valores exclusivos e fortes no painel). Não configurar DATABASE_URL: o servidor bloqueia banco externo no piloto e usa demo-midia-render.sqlite3 e media-demo-midia-render. Não usar dados reais. O sistema executa testes direcionados adicionais no startup apenas neste piloto. MEET_TURN_ENABLED=0 e MEET_SFU_ENABLED=0 inicialmente; quando houver provedores e orçamento aprovados, adicionar credenciais separadas de HML no painel e ativar um recurso por vez. Não compartilhar segredos no chat. Dependências LiveKit exigem lockfile revisado antes de produção. A branch e o serviço demo estável não devem ser substituídos por este piloto.
+
+## Teste de aceitação com provedores reais
+
+Registrar evidências de: P2P direto e TURN forçado por rede restritiva (confirmar candidate-pair relay em getStats, sem coletar IPs/SDP); SFU com sete participantes reais ou simuladores autorizados e mídia bidirecional; duas salas simultâneas com transportes diferentes; chamadas do chat sem tokens SFU; falha de provedor sem downgrade; desconexão/reconexão; compartilhamento, Presenter e moderação; convidados externos somente P2P até homologar SFU. Medir transferência e custo antes de ampliar a 50/80. Não declarar capacidade aprovada com mocks.

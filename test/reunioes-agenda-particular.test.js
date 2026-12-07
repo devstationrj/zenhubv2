@@ -28,7 +28,7 @@ test("reunião agendada permanece no banco e chamada privada exige convite",asyn
  const inicio=new Date(Date.now()+86400000-10800000).toISOString().slice(0,16);
  assert.equal((await run("POST "+base+"nova/",1,{titulo:"Planejamento",inicio,duracao:"60",convidados:"2"})).codigo,303);
  const id=[...agendadas.keys()][0];assert.ok(id);assert.deepEqual([...invites.get(id)],[1,2]);
- registrarReunioes(app,{banco,config:{debug:true,meetMaxRooms:12,meetMaxParticipants:36},env:{}});
+ registrarReunioes(app,{banco,config:{debug:true,meetMaxRooms:12,meetMaxParticipants:36},env:{},meetMedia:media});
  const future=await run("GET "+base+":sala/",2,{}, {sala:id});assert.equal(future.dados.disponivel,false);assert.equal(future.dados.modo_sfu,false);
  assert.equal((await run("GET "+base+":sala/",3,{}, {sala:id})).codigo,404);
  assert.equal((await run("POST "+base+":sala/acao/",2,{acao:"entrar"}, {sala:id})).codigo,409);
