@@ -7,6 +7,9 @@ function note(freq,delay,duration){if(ctx?.state!=="running")return;const o=ctx.
 function pulse(){if(mode==="incoming"){note(523.25,0,.24);note(659.25,.29,.24);note(783.99,.58,.38);}else if(mode==="outgoing"){note(440,0,.38);note(480,.43,.38);}}
 function stop(){clearInterval(timer);timer=null;mode=null;for(const o of nodes){try{o.stop();}catch{}}nodes.clear();}
 function start(next){if(mode===next)return;stop();mode=next;unlock();pulse();timer=setInterval(pulse,next==="incoming"?2200:3000);}
-for(const event of ["pointerdown","keydown"])document.addEventListener(event,unlock,{capture:true,once:true});
+// A ativação do usuário pode ocorrer somente no clique ou pointerup, não no pointerdown.
+// Não consumir a primeira tentativa enquanto o navegador ainda bloqueia o áudio.
+function unlockOnGesture(){if(ctx?.state!=="running")unlock();}
+for(const event of ["pointerdown","pointerup","click","keydown"])document.addEventListener(event,unlockOnGesture,{capture:true,passive:true});
 window.addEventListener("pagehide",stop);window.ZenCallTone={start,stop,unlock,ready:()=>ctx?.state==="running"};
 })();

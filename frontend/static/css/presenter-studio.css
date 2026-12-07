@@ -21,7 +21,7 @@
 .meet-room .studio-workspace{position:relative;flex:1 1 0;min-width:0;min-height:0;display:flex;overflow:hidden;gap:0;background:var(--mt-workspace)}
 .meet-room .studio-workspace>.studio-canvas{flex:1 1 0;width:100%;min-width:0;min-height:0;border-radius:0;background:var(--mt-workspace);padding:20px 32px;color:var(--mt-workspace-ink);scrollbar-gutter:stable;scrollbar-color:var(--mt-scroll) var(--mt-workspace)}
 .meet-room .studio-canvas.meet-file-page{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;overflow:auto;overscroll-behavior:contain}
-.meet-room .studio-canvas .meet-doc-paper{background:var(--mt-paper);box-shadow:0 2px 5px #18253618,0 12px 32px #18253622;border:1px solid var(--mt-paper-line);flex:none;box-sizing:content-box}
+.meet-room .studio-canvas .meet-doc-paper{background:var(--mt-paper);box-shadow:0 2px 5px #18253618,0 12px 32px #18253622;border:0;outline:1px solid var(--mt-paper-line);flex:none;box-sizing:content-box}
 .meet-room .studio-canvas:not(.meet-file-page){place-content:center;padding:clamp(16px,4vw,64px);font-size:clamp(18px,2.6vw,34px);line-height:1.5;overflow:auto}
 .meet-room .studio-empty{flex:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;padding:24px;text-align:center;color:var(--mt-workspace-ink)}
 .meet-room .studio-empty>svg{width:54px;height:54px;color:var(--mt-workspace-muted);stroke-width:1.1}

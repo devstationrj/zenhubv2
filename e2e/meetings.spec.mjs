@@ -218,7 +218,7 @@ test("Presenter: página vertical, navegação local e anotações após zoom",a
         ink:o.querySelector("[data-anot-id] polyline")?.getAttribute("points")};
     });
     const before=await geometry(host),other=await geometry(member);
-    assert.ok(before.aligned&&Math.abs(before.ratio-2/3)<.01);
+    assert.ok(before.aligned&&Math.abs(before.ratio-2/3)<.01,JSON.stringify(before));
     await selector(host,'[data-annotation-tools] [data-anot-tool="pan"]').click();
     await selector(host,'[data-doc-mode="width"]').click();
     await selector(host,'[data-doc-zoom="1"]').click();
@@ -284,16 +284,22 @@ test("Chamadas E2E: telefone, toque, atendimento, mídia P2P e câmera alternáv
   await visible(host,'[data-call-start] button[value="audio"]');
   assert.equal(await host.locator('[title="Marcar reunião"]').count(),0);
   // Um gesto no navegador permite o áudio, como em uma sessão normal do Zen.
+  await member.bringToFront();
   await member.locator("body").click({position:{x:5,y:5}});
-  await member.waitForFunction(()=>window.ZenCallTone?.ready()===true);
+  assert.equal(await member.evaluate(()=>typeof window.ZenCallTone?.unlock),"function");
   const [calling]=await Promise.all([host.waitForEvent("popup"),host.locator('[data-call-start] button[value="audio"]').click()]);
   await calling.waitForURL("**/chat/chamadas/*/");
   await visible(calling,'[data-meet][data-call-kind="audio"]');
   await requestFor(calling,"entrar",()=>calling.locator("[data-join]").click());
   await visible(calling,"[data-live]");
   await calling.waitForFunction(()=>window.__callTest.notes.includes(440));
+  console.log("[call-e2e] Toque de saída confirmado");
   await visible(member,".zen-incoming");
+  await member.bringToFront();
+  await member.locator(".zen-incoming button").filter({hasText:"Ativar som"}).click();
+  await member.waitForFunction(()=>window.ZenCallTone?.ready()===true);
   await member.waitForFunction(()=>window.__callTest.notes.includes(523.25));
+  console.log("[call-e2e] Toque de entrada confirmado");
   const [receiving]=await Promise.all([member.waitForEvent("popup"),member.locator(".zen-incoming a").click()]);
   await receiving.waitForURL("**/chat/chamadas/*/");
   await requestFor(receiving,"entrar",()=>receiving.locator("[data-join]").click());
@@ -306,10 +312,12 @@ test("Chamadas E2E: telefone, toque, atendimento, mídia P2P e câmera alternáv
     return false;
   },kind,{timeout:25000});
   await Promise.all([inbound(calling,"audio"),inbound(receiving,"audio")]);
+  console.log("[call-e2e] Áudio RTP bidirecional confirmado");
   await calling.waitForFunction(()=>document.querySelector('[data-action="cam"]')?.getAttribute("aria-pressed")==="false");
   await actionButton(calling,"cam").click();
   await receiving.waitForFunction(()=>!!document.querySelector(".zen-meet-tile:not(.is-local).has-video"));
   await inbound(receiving,"video");
+  console.log("[call-e2e] Vídeo RTP confirmado");
   await actionButton(calling,"cam").click();
   await receiving.waitForFunction(()=>!document.querySelector(".zen-meet-tile:not(.is-local).has-video"));
   await screenshot(receiving,"call-audio-e2e");
