@@ -28,9 +28,17 @@ const fail=(res,erro,status=400)=>res.status(status).json({erro});
 export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
   const media=meetMedia??criarMidiaReuniao(config,env);
   const MAX=media?50:6,TTL=media?TTL_SFU:TTL_P2P;
+  // O limite persistido da agenda define o transporte imutável. O provedor
+  // disponível não transforma uma chamada privada ou reunião pequena em SFU.
+  const modoSala=(r)=>r.tipo==="particular"||r.limite<=6?"p2p":"sfu";
+  const usaSfu=r=>modoSala(r)==="sfu";
+  const midiaSala=r=>usaSfu(r)?media:null;
+  const capacidadePedida=raw=>raw===undefined||raw===""?6:Number(raw);
+  const capacidadeValida=n=>Number.isInteger(n)&&n>=2&&n<=50;
+  const ttlSala=n=>n>6?TTL_SFU:TTL_P2P;
   const salas=new Map(),capacidade=criarCapacidadeMeet(salas,{sfu:!!media,maxSalas:config.meetMaxRooms,maxPresentes:config.meetMaxParticipants});
   const semCapacidade=()=>Object.assign(Error("Capacidade temporária de reuniões atingida."),{status:429,code:"MEET_CAPACITY"});
-  const externos=criarLobby(),pilotoExterno=!media&&Boolean(config?.homologacao||config?.debug);
+  const externos=criarLobby(),pilotoExterno=Boolean(config?.homologacao||config?.debug);
   const gravar=hub?chat.criarGravacoesDoChat({banco,hub}):null;
   const terminadas=new Map();
   // Expiração mesmo se ninguém voltar a consultar o hub. Timer não mantém o processo vivo.
@@ -49,9 +57,9 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     r.presentes.delete(uid);if(r.boardShareUid===uid)alterarCompartilhamentoQuadro(r,uid,false,"quadro_parar_compartilhamento");if(r.anotAutorizados?.delete(uid))r.anotVersao=(r.anotVersao||0)+1;if(r.anotLaser?.autor===uid)r.anotLaser=null;
     for(const q of r.presentes.values())removerSinaisDe(q,uid);
     if(r.orador===uid)r.orador=null;
-    if(media&&r.midiaCriada)media.retirar(r.id,uid).catch(()=>{});
+    if(midiaSala(r)&&r.midiaCriada)media.retirar(r.id,uid).catch(()=>{});
     if(r.rec!=="off")r.rec="off";
-    if(r.tipo==="particular"){r.aceitos.delete(uid);r.pendentes.delete(uid);if(r.limite===2||(!r.presentes.size)||(uid===r.host&&r.chamada==="tocando")){r.encerrada=true;if(media&&r.midiaCriada)media.encerrar(r.id).catch(()=>{});}}
+    if(r.tipo==="particular"){r.aceitos.delete(uid);r.pendentes.delete(uid);if(r.limite===2||(!r.presentes.size)||(uid===r.host&&r.chamada==="tocando")){r.encerrada=true;if(midiaSala(r)&&r.midiaCriada)media.encerrar(r.id).catch(()=>{});}}
     limparRascunhoDeck(r);presenterControl(r);estadoTela(r);
   }
   const limpar=()=>{
@@ -59,7 +67,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     for(const [id,t] of terminadas)if(now-t>TTL)terminadas.delete(id);
     for(const [id,r] of salas){
       if(r.tipo==="particular"&&now>=r.toqueFim)r.pendentes.clear();
-      if(now>=r.expira||r.encerrada||(r.tipo==="particular"&&r.chamada==="tocando"&&now>=r.toqueFim)){salas.delete(id);externos.invalidar(id);terminadas.set(id,now);if(terminadas.size>2048)terminadas.delete(terminadas.keys().next().value);if(media&&!r.encerrada&&r.midiaCriada!==false)media.encerrar(id).catch(()=>{});continue;}
+      if(now>=r.expira||r.encerrada||(r.tipo==="particular"&&r.chamada==="tocando"&&now>=r.toqueFim)){salas.delete(id);externos.invalidar(id);terminadas.set(id,now);if(terminadas.size>2048)terminadas.delete(terminadas.keys().next().value);if(midiaSala(r)&&!r.encerrada&&r.midiaCriada===true)media.encerrar(id).catch(()=>{});continue;}
       for(const [uid,p] of r.presentes)if(now-p.ultimo>60000)retirarPresenca(r,uid);
       limparRascunhoDeck(r);
     }
@@ -84,7 +92,9 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     const atual=salas.get(id);return atual&&!atual.encerrada&&atual.convidados.has(req.usuario.id)?atual:null;
   };
   async function prepararMidia(r){
-    if(!media||r.midiaCriada!==false)return;
+    if(!usaSfu(r))return;
+    if(!media)throw Error("Servidor SFU indisponível.");
+    if(r.midiaCriada!==false)return;
     if(!r.preparando)r.preparando=media.criar(r.id,r.limite,Math.max(60,Math.ceil((r.expira-Date.now())/1000))).then(()=>{r.midiaCriada=true;}).finally(()=>{r.preparando=null;});
     await r.preparando;
   }
@@ -99,7 +109,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
   };
   const conversaAcessivel=async(req,id)=>id?chat.acessoAConversa(banco,req.usuario,id):null;
   const nome=u=>u.responsavel?.nome||u.nome||u.username;
-  const state=(r,ver=-1,anotVer=-1,telaVer=-1)=>(limparRascunhoDeck(r),{id:r.id,titulo:r.titulo,host:r.host,expira:r.expira,limite:r.limite,tipo:r.tipo,chamada:r.chamada||null,chamadaModo:r.chamadaModo||null,chamadaPendentes:r.pendentes?.size||0,modo:media?"sfu":"p2p",orador:r.presentes.has(r.orador)?r.orador:null,participantes:[...r.presentes.values()].map(({id,nome,mao,maoDesde,mute,consent,instancia,camera,microfone,tela,externo})=>({id,nome,mao,maoDesde:mao?maoDesde||0:0,externo:!!externo,mute,consent,instancia,camera:!!camera,microfone:!!microfone,tela:!!tela})),...(ver===r.boardVer?{}:{board:r.board}),boardVer:r.boardVer,boardHistory:boardHistoryState(r),boardShare:estadoCompartilhamentoQuadro(r),presenterControl:presenterControl(r),telaAnotacoes:estadoTela(r,telaVer),slides:r.slides,slide:r.slide,apresentacao:r.apresentacao?{id:r.apresentacao.id,nome:r.apresentacao.nome,indice:r.apresentacao.indice,total:r.apresentacao.total,documento:r.anotDocumento,bibliotecaSalva:!!biblioteca(r).get(r.anotDocumento)?.salvo,navegacaoLivre:!!r.navegacaoLivre,paginas:paginasDisponiveis(r),anotacoes:estadoAnotacoes(r,anotVer)}:null,chatVer:r.chatVer||0,chatReuniao:r.chatReuniao||[],rec:r.rec});
+  const state=(r,ver=-1,anotVer=-1,telaVer=-1)=>(limparRascunhoDeck(r),{id:r.id,titulo:r.titulo,host:r.host,expira:r.expira,limite:r.limite,tipo:r.tipo,chamada:r.chamada||null,chamadaModo:r.chamadaModo||null,chamadaPendentes:r.pendentes?.size||0,modo:modoSala(r),orador:r.presentes.has(r.orador)?r.orador:null,participantes:[...r.presentes.values()].map(({id,nome,mao,maoDesde,mute,consent,instancia,camera,microfone,tela,externo})=>({id,nome,mao,maoDesde:mao?maoDesde||0:0,externo:!!externo,mute,consent,instancia,camera:!!camera,microfone:!!microfone,tela:!!tela})),...(ver===r.boardVer?{}:{board:r.board}),boardVer:r.boardVer,boardHistory:boardHistoryState(r),boardShare:estadoCompartilhamentoQuadro(r),presenterControl:presenterControl(r),telaAnotacoes:estadoTela(r,telaVer),slides:r.slides,slide:r.slide,apresentacao:r.apresentacao?{id:r.apresentacao.id,nome:r.apresentacao.nome,indice:r.apresentacao.indice,total:r.apresentacao.total,documento:r.anotDocumento,bibliotecaSalva:!!biblioteca(r).get(r.anotDocumento)?.salvo,navegacaoLivre:!!r.navegacaoLivre,paginas:paginasDisponiveis(r),anotacoes:estadoAnotacoes(r,anotVer)}:null,chatVer:r.chatVer||0,chatReuniao:r.chatReuniao||[],rec:r.rec});
   const noCache=(req,res,next)=>{res.set("Cache-Control","no-store");next();};
   if(media)app.get(base+"sdk/",auth,noCache,(_req,res)=>res.type("application/javascript").sendFile(media.sdkFile));
   app.get(base,auth,noCache,async(req,res)=>{
@@ -174,7 +184,10 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     return res.redirect(303,base+"biblioteca/");
   });
   app.post(base+"disponibilidade/",auth,noCache,async(req,res)=>{
-    const intervalo=intervaloAgendado(req.body.inicio,req.body.duracao,TTL);
+    const limite=capacidadePedida(req.body.limite);
+    if(!capacidadeValida(limite))return fail(res,"Capacidade inválida.");
+    if(limite>6&&!media)return fail(res,"Servidor SFU indisponível para esta capacidade.",503);
+    const intervalo=intervaloAgendado(req.body.inicio,req.body.duracao,ttlSala(limite));
     if(!intervalo)return fail(res,"Escolha um horário futuro válido nos próximos 90 dias.");
     const brutos=[].concat(req.body.convidados||[]);
     if(brutos.length>=MAX_CONVIDADOS_TOTAL)return fail(res,"Limite de convidados excedido.");
@@ -200,18 +213,20 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     for(const raw of [].concat(req.body.convidados||[])){
       const id=Number(raw);if(!contatos.some(c=>c.id===id)||(daConversa&&!daConversa.has(id)))return fail(res,"Convidado inválido para esta conversa.");ids.add(id);
     }
-    const limite=media?Number(req.body.limite||50):6;
-    if(![10,25,50].includes(limite)&&media)return fail(res,"Capacidade inválida.");
+    const limite=capacidadePedida(req.body.limite);
+    if(!capacidadeValida(limite))return fail(res,"Capacidade inválida.");
+    const sfu=limite>6,ttl=ttlSala(limite);
+    if(sfu&&!media)return fail(res,"Servidor SFU indisponível para esta capacidade.",503);
     if(ids.size>MAX_CONVIDADOS_TOTAL)return fail(res,"Uma reunião admite até "+MAX_CONVIDADOS_TOTAL+" pessoas na lista de convidados, incluindo o organizador.",409);
     const modo=txt(req.body.modo,20),inicioTexto=txt(req.body.inicio,20),agendada=modo==="agendar"||(!modo&&Boolean(inicioTexto)),id=randomUUID(),now=Date.now();
     if(modo&&!["agora","agendar"].includes(modo))return fail(res,"Modo inválido.");
-    let inicio=now,fim=now+TTL;
+    let inicio=now,fim=now+ttl;
     if(agendada){
       if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(inicioTexto))return fail(res,"Informe data e hora válidas.");
       inicio=Date.parse(inicioTexto+":00-03:00");
       if(!Number.isFinite(inicio)||new Date(inicio-10800000).toISOString().slice(0,16)!==inicioTexto||inicio<=now||inicio>now+90*86400000)return fail(res,"Agende uma data futura nos próximos 90 dias.");
       const duracao=Number(req.body.duracao||60);
-      if(![30,60,120,240,480].includes(duracao)||duracao*60000>TTL)return fail(res,"Duração inválida.");
+      if(![30,60,120,240,480].includes(duracao)||duracao*60000>ttl)return fail(res,"Duração inválida.");
       fim=inicio+duracao*60000;
       await banco.transacao(tx=>guardarReuniao(tx,{id,titulo,host:req.usuario.id,inicio,fim,limite,ids,ampliavel:!cid}));
       hub?.publicar("agenda");hub?.publicar("visao");
@@ -220,9 +235,9 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     }
     if(!capacidade.reservar(id,req.usuario.id))return fail(res,"Limite de salas temporárias atingido. Tente novamente após encerrar outra reunião.",429);
     try{
-      if(media)try{await media.criar(id,limite,TTL/1000);}catch{return fail(res,"Servidor de mídia indisponível. Verifique o LiveKit local.",503);}
-      try{await banco.transacao(tx=>guardarReuniao(tx,{id,titulo,host:req.usuario.id,inicio,fim,limite,ids,ampliavel:!cid}));}catch(e){if(media)await media.encerrar(id).catch(()=>{});throw e;}
-      salas.set(id,estrutura(id,titulo,req.usuario.id,ids,limite,inicio,fim,{agendada:true,midiaCriada:!!media}));
+      if(sfu)try{await media.criar(id,limite,ttl/1000);}catch{return fail(res,"Servidor SFU indisponível. Tente novamente mais tarde.",503);}
+      try{await banco.transacao(tx=>guardarReuniao(tx,{id,titulo,host:req.usuario.id,inicio,fim,limite,ids,ampliavel:!cid}));}catch(e){if(sfu)await media.encerrar(id).catch(()=>{});throw e;}
+      salas.set(id,estrutura(id,titulo,req.usuario.id,ids,limite,inicio,fim,{agendada:true,midiaCriada:sfu}));
     }finally{capacidade.liberar(id);}
     hub?.publicar("agenda");hub?.publicar("visao");
     await notificar(req,ids,"Reunião iniciada: "+titulo+" · "+link(id));
@@ -236,13 +251,13 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     if(!["audio","video"].includes(modo))return fail(res,"Tipo de chamada inválido.",422);
     const outros=(await chat.mencionaveisDaConversa(banco,c.id)).filter(p=>p.id!==req.usuario.id);
     if(!outros.length||c.tipo==="direta"&&outros.length!==1)return fail(res,"Nenhum contato disponível.",409);
-    if(outros.length+1>MAX)return fail(res,"Esta chamada excede o limite de "+MAX+" participantes deste ambiente.",409);
+    if(outros.length+1>6)return fail(res,"Esta chamada P2P excede o limite de 6 participantes. Crie uma reunião para grupos maiores.",409);
     const ids=new Set([req.usuario.id,...outros.map(p=>p.id)]);
     limpar();
     if([...salas.values()].some(r=>r.tipo==="particular"&&!r.encerrada&&(ids.has(r.host)&&!r.presentes.size||[...ids].some(uid=>r.presentes.has(uid)||r.pendentes.has(uid)||r.aceitos.has(uid)))))return fail(res,"Um dos participantes já está em uma chamada. Tente novamente.",409);
     if(!capacidade.vagasSala())return fail(res,"Limite de conexões atingido. Tente novamente mais tarde.",429);
     const id=randomUUID(),now=Date.now(),grupo=c.tipo!=="direta",titulo=grupo?"Chamada em grupo · "+(c.nome||c.equipe||"Conversa"):"Chamada · "+outros[0].nome;
-    const r=estrutura(id,titulo,req.usuario.id,ids,ids.size,now,now+TTL,{tipo:"particular",conversa:c.id,chamada:"tocando",chamadaModo:modo,grupo,hostNome:nome(req.usuario),toqueFim:now+90000,pendentes:new Set(outros.map(p=>p.id)),aceitos:new Set([req.usuario.id]),midiaCriada:false});
+    const r=estrutura(id,titulo,req.usuario.id,ids,ids.size,now,now+TTL_P2P,{tipo:"particular",conversa:c.id,chamada:"tocando",chamadaModo:modo,grupo,hostNome:nome(req.usuario),toqueFim:now+90000,pendentes:new Set(outros.map(p=>p.id)),aceitos:new Set([req.usuario.id]),midiaCriada:false});
     salas.set(id,r);
     if(gravar)try{await gravar.enviar(req.usuario,c,"Chamada de "+(modo==="audio"?"áudio":"vídeo")+" iniciada.");}catch{}
     if(req.headers["x-requested-with"]==="fetch")return res.status(201).json({id,link:callLink(id)});
@@ -257,26 +272,26 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     const r=await sala({...req,params:{sala:txt(req.body.sala,36)}});
     if(!r||r.tipo!=="particular"||!r.pendentes.has(req.usuario.id))return fail(res,"Chamada indisponível.",404);
     r.pendentes.delete(req.usuario.id);
-    if(r.chamada==="tocando"&&!r.pendentes.size){r.encerrada=true;if(media&&r.midiaCriada)await media.encerrar(r.id).catch(()=>{});}
+    if(r.chamada==="tocando"&&!r.pendentes.size){r.encerrada=true;if(midiaSala(r)&&r.midiaCriada)await media.encerrar(r.id).catch(()=>{});}
     limpar();return res.sendStatus(204);
   });
   app.post(chamadas+"cancelar/",auth,noCache,async(req,res)=>{
     const r=await sala({...req,params:{sala:txt(req.body.sala,36)}});
     if(!r||r.tipo!=="particular"||r.host!==req.usuario.id||r.chamada!=="tocando")return fail(res,"Chamada indisponível.",404);
-    r.encerrada=true;if(media&&r.midiaCriada)await media.encerrar(r.id).catch(()=>{});limpar();return res.sendStatus(204);
+    r.encerrada=true;if(midiaSala(r)&&r.midiaCriada)await media.encerrar(r.id).catch(()=>{});limpar();return res.sendStatus(204);
   });
   app.post(base+"cancelar/",auth,noCache,async(req,res)=>{
     const r=await sala({...req,params:{sala:txt(req.body.sala,36)}},{materializar:false});
     if(!r||r.host!==req.usuario.id)return fail(res,"Reunião indisponível.",404);
-    if(media&&r.midiaCriada)try{await media.encerrar(r.id);}catch{return fail(res,"Falha ao encerrar a mídia.",503);}
+    if(midiaSala(r)&&r.midiaCriada)try{await media.encerrar(r.id);}catch{return fail(res,"Falha ao encerrar a mídia.",503);}
     if(r.agendada){await banco.executar("UPDATE core_meet_agenda SET encerrada=1 WHERE id=? AND host_id=?",[r.id,req.usuario.id]);hub?.publicar("agenda");hub?.publicar("visao");}
-    const atual=salas.get(r.id);if(atual&&atual!==r){atual.encerrada=true;if(media&&atual.midiaCriada)await media.encerrar(atual.id).catch(()=>{});}
+    const atual=salas.get(r.id);if(atual&&atual!==r){atual.encerrada=true;if(midiaSala(atual)&&atual.midiaCriada)await media.encerrar(atual.id).catch(()=>{});}
     r.encerrada=true;terminadas.set(r.id,Date.now());if(terminadas.size>2048)terminadas.delete(terminadas.keys().next().value);limpar();return res.redirect(303,base);
   });
   app.get(base+"desempenho/",auth,noCache,(req,res)=>{
     if(!req.usuario.is_superuser)return res.sendStatus(404);
     limpar();const m=process.memoryUsage();
-    return res.json({modo:media?"sfu":"p2p",...capacidade.estado(),processo:{rss:m.rss,heapUsed:m.heapUsed,heapTotal:m.heapTotal,external:m.external,arrayBuffers:m.arrayBuffers,uptimeSeconds:Math.floor(process.uptime())}});
+    return res.json({modo:media?"hibrido":"p2p",...capacidade.estado(),processo:{rss:m.rss,heapUsed:m.heapUsed,heapTotal:m.heapTotal,external:m.external,arrayBuffers:m.arrayBuffers,uptimeSeconds:Math.floor(process.uptime())}});
   });
   app.get(base+"historico/",auth,noCache,async(req,res)=>{
     const rows=await banco.consultar("SELECT h.nome,h.total,h.primeira,h.ultima,a.titulo FROM core_meet_apresentacao_historico h JOIN core_meet_agenda a ON a.id=h.reuniao_id WHERE a.host_id=? ORDER BY h.ultima DESC LIMIT 100",[req.usuario.id]);
@@ -296,7 +311,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     try{const b=await importarGoogleSlides(req.body.link);if(r.encerrada||salas.get(r.id)!==r||!mesmaSessao(r.presentes.get(req.usuario.id),req)||r.presentes.get(req.usuario.id)?.instancia!==req.body.instancia)return fail(res,"Presença expirada.",409);return res.type("application/pdf").attachment("google-slides.pdf").send(b);}catch(e){return fail(res,e.message||"Falha ao importar Google Slides.",422);}finally{r.importandoGoogle=false;importacoes--;}
   });
   // Rotas de convidados deliberadamente fora do prefixo corporativo.
-  const politica=async id=>pilotoExterno?banco.um("SELECT e.*,a.inicio,a.fim,a.limite,a.encerrada,a.titulo FROM core_meet_externo e JOIN core_meet_agenda a ON a.id=e.reuniao_id WHERE e.reuniao_id=? AND a.encerrada=0 AND a.fim>?",[id,Date.now()]):null;
+  const politica=async id=>pilotoExterno?banco.um("SELECT e.*,a.inicio,a.fim,a.limite,a.encerrada,a.titulo FROM core_meet_externo e JOIN core_meet_agenda a ON a.id=e.reuniao_id WHERE e.reuniao_id=? AND a.limite<=6 AND a.encerrada=0 AND a.fim>?",[id,Date.now()]):null;
   const protegido=(req,res,next)=>{res.set("Referrer-Policy","no-referrer");if(!pilotoExterno)return res.sendStatus(404);next();};
   const convidado=async(req)=>{
     const p=await politica(req.params.sala);
@@ -308,15 +323,15 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     if(terminadas.has(p.reuniao_id)||Number(p.fim)<=Date.now()||Number(p.inicio)>Date.now())return null;
     // A sala em memória só é aberta pelo fluxo interno de um colaborador.
     const r=salas.get(p.reuniao_id);
-    return r&&!r.encerrada&&r.tipo==="reuniao"?r:null;
+    return r&&!r.encerrada&&r.tipo==="reuniao"&&!usaSfu(r)?r:null;
   }
   app.get(base+":sala/externos/",auth,noCache,protegido,async(req,res)=>{
-    const r=await sala(req);if(!r||r.host!==req.usuario.id||r.tipo!=="reuniao")return res.sendStatus(404);
+    const r=await sala(req);if(!r||r.host!==req.usuario.id||r.tipo!=="reuniao"||usaSfu(r))return res.sendStatus(404);
     const p=await politica(r.id);
     return res.renderizar("paginas/meet-externos-admin.html",{titulo:"Convidados externos",sala:r.id,modo:p?.modo,linkExterno:null});
   });
   app.post(base+":sala/externos/",auth,noCache,protegido,async(req,res)=>{
-    const r=await sala(req);if(!r||r.host!==req.usuario.id||r.tipo!=="reuniao")return res.sendStatus(404);
+    const r=await sala(req);if(!r||r.host!==req.usuario.id||r.tipo!=="reuniao"||usaSfu(r))return res.sendStatus(404);
     const modo=modoExterno(req.body.modo);
     if(!modo&&req.body.modo!=="desativar")return fail(res,"Política inválida.");
     // Revogar o convite anterior também remove os participantes externos atuais.
@@ -330,12 +345,12 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     return res.renderizar("paginas/meet-externos-admin.html",{titulo:"Convidados externos",sala:r.id,modo,linkExterno:res.locals.linkExterno||null});
   });
   app.get(base+":sala/externos/fila/",auth,noCache,protegido,async(req,res)=>{
-    const r=await sala(req);if(!r||r.host!==req.usuario.id)return res.sendStatus(404);
+    const r=await sala(req);if(!r||r.host!==req.usuario.id||usaSfu(r))return res.sendStatus(404);
     const p=await politica(r.id);
     return res.json({modo:p?.modo||null,convidados:p?externos.listar(r.id,p.token_hash).filter(g=>g.status!=="recusado"&&!g.ingressou&&!r.presentes.has(g.id)):[],presentes:r.presentes.size,limite:r.limite});
   });
   app.post(base+":sala/externos/decidir/",auth,noCache,protegido,async(req,res)=>{
-    const r=await sala(req);if(!r||r.host!==req.usuario.id)return res.sendStatus(404);
+    const r=await sala(req);if(!r||r.host!==req.usuario.id||usaSfu(r))return res.sendStatus(404);
     const p=await politica(r.id);if(!p)return res.sendStatus(404);
     const id=Number(req.body.id),acao=req.body.decisao;
     if(!Number.isSafeInteger(id)||id>=0)return fail(res,"Convidado inválido.");
@@ -346,14 +361,14 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
   });
   app.get("/meet/entrar/:token/",noCache,protegido,async(req,res)=>{
     const hash=hashConviteExterno(req.params.token);
-    const p=hash&&await banco.um("SELECT a.id FROM core_meet_externo e JOIN core_meet_agenda a ON a.id=e.reuniao_id WHERE e.token_hash=? AND a.encerrada=0 AND a.fim>?",[hash,Date.now()]);
+    const p=hash&&await banco.um("SELECT a.id FROM core_meet_externo e JOIN core_meet_agenda a ON a.id=e.reuniao_id WHERE e.token_hash=? AND a.limite<=6 AND a.encerrada=0 AND a.fim>?",[hash,Date.now()]);
     if(!p)return res.status(404).type("text/plain").send("Convite indisponível ou expirado.");
     const sessao=await garantirSessao(req,res,{config,banco});
     return res.renderizar("paginas/meet-externo-entrada.html",{csrf:sessao.csrf});
   });
   app.post("/meet/entrar/:token/",noCache,protegido,async(req,res)=>{
     const hash=hashConviteExterno(req.params.token);
-    const p=hash&&await banco.um("SELECT e.*,a.fim,a.inicio FROM core_meet_externo e JOIN core_meet_agenda a ON a.id=e.reuniao_id WHERE e.token_hash=? AND a.encerrada=0 AND a.fim>?",[hash,Date.now()]);
+    const p=hash&&await banco.um("SELECT e.*,a.fim,a.inicio FROM core_meet_externo e JOIN core_meet_agenda a ON a.id=e.reuniao_id WHERE e.token_hash=? AND a.limite<=6 AND a.encerrada=0 AND a.fim>?",[hash,Date.now()]);
     if(!p||!req.sessao)return res.sendStatus(404);
     const g=externos.solicitar({sala:p.reuniao_id,sessao:req.sessao.idHash,nome:req.body.nome,empresa:req.body.empresa,expira:Number(p.fim),tokenHash:hash,modo:p.modo});
     if(!g)return res.status(400).type("text/plain").send("Informe seu nome (ao menos 3 caracteres) ou tente novamente mais tarde.");
@@ -420,7 +435,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     if(req.path.startsWith(base)&&r.tipo==="particular")return res.redirect(303,callLink(r.id));
     const googlePicker=r.host===req.usuario.id&&r.tipo!=="particular"?config.meetGooglePicker:null;
     if(googlePicker)cabecalhosMeetGoogle(res);
-    return res.renderizar("paginas/reuniao.html",{google_picker:googlePicker,aba:"chat",titulo:r.tipo==="particular"&&!r.grupo&&r.host!==req.usuario.id?"Chamada · "+r.hostNome:r.titulo,chamada_modo:r.chamadaModo||null,chamada_grupo:!!r.grupo,chamada_conversa:r.conversa||null,sala_id:r.id,sala_host:r.host===req.usuario.id,piloto_externo:pilotoExterno&&r.tipo!=="particular",expira:r.expira,modo_sfu:!!media,limite:r.limite,total_convidados:r.convidados.size,particular:r.tipo==="particular",disponivel:r.inicio<=Date.now(),inicio_texto:formato(r.inicio)});
+    return res.renderizar("paginas/reuniao.html",{google_picker:googlePicker,aba:"chat",titulo:r.tipo==="particular"&&!r.grupo&&r.host!==req.usuario.id?"Chamada · "+r.hostNome:r.titulo,chamada_modo:r.chamadaModo||null,chamada_grupo:!!r.grupo,chamada_conversa:r.conversa||null,sala_id:r.id,sala_host:r.host===req.usuario.id,piloto_externo:pilotoExterno&&r.tipo!=="particular"&&!usaSfu(r),expira:r.expira,modo_sfu:usaSfu(r),limite:r.limite,total_convidados:r.convidados.size,particular:r.tipo==="particular",disponivel:r.inicio<=Date.now(),inicio_texto:formato(r.inicio)});
   });
   app.post(base+":sala/acao/",auth,noCache,async(req,res)=>{
     const r=await sala(req);if(!r)return fail(res,"Sala inexistente ou expirada.",404);
@@ -433,24 +448,25 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
       if(!req.sessao?.idHash)return fail(res,"Sessão inválida.",403);
       if(Date.now()<r.inicio)return fail(res,"A reunião ainda não começou.",409);
       if(r.tipo==="particular"&&!host&&!r.pendentes.has(uid)&&!r.aceitos.has(uid))return fail(res,"Convite de chamada expirado.",409);
-      if(r.limite>MAX)return fail(res,"Ative o modo SFU para esta reunião.",503);
+      if(usaSfu(r)&&!media)return fail(res,"Servidor SFU indisponível para esta reunião.",503);
+      if(r.tipo==="particular"&&r.limite>6||r.limite>50)return fail(res,"Capacidade de mídia inválida.",409);
       if(r.rec!=="off")return fail(res,"Gravação em andamento ou aguardando consentimento. Aguarde o encerramento.",409);
       if(r.presentes.has(uid))return fail(res,"Sua conta já está nesta sala. Feche a outra aba ou aguarde 60 segundos.",409);
       if(r.presentes.size>=r.limite||(!host&&!r.presentes.has(r.host)&&r.presentes.size>=r.limite-1))return fail(res,"Todas as "+r.limite+" vagas simultâneas estão ocupadas. Seu convite continua válido; tente novamente quando houver uma vaga.",409);
-      if(!capacidade.vagaPresenca())return fail(res,"Limite de conexões simultâneas do ambiente atingido. Tente novamente mais tarde.",429);
+      if(!capacidade.vagaPresenca(r))return fail(res,"Limite de conexões simultâneas do ambiente atingido. Tente novamente mais tarde.",429);
       const instancia=randomUUID();
       r.presentes.set(uid,{id:uid,nome:ator.nome,externo:ator.externo,instancia,sessaoHash:req.sessao.idHash,ultimo:Date.now(),mao:false,mute:0,consent:false,fila:[]});
-      try{await prepararMidia(r);if(r.encerrada||!salas.has(r.id)){if(media&&r.midiaCriada)await media.encerrar(r.id).catch(()=>{});return fail(res,"Chamada encerrada.",409);}const credenciais=media?await media.token(r.id,uid,ator.nome):null;if(r.encerrada||salas.get(r.id)!==r||r.presentes.get(uid)?.instancia!==instancia)return fail(res,"Presença expirada.",409);if(r.tipo==="particular"&&uid!==r.host){r.pendentes.delete(uid);r.aceitos.add(uid);r.chamada="aceita";}return res.json({instancia,...state(r),credenciais});}catch{if(r.presentes.get(uid)?.instancia===instancia)retirarPresenca(r,uid);return fail(res,"Não foi possível autorizar a mídia.",503);}
+      try{await prepararMidia(r);if(r.encerrada||!salas.has(r.id)){if(midiaSala(r)&&r.midiaCriada)await media.encerrar(r.id).catch(()=>{});return fail(res,"Chamada encerrada.",409);}const credenciais=midiaSala(r)?await media.token(r.id,uid,ator.nome):null;if(r.encerrada||salas.get(r.id)!==r||r.presentes.get(uid)?.instancia!==instancia)return fail(res,"Presença expirada.",409);if(r.tipo==="particular"&&uid!==r.host){r.pendentes.delete(uid);r.aceitos.add(uid);r.chamada="aceita";}return res.json({instancia,...state(r),credenciais});}catch{if(r.presentes.get(uid)?.instancia===instancia)retirarPresenca(r,uid);return fail(res,"Não foi possível autorizar a mídia.",503);}
     }
     const p=r.presentes.get(uid);
     if(!mesmaSessao(p,req)||p.instancia!==req.body.instancia){void auditarMeet({ator:uid,evento:"presenca_negada",tipo:"sala",alvo:r.id,status:409});return fail(res,"Entre novamente na sala.",409);}
     p.ultimo=Date.now();
     if(acao==="poll"){const sinais=drenarSinais(p),snapshot=state(r,Number.isInteger(d.boardVer)?d.boardVer:-1,Number.isInteger(d.anotVer)?d.anotVer:-1,Number.isInteger(d.telaVer)?d.telaVer:-1);if(d.chatVer===snapshot.chatVer)delete snapshot.chatReuniao;return res.json({...snapshot,sinais});}
     if(acao==="sair"){retirarPresenca(r,uid);return res.sendStatus(204);}
-    if(acao==="encerrar"){if(!host)return fail(res,"Somente o organizador.",403);if(media)try{await media.encerrar(r.id);}catch{return fail(res,"Não foi possível encerrar a mídia. Tente novamente.",503);}if(r.agendada){await banco.executar("UPDATE core_meet_agenda SET encerrada=1 WHERE id=?",[r.id]);hub?.publicar("agenda");hub?.publicar("visao");}r.encerrada=true;return res.sendStatus(204);}
+    if(acao==="encerrar"){if(!host)return fail(res,"Somente o organizador.",403);if(midiaSala(r)&&r.midiaCriada)try{await media.encerrar(r.id);}catch{return fail(res,"Não foi possível encerrar a mídia. Tente novamente.",503);}if(r.agendada){await banco.executar("UPDATE core_meet_agenda SET encerrada=1 WHERE id=?",[r.id]);hub?.publicar("agenda");hub?.publicar("visao");}r.encerrada=true;return res.sendStatus(204);}
     if(r.tipo==="particular"&&!["sinal","poll","sair","encerrar","midia"].includes(acao))return fail(res,"Recurso exclusivo de reuniões.",403);
     if(acao==="sinal"){
-      if(media)return fail(res,"Sala SFU não utiliza sinalização P2P.",409);
+      if(usaSfu(r))return fail(res,"Sala SFU não utiliza sinalização P2P.",409);
       const alvo=r.presentes.get(Number(d.para)),s=validarSinal(d.sinal);
       if(!alvo||alvo.id===uid||alvo.instancia!==d.instancia||!s)return fail(res,"Sinal inválido.",409);
       if(!enfileirarSinal(p,alvo,s))return fail(res,"Limite de sinalização atingido.",429);
@@ -464,7 +480,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     else if(acao==="mutar"){
       if(!host)return fail(res,"Somente o organizador.",403);
       const alvos=[...r.presentes.values()].filter(q=>q.id!==uid&&(d.todos===true||q.id===Number(d.id)));
-      if(media)try{await media.silenciar(r.id,alvos.map(q=>q.id));}catch{return fail(res,"Não foi possível silenciar pelo servidor de mídia.",503);}
+      if(midiaSala(r))try{await media.silenciar(r.id,alvos.map(q=>q.id));}catch{return fail(res,"Não foi possível silenciar pelo servidor de mídia.",503);}
       for(const q of alvos)q.mute++;
     }else if(acoesDeck.has(acao)){
       if(ator.externo||!host)return fail(res,"Biblioteca disponível ao organizador interno.",403);

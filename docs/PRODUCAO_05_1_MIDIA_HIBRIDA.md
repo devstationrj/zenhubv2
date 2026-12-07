@@ -40,3 +40,7 @@ backend/web/visoes/reunioes.js escolhe MAX e TTL globalmente conforme meetMedia,
 - 60–80 participantes é uma meta, não capacidade comprovada; medir uso real e limites do servidor, clientes e fornecedor.
 - Suítes existentes SQLite/PostgreSQL/Chromium continuam aprovadas. Testes com provedores reais separados das suítes locais.
 - Ambiente de homologação anterior permanece online. Sem chaves no Git, cobrança automática ou recursos pagos nesta etapa.
+
+## 05.1.3 — primeira rodada implementada
+
+A escolha é derivada do limite já persistido na agenda (até 6 = P2P, acima = SFU), sem migração redundante. Chat P2P tem limite fixo de 6 e TTL de 2h, independentemente do provedor. Limite SFU atual permanece 50 até homologação de capacidade; 80 é meta. O orçamento agregado P2P permanece 36 e o agregado híbrido 80, sujeitos aos limites configurados. Convidados externos continuam exclusivos do piloto P2P nesta rodada. O adaptador SFU permanece local, portanto a infraestrutura real, TURN e convidados SFU ainda dependem das próximas etapas. Testes de adaptador sintético não comprovam mídia real.

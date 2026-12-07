@@ -16,12 +16,18 @@ test("SFU: capacidade configurável, tokens apenas por convite e moderação no 
  const create=(limite,n)=>run("POST /chat/reunioes/nova/",1,{}, {titulo:"Teste de capacidade",limite:String(limite),convidados:Array.from({length:n},(_,i)=>String(i+2))});
  assert.equal((await create(50,100)).codigo,409);
  assert.equal((await create(100,1)).codigo,400);
+ const small=await create(6,7);assert.equal(small.codigo,303);
+ const smallId=small.dados.split("/").at(-2);
+ const smallAct=(uid,acao,instancia="",dados={})=>run("POST /chat/reunioes/:sala/acao/",uid,{sala:smallId},{acao,instancia,dados:JSON.stringify(dados)});
+ const smallInst=new Map();for(let uid=1;uid<=6;uid++){const x=await smallAct(uid,"entrar");assert.equal(x.codigo,200);assert.equal(x.dados.modo,"p2p");assert.equal(x.dados.credenciais,null);smallInst.set(uid,x.dados.instancia);}
+ assert.equal((await smallAct(7,"entrar")).codigo,409);
+ assert.equal(chamadas.length,0,"P2P não usa o adaptador SFU");
  const r=await create(50,80);assert.equal(r.codigo,303);
  const sala=r.dados.split("/").at(-2);
  assert.deepEqual(chamadas[0],["criar",sala,50,28800]);
  const act=(uid,acao,instancia="",dados={})=>run("POST /chat/reunioes/:sala/acao/",uid,{sala},{acao,instancia,dados:JSON.stringify(dados)});
  const inst=new Map();
- for(let uid=1;uid<=50;uid++){const a=await act(uid,"entrar");assert.equal(a.codigo,200);assert.equal(a.dados.credenciais.token,"teste-"+uid);inst.set(uid,a.dados.instancia);}
+ for(let uid=1;uid<=50;uid++){const a=await act(uid,"entrar");assert.equal(a.codigo,200);assert.equal(a.dados.modo,"sfu");assert.equal(a.dados.credenciais.token,"teste-"+uid);inst.set(uid,a.dados.instancia);}
  assert.equal((await act(51,"entrar")).codigo,409);assert.equal(chamadas.filter(c=>c[0]==="criar").length,1);
  assert.equal((await act(82,"entrar")).codigo,404);
  const poll=await act(1,"poll",inst.get(1),{boardVer:0});assert.equal(poll.dados.participantes.length,50);assert.ok(!Object.hasOwn(poll.dados,"board"));
@@ -31,4 +37,6 @@ test("SFU: capacidade configurável, tokens apenas por convite e moderação no 
  assert.equal((await act(2,"sinal",inst.get(2),{})).codigo,409);
  assert.equal((await act(1,"encerrar",inst.get(1))).codigo,204);
  assert.equal((await act(2,"poll",inst.get(2))).codigo,404);
+ const still=await smallAct(1,"poll",smallInst.get(1));assert.equal(still.codigo,200);assert.equal(still.dados.modo,"p2p");assert.equal(still.dados.participantes.length,6);
+ const before=chamadas.length;assert.equal((await smallAct(1,"encerrar",smallInst.get(1))).codigo,204);assert.equal(chamadas.length,before,"Encerrar P2P não encerra mídia SFU");
 });

@@ -49,7 +49,9 @@ all.addEventListener("change",()=>mark(people,all.checked));
 clear.addEventListener("click",()=>mark(people,false));
 for(const g of groups)g.box.addEventListener("change",()=>mark(g.people,g.box.checked));
 for(const p of people)p.addEventListener("change",refresh);
-capacity?.addEventListener("change",refresh);
+function refreshCapacity(){const duration=form.elements.duracao;if(duration){for(const option of duration.options)option.disabled=limit()<=6&&Number(option.value)>120;if(duration.selectedOptions[0]?.disabled)duration.value="120";}refresh();}
+capacity?.addEventListener("change",refreshCapacity);
+refreshCapacity();
 form.addEventListener("submit",e=>{if(selected()+1>inviteLimit){e.preventDefault();refresh();}},true);
 if(groups.length===1)groups[0].box.closest("[data-meet-group]").open=true;filter();refresh();
 })();

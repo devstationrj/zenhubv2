@@ -7,13 +7,13 @@
   const ids=()=>[...form.querySelectorAll('input[name="convidados"]:checked')].map(x=>x.value);
   const key=()=>JSON.stringify([date.value,duration.value,ids().sort()]);
   function reset(){sequence++;busy=false;button.disabled=false;list.replaceChildren();options.replaceChildren();status.textContent='Horário ou convidados alterados. Consulte novamente.';}
-  form.addEventListener('change',e=>{if(e.target===date||e.target===duration||e.target.matches('[name="convidados"],[data-meet-all],[data-meet-sector]'))reset();});
+  form.addEventListener('change',e=>{if(e.target===date||e.target===duration||e.target.matches('[name="convidados"],[name="limite"],[data-meet-all],[data-meet-sector]'))reset();});
   form.querySelector('[data-meet-clear]')?.addEventListener('click',reset);
   function label(id){const p=[...form.querySelectorAll('input[name="convidados"]')].find(x=>x.value===String(id));return p?p.closest('label').textContent.trim():'Você (organizador)';}
   async function consultar(){
     if(!date.value||date.disabled){status.textContent='Selecione data e hora do agendamento.';return null;}
     const token=++sequence,k=key(),body=new URLSearchParams();
-    body.set('_csrf',form.elements._csrf.value);body.set('inicio',date.value);body.set('duracao',duration.value);
+    body.set('_csrf',form.elements._csrf.value);body.set('inicio',date.value);body.set('duracao',duration.value);if(form.elements.limite)body.set('limite',form.elements.limite.value);
     if(form.elements.conversa)body.set('conversa',form.elements.conversa.value);
     for(const id of ids())body.append('convidados',id);
     button.disabled=true;status.textContent='Consultando reuniões registradas…';list.replaceChildren();options.replaceChildren();
