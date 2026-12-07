@@ -424,6 +424,9 @@ export function lerCorpo({ pastaMidia } = {}) {
   const urlencoded = express.urlencoded({ extended: false, limit: "256kb", parameterLimit: 200 });
   // Long whiteboard strokes and editable archives; only authenticated internal meeting actions.
   const meetingBody = express.urlencoded({ extended: false, limit: "2mb", parameterLimit: 10 });
+  // Imagens de alta fidelidade: JSON evita a expansão adicional do URLSearchParams.
+  const presenterBody = express.json({ limit: "6mb", inflate: false });
+  let presenterReads = 0;
   return (req, res, next) => {
     // Busboy pode concluir fora do contexto assíncrono da sessão. Preserva o
     // autor para notificações e histórico também nos formulários com arquivo.
@@ -456,6 +459,19 @@ export function lerCorpo({ pastaMidia } = {}) {
       return lerMultipart(req, res, continuar);
     }
     const meetingAction = req.method === "POST" && /^\/chat\/reunioes\/[0-9a-f-]{36}\/acao\/$/.test(req.path) && Boolean(req.usuario && req.sessao?.csrf && req.headers["x-csrf-token"] === req.sessao.csrf);
+    if (meetingAction && req.is("application/json")) {
+      if (presenterReads >= 4) return res.status(429).json({erro:"Servidor ocupado. Tente publicar a página novamente."});
+      presenterReads++;
+      let released=false;
+      const release=()=>{if(!released){released=true;presenterReads--;}};
+      res.once("finish",release);res.once("close",release);
+      return presenterBody(req,res,erro=>{
+        if(erro)return res.status(erro.status===413?413:400).json({erro:"Página inválida ou acima do limite de transmissão."});
+        const d=req.body;
+        if(!d||!["apresentar_pagina","presenter_entregar_pagina"].includes(d.acao)||typeof d.dados!=="string"||typeof d.instancia!=="string")return res.status(400).json({erro:"Ação de apresentação inválida."});
+        continuar();
+      });
+    }
     (meetingAction ? meetingBody : urlencoded)(req, res, (erro) => {
       req.body ??= Object.create(null);
       continuar(erro);

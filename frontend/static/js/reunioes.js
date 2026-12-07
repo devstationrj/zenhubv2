@@ -13,8 +13,10 @@ const status=(t,kind="info")=>{const el=$("[data-status]");el.dataset.kind=kind;
 const btn=a=>$('[data-action="'+a+'"]');
 function label(a,t,on){const b=btn(a);if(b){const text=b.querySelector("[data-label]");if(text)text.textContent=t;else b.textContent=t;b.title=t;b.setAttribute("aria-label",t);b.setAttribute("aria-pressed",String(!!on));}}
 async function request(acao,dados={}){
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),acao==="poll"?7000:15000);
- try{const r=await fetch(url,{method:"POST",credentials:"same-origin",cache:"no-store",signal:controller.signal,headers:{"X-CSRF-Token":csrf,"X-Requested-With":"fetch"},body:new URLSearchParams({acao,dados:JSON.stringify(dados),instancia:instance})});
+ const highFidelity=["apresentar_pagina","presenter_entregar_pagina"].includes(acao);
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),acao==="poll"?7000:highFidelity?45000:15000);
+ const payload={acao,dados:JSON.stringify(dados),instancia:instance};
+ try{const r=await fetch(url,{method:"POST",credentials:"same-origin",cache:"no-store",signal:controller.signal,headers:{"X-CSRF-Token":csrf,"X-Requested-With":"fetch",...(highFidelity?{"Content-Type":"application/json"}:{})},body:highFidelity?JSON.stringify(payload):new URLSearchParams(payload)});
  if(r.status===204)return null;const d=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(Error(d.erro||"Falha de comunicação."),{status:r.status});return d;}catch(e){if(e.name==="AbortError")throw Error("Tempo de resposta excedido.");throw e;}finally{clearTimeout(timer);}
 }
 function filaMao(s=state){return core.handQueue(s?.participantes||[]);}
@@ -1016,7 +1018,7 @@ async function saveDeck(doc){
  const active=()=>joined&&epoch===op.epoch&&deckOperation===op&&!op.cancel;
  try{
   const draft=await request("deck_iniciar",{titulo,total:doc.total,acesso});op.id=draft.id;
-  for(let i=0;i<doc.total;i++){if(!active())throw Error("Cópia cancelada.");hint.textContent="Salvando página "+(i+1)+"/"+doc.total+"…";const canvas=await doc.render(i),jpeg=await window.ZenMeetImport.jpeg(canvas);if(!active())throw Error("Cópia cancelada.");await request("deck_pagina",{id:op.id,indice:i,jpeg});}
+  for(let i=0;i<doc.total;i++){if(!active())throw Error("Cópia cancelada.");hint.textContent="Salvando página "+(i+1)+"/"+doc.total+"…";const canvas=await doc.render(i),jpeg=await window.ZenMeetImport.jpegCompact(canvas);if(!active())throw Error("Cópia cancelada.");await request("deck_pagina",{id:op.id,indice:i,jpeg});}
   if(!active())throw Error("Cópia cancelada.");cancel.hidden=true;await request("deck_concluir",{id:op.id});op.id=null;if(active())await refreshDecks();
  }catch(e){if(op.id&&joined&&epoch===op.epoch)await request("deck_cancelar",{id:op.id}).catch(()=>{});if(epoch===op.epoch)hint.textContent=e.message;}
  finally{if(deckOperation===op){deckOperation=null;apresentacaoOcupada=false;cancel.hidden=true;}}

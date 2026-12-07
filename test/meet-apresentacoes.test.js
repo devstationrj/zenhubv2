@@ -11,6 +11,9 @@ test("valida página e limites do arquivo rasterizado",()=>{
  assert.equal(validarPagina(d).indice,1);
  assert.equal(validarPagina({...d,total:1000,indice:999}).indice,999);
  assert.equal(validarPagina({...d,total:1000,indice:1000}),null);
+ const large=Buffer.alloc(4*1024*1024);large[0]=255;large[1]=216;large[large.length-2]=255;large[large.length-1]=217;
+ assert.equal(validarPagina({...d,jpeg:large.toString("base64")}).bytes.length,large.length);
+ const oversized=Buffer.concat([large.subarray(0,-2),Buffer.from([0,255,217])]);assert.equal(validarPagina({...d,jpeg:oversized.toString("base64")}),null);
  for(const patch of [{total:1001},{indice:2},{indice:-1},{nome:""},{jpeg:"PHNjcmlwdD4="},{jpeg:"A".repeat(200000)}])assert.equal(validarPagina({...d,...patch}),null);
 });
 test("URL do Google restrita ao formato oficial",()=>{
@@ -107,4 +110,14 @@ test("exportação PDF aceita 1.000 páginas, preservando limite de bytes",async
  const writer=api.pdfWriter(1000),canvas={width:100,height:200,toBlob(fn){fn(new Blob([new Uint8Array([255,216,255,217])],{type:"image/jpeg"}));}};
  for(let i=0;i<1000;i++)await writer.page(canvas);
  assert.match(await writer.finish().text(),/\/Count 1000\b/);
+});
+
+test("página complexa mantém resolução e qualidade máxima quando cabe no novo limite",async()=>{
+ const large=Buffer.alloc(450000);large[0]=255;large[1]=216;large[large.length-2]=255;large[large.length-1]=217;
+ const raw=large.toString("base64"),qualities=[];
+ class Reader{readAsDataURL(){this.result="data:image/jpeg;base64,"+raw;this.onload();}}
+ const ctx={window:{},FileReader:Reader};vm.runInNewContext(readFileSync("frontend/static/js/meet-importar.js","utf8"),ctx);
+ const canvas={width:3000,height:4200,toBlob(fn,type,q){qualities.push(q);fn({});}};
+ assert.equal(await ctx.window.ZenMeetImport.jpeg(canvas),raw);
+ assert.deepEqual(qualities,[1]);assert.equal(canvas.width,3000);assert.equal(canvas.height,4200);
 });

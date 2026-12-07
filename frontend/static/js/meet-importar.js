@@ -159,7 +159,7 @@ function parseCsv(s){
  for(let i=0;i<s.length;i++){const ch=s[i];if(ch==='"'){if(quoted&&s[i+1]==='"'){field+='"';i++;}else quoted=!quoted;}else if(!quoted&&ch===sep){row.push(field);field="";}else if(!quoted&&(ch==="\n"||ch==="\r")){if(ch==="\r"&&s[i+1]==="\n")i++;row.push(field);rows.push(row);row=[];field="";if(rows.length>2500)throw Error("CSV muito grande.");}else field+=ch;if(field.length>20000)throw Error("Célula muito longa.");}
  if(quoted)throw Error("CSV com aspas incompletas.");if(field||row.length){row.push(field);rows.push(row);}return rows;
 }
-async function pdf(buf,name){const lib=await import(VENDOR+"pdf.mjs");lib.GlobalWorkerOptions.workerSrc=VENDOR+"pdf.worker.mjs";const task=lib.getDocument({data:new Uint8Array(buf),isEvalSupported:false,cMapUrl:VENDOR+"cmaps/",cMapPacked:true,standardFontDataUrl:VENDOR+"standard_fonts/",wasmUrl:VENDOR+"wasm/",useSystemFonts:true,disableFontFace:false,enableXfa:false,maxImageSize:16000000});let p;try{p=await task.promise;}catch(e){await task.destroy().catch(()=>{});throw e;}if(p.numPages>PAGES){await p.destroy();throw Error("PDF excede 1.000 páginas.");}return {nome:name,total:p.numPages,dispose:()=>p.destroy(),async render(i){const page=await p.getPage(i+1),v=page.getViewport({scale:1}),scale=Math.min((v.height>v.width?1500:1600)/v.width,(v.height>v.width?2100:1250)/v.height,3),viewport=page.getViewport({scale}),c=cnv(Math.ceil(viewport.width),Math.ceil(viewport.height));try{await page.render({canvasContext:c.getContext("2d"),canvas:c,viewport}).promise;return c;}finally{page.cleanup();}}};}
+async function pdf(buf,name){const lib=await import(VENDOR+"pdf.mjs");lib.GlobalWorkerOptions.workerSrc=VENDOR+"pdf.worker.mjs";const task=lib.getDocument({data:new Uint8Array(buf),isEvalSupported:false,cMapUrl:VENDOR+"cmaps/",cMapPacked:true,standardFontDataUrl:VENDOR+"standard_fonts/",wasmUrl:VENDOR+"wasm/",useSystemFonts:true,disableFontFace:false,enableXfa:false,maxImageSize:64000000,canvasMaxAreaInBytes:64*MIB});let p;try{p=await task.promise;}catch(e){await task.destroy().catch(()=>{});throw e;}if(p.numPages>PAGES){await p.destroy();throw Error("PDF excede 1.000 páginas.");}return {nome:name,total:p.numPages,dispose:()=>p.destroy(),async render(i){const page=await p.getPage(i+1),v=page.getViewport({scale:1}),scale=Math.min((v.height>v.width?3000:3200)/v.width,(v.height>v.width?4200:2400)/v.height,5),viewport=page.getViewport({scale}),c=cnv(Math.ceil(viewport.width),Math.ceil(viewport.height));try{await page.render({canvasContext:c.getContext("2d"),canvas:c,viewport}).promise;return c;}finally{page.cleanup();}}};}
 async function carregar(file){if(!file||!file.size||file.size>MAX)throw Error("Escolha um arquivo de até 500 MiB (aprox. 524 MB).");const nome=file.name.slice(0,160),e=ext(file.name);
  if(["png","jpg","jpeg","webp"].includes(e)){const im=await createImageBitmap(file);const scale=Math.min(1440/im.width,1250/im.height,1);return {nome,total:1,dispose:()=>im.close(),async render(){const c=cnv(Math.max(1,Math.round(im.width*scale)),Math.max(1,Math.round(im.height*scale)));c.getContext("2d").drawImage(im,0,0,c.width,c.height);return c;}};}
  if(!["pdf","pptx","docx","xlsx","txt","md","csv"].includes(e))throw Error("Formato não suportado. Exporte para PDF ou apresente a tela.");
@@ -171,6 +171,18 @@ async function carregar(file){if(!file||!file.size||file.size>MAX)throw Error("E
  throw Error("Formato não suportado. Exporte para PDF ou apresente a tela.");
 }
 function jpegBase64(c,q){return new Promise((resolve,reject)=>{c.toBlob(blob=>{if(!blob){reject(Error("Não foi possível codificar a página."));return;}const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=()=>reject(Error("Não foi possível ler a página."));reader.readAsDataURL(blob);},"image/jpeg",q);});}
-async function jpeg(c){for(let i=0;i<9;i++){const q=[.9,.78,.65,.55,.45,.4,.45,.4,.35][i];if(i===6){const next=cnv(Math.round(c.width*.75),Math.round(c.height*.75));next.getContext("2d").drawImage(c,0,0,next.width,next.height);c=next;}const raw=await jpegBase64(c,q);if(raw&&raw.length<=184000&&raw.length+2*(raw.match(/[+/=]/g)?.length||0)<=240000)return raw;}throw Error("Página complexa demais para o limite de transmissão. Use compartilhamento de tela.");}
-window.ZenMeetImport={carregar,jpeg,formatCell,visibleSheet,fontSpec,xmlTrue};
+async function jpegCompact(c){for(let i=0;i<9;i++){const q=[.9,.78,.65,.55,.45,.4,.45,.4,.35][i];if(i===6){const next=cnv(Math.round(c.width*.75),Math.round(c.height*.75));next.getContext("2d").drawImage(c,0,0,next.width,next.height);c=next;}const raw=await jpegBase64(c,q);if(raw&&raw.length<=184000&&raw.length+2*(raw.match(/[+/=]/g)?.length||0)<=240000)return raw;}throw Error("Página complexa demais para o limite de transmissão. Use compartilhamento de tela.");}
+// Apresentação ao vivo: mantém a resolução e tenta primeiro a qualidade máxima.
+const LIVE_PAGE_BYTES=4*MIB;
+async function jpeg(c){
+ for(const q of [1,.98,.95,.92,.88,.84,.78,.7,.6,.5,.4,.3,.2,.1]){
+  const raw=await jpegBase64(c,q);
+  if(raw&&raw.length<=Math.ceil(LIVE_PAGE_BYTES/3)*4){
+   const bytes=raw.length/4*3-(raw.endsWith("==")?2:raw.endsWith("=")?1:0);
+   if(bytes<=LIVE_PAGE_BYTES)return raw;
+  }
+ }
+ throw Error("Não foi possível codificar a página dentro de 4 MiB sem reduzir sua resolução.");
+}
+window.ZenMeetImport={carregar,jpeg,jpegCompact,formatCell,visibleSheet,fontSpec,xmlTrue};
 })();
