@@ -11,7 +11,7 @@ test("valida página e limites do arquivo rasterizado",()=>{
  assert.equal(validarPagina(d).indice,1);
  assert.equal(validarPagina({...d,total:1000,indice:999}).indice,999);
  assert.equal(validarPagina({...d,total:1000,indice:1000}),null);
- const large=Buffer.alloc(4*1024*1024);large[0]=255;large[1]=216;large[large.length-2]=255;large[large.length-1]=217;
+ const large=Buffer.alloc(4*1024*1024);large[0]=255;large[1]=216;large[2]=255;large[large.length-2]=255;large[large.length-1]=217;
  const accepted=validarPagina({...d,jpeg:large.toString("base64")});assert.ok(accepted,"JPEG no limite de 4 MiB deve ser aceito");assert.equal(accepted.bytes.length,large.length);
  assert.equal(validarPagina({...d,jpeg:large.toString("base64").replace("A","-")}),null);
  const oversized=Buffer.concat([large.subarray(0,-2),Buffer.from([0,255,217])]);assert.equal(validarPagina({...d,jpeg:oversized.toString("base64")}),null);
@@ -114,7 +114,7 @@ test("exportação PDF aceita 1.000 páginas, preservando limite de bytes",async
 });
 
 test("página complexa mantém resolução e qualidade máxima quando cabe no novo limite",async()=>{
- const large=Buffer.alloc(450000);large[0]=255;large[1]=216;large[large.length-2]=255;large[large.length-1]=217;
+ const large=Buffer.alloc(450000);large[0]=255;large[1]=216;large[2]=255;large[large.length-2]=255;large[large.length-1]=217;
  const raw=large.toString("base64"),qualities=[];
  class Reader{readAsDataURL(){this.result="data:image/jpeg;base64,"+raw;this.onload();}}
  const ctx={window:{},FileReader:Reader};vm.runInNewContext(readFileSync("frontend/static/js/meet-importar.js","utf8"),ctx);
