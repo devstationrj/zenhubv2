@@ -338,3 +338,41 @@ test("Chamadas E2E: telefone, toque, atendimento, mídia P2P e câmera alternáv
   await second.close();
   assert.deepEqual(errors,[],"Erros JavaScript não tratados nas chamadas");
 });
+
+test("Presenter: salto direto em PDF de 120 páginas, limites e sincronização",async t=>{
+  const {host,member,errors}=await room(t);
+  // PDF válido, sem arquivos corporativos ou dependências externas. As páginas
+  // usam o mesmo stream de desenho; referências e xref são montadas em ASCII.
+  const count=120,stream="0.2 0.4 0.6 rg 20 20 160 220 re f\n",objects=[
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Count "+count+" /Kids ["+Array.from({length:count},(_,i)=>(i+4)+" 0 R").join(" ")+"] >>",
+    "<< /Length "+Buffer.byteLength(stream)+" >>\nstream\n"+stream+"endstream",
+    ...Array.from({length:count},()=>"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 300] /Resources << >> /Contents 3 0 R >>")
+  ];
+  let pdf="%PDF-1.4\n",offsets=[0];objects.forEach((obj,i)=>{offsets.push(Buffer.byteLength(pdf));pdf+=(i+1)+" 0 obj\n"+obj+"\nendobj\n";});
+  const xref=Buffer.byteLength(pdf);pdf+="xref\n0 "+offsets.length+"\n0000000000 65535 f \n"+offsets.slice(1).map(n=>String(n).padStart(10,"0")+" 00000 n \n").join("")+"trailer\n<< /Size "+offsets.length+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF\n";
+  await actionButton(host,"slides").click();
+  const first=await requestFor(host,"apresentar_pagina",()=>selector(host,"[data-present-file]").setInputFiles({name:"120-paginas.pdf",mimeType:"application/pdf",buffer:Buffer.from(pdf)}));
+  assert.equal(first.apresentacao.total,count);assert.equal(first.apresentacao.indice,0);
+  const jump=selector(host,"[data-present-jump]"),go=selector(host,"[data-present-go]");
+  await visible(host,"[data-page-jump]");await host.waitForFunction(()=>!document.querySelector("[data-present-jump]").disabled);
+  assert.equal(await jump.inputValue(),"1");assert.equal(await jump.getAttribute("max"),String(count));
+  assert.equal(await selector(member,"[data-present-jump]").count(),0,"Participante sem controle não possui salto global");
+  await jump.fill("100");
+  const last=await requestFor(host,"apresentar_pagina",()=>jump.press("Enter"));assert.equal(last.apresentacao.indice,99);
+  await member.waitForFunction(()=>document.querySelector("[data-slide-num]").textContent==="100 / 120");
+  await host.waitForFunction(()=>!document.querySelector("[data-present-jump]").disabled);
+  for(const invalid of ["0","121","2.5",""]){
+    await jump.fill(invalid);await go.click();
+    assert.equal(await jump.evaluate(el=>el.validity.valid),false);
+    assert.equal((await selector(host,"[data-slide-num]").textContent()).trim(),"100 / 120");
+  }
+  await jump.fill("12");await jump.press("Escape");assert.equal(await jump.inputValue(),"100");
+  await jump.fill("12");
+  const earlier=await requestFor(host,"apresentar_pagina",()=>go.click());assert.equal(earlier.apresentacao.indice,11);
+  await member.waitForFunction(()=>document.querySelector("[data-slide-num]").textContent==="12 / 120");
+  await host.waitForFunction(()=>!document.querySelector("[data-present-jump]").disabled);
+  assert.equal(await jump.inputValue(),"12");
+  await screenshot(host,"presenter-page-jump");
+  assert.deepEqual(errors,[]);
+});
