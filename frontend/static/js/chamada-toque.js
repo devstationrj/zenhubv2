@@ -8,5 +8,5 @@ function pulse(){if(mode==="incoming"){note(523.25,0,.24);note(659.25,.29,.24);n
 function stop(){clearInterval(timer);timer=null;mode=null;for(const o of nodes){try{o.stop();}catch{}}nodes.clear();}
 function start(next){if(mode===next)return;stop();mode=next;unlock();pulse();timer=setInterval(pulse,next==="incoming"?2200:3000);}
 for(const event of ["pointerdown","keydown"])document.addEventListener(event,unlock,{capture:true,once:true});
-window.addEventListener("pagehide",stop);window.ZenCallTone={start,stop,unlock};
+window.addEventListener("pagehide",stop);window.ZenCallTone={start,stop,unlock,ready:()=>ctx?.state==="running"};
 })();

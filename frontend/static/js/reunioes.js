@@ -430,7 +430,7 @@ async function poll(force=false){
   await apply(s,true);if(joined&&epoch===e&&recovered)status("Conexão com a sala restabelecida.");
  }catch(err){
   if(!joined||epoch!==e)return;
-  if([401,403,404,409].includes(err.status)){cleanup();status("Acesso à sala encerrado. Entre novamente se ainda estiver autorizado.");return;}
+  if([401,403,404,409].includes(err.status)){cleanup();status(particular?"Chamada encerrada.":"Acesso à sala encerrado. Entre novamente se ainda estiver autorizado.");if(particular){const join=$("[data-join]");join.disabled=true;join.textContent="Chamada encerrada";}return;}
   failures++;nextPollAt=Date.now()+core.nextPollDelay(failures);
   if(Date.now()-lastPollOK>=45000){cleanup();status("Não foi possível restabelecer a conexão. Entre novamente na reunião.");return;}
   reconnectNotice("Conexão com a sala instável · tentando restabelecer ("+failures+").");

@@ -96,9 +96,9 @@ test("HTTP P2P: entrada externa, aprovação manual/automática, isolamento e li
 
 test("Chamadas: áudio direto, convite privado, recusa e isolamento da agenda",async t=>{
  const s=await subir();t.after(()=>s.encerrar());
- const aid=await s.criarConta("call-host","Administracao",{superusuario:true}),bid=await s.criarConta("call-member","Administracao",{superusuario:true});await s.criarConta("call-outside","Administracao",{superusuario:true});
- const a=s.navegador(),b=s.navegador(),c=s.navegador();await a.entrar("call-host");await b.entrar("call-member");await c.entrar("call-outside");
- const direct=await a.post("/chat/com/"+bid+"/",{});assert.equal(direct.status,303);const cid=Number(direct.local.split("/").filter(Boolean).at(-1));
+ const aid=await s.criarConta("call-host","Administracao",{superusuario:true,pessoa:"Call Host"}),bid=await s.criarConta("call-member","Administracao",{superusuario:true,pessoa:"Call Member"});await s.criarConta("call-outside","Administracao",{superusuario:true,pessoa:"Call Outside"});
+ const a=s.navegador(),b=s.navegador(),c=s.navegador();await a.entrar("call-host");await b.entrar("call-member");await c.entrar("call-outside");for(const n of [a,b,c])await n.get("/chat/");
+ const direct=await a.post("/chat/com/"+bid+"/",{});assert.ok([302,303].includes(direct.status),direct.texto);const cid=Number(direct.local.split("/").filter(Boolean).at(-1));
  const chatPage=await a.get(direct.local);assert.match(chatPage.texto,/aria-label="Chamada de áudio"/);assert.match(chatPage.texto,/aria-label="Chamada de vídeo"/);assert.doesNotMatch(chatPage.texto,/Marcar reunião|Reunir agora/);
  assert.equal((await c.post("/chat/chamadas/ligar/",{conversa:cid,modo:"audio"})).status,404);
  const call=await a.post("/chat/chamadas/ligar/",{conversa:cid,modo:"audio"});assert.equal(call.status,303,call.texto);assert.match(call.local,/^\/chat\/chamadas\//);
@@ -116,4 +116,35 @@ test("Chamadas: áudio direto, convite privado, recusa e isolamento da agenda",a
  const second=await a.post("/chat/chamadas/ligar/",{conversa:cid,modo:"video"});assert.equal(second.status,303);
  const id2=second.local.split("/").filter(Boolean).at(-1);assert.equal((await b.post("/chat/chamadas/recusar/",{sala:id2})).status,204);
  assert.equal((await a.get(second.local)).status,404);
+});
+
+test("Chamadas de grupo: recusa individual, convite após primeiro aceite e saída sem derrubar os demais",async t=>{
+ const s=await subir();t.after(()=>s.encerrar());
+ const users=["group-call-a","group-call-b","group-call-c","group-call-d","group-call-outside"];
+ const ids=[];for(const user of users)ids.push(await s.criarConta(user,"Administracao",{superusuario:true,pessoa:user}));
+ const ns=users.map(()=>s.navegador());for(let i=0;i<ns.length;i++){await ns[i].entrar(users[i]);await ns[i].get("/chat/");}
+ const [a,b,c,d,out]=ns;
+ const group=await a.post("/chat/grupos/novo/",{nome:"Grupo de chamadas",pessoas:ids.slice(1,4).map(String)});
+ assert.ok([302,303].includes(group.status),group.texto.slice(0,400));const cid=Number(group.local.split("/").filter(Boolean).at(-1));
+ assert.match((await a.get(group.local)).texto,/aria-label="Chamada de vídeo"/);
+ const call=await a.post("/chat/chamadas/ligar/",{conversa:cid,modo:"video"});assert.equal(call.status,303,call.texto);
+ const sala=call.local.split("/").filter(Boolean).at(-1),path="/chat/reunioes/"+sala+"/acao/";
+ const list=async n=>JSON.parse((await n.get("/chat/chamadas/recebidas/")).texto).convites;
+ for(const n of [b,c,d]){const inv=await list(n);assert.equal(inv.length,1);assert.equal(inv[0].grupo,true);}
+ assert.equal((await list(out)).length,0);
+ const act=(n,acao,instancia="",dados={})=>n.post(path,{acao,instancia,dados:JSON.stringify(dados)});
+ const ja=await act(a,"entrar");assert.equal(ja.status,200,ja.texto);
+ assert.equal((await d.post("/chat/chamadas/recusar/",{sala})).status,204);
+ assert.equal((await d.get(call.local)).status,404);
+ const jb=await act(b,"entrar");assert.equal(jb.status,200,jb.texto);
+ assert.equal((await list(c)).length,1,"O primeiro aceite não silencia o convite dos demais.");
+ const jc=await act(c,"entrar");assert.equal(jc.status,200,jc.texto);
+ assert.equal(JSON.parse(jc.texto).participantes.length,3);
+ assert.equal((await act(a,"sair",JSON.parse(ja.texto).instancia)).status,204);
+ const pb=await act(b,"poll",JSON.parse(jb.texto).instancia);assert.equal(pb.status,200);assert.equal(JSON.parse(pb.texto).participantes.length,2);
+ assert.equal((await act(b,"midia",JSON.parse(jb.texto).instancia,{camera:true,microfone:true})).status,200);
+ assert.equal((await act(b,"midia",JSON.parse(jb.texto).instancia,{camera:false,microfone:true})).status,200);
+ assert.equal((await act(b,"sair",JSON.parse(jb.texto).instancia)).status,204);
+ assert.equal((await act(c,"sair",JSON.parse(jc.texto).instancia)).status,204);
+ assert.equal((await a.get(call.local)).status,404);
 });

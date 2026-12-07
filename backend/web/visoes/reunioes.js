@@ -69,7 +69,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     limpar();const id=req.params.sala;
     if(terminadas.has(id))return null;
     let r=salas.get(id);
-    if(r)return !r.encerrada&&await callAllowed(r,req)?r:null;
+    if(r){if(!r.encerrada&&await callAllowed(r,req))return r;if(r.tipo==="particular"&&r.presentes.has(req.usuario.id))retirarPresenca(r,req.usuario.id);return null;}
     if(!/^[0-9a-f-]{36}$/.test(id)||typeof banco.um!=="function")return null;
     const a=await banco.um("SELECT a.* FROM core_meet_agenda a JOIN core_meet_convite c ON c.reuniao_id=a.id WHERE a.id=? AND c.usuario_id=? AND a.encerrada=0",[id,req.usuario.id]);
     if(!a||Number(a.fim)<=Date.now())return null;
