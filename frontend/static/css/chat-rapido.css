@@ -22,3 +22,5 @@
 [data-expanded="true"]>.zen-setores-itens{grid-template-rows:1fr;opacity:1}
 .zen-setores-detalhes:not([data-animar])>.zen-setores-itens,.zen-setores-detalhes:not([data-animar]) .zen-setor-vertical{transition:none}
 @media(prefers-reduced-motion:reduce){.zen-setores-itens,.zen-setor-vertical{transition:none!important}}
+
+.zen-call-actions{display:inline-flex;gap:4px;align-items:center}.zen-call-actions button:hover{color:var(--accent);background:var(--surface-2)}.zen-incoming .actions{flex-wrap:wrap}.zen-incoming>strong{font-size:16px}.zen-incoming>span{overflow-wrap:anywhere}

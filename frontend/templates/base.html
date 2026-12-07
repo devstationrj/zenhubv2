@@ -118,7 +118,7 @@
           <span class="topo-contador" data-contador hidden>0</span>
         </button>
         <div class="topo-painel zen-chat-painel" hidden>
-          <div class="zen-chat-atalhos"><a href="/chat/">Conversas</a><a href="/chat/reunioes/">Reuniões</a><button type="button" data-chat-fechar aria-label="Fechar chat">×</button></div><div class="topo-painel-corpo" data-vivo data-vivo-url="{{ url('balao_do_chat') }}?parcial=balao" data-vivo-assunto="chat:{{ usuario.id }} notificacoes:{{ usuario.id }}" data-gaveta-bloco><div class="empty">Carregando…</div></div>
+          <div class="zen-chat-atalhos"><a href="/chat/">Conversas</a><button type="button" data-chat-fechar aria-label="Fechar chat">×</button></div><div class="topo-painel-corpo" data-vivo data-vivo-url="{{ url('balao_do_chat') }}?parcial=balao" data-vivo-assunto="chat:{{ usuario.id }} notificacoes:{{ usuario.id }}" data-gaveta-bloco><div class="empty">Carregando…</div></div>
           <section data-chat-rapido hidden></section>
         </div>
       </div>
@@ -156,7 +156,7 @@
 {# O mosaico e a esteira do Mural (frontend/fonte/mural.jsx). #}
 {% if aba == "mural" %}<script src="{{ estatico('js/mural-react.js') }}" defer></script>{% endif %}
 {% if usuario and not senha_provisoria %}<script src="{{ estatico('js/topo.js') }}" defer></script>{% endif %}
-{% if usuario and not senha_provisoria and ve_aba("chat") %}<script src="{{ estatico('js/chat-rapido.js') }}" defer></script><script src="{{ estatico('js/chat-setores.js') }}" defer></script><script src="{{ estatico('js/chamada-entrada.js') }}" defer></script><script src="{{ estatico('js/reuniao-janela.js') }}" defer></script>{% endif %}
+{% if usuario and not senha_provisoria and ve_aba("chat") %}<script src="{{ estatico('js/chat-rapido.js') }}" defer></script><script src="{{ estatico('js/chat-setores.js') }}" defer></script><script src="{{ estatico('js/chamada-toque.js') }}" defer></script><script src="{{ estatico('js/chamada-entrada.js') }}" defer></script><script src="{{ estatico('js/reuniao-janela.js') }}" defer></script>{% endif %}
 <script src="{{ estatico('js/perfil.js') }}" defer></script>
 </body>
 </html>
