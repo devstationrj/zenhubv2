@@ -244,3 +244,83 @@ test("Presenter: página vertical, navegação local e anotações após zoom",a
     assert.deepEqual(errors,[]);
   }catch(error){await screenshot(host,"presenter-portrait-failure").catch(()=>{});throw error;}
 });
+
+test("Chamadas E2E: telefone, toque, atendimento, mídia P2P e câmera alternável",async t=>{
+  assert.ok(!process.env.RENDER&&!process.env.TESTE_BANCO&&process.env.NODE_ENV!=="production","Somente ambiente descartável");
+  const app=await subir({env:{ZEN_MEET_SFU:"0"}});
+  let browser;
+  t.after(async()=>{try{await browser?.close();}finally{await app.encerrar();}});
+  await app.criarConta("call-e2e-host","Administracao",{superusuario:true,pessoa:"Caller"});
+  const memberId=await app.criarConta("call-e2e-member","Administracao",{superusuario:true,pessoa:"Receiver"});
+  const a=app.navegador(),b=app.navegador();
+  for(const [nav,user] of [[a,"call-e2e-host"],[b,"call-e2e-member"]]){
+    assert.ok([302,303].includes((await nav.entrar(user)).status));
+    assert.equal((await nav.get("/chat/reunioes/")).status,200);
+  }
+  const direct=await a.post("/chat/com/"+memberId+"/",{});
+  assert.ok([302,303].includes(direct.status),direct.texto.slice(0,250));
+  browser=await chromium.launch({headless:true,args:["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream"]});
+  const errors=[];
+  async function context(nav){
+    const ctx=await browser.newContext({viewport:{width:1440,height:900},locale:"pt-BR",permissions:["microphone","camera"]});
+    await ctx.addCookies([...nav.cookies].map(([name,value])=>({name,value,url:app.base})));
+    await ctx.route("**/*",route=>{const u=new URL(route.request().url());return u.origin===app.base||["data:","blob:"].includes(u.protocol)?route.continue():route.abort();});
+    await ctx.addInitScript(()=>{
+      window.__callTest={notes:[],peers:[]};
+      const create=AudioContext.prototype.createOscillator;
+      AudioContext.prototype.createOscillator=function(){
+        const oscillator=create.call(this),start=oscillator.start.bind(oscillator);
+        oscillator.start=function(...args){window.__callTest.notes.push(this.frequency.value);return start(...args);};
+        return oscillator;
+      };
+      const Peer=window.RTCPeerConnection;
+      window.RTCPeerConnection=class extends Peer{constructor(...args){super(...args);window.__callTest.peers.push(this);}};
+    });
+    ctx.on("page",p=>p.on("pageerror",e=>errors.push(e.message)));
+    return ctx;
+  }
+  const ca=await context(a),cb=await context(b),host=await ca.newPage(),member=await cb.newPage();
+  await host.goto(app.base+direct.local);await member.goto(app.base+direct.local);
+  await visible(host,'[data-call-start] button[value="audio"]');
+  assert.equal(await host.locator('[title="Marcar reunião"]').count(),0);
+  // Um gesto no navegador permite o áudio, como em uma sessão normal do Zen.
+  await member.locator("body").click({position:{x:5,y:5}});
+  await member.waitForFunction(()=>window.ZenCallTone?.ready()===true);
+  const [calling]=await Promise.all([host.waitForEvent("popup"),host.locator('[data-call-start] button[value="audio"]').click()]);
+  await calling.waitForURL("**/chat/chamadas/*/");
+  await visible(calling,'[data-meet][data-call-kind="audio"]');
+  await requestFor(calling,"entrar",()=>calling.locator("[data-join]").click());
+  await visible(calling,"[data-live]");
+  await calling.waitForFunction(()=>window.__callTest.notes.includes(440));
+  await visible(member,".zen-incoming");
+  await member.waitForFunction(()=>window.__callTest.notes.includes(523.25));
+  const [receiving]=await Promise.all([member.waitForEvent("popup"),member.locator(".zen-incoming a").click()]);
+  await receiving.waitForURL("**/chat/chamadas/*/");
+  await requestFor(receiving,"entrar",()=>receiving.locator("[data-join]").click());
+  await visible(receiving,"[data-live]");
+  const inbound=(page,kind)=>page.waitForFunction(async kind=>{
+    for(const peer of window.__callTest.peers){
+      const stats=await peer.getStats();
+      for(const s of stats.values())if(s.type==="inbound-rtp"&&(s.kind||s.mediaType)===kind&&s.bytesReceived>0)return true;
+    }
+    return false;
+  },kind,{timeout:25000});
+  await Promise.all([inbound(calling,"audio"),inbound(receiving,"audio")]);
+  await calling.waitForFunction(()=>document.querySelector('[data-action="cam"]')?.getAttribute("aria-pressed")==="false");
+  await actionButton(calling,"cam").click();
+  await receiving.waitForFunction(()=>!!document.querySelector(".zen-meet-tile:not(.is-local).has-video"));
+  await inbound(receiving,"video");
+  await actionButton(calling,"cam").click();
+  await receiving.waitForFunction(()=>!document.querySelector(".zen-meet-tile:not(.is-local).has-video"));
+  await screenshot(receiving,"call-audio-e2e");
+  await actionButton(receiving,"leave").click();
+  await calling.waitForFunction(()=>document.querySelector("[data-status]")?.textContent.includes("Chamada encerrada"));
+  await member.locator(".zen-incoming").waitFor({state:"hidden"});
+  const [second]=await Promise.all([host.waitForEvent("popup"),host.locator('[data-call-start] button[value="video"]').click()]);
+  await second.waitForURL("**/chat/chamadas/*/");
+  await visible(member,".zen-incoming");
+  await member.locator(".zen-incoming button").filter({hasText:"Recusar"}).click();
+  await member.locator(".zen-incoming").waitFor({state:"hidden"});
+  await second.close();
+  assert.deepEqual(errors,[],"Erros JavaScript não tratados nas chamadas");
+});
