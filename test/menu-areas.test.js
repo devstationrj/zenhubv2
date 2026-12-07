@@ -114,7 +114,7 @@ test("chat: a conversa e a mensagem levam a marcação do menu", async () => {
   const html = (await ana.get(`/chat/${conversa}/`)).texto;
   assert.match(html, /js\/menu-chat\.js/);
   assert.match(html, new RegExp(`data-conversa-item="${conversa}"[^>]*data-menu-contexto="conversa" data-menu-abrir="/chat/${conversa}/" data-menu-apagar="/chat/${conversa}/apagar/" data-menu-apagar-rotulo="(Apagar|Limpar) conversa"`));
-  assert.match(html, /data-mensagem="(\d+)" data-menu-contexto="mensagem" data-menu-reagir="\/chat\/mensagens\/\1\/reagir\/"/);
+  assert.match(html, /data-mensagem="(\d+)"[^>]* data-menu-contexto="mensagem" data-menu-reagir="\/chat\/mensagens\/\1\/reagir\/"/);
   // Apagar a conversa pelo menu abre a confirmação: o GET não apaga nada.
   assert.equal((await ana.get(`/chat/${conversa}/apagar/`)).status, 200);
   assert.match((await ana.get(`/chat/${conversa}/`)).texto, /Bom dia, pessoal/);

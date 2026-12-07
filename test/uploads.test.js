@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
 import os from "node:os";
+import http from "node:http";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 
@@ -310,8 +311,19 @@ describe("quem enxerga as artes", () => {
     const antes = arquivosNaPasta().length;
     const visitante = app.navegador();
     await visitante.get("/contas/entrar/"); // tem sessao e token, mas nao entrou
-    const r = await visitante.postArquivo(NOVO, campos({ titulo: "De fora" }), { buffer: PNG });
-    assert.equal(r.status, 403);
+    // Envia só os cabeçalhos de um multipart: o servidor precisa recusar
+    // antes de consumir o corpo. Evita a corrida EPIPE do fetch ao enviar bytes
+    // enquanto a conexão está sendo encerrada de propósito.
+    const status = await new Promise((resolve,reject) => {
+      const req = http.request(app.base + NOVO, {method:"POST", headers:{
+        "Content-Type":"multipart/form-data; boundary=zen-teste", "Content-Length":1024,
+        Cookie:[...visitante.cookies].map(([k,v])=>`${k}=${v}`).join("; "),
+      }}, res => {res.resume();res.on("end",()=>{resolve(res.statusCode);req.destroy();});});
+      req.on("error",reject);
+      req.setTimeout(5000,()=>req.destroy(new Error("Servidor aguardou corpo de visitante não autenticado")));
+      req.flushHeaders();
+    });
+    assert.equal(status, 403);
     assert.equal(arquivosNaPasta().length, antes);
     assert.ok(!(await app.banco.um("SELECT id FROM core_cartao WHERE titulo = 'De fora'")));
   });

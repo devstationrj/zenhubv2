@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { registrarReunioes } from "../backend/web/visoes/reunioes.js";
 test("P2P: 80 convidados, 6 vagas simultâneas e máximo de 100 pessoas na lista",async()=>{
- const routes=new Map(),app={get:(p,...h)=>{for(const route of [].concat(p))routes.set("GET "+route,h.at(-1));},post:(p,...h)=>{for(const route of [].concat(p))routes.set("POST "+route,h.at(-1));}};
+ const routes=new Map(),app={use:(handler)=>{assert.equal(typeof handler,"function");assert.equal(handler.length,4);},get:(p,...h)=>{for(const route of [].concat(p))routes.set("GET "+route,h.at(-1));},post:(p,...h)=>{for(const route of [].concat(p))routes.set("POST "+route,h.at(-1));}};
  const agendas=new Map(),convites=new Map(),equipes=new Set();
  const pessoas=Array.from({length:110},(_,i)=>({id:i+1,username:"teste"+(i+1),pessoa:"Pessoa "+(i+1)}));
  const banco={consultar:async(sql,p)=>sql.includes("SELECT usuario_id FROM core_meet_convite")?[...(convites.get(p[0])||[])].map(usuario_id=>({usuario_id})):pessoas.filter(x=>x.id!==p?.[0]),

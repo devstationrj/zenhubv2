@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { registrarReunioes } from "../backend/web/visoes/reunioes.js";
 
 test("SFU: capacidade configurável, tokens apenas por convite e moderação no servidor",async()=>{
- const rotas=new Map(),app={get:(p,...h)=>{for(const route of [].concat(p))rotas.set("GET "+route,h.at(-1));},post:(p,...h)=>{for(const route of [].concat(p))rotas.set("POST "+route,h.at(-1));}};
+ const rotas=new Map(),app={use:(handler)=>{assert.equal(typeof handler,"function");assert.equal(handler.length,4);},get:(p,...h)=>{for(const route of [].concat(p))rotas.set("GET "+route,h.at(-1));},post:(p,...h)=>{for(const route of [].concat(p))rotas.set("POST "+route,h.at(-1));}};
  const chamadas=[];
  const media={sdkFile:"teste",criar:async(...a)=>chamadas.push(["criar",...a]),token:async(id,uid)=>({url:"ws://local",token:"teste-"+uid}),silenciar:async(...a)=>chamadas.push(["mute",...a]),retirar:async()=>{},encerrar:async(...a)=>chamadas.push(["fim",...a])};
  // Banco sintético para o diretório nativo, sem credenciais ou SDK.

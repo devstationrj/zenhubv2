@@ -61,7 +61,7 @@ describe("novo grupo", () => {
     grupo = Number(/\/chat\/(\d+)\//.exec(r.local)[1]);
     const tela = html((await ana.get(`/chat/${grupo}/`)).texto);
     assert.match(tela, /<b>Campanha de Natal<\/b><small>3 pessoas · encerra em \d\d\/\d\d<\/small>/, "o cabecalho");
-    assert.match(tela, /data-secao="grupos"[\s\S]*data-conversa-item="\d+" data-nome="campanha de natal"/, "ja esta na secao Grupos");
+    assert.match(tela, /data-secao="grupos"[\s\S]*data-conversa-item="\d+"[^>]* data-nome="campanha de natal"/, "ja esta na secao Grupos");
     assert.match(tela, /Ver membros \(3\)/);
     assert.match(tela, /Renomear/);
     assert.match(tela, /data-rotulo="Encerrar grupo"/);

@@ -175,7 +175,9 @@ test("migracao 0041 preserva membros legados, saidas e idempotencia sem admitir 
     await banco.inserir("core_conversapessoa", saiu);
     await banco.inserir("core_conversapessoa", { ...saiu, saiu_em: null });
     await banco.inserir("core_conversapessoa", { conversa_id: antiga, pessoa_id: semConta, entrou_em: agora, saiu_em: null });
-    assert.deepEqual(await migrar(banco), ["0041_grupos_com_participacao_explicita"]);
+    const esperadas = MIGRACOES.filter(m => m.id >= "0041").map(m => m.id);
+    assert.equal(esperadas[0], "0041_grupos_com_participacao_explicita");
+    assert.deepEqual(await migrar(banco), esperadas);
     const antes = await banco.consultar("SELECT * FROM core_conversapessoa WHERE conversa_id = ? ORDER BY id", [antiga]);
     assert.ok(antes.some((p) => p.pessoa_id === ana && p.usuario_id === anaId && !p.saiu_em));
     assert.equal(antes.find((p) => p.pessoa_id === semConta).usuario_id, null);
@@ -210,7 +212,7 @@ test("criar conta em pessoa antes sem acesso nao herda grupos da equipe nem conv
   await nova.entrar("nova-conta-vinculada");
   await nova.get("/contas/senha/");
   const trocada = await nova.post("/contas/senha/", { atual: SENHA, nova: "Escolhida-Por-Mim-2026!", repetir: "Escolhida-Por-Mim-2026!" });
-  assert.equal(trocada.status, 302, trocada.texto);
+  assert.equal(trocada.status, 303, trocada.texto);
   assert.equal((await nova.get(`/chat/${reservado}/`)).status, 404);
   assert.equal(await chat.acessoAConversa(app.banco, await carregarUsuario(app.banco, novoUsuario.id), reservado), null);
   await grupos.adicionarPessoas(app.banco, reservado, [semConta]);

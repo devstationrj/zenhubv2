@@ -20,7 +20,7 @@ test("reunião agendada permanece no banco e chamada privada exige convite",asyn
    if(sql.includes("UPDATE core_meet_agenda"))agendadas.get(p[0]).encerrada=1;},
   async transacao(f){return f(this);}
  };
- const app={get:(p,...h)=>{for(const route of [].concat(p))rotas.set("GET "+route,h.at(-1));},post:(p,...h)=>{for(const route of [].concat(p))rotas.set("POST "+route,h.at(-1));}};
+ const app={use:(handler)=>{assert.equal(typeof handler,"function");assert.equal(handler.length,4);},get:(p,...h)=>{for(const route of [].concat(p))rotas.set("GET "+route,h.at(-1));},post:(p,...h)=>{for(const route of [].concat(p))rotas.set("POST "+route,h.at(-1));}};
  registrarReunioes(app,{banco,config:{debug:true,meetMaxRooms:12,meetMaxParticipants:36},env:{}});
  const base="/chat/reunioes/";
  async function run(k,uid,body={},params={},query={}){const res={codigo:200,dados:null,status(n){this.codigo=n;return this;},json(d){this.dados=d;return this;},sendStatus(n){this.codigo=n;return this;},redirect(n,u){this.codigo=n;this.dados=u;return this;},renderizar(p,d){this.dados=d;return this;}};await rotas.get(k)({usuario:{id:uid,username:pessoas[uid-1].username},body,params,query,headers:{},path:k.split(" ")[1].replace(":sala",params.sala||""),sessao:{idHash:"sessao-"+uid}},res);return res;}
