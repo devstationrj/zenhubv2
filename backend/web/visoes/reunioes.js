@@ -13,6 +13,7 @@ import * as chat from "../../dominio/chat.js";
 import { SETORES } from "../../dominio/corporativo.js";
 import { idDe } from "./comum.js";
 import { criarMidiaReuniao } from "../meet-media.js";
+import { iceParaPresenca } from "../meet-turn.js";
 import { guardarReuniao } from "../../dominio/agenda-reunioes.js";
 import { chamadoOrigem } from "../../dominio/integracoes-ux.js";
 import { intervaloAgendado, disponibilidadeReunioes } from "../../dominio/disponibilidade.js";
@@ -433,7 +434,9 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     const r=await sala(req);if(!r)return fail(res,"Sala inexistente ou expirada.",404);
     if(req.path.startsWith(chamadas)&&r.tipo!=="particular")return fail(res,"Chamada inexistente.",404);
     if(req.path.startsWith(base)&&r.tipo==="particular")return res.redirect(303,callLink(r.id));
+    if(usaSfu(r)&&!media)return fail(res,"Servidor SFU indisponível para esta reunião.",503);
     const googlePicker=r.host===req.usuario.id&&r.tipo!=="particular"?config.meetGooglePicker:null;
+    if(usaSfu(r)&&media?.origins?.length){const csp=res.get("Content-Security-Policy");if(typeof csp==="string")res.set("Content-Security-Policy",csp.replace("connect-src 'self'","connect-src 'self' "+media.origins.join(" ")));}
     if(googlePicker)cabecalhosMeetGoogle(res);
     return res.renderizar("paginas/reuniao.html",{google_picker:googlePicker,aba:"chat",titulo:r.tipo==="particular"&&!r.grupo&&r.host!==req.usuario.id?"Chamada · "+r.hostNome:r.titulo,chamada_modo:r.chamadaModo||null,chamada_grupo:!!r.grupo,chamada_conversa:r.conversa||null,sala_id:r.id,sala_host:r.host===req.usuario.id,piloto_externo:pilotoExterno&&r.tipo!=="particular"&&!usaSfu(r),expira:r.expira,modo_sfu:usaSfu(r),limite:r.limite,total_convidados:r.convidados.size,particular:r.tipo==="particular",disponivel:r.inicio<=Date.now(),inicio_texto:formato(r.inicio)});
   });
@@ -456,7 +459,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
       if(!capacidade.vagaPresenca(r))return fail(res,"Limite de conexões simultâneas do ambiente atingido. Tente novamente mais tarde.",429);
       const instancia=randomUUID();
       r.presentes.set(uid,{id:uid,nome:ator.nome,externo:ator.externo,instancia,sessaoHash:req.sessao.idHash,ultimo:Date.now(),mao:false,mute:0,consent:false,fila:[]});
-      try{await prepararMidia(r);if(r.encerrada||!salas.has(r.id)){if(midiaSala(r)&&r.midiaCriada)await media.encerrar(r.id).catch(()=>{});return fail(res,"Chamada encerrada.",409);}const credenciais=midiaSala(r)?await media.token(r.id,uid,ator.nome):null;if(r.encerrada||salas.get(r.id)!==r||r.presentes.get(uid)?.instancia!==instancia)return fail(res,"Presença expirada.",409);if(r.tipo==="particular"&&uid!==r.host){r.pendentes.delete(uid);r.aceitos.add(uid);r.chamada="aceita";}return res.json({instancia,...state(r),credenciais});}catch{if(r.presentes.get(uid)?.instancia===instancia)retirarPresenca(r,uid);return fail(res,"Não foi possível autorizar a mídia.",503);}
+      try{await prepararMidia(r);if(r.encerrada||!salas.has(r.id)){if(midiaSala(r)&&r.midiaCriada)await media.encerrar(r.id).catch(()=>{});return fail(res,"Chamada encerrada.",409);}const credenciais=midiaSala(r)?await media.token(r.id,uid,ator.nome):null;if(r.encerrada||salas.get(r.id)!==r||r.presentes.get(uid)?.instancia!==instancia)return fail(res,"Presença expirada.",409);if(r.tipo==="particular"&&uid!==r.host){r.pendentes.delete(uid);r.aceitos.add(uid);r.chamada="aceita";}const iceServers=usaSfu(r)?[]:iceParaPresenca(config.meetTurn,r,instancia);return res.json({instancia,...state(r),credenciais,iceServers});}catch{if(r.presentes.get(uid)?.instancia===instancia)retirarPresenca(r,uid);return fail(res,"Não foi possível autorizar a mídia.",503);}
     }
     const p=r.presentes.get(uid);
     if(!mesmaSessao(p,req)||p.instancia!==req.body.instancia){void auditarMeet({ator:uid,evento:"presenca_negada",tipo:"sala",alvo:r.id,status:409});return fail(res,"Entre novamente na sala.",409);}
