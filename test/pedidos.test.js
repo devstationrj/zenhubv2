@@ -94,7 +94,9 @@ describe("pedir acesso", () => {
 
 describe("aceitar e recusar na Administracao", () => {
   test("so quem administra ve e decide", async () => {
-    const r = await admin.get("/administracao/");
+    const r = await admin.get("/administracao/?secao=pedidos");
+    assert.equal(r.status, 200);
+    assert.equal((await editor.get("/administracao/?secao=pedidos")).status, 403);
     assert.match(r.texto, /Pedidos de acesso/);
     assert.match(r.texto, /ana\.lima@zen\.com/);
     const [p] = await pedidos();
@@ -114,7 +116,7 @@ describe("aceitar e recusar na Administracao", () => {
     const [p] = await pedidos();
     const r = await admin.post(`/administracao/pedidos/${p.id}/aceitar/`, { nivel: "Marketing" });
     assert.equal(r.status, 302);
-    assert.equal(r.local, "/administracao/");
+    assert.equal(r.local, "/administracao/?secao=pedidos");
 
     const c = await conta("ana.lima@zen.com");
     assert.ok(c);

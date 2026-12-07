@@ -64,12 +64,12 @@ describe("abas em desenvolvimento", () => {
     assert.equal((await dono.get("/chat/")).status, 302, "o chat abre a conversa geral");
 
     // O administrador comum nem ve o bloco, e a rota recusa.
-    assert.ok(!(await admin.get("/administracao/")).texto.includes("Abas em desenvolvimento"));
+    assert.ok(!(await admin.get("/administracao/?secao=permissoes")).texto.includes("Abas em desenvolvimento"));
     await admin.get("/administracao/");
     assert.equal((await admin.post("/administracao/abas/conexoes/", { visivel: "1" })).status, 403);
 
     await dono.get("/administracao/");
-    assert.match((await dono.get("/administracao/")).texto, /Abas em desenvolvimento/);
+    assert.match((await dono.get("/administracao/?secao=permissoes")).texto, /Abas em desenvolvimento/);
     const r = await dono.post("/administracao/abas/conexoes/", { visivel: "1" });
     assert.equal(r.status, 302);
     assert.equal((await editor.get("/conexoes/")).status, 200, "liberada, todo mundo abre");

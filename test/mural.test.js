@@ -174,12 +174,13 @@ describe("mural", () => {
     assert.equal((await admin.post("/mural/999999/fixar/")).status, 404);
 
     // A Visao geral mostra os ultimos avisos (o Caio nem tem Visao geral: a equipe dele
-    // bloqueou tudo, e a raiz o leva ao Mural, a primeira aba que sobra).
+    // bloqueou tudo, e a raiz o leva a Chamados, primeira aba geral do menu atual).
     const visao = html((await leitor.get("/")).texto);
     assert.match(visao, /data-fonte="tudo mural"[\s\S]*Festa de fim de ano/);
     const raiz = await caio.get("/");
     assert.equal(raiz.status, 302);
-    assert.match(raiz.texto, /\/mural\//);
+    assert.equal(raiz.local, "/chamados/");
+    assert.equal((await caio.get("/mural/")).status, 200);
 
     // Excluir leva a capa do disco e some para todo mundo.
     await ana.get(`/mural/${festa.id}/excluir/`);

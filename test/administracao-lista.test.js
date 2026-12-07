@@ -262,7 +262,7 @@ test("editar, bloquear e excluir devolvem aos filtros e à página de onde a aç
   assert.ok(linha, "a pessoa está na segunda página do filtro");
   const editar = linkDaAcao(linha, id, "editar");
   const volta = new URL(editar, app.base).searchParams.get("next");
-  assert.equal(volta, "/administracao/?q=a&situacao=sem_acesso&por_pagina=6&pagina=2#pessoas-acessos");
+  assert.equal(volta, "/administracao/?secao=pessoas&q=a&situacao=sem_acesso&por_pagina=6&pagina=2#pessoas-acessos");
   const formulario = await admin.get(editar);
   assert.equal(formulario.status, 200);
   assert.equal(campoEscondido(formulario.texto, "next"), volta);
@@ -281,7 +281,7 @@ test("editar, bloquear e excluir devolvem aos filtros e à página de onde a aç
   const bloqueio = new RegExp(`<form\\b(?=[^>]*action="/administracao/${diego.id}/acesso/")[^>]*>([\\s\\S]*?)<\\/form>`).exec(comConta);
   assert.ok(bloqueio);
   const voltaDoBloqueio = campoEscondido(bloqueio[1], "next");
-  assert.equal(voltaDoBloqueio, "/administracao/?q=a&situacao=todos&por_pagina=6&pagina=1#pessoas-acessos");
+  assert.equal(voltaDoBloqueio, "/administracao/?secao=pessoas&q=a&situacao=todos&por_pagina=6&pagina=1#pessoas-acessos");
   for (const ativo of [1, 0]) {
     const r = await admin.post(`/administracao/${diego.id}/acesso/`, { next: voltaDoBloqueio });
     assert.equal(r.status, 302);
@@ -337,7 +337,7 @@ test("redefinir senha preserva os filtros do menu, do formulário e do retorno",
   const linha = linhasDe(await lista("q=diego&situacao=bloqueados&por_pagina=10&pagina=1"))[0].html;
   const senha = linkDaAcao(linha, diego.id, "senha");
   const volta = new URL(senha, app.base).searchParams.get("next");
-  assert.equal(volta, "/administracao/?q=diego&situacao=bloqueados&por_pagina=10&pagina=1#pessoas-acessos");
+  assert.equal(volta, "/administracao/?secao=pessoas&q=diego&situacao=bloqueados&por_pagina=10&pagina=1#pessoas-acessos");
 
   const formulario = await admin.get(senha);
   assert.equal(formulario.status, 200);

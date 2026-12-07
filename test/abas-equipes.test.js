@@ -45,7 +45,7 @@ test("Administração oferece todas as abas, agrupadas, e controle de Corporativ
   assert.equal(pagina.status, 200);
   for (const aba of todas) assert.ok(pagina.texto.includes(`name="abas" value="${aba}"`), aba);
   assert.match(pagina.texto, /Corpora/); assert.match(pagina.texto, /várias equipes/);
-  assert.match((await nav.dono.get("/administracao/")).texto, /Abas por equipe/);
+  assert.match((await nav.dono.get("/administracao/?secao=permissoes")).texto, /Abas por equipe/);
 });
 
 test("só superusuário configura; POST exige CSRF, equipe válida, aba conhecida e versão atual", async () => {
@@ -95,21 +95,22 @@ test("múltiplas equipes combinam liberações; remover vínculo retira permiss�
 });
 
 test("conta sem equipe não vê nada e cai no perfil; raiz redireciona ao primeiro destino permitido", async () => {
-  // O Mural e da empresa inteira (03/11/2026): ele vem antes de Equipe no menu e nunca
-  // e bloqueado, entao a raiz cai nele mesmo com tudo o mais desligado.
+  // Chamados e Mural são abas gerais; Chamados é a primeira no menu atual.
   await configurar(["equipe"]);
-  assert.equal((await nav.ana.get("/")).local, "/mural/");
+  assert.equal((await nav.ana.get("/")).local, "/chamados/");
   assert.equal((await nav.ana.get("/equipe/")).status, 200);
   // Conta sem equipe nao ve aba nenhuma (05/11/2026): a raiz cai no perfil.
   assert.equal((await nav.solto.get("/agenda/")).status, 404);
   assert.equal((await nav.solto.get("/mural/")).status, 404);
+  assert.equal((await nav.solto.get("/chamados/")).status, 404);
   assert.equal((await nav.solto.get("/")).local, "/contas/perfil/");
   assert.match((await nav.solto.get("/contas/perfil/")).texto, /ainda não está em uma equipe/);
   await configurar([]);
-  assert.equal((await nav.ana.get("/")).local, "/mural/");
+  assert.equal((await nav.ana.get("/")).local, "/chamados/");
   assert.equal((await nav.ana.get("/mural/")).status, 200);
   assert.equal((await nav.ana.get("/contas/perfil/")).status, 200);
-  assert.equal((await nav.ana.get("/contas/senha/")).status, 200);
+  assert.equal((await nav.ana.get("/contas/senha/")).local, "/contas/sessoes/#senha");
+  assert.equal((await nav.ana.get("/contas/sessoes/")).status, 200);
 });
 
 test("Equipe mostra só o organograma próprio; query não entra na equipe de outra pessoa", async () => {

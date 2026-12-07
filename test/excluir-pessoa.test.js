@@ -33,14 +33,15 @@ describe("conta sem equipe", () => {
   test("nao ve aba nenhuma, nem o Mural; a raiz cai no perfil, que explica; senha continua", async () => {
     const solta = app.navegador(); await solta.entrar("solta");
     assert.equal((await solta.get("/")).local, "/contas/perfil/");
-    for (const caminho of ["/mural/", "/agenda/", "/demandas/", "/chat/", "/metricas/", "/equipe/", "/projetos/"]) {
+    for (const caminho of ["/chamados/", "/mural/", "/agenda/", "/demandas/", "/chat/", "/metricas/", "/equipe/", "/projetos/"]) {
       assert.equal((await solta.get(caminho)).status, 404, caminho);
     }
     const perfil = await solta.get("/contas/perfil/");
     assert.equal(perfil.status, 200);
     assert.ok(perfil.texto.includes("ainda não está em uma equipe"));
     assert.ok(!perfil.texto.includes('href="/mural/"'), "o menu nao oferece aba nenhuma");
-    assert.equal((await solta.get("/contas/senha/")).status, 200);
+    assert.equal((await solta.get("/contas/senha/")).local, "/contas/sessoes/#senha");
+    assert.equal((await solta.get("/contas/sessoes/")).status, 200);
     // Quem administra nao depende de equipe.
     const semEquipe = await app.banco.um("SELECT 1 AS um FROM core_equipemembro m JOIN core_responsavel r ON r.id = m.pessoa_id WHERE r.usuario_id = ?", [ids.dono]);
     assert.ok(!semEquipe);

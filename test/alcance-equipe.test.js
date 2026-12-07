@@ -286,7 +286,7 @@ describe("paleta de cores", () => {
     const r = await admin.post(`/administracao/equipes/${marketing}/editar/`, { nome: "Marketing", cor: `p${cor.id}`, descricao: "", lider: "", pai: "", membros: [] });
     assert.equal(r.status, 302);
     assert.equal((await app.banco.um("SELECT cor FROM core_equipe WHERE id = ?", [marketing])).cor, `p${cor.id}`);
-    assert.ok((await admin.get("/administracao/")).texto.includes(`class="paleta-cor cor-p${cor.id}"`), "a paleta na Administracao");
+    assert.ok((await admin.get("/administracao/?secao=configuracoes")).texto.includes(`class="paleta-cor cor-p${cor.id}"`), "a paleta na Administracao");
     // Uma etapa da esteira e um quadro tambem usam a cor (os outros campos com paleta).
     const etapa = await app.banco.um("SELECT id FROM core_etapa WHERE projeto_id = ? ORDER BY posicao LIMIT 1", [projetoMkt]);
     await app.banco.executar("UPDATE core_etapa SET cor = ? WHERE id = ?", [`p${cor.id}`, etapa.id]);

@@ -246,11 +246,11 @@ describe("pesquisa anônima", () => {
 
     const chefe = app.navegador();
     await chefe.entrar("chefe");
-    const adm = await chefe.get("/administracao/");
+    const adm = await chefe.get("/administracao/?secao=configuracoes");
     assert.match(adm.texto, /Ocultar pesquisa/);
     assert.equal((await chefe.post("/administracao/pesquisa/", { aberta: "0" }, { comCsrf: false })).status, 403);
     assert.equal((await chefe.post("/administracao/pesquisa/", { aberta: "0" })).status, 302);
-    assert.match((await chefe.get("/administracao/")).texto, /Mostrar pesquisa/);
+    assert.match((await chefe.get("/administracao/?secao=configuracoes")).texto, /Mostrar pesquisa/);
 
     const visitante = app.navegador();
     for (const caminho of ["/contas/entrar/", "/contas/pedir-acesso/"]) {
