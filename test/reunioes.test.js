@@ -10,7 +10,7 @@ test("salas temporárias: convites e moderação com autorização real",async t
  const a=s.navegador(),b=s.navegador(),c=s.navegador();
  await a.entrar("reuniao-admin");await b.entrar("reuniao-convidado");await c.entrar("reuniao-terceiro");
  const base="/chat/reunioes/";
- assert.equal((await a.get(base)).status,200);
+ for(const n of [a,b,c])assert.equal((await n.get(base)).status,200);
  const r=await a.post(base+"nova/",{titulo:"Sala de teste",convidados:String(id2)});
  assert.equal(r.status,303);
  const path=r.local;

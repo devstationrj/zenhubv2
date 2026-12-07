@@ -91,13 +91,16 @@ test("formato falso, contêiner de imagem e vídeo acima de 40 MB recusam o envi
 });
 
 test("sem CSRF, leitor e externo não gravam vídeo nem deixam temporários", async () => {
-  const antes = noDisco(app.config.pastaMidia).length;
+  const antes = noDisco(app.config.pastaMidia).sort();
+  const registros = await anexos();
   assert.equal((await enviar(dono, `${detalhe()}imagens/`, [["take.mp4", MP4]], false)).status, 403);
   assert.equal((await enviar(leitor, `${detalhe()}imagens/`, [["take.mp4", MP4]])).status, 403);
   assert.equal((await enviar(externo, `${detalhe()}imagens/`, [["take.mp4", MP4]])).status, 404);
-  // Finalização da resposta recolhe arquivos recebidos antes da checagem de acesso.
-  await new Promise((ok) => setImmediate(ok));
-  assert.equal(noDisco(app.config.pastaMidia).length, antes);
+  // unlink é assíncrono no evento finish; setImmediate não garante a conclusão no filesystem.
+  const fim = Date.now() + 2000;
+  while (noDisco(app.config.pastaMidia).length !== antes.length && Date.now() < fim) await new Promise(ok => setTimeout(ok, 20));
+  assert.deepEqual(noDisco(app.config.pastaMidia).sort(), antes, "Nenhum arquivo órfão ou arquivo anterior perdido");
+  assert.deepEqual(await anexos(), registros, "Nenhum registro criado ou modificado por envio recusado");
 });
 
 test("remover vídeo e excluir cartão recolhem o banco e os arquivos", async () => {

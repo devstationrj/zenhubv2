@@ -53,7 +53,7 @@ describe("criar pessoa (com ou sem acesso)", () => {
     assert.equal((await dela.entrar("thais", "Uma-Senha-Boa-99")).status, 302);
     assert.equal((await dela.get("/contas/perfil/")).local, "/contas/senha/");
     await dela.get("/contas/senha/");
-    assert.equal((await dela.post("/contas/senha/", { atual: "Uma-Senha-Boa-99", nova: "Chave-Privada-Boa-2026!", repetir: "Chave-Privada-Boa-2026!" })).status, 302);
+    assert.equal((await dela.post("/contas/senha/", { atual: "Uma-Senha-Boa-99", nova: "Chave-Privada-Boa-2026!", repetir: "Chave-Privada-Boa-2026!" })).status, 303);
     // Conta sem equipe nao ve aba nenhuma (05/11/2026): a raiz cai no perfil.
     assert.equal((await dela.get("/agenda/nova/")).status, 404, "sem equipe ainda: nada abre");
     assert.ok((await dela.get("/contas/perfil/")).texto.includes("ainda não está em uma equipe"));
@@ -159,7 +159,7 @@ describe("trocar senha e bloquear", () => {
     const erick = app.navegador();
     await erick.entrar("erick", "Time-De-Marketing-2026");
     await erick.get("/contas/senha/");
-    assert.equal((await erick.post("/contas/senha/", { atual: "Time-De-Marketing-2026", nova: "Segredo-Definitivo-2026!", repetir: "Segredo-Definitivo-2026!" })).status, 302);
+    assert.equal((await erick.post("/contas/senha/", { atual: "Time-De-Marketing-2026", nova: "Segredo-Definitivo-2026!", repetir: "Segredo-Definitivo-2026!" })).status, 303);
   });
 
   test("administrador redefine a senha alheia e derruba sessoes e passes anteriores", async () => {
@@ -338,7 +338,7 @@ describe("a propria senha", () => {
     await a.entrar("maria");
     await b.entrar("maria");
 
-    await a.get("/contas/senha/");
+    assert.equal((await a.get("/contas/sessoes/")).status, 200);
     const errada = await a.post("/contas/senha/", { atual: "nao-e-esta", nova: "Nova-Senha-2026-x", repetir: "Nova-Senha-2026-x" });
     assert.match(errada.texto, /A senha atual não confere/);
     const fraca = await a.post("/contas/senha/", { atual: SENHA, nova: "123", repetir: "123" });
@@ -346,7 +346,7 @@ describe("a propria senha", () => {
     const igual = await a.post("/contas/senha/", { atual: SENHA, nova: "maria-maria-9", repetir: "maria-maria-9" });
     assert.match(html(igual.texto), /parecida/);
 
-    assert.equal((await a.post("/contas/senha/", { atual: SENHA, nova: "Nova-Senha-2026-x", repetir: "Nova-Senha-2026-x" })).status, 302);
+    assert.equal((await a.post("/contas/senha/", { atual: SENHA, nova: "Nova-Senha-2026-x", repetir: "Nova-Senha-2026-x" })).status, 303);
     assert.equal((await a.get("/contas/perfil/")).status, 200, "a sessao em uso continua");
     assert.equal((await b.get("/contas/perfil/")).status, 302, "a outra aba/computador caiu");
     assert.equal((await app.navegador().entrar("maria", "Nova-Senha-2026-x")).status, 302);

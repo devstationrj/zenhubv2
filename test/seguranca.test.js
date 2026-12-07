@@ -76,7 +76,7 @@ describe("limite de tentativas", () => {
     await app.criarConta("cauteloso", "Marketing");
     const n = app.navegador();
     await n.entrar("cauteloso");
-    await n.get("/contas/senha/");
+    assert.equal((await n.get("/contas/sessoes/")).status, 200);
     for (let i = 0; i < 3; i++) {
       const r = await n.post("/contas/senha/", { atual: "chute-errado", nova: "Nova-Senha-2026-x", repetir: "Nova-Senha-2026-x" });
       assert.match(r.texto, /A senha atual não confere/);

@@ -21,7 +21,7 @@ async function bancoNovo() {
 describe("senhas", () => {
   test("hash novo confere, e nao confere com outra senha", async () => {
     const h = await hashSenha("Uma-senha-boa-2026");
-    assert.match(h, /^scrypt\$/);
+    assert.match(h, /^\$argon2id\$v=19\$/);
     assert.ok(await conferirSenha("Uma-senha-boa-2026", h));
     assert.ok(!(await conferirSenha("uma-senha-boa-2026", h)));
     assert.notEqual(h, await hashSenha("Uma-senha-boa-2026"), "cada hash tem o seu sal");

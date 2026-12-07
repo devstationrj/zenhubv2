@@ -66,10 +66,11 @@ test("agenda pessoal legada sem conta não é herdada por nova identidade", asyn
 });
 
 test("IDs forjados na troca de senha não substituem a chave da sessão autenticada", async () => {
-  await admin.get("/contas/senha/");
+  assert.equal((await admin.get("/contas/sessoes/")).status, 200);
   const nova = "Chave-Nova-Pessoal-2026!";
   const r = await admin.post("/contas/senha/", { atual: SENHA, nova, repetir: nova, usuario_id: pessoalId, conta: pessoalId });
-  assert.equal(r.status, 302);
+  assert.equal(r.status, 303);
+  assert.equal(r.local, "/contas/sessoes/?senha=1#senha");
   assert.ok(await conferirSenha(nova, (await app.banco.um("SELECT password FROM auth_user WHERE id = ?", [adminId])).password));
   assert.ok(await conferirSenha(SENHA, (await app.banco.um("SELECT password FROM auth_user WHERE id = ?", [pessoalId])).password));
 });

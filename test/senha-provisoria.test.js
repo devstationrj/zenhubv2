@@ -59,7 +59,7 @@ test("senha inicial do administrador só abre a troca pessoal, sem conteúdo, m�
   assert.equal((await contas.carregarUsuario(app.banco, criada.contaId)).senha_provisoria, true, "repetir a senha inicial não libera o painel");
 
   const troca = await nav.post("/contas/senha/", { atual: SENHA, nova: SENHA_PESSOAL, repetir: SENHA_PESSOAL });
-  assert.equal(troca.status, 302);
+  assert.equal(troca.status, 303);
   assert.equal((await contas.carregarUsuario(app.banco, criada.contaId)).senha_provisoria, false);
   assert.equal((await nav.get("/demandas/")).status, 200);
   assert.equal((await app.navegador().entrar("provisoria", SENHA)).status, 200, "a senha conhecida pelo administrador deixa de entrar");
