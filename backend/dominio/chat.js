@@ -157,8 +157,9 @@ export async function conversasDaConta(banco, usuario, { hoje = hojePadrao(), ar
     // A conversa a dois apagada some da lista ate chegar mensagem nova (como no WhatsApp).
     .filter((c) => !(c.tipo === "direta" && c.apagado_em && !c.ultima_em))
     // As fixadas primeiro; depois a ordem e a da conversa mais recente, como no
-    // WhatsApp; sem mensagem, a mais nova criada.
-    .sort((a, b) => Number(b.fixada) - Number(a.fixada) || String(b.ultima_em ?? b.atualizado_em).localeCompare(String(a.ultima_em ?? a.atualizado_em)) || b.id - a.id);
+    // WhatsApp; equipes sem mensagem ficam visíveis, mas não deslocam conversas ativas
+    // ao serem criadas automaticamente durante a abertura da lista.
+    .sort((a, b) => Number(b.fixada) - Number(a.fixada) || Number(Boolean(b.ultima_em)) - Number(Boolean(a.ultima_em)) || String(b.ultima_em ?? b.atualizado_em).localeCompare(String(a.ultima_em ?? a.atualizado_em)) || b.id - a.id);
   // Na direta, o nome da conversa e o nome da outra pessoa.
   const diretas = linhas.filter((c) => c.tipo === "direta").map((c) => c.id);
   const outros = diretas.length

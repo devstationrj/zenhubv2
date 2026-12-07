@@ -70,7 +70,7 @@ describe("tela Equipe: minha equipe e toda a empresa", () => {
     assert.ok(e.texto.includes(`data-org-pessoa="${pessoas.Bia}"`), "o lider tambem se arrasta");
     assert.ok(e.texto.includes('data-org-equipe="0"'), "sem equipe e destino");
     assert.ok(e.texto.includes("js/organograma.js"));
-    const a = await admin.get("/administracao/");
+    const a = await admin.get("/administracao/?secao=equipes");
     assert.ok(a.texto.includes('data-org-arrastar="/equipe/mover/"'));
     assert.ok(a.texto.includes("org-lider-editar"), "a Administracao continua com o link do lider");
     assert.ok(a.texto.includes("js/organograma.js"));

@@ -144,7 +144,7 @@ describe("imagens do item da agenda", () => {
     for (const ver of ["mes", "semana"]) {
       const tela = (await leitor.get(`/agenda/?ver=${ver}`)).texto;
       assert.ok(!tela.includes("data-arrastar") && !tela.includes("data-soltar-em"), ver);
-      assert.match(tela, new RegExp(`class="t abrir-cartao" href="/agenda/${id}/"`), `${ver}: o cartao abre o detalhe`);
+      assert.match(tela, new RegExp(`<a\\b[^>]*class="t abrir-cartao"[^>]*href="/agenda/${id}/(?:\\?[^"]*)?"`), `${ver}: o cartao abre o detalhe`);
     }
 
     assert.equal((await anexar(leitor, id, ["b.png"])).status, 403);

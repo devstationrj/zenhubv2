@@ -15,6 +15,10 @@ test("ações de movimento e desvínculo independem de arraste",async t=>{
   const admin=s.navegador(),editor=s.navegador(),leitor=s.navegador();
   await admin.entrar("mov-admin");await editor.entrar("mov-editor");await leitor.entrar("mov-leitor");
   const perms="/equipe/estrutura/permissoes/",te="/equipe/estrutura/"+a+"/mover/",pe="/equipe/estrutura/pessoas/"+p+"/mover/?de="+a;
+  assert.equal((await admin.get("/equipe/?ver=empresa")).status,200);
+  assert.equal((await leitor.get("/equipe/?ver=empresa")).status,200);
+  assert.equal((await editor.get("/equipe/?ver=empresa")).status,200);
+  assert.equal((await admin.post(perms,{usuario_id:uid,acao:"conceder"},{comCsrf:false})).status,403);
   assert.equal((await admin.post(perms,{usuario_id:uid,acao:"conceder"})).status,303);
   assert.equal((await leitor.get(te)).status,403);
   assert.equal((await editor.get(te)).status,200);

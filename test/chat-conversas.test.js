@@ -94,7 +94,8 @@ describe("fixar, 'nova' e o perfil (26/10/2026)", () => {
     await ana.post(`/chat/${nova}/enviar/`, { texto: "oi Edu" }, fundo);
     const lista = (await edu.get("/chat/1/?parcial=lista")).texto;
     assert.match(lista, /data-conversa-item="\d+"[^>]* data-nome="ana lima"[^>]*data-novas="1"[\s\S]*?chat-item [^"]*com-novas\s+nova[\s\S]*?chat-etiqueta-nova">nova</, "nova, no topo, com 1 nao lida");
-    assert.equal(nomes(lista)[0], "Ana Lima", "a conversa com mensagem nova vem primeiro");
+    assert.equal(nomes(lista)[0], "Ana Lima", "a conversa com mensagem nova vem primeiro, mesmo com equipe vazia criada automaticamente");
+    assert.ok(nomes(lista).includes("Equipe do Edu"), "a equipe sem mensagem continua visível");
     await edu.get(`/chat/${nova}/`);
     const depois = (await edu.get(`/chat/${nova}/?parcial=lista`)).texto.split("data-chat-diretorio")[0];
     assert.ok(!depois.includes("chat-etiqueta-nova"), "abriu: deixou de ser nova");

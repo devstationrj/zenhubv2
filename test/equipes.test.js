@@ -105,7 +105,7 @@ describe("equipes", () => {
     assert.deepEqual(equipe.membros.map((m) => m.nome), ["Thais Souza"]);
     assert.equal(equipe.total, 2);
 
-    const org = html((await admin.get("/administracao/")).texto);
+    const org = html((await admin.get("/administracao/?secao=equipes")).texto);
     assert.match(org, /class="org-equipe cor-verde"/);
     assert.match(org, /Erick Lima<\/b><small>Líder · Video|Erick Lima<\/b><small>Líder/);
     assert.match(org, /org-admin[\s\S]*Zen[\s\S]*Administração e desenvolvimento/);
@@ -195,10 +195,10 @@ describe("equipes", () => {
     assert.equal(fund.sem_lider, true);
     assert.equal(fund.lider, null, "a caixa vence o lider escolhido");
     assert.deepEqual(fund.membros.map((m) => m.nome), ["Matsui"], "o lider descartado nao entra como membro");
-    const org = html((await admin.get("/administracao/")).texto);
-    const cartao = org.split('class="org-equipe').find((c) => c.includes("<h3>Fundadores</h3>")) ?? "";
+    const org = html((await admin.get("/administracao/?secao=equipes")).texto);
+    const cartao = [...org.matchAll(/<article\b[^>]*class="org-equipe[^"]*"[^>]*>[\s\S]*?<\/article>/g)].map(m=>m[0]).find(c=>c.includes("<h3>Fundadores</h3>")) ?? "";
     assert.ok(cartao, "o cartao de Fundadores");
-    assert.ok(!cartao.includes("Sem líder") && !cartao.includes("Definir líder"), "sem a vaga de lider");
+    assert.ok(!cartao.includes("Sem líder") && !cartao.includes("Definir líder") && !cartao.includes("org-lider"), "sem a vaga de lider");
     assert.match(html((await admin.get(`/administracao/equipes/${fund.id}/editar/`)).texto), /name="sem_lider" id="id_sem_lider" checked/, "a caixa vem marcada ao editar");
     const empresa = html((await admin.get("/equipe/?ver=empresa")).texto);
     assert.ok(!/Fundadores[^]*?Ainda não definido/.test(empresa.split("Sem equipe")[0]), "na tela Equipe tambem nao");
