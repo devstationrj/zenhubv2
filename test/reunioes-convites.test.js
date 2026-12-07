@@ -2,15 +2,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { registrarReunioes } from "../backend/web/visoes/reunioes.js";
 test("P2P: 80 convidados, 6 vagas simultâneas e máximo de 100 pessoas na lista",async()=>{
- const routes=new Map(),app={get:(p,...h)=>routes.set("GET "+p,h.at(-1)),post:(p,...h)=>routes.set("POST "+p,h.at(-1))};
+ const routes=new Map(),app={get:(p,...h)=>{for(const route of [].concat(p))routes.set("GET "+route,h.at(-1));},post:(p,...h)=>{for(const route of [].concat(p))routes.set("POST "+route,h.at(-1));}};
  const agendas=new Map(),convites=new Map(),equipes=new Set();
  const pessoas=Array.from({length:110},(_,i)=>({id:i+1,username:"teste"+(i+1),pessoa:"Pessoa "+(i+1)}));
  const banco={consultar:async(sql,p)=>sql.includes("SELECT usuario_id FROM core_meet_convite")?[...(convites.get(p[0])||[])].map(usuario_id=>({usuario_id})):pessoas.filter(x=>x.id!==p?.[0]),
  async um(sql,p){return agendas.has(p[0])&&convites.get(p[0])?.has(p[1])?agendas.get(p[0]):null;},
  async executar(sql,p){if(sql.includes("INSERT INTO core_meet_agenda")){const [id,titulo,host_id,inicio,fim,limite]=p;agendas.set(id,{id,titulo,host_id,inicio,fim,limite,encerrada:0});}else if(sql.includes("INSERT INTO core_meet_convite")){if(!convites.has(p[0]))convites.set(p[0],new Set());convites.get(p[0]).add(p[1]);}else if(sql.includes("INSERT INTO core_meet_equipe"))equipes.add(p[0]);},async transacao(fn){return fn(this);}};
- registrarReunioes(app,{banco,env:{}});
+ registrarReunioes(app,{banco,config:{debug:true,meetMaxRooms:12,meetMaxParticipants:36},env:{}});
  const base="/chat/reunioes/";
- async function run(path,uid,body,params={}){const res={code:200,data:null,set(){return this;},status(n){this.code=n;return this;},json(d){this.data=d;return this;},redirect(n,d){this.code=n;this.data=d;return this;},sendStatus(n){this.code=n;return this;}};await routes.get("POST "+base+path)({usuario:{id:uid,username:"teste"+uid},body,params},res);return res;}
+ async function run(path,uid,body,params={}){const res={code:200,data:null,set(){return this;},status(n){this.code=n;return this;},json(d){this.data=d;return this;},redirect(n,d){this.code=n;this.data=d;return this;},sendStatus(n){this.code=n;return this;}};await routes.get("POST "+base+path)({usuario:{id:uid,username:"teste"+uid},body,params,headers:{},sessao:{idHash:"sessao-"+uid}},res);return res;}
  const create=n=>run("nova/",1,{titulo:"Geral",modo:"agora",convidados:Array.from({length:n},(_,i)=>String(i+2))});
  assert.equal((await create(100)).code,409);
  const res=await create(80);assert.equal(res.code,303);
