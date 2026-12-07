@@ -280,16 +280,22 @@ test("Chamadas E2E: telefone, toque, atendimento, mídia P2P e câmera alternáv
     return ctx;
   }
   const ca=await context(a),cb=await context(b),host=await ca.newPage(),member=await cb.newPage();
-  await host.goto(app.base+direct.local);await member.goto(app.base+direct.local);
+  for(const page of [host,member]){
+    const navigation=await page.goto(app.base+direct.local);assert.ok(navigation?.ok(),`Chat HTTP ${navigation?.status()}`);
+    const diagnostic=await page.evaluate(()=>({path:location.pathname,account:document.querySelector('meta[name="usuario-id"]')?.content,scripts:[...document.scripts].map(x=>x.src).filter(x=>x.includes("chamada")),tone:typeof window.ZenCallTone?.unlock}));
+    assert.equal(diagnostic.tone,"function",JSON.stringify({diagnostic,errors}));
+  }
   await visible(host,'[data-call-start] button[value="audio"]');
   assert.equal(await host.locator('[title="Marcar reunião"]').count(),0);
   // Um gesto no navegador permite o áudio, como em uma sessão normal do Zen.
   await member.bringToFront();
-  await member.locator("body").click({position:{x:5,y:5}});
-  assert.equal(await member.evaluate(()=>typeof window.ZenCallTone?.unlock),"function");
+  const message=member.locator('textarea[name="texto"]');await message.click();
+  await member.waitForFunction(()=>window.ZenCallTone?.ready()===true);
   const [calling]=await Promise.all([host.waitForEvent("popup"),host.locator('[data-call-start] button[value="audio"]').click()]);
   await calling.waitForURL("**/chat/chamadas/*/");
   await visible(calling,'[data-meet][data-call-kind="audio"]');
+  assert.equal(await calling.evaluate(()=>typeof window.ZenCallTone?.unlock),"function",JSON.stringify(errors));
+  assert.equal(await calling.evaluate(()=>document.permissionsPolicy?.allowsFeature("microphone")??document.featurePolicy?.allowsFeature("microphone")),true);
   await requestFor(calling,"entrar",()=>calling.locator("[data-join]").click());
   await visible(calling,"[data-live]");
   await calling.waitForFunction(()=>window.__callTest.notes.includes(440));

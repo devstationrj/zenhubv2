@@ -99,12 +99,12 @@ test("Chamadas: áudio direto, convite privado, recusa e isolamento da agenda",a
  const aid=await s.criarConta("call-host","Administracao",{superusuario:true,pessoa:"Call Host"}),bid=await s.criarConta("call-member","Administracao",{superusuario:true,pessoa:"Call Member"});await s.criarConta("call-outside","Administracao",{superusuario:true,pessoa:"Call Outside"});
  const a=s.navegador(),b=s.navegador(),c=s.navegador();await a.entrar("call-host");await b.entrar("call-member");await c.entrar("call-outside");for(const n of [a,b,c])assert.equal((await n.get("/chat/reunioes/")).status,200);
  const direct=await a.post("/chat/com/"+bid+"/",{});assert.ok([302,303].includes(direct.status),direct.texto);const cid=Number(direct.local.split("/").filter(Boolean).at(-1));
- const chatPage=await a.get(direct.local);assert.match(chatPage.texto,/aria-label="Chamada de áudio"/);assert.match(chatPage.texto,/aria-label="Chamada de vídeo"/);assert.doesNotMatch(chatPage.texto,/Marcar reunião|Reunir agora/);
+ const chatPage=await a.get(direct.local);assert.match(chatPage.texto,/\/static\/js\/chamada-toque\.js\?v=/);assert.match(chatPage.cabecalhos.get("permissions-policy"),/camera=\(\)/);const script=await a.get("/static/js/chamada-toque.js");assert.equal(script.status,200);assert.match(script.cabecalhos.get("content-type"),/javascript/);assert.match(script.texto,/window\.ZenCallTone=/);assert.match(chatPage.texto,/aria-label="Chamada de áudio"/);assert.match(chatPage.texto,/aria-label="Chamada de vídeo"/);assert.doesNotMatch(chatPage.texto,/Marcar reunião|Reunir agora/);
  assert.equal((await c.post("/chat/chamadas/ligar/",{conversa:cid,modo:"audio"})).status,404);
  const call=await a.post("/chat/chamadas/ligar/",{conversa:cid,modo:"audio"});assert.equal(call.status,303,call.texto);assert.match(call.local,/^\/chat\/chamadas\//);
  const invites=JSON.parse((await b.get("/chat/chamadas/recebidas/")).texto).convites;assert.equal(invites.length,1);assert.equal(invites[0].modo,"audio");assert.equal(invites[0].de,aid);
  assert.equal(JSON.parse((await c.get("/chat/chamadas/recebidas/")).texto).convites.length,0);assert.equal((await c.get(call.local)).status,404);
- assert.match((await b.get(call.local)).texto,/data-call-kind="audio"/);
+ const callPage=await b.get(call.local);assert.match(callPage.texto,/data-call-kind="audio"/);assert.match(callPage.texto,/\/static\/js\/chamada-toque\.js\?v=/);assert.match(callPage.cabecalhos.get("permissions-policy"),/camera=\(self\), microphone=\(self\)/);assert.match(callPage.cabecalhos.get("content-security-policy"),/media-src 'self' blob:/);
  const id=invites[0].id,action="/chat/reunioes/"+id+"/acao/";
  const j=await a.post(action,{acao:"entrar",dados:"{}"});assert.equal(j.status,200,j.texto);
  const jb=await b.post(action,{acao:"entrar",dados:"{}"});assert.equal(jb.status,200,jb.texto);

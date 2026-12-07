@@ -1,6 +1,7 @@
 // Toque original gerado localmente, sem dependências ou captura de microfone.
 (function(){
 "use strict";
+if(window.ZenCallTone)return;
 let ctx=null,timer=null,mode=null,nodes=new Set();
 function unlock(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;ctx??=new AC();if(ctx.state!=="running")ctx.resume().catch(()=>{});}catch{}}
 function note(freq,delay,duration){if(ctx?.state!=="running")return;const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+delay;o.type="sine";o.frequency.value=freq;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.09,t+.025);g.gain.setValueAtTime(.09,t+duration-.045);g.gain.linearRampToValueAtTime(0,t+duration);o.connect(g);g.connect(ctx.destination);nodes.add(o);o.onended=()=>{nodes.delete(o);o.disconnect();g.disconnect();};o.start(t);o.stop(t+duration);}

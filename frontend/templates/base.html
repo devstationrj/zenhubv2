@@ -18,6 +18,7 @@
   <title>{{ titulo }} — Zen Plus</title>
   {# O tema (Dia, Noite ou Auto) entra antes do CSS, sem defer, para a página não piscar. #}
   <script src="{{ estatico('js/tema.js') }}"></script>
+  {% if usuario and not senha_provisoria and ve_aba("chat") %}<script src="{{ estatico('js/chamada-toque.js') }}"></script>{% endif %}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   {# Uma família só: DM Sans, para tudo. #}
@@ -156,7 +157,7 @@
 {# O mosaico e a esteira do Mural (frontend/fonte/mural.jsx). #}
 {% if aba == "mural" %}<script src="{{ estatico('js/mural-react.js') }}" defer></script>{% endif %}
 {% if usuario and not senha_provisoria %}<script src="{{ estatico('js/topo.js') }}" defer></script>{% endif %}
-{% if usuario and not senha_provisoria and ve_aba("chat") %}<script src="{{ estatico('js/chat-rapido.js') }}" defer></script><script src="{{ estatico('js/chat-setores.js') }}" defer></script><script src="{{ estatico('js/chamada-toque.js') }}" defer></script><script src="{{ estatico('js/chamada-entrada.js') }}" defer></script><script src="{{ estatico('js/reuniao-janela.js') }}" defer></script>{% endif %}
+{% if usuario and not senha_provisoria and ve_aba("chat") %}<script src="{{ estatico('js/chat-rapido.js') }}" defer></script><script src="{{ estatico('js/chat-setores.js') }}" defer></script><script src="{{ estatico('js/chamada-entrada.js') }}" defer></script><script src="{{ estatico('js/reuniao-janela.js') }}" defer></script>{% endif %}
 <script src="{{ estatico('js/perfil.js') }}" defer></script>
 </body>
 </html>
