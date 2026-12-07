@@ -12,7 +12,8 @@ test("valida página e limites do arquivo rasterizado",()=>{
  assert.equal(validarPagina({...d,total:1000,indice:999}).indice,999);
  assert.equal(validarPagina({...d,total:1000,indice:1000}),null);
  const large=Buffer.alloc(4*1024*1024);large[0]=255;large[1]=216;large[large.length-2]=255;large[large.length-1]=217;
- assert.equal(validarPagina({...d,jpeg:large.toString("base64")}).bytes.length,large.length);
+ const accepted=validarPagina({...d,jpeg:large.toString("base64")});assert.ok(accepted,"JPEG no limite de 4 MiB deve ser aceito");assert.equal(accepted.bytes.length,large.length);
+ assert.equal(validarPagina({...d,jpeg:large.toString("base64").replace("A","-")}),null);
  const oversized=Buffer.concat([large.subarray(0,-2),Buffer.from([0,255,217])]);assert.equal(validarPagina({...d,jpeg:oversized.toString("base64")}),null);
  for(const patch of [{total:1001},{indice:2},{indice:-1},{nome:""},{jpeg:"PHNjcmlwdD4="},{jpeg:"A".repeat(200000)}])assert.equal(validarPagina({...d,...patch}),null);
 });

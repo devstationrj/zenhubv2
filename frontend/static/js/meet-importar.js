@@ -171,7 +171,7 @@ async function carregar(file){if(!file||!file.size||file.size>MAX)throw Error("E
  throw Error("Formato não suportado. Exporte para PDF ou apresente a tela.");
 }
 function jpegBase64(c,q){return new Promise((resolve,reject)=>{c.toBlob(blob=>{if(!blob){reject(Error("Não foi possível codificar a página."));return;}const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=()=>reject(Error("Não foi possível ler a página."));reader.readAsDataURL(blob);},"image/jpeg",q);});}
-async function jpegCompact(c){for(let i=0;i<9;i++){const q=[.9,.78,.65,.55,.45,.4,.45,.4,.35][i];if(i===6){const next=cnv(Math.round(c.width*.75),Math.round(c.height*.75));next.getContext("2d").drawImage(c,0,0,next.width,next.height);c=next;}const raw=await jpegBase64(c,q);if(raw&&raw.length<=184000&&raw.length+2*(raw.match(/[+/=]/g)?.length||0)<=240000)return raw;}throw Error("Página complexa demais para o limite de transmissão. Use compartilhamento de tela.");}
+async function jpegCompact(c){for(let i=0;i<9;i++){const q=[.9,.78,.65,.55,.45,.4,.45,.4,.35][i];if(i===6){const next=cnv(Math.round(c.width*.75),Math.round(c.height*.75));next.getContext("2d").drawImage(c,0,0,next.width,next.height);c=next;}const raw=await jpegBase64(c,q);if(raw&&raw.length<=184000&&raw.length+2*(raw.match(/[+/=]/g)?.length||0)<=240000)return raw;}throw Error("Não foi possível salvar a cópia compacta na biblioteca corporativa. A apresentação ao vivo continua disponível.");}
 // Apresentação ao vivo: mantém a resolução e tenta primeiro a qualidade máxima.
 const LIVE_PAGE_BYTES=4*MIB;
 async function jpeg(c){
