@@ -14,6 +14,19 @@ const actionButton = (page, action) => selector(page, '[data-action="'+action+'"
 async function visible(page, s) {
   await selector(page, s).first().waitFor({state:"visible",timeout:15000});
 }
+// Uma linha horizontal possui bbox geométrico de altura zero mesmo com
+// contorno visível. Verifique o traço SVG, não a caixa do grupo <g>.
+async function visibleInk(page) {
+  await page.waitForFunction(() => {
+    const svg=document.querySelector(".meet-doc-overlay");
+    const ink=svg?.querySelector("[data-anot-id] polyline");
+    if (!svg||!ink) return false;
+    const box=svg.getBoundingClientRect(),style=getComputedStyle(ink),bounds=ink.getBBox();
+    return box.width>0&&box.height>0&&style.display!=="none"&&style.visibility==="visible"&&
+      style.stroke!=="none"&&parseFloat(style.strokeWidth)>0&&Number(style.opacity)>0&&
+      (bounds.width>0||bounds.height>0);
+  },null,{timeout:15000});
+}
 async function requestFor(page, action, trigger) {
   const waiting = page.waitForResponse(r => {
     const req = r.request();
@@ -146,8 +159,8 @@ test("04C.6.7: Presenter — importação real, anotação, máscara imediata e 
     await selector(host,'[data-annotation-tools] [data-anot-tool="pen"]').click();
     const added=await requestFor(host,"anot_adicionar",()=>drag(host,".meet-doc-overlay",[.2,.5],[.8,.5]));
     assert.ok(added,"Servidor confirmou anotação");
-    await visible(host,".meet-doc-overlay [data-anot-id]");
-    await visible(member,".meet-doc-overlay [data-anot-id]");
+    await visibleInk(host);
+    await visibleInk(member);
     await selector(host,'[data-anot-tool="erase"]:visible').first().click();
     await requestFor(host,"anot_borracha",()=>drag(host,".meet-doc-overlay",[.5,.35],[.5,.65],async()=>{
       // A máscara deve estar ativa antes de soltar o mouse e antes da resposta HTTP.
@@ -196,8 +209,8 @@ test("Presenter: página vertical, navegação local e anotações após zoom",a
     await selector(host,'[data-doc-mode="page"]').click();
     await selector(host,'[data-annotation-tools] [data-anot-tool="pen"]').click();
     await requestFor(host,"anot_adicionar",()=>drag(host,".meet-doc-overlay",[.25,.45],[.75,.45]));
-    await visible(host,".meet-doc-overlay [data-anot-id]");
-    await visible(member,".meet-doc-overlay [data-anot-id]");
+    await visibleInk(host);
+    await visibleInk(member);
     const geometry=page=>page.evaluate(()=>{
       const p=document.querySelector(".meet-doc-paper"),v=document.querySelector("[data-slide]"),o=document.querySelector(".meet-doc-overlay"),r=p.getBoundingClientRect(),s=o.getBoundingClientRect();
       return {ratio:r.width/r.height,aligned:Math.abs(r.width-s.width)<2&&Math.abs(r.height-s.height)<2&&Math.abs(r.left-s.left)<2&&Math.abs(r.top-s.top)<2,
