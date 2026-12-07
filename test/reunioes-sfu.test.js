@@ -5,7 +5,7 @@ import { registrarReunioes } from "../backend/web/visoes/reunioes.js";
 test("SFU: capacidade configurável, tokens apenas por convite e moderação no servidor",async()=>{
  const rotas=new Map(),app={use:(handler)=>{assert.equal(typeof handler,"function");assert.equal(handler.length,4);},get:(p,...h)=>{for(const route of [].concat(p))rotas.set("GET "+route,h.at(-1));},post:(p,...h)=>{for(const route of [].concat(p))rotas.set("POST "+route,h.at(-1));}};
  const chamadas=[];
- const media={sdkFile:"teste",criar:async(...a)=>chamadas.push(["criar",...a]),token:async(id,uid)=>({url:"ws://local",token:"teste-"+uid}),silenciar:async(...a)=>chamadas.push(["mute",...a]),retirar:async()=>{},encerrar:async(...a)=>chamadas.push(["fim",...a])};
+ let indisponivel=false;const media={sdkFile:"teste",criar:async(...a)=>{if(indisponivel)throw Error("SFU offline");chamadas.push(["criar",...a]);},token:async(id,uid)=>({url:"ws://local",token:"teste-"+uid}),silenciar:async(...a)=>chamadas.push(["mute",...a]),retirar:async()=>{},encerrar:async(...a)=>chamadas.push(["fim",...a])};
  // Banco sintético para o diretório nativo, sem credenciais ou SDK.
  const banco={consultar:async()=>Array.from({length:105},(_,i)=>({id:i+2,username:"teste"+(i+2),pessoa:"Pessoa "+(i+2)})),executar:async()=>{},async transacao(fn){return fn(this);}};
  registrarReunioes(app,{banco,config:{debug:true,meetMaxRooms:12,meetMaxParticipants:80},env:{},meetMedia:media});
@@ -39,4 +39,9 @@ test("SFU: capacidade configurável, tokens apenas por convite e moderação no 
  assert.equal((await act(2,"poll",inst.get(2))).codigo,404);
  const still=await smallAct(1,"poll",smallInst.get(1));assert.equal(still.codigo,200);assert.equal(still.dados.modo,"p2p");assert.equal(still.dados.participantes.length,6);
  const before=chamadas.length;assert.equal((await smallAct(1,"encerrar",smallInst.get(1))).codigo,204);assert.equal(chamadas.length,before,"Encerrar P2P não encerra mídia SFU");
+ indisponivel=true;assert.equal((await create(7,6)).codigo,503,"SFU indisponível não cria uma sala mesh de sete");
+ indisponivel=false;const seven=await create(7,7);assert.equal(seven.codigo,303);const sevenId=seven.dados.split("/").at(-2);
+ const sevenAct=(uid,acao,instancia="")=>run("POST /chat/reunioes/:sala/acao/",uid,{sala:sevenId},{acao,instancia});
+ const entrants=new Map();for(let uid=1;uid<=7;uid++){const x=await sevenAct(uid,"entrar");assert.equal(x.codigo,200);assert.equal(x.dados.modo,"sfu");assert.ok(x.dados.credenciais.token);entrants.set(uid,x.dados.instancia);}
+ assert.equal((await sevenAct(8,"entrar")).codigo,409);assert.equal((await sevenAct(1,"encerrar",entrants.get(1))).codigo,204);
 });

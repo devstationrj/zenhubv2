@@ -5,7 +5,7 @@
   const date=form.elements.inicio,duration=form.elements.duracao;
   let sequence=0,busy=false;
   const ids=()=>[...form.querySelectorAll('input[name="convidados"]:checked')].map(x=>x.value);
-  const key=()=>JSON.stringify([date.value,duration.value,ids().sort()]);
+  const key=()=>JSON.stringify([date.value,duration.value,form.elements.limite?.value||'6',ids().sort()]);
   function reset(){sequence++;busy=false;button.disabled=false;list.replaceChildren();options.replaceChildren();status.textContent='Horário ou convidados alterados. Consulte novamente.';}
   form.addEventListener('change',e=>{if(e.target===date||e.target===duration||e.target.matches('[name="convidados"],[name="limite"],[data-meet-all],[data-meet-sector]'))reset();});
   form.querySelector('[data-meet-clear]')?.addEventListener('click',reset);

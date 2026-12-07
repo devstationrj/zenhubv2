@@ -2,7 +2,7 @@ name: Reuniões — E2E Chromium
 
 on:
   push:
-    branches: [demo-ux-ui-2.0]
+    branches: [demo-ux-ui-2.0, prep-producao-05-1]
   workflow_dispatch:
 
 permissions:
@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   chromium:
-    if: github.ref == 'refs/heads/demo-ux-ui-2.0'
+    if: github.ref == 'refs/heads/demo-ux-ui-2.0' || github.ref == 'refs/heads/prep-producao-05-1'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

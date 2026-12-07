@@ -13,6 +13,8 @@ test("P2P: 80 convidados, 6 vagas simultâneas e máximo de 100 pessoas na lista
  async function run(path,uid,body,params={}){const res={code:200,data:null,set(){return this;},status(n){this.code=n;return this;},json(d){this.data=d;return this;},redirect(n,d){this.code=n;this.data=d;return this;},sendStatus(n){this.code=n;return this;}};await routes.get("POST "+base+path)({usuario:{id:uid,username:"teste"+uid},body,params,headers:{},sessao:{idHash:"sessao-"+uid}},res);return res;}
  const create=n=>run("nova/",1,{titulo:"Geral",modo:"agora",convidados:Array.from({length:n},(_,i)=>String(i+2))});
  assert.equal((await create(100)).code,409);
+ assert.equal((await run("nova/",1,{titulo:"Sem provedor",modo:"agora",limite:"7",convidados:"2"})).code,503);
+ assert.equal(agendas.size,0,"Não existe downgrade silencioso para P2P");
  const res=await create(80);assert.equal(res.code,303);
  const id=res.data.split("/").at(-2);assert.equal(convites.get(id).size,81);assert.equal(agendas.get(id).limite,6);assert.ok(equipes.has(id));
  const enter=uid=>run(":sala/acao/",uid,{acao:"entrar"},{sala:id});

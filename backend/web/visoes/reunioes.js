@@ -33,7 +33,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
   const modoSala=(r)=>r.tipo==="particular"||r.limite<=6?"p2p":"sfu";
   const usaSfu=r=>modoSala(r)==="sfu";
   const midiaSala=r=>usaSfu(r)?media:null;
-  const capacidadePedida=raw=>raw===undefined||raw===""?6:Number(raw);
+  const capacidadePedida=raw=>raw===undefined||raw===""?6:typeof raw==="number"||typeof raw==="string"&&/^\d+$/.test(raw)?Number(raw):NaN;
   const capacidadeValida=n=>Number.isInteger(n)&&n>=2&&n<=50;
   const ttlSala=n=>n>6?TTL_SFU:TTL_P2P;
   const salas=new Map(),capacidade=criarCapacidadeMeet(salas,{sfu:!!media,maxSalas:config.meetMaxRooms,maxPresentes:config.meetMaxParticipants});
@@ -449,7 +449,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
       if(Date.now()<r.inicio)return fail(res,"A reunião ainda não começou.",409);
       if(r.tipo==="particular"&&!host&&!r.pendentes.has(uid)&&!r.aceitos.has(uid))return fail(res,"Convite de chamada expirado.",409);
       if(usaSfu(r)&&!media)return fail(res,"Servidor SFU indisponível para esta reunião.",503);
-      if(r.tipo==="particular"&&r.limite>6||r.limite>50)return fail(res,"Capacidade de mídia inválida.",409);
+      if((r.tipo==="particular"&&r.limite>6)||r.limite>50)return fail(res,"Capacidade de mídia inválida.",409);
       if(r.rec!=="off")return fail(res,"Gravação em andamento ou aguardando consentimento. Aguarde o encerramento.",409);
       if(r.presentes.has(uid))return fail(res,"Sua conta já está nesta sala. Feche a outra aba ou aguarde 60 segundos.",409);
       if(r.presentes.size>=r.limite||(!host&&!r.presentes.has(r.host)&&r.presentes.size>=r.limite-1))return fail(res,"Todas as "+r.limite+" vagas simultâneas estão ocupadas. Seu convite continua válido; tente novamente quando houver uma vaga.",409);
