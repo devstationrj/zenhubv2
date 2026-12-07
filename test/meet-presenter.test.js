@@ -248,7 +248,9 @@ test("HTTP: autorização, histórico e consulta de páginas publicadas",async t
   assert.match(page.texto,/prejoin-preview-heading/);
   assert.match(page.texto,/prejoin-advanced/);
   assert.equal((page.texto.match(/data-pre-refresh/g)||[]).length,1);
-  assert.match(page.texto,/class="studio-button studio-annotation-trigger"/);
+  assert.match(page.texto,/class="wb-toolrail presenter-annotation-rail" data-annotation-bar/);
+  if(page===hostPage)assert.match(page.texto,/class="studio-button studio-annotation-trigger">Permissões<\/summary>/);
+  else assert.doesNotMatch(page.texto,/class="studio-button studio-annotation-trigger"/);
   assert.match(page.texto,/data-anot-tool="pen"/);
   assert.ok(page.texto.indexOf("data-annotation-bar")<page.texto.indexOf("data-slide-num"));
   assert.match(page.texto,/data-board-viewport/);
@@ -915,7 +917,7 @@ test("Quiet Stage: controles essenciais e disclosures preservam ações",()=>{
  for(const a of ["mic","cam","share","hand","people","leave"])assert.ok(dock.includes('controle("'+a+'"'));
  assert.match(menu,/data-action="end"/);assert.match(menu,/Registrar decisão/);assert.match(room,/data-board-color-tools/);
  assert.match(lib,/<details class="library-material meet-material-accordion"/);assert.match(lib,/meet-material-body/);assert.match(lib,/name="acao" value="excluir"/);
- assert.match(hub,/data-meet-kebab/);assert.match(hub,/Confirmar cancelamento/);assert.match(js,/meet-person-options/);assert.match(js,/contents.append\(volume\)/);
+ assert.match(hub,/data-meet-kebab/);assert.match(hub,/Confirmar cancelamento/);const people=readFileSync("frontend/static/js/meet-people.js","utf8");assert.match(people,/meet-person-options/);assert.match(people,/contents.append\(volume\)/);
 });
 
 test("Quiet Stage: kebab fecha fora e Escape restaura foco",()=>{
