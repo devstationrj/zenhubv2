@@ -17,8 +17,12 @@ async function visible(page, s) {
 async function requestFor(page, action, trigger) {
   const waiting = page.waitForResponse(r => {
     const req = r.request();
-    return req.method() === "POST" && new URL(req.url()).pathname.endsWith("/acao/") &&
-      new URLSearchParams(req.postData() || "").get("acao") === action;
+    if (req.method() !== "POST" || !new URL(req.url()).pathname.endsWith("/acao/")) return false;
+    try {
+      const payload = req.postData() || "";
+      const actual = (req.headers()["content-type"] || "").includes("application/json") ? JSON.parse(payload).acao : new URLSearchParams(payload).get("acao");
+      return actual === action;
+    } catch { return false; }
   }, {timeout:20000});
   const [response] = await Promise.all([waiting, trigger()]);
   assert.ok(response.ok(), action+" HTTP "+response.status()+" "+await response.text());

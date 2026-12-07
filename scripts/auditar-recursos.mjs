@@ -17,13 +17,15 @@ const backend = listar("backend").filter((f) => f.endsWith(".js"));
 const templates = listar("frontend/templates").filter((f) => f.endsWith(".html"));
 const assets = listar("frontend/static");
 const existentes = new Set([...templates, ...assets]);
-const fontes = new Map([...backend, ...templates].map((f) => [f, readFileSync(path.join(raiz, f), "utf8").replace(/\{#[\s\S]*?#\}/g, "")]));
+const fontes = new Map([...backend, ...templates, ...assets.filter(f => f.startsWith("frontend/static/js/") && f.endsWith(".js") && !f.endsWith("-react.js"))].map((f) => [f, readFileSync(path.join(raiz, f), "utf8").replace(/\{#[\s\S]*?#\}/g, "")]));
 const referencias = new Map();
 const falhas = new Set();
 // O Knip também considera testes. Este grafo exige que cada módulo do backend
 // tenha um caminho real pelo servidor ou CLI; só compila, sem executar o app.
+const comandos = JSON.parse(readFileSync(path.join(raiz, "package.json"), "utf8")).scripts;
+const entradas = [...new Set(Object.values(comandos).flatMap(c => [...c.matchAll(/\bnode\s+(?:--watch\s+)?(backend\/[\w/.-]+\.js)\b/g)].map(m => m[1])))];
 const grafo = await build({
-  absWorkingDir: raiz, entryPoints: ["backend/servidor.js", "backend/cli.js"],
+  absWorkingDir: raiz, entryPoints: entradas,
   bundle: true, packages: "external", platform: "node", format: "esm",
   write: false, outdir: path.join(os.tmpdir(), "central-auditoria-grafo"),
   metafile: true, treeShaking: false, logLevel: "silent",
@@ -37,14 +39,31 @@ const apontar = (origem, destino) => {
 };
 
 for (const [arquivo, texto] of fontes) {
+  if (arquivo.startsWith("frontend/static/")) continue;
   // Includes/imports/extends literais e caminhos de páginas/blocos nas visões.
   for (const m of texto.matchAll(/["']((?:(?:paginas|parciais)\/)?[\w-]+\.html)["']/g)) apontar(arquivo, pastaTemplates + m[1]);
   for (const m of texto.matchAll(/estatico\(\s*['"]([^'"]+)['"]\s*\)/g)) apontar(arquivo, pastaEstatica + m[1]);
+  // Caminhos estáticos literais no HTML (incluindo bibliotecas vendorizadas).
+  if (arquivo.endsWith(".html")) for (const m of texto.matchAll(/(?:src|href)=["\']\/static\/([^"\'?#]+)["\']/g)) apontar(arquivo, pastaEstatica + m[1]);
   // Um arquivo estatico servido por caminho pelo backend (res.sendFile(path.join(pastaEstatica, "js", "sw.js"))).
   for (const m of texto.matchAll(/sendFile\(\s*path\.join\(\s*[\w.]*pastaEstatica\s*,\s*((?:['"][^'"]+['"]\s*,?\s*)+)\)/g)) apontar(arquivo, pastaEstatica + m[1].match(/['"]([^'"]+)['"]/g).map((x) => x.slice(1, -1)).join("/"));
   for (const m of texto.matchAll(/\burl\(\s*['"]([\w]+)['"]/g)) {
     if (!Object.hasOwn(ROTAS, m[1])) falhas.add(`${arquivo}: rota desconhecida ${m[1]}`);
   }
+}
+
+// O PDF.js carrega seus mapas, fontes e WASM dinamicamente, conforme o PDF.
+const importador = "frontend/static/js/meet-importar.js";
+const prefixo = pastaEstatica + "vendor/meet-presentations/";
+const codigoImportador = fontes.get(importador) || "";
+for (const nome of ["pdf.mjs", "pdf.worker.mjs"]) {
+  if (codigoImportador.includes('VENDOR+"' + nome + '"')) apontar(importador, prefixo + nome);
+}
+for (const dir of ["cmaps", "standard_fonts", "wasm"]) {
+  if (!codigoImportador.includes('VENDOR+"' + dir + '/"')) continue;
+  const itens = assets.filter(f => f.startsWith(prefixo + dir + "/"));
+  if (!itens.length) falhas.add(importador + ": diretório PDF.js ausente " + dir);
+  for (const item of itens) apontar(importador, item);
 }
 
 // O manifesto do aplicativo aponta os ícones por "src": "/static/...".
