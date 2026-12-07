@@ -8,7 +8,8 @@ import { migrar } from "./banco/migracoes.js";
 import { popularDemoCorporativa } from "./banco/popular-demo-corporativa.js";
 if(process.env.RENDER!=="true"||process.env.ZEN_HOMOLOGACAO!=="1")throw Error("Servidor exclusivo da homologação Render.");
 exigirArgon2();
-execFileSync(process.execPath, ["--test", "--test-concurrency=1", "--test-timeout=30000", "test/argon2id.test.js", "test/sessao-renovacao.test.js", "test/gestao-sessoes.test.js", "test/mfa.test.js", "test/meet-externos.test.js","test/meet-apresentacoes.test.js","test/meet-anotacoes.test.js","test/meet-presenter.test.js"], {cwd: RAIZ, stdio:"inherit", timeout:90000, env:{PATH:process.env.PATH||""}});
+// A suíte cresceu; preservar todos os testes mesmo com CPU compartilhada no Render.
+execFileSync(process.execPath, ["--test", "--test-concurrency=1", "--test-timeout=30000", "test/argon2id.test.js", "test/sessao-renovacao.test.js", "test/gestao-sessoes.test.js", "test/mfa.test.js", "test/meet-externos.test.js","test/meet-apresentacoes.test.js","test/meet-anotacoes.test.js","test/meet-presenter.test.js"], {cwd: RAIZ, stdio:"inherit", timeout:180000, env:{PATH:process.env.PATH||""}});
 console.log("[homologação] Testes de autenticação, reuniões e apresentações aprovados.");
 try{
   execFileSync(process.execPath,["scripts/meet-benchmark.mjs","--rooms=2","--participants=3","--rounds=10"],{cwd:RAIZ,stdio:"inherit",timeout:40000,env:{PATH:process.env.PATH||""}});
