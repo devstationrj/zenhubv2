@@ -6,10 +6,6 @@ export async function acessosIndividuais(banco,tipo,uid){
  const t=tables[tipo];
  return banco.consultar("SELECT a.id,a.owner_id,a.titulo,a.setor,a.tamanho,a."+t.count+",a.criado FROM "+t.table+" a JOIN "+t.grants+" g ON g.item_id=a.id JOIN auth_user u ON u.id=g.usuario_id WHERE g.usuario_id=? AND u.is_active=1 ORDER BY a.criado DESC LIMIT 100",[uid]);
 }
-export async function temAcessoIndividual(banco,tipo,id,uid){
- const t=tables[tipo];
- return !!await banco.um("SELECT g.usuario_id FROM "+t.grants+" g JOIN auth_user u ON u.id=g.usuario_id WHERE g.item_id=? AND g.usuario_id=? AND u.is_active=1",[id,uid]);
-}
 export function combinarBiblioteca(own,shared,direct){
  const result=new Map();
  for(const [items,key] of [[own,"proprio"],[shared,"porSetor"],[direct,"individual"]])for(const row of items){

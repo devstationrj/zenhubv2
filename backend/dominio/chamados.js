@@ -10,7 +10,7 @@ export const SETORES=[
 export const ACESSOS=[...SETORES,{id:"gestao_ti",nome:"Gestão de TI (todos os setores)"}];
 export const ESTADOS={triagem:"Em triagem",em_atendimento:"Em atendimento",aguardando_usuario:"Aguardando usuário",resolvido:"Resolvido",fechado:"Fechado",cancelado:"Cancelado"};
 export const TIPOS={solicitacao:"Solicitação",incidente:"Incidente",problema:"Problema"};
-export const FINALIZADOS=["resolvido","fechado","cancelado"];
+const FINALIZADOS=["resolvido","fechado","cancelado"];
 export const finalizado=c=>FINALIZADOS.includes(c.status);
 export const setorValido=s=>SETORES.some(x=>x.id===s);
 export const atende=(acessos,setor)=>acessos.includes("gestao_ti")||acessos.includes(setor);

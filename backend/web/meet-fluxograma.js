@@ -4,7 +4,7 @@ import {perfilCorporativo,setorValido} from "../dominio/corporativo.js";
 const shapes=new Set(["processo","decisao","inicio","dados","texto","postit","imagem"]),color=v=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v),num=v=>typeof v==="number"&&Number.isFinite(v),label=v=>typeof v==="string"&&v.length<=160;
 const box=d=>[d.x,d.y,d.w,d.h].every(num)&&d.x>=0&&d.y>=0&&d.w>=.025&&d.h>=.035&&d.x+d.w<=1.000000001&&d.y+d.h<=1.000000001;
 const MAX_IMAGE_BASE64=48000,MAX_BOARD_IMAGES=6,MAX_IMAGE_TOTAL=144000;
-export function validarImagemQuadro(jpeg){
+function validarImagemQuadro(jpeg){
  if(typeof jpeg!=="string"||jpeg.length>MAX_IMAGE_BASE64||jpeg.length%4||!/^[A-Za-z0-9+/]+={0,2}$/.test(jpeg))return null;
  const b=Buffer.from(jpeg,"base64");if(b.toString("base64")!==jpeg||b.length<16||b[0]!==255||b[1]!==216||b.at(-2)!==255||b.at(-1)!==217)return null;
  let dimensions=null;

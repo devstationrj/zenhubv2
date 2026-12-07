@@ -24,7 +24,7 @@ export async function perfilCorporativo(banco,id){
   return id?await banco.um("SELECT setor,papel FROM core_corp_perfil WHERE usuario_id=?",[id]):null;
 }
 export const dataValida=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
-export const dias=(a,b)=>Math.max(0,(Date.parse(b)-Date.parse(a))/86400000);
+const dias=(a,b)=>Math.max(0,(Date.parse(b)-Date.parse(a))/86400000);
 export function indicadores(lista,hoje,inicio="",fim=""){
   const noPeriodo=x=>x&&(!inicio||x.slice(0,10)>=inicio)&&(!fim||x.slice(0,10)<=fim);
   const entregas=lista.filter(d=>d.estado==="concluida"&&noPeriodo(d.concluido_em));

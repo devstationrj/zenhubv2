@@ -5,7 +5,7 @@ import { pleno,ve } from "./corporativo.js";
 import { acessosTI,podeVer } from "./chamados.js";
 import { acessoAConversa } from "./chat.js";
 const positivo=v=>typeof v==="string"&&/^\d{1,12}$/.test(v)&&Number(v)>0?Number(v):null;
-export const referencia=(path)=>"Referência Central Zen: "+path;
+const referencia=(path)=>"Referência Central Zen: "+path;
 export function extrairReferencias(texto){
   const permitida=/^\/((?:trabalho|chamados|chat|agenda|esteira)\/\d+|demandas\/cartoes\/\d+|arquivos\/\d+\/baixar)\/$/;
   return [...new Set(String(texto||"").split(/\r?\n/).map(l=>l.trim()).filter(l=>l.startsWith("Referência Central Zen: ")).map(l=>l.slice("Referência Central Zen: ".length)).filter(l=>permitida.test(l)))].slice(0,10);

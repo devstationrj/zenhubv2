@@ -1,5 +1,5 @@
 // Somente a imagem rasterizada da página atual fica na memória da sala.
-export const MAX_PAGINA=140000;
+const MAX_PAGINA=140000;
 export function validarPagina(d){
  if(!d||typeof d!=="object"||typeof d.nome!=="string"||!d.nome.trim()||d.nome.length>160||!Number.isInteger(d.total)||d.total<1||d.total>150||!Number.isInteger(d.indice)||d.indice<0||d.indice>=d.total||typeof d.jpeg!=="string"||d.jpeg.length>Math.ceil(MAX_PAGINA/3)*4||d.jpeg.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(d.jpeg))return null;
  const bytes=Buffer.from(d.jpeg,"base64");

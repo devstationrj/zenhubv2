@@ -22,5 +22,6 @@ export default {
   project: ["backend/**/*.js", "frontend/**/*.{js,jsx,mjs}", "scripts/**/*.mjs", "test/**/*.js"],
   ignore: ["frontend/static/js/*-react.js"], // Pacotes gerados, conferidos pelos testes de build.
   // O CLI é executado por caminho; o CSS importa o pacote Tailwind diretamente.
-  ignoreDependencies: ["@tailwindcss/cli", "tailwindcss"],
+  // Playwright é instalado isoladamente em e2e/ pelo workflow meet-e2e.
+  ignoreDependencies: ["@tailwindcss/cli", "tailwindcss", "playwright"],
 };
