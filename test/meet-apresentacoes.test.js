@@ -9,7 +9,9 @@ import vm from "node:vm";
 test("valida página e limites do arquivo rasterizado",()=>{
  const jpeg=Buffer.from([255,216,255,0,255,217]).toString("base64"),d={nome:"Teste.pdf",total:2,indice:1,jpeg};
  assert.equal(validarPagina(d).indice,1);
- for(const patch of [{total:151},{indice:2},{indice:-1},{nome:""},{jpeg:"PHNjcmlwdD4="},{jpeg:"A".repeat(200000)}])assert.equal(validarPagina({...d,...patch}),null);
+ assert.equal(validarPagina({...d,total:1000,indice:999}).indice,999);
+ assert.equal(validarPagina({...d,total:1000,indice:1000}),null);
+ for(const patch of [{total:1001},{indice:2},{indice:-1},{nome:""},{jpeg:"PHNjcmlwdD4="},{jpeg:"A".repeat(200000)}])assert.equal(validarPagina({...d,...patch}),null);
 });
 test("URL do Google restrita ao formato oficial",()=>{
  const url="https://docs.google.com/presentation/d/abcdefghijklmn/edit#slide=id.p";
@@ -86,4 +88,23 @@ test("Office: aceita mídia incorporada grande sem liberar XML nem descompressã
  await assert.rejects(()=>api.carregar(file([["ppt/media/video.mp4",501*mib]])),/limites de segurança/);
  await assert.rejects(()=>api.carregar(file([["ppt/media/a.mp4",500*mib],["ppt/media/b.mp4",500*mib],["ppt/media/c.mp4",25*mib]])),/limites de segurança/);
  await assert.rejects(()=>api.carregar(file([["ppt/media/video.mp4",1,1]])),/limites de segurança/);
+});
+
+test("importação de texto: aceita 1.000 páginas e rejeita 1.001",async()=>{
+ const g={fillRect(){},measureText(t){return {width:t.length};}};
+ const ctx={window:{},TextDecoder,document:{createElement(){return {getContext(){return g;}};}}};
+ vm.runInNewContext(readFileSync("frontend/static/js/meet-importar.js","utf8"),ctx);
+ const api=ctx.window.ZenMeetImport;
+ const file=n=>{const b=new TextEncoder().encode(Array(n*24).fill("Linha").join("\n"));return {name:"Grande.txt",size:b.byteLength,arrayBuffer:async()=>b.buffer};};
+ const doc=await api.carregar(file(1000));assert.equal(doc.total,1000);
+ await assert.rejects(()=>api.carregar(file(1001)),/limite de páginas/);
+});
+
+test("exportação PDF aceita 1.000 páginas, preservando limite de bytes",async()=>{
+ const ctx={window:{},TextEncoder,Blob,Uint8Array};vm.runInNewContext(readFileSync("frontend/static/js/meet-exportar.js","utf8"),ctx);
+ const api=ctx.window.ZenMeetExport;
+ assert.throws(()=>api.pdfWriter(1001),/Quantidade de páginas inválida/);
+ const writer=api.pdfWriter(1000),canvas={width:100,height:200,toBlob(fn){fn(new Blob([new Uint8Array([255,216,255,217])],{type:"image/jpeg"}));}};
+ for(let i=0;i<1000;i++)await writer.page(canvas);
+ assert.match(await writer.finish().text(),/\/Count 1000\b/);
 });

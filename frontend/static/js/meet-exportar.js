@@ -3,7 +3,7 @@
 "use strict";
 const enc=new TextEncoder();
 function pdfWriter(total){
- if(!Number.isInteger(total)||total<1||total>150)throw Error("Quantidade de páginas inválida.");
+ if(!Number.isInteger(total)||total<1||total>1000)throw Error("Quantidade de páginas inválida.");
  const parts=[],offsets=[0],limit=32*1024*1024;let size=0,n=0;
  function append(x){const a=typeof x==="string"?enc.encode(x):x;size+=a.byteLength;if(size>limit)throw Error("PDF acima de 32 MB.");parts.push(a);}
  function object(id,data){offsets[id]=size;append(id+" 0 obj\n");for(const d of data)append(d);append("\nendobj\n");}
