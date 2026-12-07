@@ -62,3 +62,28 @@ test("Office: números, porcentagens, datas e visibilidade de abas",()=>{
  assert.equal(api.xmlTrue("0",true),false);assert.equal(api.xmlTrue(null,true),true);assert.equal(api.xmlTrue("1"),true);
  assert.equal(api.fontSpec(24,true,true,"Liberation Sans"),'italic bold 24px "Liberation Sans", Arial');assert.equal(api.fontSpec(24,false,false,'bad";url(x)'),"24px Arial");
 });
+
+test("importador local aceita até 500 MiB e rejeita excedentes antes de ler o arquivo",async()=>{
+ const ctx={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-importar.js","utf8"),ctx);const api=ctx.window.ZenMeetImport,limite=500*1024*1024;let reads=0;
+ const file=size=>({name:"Grande.pdf",size,arrayBuffer:async()=>{reads++;throw Error("leitura iniciada");}});
+ await assert.rejects(()=>api.carregar(file(20*1024*1024+1)),/leitura iniciada/);
+ await assert.rejects(()=>api.carregar(file(limite)),/leitura iniciada/);
+ await assert.rejects(()=>api.carregar(file(limite+1)),/500 MiB/);
+ await assert.rejects(()=>api.carregar(file(0)),/500 MiB/);
+ assert.equal(reads,2);
+});
+
+test("Office: aceita mídia incorporada grande sem liberar XML nem descompressão ilimitada",async()=>{
+ const ctx={window:{JSZip:{loadAsync:async()=>{throw Error("ZIP autorizado");}}},TextDecoder};vm.runInNewContext(readFileSync("frontend/static/js/meet-importar.js","utf8"),ctx);const api=ctx.window.ZenMeetImport,mib=1024*1024;
+ // Apenas metadados do diretório central: testa limites sem alocar centenas de MiB.
+ function file(entries){
+  const records=entries.map(([name,size,flags=0])=>{const n=Buffer.from(name),r=Buffer.alloc(46+n.length);r.writeUInt32LE(0x02014b50);r.writeUInt16LE(flags,8);r.writeUInt32LE(size,24);r.writeUInt16LE(n.length,28);n.copy(r,46);return r;});
+  const directory=Buffer.concat(records),end=Buffer.alloc(22);end.writeUInt32LE(0x06054b50);end.writeUInt16LE(entries.length,8);end.writeUInt16LE(entries.length,10);end.writeUInt32LE(directory.length,12);const b=Buffer.concat([directory,end]);
+  return {name:"Grande.pptx",size:b.length,arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)};
+ }
+ await assert.rejects(()=>api.carregar(file([["ppt/media/video.mp4",450*mib],["ppt/slides/slide1.xml",1024]])),/ZIP autorizado/);
+ await assert.rejects(()=>api.carregar(file([["ppt/slides/slide1.xml",25*mib]])),/limites de segurança/);
+ await assert.rejects(()=>api.carregar(file([["ppt/media/video.mp4",501*mib]])),/limites de segurança/);
+ await assert.rejects(()=>api.carregar(file([["ppt/media/a.mp4",500*mib],["ppt/media/b.mp4",500*mib],["ppt/media/c.mp4",25*mib]])),/limites de segurança/);
+ await assert.rejects(()=>api.carregar(file([["ppt/media/video.mp4",1,1]])),/limites de segurança/);
+});
