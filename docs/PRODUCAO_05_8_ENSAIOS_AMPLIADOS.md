@@ -1,0 +1,14 @@
+# Ensaios ampliados — 05.8
+Branch auxiliar pre-hml-ensaios-05-8, derivada de 4957939f19869bc392ec15295c1b4749195a0abe. Apenas workflow, teste e documentação; nenhum arquivo do produto modificado. Mantém as validações da RC2 sem cancelamento. Não é nova release nem aprovação de produção.
+
+## Evidências da base RC2 (4957939)
+- Lockfiles versionados, npm ci e auditoria das três raízes aprovados, zero vulnerabilidades reportadas.
+- Carga de 80 contas comuns: 560 navegações, 63 redirects esperados, 623 requisições, zero erros, 30,534s; p50 466,24 ms, p95 664,83 ms, p99 866,47 ms; RSS 370→469 MiB, heap 63→68 MiB (pico 109). Sem prova de ausência de vazamento.
+- Reuniões HTTP: 4 salas, 24 presenças, 480 polls; zero erros, p95 18,70/19,18 ms, payload incremental 75% menor, salas e recursos lógicos liberados. Sem áudio/vídeo.
+- SQLite 912/913, um skip e zero falhas; ensaio corporativo e auditoria aprovados.
+- Chromium 10 testes normais e 1 teste raster (skip opt-in na primeira execução), todos aprovados. PDF raster 103152535 bytes, 1000 páginas, importação/publicação 446ms, recepção inicial 1142ms, cache/publicação 71ms e recepção 980ms, salto/publicação 93ms e recepção 983ms. Testes isolados, não garantia de rede real.
+- PostgreSQL e smokes Firefox/WebKit ainda pendentes na consulta. Links: runs 48098807418, 48098807692, 48098807444.
+
+## Complementos
+PDF raster 250 e 500 MiB aproximados; artefatos de tempos separados. Auditoria visual com 17 telas/rotas, 3 larguras (1920,390,320), dois temas e cinco perfis fictícios; coleta de overflow de documento, contagem de landmarks main e controles sem nome heurístico. Capturas em 1920/390. Relatório de DOM não equivale a revisão manual ou certificação WCAG; overflow e nomes devem ser revisados individualmente, não suprimidos. Navegação inválida, exceções JS e telas não visitadas falham o teste. O template base tem branches condicionais mutuamente exclusivas para main; não há duplicação comprovada apenas pela busca textual. Aferir DOM renderizado.
+Carga adicional 80 contas por 120s. O ensaio de duas horas permanece local e requer máquina disponível. Nenhuma ativação de provedor, serviço pago ou alteração no Render. Uso dos runners já existentes, sujeito às cotas GitHub. Não publicar dados reais.
