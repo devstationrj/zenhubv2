@@ -1,13 +1,13 @@
 /* Zen Meetings — semantic design tokens. Follow the existing Central Zen theme.
    No theme-specific layout. Media, documents, drawing colors and paper stay independent. */
 :root{
- --mt-bg:#f5f6f7;--mt-surface:#ffffff;--mt-raised:#edf0f2;--mt-control:#e7ebee;--mt-hover:#dce3e7;--mt-selected:#dcebea;--mt-field:#ffffff;
- --mt-line:#d1d8dc;--mt-line-strong:#65747c;--mt-ink:#18252b;--mt-muted:#4c5d65;--mt-accent:#155e63;--mt-accent-hover:#104b50;--mt-on-accent:#ffffff;--mt-focus:#146269;
- --mt-avatar:#dcebea;--mt-avatar-ink:#174b4f;--mt-tile:#e5ebed;--mt-tile-glow:#e5ebed;--mt-tile-line:#aab8bd;--mt-brand:#18252b;
+ --mt-bg:#f3f5f7;--mt-surface:#ffffff;--mt-raised:#f1f4f8;--mt-control:#e5eaf0;--mt-hover:#dbe2eb;--mt-selected:#e6eefb;--mt-field:#ffffff;
+ --mt-line:#dce2e9;--mt-line-strong:#687584;--mt-ink:#192435;--mt-muted:#526174;--mt-accent:#214c9f;--mt-accent-hover:#1d4598;--mt-on-accent:#ffffff;--mt-focus:#2454b5;
+ --mt-avatar:#e6eefb;--mt-avatar-ink:#214c9f;--mt-tile:#e5eaf0;--mt-tile-glow:#e5eaf0;--mt-tile-line:#aab7c8;--mt-brand:#192435;
  --mt-danger:#a52d39;--mt-danger-border:#a52d39;--mt-danger-soft:#fbe9ec;--mt-danger-ink:#942531;--mt-on-danger:#ffffff;
  --mt-warn:#79500b;--mt-warn-soft:#fff0d0;--mt-warn-border:#9a671d;--mt-warn-badge:#ffdf95;--mt-on-warn:#372a13;
- --mt-success:#23664a;--mt-chat-own:#dcebea;--mt-hero:#edf0f2;--mt-hero-control:#dcebea;--mt-workspace:#e6eaed;--mt-workspace-ink:#18252b;--mt-workspace-muted:#4c5d65;
- --mt-scroll:#819097;--mt-shadow:0 8px 28px #14263e26;--mt-shadow-heavy:0 12px 40px #14263e30;
+ --mt-success:#23664a;--mt-chat-own:#e6eefb;--mt-hero:#f1f4f8;--mt-hero-control:#e5eaf0;--mt-workspace:#e5eaf0;--mt-workspace-ink:#192435;--mt-workspace-muted:#526174;
+ --mt-scroll:#8190a4;--mt-shadow:0 8px 28px #14263e26;--mt-shadow-heavy:0 12px 40px #14263e30;
  --mt-paper:#ffffff;--mt-paper-line:#cbd3df;--mt-paper-ink:#253549;--mt-media-bg:#101722;--mt-media-overlay:#101722de;--mt-media-ink:#ffffff;--mt-media-line:#42566d;
  --mt-radius:6px;--mt-radius-control:6px;--mt-radius-panel:8px;--mt-radius-pill:999px;--mt-gap:16px;--mt-control-size:44px;--mt-control-compact:40px;--mt-control-floating:34px;--mt-control-prejoin:48px;
  --mt-room-radius:14px;--mt-room-control-radius:10px;--mt-room-panel-radius:14px;--mt-fluid-duration:150ms;--mt-fluid-ease:cubic-bezier(.2,.75,.25,1);
@@ -17,12 +17,12 @@
  --studio-base:var(--mt-surface);--studio-surface:var(--mt-raised);--studio-line:var(--mt-line);--studio-muted:var(--mt-muted);--studio-text:var(--mt-ink);
 }
 :root[data-tema="noite"]{
- --mt-bg:#101416;--mt-surface:#191f22;--mt-raised:#222a2e;--mt-control:#293337;--mt-hover:#354247;--mt-selected:#234449;--mt-field:#151b1e;
- --mt-line:#39454b;--mt-line-strong:#899aa2;--mt-ink:#f1f5f5;--mt-muted:#b5c3c6;--mt-accent:#79cbd0;--mt-accent-hover:#a5e1e3;--mt-on-accent:#112c2f;--mt-focus:#8ad9df;
- --mt-avatar:#28464a;--mt-avatar-ink:#d9f4f4;--mt-tile:#222b30;--mt-tile-glow:#222b30;--mt-tile-line:#46555c;--mt-brand:#f1f5f5;
+ --mt-bg:#171b22;--mt-surface:#202630;--mt-raised:#272f3b;--mt-control:#303a48;--mt-hover:#3b4655;--mt-selected:#283c5b;--mt-field:#171b22;
+ --mt-line:#384353;--mt-line-strong:#9aa9bd;--mt-ink:#f1f4f8;--mt-muted:#b3bfd0;--mt-accent:#b1caff;--mt-accent-hover:#d0dfff;--mt-on-accent:#192435;--mt-focus:#b1caff;
+ --mt-avatar:#283c5b;--mt-avatar-ink:#b1caff;--mt-tile:#303a48;--mt-tile-glow:#303a48;--mt-tile-line:#536176;--mt-brand:#f1f4f8;
  --mt-danger:#a52d39;--mt-danger-border:#f18b96;--mt-danger-soft:#40282d;--mt-danger-ink:#ffd2d8;--mt-warn:#ffdf95;--mt-warn-soft:#49371f;--mt-warn-border:#c6994b;
- --mt-success:#9fdbc1;--mt-chat-own:#25464a;--mt-hero:#191f22;--mt-hero-control:#293337;--mt-workspace:#141a1d;--mt-workspace-ink:#f1f5f5;--mt-workspace-muted:#b5c3c6;
- --mt-scroll:#74858d;--mt-shadow:0 8px 28px #0006;--mt-shadow-heavy:0 12px 40px #0008;
+ --mt-success:#9fdbc1;--mt-chat-own:#283c5b;--mt-hero:#202630;--mt-hero-control:#303a48;--mt-workspace:#171b22;--mt-workspace-ink:#f1f4f8;--mt-workspace-muted:#b3bfd0;
+ --mt-scroll:#8190a4;--mt-shadow:0 8px 28px #0006;--mt-shadow-heavy:0 12px 40px #0008;
 }
 .meet-room,.meet-public-page{color-scheme:light}
 :root[data-tema="noite"] :is(.meet-room,.meet-public-page){color-scheme:dark}

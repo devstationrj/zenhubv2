@@ -18,37 +18,37 @@
 
 :root{
   /* ---- DIA ----
-     superfícies: cinza-claro, branco, e um passo entre eles — separadas por
+     superfícies: neutros frios, branco, e um passo entre eles — separadas por
      uma linha de 1px ou por um passo de tom, nunca por sombra */
-  --ground:#efeeeb;          /* o cinza quente da referência do modo dia */
+  --ground:#f3f5f7;          /* o cinza quente da referência do modo dia */
   --ceu-fundo:#101114;       /* o login mantém o céu escuro nos dois temas */
   --surface:#ffffff;         /* painéis, listas, cartões */
-  --surface-2:#f7f7f7;       /* campos, trilhos, cabeçalhos de tabela */
-  --surface-3:#e9e9e9;       /* item ativo do menu, colunas dos quadros */
-  --surface-4:#dedede;       /* o hover do botão secundário */
+  --surface-2:#f1f4f8;       /* campos, trilhos, cabeçalhos de tabela */
+  --surface-3:#e5eaf0;       /* item ativo do menu, colunas dos quadros */
+  --surface-4:#dbe2eb;       /* o hover do botão secundário */
   --white:#ffffff;           /* o cartão sólido: gráficos, campos (o "branco" de cada tema) */
   --card:#ffffff;            /* o cartão dos quadros (Trello) */
   --flutuante:#ffffff;       /* o que flutua: menu, janela de confirmação */
-  --line:#e6e6e6;            /* a borda de painel: um sussurro sobre o fundo */
-  --line-soft:#efefef;       /* divisória de lista */
-  --line-strong:#cfcfcf;     /* contorno de campo e de controle */
-  --line-hover:#b5b5b5;
-  --line-accent:#9fa9ff;     /* a borda que acende em azul (cartão em hover, coluna recebendo) */
+  --line:#dce2e9;            /* a borda de painel: um sussurro sobre o fundo */
+  --line-soft:#e9edf2;       /* divisória de lista */
+  --line-strong:#778494;     /* contorno de campo e de controle */
+  --line-hover:#657487;
+  --line-accent:#91acd9;     /* a borda que acende em azul (cartão em hover, coluna recebendo) */
   /* tinta: azul-marinho quase preto (o do Trafft), nunca cinza em texto corrido */
-  --ink:#0b1230;
-  --ink-2:#334363;
-  --muted:#5b647a;           /* 5.2:1 sobre o fundo */
-  --faint:#6b7084;           /* placeholders: 4.5:1 */
+  --ink:#192435;
+  --ink-2:#344359;
+  --muted:#526174;           /* 5.2:1 sobre o fundo */
+  --faint:#586779;           /* placeholders: 4.5:1 */
   /* a ação: o azul elétrico do Legency, só no botão principal, no foco e na linha dos gráficos */
-  --accent:#0004f6;
-  --pilula-fundo:#eef0ff;    /* a pilula das instrucoes de tela */
-  --pilula-ink:#1f2544;
-  --pilula-anel:#c5c9ff;
-  --accent-2:#0003c4;
+  --accent:#2454b5;
+  --pilula-fundo:#e6eefb;    /* a pilula das instrucoes de tela */
+  --pilula-ink:#214c9f;
+  --pilula-anel:#91acd9;
+  --accent-2:#1d4598;
   --on-accent:#ffffff;
-  --accent-soft:#e9eaff;
-  --accent-ink:#0003a8;
-  --accent-sub:rgba(0,4,246,.35);          /* o sublinhado dos links */
+  --accent-soft:#e6eefb;
+  --accent-ink:#214c9f;
+  --accent-sub:rgba(36,84,181,.40);          /* o sublinhado dos links */
   --estrela:var(--ink);                    /* os links "abrir ... →" da Visão geral: tinta, não azul */
   --estrela-forte:var(--accent);
   --estrela-fraca:var(--accent-soft);
@@ -68,25 +68,25 @@
   --warn:#92400e; --warn-soft:#fffbeb; --warn-ink:#92400e;
   --crit:#c4242a; --crit-soft:#ffedea; --crit-ink:#831c1e;
   --live:#c4242a; --live-soft:#ffedea;
-  --hoje-bg:#e9eaff; --hoje-line:#9fa9ff;      /* o dia de hoje na agenda */
+  --hoje-bg:var(--accent-soft); --hoje-line:var(--line-accent);      /* o dia de hoje na agenda */
   --rolagem:rgba(20,27,45,.22); --rolagem-forte:rgba(20,27,45,.42);   /* a barra de rolagem */
-  /* o chat (26/10/2026): o fundo azul da conversa e o balão de quem fala comigo */
-  --chat-fundo:#dbe7f8; --chat-balao:#ffffff; --chat-balao-ink:var(--ink); --chat-dia:rgba(255,255,255,.75);
+  /* o chat (26/10/2026): o fundo neutro da conversa e o balão de quem fala comigo */
+  --chat-fundo:var(--ground); --chat-balao:var(--surface); --chat-balao-ink:var(--ink); --chat-dia:var(--surface-3);
   /* a caixinha de valor, o aviso e o toast: invertidos */
   --dica-bg:#0b1230; --dica-ink:#ffffff; --dica-muted:#c5c9d6;
   --veu:rgba(11,18,48,.45);                    /* o fundo por trás de menu e janela */
   --seletor-luz:#ffffff;                       /* a pílula que desliza no seletor de frentes */
   --seta-select:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path d='M1 1.5l5 5 5-5' fill='none' stroke='%235b647a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>");
   /* forma: cantos justos (8 / 6 / 4); a pílula fica só para status */
-  --r:8px; --r-sm:6px; --r-xs:4px; --r-pill:999px; --r-btn:6px;
+  --r:8px; --r-sm:8px; --r-xs:4px; --r-pill:999px; --r-btn:8px;
   --sombra:none;                                   /* nada em repouso tem sombra */
   --sombra-2:0 12px 32px rgba(11,18,48,.16);       /* só o que flutua: menu, janela, aviso */
-  --foco:0 0 0 3px rgba(0,4,246,.22);
+  --foco:0 0 0 3px rgba(36,84,181,.23);
   --montanha-op-topo:.10; --montanha-op-base:.10;  /* a área sob a linha: um tom chapado */
   /* as fatias da pizza (web/graficos.js, pizza): cinco cores na ordem e o cinza do "Outros".
      Ordem conferida para daltonismo (vizinhas com ΔE >= 8) e contra o cartão; três ficam
      abaixo de 3:1 no claro, por isso a legenda sempre traz nome, valor e porcentagem. */
-  --serie-1:#0004f6; --serie-2:#eb6834; --serie-3:#1baf7a; --serie-4:#eda100; --serie-5:#e87ba4; --serie-outros:#a3a6b0;
+  --serie-1:#2454b5; --serie-2:#eb6834; --serie-3:#1baf7a; --serie-4:#eda100; --serie-5:#e87ba4; --serie-outros:#a3a6b0;
   --sans:"DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
   --display:var(--sans);
   --mono:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;   /* só para código e nomes de variável */
@@ -106,31 +106,31 @@
 :root[data-tema="noite"]{
   /* ---- NOITE ----
      cinza neutro e superfícies um passo acima do fundo */
-  --ground:#202020;
-  --surface:#272727;
-  --surface-2:#2b2b2b;
-  --surface-3:#323232;
-  --surface-4:#3b3b3b;
-  --white:#272727;
-  --card:#292929;
-  --flutuante:#272727;
-  --line:#3a3a3a;
-  --line-soft:#333333;
-  --line-strong:#505050;
-  --line-hover:#686868;
-  --line-accent:rgba(59,123,255,.6);
-  --ink:#ffffff;
-  --ink-2:#d4d4d4;
-  --muted:#b4b4b4;
-  --faint:#949494;
-  --accent:#3b7bff;          /* o azul, aberto para ler sobre o preto */
-  --pilula-fundo:#232b3f;
-  --pilula-ink:#dfe6ff;
-  --pilula-anel:#35508a;
-  --accent-2:#5c92ff;
-  --accent-soft:rgba(59,123,255,.16);
-  --accent-ink:#a9c4ff;
-  --accent-sub:rgba(59,123,255,.45);
+  --ground:#171b22;
+  --surface:#202630;
+  --surface-2:#272f3b;
+  --surface-3:#303a48;
+  --surface-4:#3b4655;
+  --white:#202630;
+  --card:#202630;
+  --flutuante:#272f3b;
+  --line:#384353;
+  --line-soft:#303a48;
+  --line-strong:#8190a4;
+  --line-hover:#a2afbf;
+  --line-accent:#6b8bc9;
+  --ink:#f1f4f8;
+  --ink-2:#d6dfeb;
+  --muted:#b3bfd0;
+  --faint:#a7b5c7;
+  --accent:#416bcb;          /* o azul, aberto para ler sobre o preto */
+  --pilula-fundo:#283c5b;
+  --pilula-ink:#b1caff;
+  --pilula-anel:#6b8bc9;
+  --accent-2:#345bb3;
+  --accent-soft:#283c5b;
+  --accent-ink:#b1caff;
+  --accent-sub:rgba(177,202,255,.45);
   --estrela:var(--ink);
   --estrela-forte:var(--accent);
   --estrela-fraca:var(--accent-soft);
@@ -143,17 +143,17 @@
   --warn:#e3b05a; --warn-soft:#2a2413; --warn-ink:#e3b05a;
   --crit:#e5566f; --crit-soft:#2c1a20; --crit-ink:#e5566f;
   --live:#e5566f; --live-soft:#2c1a20;
-  --hoje-bg:rgba(59,123,255,.12); --hoje-line:rgba(59,123,255,.4);
-  --chat-fundo:#15213a; --chat-balao:#2a3350; --chat-balao-ink:var(--ink); --chat-dia:rgba(255,255,255,.08);
+  --hoje-bg:var(--accent-soft); --hoje-line:var(--line-accent);
+  --chat-fundo:var(--ground); --chat-balao:var(--surface); --chat-balao-ink:var(--ink); --chat-dia:var(--surface-3);
   --rolagem:rgba(255,255,255,.22); --rolagem-forte:rgba(255,255,255,.42);
   --dica-bg:#ffffff; --dica-ink:#000000; --dica-muted:#5f6368;
   --veu:rgba(0,0,0,.65);
   --seletor-luz:#2a2a2a;
   --seta-select:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path d='M1 1.5l5 5 5-5' fill='none' stroke='%23b4b4b4' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>");
   --sombra-2:0 24px 60px rgba(0,0,0,.6);
-  --foco:0 0 0 3px rgba(59,123,255,.35);
+  --foco:0 0 0 3px rgba(177,202,255,.26);
   --montanha-op-topo:.14; --montanha-op-base:.14;
-  --serie-1:#3b7bff; --serie-2:#d95926; --serie-3:#199e70; --serie-4:#c98500; --serie-5:#d55181; --serie-outros:#6b6e78;
+  --serie-1:#8badf5; --serie-2:#d95926; --serie-3:#199e70; --serie-4:#c98500; --serie-5:#d55181; --serie-outros:#6b6e78;
   color-scheme:dark;
 }
 

@@ -87,8 +87,8 @@ html[data-zen-density="compact"] .area-trabalho .zen-day-row{padding:7px 0}
 }
 
 /* Azul de ação com texto branco legível no tema escuro, sem mudar gráficos. */
-:root[data-tema="noite"] .area-trabalho :is(.btn.primary,.nav-alternar){background:#2454c6;border-color:#6995ff;color:#fff}
-:root[data-tema="noite"] .area-trabalho :is(.btn.primary,.nav-alternar):hover{background:#1e47ac;color:#fff}
+:root[data-tema="noite"] .area-trabalho :is(.btn.primary,.nav-alternar){background:var(--accent);border-color:var(--line-accent);color:var(--on-accent)}
+:root[data-tema="noite"] .area-trabalho :is(.btn.primary,.nav-alternar):hover{background:var(--accent-2);color:var(--on-accent)}
 .area-trabalho .zen-day-head h2{font-size:20px}
 .area-trabalho .zen-day-card .empty{border:0;padding:6px 0}
 .area-trabalho .zen-filter-tools small{font-variant-numeric:tabular-nums}
@@ -285,4 +285,38 @@ html[data-zen-density="compact"] .area-trabalho .zen-day-row{padding:7px 0}
 }
 @media(prefers-reduced-motion:reduce){
  .pagina-chat :is(.chat-item,.chat-ferramenta,.chat-novas,.chat-online,.msg,.chat-seletor,.msg-acoes){animation:none!important;transition:none!important}
+}
+
+/* Zen Seguros — linguagem institucional compartilhada.
+   As cores setoriais continuam nas etiquetas e dados; não decoram toda a tela.
+   A sala de reunião mantém geometria, mídia e superfícies de documento próprias. */
+.area-trabalho:not(.pagina-reuniao) .panel>header::before{content:none}
+.area-trabalho:not(.pagina-reuniao) .panel>header h2{font-weight:650;letter-spacing:-.012em}
+.area-trabalho :is(.registro-card,.arquivo-card,.chcard,.proj,.metricas-numero,.metricas-cartao.montanha){border-top-color:var(--line);border-top-width:1px}
+.area-trabalho .kpi:not(.alert):not(.atencao):not(.em-dia){border-top-color:var(--line);border-top-width:1px}
+.area-trabalho .kpi:not(.alert):not(.atencao):not(.em-dia) .kpi-icone{color:var(--muted);background:var(--surface-2)}
+.area-trabalho :is(.registro-card,.proj,.arquivo-card,.chcard).cartao-clicavel:hover{border-color:var(--line-accent);box-shadow:none}
+.area-trabalho :is(.zen-day-card,.zen-command,.zen-chat-inspect,.tablewrap,.panel,.registro-card,.arquivo-card,.chcard,.proj){border-radius:var(--zen-radius)}
+.area-trabalho :is(.sectionhead h2,.zen-day-head h2){font-size:18px;line-height:1.4;font-weight:650;letter-spacing:-.015em}
+.area-trabalho .topbar .sub{color:var(--muted);line-height:1.55}
+.area-trabalho .tablewrap tbody tr:not([hidden]):hover{background:var(--surface-2)}
+.area-trabalho .tablewrap th{font-weight:650}
+.area-trabalho :is(.chat-lista,.chat-topo,.chat-escrever){background:var(--surface)}
+.area-trabalho .chat-mensagens,.zen-rapido-msgs{background:var(--chat-fundo)}
+.area-trabalho .msg:not(.minha):not(.so-emoji):not(.tipo-figurinha) .msg-balao{border:1px solid var(--line)}
+.area-trabalho .barra-topo .topo-botao{border-radius:8px;transform:none}
+.area-trabalho .zen-chat-flutuante>.topo-botao{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.area-trabalho .zen-chat-flutuante>.topo-botao:hover{background:var(--accent-2);color:var(--on-accent)}
+:root[data-tema="noite"] .area-trabalho :is(.content,.chat-conversa,.zen-chat-painel) a:not(.btn):not(.aba):not(.chat-item):not(.registro-card):not(.arquivo-card):not(.chat-topo-quem):not(.msg-cartao):not(.msg-arquivo):not(.msg-imagem):not(.chat-menu-link):not(.cartao-clicavel):not(.projeto-abas>a){text-decoration-color:var(--accent-sub)}
+:root[data-tema="noite"] .area-trabalho :is(.sectionhead p a,.tip a,.ajuda a,.msg-texto a){color:var(--accent-ink)}
+.area-trabalho :is(.zen-command,.zen-chat-inspect,.topo-painel){box-shadow:var(--sombra-2)}
+@media(min-width:901px){
+ .area-trabalho:not(.pagina-chat):not(.pagina-reuniao) main.folha{border-radius:12px}
+ .navtopo .aba[aria-current="page"]{box-shadow:inset 3px 0 var(--zen-nav-muted)}
+}
+@media(max-width:700px){
+ .area-trabalho .topbar .sub{font-size:13px}
+ .area-trabalho .sectionhead h2{font-size:16px}
+ .area-trabalho .tablewrap :is(th,td){padding-inline:10px}
+ .area-trabalho .barra-topo .topo-botao{min-width:36px;min-height:36px}
 }

@@ -1,6 +1,6 @@
 /* Zen UX 2.0 — camada incremental sobre os tokens nativos. */
-:root{--zen-nav:#14263e;--zen-nav-text:#e6eef8;--zen-nav-muted:#acbfd5;--zen-nav-active:#294563;--zen-space:16px}
-:root[data-tema="noite"]{--zen-nav:#191e26;--zen-nav-active:#344256}
+:root{--zen-nav:#14263e;--zen-nav-text:#e6eef8;--zen-nav-muted:#acbfd5;--zen-nav-active:#30476a;--zen-space:16px}
+:root[data-tema="noite"]{--zen-nav:#191e26;--zen-nav-active:#303f56}
 @media(min-width:901px){
  .navtopo{background:var(--zen-nav);color:var(--zen-nav-text);--nav-bg:var(--zen-nav);--nav-ink:var(--zen-nav-text);--nav-muted:var(--zen-nav-muted);--nav-ativo:var(--zen-nav-active);--nav-line:#40516a;--marca-filtro:none;--ink:var(--zen-nav-text);--ink-2:var(--zen-nav-text);--muted:var(--zen-nav-muted)}
  .navtopo .aba{color:var(--zen-nav-text)}
