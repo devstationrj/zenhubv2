@@ -6,3 +6,5 @@
 - Próxima integração OAuth: projeto Google Cloud da organização, Calendar API habilitada, consentimento e credenciais de aplicação (não armazenar no repositório), escopo mínimo de escrita de eventos; tokens cifrados, mapeamento id interno/Google por conta, criação idempotente, atualização/cancelamento, revogação e políticas de privacidade. Não contratar serviços nem solicitar senhas.
 - Migração aditiva 0061 para SQLite/Postgres, testes de ACL, grupo privado e redirecionamento. CI/Render pendentes.
 - Referências: https://developers.google.com/workspace/calendar/api/concepts/inviting-attendees-to-events e https://developers.google.com/workspace/calendar/api/guides/create-events .
+
+- Correção complementar: exportação não usada de função interna removida (Knip da rodada inicial); foco de formulário com contorno explícito e auditoria observa o estado após transição. Nova validação necessária.

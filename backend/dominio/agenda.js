@@ -115,7 +115,7 @@ export async function definirColaboradoresDoItem(tx,id,visibilidade,pessoas){
  await tx.executar("DELETE FROM core_agendacolaborador WHERE item_id=?",[id]);
  if(visibilidade==="grupo")for(const uid of ids)await tx.executar("INSERT INTO core_agendacolaborador(item_id,usuario_id) VALUES (?,?)",[id,uid]);
 }
-export async function gruposDaAgenda(banco,conta){
+async function gruposDaAgenda(banco,conta){
  if(!conta)return [];
  const rows=await banco.consultar("SELECT g.id,g.nome,m.usuario_id FROM core_agendagrupo g LEFT JOIN core_agendagrupomembro m ON m.grupo_id=g.id LEFT JOIN auth_user u ON u.id=m.usuario_id WHERE g.dono_id=? AND (m.usuario_id IS NULL OR u.is_active=1) ORDER BY g.nome,g.id,m.usuario_id",[conta]);
  const grupos=new Map();

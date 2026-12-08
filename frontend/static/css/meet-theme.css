@@ -616,3 +616,6 @@
 }
 @media(forced-colors:active){.zen-meet-hub[data-meet-ux] :is(.zen-meet-form,.meet-list-filters) :is(input,select,textarea){border-color:ButtonText}}
 @media(prefers-reduced-motion:reduce){.zen-meet-capacity .zen-capacity-chevron{transition:none}}
+
+/* Focus remains explicit even if a field's tonal style is overridden by a page stylesheet. */
+.zen-meet-hub[data-meet-ux] :is(.zen-meet-form,.meet-list-filters) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea):focus-visible{outline:2px solid var(--mt-focus);outline-offset:2px}

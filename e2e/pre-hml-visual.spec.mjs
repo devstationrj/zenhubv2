@@ -214,7 +214,7 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
        const fieldStyle=await field.evaluate(el=>{const s=getComputedStyle(el);return {top:s.borderTopColor,bottom:s.borderBottomColor};});
        assert.ok(["transparent","rgba(0, 0, 0, 0)"].includes(fieldStyle.top),"Campo sem moldura externa");
        assert.ok(!["transparent","rgba(0, 0, 0, 0)"].includes(fieldStyle.bottom),"Linha funcional visível");
-       await field.focus();assert.ok(await field.evaluate(el=>getComputedStyle(el).borderTopColor!==getComputedStyle(el).backgroundColor&&getComputedStyle(el).boxShadow!=="none"),"Foco do campo visível");
+       await field.focus();await page.waitForFunction(()=>{const el=document.querySelector('[data-meet-invite-form] input[name="titulo"]');if(!el||document.activeElement!==el)return false;const s=getComputedStyle(el);return (s.outlineStyle!=="none"&&parseFloat(s.outlineWidth)>=2)||(s.boxShadow!=="none"&&s.borderTopColor!==s.backgroundColor);},{},{timeout:2500});
        await now.focus();
        const capacity=form.locator(".zen-meet-capacity");
        if(await capacity.evaluate(el=>el.open))await capacity.locator("summary").click();
