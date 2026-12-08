@@ -21,12 +21,11 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: "24"
-      - name: Resolver lockfiles sem executar scripts de terceiros
+      - name: Verificar lockfiles versionados e instalar sem scripts de terceiros
         run: |
           for project in infra/presentations infra/meetings; do
-            if [ ! -f "$project/package-lock.json" ]; then
-              npm install --prefix "$project" --package-lock-only --ignore-scripts --no-audit --no-fund
-            fi
+            test -f "$project/package-lock.json"
+            npm ci --prefix "$project" --omit=dev --omit=optional --ignore-scripts --no-audit --no-fund
           done
       - name: Evidência de lockfiles
         run: |

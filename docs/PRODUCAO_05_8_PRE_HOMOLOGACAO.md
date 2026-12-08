@@ -58,3 +58,10 @@ Para diretoria mostrar fluxo; líder técnico recebe IDs de CI, arquitetura, mé
 
 ## Portões e riscos
 CI de todos os jobs nesta nova branch, locks presentes e auditáveis, zero falha crítica não tratada, ensaio de demonstração local, critérios de aceite por perfil. Aprovação de serviços, mídia em escala e produção durável permanecem fora desta fase. Não provisionar, não taguear, não alterar deploy estável. Ensaio de backup no CI não é recuperação de dados reais e não prova RPO/RTO. Guia de rollback existente continua válido.
+
+## Evidências confirmadas e correções complementares
+- RC1 (1ce7b77) terminou integralmente verde: 911/912 em cada banco, Chromium 10/10, Firefox 1/1, WebKit 1/1. 1.834 aprovados, dois skips, zero falhas.
+- 05.8.1: job 147590126254/run 48098233342 gerou lockfiles via npm e executou auditoria das dependências de produção: zero vulnerabilidades reportadas nas três raízes, na data da consulta. Locks recuperados do log, conferidos com manifestos, origem npm e campos de integridade, versionados. Instalação de apresentações passa a usar npm ci. Para adaptador SFU futuro, usar npm ci --prefix infra/meetings --omit=dev --no-audit --no-fund; não instalar/ativar provedor agora. Nova auditoria deve ser executada em alterações futuras. npm audit não é garantia de ausência de vulnerabilidades desconhecidas.
+- 05.8.3: gerador reproduzido localmente; pdfinfo confirmou 1.000 páginas em todos os arquivos: 103152535, 259785535 e 522144535 bytes (98,4/247,8/498,0 MiB). Poppler renderizou a última página dos três sem erro. Não comprova a importação pelo Presenter; teste Chromium ainda necessário.
+- 05.8.4: primeiro job 147590126565 falhou em 9/80 navegações, todos HTTP 302 do /chat/ para a conversa inicial conforme código da rota; nenhuma outra falha reportada. Teste segue somente destino local /chat/<id>/ e exige resposta final 200, contabiliza redirecionamentos; não ignora erros de autorização. Reexecução necessária.
+- WebKit passou no primeiro commit RC2; restante em andamento. A nova revisão exige CI no SHA atual. Sem alteração do ambiente estável. Não há tag publicada.
