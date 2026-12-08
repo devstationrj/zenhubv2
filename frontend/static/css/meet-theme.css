@@ -559,3 +559,13 @@
 .meet-room[data-meet-ux] :is(.btn,.meet-control,.wb-tool-icon,.studio-button):focus-visible{outline:2px solid var(--mt-focus);outline-offset:2px}
 @media(forced-colors:active){.meet-room[data-meet-ux] :is(.btn,.meet-control,.wb-tool-icon,.studio-button){border-color:ButtonText}.meet-room[data-meet-ux] :is(.btn,.meet-control,.wb-tool-icon,.studio-button):focus-visible{outline-color:Highlight}}
 @media(prefers-reduced-motion:reduce){.meet-room[data-meet-ux] :is(.btn,.meet-control,.wb-tool-icon,.studio-button){transition:none!important;animation:none!important}}
+
+/* Remaining specialised actions found during the stylesheet inventory. */
+.meet-room[data-meet-ux] .meet-pre-toggles .btn,
+.meet-room[data-meet-ux] .meet-pre-toggles .btn[aria-pressed=true],
+.meet-room[data-meet-ux] .meet-pre-toggles .btn[aria-pressed=false],
+.meet-room[data-meet-ux] .whiteboard-properties summary,
+.meet-room[data-meet-ux] :is(.wb-view-switch button,.wb-share)[aria-pressed=true],
+.zen-meet-hub[data-meet-ux] .meet-hub-meta .btn{border-color:transparent;box-shadow:none}
+.meet-room[data-meet-ux] .whiteboard-properties summary:hover{background:var(--mt-hover)}
+@media(forced-colors:active){.meet-room[data-meet-ux] :is(.meet-pre-toggles .btn,.whiteboard-properties summary,.wb-view-switch button,.wb-share){border-color:ButtonText}}

@@ -87,7 +87,13 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
         for(;ancestor&&ancestor!==document.body&&ancestor!==document.documentElement;ancestor=ancestor.parentElement){const a=getComputedStyle(ancestor),r=ancestor.getBoundingClientRect();if(/^(auto|scroll|hidden|clip)$/.test(a.overflowX)&&r.right<=innerWidth+2&&r.left>=-2){clipped=true;break;}}
         return {selector:selector(el),right:Math.round(rect.right),left:Math.round(rect.left),width:Math.round(rect.width),scrollWidth:el.scrollWidth,overflowX:style.overflowX,minWidth:style.minWidth,display:style.display,clipped,excess:Math.max(0,rect.right-innerWidth,-rect.left)};
        }).filter(x=>!x.clipped&&x.excess>2).sort((a,b)=>b.excess-a.excess).slice(0,12):[];
-       return {mainCount:main.length,nestedMain:main.some(el=>el.parentElement?.closest("main,[role='main']")),rootOverflow,bodyOverflow:Math.max(0,document.body.scrollWidth-innerWidth),unnamedControls:unnamed,overflowSources};
+       // Record residual outlines for inspection; not all borders are defects.
+       const actionButtons=[...document.querySelectorAll(".btn")].filter(visible);
+       const outlinedButtons=actionButtons.flatMap(el=>{
+        const c=getComputedStyle(el);
+        return parseFloat(c.borderTopWidth)>0&&c.borderTopStyle!=="none"&&!["transparent","rgba(0, 0, 0, 0)"].includes(c.borderTopColor)?[{selector:selector(el),label:label(el).slice(0,80),color:c.borderTopColor}]:[];
+       });
+       return {mainCount:main.length,nestedMain:main.some(el=>el.parentElement?.closest("main,[role='main']")),rootOverflow,bodyOverflow:Math.max(0,document.body.scrollWidth-innerWidth),unnamedControls:unnamed,overflowSources,buttonCount:actionButtons.length,outlinedButtons};
       });
       results.push({user,module:name,width,theme,...metrics});
       // Two representative widths for every module/theme; 320 only metrics.
@@ -126,6 +132,30 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
      await panel.waitFor({state:"hidden"});
      assert.ok(await launcher.evaluate(el=>document.activeElement===el),"Foco retorna ao atalho");
      interactions.push("chat rápido: abrir, navegar, compositor em viewport curta, voltar e fechar");
+     const shell=page.locator("[data-shell-tools]"),opener=page.locator("[data-menu-abrir]"),drawer=page.locator("#menu-principal");
+     for(const [width,height] of [[320,720],[390,844]]){
+      await page.setViewportSize({width,height});
+      await page.waitForFunction(()=>document.querySelector("[data-shell-tools]")?.parentElement?.hasAttribute("data-shell-mobile"));
+      assert.equal(await shell.count(),1);
+      await opener.click();await drawer.locator("[data-menu-fechar]").waitFor({state:"visible"});
+      assert.equal(await opener.getAttribute("aria-expanded"),"true");
+      await page.keyboard.press("Escape");
+      assert.equal(await opener.getAttribute("aria-expanded"),"false");
+      assert.ok(await opener.evaluate(el=>document.activeElement===el));
+      const bell=shell.locator('[data-gaveta="sino"] [data-gaveta-abrir]'),notificationPanel=page.locator("#zen-notificacoes-painel");
+      await bell.click();await notificationPanel.waitFor({state:"visible"});
+      const rect=await notificationPanel.boundingBox();assert.ok(rect&&rect.x>=-1&&rect.x+rect.width<=width+1);
+      await page.keyboard.press("Escape");await notificationPanel.waitFor({state:"hidden"});
+      await page.screenshot({path:out+"/shell-mobile-"+width+".png",animations:"disabled"});
+     }
+     await page.setViewportSize({width:1440,height:900});
+     await page.waitForFunction(()=>document.querySelector("[data-shell-tools]")?.parentElement?.hasAttribute("data-shell-desktop"));
+     const collapse=page.locator("[data-nav-alternar]");
+     const before=await collapse.getAttribute("aria-expanded");
+     await collapse.click();assert.notEqual(await collapse.getAttribute("aria-expanded"),before);
+     await collapse.click();assert.equal(await collapse.getAttribute("aria-expanded"),before);
+     interactions.push("app shell: navegação móvel, sino, foco e recolhimento");
+
      // Exercitar o modal real de comandos em ambos os temas, sem alterar registros.
      const command=page.locator("dialog[data-zen-command]");
      const commandTrigger=page.locator("[data-zen-command-open]").first();
@@ -173,6 +203,7 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
        await now.click();assert.equal(await now.getAttribute("aria-pressed"),"true");
        assert.ok(await date.isDisabled());
        assert.equal(await submit.filter({visible:true}).getAttribute("value"),"agora");
+       assert.ok(await submit.filter({visible:true}).evaluate(el=>{const s=getComputedStyle(el);return parseFloat(s.borderTopWidth)===0||s.borderTopColor==="rgba(0, 0, 0, 0)"||s.borderTopColor==="transparent";}),"CTA de reunião sem contorno decorativo");
        const styles=await form.evaluate(el=>{
         const choice=el.querySelector(".zen-choice"),group=el.querySelector("[data-meet-group]"),review=el.querySelector(".invite-review");
         return {choice:getComputedStyle(choice).borderTopWidth,group:getComputedStyle(group).borderTopWidth,review:getComputedStyle(review).borderTopWidth,overflow:document.documentElement.scrollWidth-innerWidth};
@@ -250,9 +281,10 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
  const report={scope:"Chromium headless; dados fictícios; heurística DOM, não certificação WCAG",checks:results.length,interactions,rootOverflow:results.filter(r=>r.rootOverflow>2),multipleMain:results.filter(r=>r.mainCount!==1||r.nestedMain),unnamed:results.filter(r=>r.unnamedControls.length),failures,results};
  await writeFile(out+"/auditoria.json",JSON.stringify(report,null,2));
  console.log("[hml-visual] "+JSON.stringify({checks:report.checks,interactions:report.interactions,rootOverflow:report.rootOverflow.map(r=>({module:r.module,width:r.width,theme:r.theme,px:r.rootOverflow})),multipleMain:report.multipleMain.map(r=>({module:r.module,width:r.width,theme:r.theme,count:r.mainCount})),unnamed:report.unnamed.map(r=>({module:r.module,width:r.width,theme:r.theme,count:r.unnamedControls.length})),failures}));
+ console.log("[hml-button-outlines] "+JSON.stringify(results.filter(r=>r.outlinedButtons.length).map(r=>({module:r.module,width:r.width,theme:r.theme,total:r.buttonCount,remaining:r.outlinedButtons.slice(0,6)}))));
  assert.equal(results.length,plans.reduce((n,p)=>n+p.routes.length*10,0),"Todos os módulos e estados devem ser visitados");
  console.log("[hml-visual-diagnostics] "+JSON.stringify({overflow:report.rootOverflow.map(r=>({module:r.module,width:r.width,theme:r.theme,sources:r.overflowSources.slice(0,4)})),unnamed:report.unnamed.map(r=>({module:r.module,width:r.width,theme:r.theme,controls:r.unnamedControls}))}));
- assert.equal(interactions.length,6,"Fluxos interativos devem ser exercitados");
+ assert.equal(interactions.length,7,"Fluxos interativos devem ser exercitados");
  assert.deepEqual(failures,[],"Navegação e erros JavaScript são bloqueantes; achados visuais ficam no relatório");
  if(process.env.ZEN_HML_VISUAL_STRICT==="1"){assert.equal(report.rootOverflow.length,0,"Não deve haver rolagem horizontal no documento");assert.equal(report.multipleMain.length,0,"Um único landmark principal visível");assert.equal(report.unnamed.length,0,"Controles devem ter nome acessível na heurística");}
 });

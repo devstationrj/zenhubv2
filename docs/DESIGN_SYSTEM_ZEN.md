@@ -53,3 +53,6 @@ Tokens de reuniões alinhados com portal (valores explícitos para os testes de 
 - Títulos de painéis com hierarquia unificada, divisórias suaves, textos auxiliares, listas de notificações sem caixas individuais; ícones SVG em chat/agenda/demanda, preferências sem emojis funcionais. Emojis de mensagens de usuários não alterados.
 - Feedback de marcação de notificações: desabilita durante envio e mostra erro de conexão/resposta; retorno de foco para gatilho quando o painel fecha. Sem novas rotas, dependências ou alterações de logo.
 - Cobertura incremental; controles especializados fora dos seletores tratados podem exigir inspeção. CI e inspeção visual do novo deploy pendentes.
+
+- Segunda passagem: seletor de arquivo, pré-entrada, propriedades e modos do quadro, botão de ações no hub de reuniões; estados e bordas funcionais permanecem. Espaçamentos de cabeçalhos alinhados sem ampliar densidade compacta ou palco.
+- Auditoria de cada estado registra quantidade de .btn visíveis e contornos remanescentes (diagnóstico, não presume que toda borda seja defeito); teste bloqueante verifica CTA de reunião sem contorno decorativo. Acrescenta teste de App Shell móvel/desktop, sino e retorno de foco. Resultados ainda pendentes.
