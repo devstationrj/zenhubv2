@@ -4,7 +4,10 @@
 // node --test --test-timeout=180000 e2e/meetings.spec.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdir,writeFile } from "node:fs/promises";
+import { mkdir,writeFile,mkdtemp,stat,rm } from "node:fs/promises";
+import {tmpdir} from "node:os";
+import path from "node:path";
+import {makeRasterPdf} from "./pre-hml-pdf-fixture.mjs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { performance } from "node:perf_hooks";
@@ -30,7 +33,7 @@ async function visibleInk(page) {
       (bounds.width>0||bounds.height>0);
   },null,{timeout:15000});
 }
-async function requestFor(page, action, trigger) {
+async function requestFor(page, action, trigger, timeout=20000) {
   const waiting = page.waitForResponse(r => {
     const req = r.request();
     if (req.method() !== "POST" || !new URL(req.url()).pathname.endsWith("/acao/")) return false;
@@ -39,7 +42,7 @@ async function requestFor(page, action, trigger) {
       const actual = (req.headers()["content-type"] || "").includes("application/json") ? JSON.parse(payload).acao : new URLSearchParams(payload).get("acao");
       return actual === action;
     } catch { return false; }
-  }, {timeout:20000});
+  }, {timeout});
   const [response] = await Promise.all([waiting, trigger()]);
   // A successful 204 has no body; Chromium may already have discarded it.
   if(!response.ok())assert.fail(action+" HTTP "+response.status()+" "+await response.text().catch(()=>"(corpo indisponível)"));
@@ -498,4 +501,29 @@ test("05.7.3: smoke responsivo e temas em navegador selecionável",async t=>{
  await host.emulateMedia({reducedMotion:"reduce"});assert.equal(await host.locator("[data-room-chat]").evaluate(el=>getComputedStyle(el).animationName),"none");
  assert.deepEqual(errors,[]);
  console.log("[ui-smoke] "+engine+" · 320/390/768/1440 CSS px · dia/noite");
+});
+
+
+// Optional: use a real, non-confidential file locally or a reproducible image-heavy fixture.
+test("05.8.3: PDF volumoso, leitura integral, avanço em cache e salto remoto",{skip:!process.env.ZEN_PDF_TEST_FILE&&!process.env.ZEN_LARGE_PDF_MIB,timeout:300000},async t=>{
+ const {host,member,errors}=await room(t);
+ const dir=await mkdtemp(path.join(tmpdir(),"zen-pdf-hml-"));t.after(()=>rm(dir,{recursive:true,force:true}));
+ const generated=!process.env.ZEN_PDF_TEST_FILE;
+ const file=generated?path.join(dir,"fixture.pdf"):path.resolve(process.env.ZEN_PDF_TEST_FILE);
+ if(generated)await makeRasterPdf(file,Number(process.env.ZEN_LARGE_PDF_MIB));
+ const info=await stat(file);assert.ok(info.isFile()&&info.size>0&&info.size<=500*1024*1024);
+ await actionButton(host,"slides").click();
+ const start=performance.now(),initial=await requestFor(host,"apresentar_pagina",()=>selector(host,"[data-present-file]").setInputFiles(file),120000);
+ const importPublishMs=Math.round(performance.now()-start),total=initial.apresentacao.total;
+ assert.ok(total>=3&&total<=1000);if(generated)assert.equal(total,1000);
+ const received=async n=>member.waitForFunction(n=>{const paper=document.querySelector(".meet-doc-paper"),img=paper?.querySelector("img");return img?.alt.endsWith(" · página "+n)&&img.naturalWidth>0&&paper.getAttribute("aria-busy")==="false";},n,{timeout:60000});
+ await received(1);const importVisibleMs=Math.round(performance.now()-start);
+ await host.waitForFunction(()=>document.querySelector("[data-meet]").dataset.nextPageReady==="2",null,{timeout:60000});
+ const jump=selector(host,"[data-present-jump]");
+ await jump.fill("2");const warm=performance.now();const p2=await requestFor(host,"apresentar_pagina",()=>jump.press("Enter"),60000);assert.equal(p2.apresentacao.indice,1);
+ const warmPublishMs=Math.round(performance.now()-warm);await host.waitForFunction(()=>document.querySelector("[data-meet]").dataset.presenterPageSource==="cache");await received(2);const warmVisibleMs=Math.round(performance.now()-warm);
+ await host.waitForFunction(()=>!document.querySelector("[data-present-jump]").disabled);await jump.fill(String(total));const last=performance.now();const pN=await requestFor(host,"apresentar_pagina",()=>jump.press("Enter"),60000);assert.equal(pN.apresentacao.indice,total-1);
+ const jumpPublishMs=Math.round(performance.now()-last);await received(total);
+ const result={scope:generated?"fixture raster sintética":"arquivo local fornecido; conteúdo não registrado",bytes:info.size,pages:total,importPublishMs,importVisibleMs,warmPublishMs,warmVisibleMs,jumpPublishMs,jumpVisibleMs:Math.round(performance.now()-last)};
+ await mkdir(output,{recursive:true});await writeFile(output+"/large-pdf-benchmark.json",JSON.stringify(result,null,2));console.log("[large-pdf] "+JSON.stringify(result));assert.deepEqual(errors,[]);
 });

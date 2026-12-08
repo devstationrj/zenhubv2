@@ -2,7 +2,7 @@ name: Reuniões — E2E Chromium
 
 on:
   push:
-    branches: [demo-ux-ui-2.0, prep-producao-05-1]
+    branches: [demo-ux-ui-2.0, prep-producao-05-1, pre-homologacao-05-8]
   workflow_dispatch:
     inputs:
       navegadores_extras:
@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   chromium:
-    if: github.ref == 'refs/heads/demo-ux-ui-2.0' || github.ref == 'refs/heads/prep-producao-05-1'
+    if: github.ref == 'refs/heads/demo-ux-ui-2.0' || github.ref == 'refs/heads/prep-producao-05-1' || github.ref == 'refs/heads/pre-homologacao-05-8'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -37,6 +37,12 @@ jobs:
         run: node --check e2e/meetings.spec.mjs
       - name: Testes no navegador
         run: node --test --test-timeout=180000 e2e/meetings.spec.mjs
+      - name: PDF raster sintético próximo de 100 MiB
+        if: github.ref == 'refs/heads/pre-homologacao-05-8'
+        env:
+          ZEN_LARGE_PDF_MIB: "100"
+        run: |
+          node --test --test-timeout=300000 --test-name-pattern="05.8.3: PDF volumoso" e2e/meetings.spec.mjs
       - name: Evidências visuais
         if: always()
         uses: actions/upload-artifact@v4
@@ -48,7 +54,7 @@ jobs:
 
   compatibilidade:
     # Explicit opt-in for a single validation commit, or manual dispatch.
-    if: github.ref == 'refs/heads/prep-producao-05-1' && ((github.event_name == 'workflow_dispatch' && inputs.navegadores_extras) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[validar-navegadores]')))
+    if: (github.ref == 'refs/heads/prep-producao-05-1' || github.ref == 'refs/heads/pre-homologacao-05-8') && ((github.event_name == 'workflow_dispatch' && inputs.navegadores_extras) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[validar-navegadores]')))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:

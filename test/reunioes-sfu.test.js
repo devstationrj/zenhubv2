@@ -6,9 +6,9 @@ import { registrarReunioes } from "../backend/web/visoes/reunioes.js";
 test("SFU: capacidade configurável, tokens apenas por convite e moderação no servidor",async()=>{
  const rotas=new Map(),app={use:(handler)=>{assert.equal(typeof handler,"function");assert.equal(handler.length,4);},get:(p,...h)=>{for(const route of [].concat(p))rotas.set("GET "+route,h.at(-1));},post:(p,...h)=>{for(const route of [].concat(p))rotas.set("POST "+route,h.at(-1));}};
  const chamadas=[];
- let indisponivel=false;const media={sdkFile:"teste",criar:async(...a)=>{if(indisponivel)throw Error("SFU offline");chamadas.push(["criar",...a]);},token:async(id,uid)=>({url:"ws://local",token:"teste-"+uid}),silenciar:async(...a)=>chamadas.push(["mute",...a]),retirar:async()=>{},encerrar:async(...a)=>chamadas.push(["fim",...a])};
+ let indisponivel=false,falhaFim=false;const eventos=[];const media={sdkFile:"teste",criar:async(...a)=>{if(indisponivel)throw Error("SFU offline");chamadas.push(["criar",...a]);},token:async(id,uid)=>({url:"ws://local",token:"teste-"+uid}),silenciar:async(...a)=>chamadas.push(["mute",...a]),retirar:async()=>{},encerrar:async(...a)=>{if(falhaFim)throw Error("Falha simulada do provedor");chamadas.push(["fim",...a]);}};
  // Banco sintético para o diretório nativo, sem credenciais ou SDK.
- const banco={consultar:async()=>Array.from({length:105},(_,i)=>({id:i+2,username:"teste"+(i+2),pessoa:"Pessoa "+(i+2)})),executar:async()=>{},async transacao(fn){return fn(this);}};
+ const banco={consultar:async()=>Array.from({length:105},(_,i)=>({id:i+2,username:"teste"+(i+2),pessoa:"Pessoa "+(i+2)})),executar:async(sql,args)=>{if(sql.startsWith("INSERT INTO core_meet_seguranca_evento"))eventos.push(args);},async transacao(fn){return fn(this);}};
  registrarReunioes(app,{banco,config:{debug:true,meetMaxRooms:12,meetMaxParticipants:80},env:{},meetMedia:media});
  async function run(k,uid,params={},body={}){
   const res={codigo:200,dados:null,set(){return this;},status(n){this.codigo=n;return this;},json(d){this.dados=d;return this;},sendStatus(n){this.codigo=n;return this;},redirect(n,u){this.codigo=n;this.dados=u;return this;}};
@@ -38,6 +38,7 @@ test("SFU: capacidade configurável, tokens apenas por convite e moderação no 
  assert.equal((await act(1,"mutar",inst.get(1),{todos:true})).codigo,200);
  assert.equal(chamadas.find(c=>c[0]==="mute")[2].length,49);
  assert.equal((await act(2,"sinal",inst.get(2),{})).codigo,409);
+ falhaFim=true;assert.equal((await act(1,"encerrar",inst.get(1))).codigo,503);assert.ok(eventos.some(a=>a[3]==="sala_midia_encerramento_falha"&&a[5]===sala&&a[6]===503));assert.equal((await act(2,"poll",inst.get(2))).codigo,200);falhaFim=false;
  assert.equal((await act(1,"encerrar",inst.get(1))).codigo,204);
  assert.equal((await act(2,"poll",inst.get(2))).codigo,404);
  const still=await smallAct(1,"poll",smallInst.get(1));assert.equal(still.codigo,200);assert.equal(still.dados.modo,"p2p");assert.equal(still.dados.participantes.length,6);

@@ -1,5 +1,8 @@
 # Changelog — ZenHub
 
+## 1.0.0-rc.2 — pré-homologação em desenvolvimento
+Branch pre-homologacao-05-8, preservando RC1 em 1ce7b77. Cobertura adicional: auditoria de dependências e geração de lockfiles via CI, registro de falhas de encerramento SFU, carga de 80 contas comuns, 24 presenças HTTP P2P, PDF raster volumoso e ensaio de dump/restore PostgreSQL descartável. Preparação do cenário fictício empresarial e guia de demonstração. Evidências pendentes de CI; nenhuma contratação, ativação de provedor ou implantação.
+
 ## 1.0.0-rc.1 — candidata em preparação (08/12/2026)
 Status: código preparado para validação; não publicado, não homologado para produção. Branch prep-producao-05-1. A versão estável de demonstração permanece independente (7d434e7).
 

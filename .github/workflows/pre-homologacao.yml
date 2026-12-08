@@ -1,0 +1,59 @@
+name: Pré-homologação — dependências e carga
+
+on:
+  push:
+    branches: [pre-homologacao-05-8]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: pre-hml-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dependencias:
+    if: github.ref == 'refs/heads/pre-homologacao-05-8'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Resolver lockfiles sem executar scripts de terceiros
+        run: |
+          for project in infra/presentations infra/meetings; do
+            if [ ! -f "$project/package-lock.json" ]; then
+              npm install --prefix "$project" --package-lock-only --ignore-scripts --no-audit --no-fund
+            fi
+          done
+      - name: Evidência de lockfiles
+        run: |
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; for(const dir of ["infra/presentations","infra/meetings"]){const json=readFileSync(dir+"/package-lock.json","utf8");const compact=JSON.stringify(JSON.parse(json));for(let i=0;i<compact.length;i+=1500)console.log("ZEN_LOCK "+dir+" "+i+" "+JSON.stringify(compact.slice(i,i+1500)));}'
+      - name: Auditoria npm de produção (inclui SDK inativo)
+        run: npm run auditar:dependencias -- --sfu
+      - name: Preservar evidências
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pre-hml-lockfiles
+          path: |
+            infra/presentations/package-lock.json
+            infra/meetings/package-lock.json
+          retention-days: 7
+  carga:
+    if: github.ref == 'refs/heads/pre-homologacao-05-8'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: 80 contas comuns, janela de 30 segundos
+        run: node e2e/pre-hml-carga.mjs --users=80 --seconds=30
+      - name: 24 presenças P2P simuladas HTTP
+        run: npm run meet:benchmark -- --rooms=4 --participants=6 --rounds=20
