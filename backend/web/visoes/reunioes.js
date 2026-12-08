@@ -1,4 +1,4 @@
-import {criarCapacidadeMeet} from "../meet-capacity.js";
+import {criarCapacidadeMeet,tetoSfu} from "../meet-capacity.js";
 import {criarAuditoriaMeet,listarAuditoriaMeet} from "../meet-audit.js";
 import {mesmaSessao,revalidarPresencas,validarSinal,enfileirarSinal,drenarSinais,removerSinaisDe} from "../meet-security.js";
 import {instanteParaBanco} from "../../dominio/tempo.js";
@@ -28,16 +28,18 @@ const txt=(x,n)=>typeof x==="string"?x.trim().slice(0,n):"";
 const fail=(res,erro,status=400)=>res.status(status).json({erro});
 export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
   const media=meetMedia??criarMidiaReuniao(config,env);
-  const MAX=media?50:6,TTL=media?TTL_SFU:TTL_P2P;
+  const maxSfu=tetoSfu(config),TTL=media?TTL_SFU:TTL_P2P;
   // O limite persistido da agenda define o transporte imutável. O provedor
   // disponível não transforma uma chamada privada ou reunião pequena em SFU.
   const modoSala=(r)=>r.tipo==="particular"||r.limite<=6?"p2p":"sfu";
   const usaSfu=r=>modoSala(r)==="sfu";
   const midiaSala=r=>usaSfu(r)?media:null;
   const capacidadePedida=raw=>raw===undefined||raw===""?6:typeof raw==="number"||typeof raw==="string"&&/^\d+$/.test(raw)?Number(raw):NaN;
-  const capacidadeValida=n=>Number.isInteger(n)&&n>=2&&n<=50;
+  const capacidadeValida=n=>Number.isInteger(n)&&n>=2&&n<=maxSfu;
   const ttlSala=n=>n>6?TTL_SFU:TTL_P2P;
   const salas=new Map(),capacidade=criarCapacidadeMeet(salas,{sfu:!!media,maxSalas:config.meetMaxRooms,maxPresentes:config.meetMaxParticipants});
+  const MAX=media?Math.min(maxSfu,capacidade.limites.presentes):6;
+  const capacidadeSfuAtiva=n=>n<=MAX;
   const semCapacidade=()=>Object.assign(Error("Capacidade temporária de reuniões atingida."),{status:429,code:"MEET_CAPACITY"});
   const externos=criarLobby(),pilotoExterno=Boolean(config?.homologacao||config?.debug);
   const gravar=hub?chat.criarGravacoesDoChat({banco,hub}):null;
@@ -188,6 +190,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     const limite=capacidadePedida(req.body.limite);
     if(!capacidadeValida(limite))return fail(res,"Capacidade inválida.");
     if(limite>6&&!media)return fail(res,"Servidor SFU indisponível para esta capacidade.",503);
+    if(limite>6&&!capacidadeSfuAtiva(limite))return fail(res,"Capacidade SFU excede o orçamento de conexões deste ambiente.",409);
     const intervalo=intervaloAgendado(req.body.inicio,req.body.duracao,ttlSala(limite));
     if(!intervalo)return fail(res,"Escolha um horário futuro válido nos próximos 90 dias.");
     const brutos=[].concat(req.body.convidados||[]);
@@ -218,6 +221,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     if(!capacidadeValida(limite))return fail(res,"Capacidade inválida.");
     const sfu=limite>6,ttl=ttlSala(limite);
     if(sfu&&!media)return fail(res,"Servidor SFU indisponível para esta capacidade.",503);
+    if(sfu&&!capacidadeSfuAtiva(limite))return fail(res,"Capacidade SFU excede o orçamento de conexões deste ambiente.",409);
     if(ids.size>MAX_CONVIDADOS_TOTAL)return fail(res,"Uma reunião admite até "+MAX_CONVIDADOS_TOTAL+" pessoas na lista de convidados, incluindo o organizador.",409);
     const modo=txt(req.body.modo,20),inicioTexto=txt(req.body.inicio,20),agendada=modo==="agendar"||(!modo&&Boolean(inicioTexto)),id=randomUUID(),now=Date.now();
     if(modo&&!["agora","agendar"].includes(modo))return fail(res,"Modo inválido.");
@@ -292,7 +296,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
   app.get(base+"desempenho/",auth,noCache,(req,res)=>{
     if(!req.usuario.is_superuser)return res.sendStatus(404);
     limpar();const m=process.memoryUsage();
-    return res.json({modo:media?"hibrido":"p2p",...capacidade.estado(),processo:{rss:m.rss,heapUsed:m.heapUsed,heapTotal:m.heapTotal,external:m.external,arrayBuffers:m.arrayBuffers,uptimeSeconds:Math.floor(process.uptime())}});
+    return res.json({modo:media?"hibrido":"p2p",...capacidade.estado(),maxSalaSfu:media?MAX:0,tetoSfuConfigurado:maxSfu,processo:{rss:m.rss,heapUsed:m.heapUsed,heapTotal:m.heapTotal,external:m.external,arrayBuffers:m.arrayBuffers,uptimeSeconds:Math.floor(process.uptime())}});
   });
   app.get(base+"historico/",auth,noCache,async(req,res)=>{
     const rows=await banco.consultar("SELECT h.nome,h.total,h.primeira,h.ultima,a.titulo FROM core_meet_apresentacao_historico h JOIN core_meet_agenda a ON a.id=h.reuniao_id WHERE a.host_id=? ORDER BY h.ultima DESC LIMIT 100",[req.usuario.id]);
@@ -435,6 +439,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     if(req.path.startsWith(chamadas)&&r.tipo!=="particular")return fail(res,"Chamada inexistente.",404);
     if(req.path.startsWith(base)&&r.tipo==="particular")return res.redirect(303,callLink(r.id));
     if(usaSfu(r)&&!media)return fail(res,"Servidor SFU indisponível para esta reunião.",503);
+    if(usaSfu(r)&&!capacidadeSfuAtiva(r.limite))return fail(res,"Capacidade SFU não habilitada neste ambiente.",409);
     const googlePicker=r.host===req.usuario.id&&r.tipo!=="particular"?config.meetGooglePicker:null;
     if(usaSfu(r)&&media?.origins?.length){const csp=res.get("Content-Security-Policy");if(typeof csp==="string")res.set("Content-Security-Policy",csp.replace("connect-src 'self'","connect-src 'self' "+media.origins.join(" ")));}
     if(googlePicker)cabecalhosMeetGoogle(res);
@@ -452,7 +457,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
       if(Date.now()<r.inicio)return fail(res,"A reunião ainda não começou.",409);
       if(r.tipo==="particular"&&!host&&!r.pendentes.has(uid)&&!r.aceitos.has(uid))return fail(res,"Convite de chamada expirado.",409);
       if(usaSfu(r)&&!media)return fail(res,"Servidor SFU indisponível para esta reunião.",503);
-      if((r.tipo==="particular"&&r.limite>6)||r.limite>50)return fail(res,"Capacidade de mídia inválida.",409);
+      if(!capacidadeValida(r.limite)||(r.tipo==="particular"&&r.limite>6)||(usaSfu(r)&&!capacidadeSfuAtiva(r.limite)))return fail(res,"Capacidade de mídia não habilitada neste ambiente.",409);
       if(r.rec!=="off")return fail(res,"Gravação em andamento ou aguardando consentimento. Aguarde o encerramento.",409);
       if(r.presentes.has(uid))return fail(res,"Sua conta já está nesta sala. Feche a outra aba ou aguarde 60 segundos.",409);
       if(r.presentes.size>=r.limite||(!host&&!r.presentes.has(r.host)&&r.presentes.size>=r.limite-1))return fail(res,"Todas as "+r.limite+" vagas simultâneas estão ocupadas. Seu convite continua válido; tente novamente quando houver uma vaga.",409);

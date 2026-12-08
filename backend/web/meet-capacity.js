@@ -1,4 +1,11 @@
 // Conservative per-process pilot budgets, not proven service capacity.
+export function configurarTetoSfu(env={}){
+ const raw=env.MEET_SFU_ROOM_MAX;
+ if(raw===undefined||raw==="")return 50;
+ if(!["50","60","80"].includes(raw))throw Error("MEET_SFU_ROOM_MAX deve ser 50, 60 ou 80.");
+ return Number(raw);
+}
+export function tetoSfu(config={}){return [50,60,80].includes(config.meetMaxSfuRoom)?config.meetMaxSfuRoom:50;}
 export function criarCapacidadeMeet(salas,{sfu=false,maxSalas,maxPresentes}={}){
  const bounded=(value,fallback)=>Number.isInteger(value)&&value>=1&&value<=fallback?value:fallback;
  const limites={salas:bounded(maxSalas,12),presentes:bounded(maxPresentes,sfu?80:36),porOrganizador:3,presentesP2P:bounded(maxPresentes,36)};
