@@ -418,3 +418,29 @@ test("05.6.4: benchmark HTTP isolado, 12 presenças e 120 consultas",async()=>{
  assert.equal(report.passed,true);assert.equal(report.full.requests+report.delta.requests,120);assert.equal(report.shellReads,0);
  await mkdir(output,{recursive:true});await writeFile(output+"/meet-benchmark.json",JSON.stringify(report,null,2));console.log(line);
 });
+
+
+test("05.7.1: foco e estados acessíveis dos controles, temas e saída por teclado",async t=>{
+ const {host,errors}=await room(t);
+ const board=actionButton(host,"board"),slides=actionButton(host,"slides"),mic=actionButton(host,"mic");
+ assert.equal(await mic.getAttribute("aria-pressed"),"false");
+ for(const theme of ["dia","noite"]){
+  await host.evaluate(theme=>window.ZenTema.escolher(theme),theme);
+  await board.focus();await board.press("Enter");
+  await visible(host,"[data-board-panel]");assert.equal(await board.getAttribute("aria-expanded"),"true");
+  assert.ok(await host.evaluate(()=>document.activeElement?.matches("[data-board-quick]")));
+  await board.focus();await board.press("Enter");
+  assert.equal(await board.getAttribute("aria-expanded"),"false");
+  await slides.focus();await slides.press("Enter");await visible(host,"[data-slides-panel]");
+  assert.equal(await slides.getAttribute("aria-expanded"),"true");
+  assert.ok(await host.evaluate(()=>document.activeElement?.matches("[data-slide]")));
+  await slides.focus();await slides.press("Enter");assert.equal(await slides.getAttribute("aria-expanded"),"false");
+  assert.ok(await slides.evaluate(el=>document.activeElement===el));
+  await host.keyboard.press("Tab");
+  const ring=await host.evaluate(()=>{const el=document.activeElement;return !!el?.closest("[data-meet]")&&getComputedStyle(el).outlineStyle!=="none"&&parseFloat(getComputedStyle(el).outlineWidth)>=2;});
+  assert.ok(ring,"Foco visível no próximo controle");
+ }
+ const leave=actionButton(host,"leave");await leave.focus();await requestFor(host,"sair",()=>leave.press("Enter"));
+ await visible(host,"[data-prejoin]");await host.waitForFunction(()=>document.activeElement?.matches("[data-join]"));
+ assert.deepEqual(errors,[]);
+});

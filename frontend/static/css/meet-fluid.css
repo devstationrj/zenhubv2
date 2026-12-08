@@ -120,3 +120,11 @@
 .meet-room[data-meet-ux] .wb-eraser-tools[hidden]{display:none!important}
 .meet-room[data-meet-ux] .wb-eraser-tools label{display:grid;gap:4px}.meet-room[data-meet-ux] .wb-eraser-tools input{width:100%;min-width:0;margin:0;accent-color:var(--mt-accent)}
 .meet-room[data-meet-ux] .whiteboard-pro-bar .whiteboard-clear{display:inline-flex;align-items:center;gap:5px;color:var(--mt-danger-ink);border-radius:10px}.meet-room[data-meet-ux] .whiteboard-pro-bar .whiteboard-clear:hover{background:var(--mt-danger-soft)}
+
+/* Keyboard focus remains visible on every interactive meeting control.
+   A contrasting inner/outer ring works on both light/dark surfaces and paper. */
+.meet-room[data-meet-ux] :is(button,a[href],input,select,textarea,summary,canvas[tabindex],[tabindex="0"]):focus-visible{
+ outline:2px solid var(--mt-focus);outline-offset:2px;scroll-margin:6px;
+}
+.meet-room[data-meet-ux] :is(.meet-pin,.meet-chat-close,.studio-button,.meet-rail-head button,.people-tabs button){min-width:24px;min-height:24px}
+@media(forced-colors:active){.meet-room[data-meet-ux] :is(button,a[href],input,select,textarea,summary,[tabindex="0"]):focus-visible{outline:2px solid Highlight}}
