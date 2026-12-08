@@ -59,14 +59,37 @@ async function drag(page, s, start, end, during) {
   } finally { await page.mouse.up(); }
 }
 async function join(page, url) {
-  await page.goto(url);
-  await visible(page,"[data-prejoin]");
-  for(const device of ["mic","cam"])
-    assert.equal(await selector(page,'[data-pre-toggle="'+device+'"]').getAttribute("aria-pressed"),"false");
-  await requestFor(page,"entrar",()=>selector(page,"[data-join]").click());
-  await visible(page,"[data-live]");
-  await selector(page,"[data-prejoin]").waitFor({state:"hidden"});
-  await page.waitForFunction(()=>document.querySelector("[data-join]").getAttribute("aria-busy")==="false");
+  const failures=[];
+  const onError=error=>failures.push(error.message);
+  page.on("pageerror",onError);
+  try{
+    // Firefox can defer media-device enumeration in a background document.
+    await page.bringToFront();
+    await page.goto(url);
+    await visible(page,"[data-prejoin]");
+    await page.waitForFunction(()=>{
+      const button=document.querySelector("[data-join]"),settings=document.querySelector(".meet-pre-settings");
+      return document.visibilityState==="visible"&&typeof button?.onclick==="function"&&!button.disabled&&settings?.getAttribute("aria-busy")==="false";
+    },null,{timeout:20000});
+    for(const device of ["mic","cam"])
+      assert.equal(await selector(page,'[data-pre-toggle="'+device+'"]').getAttribute("aria-pressed"),"false");
+    await requestFor(page,"entrar",()=>selector(page,"[data-join]").click());
+    await visible(page,"[data-live]");
+    await selector(page,"[data-prejoin]").waitFor({state:"hidden"});
+    await page.waitForFunction(()=>document.querySelector("[data-join]").getAttribute("aria-busy")==="false");
+  }catch(error){
+    const diagnostics=await page.evaluate(()=>({
+      visibility:document.visibilityState,readyState:document.readyState,
+      handler:typeof document.querySelector("[data-join]")?.onclick,
+      disabled:document.querySelector("[data-join]")?.disabled,
+      joinBusy:document.querySelector("[data-join]")?.getAttribute("aria-busy"),
+      devicesBusy:document.querySelector(".meet-pre-settings")?.getAttribute("aria-busy"),
+      deviceStatus:document.querySelector("[data-pre-status]")?.textContent,
+      status:document.querySelector("[data-status]")?.textContent
+    })).catch(()=>null);
+    console.error("[join-diagnostic] "+JSON.stringify({diagnostics,failures}));
+    throw error;
+  }finally{page.off("pageerror",onError);}
 }
 async function screenshot(page,name) {
   await mkdir(output,{recursive:true});
