@@ -32,3 +32,10 @@ Tokens de reuniões alinhados com portal (valores explícitos para os testes de 
 - Nova reunião: alternância imediata/agendada sem contornos individuais; único botão de envio visível com JS, ambos permanecem como fallback sem JS; cancelamento por link de navegação. Datas, duração, limite, convidados, CSRF e processamento no servidor inalterados.
 - Diretório de participantes com linhas separadas e realce suave, resumo sem contorno, limpar/remover utilitários. Instruções deixam de parecer pills; aviso de capacidade continua legível e alertas reais continuam semânticos. Ajuste de singular do contador.
 - Auditoria real do formulário em 1440, 390 e 320 px, ambos os temas; seleção de modo, disponibilidade do campo de data, CTA visível, bordas, overflow, seleção de setor e limpeza. Não cria reunião nessa auditoria. CI e inspeção visual real pendentes. Logo, cores de status e palco preservados.
+
+## Dashboards, indicadores, tabelas e administração
+- KPIs de Insights/demandas e chamados: rótulo neutro, número tabular em destaque, superfícies sem borda decorativa; vencimentos com destaque semântico. Links de KPIs continuam navegáveis. Não mudar métricas, fontes nem cálculo.
+- Visão geral: saudação, compromisso e atalhos com menos contornos; listas dentro de painéis em linhas com divisórias, mantendo sinal de prazo vencido. Monitoramento com a mesma superfície.
+- Demandas, chamados e usuários: cabeçalhos discretos, linhas divisórias, estados textuais preservados, rolagem local e densidade compacta mantidas.
+- Administração: abas lineares, ações de usuário sem caixas individuais. Menu continua inline para evitar corte em tabela rolável; excluir e bloquear conservam regras e confirmação existente. Filtros e ações complementares usam hierarquia secundária/utilitária.
+- Auditoria acrescenta abertura/fechamento real de menu de usuário, estilos computados e overflow em 320px, sem executar ações sensíveis. CI e inspeção do deploy pendentes. Nenhuma alteração de logos, cálculos, permissões, backend ou mídia.

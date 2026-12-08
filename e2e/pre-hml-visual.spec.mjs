@@ -182,6 +182,25 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
      assert.ok(await form.locator("[data-meet-clear]").isDisabled());
      interactions.push("nova reunião: seletor, data e CTA, diretório e limpeza em ambos os temas");
     }
+    if(name==="administracao"){
+     // Test the actual directory independently of the default tab.
+     await page.setViewportSize({width:1440,height:900});
+     await page.goto(s.base+"/administracao/?secao=pessoas",{waitUntil:"domcontentloaded"});
+     const directory=page.locator(".usuarios-administracao");
+     await directory.waitFor({state:"visible"});
+     const menu=directory.locator(".usuarios-opcoes").first();
+     await menu.locator("summary").click();
+     const firstAction=menu.locator(".usuarios-menu .btn").first();
+     await firstAction.waitFor({state:"visible"});
+     assert.equal(await firstAction.evaluate(el=>getComputedStyle(el).borderTopWidth),"0px");
+     assert.equal(await directory.locator(".usuarios-rolagem").evaluate(el=>getComputedStyle(el).borderTopWidth),"0px");
+     await page.screenshot({path:out+"/administracao-menu-soft.png",animations:"disabled"});
+     await menu.locator("summary").click();
+     assert.ok(!(await menu.evaluate(el=>el.open)));
+     await page.setViewportSize({width:320,height:720});
+     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"Diretório com rolagem local");
+     interactions.push("administração: menu inline, hierarquia de ações e rolagem local");
+    }
     if(name==="trabalho"){
      await page.setViewportSize({width:390,height:844});
      const root=page.locator("[data-zen-filter-root]").first();
@@ -225,7 +244,7 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
  console.log("[hml-visual] "+JSON.stringify({checks:report.checks,interactions:report.interactions,rootOverflow:report.rootOverflow.map(r=>({module:r.module,width:r.width,theme:r.theme,px:r.rootOverflow})),multipleMain:report.multipleMain.map(r=>({module:r.module,width:r.width,theme:r.theme,count:r.mainCount})),unnamed:report.unnamed.map(r=>({module:r.module,width:r.width,theme:r.theme,count:r.unnamedControls.length})),failures}));
  assert.equal(results.length,plans.reduce((n,p)=>n+p.routes.length*10,0),"Todos os módulos e estados devem ser visitados");
  console.log("[hml-visual-diagnostics] "+JSON.stringify({overflow:report.rootOverflow.map(r=>({module:r.module,width:r.width,theme:r.theme,sources:r.overflowSources.slice(0,4)})),unnamed:report.unnamed.map(r=>({module:r.module,width:r.width,theme:r.theme,controls:r.unnamedControls}))}));
- assert.equal(interactions.length,5,"Fluxos interativos devem ser exercitados");
+ assert.equal(interactions.length,6,"Fluxos interativos devem ser exercitados");
  assert.deepEqual(failures,[],"Navegação e erros JavaScript são bloqueantes; achados visuais ficam no relatório");
  if(process.env.ZEN_HML_VISUAL_STRICT==="1"){assert.equal(report.rootOverflow.length,0,"Não deve haver rolagem horizontal no documento");assert.equal(report.multipleMain.length,0,"Um único landmark principal visível");assert.equal(report.unnamed.length,0,"Controles devem ter nome acessível na heurística");}
 });

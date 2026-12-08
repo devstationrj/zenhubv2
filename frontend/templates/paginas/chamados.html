@@ -26,11 +26,11 @@
       </a>
     </div>
     <div class="ti-kpis">
-      <a class="registro-card" href="{{ url('chamados') }}?aba=meus"><span class="tip">Meus chamados ativos</span><b>{{ meus | length }}</b></a>
-      <a class="registro-card" href="{{ url('chamados') }}?aba=historico"><span class="tip">Meus chamados finalizados</span><b>{{ total_proprios_finalizados }}</b></a>
+      <a class="registro-card zen-kpi" href="{{ url('chamados') }}?aba=meus"><span class="zen-kpi-label">Meus chamados ativos</span><b>{{ meus | length }}</b></a>
+      <a class="registro-card zen-kpi" href="{{ url('chamados') }}?aba=historico"><span class="zen-kpi-label">Meus chamados finalizados</span><b>{{ total_proprios_finalizados }}</b></a>
       {% if prestador %}
-      <a class="registro-card" href="{{ url('chamados') }}?aba=pendentes"><span class="tip">Pendentes da minha área</span><b>{{ pendentes | length }}</b></a>
-      <a class="registro-card" href="{{ url('chamados') }}?aba=andamento"><span class="tip">Em atendimento</span><b>{{ andamento | length }}</b></a>
+      <a class="registro-card zen-kpi" href="{{ url('chamados') }}?aba=pendentes"><span class="zen-kpi-label">Pendentes da minha área</span><b>{{ pendentes | length }}</b></a>
+      <a class="registro-card zen-kpi" href="{{ url('chamados') }}?aba=andamento"><span class="zen-kpi-label">Em atendimento</span><b>{{ andamento | length }}</b></a>
       {% endif %}
     </div>
     <section class="panel"><header><h2>Meus atendimentos recentes</h2></header><div class="body">{% include "parciais/_ti-lista.html" %}</div></section>

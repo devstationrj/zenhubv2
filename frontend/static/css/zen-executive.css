@@ -479,3 +479,100 @@ html[data-zen-density="compact"] .area-trabalho .zen-day-row{padding:7px 0}
  .area-trabalho :is(.btn.zen-action-text,.btn.zen-action-icon,.btn.zen-action-secondary){min-height:44px}
  .area-trabalho .btn.zen-action-icon{width:44px}
 }
+
+/* Soft Enterprise — leitura operacional e hierarquia de dados.
+   Escopo: dashboard, Insights, chamados, demandas e administração. */
+.area-trabalho :is(.corp-kpis,.ti-kpis){gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr))}
+.area-trabalho :is(.corp-kpis,.ti-kpis) .zen-kpi{
+ background:var(--surface);border:0;border-radius:10px;box-shadow:none;
+ min-width:0;padding:16px;gap:8px;outline-offset:2px;
+}
+.area-trabalho .zen-kpi .zen-kpi-label{
+ font-size:13px;font-weight:500;line-height:1.45;color:var(--muted);overflow-wrap:anywhere;
+}
+.area-trabalho .zen-kpi :is(.zen-kpi-value,b){
+ color:var(--ink);font-size:clamp(24px,2.4vw,32px);font-weight:600;
+ letter-spacing:-.035em;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;
+}
+.area-trabalho .zen-kpi.zen-kpi-alert .zen-kpi-value{color:var(--crit-ink)}
+.area-trabalho .ti-kpis a.zen-kpi:hover{background:var(--surface-2);box-shadow:none}
+.area-trabalho .ti-kpis a.zen-kpi:focus-visible{outline:2px solid var(--accent)}
+.area-trabalho .zen-metric-note{font-size:13px;color:var(--muted);font-weight:400;line-height:1.6;margin:0}
+.area-trabalho .corp-metricas .corp-row{padding:9px 0;border-bottom:1px solid var(--line-soft);gap:8px}
+.area-trabalho .corp-metricas .corp-row b{font-variant-numeric:tabular-nums}
+.area-trabalho .corp-metricas h3{font-size:13px;font-weight:600;margin:12px 0 0}
+.area-trabalho .corp-metricas .corp-row:last-child{border-bottom:0}
+.area-trabalho :is(.corp-modulo,.ti-modulo) .tablewrap,.area-trabalho .usuarios-rolagem{
+ border:0;border-radius:0;overflow-x:auto;scrollbar-width:thin;
+}
+.area-trabalho :is(.corp-tabela,.ti-tabela,.usuarios-tabela) th{
+ background:transparent;color:var(--muted);font-size:12px;font-weight:600;border-bottom:1px solid var(--line);
+}
+.area-trabalho :is(.corp-tabela,.ti-tabela,.usuarios-tabela) td{border-bottom:1px solid var(--line-soft);font-size:13px}
+.area-trabalho :is(.corp-tabela,.ti-tabela,.usuarios-tabela) tbody tr:last-child td{border-bottom:0}
+.area-trabalho :is(.corp-tabela,.ti-tabela,.usuarios-tabela) tbody tr:hover{background:var(--surface-2)}
+.area-trabalho :is(.corp-tabela,.ti-tabela) .rowsub{display:block;font-size:12px;color:var(--muted);line-height:1.5;margin-top:3px}
+.area-trabalho :is(.corp-tabela,.ti-tabela) .pill{border:0;border-radius:6px;font-weight:500;font-size:12px;white-space:normal}
+.area-trabalho .ti-modulo .ti-escolha{border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:none}
+.area-trabalho .ti-modulo .ti-escolha:has(input:checked){background:var(--accent-soft);border-color:var(--line-accent)}
+.area-trabalho .ti-modulo .ti-opcao{border:0;background:var(--surface-2);border-radius:10px}
+.area-trabalho .ti-modulo .ti-opcao:hover{background:var(--surface-3)}
+.area-trabalho .ti-modulo .ti-opcao:focus-visible{outline:2px solid var(--accent)}
+/* Dashboard: one surface per group, no redundant borders around each row. */
+.area-trabalho .visao-boas-vindas{background:var(--surface);border:0;border-radius:12px;box-shadow:none}
+.area-trabalho .visao-compromisso{border:0;border-radius:10px;background:var(--surface-2)}
+.area-trabalho .visao-compromisso:hover{background:var(--surface-3)}
+.area-trabalho .visao-atalhos{gap:6px}
+.area-trabalho .visao-atalho{border:0;border-radius:9px;background:var(--surface)}
+.area-trabalho .visao-atalho:hover{background:var(--surface-2)}
+.area-trabalho .visao-selo{background:var(--surface-2);color:var(--area);border-radius:9px}
+.area-trabalho .visao-preferencia summary{border:0;background:transparent;border-radius:8px}
+.area-trabalho .visao-preferencia summary:hover,.area-trabalho .visao-preferencia[open] summary{background:var(--surface-2)}
+.area-trabalho .visao-preferencia form{border-color:var(--line);box-shadow:var(--zen-menu-shadow);border-radius:12px}
+.area-trabalho.pagina-visao .seletor-fontes{border:0;box-shadow:none}
+.area-trabalho.pagina-visao .seletor-luz{border:0;box-shadow:none}
+.area-trabalho.pagina-visao .panel>header .hint{margin-left:0}
+.area-trabalho.pagina-visao .panel .body{gap:0}
+.area-trabalho.pagina-visao .resumo-card{
+ border:0;border-bottom:1px solid var(--line-soft);border-radius:0;padding:12px 6px;background:transparent;
+}
+.area-trabalho.pagina-visao .resumo-card:last-child{border-bottom:0}
+.area-trabalho.pagina-visao .resumo-card.cartao-clicavel:hover{background:var(--surface-2);border-color:var(--line-soft)}
+.area-trabalho.pagina-visao .resumo-card.prazo-vencido{border-inline-start:2px solid var(--crit);padding-inline-start:10px}
+.area-trabalho.pagina-visao .kpi:not(.alert):not(.atencao):not(.em-dia){border:0;background:var(--surface)}
+.area-trabalho.pagina-visao .kpi{border-radius:10px}
+.area-trabalho .zen-monitor .monitor-kpi{border:0;border-radius:10px;gap:8px}
+/* Administration: tabs and a flat, inline action list; never float a popover
+   out of the scrollable user table (would clip at the scroll container). */
+.area-trabalho .admin-secoes{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;gap:0;padding:0}
+.area-trabalho .admin-secao{
+ border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;box-shadow:none;
+ min-height:44px;color:var(--muted);
+}
+.area-trabalho .admin-secao.atual{background:transparent;color:var(--accent-ink);border-bottom-color:var(--accent);box-shadow:none}
+.area-trabalho .admin-secao:hover{background:var(--surface-2);color:var(--ink)}
+.area-trabalho .usuarios-quantidade{border:0;background:none;color:var(--muted);padding-inline:0}
+.area-trabalho .usuarios-quantidade select{border:1px solid var(--line-strong);border-radius:8px;background-color:var(--surface-2)}
+.area-trabalho .usuarios-busca-filtros :is(input,select){border-radius:9px}
+.area-trabalho .usuarios-opcoes>summary{border:0;border-radius:8px;background:transparent;color:var(--muted)}
+.area-trabalho .usuarios-opcoes>summary:hover,.area-trabalho .usuarios-opcoes[open]>summary{background:var(--surface-2);color:var(--ink)}
+.area-trabalho .usuarios-menu{
+ padding:4px 0;gap:2px;background:transparent;border:0;box-shadow:none;
+}
+.area-trabalho .usuarios-menu .btn{
+ border:0;border-radius:7px;box-shadow:none;background:transparent;color:var(--ink-2);
+ padding:6px 8px;min-height:34px;font-size:12px;font-weight:500;
+}
+.area-trabalho .usuarios-menu .btn:hover{background:var(--surface-3);color:var(--ink)}
+.area-trabalho .usuarios-menu :is(.acao-excluir,.zen-admin-sensitive){color:var(--crit-ink)}
+.area-trabalho .usuarios-menu :is(.acao-excluir,.zen-admin-sensitive):hover{background:var(--crit-soft);color:var(--crit-ink)}
+.area-trabalho .usuarios-menu .btn:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.area-trabalho .usuarios-pagina{border-radius:7px}
+.area-trabalho .usuarios-pagina.atual{border-color:transparent;color:var(--accent-ink);background:var(--accent-soft)}
+@media(max-width:700px){
+ .area-trabalho :is(.corp-kpis,.ti-kpis){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .area-trabalho :is(.corp-kpis,.ti-kpis) .zen-kpi{padding:12px;gap:6px}
+ .area-trabalho .zen-kpi .zen-kpi-label{font-size:12px}
+ .area-trabalho .usuarios-menu .btn{min-height:44px}
+}
+html[data-zen-density="compact"] .area-trabalho :is(.corp-kpis,.ti-kpis) .zen-kpi{padding:12px}
