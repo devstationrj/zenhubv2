@@ -1,3 +1,4 @@
+import {criarMonitoramento} from "../meet-monitoramento.js";
 import {criarCapacidadeMeet,tetoSfu} from "../meet-capacity.js";
 import {criarAuditoriaMeet,listarAuditoriaMeet} from "../meet-audit.js";
 import {mesmaSessao,revalidarPresencas,validarSinal,enfileirarSinal,drenarSinais,removerSinaisDe} from "../meet-security.js";
@@ -8,7 +9,7 @@ import {listarBibliotecaCentral,gerirBibliotecaCentral} from "../meet-library-ac
 // Protótipo de salas efêmeras em um único processo. Não é um servidor de mídia.
 import { randomUUID } from "node:crypto";
 import { criarLobby,modoExterno,criarConviteExterno,hashConviteExterno } from "../../dominio/meet-externos.js";
-import { exigirAba,garantirSessao,cabecalhosMeetGoogle } from "../seguranca.js";
+import { exigirAba,exigirAdministracao,garantirSessao,cabecalhosMeetGoogle } from "../seguranca.js";
 import * as chat from "../../dominio/chat.js";
 import { SETORES } from "../../dominio/corporativo.js";
 import { idDe } from "./comum.js";
@@ -302,6 +303,11 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     const atual=salas.get(r.id);if(atual&&atual!==r){atual.encerrada=true;if(midiaSala(atual)&&atual.midiaCriada)await media.encerrar(atual.id).catch(()=>{});}
     r.encerrada=true;terminadas.set(r.id,Date.now());if(terminadas.size>2048)terminadas.delete(terminadas.keys().next().value);limpar();return res.redirect(303,base);
   });
+  // Monitoring uses the same per-process room registry but does not mutate it.
+  const monitoramento=criarMonitoramento({banco,capacidade:()=>capacidade.estado(),configurado:()=>({sfu:!!media,turn:!!config.meetTurn,limiteSalaSfu:media?MAX:0}),pendencias:()=>{let total=0;for(const sala of salas.values())total+=sala.revogacoesMidia?.size||0;return total;}});
+  const acessoMonitor=(req,res,next)=>req.usuario?.is_superuser?next():res.sendStatus(404);
+  app.get("/administracao/monitoramento/",noCache,exigirAdministracao,acessoMonitor,(req,res)=>res.renderizar("paginas/monitoramento.html",{aba:"administracao",titulo:"Monitoramento da TI"}));
+  app.get("/administracao/monitoramento/dados/",noCache,exigirAdministracao,acessoMonitor,async(req,res)=>res.json(await monitoramento()));
   app.get(base+"desempenho/",auth,noCache,(req,res)=>{
     if(!req.usuario.is_superuser)return res.sendStatus(404);
     limpar();const m=process.memoryUsage();
