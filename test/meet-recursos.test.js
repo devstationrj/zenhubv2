@@ -50,3 +50,13 @@ test("05.6.3: tarefa antiga não contamina cache de nova sessão e falhas podem 
  assert.equal(await cache.get(args),"new");release({width:1,height:1});await rejection;assert.equal(await cache.get(args),"new");assert.equal(cache.stats().pending,0);
  await assert.rejects(cache.get({...args,index:1,encode:async()=>{throw Error("falha");}}),/falha/);assert.equal(await cache.get({...args,index:1}),"new");
 });
+
+
+test("05.6.4: Office carregado somente quando necessário, compartilhamento e nova tentativa",async()=>{
+ const scripts=[],window={},document={createElement(){return {remove(){this.removed=true;}};},head:{append(s){scripts.push(s);}}};
+ const ctx={window,document};vm.runInNewContext(readFileSync("frontend/static/js/meet-importar.js","utf8"),ctx);
+ const api=window.ZenMeetImport;assert.equal(scripts.length,0);
+ const a=api.officeLibrary(),b=api.officeLibrary();assert.equal(scripts.length,1);assert.equal(a,b);assert.match(scripts[0].src,/jszip.min.js$/);
+ const rejected=Promise.all([assert.rejects(a,/indisponível/),assert.rejects(b,/indisponível/)]);scripts[0].onerror();await rejected;assert.equal(scripts[0].removed,true);
+ const again=api.officeLibrary();assert.equal(scripts.length,2);window.JSZip={loadAsync(){}};scripts[1].onload();assert.equal(await again,window.JSZip);assert.equal(await api.officeLibrary(),window.JSZip);assert.equal(scripts.length,2);
+});

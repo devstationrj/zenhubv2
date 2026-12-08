@@ -4,7 +4,10 @@
 // node --test --test-timeout=180000 e2e/meetings.spec.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
+import { mkdir,writeFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { performance } from "node:perf_hooks";
 import { chromium } from "playwright";
 import { subir } from "../test/apoio-web.js";
 
@@ -339,11 +342,11 @@ test("Chamadas E2E: telefone, toque, atendimento, mídia P2P e câmera alternáv
   assert.deepEqual(errors,[],"Erros JavaScript não tratados nas chamadas");
 });
 
-test("Presenter: salto direto em PDF de 120 páginas, limites e sincronização",async t=>{
+test("Presenter: PDF de 1.000 páginas, cache antecipado, salto e sincronização",async t=>{
   const {host,member,errors}=await room(t);
   // PDF válido, sem arquivos corporativos ou dependências externas. As páginas
   // usam o mesmo stream de desenho; referências e xref são montadas em ASCII.
-  const count=120,stream="0.2 0.4 0.6 rg 20 20 160 220 re f\n",objects=[
+  const count=1000,stream="0.2 0.4 0.6 rg 20 20 160 220 re f\n",objects=[
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Count "+count+" /Kids ["+Array.from({length:count},(_,i)=>(i+4)+" 0 R").join(" ")+"] >>",
     "<< /Length "+Buffer.byteLength(stream)+" >>\nstream\n"+stream+"endstream",
@@ -352,27 +355,38 @@ test("Presenter: salto direto em PDF de 120 páginas, limites e sincronização"
   let pdf="%PDF-1.4\n",offsets=[0];objects.forEach((obj,i)=>{offsets.push(Buffer.byteLength(pdf));pdf+=(i+1)+" 0 obj\n"+obj+"\nendobj\n";});
   const xref=Buffer.byteLength(pdf);pdf+="xref\n0 "+offsets.length+"\n0000000000 65535 f \n"+offsets.slice(1).map(n=>String(n).padStart(10,"0")+" 00000 n \n").join("")+"trailer\n<< /Size "+offsets.length+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF\n";
   await actionButton(host,"slides").click();
-  const first=await requestFor(host,"apresentar_pagina",()=>selector(host,"[data-present-file]").setInputFiles({name:"120-paginas.pdf",mimeType:"application/pdf",buffer:Buffer.from(pdf)}));
+  assert.equal(await host.evaluate(()=>typeof window.JSZip),"undefined","Office não é carregado na entrada da sala");
+  const started=performance.now();
+  const first=await requestFor(host,"apresentar_pagina",()=>selector(host,"[data-present-file]").setInputFiles({name:"1000-paginas.pdf",mimeType:"application/pdf",buffer:Buffer.from(pdf)}));
+  const importPublishMs=Math.round(performance.now()-started);
   assert.equal(first.apresentacao.total,count);assert.equal(first.apresentacao.indice,0);
   const jump=selector(host,"[data-present-jump]"),go=selector(host,"[data-present-go]");
   await visible(host,"[data-page-jump]");await host.waitForFunction(()=>!document.querySelector("[data-present-jump]").disabled);
   assert.equal(await jump.inputValue(),"1");assert.equal(await jump.getAttribute("max"),String(count));
   assert.equal(await selector(member,"[data-present-jump]").count(),0,"Participante sem controle não possui salto global");
-  await jump.fill("100");
-  const last=await requestFor(host,"apresentar_pagina",()=>jump.press("Enter"));assert.equal(last.apresentacao.indice,99);
-  await member.waitForFunction(()=>document.querySelector("[data-slide-num]").textContent==="100 / 120");
+  const received=async n=>member.waitForFunction(n=>{const paper=document.querySelector(".meet-doc-paper"),im=paper?.querySelector("img");return im?.alt.endsWith(" · página "+n)&&im.naturalWidth>0&&paper.getAttribute("aria-busy")==="false";},n,{timeout:20000});
+  await received(1);await host.waitForFunction(()=>document.querySelector("[data-meet]").dataset.nextPageReady==="2",{},{timeout:30000});
+  await jump.fill("2");const warmStart=performance.now();const warmed=await requestFor(host,"apresentar_pagina",()=>jump.press("Enter"));assert.equal(warmed.apresentacao.indice,1);const warmPublishMs=Math.round(performance.now()-warmStart);
+  await host.waitForFunction(()=>document.querySelector("[data-meet]").dataset.presenterPageSource==="cache");await received(2);const warmVisibleMs=Math.round(performance.now()-warmStart);
   await host.waitForFunction(()=>!document.querySelector("[data-present-jump]").disabled);
-  for(const invalid of ["0","121","2.5",""]){
+  await jump.fill("1000");const jumpStart=performance.now();
+  const last=await requestFor(host,"apresentar_pagina",()=>jump.press("Enter"));assert.equal(last.apresentacao.indice,999);const jumpPublishMs=Math.round(performance.now()-jumpStart);
+  await received(1000);const jumpVisibleMs=Math.round(performance.now()-jumpStart);
+  await host.waitForFunction(()=>!document.querySelector("[data-present-jump]").disabled);
+  for(const invalid of ["0","1001","2.5",""]){
     await jump.fill(invalid);await go.click();
     assert.equal(await jump.evaluate(el=>el.validity.valid),false);
-    assert.equal((await selector(host,"[data-slide-num]").textContent()).trim(),"100 / 120");
+    assert.equal((await selector(host,"[data-slide-num]").textContent()).trim(),"1000 / 1000");
   }
-  await jump.fill("12");await jump.press("Escape");assert.equal(await jump.inputValue(),"100");
+  await jump.fill("12");await jump.press("Escape");assert.equal(await jump.inputValue(),"1000");
   await jump.fill("12");
   const earlier=await requestFor(host,"apresentar_pagina",()=>go.click());assert.equal(earlier.apresentacao.indice,11);
-  await member.waitForFunction(()=>document.querySelector("[data-slide-num]").textContent==="12 / 120");
+  await received(12);
   await host.waitForFunction(()=>!document.querySelector("[data-present-jump]").disabled);
   assert.equal(await jump.inputValue(),"12");
+  assert.equal(await host.evaluate(()=>typeof window.JSZip),"undefined","PDF não requer Office");
+  const metrics={fixture:"PDF sintético simples de 1000 páginas",fileBytes:Buffer.byteLength(pdf),importPublishMs,warmPublishMs,warmVisibleMs,jumpPublishMs,jumpVisibleMs};
+  console.log("[presenter-benchmark] "+JSON.stringify(metrics));await mkdir(output,{recursive:true});await writeFile(output+"/presenter-benchmark.json",JSON.stringify(metrics,null,2));
   await screenshot(host,"presenter-page-jump");
   assert.deepEqual(errors,[]);
 });
@@ -394,4 +408,13 @@ test("05.2.4: interrupção HTTP temporária mantém presença e recupera a sala
  assert.ok(after.participantes.some(p=>p.mao));await member.locator("[data-core-reconnect]").waitFor({state:"hidden"});
  await member.unroute("**/acao/",fault);
  assert.deepEqual(errors,[]);
+});
+
+
+test("05.6.4: benchmark HTTP isolado, 12 presenças e 120 consultas",async()=>{
+ const {stdout}=await promisify(execFile)(process.execPath,["scripts/meet-benchmark.mjs","--rooms=2","--participants=6","--rounds=10"],{timeout:120000,maxBuffer:2*1024*1024});
+ const line=stdout.split("\n").find(s=>s.startsWith("[meet-benchmark] "));
+ assert.ok(line,"Relatório de benchmark ausente");const report=JSON.parse(line.slice("[meet-benchmark] ".length));
+ assert.equal(report.passed,true);assert.equal(report.full.requests+report.delta.requests,120);assert.equal(report.shellReads,0);
+ await mkdir(output,{recursive:true});await writeFile(output+"/meet-benchmark.json",JSON.stringify(report,null,2));console.log(line);
 });

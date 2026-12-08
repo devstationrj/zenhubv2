@@ -26,7 +26,20 @@ function checkZip(buf){
  const media=/^(?:ppt|word|xl)\/media\/[^/]+\.(?:mp4|m4v|mov|avi|wmv|webm|mp3|wav|m4a|aac|ogg|wma)$/i.test(name);total+=len;if(flags&1||len>(media?MAX:24*MIB)||total>1024*MIB)throw Error("Arquivo Office ultrapassa os limites de segurança.");at=next;}
  if(at!==start+size)throw Error("Diretório ZIP inválido.");
 }
-async function zipOf(buf){if(!window.JSZip)throw Error("Importador Office indisponível. Atualize o deploy.");checkZip(buf);return window.JSZip.loadAsync(buf);}
+// Office-only dependency. PDF/image/text imports never request JSZip.
+let officeLoading=null;
+function officeLibrary(){
+ if(window.JSZip)return Promise.resolve(window.JSZip);
+ if(!officeLoading){
+  officeLoading=new Promise((resolve,reject)=>{
+   const script=document.createElement("script");script.src=VENDOR+"jszip.min.js";script.async=true;
+   const finish=ok=>{script.onload=null;script.onerror=null;if(ok&&window.JSZip)resolve(window.JSZip);else{script.remove();reject(Error("Importador Office indisponível. Tente importar novamente."));}};
+   script.onload=()=>finish(true);script.onerror=()=>finish(false);document.head.append(script);
+  }).catch(e=>{officeLoading=null;throw e;});
+ }
+ return officeLoading;
+}
+async function zipOf(buf){checkZip(buf);const lib=await officeLibrary();return lib.loadAsync(buf);}
 async function xml(z,p,optional=false){const f=z.file(p);if(!f){if(optional)return null;throw Error("Estrutura Office incompleta: "+p);}const s=await f.async("string");if(s.length>8*1024*1024||/<!DOCTYPE|<!ENTITY/i.test(s))throw Error("XML inválido ou muito grande.");const x=new DOMParser().parseFromString(s,"application/xml");if(x.querySelector("parsererror"))throw Error("XML Office inválido.");return x;}
 function resolvePath(base,target){if(!target||/^[a-z]+:|\\/i.test(target))return null;const parts=target.startsWith("/")?[]:base.split("/").slice(0,-1);for(const p of target.split("/")){if(p===".."){if(!parts.length)return null;parts.pop();}else if(p&&p!==".")parts.push(p);}return parts.join("/");}
 async function rels(z,p){const parts=p.split("/"),n=parts.pop(),x=await xml(z,parts.join("/")+"/_rels/"+n+".rels",true);return new Map(x?nodes(x,"Relationship").filter(r=>r.getAttribute("TargetMode")!=="External").map(r=>[r.getAttribute("Id"),resolvePath(p,r.getAttribute("Target"))]):[]);}
@@ -207,5 +220,5 @@ async function jpeg(c){
  }
  throw Error("Não foi possível codificar a página dentro de 4 MiB sem reduzir sua resolução.");
 }
-window.ZenMeetImport={carregar,jpeg,jpegCompact,formatCell,visibleSheet,fontSpec,xmlTrue,pdfRenderer};
+window.ZenMeetImport={carregar,jpeg,jpegCompact,formatCell,visibleSheet,fontSpec,xmlTrue,pdfRenderer,officeLibrary};
 })();

@@ -64,3 +64,10 @@
 .meet-room .meet-screen-tools input[type=color]{width:29px;height:29px;padding:2px;border:1px solid var(--mt-line-strong);background:var(--mt-field);border-radius:5px}
 .meet-room .meet-screen-tools label{display:flex;align-items:center;gap:3px}
 .meet-room .meet-stage-toolbar:has(.meet-screen-tools:not([hidden])){flex-wrap:wrap}
+
+/* Only the image being received has a loading placeholder; never alter its raster resolution. */
+.meet-room .meet-doc-paper[aria-busy="true"]{min-height:clamp(120px,28vh,320px);min-width:min(220px,100%);overflow:hidden}
+.meet-room .meet-doc-paper[aria-busy="true"]>img{visibility:hidden}
+.meet-room .meet-doc-paper[aria-busy="true"]::before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,var(--mt-field) 20%,var(--mt-line-strong) 50%,var(--mt-field) 80%);background-size:220% 100%;animation:meet-page-skeleton 1.8s linear infinite;pointer-events:none}
+@keyframes meet-page-skeleton{from{background-position:120% 0}to{background-position:-120% 0}}
+@media(prefers-reduced-motion:reduce){.meet-room .meet-doc-paper[aria-busy="true"]::before{animation:none}}
