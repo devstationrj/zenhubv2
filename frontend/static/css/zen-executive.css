@@ -320,3 +320,34 @@ html[data-zen-density="compact"] .area-trabalho .zen-day-row{padding:7px 0}
  .area-trabalho .tablewrap :is(th,td){padding-inline:10px}
  .area-trabalho .barra-topo .topo-botao{min-width:36px;min-height:36px}
 }
+
+/* Menus contextuais Zen — uma superfície leve; ações em linhas, não caixas. */
+:root{--zen-menu-radius:12px;--zen-menu-item-radius:7px;--zen-menu-pad:5px;--zen-menu-shadow:0 6px 20px #19243520,0 2px 6px #1924350c}
+:root[data-tema="noite"]{--zen-menu-shadow:0 8px 24px #0005,0 2px 6px #0002}
+.area-trabalho :is(.lista-menu-itens,.chat-item-menu-itens,.quadro-menu-itens,.menu-contexto){
+ padding:var(--zen-menu-pad);gap:2px;border:1px solid var(--line);border-radius:var(--zen-menu-radius);
+ background:var(--flutuante);box-shadow:var(--zen-menu-shadow);max-inline-size:calc(100vw - 24px);
+}
+.area-trabalho :is(.lista-menu-itens,.chat-item-menu-itens,.quadro-menu-itens) :is(a,button):not(.menu-contexto-cor):not(.menu-contexto-emoji),
+.area-trabalho .menu-contexto>.menu-contexto-item{
+ display:flex;align-items:center;justify-content:flex-start;text-align:start;gap:9px;
+ width:100%;min-height:36px;padding:8px 10px;border:0;border-radius:var(--zen-menu-item-radius);
+ background:transparent;box-shadow:none;font-size:13px;font-weight:500;line-height:1.4;
+ white-space:normal;overflow-wrap:anywhere;text-decoration:none;transform:none;
+}
+.area-trabalho :is(.lista-menu-itens,.chat-item-menu-itens,.quadro-menu-itens) :is(a,button):hover:not(:disabled),
+.area-trabalho .menu-contexto>.menu-contexto-item:hover:not(:disabled){background:var(--surface-2);box-shadow:none;transform:none}
+.area-trabalho :is(.lista-menu-itens,.chat-item-menu-itens,.quadro-menu-itens) :is(a,button):focus-visible,
+.area-trabalho .menu-contexto>.menu-contexto-item:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.area-trabalho :is(.lista-menu-perigo,.menu-contexto-item.perigoso,.chat-item-menu-itens button:not(.chat-menu-link)):hover:not(:disabled){background:var(--crit-soft);color:var(--crit-ink)}
+.area-trabalho .chat-item-menu-itens .acao-sair button:hover{background:var(--surface-2);color:var(--ink)}
+.area-trabalho :is(.lista-menu,.chat-item-menu,.quadro-menu-config)>summary{border-radius:7px;transform:none;box-shadow:none}
+.area-trabalho :is(.lista-menu,.chat-item-menu,.quadro-menu-config)>summary:hover{transform:none;background:var(--surface-2)}
+@media(pointer:coarse){
+ .area-trabalho :is(.lista-menu-itens,.chat-item-menu-itens,.quadro-menu-itens) :is(a,button),
+ .area-trabalho .menu-contexto>.menu-contexto-item{min-height:44px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .area-trabalho :is(.lista-menu[open]>.lista-menu-itens,.chat-item-menu[open]>.chat-item-menu-itens,.quadro-menu-config[open]>.quadro-menu-itens,.menu-contexto){animation:zen-menu-enter 130ms ease-out both;transform-origin:top right}
+ @keyframes zen-menu-enter{from{opacity:0}to{opacity:1}}
+}

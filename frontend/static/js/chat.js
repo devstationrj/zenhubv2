@@ -148,6 +148,11 @@
       if (!alvo || !d.contains(alvo)) d.open = false;
     });
   });
+  document.addEventListener("keydown", function (evento) {
+    if (evento.key !== "Escape" || evento.defaultPrevented || evento.target?.closest?.("dialog[open]")) return;
+    var d = evento.target?.closest?.("[data-chat-menu][open]") || raiz.querySelector("[data-chat-menu][open]");
+    if (d) { d.open = false; d.querySelector("summary")?.focus(); evento.preventDefault(); }
+  });
   raiz.addEventListener("toggle", function (evento) {
     var d = evento.target;
     if (!(d instanceof HTMLDetailsElement) || !d.hasAttribute("data-chat-menu") || !d.open) return;

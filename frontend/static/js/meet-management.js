@@ -12,13 +12,20 @@ function wireKebabs(doc){
  if(!root||root.dataset.meetKebabsBound)return;
  root.dataset.meetKebabsBound="1";
  const selector="details[data-meet-kebab],details.meet-person-options,details.meet-more-menu";
+ // Keep a single open row menu, reset the destructive disclosure on close.
+ doc.addEventListener("toggle",e=>{
+  const menu=e.target;if(!menu?.matches?.("details[data-meet-kebab]"))return;
+  if(menu.open){for(const other of doc.querySelectorAll("details[data-meet-kebab][open]"))if(other!==menu)other.open=false;}
+  else{const confirm=menu.querySelector(".meet-agenda-cancel");if(confirm)confirm.open=false;}
+ },true);
  doc.addEventListener("click",e=>{
   const target=e.target;if(!target?.closest)return;
   for(const menu of doc.querySelectorAll(selector))if(menu.open&&!menu.contains(target)&&!target.closest("dialog[open]"))menu.open=false;
  });
  doc.addEventListener("keydown",e=>{
   if(e.key!=="Escape"||e.defaultPrevented)return;
-  const menu=e.target?.closest?.(selector);if(!menu?.open)return;
+  if(e.target?.closest?.("dialog[open]"))return;
+  const menu=e.target?.closest?.(selector)||doc.querySelector("details[data-meet-kebab][open]");if(!menu?.open)return;
   menu.open=false;menu.querySelector("summary")?.focus();e.preventDefault();e.stopPropagation();
  },true);
 }

@@ -4,9 +4,9 @@ import {readFileSync} from "node:fs";
 const read=name=>readFileSync("frontend/static/css/"+name,"utf8");
 function tokens(css,selector){
  const start=css.indexOf(selector);assert.ok(start>=0);const open=css.indexOf("{",start),end=css.indexOf("}",open);
- return Object.fromEntries([...css.slice(open,end).matchAll(/--([\\w-]+):\\s*(#[0-9a-f]{6})(?=[;\\s])/gi)].map(m=>[m[1],m[2]]));
+ return Object.fromEntries([...css.slice(open,end).matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})(?=[;\s])/gi)].map(m=>[m[1],m[2]]));
 }
-function luminance(hex){assert.match(hex,/^#[a-f\\d]{6}$/i);return hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((sum,x,i)=>sum+x*[.2126,.7152,.0722][i],0);}
+function luminance(hex){assert.match(hex,/^#[a-f\d]{6}$/i);return hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((sum,x,i)=>sum+x*[.2126,.7152,.0722][i],0);}
 function contrast(a,b){const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);}
 test("Zen Seguros: paleta institucional e contraste dos tokens em ambos os temas",()=>{
  const portal=read("painel.css"),room=read("meet-theme.css");

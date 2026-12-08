@@ -372,3 +372,46 @@
 .meet-room[data-meet-ux].meet-board-open .meet-video-rail .zen-meet-videos:is(.meet-single,.meet-focus){grid-template-columns:none;grid-template-rows:none;flex:0 0 auto;min-height:0;height:auto;justify-content:flex-start}
 .meet-room[data-meet-ux].meet-board-open .meet-video-rail .zen-meet-tile.is-focus{grid-area:auto;height:80px;min-height:0;max-height:80px}
 @media(max-width:650px){.meet-room[data-meet-ux].meet-board-open .meet-video-rail .zen-meet-tile.is-focus{height:62px;max-height:62px}}
+
+/* Menu contextual de reuniões — mantém o disclosure nativo e a confirmação. */
+.zen-meet-hub[data-meet-ux] .meet-compact-menu>summary{
+ min-width:36px;min-height:36px;padding:6px;border:0;border-radius:8px;
+ background:transparent;color:var(--mt-muted);box-shadow:none;transform:none;
+}
+.zen-meet-hub[data-meet-ux] .meet-compact-menu>summary:hover,
+.zen-meet-hub[data-meet-ux] .meet-compact-menu[open]>summary{background:var(--mt-raised);color:var(--mt-ink)}
+.zen-meet-hub[data-meet-ux] .meet-compact-menu>.meet-compact-options{
+ width:min(248px,calc(100vw - 24px));padding:5px;gap:2px;border:1px solid var(--mt-line);
+ border-radius:12px;background:var(--flutuante,var(--mt-surface));
+ box-shadow:var(--zen-menu-shadow,var(--mt-shadow));max-height:min(60dvh,420px);
+}
+.zen-meet-hub[data-meet-ux] .meet-compact-options>.btn,
+.zen-meet-hub[data-meet-ux] .meet-compact-options .meet-agenda-cancel>summary{
+ display:flex;align-items:center;justify-content:flex-start;gap:9px;
+ width:100%;min-height:38px;padding:8px 10px;border:0;border-radius:7px;
+ background:transparent;color:var(--mt-ink);box-shadow:none;transform:none;
+ text-align:start;font-size:13px;font-weight:500;line-height:1.4;white-space:normal;
+}
+.zen-meet-hub[data-meet-ux] .meet-compact-options>.btn:hover{background:var(--mt-raised)}
+.zen-meet-hub[data-meet-ux] .meet-compact-options .meet-agenda-cancel{margin:0;min-width:0}
+.zen-meet-hub[data-meet-ux] .meet-compact-options .meet-agenda-cancel>summary{list-style:none;color:var(--mt-danger-ink)}
+.zen-meet-hub[data-meet-ux] .meet-compact-options .meet-agenda-cancel>summary::-webkit-details-marker{display:none}
+.zen-meet-hub[data-meet-ux] .meet-compact-options .meet-agenda-cancel>summary:hover{background:var(--mt-danger-soft)}
+.zen-meet-hub[data-meet-ux] .meet-agenda-row .meet-compact-options .meet-agenda-cancel[open]{
+ padding:0;border:0;border-radius:7px;background:var(--mt-danger-soft);color:var(--mt-danger-ink);
+}
+.zen-meet-hub[data-meet-ux] .meet-compact-options .meet-agenda-cancel>p{margin:3px 10px 8px;font-size:12px;line-height:1.5}
+.zen-meet-hub[data-meet-ux] .meet-compact-options .meet-agenda-cancel>form{padding:0 7px 7px;margin:0}
+.zen-meet-hub[data-meet-ux] .meet-compact-options .meet-agenda-cancel>form>.btn{
+ width:100%;min-height:36px;border:0;background:var(--mt-danger);color:var(--mt-on-danger);
+ border-radius:7px;font-size:12px;white-space:normal;
+}
+.zen-meet-hub[data-meet-ux] .meet-compact-options svg{flex:none;width:16px;height:16px}
+.zen-meet-hub[data-meet-ux] .meet-compact-options :is(a,summary,button):focus-visible{outline:2px solid var(--mt-focus);outline-offset:-2px}
+@media(pointer:coarse){.zen-meet-hub[data-meet-ux] .meet-compact-menu>summary{min-width:44px;min-height:44px}
+ .zen-meet-hub[data-meet-ux] .meet-compact-options>.btn,.zen-meet-hub[data-meet-ux] .meet-compact-options .meet-agenda-cancel>summary{min-height:44px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .zen-meet-hub[data-meet-ux] .meet-compact-menu[open]>.meet-compact-options{animation:meet-context-enter 130ms ease-out both}
+ @keyframes meet-context-enter{from{opacity:0}to{opacity:1}}
+}
