@@ -7,15 +7,30 @@ async function replacePeerTracks(peers,audio,video){
 function wantedTracks({micTrack,camera,share}){
  return new Map([["mic",micTrack],["cam",share?null:camera?.getVideoTracks()[0]],["share",share?.getVideoTracks()[0]]]);
 }
-async function syncSfu({participant,sources,published,wanted,isCurrent}){
+// Three independent VP8 encodings: camera capture ceiling 1080p/30.
+function publishOptions(key,sources,presets){
+ const source=key==="mic"?sources.Microphone:key==="cam"?sources.Camera:sources.ScreenShare;
+ if(key==="mic")return {source,name:key,simulcast:false};
+ if(!presets?.h360||!presets?.h720||!presets?.h1080)throw Error("SDK sem perfis de vídeo necessários.");
+ const layers=[presets.h360,presets.h720];
+ return {source,name:key,simulcast:true,videoCodec:"vp8",backupCodec:false,...(key==="cam"?{videoEncoding:{maxBitrate:3500000,maxFramerate:30},videoSimulcastLayers:layers}:{screenShareEncoding:{maxBitrate:3500000,maxFramerate:30},screenShareSimulcastLayers:layers})};
+}
+function focusId({visible,sharing,localShare,pinned,designated,active,layout,uid}){
+ const eligible=id=>id!=null&&visible.has(id);
+ return [sharing,localShare?uid:null,pinned,layout==="speaker"?designated:null,layout==="speaker"?active:null].find(eligible)??null;
+}
+function receptionProfile({id,visible,focus}){
+ if(!visible.has(id))return "off";
+ return focus==null?"standard":id===focus?"highlight":"thumbnail";
+}
+async function syncSfu({participant,sources,presets,published,wanted,isCurrent}){
  for(const [key,old] of published)if(wanted.get(key)!==old){
   if(!isCurrent())return false;
   await participant.unpublishTrack(old,false);if(!isCurrent())return false;published.delete(key);
  }
  for(const [key,track] of wanted)if(track&&track.readyState==="live"&&!published.has(key)){
   if(!isCurrent())return false;
-  const source=key==="mic"?sources.Microphone:key==="cam"?sources.Camera:sources.ScreenShare;
-  await participant.publishTrack(track,{source,simulcast:key==="cam",name:key});
+  await participant.publishTrack(track,publishOptions(key,sources,presets));
   if(!isCurrent()){try{await participant.unpublishTrack(track,false);}catch{}return false;}
   published.set(key,track);
  }
@@ -35,5 +50,5 @@ function readPeerStats(core,stats,previous,previousVideo,hasMic){
  const delta=core.countersDelta(previous,inbound),sent=core.outgoingVideo(previousVideo,reports);
  return {rtt,jitter,level,loss:delta.loss,counters:delta.counters,sent};
 }
-window.ZenMeetMedia=Object.freeze({replacePeerTracks,wantedTracks,syncSfu,sessionListener,readPeerStats});
+window.ZenMeetMedia=Object.freeze({replacePeerTracks,wantedTracks,syncSfu,publishOptions,focusId,receptionProfile,sessionListener,readPeerStats});
 })();

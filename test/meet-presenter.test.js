@@ -27,7 +27,7 @@ test("scripts do presenter têm sintaxe válida",()=>{
 test("Meetings Core: perfis, preferências, qualidade, volume e recuperação",()=>{
  const context={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-core.js","utf8"),context);
  const core=context.window.ZenMeetCore;
- assert.equal(core.preferences({quality:"invalid"}).quality,"balanced");
+ assert.equal(core.preferences({quality:"invalid"}).quality,"high");assert.equal(core.preferences().quality,"high");assert.equal(core.videoConstraints("balanced").frameRate.max,30);
  assert.equal(core.preferences({noise:false}).noise,false);
  assert.equal(core.videoConstraints("high","cam").width.ideal,1280);
  assert.equal(core.preferences({quality:"fullhd"}).quality,"fullhd");
@@ -1124,7 +1124,7 @@ test("04C.6.2: transportes, SFU idempotente e callbacks de sessão",async()=>{
  const sender={replaceTrack:t=>{calls.push(t);}},bad={replaceTrack(){throw Error("peer");}};
  const result=await api.replacePeerTracks([{audio:{sender},video:{sender:bad}}],mic,cam);assert.equal(result[0].status,"fulfilled");assert.equal(result[1].status,"rejected");assert.equal(calls[0],mic);
  const published=new Map();let current=true;const participant={async publishTrack(t,opts){calls.push(["pub",t,opts]);},async unpublishTrack(t,stop){calls.push(["unpub",t,stop]);}};
- const args={participant,sources:{Microphone:"mic",Camera:"cam",ScreenShare:"screen"},published,isCurrent:()=>current};
+ const presets={h360:{height:360},h720:{height:720},h1080:{height:1080}};const args={participant,sources:{Microphone:"mic",Camera:"cam",ScreenShare:"screen"},presets,published,isCurrent:()=>current};
  assert.equal(await api.syncSfu({...args,wanted:api.wantedTracks({micTrack:mic,camera})}),true);assert.equal(published.size,2);
  const n=calls.length;await api.syncSfu({...args,wanted:api.wantedTracks({micTrack:mic,camera})});assert.equal(calls.length,n);
  await api.syncSfu({...args,wanted:api.wantedTracks({micTrack:mic,camera,share})});assert.equal(published.has("cam"),false);assert.equal(published.get("share"),screen);
@@ -1354,4 +1354,16 @@ test("Presenter: tipografia e estados de navegação reutilizam o Whiteboard",()
  assert.doesNotMatch(source,/const families=\{/);
  const css=readFileSync("frontend/static/css/presenter-studio.css","utf8");
  assert.match(css,/data-doc-panning/);assert.match(css,/cursor:grabbing/);
+});
+
+
+test("05.2.1: política de três camadas, destaque único e vídeo fora de tela",()=>{
+ const ctx={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-media.js","utf8"),ctx);const api=ctx.window.ZenMeetMedia;
+ const presets={h360:{height:360},h720:{height:720},h1080:{height:1080}},sources={Microphone:"mic",Camera:"cam",ScreenShare:"screen"};
+ const camera=api.publishOptions("cam",sources,presets),screen=api.publishOptions("share",sources,presets);
+ assert.equal(camera.videoCodec,"vp8");assert.equal(camera.simulcast,true);assert.equal(camera.videoEncoding.maxFramerate,30);assert.equal(camera.videoSimulcastLayers.map(x=>x.height).join(","),"360,720");assert.equal(screen.screenShareEncoding.maxFramerate,30);assert.equal(screen.screenShareSimulcastLayers.map(x=>x.height).join(","),"360,720");assert.equal(api.publishOptions("mic",sources).simulcast,false);assert.throws(()=>api.publishOptions("cam",sources),/SDK/);
+ const visible=new Set([1,2,3,4]);const input={visible,sharing:3,pinned:2,designated:4,active:1,layout:"speaker",uid:1};
+ assert.equal(api.focusId(input),3);assert.equal(api.focusId({...input,sharing:null}),2);assert.equal(api.focusId({...input,sharing:null,pinned:null}),4);assert.equal(api.focusId({...input,sharing:null,pinned:null,designated:99}),1);assert.equal(api.focusId({...input,sharing:null,pinned:null,layout:"gallery"}),null);
+ for(const [id,focus,expected] of [[3,3,"highlight"],[2,3,"thumbnail"],[2,null,"standard"],[9,3,"off"]])assert.equal(api.receptionProfile({id,visible,focus}),expected);
+ const js=readFileSync("frontend/static/js/reunioes.js","utf8");assert.match(js,/profile==="highlight"\?L.VideoQuality.HIGH:profile==="thumbnail"\?L.VideoQuality.LOW:L.VideoQuality.MEDIUM/);assert.match(js,/core.videoConstraints\(sfu\?"fullhd":mediaPrefs.quality,selected\)/);
 });
