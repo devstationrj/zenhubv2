@@ -29,3 +29,24 @@ test("05.6.2: canvas liberado inclusive se a codificação falhar",async()=>{
  await assert.rejects(ops.renderPage({doc,index:0,current:()=>true,encode:async()=>{throw Error("falha");}}),/falha/);
  assert.equal(canvas.width,0);assert.equal(canvas.height,0);
 });
+
+
+test("05.6.3: cache de páginas em qualidade de transmissão, compartilhamento da tarefa e LRU",async()=>{
+ const {ops}=load();const cache=ops.createPageCache({maxBytes:12,maxEntries:2});let renders=0;
+ const doc={pdf:true,documento:"a",total:1000,async render(i){renders++;return {width:100,height:100,i};}};
+ const get=index=>cache.get({doc,index,current:()=>true,encode:async c=>"p"+c.i});
+ const both=await Promise.all([get(0),get(0)]);assert.equal(both.join(","),"p0,p0");assert.equal(renders,1);
+ await get(1);await get(0);await get(2);assert.equal(cache.has(doc,1),false);assert.equal(cache.has(doc,0),true);assert.equal(cache.stats().entries,2);assert.equal(cache.stats().bytes,8);
+ await get(0);assert.equal(renders,3);assert.equal(await get(999),"p999");assert.ok(cache.stats().bytes<=12);
+ assert.equal(ops.neighborPages(0,1000).join(","),"1,2");assert.equal(ops.neighborPages(999,1000).join(","),"998");assert.equal(ops.neighborPages(10,1000).join(","),"11,12,9");
+ cache.reset();assert.equal(cache.stats().entries,0);assert.equal(cache.stats().bytes,0);
+});
+test("05.6.3: tarefa antiga não contamina cache de nova sessão e falhas podem ser repetidas",async()=>{
+ const {ops}=load(),cache=ops.createPageCache();let release,started;const ready=new Promise(r=>started=r);
+ const doc={pdf:true,documento:"same",async render(){started();return new Promise(r=>release=r);}};
+ const old=cache.get({doc,index:0,current:()=>true,encode:async()=>"old"});await ready;const rejection=assert.rejects(old,/encerrada/);
+ cache.reset();const fresh={pdf:true,documento:"same",async render(){return {width:1,height:1};}};
+ const args={doc:fresh,index:0,current:()=>true,encode:async()=>"new"};
+ assert.equal(await cache.get(args),"new");release({width:1,height:1});await rejection;assert.equal(await cache.get(args),"new");assert.equal(cache.stats().pending,0);
+ await assert.rejects(cache.get({...args,index:1,encode:async()=>{throw Error("falha");}}),/falha/);assert.equal(await cache.get({...args,index:1}),"new");
+});

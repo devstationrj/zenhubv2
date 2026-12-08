@@ -163,7 +163,7 @@ function parseCsv(s){
 function pdfRenderer(p,name){
  let closed=false,active=null,tail=Promise.resolve(),destroying=null;
  const check=current=>{if(closed||!current())throw Error("Renderização cancelada.");};
- return {nome:name,total:p.numPages,
+ return {nome:name,total:p.numPages,pdf:true,
   dispose(){if(!destroying){closed=true;active?.cancel();destroying=Promise.resolve().then(()=>p.destroy());}return destroying;},
   render(i,{current=()=>true,previewWidth=0}={}){
    const work=tail.then(async()=>{
