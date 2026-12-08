@@ -19,3 +19,58 @@ test("05.8.9: ensaio corporativo isolado, chamado e perfis reais da demonstraç�
  assert.equal((await dir.get("/insights/")).status,200);assert.equal((await dev.get("/insights/")).status,200);assert.equal((await admin.get("/administracao/monitoramento/dados/")).status,200);
  assert.ok([403,404].includes((await user.get("/administracao/monitoramento/dados/")).status));
 });
+
+test("05.8.9: demanda entre setores, conversa privada e agenda pessoal com perfis da demo",async t=>{
+ const s=await subir();t.after(()=>s.encerrar());
+ await popularDemoCorporativa(s.banco,{senha:SENHA,senhaAdmin:SENHA,umaVez:true});
+ const nomes=["demo.marketing","demo.financeiro","demo.suporte","demo.diretoria","demo.dev","demo.admin"];
+ const navs=[];
+ for(const nome of nomes){
+  const nav=s.navegador();assert.ok([302,303].includes((await nav.entrar(nome)).status));
+  // A sessão tem CSRF obtido da página autenticada.
+  assert.equal((await nav.get("/chamados/")).status,200);
+  navs.push(nav);
+ }
+ const [marketing,finance,support,dir,dev,admin]=navs;
+ const financeId=(await s.banco.um("SELECT id FROM auth_user WHERE username=?",["demo.financeiro"])).id;
+ const titulo="Conferência de orçamento fictício";
+ const r=await marketing.post("/trabalho/nova/",{origem:"ti",destino:"financeiro",titulo,descricao:"Conferência interna de orçamento fictício para homologação.",categoria:"Conferência",prioridade:"normal"});
+ assert.equal(r.status,303);
+ const target=r.local;
+ for(const nav of [marketing,finance,dir,dev])assert.equal((await nav.get(target)).status,200);
+ for(const nav of [support,admin])assert.equal((await nav.get(target)).status,404);
+ assert.equal((await marketing.post(target+"atualizar/",{acao:"estado",versao:"1",estado:"execucao",mensagem:"Tentativa sem autorização"})).status,403);
+ assert.equal((await finance.post(target+"atualizar/",{acao:"atribuir",versao:"1",responsavel_id:financeId})).status,303);
+ assert.equal((await finance.post(target+"atualizar/",{acao:"estado",versao:"1",estado:"execucao",mensagem:"Versão obsoleta"})).status,409);
+ assert.equal((await finance.post(target+"atualizar/",{acao:"estado",versao:"2",estado:"execucao",mensagem:"Iniciada conferência"})).status,303);
+ assert.equal((await finance.post(target+"atualizar/",{acao:"estado",versao:"3",estado:"concluida",mensagem:"Conferência concluída"})).status,303);
+ assert.match((await marketing.get(target)).texto,/Concluída/);
+ const registro=await s.banco.um("SELECT origem,estado FROM core_corp_demanda WHERE titulo=?",[titulo]);
+ assert.equal(registro.origem,"marketing");assert.equal(registro.estado,"concluida");
+ const fundo={cabecalhos:{"X-Requested-With":"fetch"}};
+ const direta=await marketing.post("/chat/rapido/direta/",{conta:financeId},fundo);
+ assert.equal(direta.status,200);
+ const id=JSON.parse(direta.texto).id;assert.ok(id);
+ const mensagem="Retorno privado fictício da conferência";
+ const envio=await marketing.post("/chat/"+id+"/enviar/",{texto:mensagem},fundo);
+ assert.ok([200,204].includes(envio.status), "Envio deve ser aceito");
+ const leitura=await finance.get("/chat/rapido/"+id+"/");
+ assert.equal(leitura.status,200);
+ assert.ok(JSON.parse(leitura.texto).mensagens.some(m=>m.texto===mensagem&&!m.minha));
+ for(const nav of [support,dir,dev,admin]){
+  assert.equal((await nav.get("/chat/rapido/"+id+"/")).status,404);
+  assert.equal((await nav.get("/chat/"+id+"/")).status,404);
+  assert.equal((await nav.post("/chat/rapido/"+id+"/lida/",{},fundo)).status,404);
+ }
+ assert.equal((await finance.post("/chat/rapido/"+id+"/lida/",{},fundo)).status,204);
+ const evento="Compromisso particular fictício de homologação";
+ const {hojeNoFuso}=await import("../backend/dominio/tempo.js");
+ await marketing.get("/agenda/nova/");
+ const agenda=await marketing.post("/agenda/nova/",{titulo:evento,data:hojeNoFuso(s.config.fuso),hora:"10:00",tipo:"reuniao",canal:"",observacoes:"",visibilidade:"pessoal",equipe:""});
+ assert.equal(agenda.status,302);
+ const item=await s.banco.um("SELECT id FROM core_itemagenda WHERE titulo=?",[evento]);assert.ok(item);
+ const rota="/agenda/"+item.id+"/";
+ assert.equal((await marketing.get(rota)).status,200);
+ for(const nav of [finance,support,dir,dev,admin])assert.equal((await nav.get(rota)).status,404);
+ console.log("[hml-fluxos] Demanda intersetorial, conflito de versão, chat privado e agenda pessoal exercitados com seis perfis fictícios.");
+});
