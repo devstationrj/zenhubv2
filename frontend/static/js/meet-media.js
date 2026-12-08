@@ -19,9 +19,36 @@ function focusId({visible,sharing,localShare,pinned,designated,active,layout,uid
  const eligible=id=>id!=null&&visible.has(id);
  return [sharing,localShare?uid:null,pinned,layout==="speaker"?designated:null,layout==="speaker"?active:null].find(eligible)??null;
 }
-function receptionProfile({id,visible,focus}){
+// Paginate a single participant list; the focus does not consume a thumbnail slot.
+function cameraPage({ids,page=0,sharing,localShare,pinned,designated,active,layout,uid,railOnly=false,railHidden=false}){
+ const all=[...new Set(ids)],available=new Set(all);
+ const focus=railOnly||railHidden?null:focusId({visible:available,sharing,localShare,pinned,designated,active,layout,uid});
+ const rest=all.filter(id=>id!==focus),size=railOnly||focus!==null?4:9;
+ const pages=Math.max(1,Math.ceil(rest.length/size));
+ const index=Math.max(0,Math.min(pages-1,Number.isInteger(page)?page:0));
+ const visible=new Set(railHidden?[]:[...(focus===null?[]:[focus]),...rest.slice(index*size,(index+1)*size)]);
+ return {focus,visible,page:index,pages,total:all.length,railOnly};
+}
+function receptionProfile({id,visible,focus,railOnly=false}){
  if(!visible.has(id))return "off";
- return focus==null?"standard":id===focus?"highlight":"thumbnail";
+ return railOnly?"thumbnail":focus==null?"standard":id===focus?"highlight":"thumbnail";
+}
+// Cache desired state, not the asynchronous isSubscribed observation.
+function reconcileSubscriptions({participants,plan,qualities,desired,requested}){
+ const videos=[];
+ for(const p of participants)for(const pub of p.trackPublications.values()){
+  const profile=receptionProfile({id:Number(p.identity),...plan});
+  const yes=pub.kind==="audio"||pub.kind==="video"&&profile!=="off";
+  if(!yes){if(desired.get(pub)!==false){pub.setSubscribed(false);desired.set(pub,false);}requested.delete(pub);continue;}
+  if(pub.kind==="audio"){if(desired.get(pub)!==true){pub.setSubscribed(true);desired.set(pub,true);}continue;}
+  videos.push({pub,profile});
+ }
+ // Disable off-page video first, then request quality and enable the next page.
+ for(const {pub,profile} of videos){
+  const q=qualities[profile];
+  if(pub.setVideoQuality&&requested.get(pub)!==q){pub.setVideoQuality(q);pub.setVideoFPS?.(30);requested.set(pub,q);}
+  if(desired.get(pub)!==true){pub.setSubscribed(true);desired.set(pub,true);}
+ }
 }
 async function syncSfu({participant,sources,presets,published,wanted,isCurrent}){
  for(const [key,old] of published)if(wanted.get(key)!==old){
@@ -50,5 +77,5 @@ function readPeerStats(core,stats,previous,previousVideo,hasMic){
  const delta=core.countersDelta(previous,inbound),sent=core.outgoingVideo(previousVideo,reports);
  return {rtt,jitter,level,loss:delta.loss,counters:delta.counters,sent};
 }
-window.ZenMeetMedia=Object.freeze({replacePeerTracks,wantedTracks,syncSfu,publishOptions,focusId,receptionProfile,sessionListener,readPeerStats});
+window.ZenMeetMedia=Object.freeze({replacePeerTracks,wantedTracks,syncSfu,publishOptions,focusId,cameraPage,receptionProfile,reconcileSubscriptions,sessionListener,readPeerStats});
 })();

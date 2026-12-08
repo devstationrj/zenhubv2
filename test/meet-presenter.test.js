@@ -1365,5 +1365,36 @@ test("05.2.1: política de três camadas, destaque único e vídeo fora de tela"
  const visible=new Set([1,2,3,4]);const input={visible,sharing:3,pinned:2,designated:4,active:1,layout:"speaker",uid:1};
  assert.equal(api.focusId(input),3);assert.equal(api.focusId({...input,sharing:null}),2);assert.equal(api.focusId({...input,sharing:null,pinned:null}),4);assert.equal(api.focusId({...input,sharing:null,pinned:null,designated:99}),1);assert.equal(api.focusId({...input,sharing:null,pinned:null,layout:"gallery"}),null);
  for(const [id,focus,expected] of [[3,3,"highlight"],[2,3,"thumbnail"],[2,null,"standard"],[9,3,"off"]])assert.equal(api.receptionProfile({id,visible,focus}),expected);
- const js=readFileSync("frontend/static/js/reunioes.js","utf8");assert.match(js,/profile==="highlight"\?L.VideoQuality.HIGH:profile==="thumbnail"\?L.VideoQuality.LOW:L.VideoQuality.MEDIUM/);assert.match(js,/core.videoConstraints\(sfu\?"fullhd":mediaPrefs.quality,selected\)/);
+ const js=readFileSync("frontend/static/js/reunioes.js","utf8");assert.match(js,/qualities=\{highlight:L.VideoQuality.HIGH,thumbnail:L.VideoQuality.LOW,standard:L.VideoQuality.MEDIUM\}/);assert.match(js,/core.videoConstraints\(sfu\?"fullhd":mediaPrefs.quality,selected\)/);
+});
+
+
+test("05.2.2: paginação cobre 60 e 80 sem duplicar nem exceder os limites",()=>{
+ const ctx={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-media.js","utf8"),ctx);const api=ctx.window.ZenMeetMedia;
+ for(const count of [7,60,80]){
+  const ids=Array.from({length:count},(_,i)=>i+1),base={ids,uid:1,layout:"speaker",active:count};
+  for(const config of [base,{...base,layout:"gallery"},{...base,railOnly:true}]){
+   const first=api.cameraPage(config),seen=new Set();for(let page=0;page<first.pages;page++){
+    const plan=api.cameraPage({...config,page});assert.equal(plan.page,page);assert.ok(plan.visible.size<=(config.railOnly?4:plan.focus!==null?5:9));
+    if(plan.focus!==null)assert.ok(plan.visible.has(count));
+    for(const id of plan.visible){if(id===plan.focus)continue;assert.ok(!seen.has(id));seen.add(id);}
+   }
+   assert.equal(seen.size,count-(first.focus===null?0:1));assert.equal(api.cameraPage({...config,page:999}).page,first.pages-1);
+  }
+  const hidden=api.cameraPage({...base,railHidden:true});assert.equal(hidden.visible.size,0);
+  const departed=api.cameraPage({...base,ids:ids.slice(0,-1),pinned:999});assert.equal(departed.focus,null);
+ }
+ const options={ids:[1,2,3,4,5,6,7],uid:1,layout:"speaker",sharing:7,pinned:6,designated:5,active:4};assert.equal(api.cameraPage(options).focus,7);assert.equal(api.cameraPage({...options,sharing:null}).focus,6);
+});
+test("05.2.2: áudio de todos, cancelamento de vídeo pendente e qualidade por página",()=>{
+ const ctx={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-media.js","utf8"),ctx);const api=ctx.window.ZenMeetMedia;
+ const calls=[],make=(id,kind)=>({kind,isSubscribed:false,setSubscribed(v){calls.push([id,kind,"sub",v]);},setVideoQuality(q){calls.push([id,kind,"quality",q]);},setVideoFPS(f){calls.push([id,kind,"fps",f]);}});
+ const participants=Array.from({length:59},(_,i)=>({identity:String(i+2),trackPublications:new Map([["audio",make(i+2,"audio")],["video",make(i+2,"video")]])}));
+ const base={ids:Array.from({length:60},(_,i)=>i+1),uid:1,layout:"speaker",active:60};const desired=new WeakMap(),requested=new WeakMap(),qualities={highlight:2,standard:1,thumbnail:0};
+ const update=opts=>api.reconcileSubscriptions({participants,plan:api.cameraPage({...base,...opts}),qualities,desired,requested});
+ update({page:0});assert.equal(calls.filter(x=>x[1]==="audio"&&x[2]==="sub"&&x[3]).length,59);assert.equal(calls.filter(x=>x[1]==="video"&&x[2]==="sub"&&x[3]).length,4);assert.ok(calls.some(x=>x[0]===60&&x[2]==="quality"&&x[3]===2));
+ const n=calls.length;update({page:0});assert.equal(calls.length,n,"Atualização idempotente mesmo durante negociação");
+ update({page:1});assert.ok(calls.slice(n).some(x=>x[0]===2&&x[1]==="video"&&x[2]==="sub"&&x[3]===false));assert.ok(calls.slice(n).some(x=>x[0]===5&&x[1]==="video"&&x[2]==="sub"&&x[3]===true));
+ const next=calls.length;update({page:1,railHidden:true});assert.ok(calls.slice(next).some(x=>x[0]===60&&x[1]==="video"&&x[2]==="sub"&&x[3]===false));assert.ok(calls.every(x=>x[1]!=="audio"||x[3]===true));
+ update({page:0,railOnly:true});assert.ok(calls.slice(next).filter(x=>x[2]==="quality").every(x=>x[3]===0));
 });

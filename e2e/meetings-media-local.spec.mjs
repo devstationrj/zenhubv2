@@ -75,6 +75,8 @@ async function inbound(p,kind,requireRelay=false){
 }
 test("SFU local real: sete navegadores, mídia RTP e moderação",{skip:!enabled,timeout:180000},async t=>{
  const {pages,errors}=await lab(t,{count:7,sfu:true});
+ // Todos ficam em galeria durante a medição de RTP; no palco, a paginação pode ocultar um publicador.
+ for(const p of pages)await p.locator('[data-layout="gallery"]').evaluate(el=>el.click());
  const [a,b]=pages;
  for(const p of [a,b]){await enable(p,"mic");await enable(p,"cam");}
  // Os dois publicadores e os cinco ouvintes precisam receber áudio e vídeo.
