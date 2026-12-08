@@ -46,3 +46,10 @@ Tokens de reuniões alinhados com portal (valores explícitos para os testes de 
 - Desktop: seleção discreta, botão de recolhimento integrado junto à marca, sem círculo flutuante. Logos intactos.
 - Mobile até 900px: mesmos nós de busca, chamado, notificações e tema no cabeçalho; segunda linha quando há ação de página ou aviso de leitura. Fallback de dois níveis sem JS.
 - Notificações: superfície única, ações textuais, preferências em linhas; preserva entrega, som e Web Push. CI e inspeção visual humana pendentes.
+
+## Revisão transversal de ações e acabamento visual
+- Origem corrigida em painel.css: .btn usa superfície tonal e borda transparente (1px reservado para não alterar geometria); primário preenchido, ghost/texto discreto, perigo semântico. Campos editáveis, foco, controles de seleção, alto contraste e estados críticos preservados. Raio padrão 10px.
+- Overrides de reuniões: dock, quadro, Presenter e opções administrativas de reunião sem contorno duro. Não alterar dimensões, fluxo de mídia, coordenadas ou mecanismos de seleção. Estados de microfone/câmera e encerrar continuam semânticos. Alto contraste mantém borda.
+- Títulos de painéis com hierarquia unificada, divisórias suaves, textos auxiliares, listas de notificações sem caixas individuais; ícones SVG em chat/agenda/demanda, preferências sem emojis funcionais. Emojis de mensagens de usuários não alterados.
+- Feedback de marcação de notificações: desabilita durante envio e mostra erro de conexão/resposta; retorno de foco para gatilho quando o painel fecha. Sem novas rotas, dependências ou alterações de logo.
+- Cobertura incremental; controles especializados fora dos seletores tratados podem exigir inspeção. CI e inspeção visual do novo deploy pendentes.

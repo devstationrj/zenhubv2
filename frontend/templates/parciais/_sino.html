@@ -2,7 +2,7 @@
 <div class="topo-painel-topo" data-contador-valor="{{ total_notificacoes }}" data-agenda-nao-lidas="{{ nao_lidas }}" data-chat-nao-lidas="{{ chat_nao_lidas }}">
   <b>Notificações</b>
   {% if nao_lidas %}
-    <form method="post" action="{{ url('ler_notificacoes') }}" data-ler-todas><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ caminho_completo }}"><button class="btn tiny ghost" type="submit">Marcar todas como lidas</button></form>
+    <form method="post" action="{{ url('ler_notificacoes') }}" data-ler-todas><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ caminho_completo }}"><button class="btn tiny ghost" type="submit">Marcar todas como lidas</button><span data-notif-status role="status"></span></form>
   {% endif %}
 </div>
 <ul class="notif-lista">
@@ -11,7 +11,7 @@
   {% for n in notificacoes %}{% if not n.lida %}
     <li class="notif {% if not n.lida %}nova{% endif %} tipo-{{ n.tipo }}">
       <a href="{{ url('abrir_notificacao', n.id) }}">
-        <span class="notif-icone" aria-hidden="true">{% if n.tipo == "demanda" %}📋{% else %}📅{% endif %}</span>
+        <span class="notif-icone" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% if n.tipo == "demanda" %}<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6"/>{% else %}<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>{% endif %}</svg></span>
         <span class="notif-texto"><span>{{ n.texto }}</span><small>{{ n.criado_em | data("d/m H:i") }}</small></span>
       </a>
     </li>
@@ -20,7 +20,7 @@
   {% for n in notificacoes %}{% if n.lida %}
     <li class="notif {% if not n.lida %}nova{% endif %} tipo-{{ n.tipo }}">
       <a href="{{ url('abrir_notificacao', n.id) }}">
-        <span class="notif-icone" aria-hidden="true">{% if n.tipo == "demanda" %}📋{% else %}📅{% endif %}</span>
+        <span class="notif-icone" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% if n.tipo == "demanda" %}<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6"/>{% else %}<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>{% endif %}</svg></span>
         <span class="notif-texto"><span>{{ n.texto }}</span><small>{{ n.criado_em | data("d/m H:i") }}</small></span>
       </a>
     </li>
@@ -29,10 +29,10 @@
 </ul>
 {# As preferências de som e de aviso do navegador ficam no navegador de cada um (topo.js). #}
 <div class="topo-preferencias">
-  <button class="btn tiny ghost" type="button" data-som aria-pressed="true">🔔 Som ligado</button>
-  <button class="btn tiny ghost" type="button" data-avisos aria-pressed="false">🖥 Avisos do navegador</button>
+  <button class="btn tiny ghost" type="button" data-som aria-pressed="true">Som ligado</button>
+  <button class="btn tiny ghost" type="button" data-avisos aria-pressed="false">Avisos do navegador</button>
   {# Web Push: avisa este aparelho mesmo com o Zen Plus fechado (topo.js; sem chaves VAPID o botão explica). #}
-  <button class="btn tiny ghost" type="button" data-push aria-pressed="false" data-push-chave="{{ url('push_chave') }}" data-push-inscrever="{{ url('push_inscrever') }}" data-push-sair="{{ url('push_sair') }}" data-push-sw="{{ url('service_worker') }}" data-push-ativo="{{ '1' if push_ativo else '0' }}">📱 Avisar neste aparelho</button>
+  <button class="btn tiny ghost" type="button" data-push aria-pressed="false" data-push-chave="{{ url('push_chave') }}" data-push-inscrever="{{ url('push_inscrever') }}" data-push-sair="{{ url('push_sair') }}" data-push-sw="{{ url('service_worker') }}" data-push-ativo="{{ '1' if push_ativo else '0' }}">Avisar neste aparelho</button>
   <small class="topo-push-aviso" data-push-aviso hidden></small>
 </div>
 <a class="topo-painel-rodape" href="{{ url('notificacoes') }}">Ver todas</a>

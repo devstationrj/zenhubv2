@@ -15,7 +15,7 @@
   }
 
   function fechar(g) {
-    var restore = !g.painel.hidden && g.raiz.classList.contains("zen-chat-flutuante") && g.painel.contains(document.activeElement);
+    var restore = !g.painel.hidden && g.painel.contains(document.activeElement);
     g.painel.hidden = true;
     g.botao.setAttribute("aria-expanded", "false");
     g.raiz.classList.remove("aberta");
@@ -52,6 +52,7 @@
     g.contador.textContent = n > 99 ? "99+" : String(n);
     g.contador.hidden = n === 0;
     g.botao.classList.toggle("com-novas", n > 0);
+    if(g.raiz.getAttribute("data-gaveta")==="sino")g.botao.setAttribute("aria-label",n?"Notificações: "+n+(n===1?" não lida":" não lidas"):"Notificações");
     // Chegou coisa nova: o numero pulsa e o botao balanca (o sino "toca").
     if (n > antes) {
       ["pulsando", "balancando"].forEach(function (c, i) {
@@ -81,10 +82,14 @@
       var form = evento.target;
       if (!(form instanceof HTMLFormElement) || !form.hasAttribute("data-ler-todas")) return;
       evento.preventDefault();
+      var button=form.querySelector("button[type=submit]"),status=form.querySelector("[data-notif-status]");
+      if(button?.disabled)return;
+      if(button){button.disabled=true;button.setAttribute("aria-busy","true");}
+      if(status)status.textContent="";
       fetch(form.getAttribute("action"), {
         method: "POST", credentials: "same-origin",
         headers: { "X-Requested-With": "fetch", "X-CSRF-Token": csrf() },
-      }).then(function () { g.bloco.dispatchEvent(new CustomEvent("vivo:conferir", { bubbles: true })); });
+      }).then(function (response) { if(!response.ok)throw new Error("Falha ao marcar notificações");g.bloco.dispatchEvent(new CustomEvent("vivo:conferir", { bubbles: true })); }).catch(function(){if(status)status.textContent="Não foi possível marcar as notificações. Tente novamente.";}).finally(function(){if(button){button.disabled=false;button.removeAttribute("aria-busy");}});
     });
     return g;
   });
@@ -198,21 +203,21 @@
     var botao = raiz.querySelector("[data-push]");
     if (!botao) return;
     var ativo = botao.getAttribute("data-push-ativo") === "1";
-    if (!ativo) { botao.textContent = "📱 Avisos no celular desligados no servidor"; botao.disabled = true; botao.title = "Falta configurar as chaves (gerar-chaves-push no servidor)."; return; }
-    if (!pushSuportado()) { botao.textContent = "📱 Avisos no celular indisponíveis aqui"; botao.disabled = true; botao.title = "Este navegador não recebe avisos com o site fechado. No iPhone, adicione o Zen Plus à tela inicial."; return; }
-    if (window.Notification && Notification.permission === "denied") { botao.textContent = "📱 Avisos bloqueados neste aparelho"; botao.disabled = true; botao.title = "Libere as notificações do site nas configurações do navegador."; return; }
+    if (!ativo) { botao.textContent = "Avisos no celular desligados no servidor"; botao.disabled = true; botao.title = "Falta configurar as chaves (gerar-chaves-push no servidor)."; return; }
+    if (!pushSuportado()) { botao.textContent = "Avisos no celular indisponíveis aqui"; botao.disabled = true; botao.title = "Este navegador não recebe avisos com o site fechado. No iPhone, adicione o Zen Plus à tela inicial."; return; }
+    if (window.Notification && Notification.permission === "denied") { botao.textContent = "Avisos bloqueados neste aparelho"; botao.disabled = true; botao.title = "Libere as notificações do site nas configurações do navegador."; return; }
     botao.disabled = pushOcupado;
     inscricaoAtual(botao).then(function (s) {
       var ligado = Boolean(s);
       botao.setAttribute("aria-pressed", ligado ? "true" : "false");
-      botao.textContent = ligado ? "📱 Avisando neste aparelho" : "📱 Avisar neste aparelho";
+      botao.textContent = ligado ? "Avisando neste aparelho" : "Avisar neste aparelho";
       botao.title = ligado ? "Clique para parar de avisar neste aparelho." : "Receber avisos de demandas, agenda e chat mesmo com o Zen Plus fechado.";
     });
   }
   function alternarPush(raiz) {
     var botao = raiz.querySelector("[data-push]");
     if (!botao || pushOcupado || botao.disabled) return;
-    pushOcupado = true; botao.disabled = true; botao.textContent = "📱 Um instante…";
+    pushOcupado = true; botao.disabled = true; botao.textContent = "Um instante…";
     var aviso = raiz.querySelector("[data-push-aviso]");
     var dizer = function (texto) { if (aviso) { aviso.textContent = texto; aviso.hidden = !texto; } };
     var fim = function () { pushOcupado = false; marcarPush(raiz); };
@@ -263,11 +268,11 @@
     marcarPush(raiz);
     var som = raiz.querySelector("[data-som]");
     var avisos = raiz.querySelector("[data-avisos]");
-    if (som) { som.setAttribute("aria-pressed", somLigado ? "true" : "false"); som.textContent = somLigado ? "🔔 Som ligado" : "🔕 Som desligado"; }
+    if (som) { som.setAttribute("aria-pressed", somLigado ? "true" : "false"); som.textContent = somLigado ? "Som ligado" : "Som desligado"; }
     if (avisos) {
       var da = window.Notification ? (avisosLigados ? "ligados" : Notification.permission === "denied" ? "bloqueados" : "desligados") : "indisponíveis";
       avisos.setAttribute("aria-pressed", avisosLigados ? "true" : "false");
-      avisos.textContent = "🖥 Avisos do navegador " + da;
+      avisos.textContent = "Avisos do navegador " + da;
       avisos.disabled = !window.Notification || Notification.permission === "denied";
     }
   }

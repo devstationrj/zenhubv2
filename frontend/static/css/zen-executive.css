@@ -87,7 +87,7 @@ html[data-zen-density="compact"] .area-trabalho .zen-day-row{padding:7px 0}
 }
 
 /* Azul de ação com texto branco legível no tema escuro, sem mudar gráficos. */
-:root[data-tema="noite"] .area-trabalho :is(.btn.primary,.nav-alternar){background:var(--accent);border-color:var(--line-accent);color:var(--on-accent)}
+:root[data-tema="noite"] .area-trabalho :is(.btn.primary,.nav-alternar){background:var(--accent);border-color:transparent;color:var(--on-accent)}
 :root[data-tema="noite"] .area-trabalho :is(.btn.primary,.nav-alternar):hover{background:var(--accent-2);color:var(--on-accent)}
 .area-trabalho .zen-day-head h2{font-size:20px}
 .area-trabalho .zen-day-card .empty{border:0;padding:6px 0}
@@ -644,3 +644,33 @@ html[data-zen-density="compact"] .area-trabalho :is(.corp-kpis,.ti-kpis) .zen-kp
 }
 @media(max-width:350px){.com-shell-mobile .area-trabalho .navtopo-marca img{height:18px;max-width:64px}}
 @media(prefers-reduced-motion:reduce){.area-trabalho :is(.navtopo-menu,.menu-fundo,.topo-painel,.topo-botao,.topo-contador){animation:none!important;transition:none!important}}
+
+/* Soft action system: tonal default, filled primary, text/ghost utility.
+   Preserve geometry, input borders, checkbox/radio, semantic danger and focus. */
+.area-trabalho .btn{border-color:transparent;box-shadow:none}
+.area-trabalho .btn:not(.primary):not(.ghost):not(.zen-action-text):not(.zen-action-icon):not(.acao-excluir):not(.form-excluir):not([aria-pressed]):not([aria-selected]):not([aria-expanded]){font-weight:500}
+.area-trabalho .btn:not(.primary):not(.ghost):not(.zen-action-text):not(.zen-action-icon):not(.acao-excluir):not(.form-excluir):hover:not(:disabled){border-color:transparent}
+.area-trabalho .btn.acao-excluir:not(.primary){background:transparent;color:var(--crit-ink);border-color:transparent}
+.area-trabalho .btn.acao-excluir:not(.primary):hover:not(:disabled){background:var(--crit-soft);color:var(--crit-ink);border-color:transparent}
+.area-trabalho .btn:focus-visible{outline-color:var(--accent-ink)}
+.area-trabalho :is(.chat-topo-menu>summary,.chat-item-menu>summary,.lista-menu>summary,.quadro-menu-config>summary,.usuarios-opcoes>summary){border-color:transparent;box-shadow:none}
+.area-trabalho :is(.chat-topo-menu>summary,.chat-item-menu>summary,.lista-menu>summary,.quadro-menu-config>summary,.usuarios-opcoes>summary):hover{background:var(--surface-3)}
+.area-trabalho:not(.pagina-reuniao) .panel>header{border-bottom-color:var(--line-soft)}
+.area-trabalho:not(.pagina-reuniao) .panel>header h2{font-size:16px;font-weight:650;line-height:1.4;letter-spacing:-.016em}
+.area-trabalho:not(.pagina-reuniao) .sectionhead h2{font-weight:650;line-height:1.35}
+.area-trabalho:not(.pagina-reuniao) main.folha>.topbar .sub{max-width:72ch}
+.area-trabalho .notif-lista.grande{gap:0}
+.area-trabalho .notif-lista.grande .notif a{border:0;border-radius:8px;background:transparent;padding:12px;box-shadow:none}
+.area-trabalho .notif-lista.grande .notif.nova a{background:var(--accent-soft)}
+.area-trabalho .notif-lista.grande .notif a:hover{background:var(--surface-3)}
+.area-trabalho .notif-lista.grande .notif+.notif{border-top:1px solid var(--line-soft)}
+.area-trabalho .notif-icone svg{width:17px;height:17px}
+.area-trabalho [data-gaveta="sino"] .topo-painel-topo{align-items:center}
+.area-trabalho [data-gaveta="sino"] .topo-painel-topo form{max-width:100%}
+.area-trabalho [data-gaveta="sino"] [data-notif-status]{display:block;color:var(--crit-ink);font-size:12px;white-space:normal}
+.area-trabalho [data-gaveta="sino"] [data-notif-status]:empty{display:none}
+.area-trabalho .navtopo .aba svg,.area-trabalho .zen-shell-tools svg{stroke-width:1.7}
+@media(prefers-reduced-motion:no-preference){
+ .area-trabalho .btn{transition:background-color 140ms ease,color 140ms ease,filter 100ms ease}
+}
+@media(forced-colors:active){.area-trabalho .btn{border-color:ButtonText}.area-trabalho .btn:focus-visible{outline-color:Highlight}}

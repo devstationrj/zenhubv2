@@ -78,7 +78,7 @@
   --seletor-luz:#ffffff;                       /* a pílula que desliza no seletor de frentes */
   --seta-select:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path d='M1 1.5l5 5 5-5' fill='none' stroke='%235b647a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>");
   /* forma: cantos justos (8 / 6 / 4); a pílula fica só para status */
-  --r:8px; --r-sm:8px; --r-xs:4px; --r-pill:999px; --r-btn:8px;
+  --r:8px; --r-sm:8px; --r-xs:4px; --r-pill:999px; --r-btn:10px;
   --sombra:none;                                   /* nada em repouso tem sombra */
   --sombra-2:0 12px 32px rgba(11,18,48,.16);       /* só o que flutua: menu, janela, aviso */
   --foco:0 0 0 3px rgba(36,84,181,.23);
@@ -301,23 +301,22 @@ main.folha{
 .view.active{display:flex}
 
 /* =====================================================================
-   CONTROLES — retangulares, uma altura só, sem sombra. O secundário é
-   branco com contorno; o primário tem fundo azul e conteúdo centralizado.
+   CONTROLES — retangulares, uma altura só, sem sombra. O secundário usa superfície tonal sem contorno; o primário tem fundo azul.
    ===================================================================== */
 .btn{
   display:inline-flex; align-items:center; justify-content:center; gap:7px;
-  border:1px solid var(--line-strong); background:var(--surface); color:var(--ink);
+  border:1px solid transparent; background:var(--surface-3); color:var(--ink);
   border-radius:var(--r-btn); min-height:var(--controle); padding:0 16px; cursor:pointer;
   font-size:14px; font-weight:500; white-space:nowrap; line-height:1.2;
   transition:background-color .12s ease, color .12s ease, border-color .12s ease;
 }
-.btn:hover{background:var(--surface-2); border-color:var(--line-hover)}
-.btn:active{transform:translateY(.5px)}
-.btn.primary{background:var(--accent); border-color:var(--accent); color:var(--on-accent)}
-.btn.primary:hover{background:var(--accent-2); border-color:var(--accent-2)}
+.btn:hover:not(:disabled){background:var(--surface-4); border-color:transparent}
+.btn:active:not(:disabled){filter:brightness(.96)}
+.btn.primary{background:var(--accent); border-color:transparent; color:var(--on-accent)}
+.btn.primary:hover:not(:disabled){background:var(--accent-2); border-color:transparent}
 .barra-topo .btn.primary.acao-adicionar{gap:8px; font-weight:600}
 .btn.ghost{background:transparent; border-color:transparent; color:var(--ink-2)}
-.btn.ghost:hover{background:var(--surface-2); border-color:transparent; color:var(--ink)}
+.btn.ghost:hover:not(:disabled){background:var(--surface-3); border-color:transparent; color:var(--ink)}
 .btn.tiny{min-height:30px; padding:0 12px; font-size:13px}
 .btn:disabled{opacity:.55; cursor:not-allowed}
 
@@ -737,3 +736,8 @@ body.sem-ceu #ceu{display:none !important}
   .login-pessoas .login-pessoa-foto{width:28px; height:28px; font-size:11px}
   .login-lado{padding:28px 24px}
 }
+
+/* Native/high contrast mode needs a visible functional boundary. */
+.btn:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
+@media(forced-colors:active){.btn{border:1px solid ButtonText}.btn:focus-visible{outline:2px solid Highlight}}
+@media(prefers-reduced-motion:reduce){.btn{transition:none!important;animation:none!important}}

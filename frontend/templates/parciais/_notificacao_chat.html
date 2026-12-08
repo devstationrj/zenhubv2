@@ -1,7 +1,7 @@
 {% if chat_nao_lidas %}
 <li class="notif nova tipo-chat" data-resumo-chat="{{ chat_nao_lidas }}">
   <a href="{{ url('chat') }}">
-    <span class="notif-icone" aria-hidden="true">💬</span>
+    <span class="notif-icone" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H9l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg></span>
     <span class="notif-texto"><span>{{ chat_nao_lidas }} {{ "mensagem não lida" if chat_nao_lidas == 1 else "mensagens não lidas" }} no chat</span><small>Abrir conversas</small></span>
   </a>
 </li>
