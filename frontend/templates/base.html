@@ -112,7 +112,8 @@
 {% endif %}
 
 {% if usuario and not senha_provisoria %}
-      {% if ve_aba("chat") %}
+      {# O atalho existe fora do módulo Chat; Reuniões e Arquivos de reuniões têm navegação própria. #}
+      {% if ve_aba("chat") and (aba != "chat" or titulo == "Reuniões" or titulo == "Materiais de reuniões" or titulo == "Histórico de apresentações") %}
       <div class="topo-gaveta zen-chat-flutuante" data-gaveta="chat">
         <button class="topo-botao" type="button" data-gaveta-abrir aria-haspopup="true" aria-expanded="false" aria-controls="zen-chat-rapido" aria-label="Chat" title="Chat rápido">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H9l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>

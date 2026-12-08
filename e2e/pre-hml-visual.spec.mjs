@@ -36,6 +36,12 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
      failures.push({user,route,kind:"navigation",status:response?.status(),finalPath:new URL(page.url()).pathname});continue;
     }
     await page.locator("main").first().waitFor({state:"visible"});
+    if(name==="chat"){
+     assert.equal(await page.locator(".zen-chat-flutuante").count(),0,"Atalho rápido não deve ser renderizado no módulo Chat");
+    }
+    if(name==="visao"||name==="reunioes"){
+     assert.equal(await page.locator(".zen-chat-flutuante").count(),1,"Atalho permanece fora do módulo Chat");
+    }
     for(const [width,height] of [[1920,1080],[1440,900],[768,1024],[390,844],[320,720]]){
      await page.setViewportSize({width,height});
      for(const theme of ["dia","noite"]){
