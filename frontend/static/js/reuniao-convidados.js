@@ -28,7 +28,7 @@ function reviewSelection(){
  if(review.dataset.signature===signature)return;review.dataset.signature=signature;
  review.replaceChildren();
  for(const p of selected){const row=p.closest("[data-invite-person]"),group=row.closest("[data-meet-group]"),item=document.createElement("div"),avatar=document.createElement("span"),text=document.createElement("div"),name=document.createElement("strong"),meta=document.createElement("small"),remove=document.createElement("button");
- item.className="invite-selected-person";avatar.className="invite-avatar";avatar.textContent=row.dataset.name.slice(0,1).toUpperCase();name.textContent=row.dataset.name;meta.textContent=group.dataset.inviteName;text.append(name,meta);remove.type="button";remove.className="btn tiny";remove.textContent="×";remove.setAttribute("aria-label","Remover "+row.dataset.name);remove.onclick=()=>{p.checked=false;refresh();};item.append(avatar,text,remove);review.append(item);}
+ item.className="invite-selected-person";avatar.className="invite-avatar";avatar.textContent=row.dataset.name.slice(0,1).toUpperCase();name.textContent=row.dataset.name;meta.textContent=group.dataset.inviteName;text.append(name,meta);remove.type="button";remove.className="btn zen-action-icon";remove.textContent="×";remove.title="Remover "+row.dataset.name;remove.setAttribute("aria-label","Remover "+row.dataset.name);remove.onclick=()=>{p.checked=false;refresh();};item.append(avatar,text,remove);review.append(item);}
  form.querySelector("[data-invite-selected-count]").textContent=String(selected.length);
  form.querySelector("[data-invite-selected-empty]").hidden=selected.length>0;
 }
@@ -36,7 +36,7 @@ function refresh(){
  const n=master(all,people);
  for(const g of groups){const k=master(g.box,g.people);g.count.textContent=k+" / "+g.people.length;}
  reviewSelection();clear.disabled=n===0;const max=limit(),over=n+1>inviteLimit,overMedia=n+1>max;
- count.textContent=(n+1)+" pessoas no convite · "+max+" vagas simultâneas";
+ count.textContent=(n+1)+(n===0?" pessoa no convite · ":" pessoas no convite · ")+max+" vagas simultâneas";
  warning.hidden=!over;
  warning.textContent=over?"A lista excede o limite de "+inviteLimit+" pessoas. Remova "+(n+1-inviteLimit)+" convidado(s).":"";
  notice.hidden=over||!overMedia;

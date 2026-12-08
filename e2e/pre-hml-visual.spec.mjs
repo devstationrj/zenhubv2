@@ -146,6 +146,42 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
      interactions.push("modal: busca, foco, geometria e raios em seis combinações de viewport/tema");
 
     }
+    if(name==="reunioes"){
+     await page.locator('[data-zen-meet-tab="create"]').click();
+     const form=page.locator("[data-meet-invite-form]");
+     const mode=form.locator(".zen-meet-mode");
+     const now=mode.locator('[data-zen-meet-mode="now"]'),schedule=mode.locator('[data-zen-meet-mode="schedule"]');
+     const date=form.locator('[name="inicio"]'),submit=form.locator('button[name="modo"]');
+     const firstGroup=form.locator("[data-meet-group]").first();
+     for(const theme of ["dia","noite"]){
+      await page.evaluate(theme=>window.ZenTema.escolher(theme),theme);
+      for(const [width,height] of [[1440,900],[390,844],[320,720]]){
+       await page.setViewportSize({width,height});
+       await schedule.click();
+       assert.equal(await schedule.getAttribute("aria-pressed"),"true");
+       assert.ok(await date.isEnabled());assert.equal(await date.getAttribute("required"),"");
+       assert.equal(await submit.filter({visible:true}).count(),1);
+       assert.equal(await submit.filter({visible:true}).getAttribute("value"),"agendar");
+       await now.click();assert.equal(await now.getAttribute("aria-pressed"),"true");
+       assert.ok(await date.isDisabled());
+       assert.equal(await submit.filter({visible:true}).getAttribute("value"),"agora");
+       const styles=await form.evaluate(el=>{
+        const choice=el.querySelector(".zen-choice"),group=el.querySelector("[data-meet-group]"),review=el.querySelector(".invite-review");
+        return {choice:getComputedStyle(choice).borderTopWidth,group:getComputedStyle(group).borderTopWidth,review:getComputedStyle(review).borderTopWidth,overflow:document.documentElement.scrollWidth-innerWidth};
+       });
+       assert.equal(styles.choice,"0px");assert.equal(styles.group,"0px");assert.equal(styles.review,"0px");assert.ok(styles.overflow<=2,"Nova reunião sem overflow horizontal");
+       if(width===390)await page.screenshot({path:out+"/nova-reuniao-soft-"+theme+".png",animations:"disabled"});
+      }
+     }
+     const groupSummary=firstGroup.locator("summary");
+     if(!(await firstGroup.evaluate(el=>el.open)))await groupSummary.click();
+     await firstGroup.locator("[data-meet-sector]").check();
+     assert.ok(Number(await form.locator("[data-invite-selected-count]").innerText())>0);
+     await form.locator("[data-meet-clear]").click();
+     assert.equal(await form.locator("[data-invite-selected-count]").innerText(),"0");
+     assert.ok(await form.locator("[data-meet-clear]").isDisabled());
+     interactions.push("nova reunião: seletor, data e CTA, diretório e limpeza em ambos os temas");
+    }
     if(name==="trabalho"){
      await page.setViewportSize({width:390,height:844});
      const root=page.locator("[data-zen-filter-root]").first();
@@ -189,7 +225,7 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
  console.log("[hml-visual] "+JSON.stringify({checks:report.checks,interactions:report.interactions,rootOverflow:report.rootOverflow.map(r=>({module:r.module,width:r.width,theme:r.theme,px:r.rootOverflow})),multipleMain:report.multipleMain.map(r=>({module:r.module,width:r.width,theme:r.theme,count:r.mainCount})),unnamed:report.unnamed.map(r=>({module:r.module,width:r.width,theme:r.theme,count:r.unnamedControls.length})),failures}));
  assert.equal(results.length,plans.reduce((n,p)=>n+p.routes.length*10,0),"Todos os módulos e estados devem ser visitados");
  console.log("[hml-visual-diagnostics] "+JSON.stringify({overflow:report.rootOverflow.map(r=>({module:r.module,width:r.width,theme:r.theme,sources:r.overflowSources.slice(0,4)})),unnamed:report.unnamed.map(r=>({module:r.module,width:r.width,theme:r.theme,controls:r.unnamedControls}))}));
- assert.equal(interactions.length,4,"Fluxos interativos devem ser exercitados");
+ assert.equal(interactions.length,5,"Fluxos interativos devem ser exercitados");
  assert.deepEqual(failures,[],"Navegação e erros JavaScript são bloqueantes; achados visuais ficam no relatório");
  if(process.env.ZEN_HML_VISUAL_STRICT==="1"){assert.equal(report.rootOverflow.length,0,"Não deve haver rolagem horizontal no documento");assert.equal(report.multipleMain.length,0,"Um único landmark principal visível");assert.equal(report.unnamed.length,0,"Controles devem ter nome acessível na heurística");}
 });

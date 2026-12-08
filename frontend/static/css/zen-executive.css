@@ -436,3 +436,46 @@ html[data-zen-density="compact"] .area-trabalho .zen-day-row{padding:7px 0}
 @media(prefers-reduced-motion:reduce){
  .area-trabalho :is(dialog.acao-dialogo,dialog.zen-command,dialog.zen-chat-inspect)[open]{animation:none!important}
 }
+
+/* Hierarquia de ações: primary (confirmação), secondary (alternativa),
+   text (utilitário), icon (ação curta) e choice (seleção, não envio).
+   Classes opt-in para evitar reclassificar ações de risco pelo seletor .btn. */
+.area-trabalho .btn.zen-action-secondary{
+ background:var(--surface-2);border:1px solid transparent;color:var(--ink);
+ border-radius:8px;box-shadow:none;font-weight:500;
+}
+.area-trabalho .btn.zen-action-secondary:hover:not(:disabled){background:var(--surface-3);border-color:transparent}
+.area-trabalho .btn.zen-action-text,.area-trabalho .btn.zen-action-icon{
+ background:transparent;border:0;color:var(--muted);box-shadow:none;
+ border-radius:7px;font-weight:500;min-height:36px;
+}
+.area-trabalho .btn.zen-action-text{padding-inline:10px}
+.area-trabalho .btn.zen-action-icon{width:36px;padding:0;font-size:19px;line-height:1}
+.area-trabalho :is(.btn.zen-action-text,.btn.zen-action-icon):hover:not(:disabled){background:var(--surface-3);color:var(--ink)}
+.area-trabalho :is(.btn.zen-action-text,.btn.zen-action-icon):disabled{opacity:.55;cursor:not-allowed}
+.area-trabalho .zen-choice-group{
+ display:inline-flex;align-items:stretch;justify-self:start;max-width:100%;
+ gap:3px;padding:3px;border:0;border-radius:11px;background:var(--surface-2);
+}
+.area-trabalho .zen-choice-group .zen-choice{
+ font:inherit;font-size:13px;line-height:1.4;font-weight:500;color:var(--muted);
+ background:transparent;border:0;border-radius:8px;min-height:36px;
+ padding:8px 14px;cursor:pointer;box-shadow:none;
+}
+.area-trabalho .zen-choice-group .zen-choice:hover{color:var(--ink);background:var(--surface-3)}
+.area-trabalho .zen-choice-group .zen-choice[aria-pressed="true"]{
+ background:var(--accent-soft);color:var(--accent-ink);font-weight:650;
+}
+.area-trabalho .zen-choice:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+/* Texto de instrução não deve ser confundido com uma etiqueta clicável. */
+.area-trabalho:not(.pagina-reuniao) :is(.sectionhead>p,.panel>header .hint,.form-pagina .tip,.corp-form .tip,.ti-form .tip,.zen-meet-form .tip):not(.zen-meet-invite-notice){
+ background:none;border-radius:0;padding:0;color:var(--muted);font-weight:400;
+ font-size:13px;line-height:1.6;
+}
+.area-trabalho:not(.pagina-reuniao) :is(.sectionhead>p,.panel>header .hint,.form-pagina .tip,.corp-form .tip,.ti-form .tip,.zen-meet-form .tip):not(.zen-meet-invite-notice)::before{content:none}
+@media(max-width:700px){
+ .area-trabalho .zen-choice-group{width:100%;justify-self:stretch}
+ .area-trabalho .zen-choice-group .zen-choice{flex:1 1 0;min-width:0;min-height:44px;padding-inline:8px}
+ .area-trabalho :is(.btn.zen-action-text,.btn.zen-action-icon,.btn.zen-action-secondary){min-height:44px}
+ .area-trabalho .btn.zen-action-icon{width:44px}
+}
