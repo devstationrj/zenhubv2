@@ -159,7 +159,30 @@ function parseCsv(s){
  for(let i=0;i<s.length;i++){const ch=s[i];if(ch==='"'){if(quoted&&s[i+1]==='"'){field+='"';i++;}else quoted=!quoted;}else if(!quoted&&ch===sep){row.push(field);field="";}else if(!quoted&&(ch==="\n"||ch==="\r")){if(ch==="\r"&&s[i+1]==="\n")i++;row.push(field);rows.push(row);row=[];field="";if(rows.length>2500)throw Error("CSV muito grande.");}else field+=ch;if(field.length>20000)throw Error("Célula muito longa.");}
  if(quoted)throw Error("CSV com aspas incompletas.");if(field||row.length){row.push(field);rows.push(row);}return rows;
 }
-async function pdf(buf,name){const lib=await import(VENDOR+"pdf.mjs");lib.GlobalWorkerOptions.workerSrc=VENDOR+"pdf.worker.mjs";const task=lib.getDocument({data:new Uint8Array(buf),isEvalSupported:false,cMapUrl:VENDOR+"cmaps/",cMapPacked:true,standardFontDataUrl:VENDOR+"standard_fonts/",wasmUrl:VENDOR+"wasm/",useSystemFonts:true,disableFontFace:false,enableXfa:false,maxImageSize:64000000,canvasMaxAreaInBytes:64*MIB});let p;try{p=await task.promise;}catch(e){await task.destroy().catch(()=>{});throw e;}if(p.numPages>PAGES){await p.destroy();throw Error("PDF excede 1.000 páginas.");}return {nome:name,total:p.numPages,dispose:()=>p.destroy(),async render(i){const page=await p.getPage(i+1),v=page.getViewport({scale:1}),scale=Math.min((v.height>v.width?3000:3200)/v.width,(v.height>v.width?4200:2400)/v.height,5),viewport=page.getViewport({scale}),c=cnv(Math.ceil(viewport.width),Math.ceil(viewport.height));try{await page.render({canvasContext:c.getContext("2d"),canvas:c,viewport}).promise;return c;}finally{page.cleanup();}}};}
+// Each PDF has one rendering lane. Stale preview work never starts another page.
+function pdfRenderer(p,name){
+ let closed=false,active=null,tail=Promise.resolve(),destroying=null;
+ const check=current=>{if(closed||!current())throw Error("Renderização cancelada.");};
+ return {nome:name,total:p.numPages,
+  dispose(){if(!destroying){closed=true;active?.cancel();destroying=Promise.resolve().then(()=>p.destroy());}return destroying;},
+  render(i,{current=()=>true,previewWidth=0}={}){
+   const work=tail.then(async()=>{
+    check(current);if(!Number.isInteger(i)||i<0||i>=p.numPages)throw Error("Página inválida.");
+    const page=await p.getPage(i+1);let c=null,success=false;
+    try{
+     check(current);const v=page.getViewport({scale:1});
+     const full=Math.min((v.height>v.width?3000:3200)/v.width,(v.height>v.width?4200:2400)/v.height,5);
+     const scale=[160,320].includes(previewWidth)?Math.min(full,previewWidth/v.width,previewWidth*1.5/v.height):full;
+     const viewport=page.getViewport({scale});c=cnv(Math.ceil(viewport.width),Math.ceil(viewport.height));
+     active=page.render({canvasContext:c.getContext("2d"),canvas:c,viewport});await active.promise;check(current);success=true;return c;
+    }finally{active=null;if(!success&&c){c.width=0;c.height=0;}page.cleanup();}
+   });
+   tail=work.catch(()=>{});return work;
+  }
+ };
+}
+async function pdf(buf,name){const lib=await import(VENDOR+"pdf.mjs");lib.GlobalWorkerOptions.workerSrc=VENDOR+"pdf.worker.mjs";const task=lib.getDocument({data:new Uint8Array(buf),isEvalSupported:false,cMapUrl:VENDOR+"cmaps/",cMapPacked:true,standardFontDataUrl:VENDOR+"standard_fonts/",wasmUrl:VENDOR+"wasm/",useSystemFonts:true,disableFontFace:false,enableXfa:false,maxImageSize:64000000,canvasMaxAreaInBytes:64*MIB});let p;try{p=await task.promise;}catch(e){await task.destroy().catch(()=>{});throw e;}if(p.numPages>PAGES){await p.destroy();throw Error("PDF excede 1.000 páginas.");}return pdfRenderer(p,name);}
+
 async function carregar(file){if(!file||!file.size||file.size>MAX)throw Error("Escolha um arquivo de até 500 MiB (aprox. 524 MB).");const nome=file.name.slice(0,160),e=ext(file.name);
  if(["png","jpg","jpeg","webp"].includes(e)){const im=await createImageBitmap(file);const scale=Math.min(1440/im.width,1250/im.height,1);return {nome,total:1,dispose:()=>im.close(),async render(){const c=cnv(Math.max(1,Math.round(im.width*scale)),Math.max(1,Math.round(im.height*scale)));c.getContext("2d").drawImage(im,0,0,c.width,c.height);return c;}};}
  if(!["pdf","pptx","docx","xlsx","txt","md","csv"].includes(e))throw Error("Formato não suportado. Exporte para PDF ou apresente a tela.");
@@ -184,5 +207,5 @@ async function jpeg(c){
  }
  throw Error("Não foi possível codificar a página dentro de 4 MiB sem reduzir sua resolução.");
 }
-window.ZenMeetImport={carregar,jpeg,jpegCompact,formatCell,visibleSheet,fontSpec,xmlTrue};
+window.ZenMeetImport={carregar,jpeg,jpegCompact,formatCell,visibleSheet,fontSpec,xmlTrue,pdfRenderer};
 })();
