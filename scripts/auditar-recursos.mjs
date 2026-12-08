@@ -56,7 +56,7 @@ for (const [arquivo, texto] of fontes) {
 const importador = "frontend/static/js/meet-importar.js";
 const prefixo = pastaEstatica + "vendor/meet-presentations/";
 const codigoImportador = fontes.get(importador) || "";
-for (const nome of ["pdf.mjs", "pdf.worker.mjs"]) {
+for (const nome of ["pdf.mjs", "pdf.worker.mjs", "jszip.min.js"]) {
   if (codigoImportador.includes('VENDOR+"' + nome + '"')) apontar(importador, prefixo + nome);
 }
 for (const dir of ["cmaps", "standard_fonts", "wasm"]) {

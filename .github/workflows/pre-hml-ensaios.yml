@@ -1,0 +1,63 @@
+name: Pré-homologação — ensaios ampliados
+on:
+  push:
+    branches: [pre-hml-ensaios-05-8]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: pre-hml-ensaios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  interface-pdf:
+    if: github.ref == 'refs/heads/pre-hml-ensaios-05-8'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm install --prefix e2e --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.56.1
+      - run: npm exec --prefix e2e -- playwright install --with-deps chromium
+      - name: PDF raster de 250 MiB
+        env:
+          ZEN_LARGE_PDF_MIB: "250"
+        run: |
+          node --test --test-timeout=300000 --test-name-pattern="05.8.3: PDF volumoso" e2e/meetings.spec.mjs
+          mv e2e/artifacts/large-pdf-benchmark.json e2e/artifacts/large-pdf-250.json
+      - name: PDF raster de 500 MiB
+        if: always() && !cancelled()
+        env:
+          ZEN_LARGE_PDF_MIB: "500"
+        run: |
+          node --test --test-timeout=300000 --test-name-pattern="05.8.3: PDF volumoso" e2e/meetings.spec.mjs
+          mv e2e/artifacts/large-pdf-benchmark.json e2e/artifacts/large-pdf-500.json
+      - name: Auditoria visual dos módulos (gate estrito)
+        if: always() && !cancelled()
+        env:
+          ZEN_HML_VISUAL_STRICT: "1"
+        run: node --test --test-timeout=240000 e2e/pre-hml-visual.spec.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pre-hml-ensaios-visuais
+          path: e2e/artifacts/
+          retention-days: 7
+          if-no-files-found: ignore
+  estabilidade:
+    if: github.ref == 'refs/heads/pre-hml-ensaios-05-8'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: 80 contas fictícias durante 120 segundos
+        run: node e2e/pre-hml-carga.mjs --users=80 --seconds=120

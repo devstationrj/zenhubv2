@@ -37,7 +37,7 @@ export function registrarNotificacoes(app, ctx) {
   });
 
   app.post(ROTAS.ler_notificacoes, exigirLogin, async (req, res) => {
-    await notificacoes.marcarLidas(banco, hub, req.usuario.id);
+    await notificacoes.marcarLidas(banco, hub, req.usuario.id, null, { tipos: tiposVisiveis(req) });
     if (ehChamadaDeFundo(req)) return res.status(204).end();
     return res.redirect(caminhoSeguro(req.body.next, url("notificacoes")));
   });

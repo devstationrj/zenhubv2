@@ -2,7 +2,7 @@
    No theme-specific layout. Media, documents, drawing colors and paper stay independent. */
 :root{
  --mt-bg:#f5f6f7;--mt-surface:#ffffff;--mt-raised:#edf0f2;--mt-control:#e7ebee;--mt-hover:#dce3e7;--mt-selected:#dcebea;--mt-field:#ffffff;
- --mt-line:#d1d8dc;--mt-line-strong:#75848c;--mt-ink:#18252b;--mt-muted:#4c5d65;--mt-accent:#155e63;--mt-accent-hover:#104b50;--mt-on-accent:#ffffff;--mt-focus:#146269;
+ --mt-line:#d1d8dc;--mt-line-strong:#65747c;--mt-ink:#18252b;--mt-muted:#4c5d65;--mt-accent:#155e63;--mt-accent-hover:#104b50;--mt-on-accent:#ffffff;--mt-focus:#146269;
  --mt-avatar:#dcebea;--mt-avatar-ink:#174b4f;--mt-tile:#e5ebed;--mt-tile-glow:#e5ebed;--mt-tile-line:#aab8bd;--mt-brand:#18252b;
  --mt-danger:#a52d39;--mt-danger-border:#a52d39;--mt-danger-soft:#fbe9ec;--mt-danger-ink:#942531;--mt-on-danger:#ffffff;
  --mt-warn:#79500b;--mt-warn-soft:#fff0d0;--mt-warn-border:#9a671d;--mt-warn-badge:#ffdf95;--mt-on-warn:#372a13;
@@ -18,7 +18,7 @@
 }
 :root[data-tema="noite"]{
  --mt-bg:#101416;--mt-surface:#191f22;--mt-raised:#222a2e;--mt-control:#293337;--mt-hover:#354247;--mt-selected:#234449;--mt-field:#151b1e;
- --mt-line:#39454b;--mt-line-strong:#74858d;--mt-ink:#f1f5f5;--mt-muted:#b5c3c6;--mt-accent:#79cbd0;--mt-accent-hover:#a5e1e3;--mt-on-accent:#112c2f;--mt-focus:#8ad9df;
+ --mt-line:#39454b;--mt-line-strong:#899aa2;--mt-ink:#f1f5f5;--mt-muted:#b5c3c6;--mt-accent:#79cbd0;--mt-accent-hover:#a5e1e3;--mt-on-accent:#112c2f;--mt-focus:#8ad9df;
  --mt-avatar:#28464a;--mt-avatar-ink:#d9f4f4;--mt-tile:#222b30;--mt-tile-glow:#222b30;--mt-tile-line:#46555c;--mt-brand:#f1f5f5;
  --mt-danger:#a52d39;--mt-danger-border:#f18b96;--mt-danger-soft:#40282d;--mt-danger-ink:#ffd2d8;--mt-warn:#ffdf95;--mt-warn-soft:#49371f;--mt-warn-border:#c6994b;
  --mt-success:#9fdbc1;--mt-chat-own:#25464a;--mt-hero:#191f22;--mt-hero-control:#293337;--mt-workspace:#141a1d;--mt-workspace-ink:#f1f5f5;--mt-workspace-muted:#b5c3c6;

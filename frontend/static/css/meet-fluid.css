@@ -120,3 +120,48 @@
 .meet-room[data-meet-ux] .wb-eraser-tools[hidden]{display:none!important}
 .meet-room[data-meet-ux] .wb-eraser-tools label{display:grid;gap:4px}.meet-room[data-meet-ux] .wb-eraser-tools input{width:100%;min-width:0;margin:0;accent-color:var(--mt-accent)}
 .meet-room[data-meet-ux] .whiteboard-pro-bar .whiteboard-clear{display:inline-flex;align-items:center;gap:5px;color:var(--mt-danger-ink);border-radius:10px}.meet-room[data-meet-ux] .whiteboard-pro-bar .whiteboard-clear:hover{background:var(--mt-danger-soft)}
+
+/* Keyboard focus remains visible on every interactive meeting control.
+   A contrasting inner/outer ring works on both light/dark surfaces and paper. */
+.meet-room[data-meet-ux] :is(button,a[href],input,select,textarea,summary,canvas[tabindex],[tabindex="0"]):focus-visible{
+ outline:2px solid var(--mt-focus);outline-offset:2px;scroll-margin:6px;
+}
+.meet-room[data-meet-ux] :is(.meet-pin,.meet-chat-close,.studio-button,.meet-rail-head button,.people-tabs button){min-width:24px;min-height:24px}
+@media(forced-colors:active){.meet-room[data-meet-ux] :is(button,a[href],input,select,textarea,summary,[tabindex="0"]):focus-visible{outline:2px solid Highlight}}
+
+/* Compact layouts retain the primary controls; secondary options stay inside the viewport. */
+.meet-room[data-meet-ux] .meet-pin[aria-pressed="true"]{opacity:1}
+@media(hover:none),(pointer:coarse){.meet-room[data-meet-ux] .meet-pin{opacity:1}}
+.meet-room[data-meet-ux] .studio-page-nav .studio-page-jump input{border-color:var(--mt-line-strong)}
+.meet-room[data-meet-ux] .studio-empty h3:focus-visible{outline:2px solid var(--mt-focus);outline-offset:4px}
+@media(max-width:480px){
+ .meet-room[data-meet-ux]:not(.meet-floating) .meet-dock{position:relative;flex-wrap:wrap;flex:none;z-index:30}
+ .meet-room[data-meet-ux]:not(.meet-floating) .meet-dock-more{position:static}
+ .meet-room[data-meet-ux]:not(.meet-floating) .meet-dock-more>div{box-sizing:border-box;left:8px;right:8px;bottom:calc(100% + 4px);min-width:0;max-width:none;max-height:45vh;max-height:45dvh;transform:none;overflow-y:auto}
+ .meet-room[data-meet-ux] .studio-footer{gap:4px 6px;padding:6px;min-width:0}
+ .meet-room[data-meet-ux] .studio-page-nav{flex-wrap:wrap;max-width:100%;min-width:0}
+ .meet-room[data-meet-ux] .studio-footer .meet-doc-toolbar{flex-wrap:wrap;max-width:100%;padding-left:0;border-left:0}
+ .meet-room[data-meet-ux] .studio-page-nav .studio-page-jump{max-width:100%}
+}
+@media(prefers-reduced-motion:reduce){
+ .meet-room[data-meet-ux] :is(.meet-drawer,.meet-chat-drawer,.meet-more-content,.meet-doc-paper,.presenter-thumb,.meet-skeleton,.meet-skeleton i){animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+
+/* 05.8.7 F — a sala, o quadro e o Presenter compartilham estados de
+   ferramentas e tipografia. Não modificar a geometria do canvas ou do palco. */
+.meet-room[data-meet-ux] :is(.studio-button,.wb-tool-icon,.meet-pre-icon,.meet-chat-close):not(:disabled):focus-visible{
+ outline:2px solid var(--mt-focus);outline-offset:2px;
+}
+.meet-room[data-meet-ux] :is(.studio-button,.wb-tool-icon)[aria-pressed="true"]{
+ color:var(--mt-accent);background:var(--mt-selected);border-color:var(--mt-focus);
+}
+.meet-room[data-meet-ux] :is(.studio-button,.wb-tool-icon,.meet-control):disabled{
+ cursor:not-allowed;
+}
+.meet-room[data-meet-ux] :is(.studio-document h2,.whiteboard-title h2){
+ line-height:1.35;letter-spacing:-.015em;
+}
+.meet-room[data-meet-ux] :is(.studio-document,.whiteboard-title){min-inline-size:0}
+@media(prefers-reduced-motion:reduce){
+ .meet-room[data-meet-ux] :is(.studio-button,.wb-tool-icon,.presenter-thumb){transition:none!important;animation:none!important}
+}

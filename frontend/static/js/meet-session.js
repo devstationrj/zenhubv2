@@ -17,5 +17,16 @@ function createAction({request,apply,status,isJoined,getEpoch}){
   try{const s=await request(a,d);if(!current())return false;await apply(s);return current();}catch(e){if(current())status(e.message,"error");return false;}
  };
 }
-window.ZenMeetSession=Object.freeze({mergeSnapshot,createAction});
+// HTTP and media failures are independent. An HTTP success must not hide a media failure.
+function recoveryNotice({offline=false,failures=0,mediaSince=null}){
+ if(offline)return "Sem conexão com a internet · aguardando retorno.";
+ if(failures)return "Conexão com a sala instável · tentando restabelecer ("+failures+").";
+ if(mediaSince!==null)return "Reconectando áudio e vídeo · aguarde.";
+ return "";
+}
+function recoveryExpired({now,lastPollOK,failures=0,mediaSince=null}){
+ return (failures>0&&now-lastPollOK>=45000)||(mediaSince!==null&&now-mediaSince>=45000);
+}
+function terminalStatus(status){return [401,403,404,409].includes(status);}
+window.ZenMeetSession=Object.freeze({mergeSnapshot,createAction,recoveryNotice,recoveryExpired,terminalStatus});
 })();

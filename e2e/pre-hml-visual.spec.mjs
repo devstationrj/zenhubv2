@@ -1,0 +1,168 @@
+// Ensaios de interface com dados exclusivamente fictícios. Nenhuma integração externa.
+import test from "node:test";
+import assert from "node:assert/strict";
+import {mkdir,writeFile} from "node:fs/promises";
+import {chromium} from "playwright";
+import {subir,SENHA} from "../test/apoio-web.js";
+import {popularDemoCorporativa} from "../backend/banco/popular-demo-corporativa.js";
+const out="e2e/artifacts/revisao-geral";
+test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:240000},async t=>{
+ assert.ok(!process.env.RENDER&&process.env.NODE_ENV!=="production"&&!process.env.TESTE_BANCO&&!process.env.TESTE_DATABASE_URL);
+ const s=await subir({env:{ZEN_MEET_SFU:"0"}});let browser;
+ t.after(async()=>{try{await browser?.close();}finally{await s.encerrar();}});
+ await popularDemoCorporativa(s.banco,{senha:SENHA,senhaAdmin:SENHA,umaVez:true});
+ browser=await chromium.launch({headless:true});
+ await mkdir(out,{recursive:true});
+ const results=[],failures=[],interactions=[];
+ const plans=[
+  {user:"demo.admin",routes:[["visao","/"],["organograma","/equipe/"],["agenda","/agenda/"],["demandas","/demandas/"],["projetos","/projetos/"],["arquivos","/arquivos/"],["chat","/chat/"],["reunioes","/chat/reunioes/"],["notificacoes","/notificacoes/"],["administracao","/administracao/"],["monitoramento","/administracao/monitoramento/"]]},
+  {user:"demo.marketing",routes:[["trabalho","/trabalho/"],["chamados","/chamados/"],["meu-dia","/meu-dia/"]]},
+  {user:"demo.diretoria",routes:[["insights","/insights/"]]},
+  {user:"demo.financeiro",routes:[["trabalho-financeiro","/trabalho/"]]},
+  {user:"demo.suporte",routes:[["fila-suporte","/chamados/"]]}
+ ];
+ for(const {user,routes} of plans){
+  const nav=s.navegador();assert.ok([302,303].includes((await nav.entrar(user)).status));
+  const context=await browser.newContext({viewport:{width:1920,height:1080},locale:"pt-BR",reducedMotion:"reduce"});
+  await context.addCookies([...nav.cookies].map(([name,value])=>({name,value,url:s.base})));
+  await context.route("**/*",route=>{const url=new URL(route.request().url());return url.origin===s.base||["data:","blob:"].includes(url.protocol)?route.continue():route.abort();});
+  const page=await context.newPage();let current=null;
+  page.on("pageerror",e=>{failures.push({user,route:current,kind:"pageerror",message:e.message.slice(0,300)});});
+  try{
+   for(const [name,route] of routes){
+    current=route;await page.setViewportSize({width:1920,height:1080});
+    const response=await page.goto(s.base+route,{waitUntil:"domcontentloaded"});
+    if(response?.status()!==200||new URL(page.url()).origin!==s.base||/\/login\/?$/.test(new URL(page.url()).pathname)){
+     failures.push({user,route,kind:"navigation",status:response?.status(),finalPath:new URL(page.url()).pathname});continue;
+    }
+    await page.locator("main").first().waitFor({state:"visible"});
+    if(name==="chat"){
+     assert.equal(await page.locator(".zen-chat-flutuante").count(),0,"Atalho rápido não deve ser renderizado no módulo Chat");
+    }
+    if(name==="visao"||name==="reunioes"){
+     assert.equal(await page.locator(".zen-chat-flutuante").count(),1,"Atalho permanece fora do módulo Chat");
+    }
+    for(const [width,height] of [[1920,1080],[1440,900],[768,1024],[390,844],[320,720]]){
+     await page.setViewportSize({width,height});
+     for(const theme of ["dia","noite"]){
+      await page.evaluate(theme=>window.ZenTema.escolher(theme),theme);
+      await page.waitForFunction(theme=>document.documentElement.dataset.tema===theme,theme);
+      // Wait for layout to settle; not a timing assertion.
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      const metrics=await page.evaluate(()=>{
+       const visible=el=>{
+        const r=el.getBoundingClientRect(),c=getComputedStyle(el);
+        if(!(r.width>0&&r.height>0)||c.visibility==="hidden"||c.display==="none"||el.closest("[hidden],[aria-hidden='true']"))return false;
+        for(let parent=el.parentElement;parent;parent=parent.parentElement){
+         if(parent.tagName==="DETAILS"&&!parent.open){
+          const summary=[...parent.children].find(child=>child.tagName==="SUMMARY");
+          if(!summary?.contains(el))return false;
+         }
+        }
+        return true;
+       };
+       const main=[...document.querySelectorAll("main,[role='main']")].filter(visible);
+       const label=el=>{const ids=(el.getAttribute("aria-labelledby")||"").split(/\s+/).filter(Boolean);return (el.getAttribute("aria-label")||ids.map(id=>document.getElementById(id)?.textContent||"").join(" ")||el.getAttribute("title")||el.innerText||el.querySelector("img[alt]")?.alt||"").trim();};
+       const selector=el=>{const parts=[];for(let p=el;p&&p!==document.body&&parts.length<5;p=p.parentElement){if(p.id){parts.unshift("#"+CSS.escape(p.id));break;}const classes=[...p.classList].slice(0,3).map(c=>"."+CSS.escape(c)).join("");const siblings=p.parentElement?[...p.parentElement.children].filter(x=>x.tagName===p.tagName):[];parts.unshift(p.tagName.toLowerCase()+classes+(siblings.length>1?":nth-of-type("+(siblings.indexOf(p)+1)+")":""));}return parts.join(" > ");};
+       const unnamed=[];
+       const inspectControls=root=>{
+        for(const el of root.querySelectorAll("button,a[href]")){
+         if(visible(el)&&!label(el)){
+          const item={tag:el.tagName,selector:selector(el),className:String(el.className).slice(0,90),id:el.id||null,action:el.getAttribute("data-acao")||el.getAttribute("name")||null};
+          if(!unnamed.some(x=>x.selector===item.selector))unnamed.push(item);
+         }
+        }
+       };
+       inspectControls(document);
+       // A closed details can have non-zero child rectangles in Chromium;
+       // audit its real controls in the open state, then restore the UI.
+       for(const details of document.querySelectorAll("details:not([open])")){
+        if(!visible(details))continue;
+        details.open=true;
+        try{inspectControls(details);}finally{details.open=false;}
+       }
+       const rootOverflow=Math.max(0,document.documentElement.scrollWidth-innerWidth);
+       const overflowSources=rootOverflow>2?[...document.body.querySelectorAll("*")].filter(el=>el instanceof HTMLElement&&visible(el)).map(el=>{
+        const rect=el.getBoundingClientRect(),style=getComputedStyle(el);let ancestor=el.parentElement,clipped=false;
+        for(;ancestor&&ancestor!==document.body&&ancestor!==document.documentElement;ancestor=ancestor.parentElement){const a=getComputedStyle(ancestor),r=ancestor.getBoundingClientRect();if(/^(auto|scroll|hidden|clip)$/.test(a.overflowX)&&r.right<=innerWidth+2&&r.left>=-2){clipped=true;break;}}
+        return {selector:selector(el),right:Math.round(rect.right),left:Math.round(rect.left),width:Math.round(rect.width),scrollWidth:el.scrollWidth,overflowX:style.overflowX,minWidth:style.minWidth,display:style.display,clipped,excess:Math.max(0,rect.right-innerWidth,-rect.left)};
+       }).filter(x=>!x.clipped&&x.excess>2).sort((a,b)=>b.excess-a.excess).slice(0,12):[];
+       return {mainCount:main.length,nestedMain:main.some(el=>el.parentElement?.closest("main,[role='main']")),rootOverflow,bodyOverflow:Math.max(0,document.body.scrollWidth-innerWidth),unnamedControls:unnamed,overflowSources};
+      });
+      results.push({user,module:name,width,theme,...metrics});
+      // Two representative widths for every module/theme; 320 only metrics.
+      if(width===1920||width===390)await page.screenshot({path:out+"/"+name+"-"+width+"-"+theme+".png",animations:"disabled",timeout:15000});
+     }
+    }
+    if(name==="visao"){
+     const quick=page.locator(".zen-chat-flutuante"),panel=quick.locator(".zen-chat-painel"),launcher=quick.locator("[data-gaveta-abrir]");
+     await page.setViewportSize({width:390,height:844});
+     await launcher.click();await panel.waitFor({state:"visible"});
+     const item=panel.locator("[data-rapido-conversa]").first();
+     await item.waitFor({state:"visible"});
+     await item.click();
+     const input=panel.getByRole("textbox",{name:"Mensagem",exact:true});
+     await input.waitFor({state:"visible"});
+     await input.fill("Mensagem fictícia não enviada");
+     for(const [width,height] of [[390,844],[320,568],[390,400]]){
+      await page.setViewportSize({width,height});
+      const bounds=await panel.boundingBox(),field=await input.boundingBox();
+      assert.ok(bounds&&field&&bounds.x>=-1&&bounds.x+bounds.width<=width+1&&field.y+field.height<=height+1,"Painel e compositor dentro da viewport");
+      assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+2),"Sem overflow horizontal do chat rápido");
+     }
+     await page.setViewportSize({width:390,height:844});
+     await page.screenshot({path:out+"/chat-rapido-mobile.png",animations:"disabled"});
+     await panel.getByRole("button",{name:"Voltar às conversas"}).click();
+     await panel.locator("[data-gaveta-bloco]").waitFor({state:"visible"});
+     await panel.getByRole("button",{name:"Fechar chat"}).click();
+     await panel.waitFor({state:"hidden"});
+     assert.ok(await launcher.evaluate(el=>document.activeElement===el),"Foco retorna ao atalho");
+     interactions.push("chat rápido: abrir, navegar, compositor em viewport curta, voltar e fechar");
+    }
+    if(name==="trabalho"){
+     await page.setViewportSize({width:390,height:844});
+     const root=page.locator("[data-zen-filter-root]").first();
+     const input=root.locator("[data-zen-filter]");
+     const rows=root.locator("[data-zen-filter-row]");
+     const total=await rows.count();
+     assert.ok(total>0,"Fixture de trabalho com demandas");
+     await input.fill("zzznuncaencontrado-05-8-7");
+     await root.locator("[data-zen-filter-empty]").waitFor({state:"visible"});
+     assert.equal(await rows.filter({visible:true}).count(),0);
+     const clear=root.getByRole("button",{name:"Limpar busca"});
+     await clear.click();
+     assert.equal(await input.inputValue(),"");
+     assert.equal(await rows.filter({visible:true}).count(),total);
+     assert.ok(await input.evaluate(el=>document.activeElement===el),"Foco volta à busca");
+     await root.locator("[data-zen-filter-empty]").waitFor({state:"hidden"});
+     interactions.push("filtro: busca vazia, limpar, restaurar registros e foco");
+     const link=root.locator("a[data-zen-drawer-open]").first();
+     const target=new URL(await link.getAttribute("href"),s.base);
+     await page.route(url=>url.pathname===target.pathname,async route=>{
+      await new Promise(resolve=>setTimeout(resolve,350));await route.continue();
+     });
+     await link.click();
+     const dialog=page.locator("[data-zen-drawer]");
+     await dialog.waitFor({state:"visible"});
+     await dialog.locator(".zen-drawer-skeleton").waitFor({state:"visible"});
+     assert.equal(await dialog.locator("[data-zen-drawer-body]").getAttribute("aria-busy"),"true");
+     await dialog.locator("[data-zen-drawer-content]").waitFor({state:"visible"});
+     await dialog.locator(".zen-drawer-skeleton").waitFor({state:"hidden"});
+     assert.equal(await dialog.locator("[data-zen-drawer-body]").getAttribute("aria-busy"),null);
+     await page.keyboard.press("Escape");
+     await dialog.waitFor({state:"hidden"});
+     assert.ok(await link.evaluate(el=>document.activeElement===el),"Foco retorna ao registro");
+     interactions.push("drawer: skeleton, aria-busy, conteúdo e retorno de foco");
+    }
+   }
+  }finally{await context.close();}
+ }
+ const report={scope:"Chromium headless; dados fictícios; heurística DOM, não certificação WCAG",checks:results.length,interactions,rootOverflow:results.filter(r=>r.rootOverflow>2),multipleMain:results.filter(r=>r.mainCount!==1||r.nestedMain),unnamed:results.filter(r=>r.unnamedControls.length),failures,results};
+ await writeFile(out+"/auditoria.json",JSON.stringify(report,null,2));
+ console.log("[hml-visual] "+JSON.stringify({checks:report.checks,interactions:report.interactions,rootOverflow:report.rootOverflow.map(r=>({module:r.module,width:r.width,theme:r.theme,px:r.rootOverflow})),multipleMain:report.multipleMain.map(r=>({module:r.module,width:r.width,theme:r.theme,count:r.mainCount})),unnamed:report.unnamed.map(r=>({module:r.module,width:r.width,theme:r.theme,count:r.unnamedControls.length})),failures}));
+ assert.equal(results.length,plans.reduce((n,p)=>n+p.routes.length*10,0),"Todos os módulos e estados devem ser visitados");
+ console.log("[hml-visual-diagnostics] "+JSON.stringify({overflow:report.rootOverflow.map(r=>({module:r.module,width:r.width,theme:r.theme,sources:r.overflowSources.slice(0,4)})),unnamed:report.unnamed.map(r=>({module:r.module,width:r.width,theme:r.theme,controls:r.unnamedControls}))}));
+ assert.equal(interactions.length,3,"Fluxos interativos devem ser exercitados");
+ assert.deepEqual(failures,[],"Navegação e erros JavaScript são bloqueantes; achados visuais ficam no relatório");
+ if(process.env.ZEN_HML_VISUAL_STRICT==="1"){assert.equal(report.rootOverflow.length,0,"Não deve haver rolagem horizontal no documento");assert.equal(report.multipleMain.length,0,"Um único landmark principal visível");assert.equal(report.unnamed.length,0,"Controles devem ter nome acessível na heurística");}
+});

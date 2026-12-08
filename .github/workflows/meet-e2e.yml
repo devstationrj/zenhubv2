@@ -2,8 +2,13 @@ name: Reuniões — E2E Chromium
 
 on:
   push:
-    branches: [demo-ux-ui-2.0]
+    branches: [demo-ux-ui-2.0, prep-producao-05-1, pre-homologacao-05-8, pre-hml-ensaios-05-8]
   workflow_dispatch:
+    inputs:
+      navegadores_extras:
+        description: 'Executar smoke de interface Firefox e WebKit (CI adicional)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -14,7 +19,7 @@ concurrency:
 
 jobs:
   chromium:
-    if: github.ref == 'refs/heads/demo-ux-ui-2.0'
+    if: github.ref == 'refs/heads/demo-ux-ui-2.0' || github.ref == 'refs/heads/prep-producao-05-1' || github.ref == 'refs/heads/pre-homologacao-05-8' || github.ref == 'refs/heads/pre-hml-ensaios-05-8'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -32,6 +37,12 @@ jobs:
         run: node --check e2e/meetings.spec.mjs
       - name: Testes no navegador
         run: node --test --test-timeout=180000 e2e/meetings.spec.mjs
+      - name: PDF raster sintético próximo de 100 MiB
+        if: github.ref == 'refs/heads/pre-homologacao-05-8'
+        env:
+          ZEN_LARGE_PDF_MIB: "100"
+        run: |
+          node --test --test-timeout=300000 --test-name-pattern="05.8.3: PDF volumoso" e2e/meetings.spec.mjs
       - name: Evidências visuais
         if: always()
         uses: actions/upload-artifact@v4
@@ -40,3 +51,27 @@ jobs:
           path: e2e/artifacts/
           if-no-files-found: ignore
           retention-days: 7
+
+  compatibilidade:
+    # Explicit opt-in for a single validation commit, or manual dispatch.
+    if: (github.ref == 'refs/heads/prep-producao-05-1' || github.ref == 'refs/heads/pre-homologacao-05-8' || github.ref == 'refs/heads/pre-hml-ensaios-05-8') && ((github.event_name == 'workflow_dispatch' && inputs.navegadores_extras) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[validar-navegadores]')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm install --prefix e2e --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.56.1
+      - run: npm exec --prefix e2e -- playwright install --with-deps ${{ matrix.browser }}
+      - name: Smoke de interface
+        env:
+          ZEN_MEET_UI_BROWSER: ${{ matrix.browser }}
+        run: |
+          node --test --test-timeout=180000 --test-name-pattern="05.7.3: smoke responsivo" e2e/meetings.spec.mjs

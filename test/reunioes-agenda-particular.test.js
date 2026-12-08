@@ -20,15 +20,16 @@ test("reunião agendada permanece no banco e chamada privada exige convite",asyn
    if(sql.includes("UPDATE core_meet_agenda"))agendadas.get(p[0]).encerrada=1;},
   async transacao(f){return f(this);}
  };
+ const mediaCalls=[];const media={sdkFile:"teste",criar:async(...args)=>mediaCalls.push(["criar",...args]),token:async(...args)=>{mediaCalls.push(["token",...args]);return {token:"teste"};},retirar:async()=>mediaCalls.push(["retirar"]),encerrar:async()=>mediaCalls.push(["encerrar"]),silenciar:async()=>mediaCalls.push(["mute"])};
  const app={use:(handler)=>{assert.equal(typeof handler,"function");assert.equal(handler.length,4);},get:(p,...h)=>{for(const route of [].concat(p))rotas.set("GET "+route,h.at(-1));},post:(p,...h)=>{for(const route of [].concat(p))rotas.set("POST "+route,h.at(-1));}};
- registrarReunioes(app,{banco,config:{debug:true,meetMaxRooms:12,meetMaxParticipants:36},env:{}});
+ registrarReunioes(app,{banco,config:{debug:true,meetMaxRooms:12,meetMaxParticipants:36},env:{},meetMedia:media});
  const base="/chat/reunioes/";
  async function run(k,uid,body={},params={},query={}){const res={codigo:200,dados:null,status(n){this.codigo=n;return this;},json(d){this.dados=d;return this;},sendStatus(n){this.codigo=n;return this;},redirect(n,u){this.codigo=n;this.dados=u;return this;},renderizar(p,d){this.dados=d;return this;}};await rotas.get(k)({usuario:{id:uid,username:pessoas[uid-1].username},body,params,query,headers:{},path:k.split(" ")[1].replace(":sala",params.sala||""),sessao:{idHash:"sessao-"+uid}},res);return res;}
  const inicio=new Date(Date.now()+86400000-10800000).toISOString().slice(0,16);
  assert.equal((await run("POST "+base+"nova/",1,{titulo:"Planejamento",inicio,duracao:"60",convidados:"2"})).codigo,303);
  const id=[...agendadas.keys()][0];assert.ok(id);assert.deepEqual([...invites.get(id)],[1,2]);
- registrarReunioes(app,{banco,config:{debug:true,meetMaxRooms:12,meetMaxParticipants:36},env:{}});
- assert.equal((await run("GET "+base+":sala/",2,{}, {sala:id})).dados.disponivel,false);
+ registrarReunioes(app,{banco,config:{debug:true,meetMaxRooms:12,meetMaxParticipants:36},env:{},meetMedia:media});
+ const future=await run("GET "+base+":sala/",2,{}, {sala:id});assert.equal(future.dados.disponivel,false);assert.equal(future.dados.modo_sfu,false);
  assert.equal((await run("GET "+base+":sala/",3,{}, {sala:id})).codigo,404);
  assert.equal((await run("POST "+base+":sala/acao/",2,{acao:"entrar"}, {sala:id})).codigo,409);
  assert.equal((await run("POST "+base+"cancelar/",2,{sala:id})).codigo,404);
@@ -41,8 +42,17 @@ test("reunião agendada permanece no banco e chamada privada exige convite",asyn
  assert.equal((await run("POST "+base+":sala/acao/",3,{acao:"entrar"},{sala})).codigo,404);
  const a=await run("POST "+base+":sala/acao/",1,{acao:"entrar"},{sala});
  const b=await run("POST "+base+":sala/acao/",2,{acao:"entrar"},{sala});
- assert.equal(a.codigo,200);assert.equal(b.codigo,200);assert.equal(b.dados.chamada,"aceita");assert.equal(b.dados.limite,2);assert.equal(b.dados.chamadaModo,"audio");assert.equal(agendadas.size,1,"Chamada não entra na agenda");
+ assert.equal(a.codigo,200);assert.equal(b.codigo,200);assert.equal(a.dados.modo,"p2p");assert.equal(b.dados.modo,"p2p");assert.equal(a.dados.credenciais,null);assert.equal(b.dados.credenciais,null);assert.equal((await run("GET /chat/chamadas/:sala/",2,{}, {sala})).dados.modo_sfu,false);assert.equal(b.dados.chamada,"aceita");assert.equal(b.dados.limite,2);assert.equal(b.dados.chamadaModo,"audio");assert.equal(agendadas.size,1,"Chamada não entra na agenda");
  assert.equal((await run("POST "+base+":sala/acao/",1,{acao:"rec_pedir",instancia:a.dados.instancia},{sala})).codigo,403);
  assert.equal((await run("POST "+base+":sala/acao/",2,{acao:"sair",instancia:b.dados.instancia},{sala})).codigo,204);
  assert.equal((await run("POST "+base+":sala/acao/",1,{acao:"poll",instancia:a.dados.instancia},{sala})).codigo,404);
+ assert.deepEqual(mediaCalls,[],"Chamadas e reuniões pequenas não acionam SFU disponível");
+ const ag=await run("POST "+base+"nova/",1,{titulo:"Agendada SFU",inicio,duracao:"240",limite:"7",convidados:"2"});assert.equal(ag.codigo,303);
+ const sf=[...agendadas.values()].find(x=>x.titulo==="Agendada SFU");assert.equal(sf.limite,7);assert.equal(mediaCalls.length,0,"Agendar não provisiona mídia");
+ sf.inicio=Date.now()-1000;sf.fim=Date.now()+3600000;
+ registrarReunioes(app,{banco,config:{debug:true,meetMaxRooms:12,meetMaxParticipants:36},env:{},meetMedia:media});
+ const sfuPage=await run("GET "+base+":sala/",1,{}, {sala:sf.id});assert.equal(sfuPage.dados.modo_sfu,true);
+ const connected=await run("POST "+base+":sala/acao/",1,{acao:"entrar"},{sala:sf.id});assert.equal(connected.codigo,200);assert.equal(connected.dados.modo,"sfu");assert.ok(connected.dados.credenciais.token);assert.equal(mediaCalls.filter(x=>x[0]==="criar").length,1);
+ registrarReunioes(app,{banco,config:{debug:true,meetMaxRooms:12,meetMaxParticipants:36},env:{}});
+ assert.equal((await run("POST "+base+":sala/acao/",1,{acao:"entrar"},{sala:sf.id})).codigo,503,"Sala SFU persistida não vira P2P após restart sem provedor");
 });

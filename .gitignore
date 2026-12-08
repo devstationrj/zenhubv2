@@ -39,3 +39,10 @@ demo-corporativa.sqlite3*
 media-demo-corp/
 
 frontend/static/vendor/meet-presentations/
+
+# Pré-homologação: artefatos locais, bancos efêmeros e anexos fictícios.
+demo-render.sqlite3*
+demo-midia-render.sqlite3*
+media-demo-render/
+media-demo-midia-render/
+e2e/artifacts/

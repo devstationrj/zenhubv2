@@ -12,4 +12,4 @@ if(process.env.NODE_ENV==="production"||process.env.RENDER||!["true","1"].includ
   throw new Error("Comando bloqueado: use DEBUG=True, HOST=127.0.0.1 e DATABASE_URL="+BANCO+" em ambiente local.");
 }
 const banco=abrirBanco(BANCO,RAIZ);
-try{await migrar(banco);await popularDemoCorporativa(banco,{senha:process.env.DEMO_PASSWORD,senhaAdmin:process.env.DEMO_PASSWORD});}finally{await banco.fechar();}
+try{await migrar(banco);await popularDemoCorporativa(banco,{senha:process.env.DEMO_PASSWORD,senhaAdmin:process.env.DEMO_ADMIN_PASSWORD||process.env.DEMO_PASSWORD});}finally{await banco.fechar();}

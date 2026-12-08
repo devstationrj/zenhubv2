@@ -1,13 +1,13 @@
 /* Pure helpers for local media preferences and connection diagnostics. */
 (function(){
 "use strict";
-const profiles=Object.freeze({economy:{width:320,height:180,fps:15},balanced:{width:640,height:360,fps:24},high:{width:1280,height:720,fps:30},fullhd:{width:1920,height:1080,fps:30}});
+const profiles=Object.freeze({economy:{width:320,height:180,fps:15},balanced:{width:640,height:360,fps:30},high:{width:1280,height:720,fps:30},fullhd:{width:1920,height:1080,fps:30}});
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 function preferences(raw={}){
- return {quality:Object.hasOwn(profiles,raw.quality)?raw.quality:"balanced",noise:raw.noise!==false,echo:raw.echo!==false,agc:raw.agc!==false,adaptive:raw.adaptive!==false};
+ return {quality:Object.hasOwn(profiles,raw.quality)?raw.quality:"high",noise:raw.noise!==false,echo:raw.echo!==false,agc:raw.agc!==false,adaptive:raw.adaptive!==false};
 }
 function videoConstraints(quality,device){
- const p=profiles[quality]||profiles.balanced;
+ const p=profiles[quality]||profiles.high;
  return {deviceId:device?{exact:device}:undefined,width:{ideal:p.width},height:{ideal:p.height},frameRate:{ideal:p.fps,max:p.fps}};
 }
 function audioConstraints(p,device){return {deviceId:device?{exact:device}:undefined,echoCancellation:p.echo,noiseSuppression:p.noise,autoGainControl:p.agc};}
@@ -54,7 +54,7 @@ function countersDelta(previous,inbound){
 }
 
 const qualityOrder=["economy","balanced","high","fullhd"];
-function adaptiveState(quality){return {quality:qualityOrder.includes(quality)?quality:"balanced",badSince:null,goodSince:null,last:null,changed:null};}
+function adaptiveState(quality){return {quality:qualityOrder.includes(quality)?quality:"high",badSince:null,goodSince:null,last:null,changed:null};}
 function adaptiveStep(previous,preferred,sample,now){
  const ceiling=Math.max(0,qualityOrder.indexOf(preferred)),p=previous||adaptiveState(preferred),index=Math.min(ceiling,Math.max(0,qualityOrder.indexOf(p.quality)));
  const next={...p,quality:qualityOrder[index],last:now};

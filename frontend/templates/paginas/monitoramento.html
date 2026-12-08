@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<div class="zen-monitor" data-monitor>
+  <div class="monitor-top">
+    <div><a href="{{ url('administracao') }}">Administração</a><h2>Monitoramento da TI</h2><p class="monitor-meta">Indicadores deste processo · atualização enquanto a página estiver aberta</p></div>
+    <button class="btn" type="button" data-monitor-refresh>Atualizar</button>
+  </div>
+  <p class="tip" data-monitor-status role="status">Carregando indicadores…</p>
+  <div class="monitor-grid" aria-label="Indicadores operacionais">
+    <article class="monitor-kpi"><h3>Servidor da aplicação</h3><strong data-m="server">—</strong><p data-m="uptime">Tempo de atividade —</p></article>
+    <article class="monitor-kpi"><h3>Banco de dados</h3><strong data-m="db">—</strong><p data-m="dbLatency">Latência —</p></article>
+    <article class="monitor-kpi"><h3>CPU do processo</h3><strong data-m="cpu">—</strong><p>100% equivale a um núcleo ocupado. Não representa CPU da máquina inteira.</p></article>
+    <article class="monitor-kpi"><h3>Memória do processo</h3><strong data-m="memory">—</strong><p data-m="heap">Heap —</p></article>
+    <article class="monitor-kpi"><h3>Presenças simultâneas</h3><strong data-m="presence">—</strong><progress data-m-occupancy value="0" max="100" aria-label="Ocupação do limite lógico"></progress><p data-m="rooms">Salas —</p></article>
+    <article class="monitor-kpi"><h3>Participantes P2P</h3><strong data-m="p2p">—</strong><p>Até seis por chamada</p></article>
+    <article class="monitor-kpi"><h3>Participantes SFU</h3><strong data-m="sfu">—</strong><p data-m="sfuLimit">Teto por sala —</p></article>
+    <article class="monitor-kpi"><h3>Cache de apresentações</h3><strong data-m="cache">—</strong><p data-m="drafts">Rascunhos —</p></article>
+  </div>
+  <section class="panel"><header><h2>Serviços e continuidade</h2></header><div class="body monitor-grid">
+    <article class="monitor-kpi"><h3>LiveKit / SFU</h3><strong data-m="sfuProvider">—</strong><p>Configuração local, sem teste de conectividade.</p></article>
+    <article class="monitor-kpi"><h3>TURN</h3><strong data-m="turnProvider">—</strong><p>Configuração local, sem teste de conectividade.</p></article>
+    <article class="monitor-kpi"><h3>Backup</h3><strong>Não verificado</strong><p>Sem evidência automática de cópia externa ou restauração.</p></article>
+    <article class="monitor-kpi"><h3>Qualidade de mídia</h3><strong>Não medida</strong><p>Latência RTP, perdas e resolução reais serão homologadas.</p></article>
+  </div></section>
+  <section class="panel"><header><h2>Segurança e alertas locais</h2><a class="btn tiny" href="/chat/reunioes/biblioteca/auditoria/">Ver auditoria</a></header><div class="body">
+    <div class="monitor-grid">
+      <article class="monitor-kpi"><h3>Eventos registrados em 24h</h3><strong data-m="audit">—</strong><p>Registro parcial, sujeito a retenção e limitação.</p></article>
+      <article class="monitor-kpi"><h3>Rejeições registradas</h3><strong data-m="rejected">—</strong><p>Respostas HTTP de erro; não significam invasão.</p></article>
+      <article class="monitor-kpi"><h3>Falhas de remoção/encerramento SFU</h3><strong data-m="mediaFailures">—</strong><p data-m="pending">Remoções pendentes —</p></article>
+      <article class="monitor-kpi"><h3>Sinalização em fila</h3><strong data-m="signals">—</strong><p data-m="signalMemory">Memória de sinalização —</p></article>
+    </div>
+    <ul class="monitor-alerts" data-monitor-alerts aria-label="Alertas do último diagnóstico"><li>Aguardando a primeira coleta.</li></ul>
+    <p class="monitor-note">Alertas desta tela não enviam notificações externas nem monitoram a plataforma em segundo plano.</p>
+  </div></section>
+  <section class="panel"><header><h2>Planejamento financeiro de reuniões</h2></header><div class="body">
+    <p class="tip">Simulação da proposta executiva de 07/12/2026. Não é medição de tráfego ou fatura. Nenhum serviço é contratado por este formulário.</p>
+    <form data-monitor-cost>
+      <div class="monitor-fields">
+        <label class="field"><span>Reuniões por mês</span><input type="number" name="reunioes" min="0" max="100" step="1" value="8" required></label>
+        <label class="field"><span>Participantes</span><input type="number" name="pessoas" min="7" max="80" step="1" value="60" required></label>
+        <label class="field"><span>Horas por reunião</span><input type="number" name="horas" min="1" max="2" step="0.5" value="2" required></label>
+        <label class="field"><span>Recepção média (Mbps)</span><input type="number" name="mbps" min="0.5" max="20" step="0.5" value="4" required></label>
+      </div>
+      <button type="submit" class="btn">Calcular estimativa</button>
+      <p><strong class="monitor-result" data-m="estimate">R$ 2.180,01</strong> / mês com reserva de 15%</p>
+      <p data-m="traffic">1.728 GB estimados de mídia por mês.</p>
+      <p class="monitor-note">Câmbio de referência R$ 6/US$; plano Ship hipotético, US$ 50/mês, 250 GB e 150 mil minutos-pessoa incluídos, excedentes US$ 0,12/GB e US$ 0,0005/minuto; demais serviços R$ 531,50/mês estimados. Não inclui impostos, gravação nem reajustes. Para volumes elevados, comparar planos. 360p miniaturas, 720p padrão, 1080p destaque: meta, não garantia de consumo.</p>
+    </form>
+  </div></section>
+</div>
+<script src="{{ estatico('js/monitoramento-ti.js') }}" defer></script>
+{% endblock %}

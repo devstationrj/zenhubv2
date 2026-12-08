@@ -4,8 +4,14 @@
 // node --test --test-timeout=180000 e2e/meetings.spec.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
-import { chromium } from "playwright";
+import { mkdir,writeFile,mkdtemp,stat,rm } from "node:fs/promises";
+import {tmpdir} from "node:os";
+import path from "node:path";
+import {makeRasterPdf} from "./pre-hml-pdf-fixture.mjs";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { performance } from "node:perf_hooks";
+import { chromium,firefox,webkit } from "playwright";
 import { subir } from "../test/apoio-web.js";
 
 const output = "e2e/artifacts";
@@ -27,7 +33,7 @@ async function visibleInk(page) {
       (bounds.width>0||bounds.height>0);
   },null,{timeout:15000});
 }
-async function requestFor(page, action, trigger) {
+async function requestFor(page, action, trigger, timeout=20000) {
   const waiting = page.waitForResponse(r => {
     const req = r.request();
     if (req.method() !== "POST" || !new URL(req.url()).pathname.endsWith("/acao/")) return false;
@@ -36,9 +42,10 @@ async function requestFor(page, action, trigger) {
       const actual = (req.headers()["content-type"] || "").includes("application/json") ? JSON.parse(payload).acao : new URLSearchParams(payload).get("acao");
       return actual === action;
     } catch { return false; }
-  }, {timeout:20000});
+  }, {timeout});
   const [response] = await Promise.all([waiting, trigger()]);
-  assert.ok(response.ok(), action+" HTTP "+response.status()+" "+await response.text());
+  // A successful 204 has no body; Chromium may already have discarded it.
+  if(!response.ok())assert.fail(action+" HTTP "+response.status()+" "+await response.text().catch(()=>"(corpo indisponível)"));
   return response.status() === 204 ? null : response.json();
 }
 async function drag(page, s, start, end, during) {
@@ -55,20 +62,43 @@ async function drag(page, s, start, end, during) {
   } finally { await page.mouse.up(); }
 }
 async function join(page, url) {
-  await page.goto(url);
-  await visible(page,"[data-prejoin]");
-  for(const device of ["mic","cam"])
-    assert.equal(await selector(page,'[data-pre-toggle="'+device+'"]').getAttribute("aria-pressed"),"false");
-  await requestFor(page,"entrar",()=>selector(page,"[data-join]").click());
-  await visible(page,"[data-live]");
-  await selector(page,"[data-prejoin]").waitFor({state:"hidden"});
-  await page.waitForFunction(()=>document.querySelector("[data-join]").getAttribute("aria-busy")==="false");
+  const failures=[];
+  const onError=error=>failures.push(error.message);
+  page.on("pageerror",onError);
+  try{
+    // Firefox can defer media-device enumeration in a background document.
+    await page.bringToFront();
+    await page.goto(url);
+    await visible(page,"[data-prejoin]");
+    await page.waitForFunction(()=>{
+      const button=document.querySelector("[data-join]"),settings=document.querySelector(".meet-pre-settings");
+      return document.visibilityState==="visible"&&typeof button?.onclick==="function"&&!button.disabled&&settings?.getAttribute("aria-busy")==="false";
+    },null,{timeout:20000});
+    for(const device of ["mic","cam"])
+      assert.equal(await selector(page,'[data-pre-toggle="'+device+'"]').getAttribute("aria-pressed"),"false");
+    await requestFor(page,"entrar",()=>selector(page,"[data-join]").click());
+    await visible(page,"[data-live]");
+    await selector(page,"[data-prejoin]").waitFor({state:"hidden"});
+    await page.waitForFunction(()=>document.querySelector("[data-join]").getAttribute("aria-busy")==="false");
+  }catch(error){
+    const diagnostics=await page.evaluate(()=>({
+      visibility:document.visibilityState,readyState:document.readyState,
+      handler:typeof document.querySelector("[data-join]")?.onclick,
+      disabled:document.querySelector("[data-join]")?.disabled,
+      joinBusy:document.querySelector("[data-join]")?.getAttribute("aria-busy"),
+      devicesBusy:document.querySelector(".meet-pre-settings")?.getAttribute("aria-busy"),
+      deviceStatus:document.querySelector("[data-pre-status]")?.textContent,
+      status:document.querySelector("[data-status]")?.textContent
+    })).catch(()=>null);
+    console.error("[join-diagnostic] "+JSON.stringify({diagnostics,failures}));
+    throw error;
+  }finally{page.off("pageerror",onError);}
 }
 async function screenshot(page,name) {
   await mkdir(output,{recursive:true});
   await page.screenshot({path:output+"/"+name+".png",animations:"disabled"});
 }
-async function room(t) {
+async function room(t,{engine="chromium",touch=false}={}) {
   // Não herdar bancos de desenvolvimento, CI PostgreSQL ou produção.
   assert.ok(!process.env.RENDER && process.env.NODE_ENV!=="production","Somente teste local isolado");
   assert.ok(!process.env.TESTE_BANCO,"Não use banco externo para esta suíte");
@@ -86,10 +116,11 @@ async function room(t) {
   const created=await a.post("/chat/reunioes/nova/",{titulo:"Reunião E2E",convidados:String(memberId),modo:"agora"});
   assert.equal(created.status,303,created.texto.slice(0,300));
   assert.ok(created.local?.startsWith("/chat/reunioes/"));
-  browser=await chromium.launch({headless:true,args:["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream"]});
+  const browserType={chromium,firefox,webkit}[engine];assert.ok(browserType,"Navegador inválido");
+  browser=await browserType.launch({headless:true,...(engine==="chromium"?{args:["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream"]}:{})});
   const errors=[];
   async function newPage(nav){
-    const context=await browser.newContext({viewport:{width:1440,height:900},locale:"pt-BR"});
+    const context=await browser.newContext({viewport:{width:1440,height:900},locale:"pt-BR",hasTouch:touch});
     await context.addCookies([...nav.cookies].map(([name,value])=>({name,value,url:app.base})));
     // Impede chamadas HTTP externas durante o teste. Não valida TURN/SFU.
     await context.route("**/*",route=>{
@@ -339,11 +370,11 @@ test("Chamadas E2E: telefone, toque, atendimento, mídia P2P e câmera alternáv
   assert.deepEqual(errors,[],"Erros JavaScript não tratados nas chamadas");
 });
 
-test("Presenter: salto direto em PDF de 120 páginas, limites e sincronização",async t=>{
+test("Presenter: PDF de 1.000 páginas, cache antecipado, salto e sincronização",async t=>{
   const {host,member,errors}=await room(t);
   // PDF válido, sem arquivos corporativos ou dependências externas. As páginas
   // usam o mesmo stream de desenho; referências e xref são montadas em ASCII.
-  const count=120,stream="0.2 0.4 0.6 rg 20 20 160 220 re f\n",objects=[
+  const count=1000,stream="0.2 0.4 0.6 rg 20 20 160 220 re f\n",objects=[
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Count "+count+" /Kids ["+Array.from({length:count},(_,i)=>(i+4)+" 0 R").join(" ")+"] >>",
     "<< /Length "+Buffer.byteLength(stream)+" >>\nstream\n"+stream+"endstream",
@@ -352,27 +383,147 @@ test("Presenter: salto direto em PDF de 120 páginas, limites e sincronização"
   let pdf="%PDF-1.4\n",offsets=[0];objects.forEach((obj,i)=>{offsets.push(Buffer.byteLength(pdf));pdf+=(i+1)+" 0 obj\n"+obj+"\nendobj\n";});
   const xref=Buffer.byteLength(pdf);pdf+="xref\n0 "+offsets.length+"\n0000000000 65535 f \n"+offsets.slice(1).map(n=>String(n).padStart(10,"0")+" 00000 n \n").join("")+"trailer\n<< /Size "+offsets.length+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF\n";
   await actionButton(host,"slides").click();
-  const first=await requestFor(host,"apresentar_pagina",()=>selector(host,"[data-present-file]").setInputFiles({name:"120-paginas.pdf",mimeType:"application/pdf",buffer:Buffer.from(pdf)}));
+  assert.equal(await host.evaluate(()=>typeof window.JSZip),"undefined","Office não é carregado na entrada da sala");
+  const started=performance.now();
+  const first=await requestFor(host,"apresentar_pagina",()=>selector(host,"[data-present-file]").setInputFiles({name:"1000-paginas.pdf",mimeType:"application/pdf",buffer:Buffer.from(pdf)}));
+  const importPublishMs=Math.round(performance.now()-started);
   assert.equal(first.apresentacao.total,count);assert.equal(first.apresentacao.indice,0);
   const jump=selector(host,"[data-present-jump]"),go=selector(host,"[data-present-go]");
   await visible(host,"[data-page-jump]");await host.waitForFunction(()=>!document.querySelector("[data-present-jump]").disabled);
   assert.equal(await jump.inputValue(),"1");assert.equal(await jump.getAttribute("max"),String(count));
   assert.equal(await selector(member,"[data-present-jump]").count(),0,"Participante sem controle não possui salto global");
-  await jump.fill("100");
-  const last=await requestFor(host,"apresentar_pagina",()=>jump.press("Enter"));assert.equal(last.apresentacao.indice,99);
-  await member.waitForFunction(()=>document.querySelector("[data-slide-num]").textContent==="100 / 120");
+  const received=async n=>member.waitForFunction(n=>{const paper=document.querySelector(".meet-doc-paper"),im=paper?.querySelector("img");return im?.alt.endsWith(" · página "+n)&&im.naturalWidth>0&&paper.getAttribute("aria-busy")==="false";},n,{timeout:20000});
+  await received(1);await host.waitForFunction(()=>document.querySelector("[data-meet]").dataset.nextPageReady==="2",{},{timeout:30000});
+  await jump.fill("2");const warmStart=performance.now();const warmed=await requestFor(host,"apresentar_pagina",()=>jump.press("Enter"));assert.equal(warmed.apresentacao.indice,1);const warmPublishMs=Math.round(performance.now()-warmStart);
+  await host.waitForFunction(()=>document.querySelector("[data-meet]").dataset.presenterPageSource==="cache");await received(2);const warmVisibleMs=Math.round(performance.now()-warmStart);
   await host.waitForFunction(()=>!document.querySelector("[data-present-jump]").disabled);
-  for(const invalid of ["0","121","2.5",""]){
+  await jump.fill("1000");const jumpStart=performance.now();
+  const last=await requestFor(host,"apresentar_pagina",()=>jump.press("Enter"));assert.equal(last.apresentacao.indice,999);const jumpPublishMs=Math.round(performance.now()-jumpStart);
+  await received(1000);const jumpVisibleMs=Math.round(performance.now()-jumpStart);
+  await host.waitForFunction(()=>!document.querySelector("[data-present-jump]").disabled);
+  for(const invalid of ["0","1001","2.5",""]){
     await jump.fill(invalid);await go.click();
     assert.equal(await jump.evaluate(el=>el.validity.valid),false);
-    assert.equal((await selector(host,"[data-slide-num]").textContent()).trim(),"100 / 120");
+    assert.equal((await selector(host,"[data-slide-num]").textContent()).trim(),"1000 / 1000");
   }
-  await jump.fill("12");await jump.press("Escape");assert.equal(await jump.inputValue(),"100");
+  await jump.fill("12");await jump.press("Escape");assert.equal(await jump.inputValue(),"1000");
   await jump.fill("12");
   const earlier=await requestFor(host,"apresentar_pagina",()=>go.click());assert.equal(earlier.apresentacao.indice,11);
-  await member.waitForFunction(()=>document.querySelector("[data-slide-num]").textContent==="12 / 120");
+  await received(12);
   await host.waitForFunction(()=>!document.querySelector("[data-present-jump]").disabled);
   assert.equal(await jump.inputValue(),"12");
+  assert.equal(await host.evaluate(()=>typeof window.JSZip),"undefined","PDF não requer Office");
+  const metrics={fixture:"PDF sintético simples de 1000 páginas",fileBytes:Buffer.byteLength(pdf),importPublishMs,warmPublishMs,warmVisibleMs,jumpPublishMs,jumpVisibleMs};
+  console.log("[presenter-benchmark] "+JSON.stringify(metrics));await mkdir(output,{recursive:true});await writeFile(output+"/presenter-benchmark.json",JSON.stringify(metrics,null,2));
   await screenshot(host,"presenter-page-jump");
   assert.deepEqual(errors,[]);
+});
+
+
+test("05.2.4: interrupção HTTP temporária mantém presença e recupera a sala",async t=>{
+ const {host,member,errors}=await room(t);
+ const readPoll=async page=>{const res=await page.waitForResponse(r=>r.ok()&&r.request().method()==="POST"&&new URL(r.url()).pathname.endsWith("/acao/")&&new URLSearchParams(r.request().postData()||"").get("acao")==="poll");return res.json();};
+ const before=await readPoll(member),uid=Number(await member.locator('meta[name="usuario-id"]').getAttribute("content")),instance=before.participantes.find(p=>p.id===uid).instancia;
+ let blocked=true;
+ const fault=async route=>{const req=route.request();if(blocked&&req.method()==="POST"&&new URLSearchParams(req.postData()||"").get("acao")==="poll")return route.abort();return route.fallback();};
+ await member.route("**/acao/",fault);
+ await visible(member,"[data-core-reconnect]");
+ assert.equal(await member.locator("[data-live]").isVisible(),true);
+ await requestFor(host,"mao",()=>actionButton(host,"hand").click());
+ blocked=false;
+ const recovered=readPoll(member);await member.locator("[data-core-retry]").click();
+ const after=await recovered;assert.equal(after.participantes.find(p=>p.id===uid).instancia,instance);
+ assert.ok(after.participantes.some(p=>p.mao));await member.locator("[data-core-reconnect]").waitFor({state:"hidden"});
+ await member.unroute("**/acao/",fault);
+ assert.deepEqual(errors,[]);
+});
+
+
+test("05.6.4: benchmark HTTP isolado, 12 presenças e 120 consultas",async()=>{
+ const {stdout}=await promisify(execFile)(process.execPath,["scripts/meet-benchmark.mjs","--rooms=2","--participants=6","--rounds=10"],{timeout:120000,maxBuffer:2*1024*1024});
+ const line=stdout.split("\n").find(s=>s.startsWith("[meet-benchmark] "));
+ assert.ok(line,"Relatório de benchmark ausente");const report=JSON.parse(line.slice("[meet-benchmark] ".length));
+ assert.equal(report.passed,true);assert.equal(report.full.requests+report.delta.requests,120);assert.equal(report.shellReads,0);
+ await mkdir(output,{recursive:true});await writeFile(output+"/meet-benchmark.json",JSON.stringify(report,null,2));console.log(line);
+});
+
+
+test("05.7.1: foco e estados acessíveis dos controles, temas e saída por teclado",async t=>{
+ const {host,errors}=await room(t);
+ const board=actionButton(host,"board"),slides=actionButton(host,"slides"),mic=actionButton(host,"mic");
+ assert.equal(await mic.getAttribute("aria-pressed"),"false");
+ for(const theme of ["dia","noite"]){
+  await host.evaluate(theme=>window.ZenTema.escolher(theme),theme);
+  await board.focus();await board.press("Enter");
+  await visible(host,"[data-board-panel]");assert.equal(await board.getAttribute("aria-expanded"),"true");
+  assert.ok(await host.evaluate(()=>document.activeElement?.matches("[data-board-quick]")));
+  await board.focus();await board.press("Enter");
+  assert.equal(await board.getAttribute("aria-expanded"),"false");
+  await slides.focus();await slides.press("Enter");await visible(host,"[data-slides-panel]");
+  assert.equal(await slides.getAttribute("aria-expanded"),"true");
+  assert.ok(await host.evaluate(()=>document.activeElement?.matches("[data-studio-add]")),"Palco vazio direciona foco ao botão Adicionar conteúdo");
+  await slides.focus();await slides.press("Enter");assert.equal(await slides.getAttribute("aria-expanded"),"false");
+  assert.ok(await slides.evaluate(el=>document.activeElement===el));
+  await host.keyboard.press("Tab");
+  const ring=await host.evaluate(()=>{const el=document.activeElement;return !!el?.closest("[data-meet]")&&getComputedStyle(el).outlineStyle!=="none"&&parseFloat(getComputedStyle(el).outlineWidth)>=2;});
+  assert.ok(ring,"Foco visível no próximo controle");
+ }
+ const leave=actionButton(host,"leave");await leave.focus();await requestFor(host,"sair",()=>leave.press("Enter"));
+ await visible(host,"[data-prejoin]");await host.waitForFunction(()=>document.activeElement?.matches("[data-join]"));
+ assert.deepEqual(errors,[]);
+});
+
+
+test("05.7.3: smoke responsivo e temas em navegador selecionável",async t=>{
+ const engine=process.env.ZEN_MEET_UI_BROWSER||"chromium";
+ const {host,errors}=await room(t,{engine,touch:true});
+ const summary=host.locator(".meet-dock-more>summary"),menu=host.locator(".meet-dock-more>div");
+ for(const width of [320,390,768,1440]){
+  await host.setViewportSize({width,height:844});
+  for(const theme of ["dia","noite"]){
+   await host.evaluate(theme=>window.ZenTema.escolher(theme),theme);
+   await host.waitForFunction(theme=>document.documentElement.dataset.tema===theme,theme);
+   if(await host.locator(".meet-dock-more").evaluate(el=>el.open))await summary.click();
+   await summary.click();await menu.waitFor({state:"visible"});
+   const b=await menu.boundingBox();assert.ok(b&&b.x>=-1&&b.x+b.width<=width+1,"Menu fora da tela: "+engine+" "+width+" "+theme+" "+JSON.stringify(b));
+   await summary.click();
+   for(const action of ["mic","cam","leave"]){
+    const control=actionButton(host,action),rect=await control.boundingBox();assert.ok(rect&&rect.width>=24&&rect.height>=24,"Controle pequeno/oculto: "+action);
+    assert.ok(rect.x>=-1&&rect.x+rect.width<=width+1,"Controle fora da tela: "+action+" "+width);
+   }
+   assert.ok(await host.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"Overflow horizontal");
+  }
+ }
+ await host.setViewportSize({width:1440,height:900});
+ // Touch affordance: opacity must not depend on hovering the tile.
+ const pin=host.locator(".meet-pin").first();await pin.waitFor({state:"visible"});
+ assert.equal(await pin.evaluate(el=>getComputedStyle(el).opacity),"1");
+ await host.emulateMedia({reducedMotion:"reduce"});assert.equal(await host.locator("[data-room-chat]").evaluate(el=>getComputedStyle(el).animationName),"none");
+ assert.deepEqual(errors,[]);
+ console.log("[ui-smoke] "+engine+" · 320/390/768/1440 CSS px · dia/noite");
+});
+
+
+// Optional: use a real, non-confidential file locally or a reproducible image-heavy fixture.
+test("05.8.3: PDF volumoso, leitura integral, avanço em cache e salto remoto",{skip:!process.env.ZEN_PDF_TEST_FILE&&!process.env.ZEN_LARGE_PDF_MIB,timeout:300000},async t=>{
+ const {host,member,errors}=await room(t);
+ const dir=await mkdtemp(path.join(tmpdir(),"zen-pdf-hml-"));t.after(()=>rm(dir,{recursive:true,force:true}));
+ const generated=!process.env.ZEN_PDF_TEST_FILE;
+ const file=generated?path.join(dir,"fixture.pdf"):path.resolve(process.env.ZEN_PDF_TEST_FILE);
+ if(generated)await makeRasterPdf(file,Number(process.env.ZEN_LARGE_PDF_MIB));
+ const info=await stat(file);assert.ok(info.isFile()&&info.size>0&&info.size<=500*1024*1024);
+ await actionButton(host,"slides").click();
+ const start=performance.now(),initial=await requestFor(host,"apresentar_pagina",()=>selector(host,"[data-present-file]").setInputFiles(file),120000);
+ const importPublishMs=Math.round(performance.now()-start),total=initial.apresentacao.total;
+ assert.ok(total>=3&&total<=1000);if(generated)assert.equal(total,1000);
+ const received=async n=>member.waitForFunction(n=>{const paper=document.querySelector(".meet-doc-paper"),img=paper?.querySelector("img");return img?.alt.endsWith(" · página "+n)&&img.naturalWidth>0&&paper.getAttribute("aria-busy")==="false";},n,{timeout:60000});
+ await received(1);const importVisibleMs=Math.round(performance.now()-start);
+ await host.waitForFunction(()=>document.querySelector("[data-meet]").dataset.nextPageReady==="2",null,{timeout:60000});
+ const jump=selector(host,"[data-present-jump]");
+ await jump.fill("2");const warm=performance.now();const p2=await requestFor(host,"apresentar_pagina",()=>jump.press("Enter"),60000);assert.equal(p2.apresentacao.indice,1);
+ const warmPublishMs=Math.round(performance.now()-warm);await host.waitForFunction(()=>document.querySelector("[data-meet]").dataset.presenterPageSource==="cache");await received(2);const warmVisibleMs=Math.round(performance.now()-warm);
+ await host.waitForFunction(()=>!document.querySelector("[data-present-jump]").disabled);await jump.fill(String(total));const last=performance.now();const pN=await requestFor(host,"apresentar_pagina",()=>jump.press("Enter"),60000);assert.equal(pN.apresentacao.indice,total-1);
+ const jumpPublishMs=Math.round(performance.now()-last);await received(total);
+ const result={scope:generated?"fixture raster sintética":"arquivo local fornecido; conteúdo não registrado",bytes:info.size,pages:total,importPublishMs,importVisibleMs,warmPublishMs,warmVisibleMs,jumpPublishMs,jumpVisibleMs:Math.round(performance.now()-last)};
+ await mkdir(output,{recursive:true});await writeFile(output+"/large-pdf-benchmark.json",JSON.stringify(result,null,2));console.log("[large-pdf] "+JSON.stringify(result));assert.deepEqual(errors,[]);
 });

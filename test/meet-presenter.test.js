@@ -27,7 +27,7 @@ test("scripts do presenter têm sintaxe válida",()=>{
 test("Meetings Core: perfis, preferências, qualidade, volume e recuperação",()=>{
  const context={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-core.js","utf8"),context);
  const core=context.window.ZenMeetCore;
- assert.equal(core.preferences({quality:"invalid"}).quality,"balanced");
+ assert.equal(core.preferences({quality:"invalid"}).quality,"high");assert.equal(core.preferences().quality,"high");assert.equal(core.videoConstraints("balanced").frameRate.max,30);
  assert.equal(core.preferences({noise:false}).noise,false);
  assert.equal(core.videoConstraints("high","cam").width.ideal,1280);
  assert.equal(core.preferences({quality:"fullhd"}).quality,"fullhd");
@@ -651,6 +651,7 @@ test("Segurança Meetings: presença por sessão e revalidação sem remover nov
  assert.equal(r.presentes.has(1),true);assert.equal(r.presentes.has(2),false);assert.equal(r.presentes.has(-1),true);assert.equal(r.presentes.has(3),false);
  const next={sessaoHash:"e",id:1};await revalidarPresencas({consultar:async()=>{r.presentes.set(1,next);return [];}},salas,"now",(room,id)=>room.presentes.delete(id));
  assert.equal(r.presentes.get(1),next);assert.equal(r.presentes.has(-1),false);
+ const guest={sessaoHash:"guest",id:-2,externo:true};r.presentes.set(-2,guest);await revalidarPresencas({consultar:async()=>[{id_hash:"guest",usuario_id:42,is_active:1}]},salas,"now",(room,id)=>room.presentes.delete(id));assert.equal(r.presentes.has(-2),false,"Sessão externa deve permanecer anônima");
 });
 test("Segurança Meetings: sinalização tipada e limites de fila",()=>{
  assert.equal(validarSinal({tipo:"offer",sdp:5}),null);assert.equal(validarSinal({tipo:"offer",sdp:"v=0"+"x".repeat(48000)}),null);
@@ -991,7 +992,7 @@ test("HTTP: imagem do quadro sincroniza, mantém autoria e versão",async t=>{
 
 test("Whiteboard: resize proporcional por cantos e limites",()=>{const context={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-whiteboard.js","utf8"),context);const api=context.window.ZenWhiteboard,o={tipo:"imagem",x:.2,y:.2,w:.3,h:.4};assert.equal(api.resizeHit(o,[.5,.6],{width:1000,height:550}),"se");const a=api.resizeNode(o,"se",[.2,.1]);assert.ok(Math.abs(a.w/a.h-o.w/o.h)<1e-9);assert.equal(a.x,o.x);assert.equal(a.y,o.y);assert.equal(a.auto,false);const b=api.resizeNode(o,"nw",[-2,-2]);assert.ok(b.x>=0&&b.y>=0&&b.x+b.w<=1&&b.y+b.h<=1);assert.ok(Math.abs(b.x+b.w-.5)<1e-9);const shape=api.resizeNode({...o,tipo:"processo"},"se",[.1,0],false);assert.ok(Math.abs(shape.w-.4)<1e-9);assert.equal(shape.h,o.h);const tiny=api.resizeNode(o,"se",[-2,-2]);assert.ok(tiny.w>=.025&&tiny.h>=.035);});
 test("Whiteboard: colagem interna e exclusão atômica com autoria e histórico",()=>{const r={board:[],boardVer:0},d={tipo:"processo",x:.1,y:.1,w:.2,h:.2,cor:"#345fc9",texto:"A"};assert.equal(alterarQuadro(r,1,false,"fluxo_criar",d),null);assert.equal(alterarQuadro(r,2,false,"fluxo_criar",{...d,x:.4}),null);const [a,b]=r.board,refs=[a,b].map(o=>({id:o.id,rev:o.rev}));assert.equal(alterarQuadro(r,1,false,"quadro_excluir_selecao",{itens:refs,boardVer:r.boardVer}).status,403);assert.equal(r.board.length,2);const archive=arquivarQuadro([a,b]);assert.equal(alterarQuadro(r,2,false,"quadro_importar",{arquivo:archive,boardVer:r.boardVer}).status,403);assert.equal(alterarQuadro(r,2,false,"quadro_colar",{arquivo:archive,boardVer:r.boardVer}),null);assert.equal(r.board.length,4);assert.ok(r.board.slice(2).every(o=>o.autor===2));const copies=r.board.slice(2).map(o=>({id:o.id,rev:o.rev}));assert.equal(alterarQuadro(r,2,false,"quadro_excluir_selecao",{itens:copies,boardVer:r.boardVer-1}).status,409);assert.equal(alterarQuadro(r,2,false,"quadro_excluir_selecao",{itens:copies,boardVer:r.boardVer}),null);assert.equal(r.board.length,2);assert.equal(alterarQuadro(r,2,false,"quadro_undo",{boardVer:r.boardVer}),null);assert.equal(r.board.length,4);});
-test("Whiteboard: atalhos focados no canvas e cópia sem conteúdo externo",()=>{const html=readFileSync("frontend/templates/paginas/reuniao.html","utf8"),js=readFileSync("frontend/static/js/reunioes.js","utf8");assert.match(html,/tabindex="0" aria-label="Quadro branco colaborativo/);assert.match(js,/function boardShortcut/);assert.match(js,/e.key==="Delete"/);assert.match(js,/e.clipboardData\?\.getData\("text\/plain"\)===boardClipboard.marker/);assert.match(js,/boardClipboard=null;boardImages.clear/);assert.match(js,/g.resizePreview=boardSpace.resizeNode/);});
+test("Whiteboard: atalhos focados no canvas e cópia sem conteúdo externo",()=>{const html=readFileSync("frontend/templates/paginas/reuniao.html","utf8"),js=readFileSync("frontend/static/js/reunioes.js","utf8");assert.match(html,/tabindex="0" aria-label="Quadro branco colaborativo/);assert.match(js,/function boardShortcut/);assert.match(js,/e.key==="Delete"/);assert.match(js,/e.clipboardData\?\.getData\("text\/plain"\)===boardClipboard.marker/);assert.match(js,/boardClipboard=null;releaseBoardImages\(\)/);assert.match(js,/function releaseBoardImages\(\)\{for\(const entry of boardImages.values\(\)\)entry.cancel\(\);boardImages.clear\(\);\}/);assert.match(js,/g.resizePreview=boardSpace.resizeNode/);});
 
 test("Whiteboard: cópia mantém conectores internos, traços e limites",()=>{const context={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-whiteboard.js","utf8"),context);const api=context.window.ZenWhiteboard,a={id:"a",tipo:"processo",x:.75,y:.7,w:.24,h:.28,cor:"#345fc9",texto:"A"},b={...a,id:"b",x:.4},link={id:"c",tipo:"conector",de:"a",para:"b",cor:"#345fc9",texto:"Sim"},stroke={id:"s",tipo:"traco",pontos:[[.9,.9],[1,1]],cor:"#345fc9"};const archive=api.copySelection([a,b,link,stroke],["a","b","s"]);assert.equal(archive.itens.length,4);assert.equal(archive.itens[2].de,0);assert.equal(archive.itens[2].para,1);const shifted=api.offsetArchive(archive);assert.ok(shifted.itens[0].x<a.x);assert.ok(shifted.itens[3].pontos[1][0]<=1);assert.equal(api.copySelection([a,b,link],["c"]).itens.length,0);assert.equal(api.copySelection([a,b,link],["a"]).itens.length,1);});
 
@@ -1124,7 +1125,7 @@ test("04C.6.2: transportes, SFU idempotente e callbacks de sessão",async()=>{
  const sender={replaceTrack:t=>{calls.push(t);}},bad={replaceTrack(){throw Error("peer");}};
  const result=await api.replacePeerTracks([{audio:{sender},video:{sender:bad}}],mic,cam);assert.equal(result[0].status,"fulfilled");assert.equal(result[1].status,"rejected");assert.equal(calls[0],mic);
  const published=new Map();let current=true;const participant={async publishTrack(t,opts){calls.push(["pub",t,opts]);},async unpublishTrack(t,stop){calls.push(["unpub",t,stop]);}};
- const args={participant,sources:{Microphone:"mic",Camera:"cam",ScreenShare:"screen"},published,isCurrent:()=>current};
+ const presets={h360:{height:360},h720:{height:720},h1080:{height:1080}};const args={participant,sources:{Microphone:"mic",Camera:"cam",ScreenShare:"screen"},presets,published,isCurrent:()=>current};
  assert.equal(await api.syncSfu({...args,wanted:api.wantedTracks({micTrack:mic,camera})}),true);assert.equal(published.size,2);
  const n=calls.length;await api.syncSfu({...args,wanted:api.wantedTracks({micTrack:mic,camera})});assert.equal(calls.length,n);
  await api.syncSfu({...args,wanted:api.wantedTracks({micTrack:mic,camera,share})});assert.equal(published.has("cam"),false);assert.equal(published.get("share"),screen);
@@ -1240,7 +1241,7 @@ test("04C.6.4: exportação anotada e renderização interrompidas entre etapas"
 test("04C.6.4: módulos Presenter e guardas de sessão na integração",()=>{
  const html=readFileSync("frontend/templates/paginas/reuniao.html","utf8"),js=readFileSync("frontend/static/js/reunioes.js","utf8");
  for(const name of ["meet-presenter-panels","meet-presenter-viewport","meet-presenter-operations"])assert.ok(html.indexOf("js/"+name+".js")>=0&&html.indexOf("js/"+name+".js")<html.indexOf("js/reunioes.js"));
- assert.match(js,/if\(!current\(\)\)\{await doc.dispose/);assert.match(js,/i<files.length&&joined&&epoch===session/);assert.match(js,/ops.assertCurrent\(current\);const s=await request\("apresentar_pagina"/);assert.match(js,/window.ZenMeetPresenterOperations.exportPdf/);assert.match(js,/function cleanup\(\)\{apresentacaoOcupada=false/);
+ assert.match(js,/if\(!current\(\)\)\{await doc.dispose/);assert.match(js,/i<files.length&&joined&&epoch===session/);assert.match(js,/ops.assertCurrent\(current\);const s=await request\("apresentar_pagina"/);assert.match(js,/window.ZenMeetPresenterOperations.exportPdf/);assert.match(js,/function cleanup\(\)\{apresentacaoOcupada=false;iceRelays=\[\];/);assert.match(js,/iceRelays=!sfu&&Array\.isArray\(s\.iceServers\)\?s\.iceServers:\[\]/);
 });
 
 test("04C.6.5: fila, filtros e mensagens não lidas",()=>{
@@ -1354,4 +1355,62 @@ test("Presenter: tipografia e estados de navegação reutilizam o Whiteboard",()
  assert.doesNotMatch(source,/const families=\{/);
  const css=readFileSync("frontend/static/css/presenter-studio.css","utf8");
  assert.match(css,/data-doc-panning/);assert.match(css,/cursor:grabbing/);
+});
+
+
+test("05.2.1: política de três camadas, destaque único e vídeo fora de tela",()=>{
+ const ctx={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-media.js","utf8"),ctx);const api=ctx.window.ZenMeetMedia;
+ const presets={h360:{height:360},h720:{height:720},h1080:{height:1080}},sources={Microphone:"mic",Camera:"cam",ScreenShare:"screen"};
+ const camera=api.publishOptions("cam",sources,presets),screen=api.publishOptions("share",sources,presets);
+ assert.equal(camera.videoCodec,"vp8");assert.equal(camera.simulcast,true);assert.equal(camera.videoEncoding.maxFramerate,30);assert.equal(camera.videoSimulcastLayers.map(x=>x.height).join(","),"360,720");assert.equal(screen.screenShareEncoding.maxFramerate,30);assert.equal(screen.screenShareSimulcastLayers.map(x=>x.height).join(","),"360,720");assert.equal(api.publishOptions("mic",sources).simulcast,false);assert.throws(()=>api.publishOptions("cam",sources),/SDK/);
+ const visible=new Set([1,2,3,4]);const input={visible,sharing:3,pinned:2,designated:4,active:1,layout:"speaker",uid:1};
+ assert.equal(api.focusId(input),3);assert.equal(api.focusId({...input,sharing:null}),2);assert.equal(api.focusId({...input,sharing:null,pinned:null}),4);assert.equal(api.focusId({...input,sharing:null,pinned:null,designated:99}),1);assert.equal(api.focusId({...input,sharing:null,pinned:null,layout:"gallery"}),null);
+ for(const [id,focus,expected] of [[3,3,"highlight"],[2,3,"thumbnail"],[2,null,"standard"],[9,3,"off"]])assert.equal(api.receptionProfile({id,visible,focus}),expected);
+ const js=readFileSync("frontend/static/js/reunioes.js","utf8");assert.match(js,/qualities=\{highlight:L.VideoQuality.HIGH,thumbnail:L.VideoQuality.LOW,standard:L.VideoQuality.MEDIUM\}/);assert.match(js,/core.videoConstraints\(sfu\?"fullhd":mediaPrefs.quality,selected\)/);
+});
+
+
+test("05.2.2: paginação cobre 60 e 80 sem duplicar nem exceder os limites",()=>{
+ const ctx={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-media.js","utf8"),ctx);const api=ctx.window.ZenMeetMedia;
+ for(const count of [7,60,80]){
+  const ids=Array.from({length:count},(_,i)=>i+1),base={ids,uid:1,layout:"speaker",active:count};
+  for(const config of [base,{...base,layout:"gallery"},{...base,railOnly:true}]){
+   const first=api.cameraPage(config),seen=new Set();for(let page=0;page<first.pages;page++){
+    const plan=api.cameraPage({...config,page});assert.equal(plan.page,page);assert.ok(plan.visible.size<=(config.railOnly?4:plan.focus!==null?5:9));
+    if(plan.focus!==null)assert.ok(plan.visible.has(count));
+    for(const id of plan.visible){if(id===plan.focus)continue;assert.ok(!seen.has(id));seen.add(id);}
+   }
+   assert.equal(seen.size,count-(first.focus===null?0:1));assert.equal(api.cameraPage({...config,page:999}).page,first.pages-1);
+  }
+  const hidden=api.cameraPage({...base,railHidden:true});assert.equal(hidden.visible.size,0);
+  const departed=api.cameraPage({...base,ids:ids.slice(0,-1),pinned:999});assert.equal(departed.focus,null);
+ }
+ const options={ids:[1,2,3,4,5,6,7],uid:1,layout:"speaker",sharing:7,pinned:6,designated:5,active:4};assert.equal(api.cameraPage(options).focus,7);assert.equal(api.cameraPage({...options,sharing:null}).focus,6);
+});
+test("05.2.2: áudio de todos, cancelamento de vídeo pendente e qualidade por página",()=>{
+ const ctx={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-media.js","utf8"),ctx);const api=ctx.window.ZenMeetMedia;
+ const calls=[],make=(id,kind)=>({kind,isSubscribed:false,setSubscribed(v){calls.push([id,kind,"sub",v]);},setVideoQuality(q){calls.push([id,kind,"quality",q]);},setVideoFPS(f){calls.push([id,kind,"fps",f]);}});
+ const participants=Array.from({length:59},(_,i)=>({identity:String(i+2),trackPublications:new Map([["audio",make(i+2,"audio")],["video",make(i+2,"video")]])}));
+ const base={ids:Array.from({length:60},(_,i)=>i+1),uid:1,layout:"speaker",active:60};const desired=new WeakMap(),requested=new WeakMap(),qualities={highlight:2,standard:1,thumbnail:0};
+ const update=opts=>api.reconcileSubscriptions({participants,plan:api.cameraPage({...base,...opts}),qualities,desired,requested});
+ update({page:0});assert.equal(calls.filter(x=>x[1]==="audio"&&x[2]==="sub"&&x[3]).length,59);assert.equal(calls.filter(x=>x[1]==="video"&&x[2]==="sub"&&x[3]).length,4);assert.ok(calls.some(x=>x[0]===60&&x[2]==="quality"&&x[3]===2));
+ const n=calls.length;update({page:0});assert.equal(calls.length,n,"Atualização idempotente mesmo durante negociação");
+ update({page:1});assert.ok(calls.slice(n).some(x=>x[0]===2&&x[1]==="video"&&x[2]==="sub"&&x[3]===false));assert.ok(calls.slice(n).some(x=>x[0]===5&&x[1]==="video"&&x[2]==="sub"&&x[3]===true));
+ const next=calls.length;update({page:1,railHidden:true});assert.ok(calls.slice(next).some(x=>x[0]===60&&x[1]==="video"&&x[2]==="sub"&&x[3]===false));assert.ok(calls.every(x=>x[1]!=="audio"||x[3]===true));
+ update({page:0,railOnly:true});assert.ok(calls.slice(next).filter(x=>x[2]==="quality").every(x=>x[3]===0));
+});
+
+
+test("05.2.4: recuperação limitada, estados HTTP e mídia independentes e falhas definitivas",()=>{
+ const ctx={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-session.js","utf8"),ctx);const api=ctx.window.ZenMeetSession;
+ assert.match(api.recoveryNotice({offline:true,failures:2}),/internet/);assert.match(api.recoveryNotice({failures:2}),/sala instável/);assert.match(api.recoveryNotice({failures:0,mediaSince:0}),/áudio e vídeo/);assert.equal(api.recoveryNotice({}),"");
+ assert.equal(api.recoveryExpired({now:44999,lastPollOK:0,failures:1}),false);assert.equal(api.recoveryExpired({now:45000,lastPollOK:0,failures:1}),true);assert.equal(api.recoveryExpired({now:45000,lastPollOK:44999,mediaSince:0}),true);assert.equal(api.recoveryExpired({now:99999,lastPollOK:0,failures:0}),false);
+ for(const status of [401,403,404,409])assert.equal(api.terminalStatus(status),true);for(const status of [undefined,429,500,503])assert.equal(api.terminalStatus(status),false);
+});
+test("05.2.4: oferta ICE não enviada faz rollback e permite nova tentativa",async()=>{
+ const ctx={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-media.js","utf8"),ctx);const api=ctx.window.ZenMeetMedia;
+ const pc={signalingState:"stable",localDescription:null,async createOffer(options){assert.equal(options.iceRestart,true);return {type:"offer",sdp:"teste"};},async setLocalDescription(d){this.localDescription=d;this.signalingState=d.type==="rollback"?"stable":"have-local-offer";}};
+ await assert.rejects(api.restartOffer(pc,async()=>{throw Error("rede");},()=>true),/rede/);assert.equal(pc.signalingState,"stable");assert.equal(pc.localDescription.type,"rollback");
+ assert.equal(await api.restartOffer(pc,async sdp=>assert.equal(sdp,"teste"),()=>true),true);
+ assert.equal(await api.restartOffer(pc,async()=>assert.fail(),()=>true),false);
 });

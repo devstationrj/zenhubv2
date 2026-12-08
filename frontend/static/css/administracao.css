@@ -101,3 +101,16 @@ a.usuarios-pagina:hover{background:var(--surface-2); border-color:var(--line); c
 .admin-secao:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}.admin-secao-count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:20px;background:var(--surface-2);font-size:11px;color:inherit}.admin-secao-conteudo{display:grid;gap:16px;min-width:0;animation:admin-secao-in .16s ease-out}.admin-secao-conteudo>.sectionhead{margin:0}.admin-empty .body{padding:30px;text-align:center}.admin-empty h2{margin:0 0 8px}.admin-empty p{color:var(--muted);margin-bottom:14px}
 @keyframes admin-secao-in{from{opacity:.55;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}@media(prefers-reduced-motion:reduce){.admin-secao-conteudo{animation:none}.admin-secao{transition:none}}
 @media(max-width:760px){.admin-secoes{margin-bottom:12px}.admin-secao{padding:7px 10px;font-size:12px;min-height:36px}.admin-secao-conteudo{gap:12px}}
+
+/* Operational monitoring — same tokens as Administration, no new theme. */
+.zen-monitor{display:grid;gap:16px;min-width:0}.zen-monitor .monitor-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.zen-monitor .monitor-top h2,.zen-monitor .monitor-top p{margin:0}.zen-monitor .monitor-meta{color:var(--muted);font-size:12px}
+.zen-monitor .monitor-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}
+.zen-monitor .monitor-kpi{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface);padding:16px;min-width:0;display:grid;gap:6px}
+.zen-monitor .monitor-kpi h3{font-size:12px;font-weight:600;color:var(--muted);margin:0}.zen-monitor .monitor-kpi strong{font-size:24px;line-height:1.25;font-variant-numeric:tabular-nums;color:var(--ink);overflow-wrap:anywhere}
+.zen-monitor .monitor-kpi p{margin:0;font-size:12px;color:var(--muted)}
+.zen-monitor .monitor-kpi progress{width:100%;height:9px;accent-color:var(--accent)}
+.zen-monitor .monitor-alerts{margin:0;padding-left:20px}.zen-monitor .monitor-alerts li{padding:4px 0}
+.zen-monitor .monitor-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:12px}
+.zen-monitor .monitor-result{font-size:24px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.zen-monitor .monitor-note{color:var(--muted);font-size:12px}

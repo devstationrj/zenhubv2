@@ -11,7 +11,6 @@ import { carregarUsuario } from "./contas.js";
 import { agoraParaBanco } from "./tempo.js";
 
 export const TIPOS_NO_SINO = ["agenda", "demanda"];
-const NO_SINO = `tipo IN (${TIPOS_NO_SINO.map((t) => `'${t}'`).join(",")})`;
 /** "tipo IN (...)" so com os tipos pedidos (os que a conta ve); sem nenhum valido, nada. */
 const soTipos = (tipos) => {
   const t = (tipos ?? TIPOS_NO_SINO).filter((x) => TIPOS_NO_SINO.includes(x));
@@ -80,10 +79,22 @@ export async function naoLidas(banco, usuarioId, { tipos = null } = {}) {
   return (await visiveisPara(banco, usuarioId, linhas)).length;
 }
 
-/** Marca como lidas: uma (id) ou todas. */
-export async function marcarLidas(banco, hub, usuarioId, id = null) {
-  if (id) await banco.executar(`UPDATE core_notificacao SET lida = 1 WHERE usuario_id = ? AND id = ? AND ${NO_SINO}`, [usuarioId, id]);
-  else await banco.executar(`UPDATE core_notificacao SET lida = 1 WHERE usuario_id = ? AND lida = 0 AND ${NO_SINO}`, [usuarioId]);
+/** Marca somente avisos ainda visíveis no escopo atual (uma ou todas). */
+export async function marcarLidas(banco, hub, usuarioId, id = null, { tipos = null } = {}) {
+  const filtro = soTipos(tipos);
+  const linhas = await banco.consultar(
+    `SELECT id,tipo,link FROM core_notificacao WHERE usuario_id = ? AND lida = 0 AND ${filtro}` + (id !== null ? " AND id = ?" : ""),
+    id !== null ? [usuarioId,id] : [usuarioId],
+  );
+  const ids = (await visiveisPara(banco, usuarioId, linhas)).map(n=>n.id);
+  if (!ids.length) return;
+  // Evita limites de parâmetros e não marca avisos que chegaram após a seleção.
+  await banco.transacao(async tx=>{
+    for(let i=0;i<ids.length;i+=200){
+      const lote=ids.slice(i,i+200);
+      await tx.executar(`UPDATE core_notificacao SET lida = 1 WHERE usuario_id = ? AND lida = 0 AND ${filtro} AND id IN (${lote.map(()=>"?").join(",")})`,[usuarioId,...lote]);
+    }
+  });
   if (hub) hub.publicar(assuntoDe(usuarioId));
 }
 
@@ -91,7 +102,7 @@ export async function marcarLidas(banco, hub, usuarioId, id = null) {
 export async function abrir(banco, hub, usuarioId, id, { tipos = null } = {}) {
   const n = await banco.um(`SELECT tipo, link FROM core_notificacao WHERE usuario_id = ? AND id = ? AND ${soTipos(tipos)}`, [usuarioId, id]);
   if (!n || !(await visiveisPara(banco, usuarioId, [n])).length) return null;
-  await marcarLidas(banco, hub, usuarioId, id);
+  await marcarLidas(banco, hub, usuarioId, id, { tipos });
   return n.link || "/";
 }
 

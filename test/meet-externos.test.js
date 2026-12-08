@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { subir } from "./apoio-web.js";
+import { configurarTurn } from "../backend/web/meet-turn.js";
 import { criarLobby,criarConviteExterno,hashConviteExterno } from "../backend/dominio/meet-externos.js";
 
 test("convites: token aleatório, estado por reunião e sessão, expiração",()=>{
@@ -95,7 +96,8 @@ test("HTTP P2P: entrada externa, aprovação manual/automática, isolamento e li
 });
 
 test("Chamadas: áudio direto, convite privado, recusa e isolamento da agenda",async t=>{
- const s=await subir();t.after(()=>s.encerrar());
+ const secret="turn-fixture-only-not-a-production-secret-123456";const turn=configurarTurn({MEET_TURN_ENABLED:"1",MEET_TURN_URLS:"turn:relay.example.test:3478?transport=udp,turns:relay.example.test:443?transport=tcp",MEET_TURN_SECRET:secret});
+ const s=await subir({config:{meetTurn:turn}});t.after(()=>s.encerrar());
  const aid=await s.criarConta("call-host","Administracao",{superusuario:true,pessoa:"Call Host"}),bid=await s.criarConta("call-member","Administracao",{superusuario:true,pessoa:"Call Member"});await s.criarConta("call-outside","Administracao",{superusuario:true,pessoa:"Call Outside"});
  const a=s.navegador(),b=s.navegador(),c=s.navegador();await a.entrar("call-host");await b.entrar("call-member");await c.entrar("call-outside");for(const n of [a,b,c])assert.equal((await n.get("/chat/reunioes/")).status,200);
  const direct=await a.post("/chat/com/"+bid+"/",{});assert.ok([302,303].includes(direct.status),direct.texto);const cid=Number(direct.local.split("/").filter(Boolean).at(-1));
@@ -108,7 +110,9 @@ test("Chamadas: áudio direto, convite privado, recusa e isolamento da agenda",a
  const id=invites[0].id,action="/chat/reunioes/"+id+"/acao/";
  const j=await a.post(action,{acao:"entrar",dados:"{}"});assert.equal(j.status,200,j.texto);
  const jb=await b.post(action,{acao:"entrar",dados:"{}"});assert.equal(jb.status,200,jb.texto);
- const ss=JSON.parse(jb.texto);assert.equal(ss.chamada,"aceita");assert.equal(ss.participantes.length,2);
+ const ss=JSON.parse(jb.texto);assert.equal(ss.modo,"p2p");assert.equal(ss.credenciais,null);assert.equal(ss.iceServers.length,1);assert.equal(ss.iceServers[0].urls.length,2);assert.notEqual(ss.iceServers[0].username,JSON.parse(j.texto).iceServers[0].username);assert.ok(!jb.texto.includes(secret));assert.equal(jb.cabecalhos.get("cache-control"),"no-store");
+ const denied=await c.post(action,{acao:"entrar",dados:"{}"});assert.equal(denied.status,404);assert.ok(!denied.texto.includes("credential"));
+ const snapshot=await b.post(action,{acao:"poll",dados:"{}",instancia:ss.instancia});assert.equal(snapshot.status,200);assert.ok(!Object.hasOwn(JSON.parse(snapshot.texto),"iceServers"));assert.equal(ss.chamada,"aceita");assert.equal(ss.participantes.length,2);
  assert.equal((await b.post(action,{acao:"slides",dados:"{}",instancia:ss.instancia})).status,403);
  assert.equal(JSON.parse((await b.get("/chat/chamadas/recebidas/")).texto).convites.length,0);
  assert.equal((await b.post(action,{acao:"sair",dados:"{}",instancia:ss.instancia})).status,204);

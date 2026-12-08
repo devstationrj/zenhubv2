@@ -13,9 +13,9 @@
 <section class="agenda-escopo" aria-label="Calendários">
   <div class="agenda-escopo-topo">
     <nav class="segmento agenda-modos" aria-label="Modo da agenda">
-      <a href="?{{ agenda_periodo }}&amp;modo=pessoal" {% if agenda_contexto.modo == "pessoal" %}aria-current="true"{% endif %}><span aria-hidden="true">◉</span> Pessoal</a>
-      <a href="?{{ agenda_periodo }}&amp;modo=equipe" {% if agenda_contexto.modo == "equipe" %}aria-current="true"{% endif %}><span aria-hidden="true">◈</span> Da equipe</a>
-      <a href="?{{ agenda_periodo }}&amp;modo=conjunta" {% if agenda_contexto.modo == "conjunta" %}aria-current="true"{% endif %}><span aria-hidden="true">▦</span> Conjunta</a>
+      <a href="?{{ agenda_periodo }}&amp;modo=pessoal" {% if agenda_contexto.modo == "pessoal" %}aria-current="true"{% endif %}>Pessoal</a>
+      <a href="?{{ agenda_periodo }}&amp;modo=equipe" {% if agenda_contexto.modo == "equipe" %}aria-current="true"{% endif %}>Da equipe</a>
+      <a href="?{{ agenda_periodo }}&amp;modo=conjunta" {% if agenda_contexto.modo == "conjunta" %}aria-current="true"{% endif %}>Conjunta</a>
     </nav>
     {% if agenda_contexto.modo != "pessoal" %}
     <form method="get" class="agenda-filtro-equipes">

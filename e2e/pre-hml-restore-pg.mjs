@@ -1,0 +1,35 @@
+// CI-only restore on the disposable PostgreSQL service. Never accepts a user DB URL.
+import assert from "node:assert/strict";
+import {execFileSync} from "node:child_process";
+import {createCipheriv,createDecipheriv,randomBytes,createHash} from "node:crypto";
+import {mkdtemp,writeFile,readFile,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import path from "node:path";
+import {BancoPostgres} from "../backend/banco/postgres.js";
+import {migrar} from "../backend/banco/migracoes.js";
+import {popularDemoCorporativa} from "../backend/banco/popular-demo-corporativa.js";
+const id=process.env.ZEN_CI_POSTGRES_CONTAINER||"";
+if(process.env.GITHUB_ACTIONS!=="true"||! /^[a-f0-9]{12,64}$/.test(id)||process.env.TESTE_DATABASE_URL!=="postgres://central:so-para-o-ci@localhost:5432/central_teste")throw Error("Somente serviço PostgreSQL descartável do CI.");
+const call=(args,input)=>execFileSync("docker",["exec","-i",id,...args],{input,maxBuffer:32*1024*1024});
+const src="zen_hml_origem",dst="zen_hml_restore",connect=db=>new BancoPostgres("postgres://central:so-para-o-ci@localhost:5432/"+db);
+const dir=await mkdtemp(path.join(tmpdir(),"zen-pg-restore-"));const key=randomBytes(32);
+const hash=b=>createHash("sha256").update(b).digest("hex");
+const seal=(data,kind)=>{const nonce=randomBytes(12),cipher=createCipheriv("aes-256-gcm",key,nonce);cipher.setAAD(Buffer.from(kind));return Buffer.concat([nonce,cipher.update(data),cipher.final(),cipher.getAuthTag()]);};
+const unseal=(data,kind)=>{const d=createDecipheriv("aes-256-gcm",key,data.subarray(0,12));d.setAAD(Buffer.from(kind));d.setAuthTag(data.subarray(-16));return Buffer.concat([d.update(data.subarray(12,-16)),d.final()]);};
+let origin,restored;
+const start=Date.now();
+try{
+ for(const db of [src,dst])call(["createdb","-U","central",db]);
+ origin=connect(src);await migrar(origin);await popularDemoCorporativa(origin,{senha:"Fixture-Local!2026#A",senhaAdmin:"Fixture-Admin!2026#B",umaVez:true});
+ const count=async b=>Promise.all(["auth_user","core_corp_demanda","core_corp_perfil","migracoes_node"].map(async table=>Number((await b.um("SELECT COUNT(*) AS n FROM "+table)).n)));
+ const expected=await count(origin);assert.equal(expected[1],50);assert.ok(expected[0]>=10);await origin.fechar();origin=null;
+ const dump=call(["pg_dump","-U","central","--format=custom","--no-owner","--no-acl",src]);const attachment=Buffer.from("Anexo sintético independente para verificar integridade.");
+ const dumpFile=path.join(dir,"db.sealed"),mediaFile=path.join(dir,"media.sealed");
+ await writeFile(dumpFile,seal(dump,"db"),{mode:0o600});await writeFile(mediaFile,seal(attachment,"media"),{mode:0o600});
+ const damaged=Buffer.from(await readFile(dumpFile));damaged[15]^=1;assert.throws(()=>unseal(damaged,"db"));
+ const plain=unseal(await readFile(dumpFile),"db");assert.equal(hash(plain),hash(dump));call(["pg_restore","-U","central","--exit-on-error","--no-owner","--no-acl","--dbname="+dst],plain);
+ restored=connect(dst);assert.deepEqual(await count(restored),expected);assert.deepEqual(await migrar(restored),[]);
+ assert.equal(hash(unseal(await readFile(mediaFile),"media")),hash(attachment));
+ const profiles=await restored.consultar("SELECT papel,COUNT(*) AS n FROM core_corp_perfil GROUP BY papel ORDER BY papel");assert.ok(profiles.some(r=>r.papel==="diretoria"));
+ console.log("[hml-restore] "+JSON.stringify({scope:"PostgreSQL 16 descartável, dump/restore de esquema e fixtures ZenHub + anexo sintético independente; não é backup operacional",counts:expected,dumpBytes:dump.length,elapsedMs:Date.now()-start,integrity:true}));
+}finally{await origin?.fechar();await restored?.fechar();key.fill(0);await rm(dir,{recursive:true,force:true});}

@@ -6,6 +6,9 @@
 
 import { chaveMfa } from "./dominio/mfa.js";
 import {configurarChavesMeet} from "./web/meet-crypto.js";
+import {configurarTurn} from "./web/meet-turn.js";
+import {configurarSfu} from "./web/meet-media.js";
+import {configurarTetoSfu} from "./web/meet-capacity.js";
 import { existsSync, readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import path from "node:path";
@@ -81,6 +84,9 @@ export function montarConfig(env = process.env, raiz = RAIZ) {
   if(producao&&env.MEET_ORIGINAIS_ENABLED==="1"&&!meetFileKeys)throw Error("Originais em produção exigem chaves de criptografia independentes.");
   return {
     meetFileKeys,
+    meetTurn:configurarTurn(env),
+    meetSfu:configurarSfu(env),
+    meetMaxSfuRoom:configurarTetoSfu(env),
     meetGooglePicker: configuracaoMeetGoogle(env),
     meetOriginais: env.MEET_ORIGINAIS_ENABLED==="1",
     mfaKey,
