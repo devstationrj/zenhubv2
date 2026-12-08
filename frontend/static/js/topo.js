@@ -15,15 +15,18 @@
   }
 
   function fechar(g) {
+    var restore = !g.painel.hidden && g.raiz.classList.contains("zen-chat-flutuante") && g.painel.contains(document.activeElement);
     g.painel.hidden = true;
     g.botao.setAttribute("aria-expanded", "false");
     g.raiz.classList.remove("aberta");
+    if (restore) g.botao.focus();
   }
   function abrir(g) {
     gavetas.forEach(function (o) { if (o !== g) fechar(o); });
     g.painel.hidden = false;
     g.botao.setAttribute("aria-expanded", "true");
     g.raiz.classList.add("aberta");
+    if (g.raiz.classList.contains("zen-chat-flutuante")) g.painel.querySelector("[data-chat-fechar]")?.focus();
     g.bloco.dispatchEvent(new CustomEvent("vivo:conferir", { bubbles: true }));
   }
 
@@ -295,7 +298,7 @@
   document.addEventListener("click", function (evento) {
     var alvo = evento.target instanceof Element ? evento.target : null;
     gavetas.forEach(function (g) {
-      if (!g.painel.hidden && alvo && !g.raiz.contains(alvo)) fechar(g);
+      if (!g.painel.hidden && alvo && !g.raiz.contains(alvo) && !evento.composedPath().includes(g.raiz)) fechar(g);
     });
   });
   document.addEventListener("keydown", function (evento) {

@@ -88,6 +88,31 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
       if(width===1920||width===390)await page.screenshot({path:out+"/"+name+"-"+width+"-"+theme+".png",animations:"disabled",timeout:15000});
      }
     }
+    if(name==="visao"){
+     const quick=page.locator(".zen-chat-flutuante"),panel=quick.locator(".zen-chat-painel"),launcher=quick.locator("[data-gaveta-abrir]");
+     await page.setViewportSize({width:390,height:844});
+     await launcher.click();await panel.waitFor({state:"visible"});
+     const item=panel.locator("[data-rapido-conversa]").first();
+     await item.waitFor({state:"visible"});
+     await item.click();
+     const input=panel.getByRole("textbox",{name:"Mensagem",exact:true});
+     await input.waitFor({state:"visible"});
+     await input.fill("Mensagem fictícia não enviada");
+     for(const [width,height] of [[390,844],[320,568],[390,400]]){
+      await page.setViewportSize({width,height});
+      const bounds=await panel.boundingBox(),field=await input.boundingBox();
+      assert.ok(bounds&&field&&bounds.x>=-1&&bounds.x+bounds.width<=width+1&&field.y+field.height<=height+1,"Painel e compositor dentro da viewport");
+      assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+2),"Sem overflow horizontal do chat rápido");
+     }
+     await page.setViewportSize({width:390,height:844});
+     await page.screenshot({path:out+"/chat-rapido-mobile.png",animations:"disabled"});
+     await panel.getByRole("button",{name:"Voltar às conversas"}).click();
+     await panel.locator("[data-gaveta-bloco]").waitFor({state:"visible"});
+     await panel.getByRole("button",{name:"Fechar chat"}).click();
+     await panel.waitFor({state:"hidden"});
+     assert.ok(await launcher.evaluate(el=>document.activeElement===el),"Foco retorna ao atalho");
+     interactions.push("chat rápido: abrir, navegar, compositor em viewport curta, voltar e fechar");
+    }
     if(name==="trabalho"){
      await page.setViewportSize({width:390,height:844});
      const root=page.locator("[data-zen-filter-root]").first();
@@ -131,7 +156,7 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
  console.log("[hml-visual] "+JSON.stringify({checks:report.checks,interactions:report.interactions,rootOverflow:report.rootOverflow.map(r=>({module:r.module,width:r.width,theme:r.theme,px:r.rootOverflow})),multipleMain:report.multipleMain.map(r=>({module:r.module,width:r.width,theme:r.theme,count:r.mainCount})),unnamed:report.unnamed.map(r=>({module:r.module,width:r.width,theme:r.theme,count:r.unnamedControls.length})),failures}));
  assert.equal(results.length,plans.reduce((n,p)=>n+p.routes.length*10,0),"Todos os módulos e estados devem ser visitados");
  console.log("[hml-visual-diagnostics] "+JSON.stringify({overflow:report.rootOverflow.map(r=>({module:r.module,width:r.width,theme:r.theme,sources:r.overflowSources.slice(0,4)})),unnamed:report.unnamed.map(r=>({module:r.module,width:r.width,theme:r.theme,controls:r.unnamedControls}))}));
- assert.equal(interactions.length,2,"Fluxos interativos devem ser exercitados");
+ assert.equal(interactions.length,3,"Fluxos interativos devem ser exercitados");
  assert.deepEqual(failures,[],"Navegação e erros JavaScript são bloqueantes; achados visuais ficam no relatório");
  if(process.env.ZEN_HML_VISUAL_STRICT==="1"){assert.equal(report.rootOverflow.length,0,"Não deve haver rolagem horizontal no documento");assert.equal(report.multipleMain.length,0,"Um único landmark principal visível");assert.equal(report.unnamed.length,0,"Controles devem ter nome acessível na heurística");}
 });

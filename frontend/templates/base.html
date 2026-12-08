@@ -114,12 +114,12 @@
 {% if usuario and not senha_provisoria %}
       {% if ve_aba("chat") %}
       <div class="topo-gaveta zen-chat-flutuante" data-gaveta="chat">
-        <button class="topo-botao" type="button" data-gaveta-abrir aria-haspopup="true" aria-expanded="false" aria-label="Chat" title="Chat">
+        <button class="topo-botao" type="button" data-gaveta-abrir aria-haspopup="true" aria-expanded="false" aria-controls="zen-chat-rapido" aria-label="Chat" title="Chat rápido">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H9l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>
           <span class="topo-contador" data-contador hidden>0</span>
         </button>
-        <div class="topo-painel zen-chat-painel" hidden>
-          <div class="zen-chat-atalhos"><a href="/chat/">Conversas</a><button type="button" data-chat-fechar aria-label="Fechar chat">×</button></div><div class="topo-painel-corpo" data-vivo data-vivo-url="{{ url('balao_do_chat') }}?parcial=balao" data-vivo-assunto="chat:{{ usuario.id }} notificacoes:{{ usuario.id }}" data-gaveta-bloco><div class="empty">Carregando…</div></div>
+        <div class="topo-painel zen-chat-painel" id="zen-chat-rapido" role="region" aria-label="Chat rápido" hidden>
+          <div class="zen-chat-atalhos"><strong>Chat rápido</strong><a href="/chat/">Abrir chat</a><button type="button" data-chat-fechar aria-label="Fechar chat" title="Fechar chat"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><div class="topo-painel-corpo" data-vivo data-vivo-url="{{ url('balao_do_chat') }}?parcial=balao" data-vivo-assunto="chat:{{ usuario.id }} notificacoes:{{ usuario.id }}" data-gaveta-bloco><div class="empty">Carregando…</div></div>
           <section data-chat-rapido hidden></section>
         </div>
       </div>
