@@ -36,8 +36,10 @@ jobs:
         run: |
           node --test --test-timeout=300000 --test-name-pattern="05.8.3: PDF volumoso" e2e/meetings.spec.mjs
           mv e2e/artifacts/large-pdf-benchmark.json e2e/artifacts/large-pdf-500.json
-      - name: Auditoria visual dos módulos
+      - name: Auditoria visual dos módulos (gate estrito)
         if: always() && !cancelled()
+        env:
+          ZEN_HML_VISUAL_STRICT: "1"
         run: node --test --test-timeout=240000 e2e/pre-hml-visual.spec.mjs
       - uses: actions/upload-artifact@v4
         if: always()

@@ -36,7 +36,7 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
      failures.push({user,route,kind:"navigation",status:response?.status(),finalPath:new URL(page.url()).pathname});continue;
     }
     await page.locator("main").first().waitFor({state:"visible"});
-    for(const [width,height] of [[1920,1080],[390,844],[320,720]]){
+    for(const [width,height] of [[1920,1080],[1440,900],[768,1024],[390,844],[320,720]]){
      await page.setViewportSize({width,height});
      for(const theme of ["dia","noite"]){
       await page.evaluate(theme=>window.ZenTema.escolher(theme),theme);
@@ -44,11 +44,37 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
       // Wait for layout to settle; not a timing assertion.
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
       const metrics=await page.evaluate(()=>{
-       const visible=el=>{const r=el.getBoundingClientRect(),c=getComputedStyle(el);return r.width>0&&r.height>0&&c.visibility!=="hidden"&&c.display!=="none"&&!el.closest("[hidden],[aria-hidden='true']");};
+       const visible=el=>{
+        const r=el.getBoundingClientRect(),c=getComputedStyle(el);
+        if(!(r.width>0&&r.height>0)||c.visibility==="hidden"||c.display==="none"||el.closest("[hidden],[aria-hidden='true']"))return false;
+        for(let parent=el.parentElement;parent;parent=parent.parentElement){
+         if(parent.tagName==="DETAILS"&&!parent.open){
+          const summary=[...parent.children].find(child=>child.tagName==="SUMMARY");
+          if(!summary?.contains(el))return false;
+         }
+        }
+        return true;
+       };
        const main=[...document.querySelectorAll("main,[role='main']")].filter(visible);
        const label=el=>{const ids=(el.getAttribute("aria-labelledby")||"").split(/\s+/).filter(Boolean);return (el.getAttribute("aria-label")||ids.map(id=>document.getElementById(id)?.textContent||"").join(" ")||el.getAttribute("title")||el.innerText||el.querySelector("img[alt]")?.alt||"").trim();};
        const selector=el=>{const parts=[];for(let p=el;p&&p!==document.body&&parts.length<5;p=p.parentElement){if(p.id){parts.unshift("#"+CSS.escape(p.id));break;}const classes=[...p.classList].slice(0,3).map(c=>"."+CSS.escape(c)).join("");const siblings=p.parentElement?[...p.parentElement.children].filter(x=>x.tagName===p.tagName):[];parts.unshift(p.tagName.toLowerCase()+classes+(siblings.length>1?":nth-of-type("+(siblings.indexOf(p)+1)+")":""));}return parts.join(" > ");};
-       const unnamed=[...document.querySelectorAll("button,a[href]")].filter(visible).filter(el=>!label(el)).map(el=>({tag:el.tagName,selector:selector(el),className:String(el.className).slice(0,90),id:el.id||null,action:el.getAttribute("data-acao")||el.getAttribute("name")||null})).slice(0,15);
+       const unnamed=[];
+       const inspectControls=root=>{
+        for(const el of root.querySelectorAll("button,a[href]")){
+         if(visible(el)&&!label(el)){
+          const item={tag:el.tagName,selector:selector(el),className:String(el.className).slice(0,90),id:el.id||null,action:el.getAttribute("data-acao")||el.getAttribute("name")||null};
+          if(!unnamed.some(x=>x.selector===item.selector))unnamed.push(item);
+         }
+        }
+       };
+       inspectControls(document);
+       // A closed details can have non-zero child rectangles in Chromium;
+       // audit its real controls in the open state, then restore the UI.
+       for(const details of document.querySelectorAll("details:not([open])")){
+        if(!visible(details))continue;
+        details.open=true;
+        try{inspectControls(details);}finally{details.open=false;}
+       }
        const rootOverflow=Math.max(0,document.documentElement.scrollWidth-innerWidth);
        const overflowSources=rootOverflow>2?[...document.body.querySelectorAll("*")].filter(el=>el instanceof HTMLElement&&visible(el)).map(el=>{
         const rect=el.getBoundingClientRect(),style=getComputedStyle(el);let ancestor=el.parentElement,clipped=false;
@@ -59,7 +85,7 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
       });
       results.push({user,module:name,width,theme,...metrics});
       // Two representative widths for every module/theme; 320 only metrics.
-      if(width!==320)await page.screenshot({path:out+"/"+name+"-"+width+"-"+theme+".png",animations:"disabled",timeout:15000});
+      if(width===1920||width===390)await page.screenshot({path:out+"/"+name+"-"+width+"-"+theme+".png",animations:"disabled",timeout:15000});
      }
     }
    }
@@ -68,7 +94,7 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
  const report={scope:"Chromium headless; dados fictícios; heurística DOM, não certificação WCAG",checks:results.length,rootOverflow:results.filter(r=>r.rootOverflow>2),multipleMain:results.filter(r=>r.mainCount!==1||r.nestedMain),unnamed:results.filter(r=>r.unnamedControls.length),failures,results};
  await writeFile(out+"/auditoria.json",JSON.stringify(report,null,2));
  console.log("[hml-visual] "+JSON.stringify({checks:report.checks,rootOverflow:report.rootOverflow.map(r=>({module:r.module,width:r.width,theme:r.theme,px:r.rootOverflow})),multipleMain:report.multipleMain.map(r=>({module:r.module,width:r.width,theme:r.theme,count:r.mainCount})),unnamed:report.unnamed.map(r=>({module:r.module,width:r.width,theme:r.theme,count:r.unnamedControls.length})),failures}));
- assert.equal(results.length,plans.reduce((n,p)=>n+p.routes.length*6,0),"Todos os módulos e estados devem ser visitados");
+ assert.equal(results.length,plans.reduce((n,p)=>n+p.routes.length*10,0),"Todos os módulos e estados devem ser visitados");
  console.log("[hml-visual-diagnostics] "+JSON.stringify({overflow:report.rootOverflow.map(r=>({module:r.module,width:r.width,theme:r.theme,sources:r.overflowSources.slice(0,4)})),unnamed:report.unnamed.map(r=>({module:r.module,width:r.width,theme:r.theme,controls:r.unnamedControls}))}));
  assert.deepEqual(failures,[],"Navegação e erros JavaScript são bloqueantes; achados visuais ficam no relatório");
  if(process.env.ZEN_HML_VISUAL_STRICT==="1"){assert.equal(report.rootOverflow.length,0,"Não deve haver rolagem horizontal no documento");assert.equal(report.multipleMain.length,0,"Um único landmark principal visível");assert.equal(report.unnamed.length,0,"Controles devem ter nome acessível na heurística");}

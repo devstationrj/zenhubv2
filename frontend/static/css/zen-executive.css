@@ -86,3 +86,82 @@ html[data-zen-density="compact"] .area-trabalho .zen-day-row{padding:7px 0}
 .area-trabalho .zen-day-head h2{font-size:20px}
 .area-trabalho .zen-day-card .empty{border:0;padding:6px 0}
 .area-trabalho .zen-filter-tools small{font-variant-numeric:tabular-nums}
+
+/* 05.8.7 — superfícies operacionais: a hierarquia vem da estrutura,
+   não de bordas decorativas. A rolagem de tabelas pertence à região,
+   nunca ao documento. Sem alterações em chat, Presenter ou sala. */
+.area-trabalho :is(.corp-modulo,.ti-modulo){
+ grid-template-columns:minmax(0,1fr);
+ max-inline-size:100%;
+}
+.area-trabalho :is(.corp-modulo,.ti-modulo)>*{min-inline-size:0}
+.area-trabalho :is(.corp-modulo,.ti-modulo) :is(.panel,.panel>.body,[data-zen-drawer-refresh],[data-zen-filter-root]){
+ min-inline-size:0;max-inline-size:100%;
+}
+.area-trabalho :is(.corp-modulo,.ti-modulo) .tablewrap{
+ inline-size:100%;max-inline-size:100%;min-inline-size:0;overflow-x:auto;
+}
+.area-trabalho :is(.corp-modulo,.ti-modulo) .projeto-abas{
+ inline-size:100%;max-inline-size:100%;min-inline-size:0;
+ gap:20px;padding:0 0 1px;border:0;border-bottom:1px solid var(--line);
+ border-radius:0;background:transparent;overflow-x:auto;overscroll-behavior-x:contain;
+ scrollbar-width:thin;align-items:stretch;
+}
+.area-trabalho :is(.corp-modulo,.ti-modulo) .projeto-abas>a{
+ flex:0 0 auto;display:inline-flex;align-items:center;min-block-size:44px;
+ padding:8px 3px;border-radius:0;border-bottom:2px solid transparent;
+ color:var(--muted);font-size:13px;line-height:1.35;white-space:nowrap;
+}
+.area-trabalho :is(.corp-modulo,.ti-modulo) .projeto-abas>a[aria-current="page"]{
+ background:transparent;box-shadow:none;border-bottom-color:var(--accent);
+ color:var(--ink);font-weight:650;
+}
+.area-trabalho :is(.corp-modulo,.ti-modulo) .projeto-abas>a:hover{color:var(--ink)}
+.area-trabalho :is(.corp-modulo,.ti-modulo) .projeto-abas>a:focus-visible{
+ outline:2px solid var(--accent);outline-offset:-3px;
+}
+.area-trabalho :is(.corp-modulo,.ti-modulo) .panel>header::before{content:none}
+.area-trabalho :is(.corp-modulo,.ti-modulo) .registro-card{
+ border-top-width:1px;box-shadow:none;text-decoration:none;
+}
+.area-trabalho :is(.corp-modulo,.ti-modulo) a.registro-card:hover{
+ border-color:var(--accent);
+}
+.area-trabalho :is(.corp-modulo,.ti-modulo) a.registro-card:focus-visible{
+ outline:2px solid var(--accent);outline-offset:2px;
+}
+.area-trabalho :is(.corp-modulo,.ti-modulo) .sectionhead{
+ align-items:center;justify-content:space-between;flex-wrap:wrap;
+}
+.area-trabalho :is(.corp-modulo,.ti-modulo) .sectionhead>p{
+ flex:1 1 220px;min-inline-size:0;overflow-wrap:anywhere;
+}
+.area-trabalho :is(.corp-modulo,.ti-modulo) .sectionhead>.btn{flex:0 0 auto}
+.area-trabalho .corp-modulo .corp-grid{grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr))}
+.area-trabalho .corp-modulo .corp-form-grid{grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr))}
+.area-trabalho .ti-modulo .ti-contagem{
+ padding:0;min-inline-size:1.5em;text-align:center;background:none;
+ border-radius:0;color:var(--muted);font-size:12px;
+}
+.area-trabalho .ti-modulo .ti-opcao{gap:10px}
+.area-trabalho .ti-modulo .ti-opcao .ti-acao{margin-top:auto}
+.area-trabalho .ti-modulo .ti-opcao p{margin:0;line-height:1.55}
+.area-trabalho .agenda-escopo-topo{min-inline-size:0}
+.area-trabalho .agenda-modos{min-inline-size:0;max-inline-size:100%}
+@media(max-width:700px){
+ .area-trabalho :is(.corp-modulo,.ti-modulo) .projeto-abas{gap:16px}
+ .area-trabalho :is(.corp-modulo,.ti-modulo) .sectionhead>p{flex-basis:100%}
+ .area-trabalho :is(.corp-modulo,.ti-modulo) .sectionhead>div{min-inline-size:0}
+ .area-trabalho .corp-modulo .corp-kpis,.area-trabalho .ti-modulo .ti-kpis{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+ }
+ .area-trabalho .ti-modulo .ti-opcoes{grid-template-columns:minmax(0,1fr)}
+ .area-trabalho .agenda-modos{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));inline-size:100%;
+ }
+ .area-trabalho .agenda-modos a{
+  min-inline-size:0;min-block-size:44px;padding:6px 4px;
+  white-space:normal;text-align:center;overflow-wrap:normal;
+ }
+ .area-trabalho .agenda-filtro-equipes{flex-wrap:wrap}
+}
