@@ -194,3 +194,23 @@ test("excluir equipe limpa regras sem apagar pessoas ou contas", async () => {
   assert.equal((await app.banco.consultar("SELECT * FROM core_equipeaba WHERE equipe_id = ?", [e.id])).length, 0);
   assert.ok(await app.banco.um("SELECT id FROM auth_user WHERE id = ?", [conta.solto]));
 });
+
+
+test("05.7.5: ler todas preserva avisos de abas não autorizadas e de outras contas",async()=>{
+  const add=(uid,tipo,texto,link)=>app.banco.inserir("core_notificacao",{usuario_id:uid,tipo,texto,link,lida:0,criado_em:"2026-12-08 10:00:00"});
+  const visible=await add(conta.ana,"agenda","Auditoria agenda","/agenda/");
+  const hidden=await add(conta.ana,"demanda","Auditoria demanda","/demandas/");
+  const other=await add(conta.bruno,"agenda","Auditoria outra conta","/agenda/");
+  const lida=async id=>Number((await app.banco.um("SELECT lida FROM core_notificacao WHERE id=?",[id])).lida);
+  await configurar(["agenda"]);
+  assert.equal((await nav.ana.get("/agenda/")).status,200);
+  assert.equal((await nav.ana.get("/demandas/")).status,404);
+  const before=await nav.ana.get("/notificacoes/");
+  assert.match(before.texto,/Auditoria agenda/);assert.doesNotMatch(before.texto,/Auditoria demanda/);
+  assert.equal((await nav.ana.post("/notificacoes/ler-todas/",{},{cabecalhos:{"X-Requested-With":"fetch"}})).status,204);
+  assert.equal(await lida(visible),1);assert.equal(await lida(hidden),0);assert.equal(await lida(other),0);
+  await configurar(["agenda","demandas"]);
+  assert.match((await nav.ana.get("/notificacoes/")).texto,/Auditoria demanda/);
+  assert.equal((await nav.ana.post("/notificacoes/ler-todas/",{},{cabecalhos:{"X-Requested-With":"fetch"}})).status,204);
+  assert.equal(await lida(hidden),1);assert.equal(await lida(other),0);
+});

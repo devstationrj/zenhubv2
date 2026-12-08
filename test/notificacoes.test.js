@@ -161,3 +161,19 @@ test("so a propria conta acompanha seu sino por SSE", async () => {
     assert.ok(!intruso.eventos.some((e) => e.dados?.assunto === `notificacoes:${contas.caio}`));
   } finally { await intruso.fechar(); await dono.fechar(); }
 });
+
+
+test("05.7.5: ler todas não altera aviso de registro privado e mantém aviso após devolver acesso",async()=>{
+  const item=await criar({titulo:"Agenda com acesso restaurável"});
+  const aviso=(await de(contas.bia)).find(n=>n.link===`/agenda/${item.id}/`);
+  assert.ok(aviso);assert.equal(Number(aviso.lida),0);
+  assert.equal((await editar(item,{visibilidade:"pessoal",equipe:""})).status,302);
+  assert.equal((await bia.get(`/notificacoes/${aviso.id}/abrir/`)).status,404);
+  assert.equal((await bia.post("/notificacoes/ler-todas/",{},fundo)).status,204);
+  assert.equal(Number((await app.banco.um("SELECT lida FROM core_notificacao WHERE id=?",[aviso.id])).lida),0);
+  const atualizado=await app.banco.um("SELECT * FROM core_itemagenda WHERE id=?",[item.id]);
+  assert.equal((await editar(atualizado)).status,302);
+  assert.match((await bia.get("/notificacoes/")).texto,/Agenda com acesso restaurável/);
+  assert.equal((await bia.get(`/notificacoes/${aviso.id}/abrir/`)).status,302);
+  assert.equal(Number((await app.banco.um("SELECT lida FROM core_notificacao WHERE id=?",[aviso.id])).lida),1);
+});
