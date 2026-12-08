@@ -1398,3 +1398,18 @@ test("05.2.2: áudio de todos, cancelamento de vídeo pendente e qualidade por p
  const next=calls.length;update({page:1,railHidden:true});assert.ok(calls.slice(next).some(x=>x[0]===60&&x[1]==="video"&&x[2]==="sub"&&x[3]===false));assert.ok(calls.every(x=>x[1]!=="audio"||x[3]===true));
  update({page:0,railOnly:true});assert.ok(calls.slice(next).filter(x=>x[2]==="quality").every(x=>x[3]===0));
 });
+
+
+test("05.2.4: recuperação limitada, estados HTTP e mídia independentes e falhas definitivas",()=>{
+ const ctx={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-session.js","utf8"),ctx);const api=ctx.window.ZenMeetSession;
+ assert.match(api.recoveryNotice({offline:true,failures:2}),/internet/);assert.match(api.recoveryNotice({failures:2}),/sala instável/);assert.match(api.recoveryNotice({failures:0,mediaSince:0}),/áudio e vídeo/);assert.equal(api.recoveryNotice({}),"");
+ assert.equal(api.recoveryExpired({now:44999,lastPollOK:0,failures:1}),false);assert.equal(api.recoveryExpired({now:45000,lastPollOK:0,failures:1}),true);assert.equal(api.recoveryExpired({now:45000,lastPollOK:44999,mediaSince:0}),true);assert.equal(api.recoveryExpired({now:99999,lastPollOK:0,failures:0}),false);
+ for(const status of [401,403,404,409])assert.equal(api.terminalStatus(status),true);for(const status of [undefined,429,500,503])assert.equal(api.terminalStatus(status),false);
+});
+test("05.2.4: oferta ICE não enviada faz rollback e permite nova tentativa",async()=>{
+ const ctx={window:{}};vm.runInNewContext(readFileSync("frontend/static/js/meet-media.js","utf8"),ctx);const api=ctx.window.ZenMeetMedia;
+ const pc={signalingState:"stable",localDescription:null,async createOffer(options){assert.equal(options.iceRestart,true);return {type:"offer",sdp:"teste"};},async setLocalDescription(d){this.localDescription=d;this.signalingState=d.type==="rollback"?"stable":"have-local-offer";}};
+ await assert.rejects(api.restartOffer(pc,async()=>{throw Error("rede");},()=>true),/rede/);assert.equal(pc.signalingState,"stable");assert.equal(pc.localDescription.type,"rollback");
+ assert.equal(await api.restartOffer(pc,async sdp=>assert.equal(sdp,"teste"),()=>true),true);
+ assert.equal(await api.restartOffer(pc,async()=>assert.fail(),()=>true),false);
+});

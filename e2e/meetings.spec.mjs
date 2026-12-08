@@ -376,3 +376,22 @@ test("Presenter: salto direto em PDF de 120 páginas, limites e sincronização"
   await screenshot(host,"presenter-page-jump");
   assert.deepEqual(errors,[]);
 });
+
+
+test("05.2.4: interrupção HTTP temporária mantém presença e recupera a sala",async t=>{
+ const {host,member,errors}=await room(t);
+ const readPoll=async page=>{const res=await page.waitForResponse(r=>r.ok()&&r.request().method()==="POST"&&new URL(r.url()).pathname.endsWith("/acao/")&&new URLSearchParams(r.request().postData()||"").get("acao")==="poll");return res.json();};
+ const before=await readPoll(member),uid=Number(await member.locator('meta[name="usuario-id"]').getAttribute("content")),instance=before.participantes.find(p=>p.id===uid).instancia;
+ let blocked=true;
+ const fault=async route=>{const req=route.request();if(blocked&&req.method()==="POST"&&new URLSearchParams(req.postData()||"").get("acao")==="poll")return route.abort();return route.fallback();};
+ await member.route("**/acao/",fault);
+ await visible(member,"[data-core-reconnect]");
+ assert.equal(await member.locator("[data-live]").isVisible(),true);
+ await requestFor(host,"mao",()=>actionButton(host,"hand").click());
+ blocked=false;
+ const recovered=readPoll(member);await member.locator("[data-core-retry]").click();
+ const after=await recovered;assert.equal(after.participantes.find(p=>p.id===uid).instancia,instance);
+ assert.ok(after.participantes.some(p=>p.mao));await member.locator("[data-core-reconnect]").waitFor({state:"hidden"});
+ await member.unroute("**/acao/",fault);
+ assert.deepEqual(errors,[]);
+});

@@ -63,6 +63,19 @@ async function syncSfu({participant,sources,presets,published,wanted,isCurrent})
  }
  return isCurrent();
 }
+// Roll back a local offer if signalling failed, so the next ICE restart is possible.
+async function restartOffer(pc,send,current){
+ if(!current()||pc.signalingState!=="stable")return false;
+ let local=false;
+ try{
+  const offer=await pc.createOffer({iceRestart:true});if(!current())return false;
+  await pc.setLocalDescription(offer);local=true;if(!current())return false;
+  await send(pc.localDescription.sdp);return current();
+ }catch(e){
+  if(current()&&local&&pc.signalingState==="have-local-offer")try{await pc.setLocalDescription({type:"rollback"});}catch{/* next recovery may require rejoin */}
+  throw e;
+ }
+}
 function sessionListener(current,fn){return (...args)=>{if(current())return fn(...args);};}
 function readPeerStats(core,stats,previous,previousVideo,hasMic){
  const inbound=[],reports=[];let rtt=null,jitter=null,level=null;
@@ -77,5 +90,5 @@ function readPeerStats(core,stats,previous,previousVideo,hasMic){
  const delta=core.countersDelta(previous,inbound),sent=core.outgoingVideo(previousVideo,reports);
  return {rtt,jitter,level,loss:delta.loss,counters:delta.counters,sent};
 }
-window.ZenMeetMedia=Object.freeze({replacePeerTracks,wantedTracks,syncSfu,publishOptions,focusId,cameraPage,receptionProfile,reconcileSubscriptions,sessionListener,readPeerStats});
+window.ZenMeetMedia=Object.freeze({replacePeerTracks,wantedTracks,syncSfu,publishOptions,focusId,cameraPage,receptionProfile,reconcileSubscriptions,restartOffer,sessionListener,readPeerStats});
 })();
