@@ -77,3 +77,34 @@ Criar manualmente Web Service gratuito separado no Render, nome sugerido zenhub-
 ## Teste de aceitação com provedores reais
 
 Registrar evidências de: P2P direto e TURN forçado por rede restritiva (confirmar candidate-pair relay em getStats, sem coletar IPs/SDP); SFU com sete participantes reais ou simuladores autorizados e mídia bidirecional; duas salas simultâneas com transportes diferentes; chamadas do chat sem tokens SFU; falha de provedor sem downgrade; desconexão/reconexão; compartilhamento, Presenter e moderação; convidados externos somente P2P até homologar SFU. Medir transferência e custo antes de ampliar a 50/80. Não declarar capacidade aprovada com mocks.
+
+## 05.1.9 — estabilização e ensaio de mídia local
+
+CI do commit 9f22632: auditoria lint/Knip/recursos aprovada, Chromium 6/6, SQLite e PostgreSQL 888/890 cada (1 falha idêntica, 1 skip legado). Falha: contrato estático do Presenter esperava o reset de apresentacaoOcupada no início de cleanup; a integração TURN inseriu iceRelays antes dele. Ordem restaurada e teste reforçado para limpar as credenciais e atribuí-las apenas à sessão P2P. Reexecutar as suítes completas.
+
+### Ensaio de mídia real sem provedor comercial
+
+Usar uma máquina de desenvolvimento isolada (preferencialmente Linux/VM ou WSL com todos os processos no mesmo ambiente), Node 24 LTS, Chromium e dependências do repositório. Não expor portas de desenvolvimento à internet. Não usar .env corporativo nem DATABASE_URL. Instalar os binários open-source do LiveKit e do Coturn conforme seus projetos oficiais; registrar versão/digest antes dos ensaios.
+
+```sh
+npm ci --no-audit --no-fund
+npm install --prefix infra/meetings --omit=dev --no-audit --no-fund
+npm install --prefix e2e --no-save --package-lock=false --ignore-scripts playwright@1.56.1
+npm exec --prefix e2e -- playwright install chromium
+```
+
+Em terminal separado, iniciar LiveKit local com `livekit-server --dev` (endpoint 127.0.0.1:7880, chaves de dev exclusivamente locais; não abrir para a rede). Depois:
+
+```sh
+ZEN_MEET_LOCAL_SFU=1 node --test --test-timeout=180000 e2e/meetings-media-local.spec.mjs
+```
+
+O ensaio usa sete sessões independentes, dois publicadores de áudio/vídeo sintéticos e cinco ouvintes. Exige bytes RTP recebidos em todos. Não equivale a 60 participantes ou câmeras reais.
+
+TURN: iniciar Coturn em laboratório descartável, vinculado a 127.0.0.1:3478, com relay IP loopback, autenticação REST (`use-auth-secret`), segredo aleatório descartável de pelo menos 32 caracteres, sem CLI, sem multicast e faixa de portas pequena. A permissão de peers loopback, se necessária ao ensaio, é exclusivamente para VM isolada; jamais em produção. Configurar o mesmo segredo no ambiente local ZEN_MEET_LOCAL_TURN_SECRET (não registrar, não versionar). Então:
+
+```sh
+ZEN_MEET_LOCAL_TURN=1 node --test --test-timeout=180000 e2e/meetings-media-local.spec.mjs
+```
+
+O teste força ICE relay somente no navegador de teste e comprova RTP e candidate-pair relay nos dois sentidos. A aplicação normal continua selecionando a melhor rota automaticamente. Registrar versões, duração, falhas e números de RTP sem coletar IPs/SDP ou segredos. Os ensaios não são executados por padrão; exigem servidores locais e dependências instaladas. Sem resultado real, não liberar produção ou elevar o teto de participantes. Documentação oficial: https://docs.livekit.io/transport/self-hosting/local/ e https://github.com/coturn/coturn. Nenhuma contratação necessária.

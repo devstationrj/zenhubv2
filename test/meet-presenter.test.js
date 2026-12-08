@@ -1240,7 +1240,7 @@ test("04C.6.4: exportação anotada e renderização interrompidas entre etapas"
 test("04C.6.4: módulos Presenter e guardas de sessão na integração",()=>{
  const html=readFileSync("frontend/templates/paginas/reuniao.html","utf8"),js=readFileSync("frontend/static/js/reunioes.js","utf8");
  for(const name of ["meet-presenter-panels","meet-presenter-viewport","meet-presenter-operations"])assert.ok(html.indexOf("js/"+name+".js")>=0&&html.indexOf("js/"+name+".js")<html.indexOf("js/reunioes.js"));
- assert.match(js,/if\(!current\(\)\)\{await doc.dispose/);assert.match(js,/i<files.length&&joined&&epoch===session/);assert.match(js,/ops.assertCurrent\(current\);const s=await request\("apresentar_pagina"/);assert.match(js,/window.ZenMeetPresenterOperations.exportPdf/);assert.match(js,/function cleanup\(\)\{apresentacaoOcupada=false/);
+ assert.match(js,/if\(!current\(\)\)\{await doc.dispose/);assert.match(js,/i<files.length&&joined&&epoch===session/);assert.match(js,/ops.assertCurrent\(current\);const s=await request\("apresentar_pagina"/);assert.match(js,/window.ZenMeetPresenterOperations.exportPdf/);assert.match(js,/function cleanup\(\)\{apresentacaoOcupada=false;iceRelays=\[\];/);assert.match(js,/iceRelays=!sfu&&Array\.isArray\(s\.iceServers\)\?s\.iceServers:\[\]/);
 });
 
 test("04C.6.5: fila, filtros e mensagens não lidas",()=>{
