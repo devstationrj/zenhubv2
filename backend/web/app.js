@@ -127,8 +127,16 @@ export function criarApp(deps) {
     return res.json({ ok: true, conta: req.usuario.id });
   });
 
+  // Only dedicated data routes skip decorative reads; all access checks remain.
+  const rotaDeDadosMeet = req => {
+    const p=req.path.toLowerCase();
+    return req.method==="POST"&&/^\/chat\/reunioes\/[0-9a-f-]{36}\/acao\/?$/.test(p)
+      || req.method==="GET"&&p==="/administracao/monitoramento/dados/";
+  };
+
   // O que toda tela precisa saber de quem esta olhando.
   app.use(async (req, res, next) => {
+    const somenteDados=rotaDeDadosMeet(req);
     res.locals.usuario = req.usuario;
     res.locals.senha_provisoria = Boolean(req.usuario?.senha_provisoria);
     res.locals.pode_editar = podeEditar(req.usuario);
@@ -165,7 +173,7 @@ export function criarApp(deps) {
     // static/js/enquadramento.js aplica em cada <img> de media/ (so paginas inteiras).
     try {
       res.locals.ajustes_imagens = "";
-      if (req.usuario && !req.usuario.senha_provisoria && !req.query.parcial) {
+      if (!somenteDados && req.usuario && !req.usuario.senha_provisoria && !req.query.parcial) {
         const ajustes = Object.entries(await ajustesDeImagem(banco));
         const visiveis = await Promise.all(ajustes.map(async ([arquivo, ajuste]) => {
           if (!abasDoCaminho(`/media/${arquivo}`).every(req.veAba)) return null;
@@ -176,13 +184,13 @@ export function criarApp(deps) {
         res.locals.ajustes_imagens = JSON.stringify(Object.fromEntries(visiveis.filter(Boolean)));
       }
       // A paleta de cores criadas (dominio/paleta.js): as classes .cor-p<id> vao num <style> do base.html.
-      res.locals.paleta_css = req.usuario && !req.usuario.senha_provisoria && !req.query.parcial ? cssDaPaleta(await coresPersonalizadas(banco)) : "";
+      res.locals.paleta_css = !somenteDados && req.usuario && !req.usuario.senha_provisoria && !req.query.parcial ? cssDaPaleta(await coresPersonalizadas(banco)) : "";
     } catch (erro) {
       return next(erro);
     }
     // O sino do topo: quantas notificacoes nao lidas (o balao do chat vem pelo bloco vivo).
     try {
-      if (req.usuario && !req.usuario.senha_provisoria && !req.query.parcial) {
+      if (!somenteDados && req.usuario && !req.usuario.senha_provisoria && !req.query.parcial) {
         const [agenda, chat] = await Promise.all([
           notificacoes.naoLidas(banco, req.usuario.id, { tipos: notificacoes.TIPOS_NO_SINO.filter((t) => req.veAba(t === "demanda" ? "demandas" : "agenda")) }),
           req.veAba("chat") ? mensagensNaoLidas(banco, req.usuario) : 0,

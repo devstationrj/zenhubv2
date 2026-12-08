@@ -40,6 +40,11 @@ try{
   }
  }
  const before=await metrics(),cpuStart=process.cpuUsage(),started=performance.now();
+ // Count top-level read calls, not physical SQL statements.
+ const originalRead=s.banco.consultar.bind(s.banco),originalOne=s.banco.um.bind(s.banco);let readCalls=0,shellReads=0;
+ const observe=sql=>{readCalls++;if(/FROM\s+(?:core_ajusteimagem|core_cor)\b/i.test(sql))shellReads++;};
+ s.banco.consultar=(sql,...args)=>{observe(sql);return originalRead(sql,...args);};
+ s.banco.um=(sql,...args)=>{observe(sql);return originalOne(sql,...args);};
  histogram.enable();
  for(let round=0;round<opts.rounds;round++){
   const mode=round%2===0?"full":"delta";
@@ -58,6 +63,7 @@ try{
   })));
  }
  histogram.disable();
+ s.banco.consultar=originalRead;s.banco.um=originalOne;
  const elapsed=performance.now()-started,cpu=process.cpuUsage(cpuStart),after=await metrics(),full=stats(samples.full),delta=stats(samples.delta);
  for(const room of rooms){
   for(const p of room.people.slice(1))must(await act(p,room,"sair"),204,"saída");
@@ -65,8 +71,8 @@ try{
  }
  const cleanup=await metrics();
  const reduction=full.responseP50?Math.round((1-delta.responseP50/full.responseP50)*10000)/100:null;
- const checks={noErrors:full.errors+delta.errors===0,allRequests:full.requests+delta.requests===opts.rooms*opts.participants*opts.rounds,deltaSmaller:reduction>0,latencyWithinSmokeTarget:full.p95<=1500&&delta.p95<=1500,roomsReleased:cleanup.residentes===0&&cleanup.presentes===0&&cleanup.reservadas===0&&cleanup.cacheBytes===0&&cleanup.sinais===0};
- const report={scope:"HTTP loopback, SQLite descartável, sem áudio/vídeo",...opts,elapsedMs:Math.round(elapsed),cpuMs:Math.round((cpu.user+cpu.system)/1000),eventLoopP95Ms:Math.round(histogram.percentile(95)/1e4)/100,full,delta,reductionPercent:reduction,before,after,cleanup,checks,passed:Object.values(checks).every(Boolean)};
+ const checks={noShellReads:shellReads===0,noErrors:full.errors+delta.errors===0,allRequests:full.requests+delta.requests===opts.rooms*opts.participants*opts.rounds,deltaSmaller:reduction>0,latencyWithinSmokeTarget:full.p95<=1500&&delta.p95<=1500,roomsReleased:cleanup.residentes===0&&cleanup.presentes===0&&cleanup.reservadas===0&&cleanup.cacheBytes===0&&cleanup.sinais===0};
+ const report={scope:"HTTP loopback, SQLite descartável, sem áudio/vídeo",...opts,readCalls,shellReads,elapsedMs:Math.round(elapsed),cpuMs:Math.round((cpu.user+cpu.system)/1000),eventLoopP95Ms:Math.round(histogram.percentile(95)/1e4)/100,full,delta,reductionPercent:reduction,before,after,cleanup,checks,passed:Object.values(checks).every(Boolean)};
  console.log("[meet-benchmark] "+JSON.stringify(report));
  if(!report.passed)process.exitCode=1;
 }finally{histogram.disable();await s.encerrar();}

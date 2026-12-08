@@ -1,0 +1,10 @@
+# 05.6 — Otimização de desempenho (primeira rodada)
+Escopo: reuniões, monitoramento e apresentações. Sem alteração de planos, implantação Render ou redução dos limites aprovados de arquivos/páginas/qualidade.
+
+## Achados e tratamento
+- P01: o middleware de layout consultava paleta, ajustes de imagem e contadores de notificações a cada POST de reunião e GET de monitoramento. Agora essas rotas específicas de dados ignoram somente as consultas decorativas. Sessão, senha provisória, perfil corporativo, permissões de abas, CSRF e ACL da sala seguem no mesmo fluxo; não há cache de autorização. Rotas HTML mantêm o comportamento. A página de erro dessas rotas pode usar o layout básico, sem personalizações.
+- P02: o manifesto das páginas era reconstruído e ordenado em cada snapshot. Cache imutável de metadados por mapa de páginas (WeakMap); invalidado em inserção, substituição, evicção e troca de ID via Presenter. Sem duplicar buffers. Rejeição de página acima do orçamento antes de evictar páginas existentes. Limites do cache temporário e limite de 1000 páginas do documento original não foram alterados. As páginas continuam sob demanda.
+- P03: benchmark de HTTP passa a contabilizar chamadas de leitura de nível superior e consultas de paleta/ajustes, e exige zero destas durante os polls. Não são contadores físicos de SQL (podem incluir delegações). Rodar npm run meet:benchmark -- --rooms=4 --participants=6 --rounds=20 em ambiente descartável; medir p50/p95/p99, bytes e limpeza. Sem comparação executada nesta rodada, não atribuir porcentagem de melhoria.
+
+## Testes
+Regressão HTTP de CSRF/ACL, contagem de consultas visuais, carregamento normal do HTML e manifesto de 1000 índices sintéticos; cache de 4 MiB com evicção. CI integral SQLite/PostgreSQL/Chromium pendente após commit. Isso não é ensaio de mídia, PDF real de 1000 páginas, arquivo de 500 MB nem benchmark de produção. Testes reais LiveKit/Coturn e capacidade continuam adiados por aprovação financeira. Próxima rodada: medir benchmark, avaliar carregamento e processamento dos PDFs grandes no navegador, acessibilidade e revisão final.
