@@ -24,3 +24,69 @@
 @media(prefers-reduced-motion:reduce){.zen-setores-itens,.zen-setor-vertical{transition:none!important}}
 
 .zen-call-actions{display:inline-flex;gap:4px;align-items:center}.zen-call-actions button:hover{color:var(--accent);background:var(--surface-2)}.zen-incoming .actions{flex-wrap:wrap}.zen-incoming>strong{font-size:16px}.zen-incoming>span{overflow-wrap:anywhere}
+
+/* Chat rápido: uma superfície de conversa, sem dupla rolagem.
+   A viewport visual acompanha teclado e barras do navegador móvel. */
+.zen-chat-flutuante>.topo-botao{width:52px;height:52px;box-shadow:0 4px 16px #0002}
+.zen-chat-flutuante>.zen-chat-painel{
+ width:min(420px,calc(100vw - 48px));height:min(640px,calc(100dvh - 110px));
+ max-height:none;overflow:hidden;display:flex;flex-direction:column;
+ border-radius:12px;background:var(--surface);color:var(--ink);
+ animation:none;min-height:0;
+}
+.zen-chat-painel .zen-chat-atalhos{
+ flex:none;min-height:56px;box-sizing:border-box;padding:6px 12px 6px 16px;gap:12px;
+}
+.zen-chat-atalhos>strong{font-size:15px;font-weight:650;flex:1}
+.zen-chat-atalhos>a{color:var(--ink-2);text-decoration:none;font-size:12px;font-weight:600}
+.zen-chat-atalhos>button,.zen-rapido-topo .zen-rapido-icon{
+ display:inline-grid;place-items:center;flex:none;width:40px;height:40px;
+ min-width:40px;min-height:40px;padding:0;border:0;background:transparent;
+ color:var(--ink-2);border-radius:8px;margin:0;
+}
+.zen-chat-atalhos>button:hover,.zen-rapido-topo .zen-rapido-icon:hover{background:var(--surface-2)}
+.zen-chat-painel>.topo-painel-corpo{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.zen-chat-painel .zen-chat-busca{flex:none;display:flex;flex-wrap:wrap;padding:12px 16px;gap:8px}
+.zen-chat-painel .zen-chat-busca .btn{min-height:40px;border-radius:8px}
+.zen-chat-painel .balao-lista{padding:0 8px 12px;min-width:0}
+.zen-chat-painel .balao-lista .chat-item{min-height:58px;gap:12px;padding:9px 10px;border-radius:8px}
+.zen-chat-painel .balao-lista .avatar{width:40px;height:40px;flex:none}
+.zen-chat-painel .chat-item-texto b{font-size:14px;font-weight:600}
+.zen-chat-painel .chat-item-texto small{font-size:13px;margin-top:3px}
+.zen-chat-painel [data-chat-rapido]{display:flex;flex:1 1 0;min-height:0;min-width:0;flex-direction:column;overflow:hidden}
+.zen-chat-painel .zen-rapido-topo{flex:none;flex-wrap:nowrap;min-height:58px;padding:6px 10px;gap:4px}
+.zen-rapido-topo strong{font-size:14px;line-height:1.4;white-space:nowrap}
+.zen-rapido-topo .zen-call-actions{gap:0;flex:none}
+.zen-rapido-topo .zen-call-actions button{min-width:40px;min-height:40px;padding:0}
+.zen-rapido-msgs{flex:1 1 0;height:auto;max-height:none;min-height:0;padding:14px 12px;gap:9px;background:var(--chat-fundo,var(--surface-2));overscroll-behavior:contain}
+.zen-rapido-msg{max-width:min(86%,40rem);border:1px solid var(--line);border-radius:10px 10px 10px 3px;font-size:14px;line-height:1.5;padding:8px 12px}
+.zen-rapido-msg.mine{border-radius:10px 10px 3px 10px;background:var(--accent-soft);color:var(--ink);border-color:var(--line-accent)}
+.zen-rapido-msg small{font-size:11px;font-weight:600;color:var(--muted);margin-bottom:2px}
+.zen-rapido-form{flex:none;padding:10px 12px;border-top:1px solid var(--line);background:var(--surface);gap:8px}
+.zen-rapido-form textarea{resize:none;font-size:16px;line-height:1.4;min-height:44px;max-height:120px;border-radius:8px;padding:10px 12px;box-sizing:border-box}
+.zen-rapido-form button{min-width:44px;min-height:44px;padding:0 12px;border-radius:8px;flex:none}
+.zen-rapido-aviso{flex:none;line-height:1.4;overflow-wrap:anywhere}
+.zen-rapido-aviso:empty{display:none}
+.zen-rapido-contatos{flex:1 1 0;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.zen-rapido-contatos .zen-rapido-contatos{padding:0;flex:1 1 auto;overflow:visible}
+.zen-rapido-contatos input{flex:none;font-size:16px;min-height:44px}
+.zen-rapido-contatos button{min-height:44px;white-space:normal;overflow-wrap:anywhere}
+.zen-chat-painel :is(button,a,input,textarea,summary):focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+@media(max-width:700px){
+ .zen-chat-flutuante{right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom))}
+ .zen-chat-flutuante>.zen-chat-painel{
+  position:fixed;inset:var(--zen-chat-vv-top,0px) 0 auto;
+  width:100%;height:var(--zen-chat-vv-height,100dvh);max-height:none;
+  border:0;border-radius:0;box-shadow:none;z-index:80;
+  padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);
+  box-sizing:border-box;
+ }
+ .zen-chat-flutuante.aberta>.topo-botao{visibility:hidden}
+ .zen-chat-painel .zen-chat-atalhos{min-height:52px}
+ .zen-chat-painel .zen-chat-atalhos>button,.zen-rapido-topo .zen-rapido-icon,.zen-rapido-topo .zen-call-actions button{width:44px;min-width:44px;min-height:44px;height:44px}
+ .zen-rapido-form{padding:8px 12px}
+ .zen-chat-painel .balao-lista .chat-item{min-height:64px}
+}
+@media(prefers-reduced-motion:reduce){.zen-chat-painel,.zen-chat-painel *{scroll-behavior:auto;transition:none!important}}
+/* O chat completo já ocupa a tela; o atalho não cobre o compositor. */
+.pagina-chat .zen-chat-flutuante{display:none!important}

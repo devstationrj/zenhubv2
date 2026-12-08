@@ -1,9 +1,6 @@
 {# A gaveta do chat: as conversas com novidade. data-contador-valor alimenta o número do botão. #}
-<div class="topo-painel-topo" data-contador-valor="{{ nao_lidas }}">
-  <b>Chat rápido</b>
-  <a class="btn tiny ghost" href="{{ url('chat') }}">Abrir o chat</a>
-</div>
-<div class="zen-chat-busca"><button type="button" class="btn tiny" data-rapido-contatos>Nova conversa</button><a class="btn tiny ghost" href="/chat/reunioes/?agendar=1">Marcar reunião</a></div>
+<span data-contador-valor="{{ nao_lidas }}" hidden></span>
+<div class="zen-chat-busca"><button type="button" class="btn primary" data-rapido-contatos>Nova conversa</button><a class="btn tiny ghost" href="/chat/reunioes/?agendar=1">Marcar reunião</a></div>
 <div class="balao-lista">
 {% include "parciais/_chat_setores_fixos.html" %}
 <h3 class="chat-secao-nome zen-rapido-conversas">Conversas e grupos</h3>
