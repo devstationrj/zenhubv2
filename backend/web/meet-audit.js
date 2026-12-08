@@ -1,5 +1,5 @@
 import {randomUUID} from "node:crypto";
-const EVENTS=new Set(["original_upload","original_download","original_version","biblioteca_conceder","biblioteca_revogar","biblioteca_setor","biblioteca_excluir","sessao_revogada","presenca_negada","original_envio_invalido"]);
+const EVENTS=new Set(["original_upload","original_download","original_version","biblioteca_conceder","biblioteca_revogar","biblioteca_setor","biblioteca_excluir","sessao_revogada","presenca_negada","original_envio_invalido","sala_entrada","sala_saida","sala_encerrada","sala_midia_revogacao_falha","sala_midia_encerramento_falha","sala_rec_inicio","sala_rec_fim","sala_externo_revogado"]);
 const TYPES=new Set(["original","quadro","deck","sala"]);
 export function criarAuditoriaMeet(banco){
  const last=new Map();let pending=0;

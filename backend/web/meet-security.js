@@ -12,7 +12,7 @@ export async function revalidarPresencas(banco,salas,agora,retirar){
   for(const row of rows)valid.set(row.id_hash,row);
  }
  for(const {r,uid,p} of snapshot){
-  const s=valid.get(p.sessaoHash),active=s&&(s.usuario_id==null||!!s.is_active&&!s.senha_provisoria),matches=active&&(p.externo||Number(s.usuario_id)===uid);
+  const s=valid.get(p.sessaoHash),active=s&&(s.usuario_id==null||!!s.is_active&&!s.senha_provisoria),matches=active&&(p.externo?s.usuario_id==null:Number(s.usuario_id)===uid);
   if(!matches&&r.presentes.get(uid)===p)retirar(r,uid);
  }
 }

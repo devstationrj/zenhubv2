@@ -651,6 +651,7 @@ test("Segurança Meetings: presença por sessão e revalidação sem remover nov
  assert.equal(r.presentes.has(1),true);assert.equal(r.presentes.has(2),false);assert.equal(r.presentes.has(-1),true);assert.equal(r.presentes.has(3),false);
  const next={sessaoHash:"e",id:1};await revalidarPresencas({consultar:async()=>{r.presentes.set(1,next);return [];}},salas,"now",(room,id)=>room.presentes.delete(id));
  assert.equal(r.presentes.get(1),next);assert.equal(r.presentes.has(-1),false);
+ const guest={sessaoHash:"guest",id:-2,externo:true};r.presentes.set(-2,guest);await revalidarPresencas({consultar:async()=>[{id_hash:"guest",usuario_id:42,is_active:1}]},salas,"now",(room,id)=>room.presentes.delete(id));assert.equal(r.presentes.has(-2),false,"Sessão externa deve permanecer anônima");
 });
 test("Segurança Meetings: sinalização tipada e limites de fila",()=>{
  assert.equal(validarSinal({tipo:"offer",sdp:5}),null);assert.equal(validarSinal({tipo:"offer",sdp:"v=0"+"x".repeat(48000)}),null);
