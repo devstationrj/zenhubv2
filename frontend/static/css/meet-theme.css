@@ -415,3 +415,40 @@
  .zen-meet-hub[data-meet-ux] .meet-compact-menu[open]>.meet-compact-options{animation:meet-context-enter 130ms ease-out both}
  @keyframes meet-context-enter{from{opacity:0}to{opacity:1}}
 }
+
+/* Soft Enterprise — filtros e formulário de agendamento, sem tocar no palco. */
+.zen-meet-hub[data-meet-ux] .meet-list-filters{
+ border:0;background:transparent;border-radius:0;padding:0 0 12px;gap:8px 10px;
+ border-bottom:1px solid var(--mt-line);
+}
+.zen-meet-hub[data-meet-ux] .meet-list-filters>p{font-size:12px;color:var(--mt-muted);margin:2px 0 0}
+.zen-meet-hub[data-meet-ux] .meet-filter-disclosure>summary{
+ list-style:none;gap:8px;min-height:40px;border:0;border-radius:8px;
+ background:var(--mt-raised);color:var(--mt-ink);font-size:13px;font-weight:500;
+}
+.zen-meet-hub[data-meet-ux] .meet-filter-disclosure>summary::-webkit-details-marker{display:none}
+.zen-meet-hub[data-meet-ux] .meet-filter-disclosure>summary:hover{background:var(--mt-control)}
+.zen-meet-hub[data-meet-ux] .meet-filter-disclosure[open]>summary{background:var(--mt-selected);color:var(--mt-accent)}
+.zen-meet-hub[data-meet-ux] .meet-filter-fields{padding-top:10px;gap:10px}
+.zen-meet-hub[data-meet-ux] :is(.meet-list-filters,.zen-meet-form) .field{gap:7px}
+.zen-meet-hub[data-meet-ux] :is(.meet-list-filters,.zen-meet-form) .field>span:first-child{
+ font-size:13px;font-weight:600;color:var(--mt-muted)
+}
+.zen-meet-hub[data-meet-ux] :is(.meet-list-filters,.zen-meet-form) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=range]):not([type=color]),select,textarea),
+.meet-public-page .meet-public-card input:not([type=checkbox]):not([type=hidden]){
+ background-color:var(--mt-raised);border:1px solid var(--mt-line-strong);border-radius:9px;color:var(--mt-ink);
+}
+.zen-meet-hub[data-meet-ux] :is(.meet-list-filters,.zen-meet-form) :is(input:not([type=checkbox]):not([type=radio]),select,textarea):focus,
+.meet-public-page .meet-public-card input:focus{background-color:var(--mt-field);border-color:var(--mt-focus)}
+.zen-meet-hub[data-meet-ux] :is(input,select,textarea)[aria-invalid="true"]{border-color:var(--mt-danger-border)}
+.zen-meet-hub[data-meet-ux] .zen-meet-invite-fieldset{
+ border:0;border-top:1px solid var(--mt-line);border-radius:0;padding:12px 0 0;min-width:0;margin-inline:0;
+}
+.zen-meet-hub[data-meet-ux] .zen-meet-invite-fieldset legend{padding:0 8px 0 0;font-weight:600;color:var(--mt-ink)}
+.zen-meet-hub[data-meet-ux] .meet-filter-fields .btn{border-color:transparent;background:var(--mt-raised);border-radius:8px}
+.zen-meet-hub[data-meet-ux] .meet-filter-fields .btn:hover{background:var(--mt-control)}
+.meet-public-page .meet-public-card{border-radius:16px;box-shadow:var(--mt-shadow)}
+@media(max-width:700px){
+ .zen-meet-hub[data-meet-ux] :is(.meet-list-filters,.zen-meet-form) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea){font-size:16px}
+ .zen-meet-hub[data-meet-ux] .meet-filter-disclosure>summary,.zen-meet-hub[data-meet-ux] .meet-filter-fields .btn{min-height:44px}
+}

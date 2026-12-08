@@ -118,6 +118,33 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
      await panel.waitFor({state:"hidden"});
      assert.ok(await launcher.evaluate(el=>document.activeElement===el),"Foco retorna ao atalho");
      interactions.push("chat rápido: abrir, navegar, compositor em viewport curta, voltar e fechar");
+     // Exercitar o modal real de comandos em ambos os temas, sem alterar registros.
+     const command=page.locator("dialog[data-zen-command]");
+     const commandTrigger=page.locator("[data-zen-command-open]").first();
+     for(const theme of ["dia","noite"]){
+      await page.evaluate(theme=>window.ZenTema.escolher(theme),theme);
+      await page.waitForFunction(theme=>document.documentElement.dataset.tema===theme,theme);
+      for(const [width,height] of [[390,844],[320,568],[1440,900]]){
+       await page.setViewportSize({width,height});
+       await commandTrigger.click();
+       await command.waitFor({state:"visible"});
+       const query=command.locator("[data-zen-query]");
+       await query.fill("agenda");
+       const metrics=await command.evaluate(el=>{
+        const r=el.getBoundingClientRect(),s=getComputedStyle(el),field=el.querySelector("[data-zen-query]");
+        const f=getComputedStyle(field);
+        return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth,radius:parseFloat(s.borderTopLeftRadius),fieldRadius:parseFloat(f.borderTopLeftRadius),focus:document.activeElement===field};
+       });
+       assert.ok(metrics.left>=-1&&metrics.right<=width+1&&metrics.top>=-1&&metrics.bottom<=height+1,"Modal contido na viewport");
+       assert.ok(metrics.scrollWidth<=metrics.clientWidth+2,"Sem overflow horizontal do modal");
+       assert.equal(metrics.radius,16);assert.equal(metrics.fieldRadius,9);assert.ok(metrics.focus);
+       if(width===390)await page.screenshot({path:out+"/comandos-soft-"+theme+".png",animations:"disabled"});
+       await command.locator("[data-zen-command-close]").click();
+       await command.waitFor({state:"hidden"});
+      }
+     }
+     interactions.push("modal: busca, foco, geometria e raios em seis combinações de viewport/tema");
+
     }
     if(name==="trabalho"){
      await page.setViewportSize({width:390,height:844});
@@ -162,7 +189,7 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
  console.log("[hml-visual] "+JSON.stringify({checks:report.checks,interactions:report.interactions,rootOverflow:report.rootOverflow.map(r=>({module:r.module,width:r.width,theme:r.theme,px:r.rootOverflow})),multipleMain:report.multipleMain.map(r=>({module:r.module,width:r.width,theme:r.theme,count:r.mainCount})),unnamed:report.unnamed.map(r=>({module:r.module,width:r.width,theme:r.theme,count:r.unnamedControls.length})),failures}));
  assert.equal(results.length,plans.reduce((n,p)=>n+p.routes.length*10,0),"Todos os módulos e estados devem ser visitados");
  console.log("[hml-visual-diagnostics] "+JSON.stringify({overflow:report.rootOverflow.map(r=>({module:r.module,width:r.width,theme:r.theme,sources:r.overflowSources.slice(0,4)})),unnamed:report.unnamed.map(r=>({module:r.module,width:r.width,theme:r.theme,controls:r.unnamedControls}))}));
- assert.equal(interactions.length,3,"Fluxos interativos devem ser exercitados");
+ assert.equal(interactions.length,4,"Fluxos interativos devem ser exercitados");
  assert.deepEqual(failures,[],"Navegação e erros JavaScript são bloqueantes; achados visuais ficam no relatório");
  if(process.env.ZEN_HML_VISUAL_STRICT==="1"){assert.equal(report.rootOverflow.length,0,"Não deve haver rolagem horizontal no documento");assert.equal(report.multipleMain.length,0,"Um único landmark principal visível");assert.equal(report.unnamed.length,0,"Controles devem ter nome acessível na heurística");}
 });

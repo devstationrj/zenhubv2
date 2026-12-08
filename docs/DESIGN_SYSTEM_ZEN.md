@@ -19,3 +19,10 @@ Tokens de reuniões alinhados com portal (valores explícitos para os testes de 
 - Menus de lista, chat, quadros e menu contextual de áreas/arquivos compartilham raios, espaçamento, hover, foco e alvos de toque. Não aplicar indiscriminadamente aos seletores de cor, diálogos ou controles de mídia.
 - Fechamento externo existente preservado; Escape com retorno ao trigger, fechamento de outros menus de reunião e reset de confirmação ao fechar. Sem papel ARIA menu artificial: preserva navegação nativa por Tab e ativação de details/summary.
 - Corrigido escape duplicado na expressão regular do teste de tokens (falhou em SQLite e PG no commit 2294ff3); pares de contraste recalculados nesta rodada antes de versionar. CI integral ainda precisa executar.
+
+## Filtros, seletores, formulários e modais — Soft Enterprise
+- Campos operacionais: superfície secundária, raio 9px, espaçamento de rótulo consistente, borda funcional preservada; foco, inválido e desabilitado continuam distintos. Seletor nativo e controles de arquivo/cor/range, checkbox e radio não foram substituídos.
+- Filtros de reuniões: sem card interno, apenas divisor horizontal; ação Filtros discreta, expansão e reset nativos. Filtros de arquivos e seletores segmentados usam estado ativo azul suave, em vez de inversão preto/branco.
+- Formulários intersetoriais, chamados, agenda, pesquisa e administração herdam o padrão; campos mobile de 16px e ações principais com alvo de 44px nos agrupamentos tratados. Não reordenar campos nem alterar submissão.
+- Modais de comando, inspeção do chat e confirmação: raio 16px, sombra difusa, fundo sem blur, áreas internas mais leves; mantém confirmação explícita, sem alterar lógica de diálogo. Drawer conserva comportamento e geometria. Prévia de mídia, palco, whiteboard e canvas não foram redesenhados.
+- Auditoria Chromium acrescenta exercício do modal de comandos em seis combinações de viewport/tema, com foco, dimensões, raios e capturas. Mantém os 170 estados anteriores. A revisão de aparência real ainda exige inspeção humana; CI novo pendente.
