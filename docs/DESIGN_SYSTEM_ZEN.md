@@ -41,3 +41,8 @@ Tokens de reuniões alinhados com portal (valores explícitos para os testes de 
 - Auditoria acrescenta abertura/fechamento real de menu de usuário, estilos computados e overflow em 320px, sem executar ações sensíveis. CI e inspeção do deploy pendentes. Nenhuma alteração de logos, cálculos, permissões, backend ou mídia.
 
 - Regressão observada na rodada 590c467: auditoria do chat rápido falhou ao medir a viewport imediatamente após resize (run 48146715461), sem diagnóstico suficiente para distinguir transição de defeito persistente. Limite CSS de altura por 100dvh reforçado e teste aguarda geometria observável por até 2,5s, sem relaxar os limites; diagnóstico final inclui dimensões. Não considerar resolvido até novo CI.
+
+## App Shell e navegação global
+- Desktop: seleção discreta, botão de recolhimento integrado junto à marca, sem círculo flutuante. Logos intactos.
+- Mobile até 900px: mesmos nós de busca, chamado, notificações e tema no cabeçalho; segunda linha quando há ação de página ou aviso de leitura. Fallback de dois níveis sem JS.
+- Notificações: superfície única, ações textuais, preferências em linhas; preserva entrega, som e Web Push. CI e inspeção visual humana pendentes.

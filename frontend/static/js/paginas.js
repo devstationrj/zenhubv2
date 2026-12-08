@@ -46,7 +46,8 @@ document.querySelectorAll("[data-chegada]").forEach((el) => {
   raiz.classList.add("com-nav-alternar");
   const rotular = () => {
     const recolhida = raiz.classList.contains("nav-recolhida");
-    botao.title = recolhida ? "Abrir o menu" : "Recolher o menu";
+    botao.title = recolhida ? "Expandir menu" : "Recolher menu";
+    botao.setAttribute("aria-label", botao.title);
     botao.setAttribute("aria-expanded", recolhida ? "false" : "true");
   };
   botao.addEventListener("click", () => {
@@ -67,7 +68,7 @@ document.querySelectorAll("[data-chegada]").forEach((el) => {
   document.documentElement.classList.add("com-menu");
 
   const aberto = () => gaveta.classList.contains("aberto");
-  const focaveis = () => [...gaveta.querySelectorAll("a, button")];
+  const focaveis = () => [...gaveta.querySelectorAll("a, button")].filter(el=>!el.disabled&&el.getClientRects().length&&getComputedStyle(el).visibility!=="hidden"&&!el.closest("[hidden]"));
   function abrir() {
     gaveta.classList.add("aberto");
     fundo.classList.add("aberto");
@@ -99,4 +100,17 @@ document.querySelectorAll("[data-chegada]").forEach((el) => {
   window.matchMedia("(min-width: 901px)").addEventListener("change", (m) => {
     if (m.matches && aberto()) fechar({ devolverFoco: false });
   });
+})();
+
+/* Move the existing utilities, preserving IDs, listeners and state. */
+(() => {
+ const utilities=document.querySelector("[data-shell-tools]"),desktop=document.querySelector("[data-shell-desktop]"),mobile=document.querySelector("[data-shell-mobile]");
+ if(!utilities||!desktop||!mobile)return;
+ const mq=window.matchMedia("(max-width:900px)");
+ function layout(){
+  const destination=mq.matches?mobile:desktop;
+  if(utilities.parentElement!==destination){const focused=utilities.contains(document.activeElement)?document.activeElement:null;destination.append(utilities);focused?.focus({preventScroll:true});}
+  document.documentElement.classList.toggle("com-shell-mobile",mq.matches);
+ }
+ mq.addEventListener("change",layout);layout();
 })();
