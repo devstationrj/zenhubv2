@@ -39,3 +39,5 @@ Tokens de reuniões alinhados com portal (valores explícitos para os testes de 
 - Demandas, chamados e usuários: cabeçalhos discretos, linhas divisórias, estados textuais preservados, rolagem local e densidade compacta mantidas.
 - Administração: abas lineares, ações de usuário sem caixas individuais. Menu continua inline para evitar corte em tabela rolável; excluir e bloquear conservam regras e confirmação existente. Filtros e ações complementares usam hierarquia secundária/utilitária.
 - Auditoria acrescenta abertura/fechamento real de menu de usuário, estilos computados e overflow em 320px, sem executar ações sensíveis. CI e inspeção do deploy pendentes. Nenhuma alteração de logos, cálculos, permissões, backend ou mídia.
+
+- Regressão observada na rodada 590c467: auditoria do chat rápido falhou ao medir a viewport imediatamente após resize (run 48146715461), sem diagnóstico suficiente para distinguir transição de defeito persistente. Limite CSS de altura por 100dvh reforçado e teste aguarda geometria observável por até 2,5s, sem relaxar os limites; diagnóstico final inclui dimensões. Não considerar resolvido até novo CI.

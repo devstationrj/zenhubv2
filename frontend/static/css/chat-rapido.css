@@ -76,7 +76,7 @@
  .zen-chat-flutuante{right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom))}
  .zen-chat-flutuante>.zen-chat-painel{
   position:fixed;inset:var(--zen-chat-vv-top,0px) 0 auto;
-  width:100%;height:var(--zen-chat-vv-height,100dvh);max-height:none;
+  width:100%;height:min(100dvh,var(--zen-chat-vv-height,100dvh));max-height:100dvh;
   border:0;border-radius:0;box-shadow:none;z-index:80;
   padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);
   box-sizing:border-box;

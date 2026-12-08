@@ -106,8 +106,16 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
      await input.fill("Mensagem fictícia não enviada");
      for(const [width,height] of [[390,844],[320,568],[390,400]]){
       await page.setViewportSize({width,height});
+      // A VisualViewport emite resize de forma assíncrona. Aguardar o
+      // layout observável, mantendo a mesma condição de geometria bloqueante.
+      await page.waitForFunction(({width,height})=>{
+       const p=document.querySelector(".zen-chat-painel"),f=p?.querySelector(".zen-rapido-form textarea");
+       if(!p||!f)return false;
+       const b=p.getBoundingClientRect(),r=f.getBoundingClientRect();
+       return b.width>0&&r.height>0&&b.x>=-1&&b.right<=width+1&&r.bottom<=height+1;
+      },{width,height},{timeout:2500});
       const bounds=await panel.boundingBox(),field=await input.boundingBox();
-      assert.ok(bounds&&field&&bounds.x>=-1&&bounds.x+bounds.width<=width+1&&field.y+field.height<=height+1,"Painel e compositor dentro da viewport");
+      assert.ok(bounds&&field&&bounds.x>=-1&&bounds.x+bounds.width<=width+1&&field.y+field.height<=height+1,"Painel e compositor dentro da viewport "+JSON.stringify({width,height,bounds,field}));
       assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+2),"Sem overflow horizontal do chat rápido");
      }
      await page.setViewportSize({width:390,height:844});
