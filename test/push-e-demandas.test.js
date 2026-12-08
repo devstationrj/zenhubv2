@@ -78,7 +78,7 @@ describe("as demandas no sino", () => {
     assert.match(daBia[0].texto, /Ana Lima atribuiu “Arte do carrossel” a você/);
     const gaveta = (await bia.get("/notificacoes/?parcial=sino")).texto;
     assert.match(gaveta, /data-contador-valor="1"/);
-    assert.match(gaveta, /📋[\s\S]*atribuiu “Arte do carrossel” a você/);
+    assert.match(gaveta, /tipo-demanda[\s\S]*class="notif-icone"[^>]*>[\s\S]*<svg[\s\S]*atribuiu “Arte do carrossel” a você/);
     assert.match(gaveta, /data-push [^>]*data-push-chave="\/push\/chave\/"[^>]*data-push-ativo="1"/, "o botao do celular, ligado no servidor");
     assert.equal((await bia.get(`/notificacoes/${daBia[0].id}/abrir/`)).local, `/demandas/cartoes/${cartao}/`);
     assert.match((await bia.get("/notificacoes/?parcial=sino")).texto, /data-contador-valor="0"/);

@@ -744,3 +744,16 @@ body.sem-ceu #ceu{display:none !important}
 
 .form-campos input[type="file"]::file-selector-button:hover{background:var(--surface-4)}
 @media(forced-colors:active){.form-campos input[type="file"]::file-selector-button{border-color:ButtonText}}
+
+/* Soft filled fields: one functional baseline, not a contrasting full frame. */
+:root{--zen-input-fill:#f1f4f8;--zen-input-edge:#7b8797}
+:root[data-tema="noite"]{--zen-input-fill:#272f3b;--zen-input-edge:#78869a}
+.field :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=color]):not([type=button]):not([type=submit]):not([type=reset]),select,textarea){
+ background-color:var(--zen-input-fill);border-color:transparent;border-bottom-color:var(--zen-input-edge);
+ border-radius:9px;box-shadow:none;
+}
+.field :is(input,select,textarea):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=color]):focus{
+ border-color:var(--accent);box-shadow:var(--foco);
+}
+.field :is(input,select,textarea)[aria-invalid="true"]{border-color:var(--crit)}
+@media(forced-colors:active){.field :is(input,select,textarea){border-color:ButtonText}.field :is(input,select,textarea):focus{outline:2px solid Highlight}}

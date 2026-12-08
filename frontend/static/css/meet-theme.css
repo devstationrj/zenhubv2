@@ -569,3 +569,50 @@
 .zen-meet-hub[data-meet-ux] .meet-hub-meta .btn{border-color:transparent;box-shadow:none}
 .meet-room[data-meet-ux] .whiteboard-properties summary:hover{background:var(--mt-hover)}
 @media(forced-colors:active){.meet-room[data-meet-ux] :is(.meet-pre-toggles .btn,.whiteboard-properties summary,.wb-view-switch button,.wb-share){border-color:ButtonText}}
+
+/* Create meeting: calm filled fields and whitespace-led sections.
+   A one-pixel baseline retains the functional 3:1 boundary in both themes. */
+:root{--mt-field-edge:#7b8797}
+:root[data-tema="noite"]{--mt-field-edge:#78869a}
+.zen-meet-hub[data-meet-ux] :is(.zen-meet-form,.meet-list-filters) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=range]):not([type=color]):not([type=submit]):not([type=button]),select,textarea){
+ border-color:transparent;border-bottom-color:var(--mt-field-edge);
+ background-color:var(--mt-raised);border-radius:9px;box-shadow:none;
+}
+.zen-meet-hub[data-meet-ux] :is(.zen-meet-form,.meet-list-filters) :is(input,select,textarea):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=color]):focus{
+ border-color:var(--mt-focus);box-shadow:0 0 0 2px var(--mt-focus);
+}
+.zen-meet-hub[data-meet-ux] :is(.zen-meet-form,.meet-list-filters) :is(input,select,textarea)[aria-invalid="true"]{border-color:var(--mt-danger-border)}
+.zen-meet-hub[data-meet-ux] .invite-step{border-bottom:0;padding-block:20px 26px;gap:14px}
+.zen-meet-hub[data-meet-ux] .invite-step+.invite-step{padding-top:22px}
+.zen-meet-hub[data-meet-ux] .invite-step>header{gap:10px}
+.zen-meet-hub[data-meet-ux] .invite-step-number{background:transparent;color:var(--mt-accent);width:24px;height:24px}
+.zen-meet-hub[data-meet-ux] .invite-directory .zen-meet-invite-toolbar{border:0;padding:8px 0;align-items:center}
+.zen-meet-hub[data-meet-ux] .invite-directory .zen-meet-invite-group{border:0;border-radius:9px}
+.zen-meet-hub[data-meet-ux] .invite-directory .zen-meet-invites{gap:3px;padding-inline:0 4px;scrollbar-width:thin}
+.zen-meet-hub[data-meet-ux] .invite-directory .zen-meet-invite-group>summary{padding-inline:10px;min-height:44px}
+.zen-meet-hub[data-meet-ux] .invite-directory .zen-meet-invite-group[open]{background:var(--mt-raised)}
+.zen-meet-hub[data-meet-ux] .invite-review{border-radius:16px;padding:18px}
+.zen-meet-hub[data-meet-ux] .invite-review .invite-self,.zen-meet-hub[data-meet-ux] .invite-selected-person{border:0}
+.zen-meet-hub[data-meet-ux] .zen-availability{border:0;padding:0;gap:6px}
+.zen-meet-hub[data-meet-ux] .zen-availability>button{
+ background:transparent;color:var(--mt-accent);border:0;padding:6px 0;min-height:36px;justify-content:flex-start;
+}
+.zen-meet-hub[data-meet-ux] .zen-availability>button:hover:not(:disabled){color:var(--mt-accent-hover);background:transparent;text-decoration:underline}
+.zen-meet-hub[data-meet-ux] .zen-availability>button svg{width:16px;height:16px;flex:none}
+.zen-meet-hub[data-meet-ux] .zen-availability :is([data-zen-availability-status],[data-zen-availability-people],[data-zen-availability-options]):empty{display:none}
+.zen-meet-hub[data-meet-ux] .zen-meet-capacity{min-width:0;max-width:76ch;color:var(--mt-muted);font-size:13px;line-height:1.6}
+.zen-meet-hub[data-meet-ux] .zen-meet-capacity>summary{list-style:none;display:flex;align-items:center;gap:8px;cursor:pointer;padding:6px 0;border:0;border-radius:7px;color:var(--mt-muted)}
+.zen-meet-hub[data-meet-ux] .zen-meet-capacity>summary::-webkit-details-marker{display:none}
+.zen-meet-hub[data-meet-ux] .zen-meet-capacity>summary:hover{color:var(--mt-ink)}
+.zen-meet-hub[data-meet-ux] .zen-meet-capacity>summary svg{width:16px;height:16px;flex:none}
+.zen-meet-hub[data-meet-ux] .zen-meet-capacity>summary .zen-capacity-chevron{margin-left:auto;transition:transform 140ms ease}
+.zen-meet-hub[data-meet-ux] .zen-meet-capacity[open]>summary .zen-capacity-chevron{transform:rotate(180deg)}
+.zen-meet-hub[data-meet-ux] .zen-meet-form .zen-meet-capacity-note{border:0;padding:4px 0 0 24px;margin:0;font-size:12px;line-height:1.65}
+@media(max-width:700px){
+ .zen-meet-hub[data-meet-ux] .invite-step{padding-block:14px 20px;gap:12px}
+ .zen-meet-hub[data-meet-ux] .invite-step+.invite-step{padding-top:14px}
+ .zen-meet-hub[data-meet-ux] .zen-availability>button,.zen-meet-hub[data-meet-ux] .zen-meet-capacity>summary{min-height:44px}
+ .zen-meet-hub[data-meet-ux] .invite-review{padding:14px}
+}
+@media(forced-colors:active){.zen-meet-hub[data-meet-ux] :is(.zen-meet-form,.meet-list-filters) :is(input,select,textarea){border-color:ButtonText}}
+@media(prefers-reduced-motion:reduce){.zen-meet-capacity .zen-capacity-chevron{transition:none}}

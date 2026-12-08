@@ -208,7 +208,18 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
         const choice=el.querySelector(".zen-choice"),group=el.querySelector("[data-meet-group]"),review=el.querySelector(".invite-review");
         return {choice:getComputedStyle(choice).borderTopWidth,group:getComputedStyle(group).borderTopWidth,review:getComputedStyle(review).borderTopWidth,overflow:document.documentElement.scrollWidth-innerWidth};
        });
-       assert.equal(styles.choice,"0px");assert.equal(styles.group,"0px");assert.equal(styles.review,"0px");assert.ok(styles.overflow<=2,"Nova reunião sem overflow horizontal");
+       assert.equal(styles.choice,"0px");assert.equal(styles.group,"0px");assert.equal(styles.review,"0px");
+       const field=form.locator('input[name="titulo"]');
+       await now.focus();
+       const fieldStyle=await field.evaluate(el=>{const s=getComputedStyle(el);return {top:s.borderTopColor,bottom:s.borderBottomColor};});
+       assert.ok(["transparent","rgba(0, 0, 0, 0)"].includes(fieldStyle.top),"Campo sem moldura externa");
+       assert.ok(!["transparent","rgba(0, 0, 0, 0)"].includes(fieldStyle.bottom),"Linha funcional visível");
+       await field.focus();assert.ok(await field.evaluate(el=>getComputedStyle(el).borderTopColor!==getComputedStyle(el).backgroundColor&&getComputedStyle(el).boxShadow!=="none"),"Foco do campo visível");
+       await now.focus();
+       const capacity=form.locator(".zen-meet-capacity");
+       if(await capacity.evaluate(el=>el.open))await capacity.locator("summary").click();
+       await capacity.locator("summary").click();assert.ok(await capacity.evaluate(el=>el.open));
+       await capacity.locator("summary").click();assert.ok(!(await capacity.evaluate(el=>el.open)));assert.ok(styles.overflow<=2,"Nova reunião sem overflow horizontal");
        if(width===390)await page.screenshot({path:out+"/nova-reuniao-soft-"+theme+".png",animations:"disabled"});
       }
      }

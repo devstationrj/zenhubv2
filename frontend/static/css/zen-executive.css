@@ -357,11 +357,11 @@ html[data-zen-density="compact"] .area-trabalho .zen-day-row{padding:7px 0}
 :root{
  --zen-field-radius:9px;--zen-modal-radius:16px;
  --zen-modal-shadow:0 16px 48px rgba(25,36,53,.15),0 3px 12px rgba(25,36,53,.07);
- --zen-field-bg:var(--surface-2);--zen-field-line:var(--line-strong);
+ --zen-field-bg:var(--zen-input-fill);--zen-field-line:var(--zen-input-edge);
 }
 :root[data-tema="noite"]{--zen-modal-shadow:0 16px 48px #0006,0 3px 12px #0003}
 .area-trabalho:not(.pagina-reuniao) :is(.form-pagina,.corp-form,.ti-form,.zen-search-form,.corp-filtros,.zen-filter-tools,.usuarios-busca-filtros,.agenda-filtro-equipes,.zen-command,.zen-chat-inspect,.acao-dialogo,.zen-drawer) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=range]):not([type=color]):not([type=submit]):not([type=button]):not([type=reset]),select,textarea){
- background-color:var(--zen-field-bg);border:1px solid var(--zen-field-line);border-radius:var(--zen-field-radius);
+ background-color:var(--zen-field-bg);border:1px solid transparent;border-bottom-color:var(--zen-field-line);border-radius:var(--zen-field-radius);
  color:var(--ink);box-shadow:none;
 }
 .area-trabalho:not(.pagina-reuniao) :is(.form-pagina,.corp-form,.ti-form,.zen-search-form,.corp-filtros,.zen-filter-tools,.usuarios-busca-filtros,.agenda-filtro-equipes,.zen-command,.zen-chat-inspect,.acao-dialogo,.zen-drawer) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=range]):not([type=color]):not([type=submit]):not([type=button]):not([type=reset]),select,textarea):focus{
@@ -681,3 +681,8 @@ html[data-zen-density="compact"] .area-trabalho :is(.corp-kpis,.ti-kpis) .zen-kp
 .area-trabalho:not(.pagina-reuniao):not(.pagina-chat) .sectionhead>p{margin-block:0}
 .area-trabalho:not(.pagina-reuniao):not(.pagina-chat) .panel>header .btn{align-self:center}
 .area-trabalho .acao-dialogo .acao-dialogo-confirmar:hover:not(:disabled){border-color:transparent}
+
+/* Keep a visible focus and validation ring in the scoped fields above. */
+@media(forced-colors:active){
+ .area-trabalho:not(.pagina-reuniao) :is(.form-pagina,.corp-form,.ti-form,.zen-search-form,.corp-filtros,.zen-filter-tools,.usuarios-busca-filtros,.agenda-filtro-equipes,.zen-command,.zen-chat-inspect,.acao-dialogo,.zen-drawer) :is(input,select,textarea){border-color:ButtonText}
+}

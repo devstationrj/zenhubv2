@@ -56,3 +56,8 @@ Tokens de reuniões alinhados com portal (valores explícitos para os testes de 
 
 - Segunda passagem: seletor de arquivo, pré-entrada, propriedades e modos do quadro, botão de ações no hub de reuniões; estados e bordas funcionais permanecem. Espaçamentos de cabeçalhos alinhados sem ampliar densidade compacta ou palco.
 - Auditoria de cada estado registra quantidade de .btn visíveis e contornos remanescentes (diagnóstico, não presume que toda borda seja defeito); teste bloqueante verifica CTA de reunião sem contorno decorativo. Acrescenta teste de App Shell móvel/desktop, sino e retorno de foco. Resultados ainda pendentes.
+
+## Campos preenchidos e fluxo de reunião sem molduras
+- Campos de texto, datas e seletores operacionais usam superfície tonal e uma única linha funcional inferior, em vez de moldura de alto contraste. Pares linha/superfície e linha/fundo calculados acima de 3:1 nos dois temas; foco completo, erros e modo alto contraste preservados. Não alterar checkbox, arquivo, cor, range ou geometria do palco.
+- Nova reunião: etapas e diretório separados por espaço, setores sem divisórias repetidas, realce suave ao expandir; resumo com raio 16px. Disponibilidade como ação textual com ícone, resultados vazios não reservam espaço. Capacidade P2P visível em resumo, regras completas em disclosure nativo. Nenhum limite, regra de acesso ou lógica alterada.
+- Auditoria verifica borda superior transparente, linha inferior, foco e expansão/fechamento de capacidade. Corrigida expectativa antiga de emoji no teste de notificação (falhou nas duas bases no run 48149733442), mantendo a verificação do tipo, SVG e conteúdo. CI e inspeção real pendentes.
