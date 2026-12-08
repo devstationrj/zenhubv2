@@ -47,7 +47,8 @@ jobs:
           retention-days: 7
 
   compatibilidade:
-    if: github.event_name == 'workflow_dispatch' && inputs.navegadores_extras && github.ref == 'refs/heads/prep-producao-05-1'
+    # Explicit opt-in for a single validation commit, or manual dispatch.
+    if: github.ref == 'refs/heads/prep-producao-05-1' && ((github.event_name == 'workflow_dispatch' && inputs.navegadores_extras) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[validar-navegadores]')))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:

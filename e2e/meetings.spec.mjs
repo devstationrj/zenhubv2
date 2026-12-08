@@ -41,7 +41,8 @@ async function requestFor(page, action, trigger) {
     } catch { return false; }
   }, {timeout:20000});
   const [response] = await Promise.all([waiting, trigger()]);
-  assert.ok(response.ok(), action+" HTTP "+response.status()+" "+await response.text());
+  // A successful 204 has no body; Chromium may already have discarded it.
+  if(!response.ok())assert.fail(action+" HTTP "+response.status()+" "+await response.text().catch(()=>"(corpo indisponível)"));
   return response.status() === 204 ? null : response.json();
 }
 async function drag(page, s, start, end, during) {
