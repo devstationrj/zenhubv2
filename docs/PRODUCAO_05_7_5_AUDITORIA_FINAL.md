@@ -30,3 +30,6 @@ Antes, POST ler-todas marcava todos os avisos de agenda/demanda da conta, mesmo 
 - Manter Render estável separado. RC pode ser preparada como artefato de homologação sem afirmar prontidão produtiva; não publicar 1.0 como homologada sem evidências.
 
 Nenhum deploy, migração de dados reais, ativação de serviços, contratação ou mudança de limites nesta rodada. Auditoria é revisão dirigida de código e evidências; não é pentest, certificação, execução manual de todos os módulos ou auditoria jurídica.
+
+## Revalidação F01
+Commit 67b5d1a: SQLite e PostgreSQL 910/912 cada, uma falha e um skip em cada; Chromium 10/10 aprovado. A falha era do cenário de teste: tornar item pessoal exclui avisos antigos explicitamente em notificarAgenda por privacidade. Não remover essa regra. O teste agora retira temporariamente a associação à equipe (fixture SQL em banco descartável), verifica que o aviso continua inacessível e não lido, restaura associação em finally e confirma leitura autorizada. O teste original de exclusão ao tornar pessoal continua existente. Novo CI necessário. A preservação vale para avisos ainda existentes; não se restauram avisos apagados por política de privacidade.

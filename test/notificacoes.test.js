@@ -163,16 +163,25 @@ test("so a propria conta acompanha seu sino por SSE", async () => {
 });
 
 
-test("05.7.5: ler todas não altera aviso de registro privado e mantém aviso após devolver acesso",async()=>{
+test("05.7.5: ler todas preserva aviso após perda temporária do vínculo com a equipe",async()=>{
   const item=await criar({titulo:"Agenda com acesso restaurável"});
   const aviso=(await de(contas.bia)).find(n=>n.link===`/agenda/${item.id}/`);
   assert.ok(aviso);assert.equal(Number(aviso.lida),0);
-  assert.equal((await editar(item,{visibilidade:"pessoal",equipe:""})).status,302);
-  assert.equal((await bia.get(`/notificacoes/${aviso.id}/abrir/`)).status,404);
-  assert.equal((await bia.post("/notificacoes/ler-todas/",{},fundo)).status,204);
-  assert.equal(Number((await app.banco.um("SELECT lida FROM core_notificacao WHERE id=?",[aviso.id])).lida),0);
-  const atualizado=await app.banco.um("SELECT * FROM core_itemagenda WHERE id=?",[item.id]);
-  assert.equal((await editar(atualizado)).status,302);
+  const pessoa=await app.banco.um("SELECT id FROM core_responsavel WHERE usuario_id=?",[contas.bia]);
+  // Simula a retirada temporária do vínculo, não a conversão do item em pessoal:
+  // a segunda ação apaga deliberadamente avisos antigos por privacidade.
+  await app.banco.executar("DELETE FROM core_equipemembro WHERE equipe_id=? AND pessoa_id=?",[design.id,pessoa.id]);
+  try{
+    assert.equal((await bia.get(`/agenda/${item.id}/`)).status,404);
+    assert.equal((await bia.get(`/notificacoes/${aviso.id}/abrir/`)).status,404);
+    assert.doesNotMatch((await bia.get("/notificacoes/")).texto,/Agenda com acesso restaurável/);
+    assert.equal((await bia.post("/notificacoes/ler-todas/",{},fundo)).status,204);
+    const preservado=await app.banco.um("SELECT lida FROM core_notificacao WHERE id=?",[aviso.id]);
+    assert.ok(preservado);assert.equal(Number(preservado.lida),0);
+  }finally{
+    await app.banco.inserir("core_equipemembro",{equipe_id:design.id,pessoa_id:pessoa.id},{retorno:null});
+  }
+  assert.equal((await bia.get(`/agenda/${item.id}/`)).status,200);
   assert.match((await bia.get("/notificacoes/")).texto,/Agenda com acesso restaurável/);
   assert.equal((await bia.get(`/notificacoes/${aviso.id}/abrir/`)).status,302);
   assert.equal(Number((await app.banco.um("SELECT lida FROM core_notificacao WHERE id=?",[aviso.id])).lida),1);
