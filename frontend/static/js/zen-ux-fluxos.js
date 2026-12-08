@@ -5,6 +5,14 @@
   function filter(root){
     const input=root.querySelector('[data-zen-filter]');
     if(!input)return;
+    const tools=input.closest('.zen-filter-tools');
+    let clear=tools?.querySelector('[data-zen-filter-clear]');
+    if(tools&&!clear){
+      clear=document.createElement('button');clear.type='button';clear.className='btn ghost';
+      clear.dataset.zenFilterClear='1';clear.textContent='Limpar';clear.setAttribute('aria-label','Limpar busca');
+      clear.hidden=true;input.after(clear);
+    }
+    if(clear)clear.hidden=!input.value;
     const q=terms(input.value);
     const rows=[...root.querySelectorAll('[data-zen-filter-row]')];
     let shown=0;
@@ -18,9 +26,12 @@
       group.classList.toggle('zen-filter-hidden',q.length>0&&!group.querySelector('[data-zen-filter-row]:not(.zen-filter-hidden)'));
     }
     const status=root.querySelector('[data-zen-filter-count]');
-    if(status)status.textContent=q.length?shown+' de '+rows.length+' resultados':rows.length+' registros disponíveis';
+    const count=q.length?shown+' de '+rows.length+' resultados':rows.length+' registros disponíveis';
+    if(status&&status.textContent!==count)status.textContent=count;
     const empty=root.querySelector('[data-zen-filter-empty]');
     if(empty)empty.hidden=!q.length||shown!==0;
+    const placeholder=root.querySelector('[data-zen-empty-unfiltered]');
+    if(placeholder)placeholder.hidden=q.length>0;
   }
   const setup=()=>document.querySelectorAll('[data-zen-filter-root]').forEach(filter);
   document.addEventListener('input',event=>{
@@ -30,6 +41,13 @@
       const output=input.parentElement.querySelector('[data-zen-length-count]');
       if(output)output.textContent=input.value.length+' / '+input.maxLength+' caracteres';
     }
+  });
+  document.addEventListener('click',event=>{
+    const clear=event.target.closest?.('[data-zen-filter-clear]');
+    if(!clear)return;
+    const input=clear.closest('[data-zen-filter-root]')?.querySelector('[data-zen-filter]');
+    if(!input)return;
+    input.value='';input.focus();input.dispatchEvent(new Event('input',{bubbles:true}));
   });
   document.addEventListener('vivo:depois',setup,true);
   const forms=[...document.querySelectorAll('form[data-zen-dirty]')];

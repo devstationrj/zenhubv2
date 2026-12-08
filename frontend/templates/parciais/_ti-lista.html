@@ -1,7 +1,7 @@
 <div data-zen-drawer-refresh="chamados">{% if linhas | length %}
 <div data-zen-filter-root><div class="zen-filter-tools"><input type="search" data-zen-filter aria-label="Buscar por protocolo, assunto, responsável ou status" placeholder="Buscar por protocolo, assunto, responsável ou status" autocomplete="off"><small data-zen-filter-count role="status"></small></div><div class="tablewrap" tabindex="0" role="region" aria-label="Tabela de chamados">
   <table class="ti-tabela">
-    <thead><tr><th>Chamado</th><th>Área / tipo</th><th>Status</th><th>Prioridade</th><th>Responsável</th><th>Atualizado</th></tr></thead>
+    <thead><tr><th scope="col">Chamado</th><th scope="col">Área / tipo</th><th scope="col">Status</th><th scope="col">Prioridade</th><th scope="col">Responsável</th><th scope="col">Atualizado</th></tr></thead>
     <tbody>
       {% for c in linhas %}
       <tr data-zen-filter-row>

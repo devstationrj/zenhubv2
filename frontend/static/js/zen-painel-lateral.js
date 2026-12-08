@@ -38,14 +38,18 @@
     controller?.abort();controller=new AbortController();const request=++sequence;
     const target=new URL(u.href);
     if(expected==='agenda')target.searchParams.set('painel','1');
-    statusText('Carregando registro…');body.replaceChildren();
+    statusText('Carregando registro…');body.replaceChildren();body.setAttribute('aria-busy','true');
+    const skeleton=document.createElement('div');skeleton.className='zen-drawer-skeleton';skeleton.setAttribute('aria-hidden','true');
+    for(let i=0;i<6;i++)skeleton.append(document.createElement('span'));
+    body.append(skeleton);
     try{
       const response=await fetch(target,{credentials:'same-origin',cache:'no-store',signal:controller.signal});
       const html=await response.text();if(request!==sequence||!panel.open)return;
       const fragment=response.ok?parse(html,expected):null;
       if(!fragment){statusText(response.status===404?'Registro indisponível ou sem acesso.':'Não foi possível abrir o painel. Use a página completa.',true);return;}
-      mount(fragment,expected);statusText('');
-    }catch(e){if(e.name!=='AbortError'&&request===sequence)statusText('Falha de conexão. Abra a página completa ou tente novamente.',true);}
+      mount(fragment,expected);statusText('');return true;
+    }catch(e){if(e.name!=='AbortError'&&request===sequence)statusText('Falha de conexão. Abra a página completa ou tente novamente.',true);return false;}
+    finally{if(request===sequence){skeleton.remove();body.removeAttribute('aria-busy');}}
   }
   async function refreshList(){
     const regions=[...document.querySelectorAll('[data-zen-drawer-refresh]')];
@@ -65,7 +69,7 @@
   function close(){if(saving||!confirmDirty())return;panel.close();}
   window.addEventListener('beforeunload',e=>{if(panel.open&&(dirty||saving)){e.preventDefault();e.returnValue='';}});
   panel.addEventListener('cancel',e=>{e.preventDefault();close();});
-  panel.addEventListener('close',()=>{controller?.abort();sequence++;body.replaceChildren();dirty=false;if(origin?.isConnected)origin.focus();if(changed)refreshList();changed=false;});
+  panel.addEventListener('close',()=>{controller?.abort();sequence++;body.replaceChildren();body.removeAttribute('aria-busy');dirty=false;if(origin?.isConnected)origin.focus();if(changed)refreshList();changed=false;});
   panel.querySelector('[data-zen-drawer-close]').addEventListener('click',close);
   document.addEventListener('click',e=>{
     const a=e.target.closest('a[data-zen-drawer-open]');
@@ -102,7 +106,7 @@
       const dest=local(r.url);
       if(!r.ok){const message=r.headers.get('content-type')?.includes('text/plain')?html.trim().slice(0,240):'Não foi possível salvar. Confira as permissões ou os dados.';statusText(message,true);return;}
       if(r.redirected&&dest?.pathname===current.pathname){
-        changed=true;dirty=false;await load(current,type);if(body.childElementCount)statusText('Alterações salvas.');
+        changed=true;dirty=false;if(await load(current,type))statusText('Alterações salvas.');
       }else if(editing&&dest?.pathname===action.pathname){
         const fragment=parse(html,'agenda-edit');if(fragment){mount(fragment,'agenda-edit');dirty=true;statusText('Confira as validações do formulário antes de salvar.',true);}else statusText('Resposta inesperada. Abra a página completa.',true);
       }else{statusText('Não foi possível confirmar o salvamento. Confira o registro na página completa.',true);}

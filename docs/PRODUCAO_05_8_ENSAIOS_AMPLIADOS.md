@@ -20,3 +20,13 @@ Carga adicional 80 contas por 120s. O ensaio de duas horas permanece local e req
 - Escopo deliberadamente restrito; não oculta overflow do documento, não altera permissões, rotas, mídia ou lógica do produto. Teste ampliado para 170 combinações (320/390/768/1440/1920, ambos temas). Gate estrito passa a bloquear overflow, landmarks incorretos e nomes ausentes. Capturas mantidas em 390 e 1920.
 - Diretriz de design: ações primárias inequívocas; navegação secundária discreta; cor semântica para estado, não decoração; tabelas sem perda de dados; consistência de foco e densidade. Não declarar conformidade WCAG nem aprovação visual humana sem revisão.
 - Resultado da nova rodada pendente no momento do commit. Manter Render estável e RC principal intactos até integração revisada.
+
+## 05.8.7 A–G — consolidação do produto
+- A: 170 estados, zero overflow, main duplicado, controles sem nome ou falhas de navegação (run 48114258832). SQLite/PostgreSQL aprovados (48114258981).
+- B: tokens compartilhados de espaçamento, tamanho de texto, altura de controle, foco e movimento, aproveitando as cores semânticas existentes; sem criar um segundo tema.
+- C: ações textuais inequívocas, estados de foco e selecionado uniformes, limpar busca com nome acessível; preservar ícones e menus funcionais existentes, sem substituir todos indiscriminadamente.
+- D: formulários e filtros operacionais com alinhamento e tipografia consistentes, cabeçalhos de tabela com scope, feedback de resultados sem anúncios redundantes; botão limpar restaura lista e foco. Não muda autorização nem consulta servidor.
+- E: skeleton apenas durante requisição real do drawer, aria-busy na região e remoção inclusive em erro/cancelamento; estado vazio sem bordas decorativas, preferência por movimento reduzido; corrige confirmação de salvamento que poderia aparecer após recarga falhar.
+- F: estados de ferramenta e foco de Presenter e quadro alinhados ao tema de reunião. Sem modificar coordenadas do canvas, mídia, geometria ou importação. CI E2E integral e smokes Firefox/WebKit habilitados nesta branch para esta revisão.
+- G: gate de 170 estados, mais interações de busca e drawer; teste verifica limpeza de busca, retorno de foco, skeleton e aria-busy. Capturas existentes continuam disponíveis. Resultado do novo commit ainda a confirmar; inspeção humana, zoom real, leitor de tela e teste de dispositivos físicos permanecem pendentes.
+- Não é reescrita do design system nem redesign completo de todos os módulos. Mantém estabilidade e consistência; não há deploy, contratação nem tag.

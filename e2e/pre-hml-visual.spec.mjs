@@ -13,7 +13,7 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
  await popularDemoCorporativa(s.banco,{senha:SENHA,senhaAdmin:SENHA,umaVez:true});
  browser=await chromium.launch({headless:true});
  await mkdir(out,{recursive:true});
- const results=[],failures=[];
+ const results=[],failures=[],interactions=[];
  const plans=[
   {user:"demo.admin",routes:[["visao","/"],["organograma","/equipe/"],["agenda","/agenda/"],["demandas","/demandas/"],["projetos","/projetos/"],["arquivos","/arquivos/"],["chat","/chat/"],["reunioes","/chat/reunioes/"],["notificacoes","/notificacoes/"],["administracao","/administracao/"],["monitoramento","/administracao/monitoramento/"]]},
   {user:"demo.marketing",routes:[["trabalho","/trabalho/"],["chamados","/chamados/"],["meu-dia","/meu-dia/"]]},
@@ -88,14 +88,50 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
       if(width===1920||width===390)await page.screenshot({path:out+"/"+name+"-"+width+"-"+theme+".png",animations:"disabled",timeout:15000});
      }
     }
+    if(name==="trabalho"){
+     await page.setViewportSize({width:390,height:844});
+     const root=page.locator("[data-zen-filter-root]").first();
+     const input=root.locator("[data-zen-filter]");
+     const rows=root.locator("[data-zen-filter-row]");
+     const total=await rows.count();
+     assert.ok(total>0,"Fixture de trabalho com demandas");
+     await input.fill("zzznuncaencontrado-05-8-7");
+     await root.locator("[data-zen-filter-empty]").waitFor({state:"visible"});
+     assert.equal(await rows.filter({visible:true}).count(),0);
+     const clear=root.getByRole("button",{name:"Limpar busca"});
+     await clear.click();
+     assert.equal(await input.inputValue(),"");
+     assert.equal(await rows.filter({visible:true}).count(),total);
+     assert.ok(await input.evaluate(el=>document.activeElement===el),"Foco volta à busca");
+     await root.locator("[data-zen-filter-empty]").waitFor({state:"hidden"});
+     interactions.push("filtro: busca vazia, limpar, restaurar registros e foco");
+     const link=root.locator("a[data-zen-drawer-open]").first();
+     const target=new URL(await link.getAttribute("href"),s.base);
+     await page.route(url=>url.pathname===target.pathname,async route=>{
+      await new Promise(resolve=>setTimeout(resolve,350));await route.continue();
+     });
+     await link.click();
+     const dialog=page.locator("[data-zen-drawer]");
+     await dialog.waitFor({state:"visible"});
+     await dialog.locator(".zen-drawer-skeleton").waitFor({state:"visible"});
+     assert.equal(await dialog.locator("[data-zen-drawer-body]").getAttribute("aria-busy"),"true");
+     await dialog.locator("[data-zen-drawer-content]").waitFor({state:"visible"});
+     await dialog.locator(".zen-drawer-skeleton").waitFor({state:"hidden"});
+     assert.equal(await dialog.locator("[data-zen-drawer-body]").getAttribute("aria-busy"),null);
+     await page.keyboard.press("Escape");
+     await dialog.waitFor({state:"hidden"});
+     assert.ok(await link.evaluate(el=>document.activeElement===el),"Foco retorna ao registro");
+     interactions.push("drawer: skeleton, aria-busy, conteúdo e retorno de foco");
+    }
    }
   }finally{await context.close();}
  }
- const report={scope:"Chromium headless; dados fictícios; heurística DOM, não certificação WCAG",checks:results.length,rootOverflow:results.filter(r=>r.rootOverflow>2),multipleMain:results.filter(r=>r.mainCount!==1||r.nestedMain),unnamed:results.filter(r=>r.unnamedControls.length),failures,results};
+ const report={scope:"Chromium headless; dados fictícios; heurística DOM, não certificação WCAG",checks:results.length,interactions,rootOverflow:results.filter(r=>r.rootOverflow>2),multipleMain:results.filter(r=>r.mainCount!==1||r.nestedMain),unnamed:results.filter(r=>r.unnamedControls.length),failures,results};
  await writeFile(out+"/auditoria.json",JSON.stringify(report,null,2));
- console.log("[hml-visual] "+JSON.stringify({checks:report.checks,rootOverflow:report.rootOverflow.map(r=>({module:r.module,width:r.width,theme:r.theme,px:r.rootOverflow})),multipleMain:report.multipleMain.map(r=>({module:r.module,width:r.width,theme:r.theme,count:r.mainCount})),unnamed:report.unnamed.map(r=>({module:r.module,width:r.width,theme:r.theme,count:r.unnamedControls.length})),failures}));
+ console.log("[hml-visual] "+JSON.stringify({checks:report.checks,interactions:report.interactions,rootOverflow:report.rootOverflow.map(r=>({module:r.module,width:r.width,theme:r.theme,px:r.rootOverflow})),multipleMain:report.multipleMain.map(r=>({module:r.module,width:r.width,theme:r.theme,count:r.mainCount})),unnamed:report.unnamed.map(r=>({module:r.module,width:r.width,theme:r.theme,count:r.unnamedControls.length})),failures}));
  assert.equal(results.length,plans.reduce((n,p)=>n+p.routes.length*10,0),"Todos os módulos e estados devem ser visitados");
  console.log("[hml-visual-diagnostics] "+JSON.stringify({overflow:report.rootOverflow.map(r=>({module:r.module,width:r.width,theme:r.theme,sources:r.overflowSources.slice(0,4)})),unnamed:report.unnamed.map(r=>({module:r.module,width:r.width,theme:r.theme,controls:r.unnamedControls}))}));
+ assert.equal(interactions.length,2,"Fluxos interativos devem ser exercitados");
  assert.deepEqual(failures,[],"Navegação e erros JavaScript são bloqueantes; achados visuais ficam no relatório");
  if(process.env.ZEN_HML_VISUAL_STRICT==="1"){assert.equal(report.rootOverflow.length,0,"Não deve haver rolagem horizontal no documento");assert.equal(report.multipleMain.length,0,"Um único landmark principal visível");assert.equal(report.unnamed.length,0,"Controles devem ter nome acessível na heurística");}
 });

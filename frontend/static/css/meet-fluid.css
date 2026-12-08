@@ -146,3 +146,22 @@
 @media(prefers-reduced-motion:reduce){
  .meet-room[data-meet-ux] :is(.meet-drawer,.meet-chat-drawer,.meet-more-content,.meet-doc-paper,.presenter-thumb,.meet-skeleton,.meet-skeleton i){animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
+
+/* 05.8.7 F — a sala, o quadro e o Presenter compartilham estados de
+   ferramentas e tipografia. Não modificar a geometria do canvas ou do palco. */
+.meet-room[data-meet-ux] :is(.studio-button,.wb-tool-icon,.meet-pre-icon,.meet-chat-close):not(:disabled):focus-visible{
+ outline:2px solid var(--mt-focus);outline-offset:2px;
+}
+.meet-room[data-meet-ux] :is(.studio-button,.wb-tool-icon)[aria-pressed="true"]{
+ color:var(--mt-accent);background:var(--mt-selected);border-color:var(--mt-focus);
+}
+.meet-room[data-meet-ux] :is(.studio-button,.wb-tool-icon,.meet-control):disabled{
+ cursor:not-allowed;
+}
+.meet-room[data-meet-ux] :is(.studio-document h2,.whiteboard-title h2){
+ line-height:1.35;letter-spacing:-.015em;
+}
+.meet-room[data-meet-ux] :is(.studio-document,.whiteboard-title){min-inline-size:0}
+@media(prefers-reduced-motion:reduce){
+ .meet-room[data-meet-ux] :is(.studio-button,.wb-tool-icon,.presenter-thumb){transition:none!important;animation:none!important}
+}

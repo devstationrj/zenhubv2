@@ -1,6 +1,12 @@
 /* Zen Executive — consolidação dos componentes existentes.
    Preserva tokens de marca, estados, tema, navegação e salas de reunião. */
-:root{--zen-page-gutter:clamp(16px,2.1vw,32px);--zen-section-gap:20px;--zen-panel-pad:20px;--zen-radius:8px}
+:root{
+ --zen-page-gutter:clamp(16px,2.1vw,32px);
+ --zen-section-gap:20px;--zen-panel-pad:20px;--zen-radius:8px;
+ --zen-space-1:4px;--zen-space-2:8px;--zen-space-3:12px;--zen-space-4:16px;
+ --zen-text-small:12px;--zen-text-body:14px;--zen-text-heading:16px;
+ --zen-control-height:40px;--zen-motion:140ms;--zen-focus-width:2px;
+}
 body.area-trabalho{--cartao-raio:var(--zen-radius)}
 .area-trabalho:not(.pagina-chat):not(.pagina-reuniao) main.folha>.topbar{padding:24px var(--zen-page-gutter) 0}
 .area-trabalho:not(.pagina-chat):not(.pagina-reuniao) main.folha>.content{padding:20px var(--zen-page-gutter) 64px;gap:var(--zen-section-gap);min-width:0}
@@ -164,4 +170,62 @@ html[data-zen-density="compact"] .area-trabalho .zen-day-row{padding:7px 0}
   white-space:normal;text-align:center;overflow-wrap:normal;
  }
  .area-trabalho .agenda-filtro-equipes{flex-wrap:wrap}
+}
+
+/* 05.8.7 B–E: componentes operacionais, tokens semânticos herdados do tema. */
+.area-trabalho :is(.corp-modulo,.ti-modulo,.zen-drawer-body) :is(.field>span:first-child,.field>label:first-child){
+ font-size:var(--zen-text-body);line-height:1.4;font-weight:600;
+}
+.area-trabalho :is(.corp-modulo,.ti-modulo,.zen-drawer-body) .field{gap:var(--zen-space-2)}
+.area-trabalho :is(.corp-modulo,.ti-modulo,.zen-drawer-body) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea){
+ font-size:var(--zen-text-body);border-radius:var(--zen-radius);max-inline-size:100%;
+}
+.area-trabalho :is(.corp-modulo,.ti-modulo) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select){
+ min-block-size:var(--zen-control-height);
+}
+.area-trabalho :is(.corp-modulo,.ti-modulo) .btn:not(.tiny){
+ min-block-size:var(--zen-control-height);border-radius:var(--zen-radius);
+}
+.area-trabalho :is(.corp-modulo,.ti-modulo,.zen-drawer) :is(button,a[href],summary,input,select,textarea,[tabindex="0"]):focus-visible{
+ outline:var(--zen-focus-width) solid var(--accent);outline-offset:2px;
+}
+.area-trabalho :is(.corp-modulo,.ti-modulo) .tablewrap :is(th,td){
+ text-align:start;vertical-align:middle;
+}
+.area-trabalho :is(.corp-tabela,.ti-tabela) tbody tr:hover{background:var(--surface-2)}
+.area-trabalho :is(.corp-tabela,.ti-tabela) td:first-child a{
+ color:var(--ink);font-weight:600;text-decoration:none;
+}
+.area-trabalho :is(.corp-tabela,.ti-tabela) td:first-child a:hover{text-decoration:underline;text-underline-offset:3px}
+.area-trabalho .zen-filter-tools{gap:var(--zen-space-2);min-inline-size:0}
+.area-trabalho .zen-filter-tools input{min-block-size:var(--zen-control-height)}
+.area-trabalho .zen-filter-tools [data-zen-filter-clear]{
+ flex:none;min-block-size:var(--zen-control-height);padding-inline:var(--zen-space-3);
+}
+.area-trabalho .zen-filter-tools [data-zen-filter-clear][hidden]{display:none}
+.area-trabalho .zen-filter-tools [data-zen-filter-count]{flex:1 1 auto;text-align:end;white-space:normal}
+.area-trabalho :is(.corp-modulo,.ti-modulo) .zen-filter-empty,
+.area-trabalho :is(.corp-modulo,.ti-modulo) p.empty{
+ padding:20px 0;margin:0;border:0;border-radius:0;text-align:start;
+ font-size:var(--zen-text-body);line-height:1.6;
+}
+.area-trabalho .zen-drawer-skeleton{
+ display:grid;gap:var(--zen-space-3);padding:var(--zen-space-2) 0;
+}
+.area-trabalho .zen-drawer-skeleton span{
+ display:block;block-size:12px;inline-size:100%;border-radius:4px;background:var(--surface-3);
+}
+.area-trabalho .zen-drawer-skeleton span:nth-child(3n+1){inline-size:40%;block-size:16px}
+.area-trabalho .zen-drawer-skeleton span:nth-child(3n){inline-size:72%;margin-block-end:var(--zen-space-4)}
+.area-trabalho .zen-drawer-status.zen-drawer-error{border-inline-start:3px solid var(--crit);overflow-wrap:anywhere}
+@media(max-width:700px){
+ .area-trabalho .zen-filter-tools [data-zen-filter-count]{flex-basis:100%;text-align:start}
+ .area-trabalho .zen-filter-tools:has([data-zen-filter-clear]:not([hidden])) input{flex:1 1 160px}
+ .area-trabalho :is(.corp-modulo,.ti-modulo) .field :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea){font-size:16px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .area-trabalho :is(.corp-modulo,.ti-modulo) :is(a.registro-card,.btn){transition:background-color var(--zen-motion),border-color var(--zen-motion),color var(--zen-motion)}
+}
+@media(forced-colors:active){
+ .area-trabalho :is(.corp-modulo,.ti-modulo,.zen-drawer) :is(button,a[href],summary,input,select,textarea,[tabindex="0"]):focus-visible{outline-color:Highlight}
 }
