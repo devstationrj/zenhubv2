@@ -17,6 +17,8 @@ export async function reunioesEntre(banco,inicio,fim,alcance){
     if(!selecionadas.length)return [];
     filtro+=" AND EXISTS (SELECT 1 FROM core_meet_equipe e WHERE e.reuniao_id=a.id AND e.equipe_id IN ("+selecionadas.map(()=>"?").join(",")+"))";args.push(...selecionadas);
   }
+  const pessoas=alcance.colaboradores||[];
+  if(modo==="conjunta"&&pessoas.length){filtro+=" AND EXISTS (SELECT 1 FROM core_meet_convite c WHERE c.reuniao_id=a.id AND c.usuario_id IN ("+pessoas.map(()=>"?").join(",")+"))";args.push(...pessoas);}
   const rows=await banco.consultar("SELECT a.*, CASE WHEN "+convite+" THEN 1 ELSE 0 END AS convidado FROM core_meet_agenda a WHERE a.inicio>=? AND a.inicio<? AND "+filtro+" ORDER BY a.inicio",[conta,inicial,final,...args]);
   const local=ms=>new Date(Number(ms)-10800000).toISOString();
   return rows.map(a=>{

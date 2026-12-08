@@ -442,6 +442,15 @@ export const MIGRACOES = [
   { id:"0060_meet_originais_cifra", descricao:"Identificador de chave para originais cifrados.", async aplicar(tx){
     await tx.executarDdl(["ALTER TABLE core_meet_original_versao ADD COLUMN chave_id varchar(32)"]);
   } },
+  {id:"0061_agenda_grupos",descricao:"Compartilhamento individual e grupos personalizados de agenda.",async aplicar(tx){
+    await tx.executarDdl([
+      "CREATE TABLE core_agendacolaborador (item_id integer NOT NULL REFERENCES core_itemagenda(id) ON DELETE CASCADE, usuario_id integer NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE, PRIMARY KEY(item_id,usuario_id))",
+      "CREATE INDEX idx_agendacolaborador_usuario ON core_agendacolaborador(usuario_id,item_id)",
+      "CREATE TABLE core_agendagrupo (id varchar(36) PRIMARY KEY, dono_id integer NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE, nome varchar(80) NOT NULL)",
+      "CREATE INDEX idx_agendagrupo_dono ON core_agendagrupo(dono_id)",
+      "CREATE TABLE core_agendagrupomembro (grupo_id varchar(36) NOT NULL REFERENCES core_agendagrupo(id) ON DELETE CASCADE, usuario_id integer NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE, PRIMARY KEY(grupo_id,usuario_id))"
+    ]);
+  }},
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

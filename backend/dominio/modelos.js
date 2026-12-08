@@ -116,6 +116,7 @@ export const VISIBILIDADES_AGENDA = [
   ["equipe", "Só uma equipe"],
   ["pessoal", "Só eu"],
   ["conjunta", "Conjunta · equipes escolhidas"],
+  ["grupo", "Conjunta · colaboradores escolhidos"],
 ];
 
 // A esteira de producao (22/10/2026): o que e cada trabalho e em que pe esta a aprovacao.
@@ -406,7 +407,7 @@ export const MODELOS = {
     // A tela do item tambem se atualiza sozinha: assunto "itemagenda:<id>".
     assuntoDoRegistro: "itemagenda",
     aoExcluir: [],
-    cascata: [["core_agendaequipe", "item_id"], ["core_anexoagenda", "item_id"]],
+    cascata: [["core_agendacolaborador","item_id"],["core_agendaequipe", "item_id"], ["core_anexoagenda", "item_id"]],
   },
 
   metrica: {

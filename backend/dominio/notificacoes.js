@@ -130,6 +130,12 @@ export async function notificarAgenda(banco, hub, { antes = null, depois = null,
   const destinatarios = async (item) => {
     if (item?.visibilidade === "todos") return todasAsContas(banco);
     if (item?.visibilidade === "equipe" && item.equipe_id) return contasDaEquipe(banco, item.equipe_id);
+    if(item?.visibilidade==="grupo"){
+      const ids=item.colaboradores||[];
+      const dono=await banco.um("SELECT u.id FROM core_responsavel r JOIN auth_user u ON u.id=r.usuario_id WHERE r.id=? AND u.is_active=1",[item.responsavel_id]);
+      const ativos=ids.length?await banco.consultar(`SELECT id FROM auth_user WHERE is_active=1 AND id IN (${ids.map(()=>"?").join(",")})`,ids):[];
+      return [...new Set([...ativos.map(u=>u.id),...(dono?[dono.id]:[])])];
+    }
     if (item?.visibilidade === "conjunta") {
       const contas = (await Promise.all((item.equipes || []).map((id) => contasDaEquipe(banco, id)))).flat();
       const dono = await banco.um("SELECT u.id FROM core_responsavel r JOIN auth_user u ON u.id = r.usuario_id WHERE r.id = ? AND u.is_active = 1", [item.responsavel_id]);
@@ -144,7 +150,8 @@ export async function notificarAgenda(banco, hub, { antes = null, depois = null,
   if (!item) return;
   const link = `/agenda/${item.id}/`;
   const mesmasEquipes = JSON.stringify([...(antes?.equipes || [])].sort((a, b) => a - b)) === JSON.stringify([...(depois?.equipes || [])].sort((a, b) => a - b));
-  const mudouAlcance = antes && (!depois || antes.visibilidade !== depois.visibilidade || antes.equipe_id !== depois.equipe_id || !mesmasEquipes);
+  const mesmasPessoas=JSON.stringify([...(antes?.colaboradores||[])].sort((a,b)=>a-b))===JSON.stringify([...(depois?.colaboradores||[])].sort((a,b)=>a-b));
+  const mudouAlcance = antes && (!depois || antes.visibilidade !== depois.visibilidade || antes.equipe_id !== depois.equipe_id || !mesmasEquipes || !mesmasPessoas);
   if (mudouAlcance) {
     // Um titulo antigo nao pode continuar no sino de quem perdeu o acesso.
     await banco.executar(`DELETE FROM core_notificacao WHERE tipo = 'agenda' AND link = ?${atuais.length ? ` AND usuario_id NOT IN (${atuais.map(() => "?").join(",")})` : ""}`, [link, ...atuais]);
@@ -152,7 +159,7 @@ export async function notificarAgenda(banco, hub, { antes = null, depois = null,
   }
   if (antes && depois) {
     const campos = ["titulo", "data", "hora", "tipo", "canal", "observacoes", "visibilidade", "equipe_id"];
-    if (acao === "alterou" && mesmasEquipes && campos.every((c) => antes[c] === depois[c])) return;
+    if (acao === "alterou" && mesmasEquipes && mesmasPessoas && campos.every((c) => antes[c] === depois[c])) return;
     const retiradas = anteriores.filter((id) => !atuais.includes(id));
     await notificar(banco, hub, retiradas, { tipo: "agenda", texto: `${autor.nome || autor.username} retirou um item da agenda compartilhada.`, link: "/agenda/" }, { exceto: autor.id });
     // Fecha também a assinatura de presença/detalhe já aberta antes da retirada.

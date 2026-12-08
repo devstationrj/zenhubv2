@@ -10,7 +10,7 @@
 import {
   CANAIS, STATUS_INFLUENCIADOR, STATUS_PROJETO, TIPOS_AGENDA, TIPOS_ARQUIVO, VISIBILIDADES_AGENDA, rotuloDe,
 } from "./modelos.js";
-import { filtroDaAgenda, equipesDoItem } from "./agenda.js";
+import { filtroDaAgenda, equipesDoItem, colaboradoresDoItem } from "./agenda.js";
 import { reunioesEntre } from "./agenda-reunioes.js";
 import { EQUIPE_DO_ARQUIVO, filtroDeEquipe } from "./alcance-equipe.js";
 export { alcanceDaAgenda } from "./agenda.js";
@@ -57,6 +57,11 @@ async function itensEntre(banco, inicio, fim, alcance) {
     const equipes = await banco.consultar(`SELECT a.item_id, e.id, e.nome, e.cor FROM core_agendaequipe a JOIN core_equipe e ON e.id = a.equipe_id WHERE a.item_id IN (${ids.map(() => "?").join(",")}) ORDER BY e.nome`, ids);
     for (const item of itens) item.equipes_compartilhadas = equipes.filter((e) => e.item_id === item.id);
   }
+  const grupos=itens.filter(i=>i.visibilidade==="grupo").map(i=>i.id);
+  if(grupos.length){
+    const pessoas=await banco.consultar(`SELECT a.item_id,u.id,r.nome FROM core_agendacolaborador a JOIN auth_user u ON u.id=a.usuario_id JOIN core_responsavel r ON r.usuario_id=u.id WHERE a.item_id IN (${grupos.map(()=>"?").join(",")}) ORDER BY r.nome`,grupos);
+    for(const item of itens)if(item.visibilidade==="grupo")item.colaboradores_compartilhados=pessoas.filter(p=>p.item_id===item.id);
+  }
   return itens;
 }
 
@@ -69,7 +74,7 @@ async function itensEntre(banco, inicio, fim, alcance) {
  */
 async function demandasEntre(banco, inicio, fim, alcance) {
   const conta = alcance?.conta;
-  if (!conta || alcance?.modo === "equipe") return [];
+  if (!conta || alcance?.modo === "equipe" || alcance?.colaboradores?.length) return [];
   const linhas = await banco.consultar(
     `SELECT c.id, c.titulo, c.prazo, c.prioridade, c.concluida, l.nome AS lista, q.nome AS quadro, q.cor AS quadro_cor, r.nome AS responsavel
        FROM core_cartao c JOIN core_lista l ON l.id = c.lista_id JOIN core_quadro q ON q.id = l.quadro_id
@@ -231,7 +236,7 @@ export async function listaDaAgenda(banco, hoje, alcance = null) {
 export async function detalheDoItem(banco, id, alcance = null) {
   const f = filtroDaAgenda(alcance);
   const linha = await banco.um(`${ITEM_COM_NOMES} WHERE i.id = ? AND ${f.sql}`, [id, ...f.parametros]);
-  return linha ? { ...decorarItem(linha), equipes_compartilhadas: await equipesDoItem(banco, id) } : null;
+  return linha ? { ...decorarItem(linha), equipes_compartilhadas: await equipesDoItem(banco, id), colaboradores_compartilhados:await colaboradoresDoItem(banco,id) } : null;
 }
 
 /** As imagens do item, a capa marcada. */

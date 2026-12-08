@@ -686,3 +686,19 @@ html[data-zen-density="compact"] .area-trabalho :is(.corp-kpis,.ti-kpis) .zen-kp
 @media(forced-colors:active){
  .area-trabalho:not(.pagina-reuniao) :is(.form-pagina,.corp-form,.ti-form,.zen-search-form,.corp-filtros,.zen-filter-tools,.usuarios-busca-filtros,.agenda-filtro-equipes,.zen-command,.zen-chat-inspect,.acao-dialogo,.zen-drawer) :is(input,select,textarea){border-color:ButtonText}
 }
+
+/* Agenda personalizada: quiet disclosure and reusable groups. */
+.zen-agenda-groups{border:0;border-radius:12px;padding:4px 0;min-width:0}
+.zen-agenda-groups>summary{cursor:pointer;color:var(--accent-ink);font-weight:600;padding:10px 0;min-height:36px}
+.zen-agenda-group-form{display:grid;gap:12px;max-width:680px}
+.zen-agenda-group-form>p{font-size:13px;color:var(--muted);margin:0}
+.zen-agenda-people{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:4px;max-height:240px;overflow:auto}
+.zen-agenda-people label{display:flex;align-items:center;gap:8px;padding:8px;border-radius:8px;min-width:0;overflow-wrap:anywhere;cursor:pointer}
+.zen-agenda-people label:hover,.zen-agenda-people label:has(input:checked){background:var(--surface-2)}
+.zen-agenda-saved{display:grid;gap:3px;max-width:680px;margin-bottom:12px}
+.zen-agenda-saved>span{color:var(--muted);font-size:12px}
+.zen-agenda-group-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.zen-agenda-group-row>a{padding:8px;color:var(--ink);text-decoration:none;border-radius:8px;overflow-wrap:anywhere}
+.zen-agenda-group-row>a[aria-current=true]{background:var(--accent-soft);color:var(--accent-ink)}
+.zen-agenda-group-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+@media(max-width:700px){.zen-agenda-people label,.zen-agenda-groups>summary,.zen-agenda-group-actions .btn{min-height:44px}}

@@ -42,7 +42,20 @@
   </div>
   <p>{% if agenda_contexto.modo == "pessoal" %}Seu espaço para organizar compromissos particulares. Só você tem acesso.
   {% elif agenda_contexto.modo == "equipe" %}O calendário da sua equipe, incluindo os compromissos conjuntos compartilhados com ela.
-  {% else %}Seus compromissos e os das equipes escolhidas em um só calendário. Seus itens pessoais continuam privados.{% endif %}</p>
+  {% else %}Reúna compromissos visíveis de equipes ou colaboradores de setores diferentes. Agendas pessoais continuam privadas.{% endif %}</p>
+  {% if agenda_contexto.modo == "conjunta" %}
+  <details class="zen-agenda-groups" {% if agenda_contexto.pessoas.length %}open{% endif %}>
+    <summary>Grupos personalizados{% if agenda_contexto.grupo %} · {{ agenda_contexto.grupo.nome }}{% elif agenda_contexto.pessoas.length %} · {{ agenda_contexto.pessoas.length }} colaboradores{% endif %}</summary>
+    {% if agenda_contexto.grupos.length %}<div class="zen-agenda-saved"><span>Meus grupos</span>{% for g in agenda_contexto.grupos %}<div class="zen-agenda-group-row"><a href="?{{ agenda_periodo }}&amp;modo=conjunta&amp;grupo={{ g.id }}" {% if agenda_contexto.grupo and agenda_contexto.grupo.id == g.id %}aria-current="true"{% endif %}>{{ g.nome }}</a><form method="post" action="/agenda/grupos/"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="grupo" value="{{ g.id }}"><button type="submit" name="acao" value="excluir" class="btn zen-action-text" aria-label="Excluir grupo {{ g.nome }}">Remover</button></form></div>{% endfor %}</div>{% endif %}
+    <form method="post" action="/agenda/grupos/" class="zen-agenda-group-form">
+      <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="ver" value="{{ ver }}">
+      <p>Selecione colaboradores de qualquer setor. Você só verá os eventos aos quais já tem acesso.</p>
+      <div class="zen-agenda-people">{% for p in agenda_contexto.colaboradores %}<label><input type="checkbox" name="colaboradores" value="{{ p.id }}" {% if p.id in agenda_contexto.pessoas %}checked{% endif %}>{{ p.nome }}</label>{% endfor %}</div>
+      <label class="field"><span>Nome do grupo (para salvar)</span><input name="nome" maxlength="80" placeholder="Ex.: Projeto de expansão"></label>
+      <div class="zen-agenda-group-actions"><button class="btn zen-action-secondary" name="acao" value="visualizar">Visualizar</button><button class="btn primary" name="acao" value="salvar">Salvar grupo</button><a class="btn zen-action-text" href="?{{ agenda_periodo }}&amp;modo=conjunta">Limpar seleção</a></div>
+    </form>
+  </details>
+  {% endif %}
   {% if agenda_selecionadas.length %}<div class="agenda-equipes-ativas">{% for e in agenda_selecionadas %}<span class="etiqueta etiqueta-equipe cor-{{ e.cor }}">{{ e.nome }}</span>{% endfor %}</div>{% endif %}
 </section>
 <div class="agenda-barra">

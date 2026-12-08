@@ -187,3 +187,22 @@ test("excluir equipe não torna o compromisso público e excluir item limpa os v
   assert.equal(await repo.excluir(app.banco, "itemagenda", apagar.id), true);
   assert.deepEqual(await app.banco.consultar("SELECT * FROM core_agendaequipe WHERE item_id = ?", [apagar.id]), []);
 });
+
+test("agenda por colaboradores, grupos privados reutilizáveis e exportação Google",async()=>{
+ const uid=async nome=>(await app.banco.um("SELECT id FROM auth_user WHERE username=?",[nome])).id;
+ const bia=await uid("bia"),caio=await uid("caio");
+ await contas.ana.get("/agenda/");
+ const saved=await contas.ana.post("/agenda/grupos/",{acao:"salvar",nome:"Projeto transversal",colaboradores:[bia,caio],ver:"lista"});
+ assert.equal(saved.status,302);assert.match(saved.local,/grupo=/);
+ assert.equal((await contas.bia.get(saved.local)).status,404);
+ const page=await contas.ana.get(saved.local);assert.match(page.texto,/Projeto transversal/);
+ const event=await criar("Compromisso grupo transversal",{visibilidade:"grupo",equipes:[],colaboradores:[bia,caio]});
+ for(const n of ["ana","bia","caio"]){assert.equal((await contas[n].get("/agenda/"+event.id+"/")).status,200);assert.match((await contas[n].get("/agenda/"+event.id+"/")).texto,/Adicionar ao Google Agenda/);}
+ for(const n of ["admin","leitor"]){assert.equal((await contas[n].get("/agenda/"+event.id+"/")).status,404);assert.equal((await contas[n].get("/agenda/"+event.id+"/google/")).status,404);}
+ assert.match((await contas.ana.get(saved.local)).texto,/Compromisso grupo transversal/);
+ const google=await contas.bia.get("/agenda/"+event.id+"/google/");
+ assert.equal(google.status,302);const u=new URL(google.local);
+ assert.equal(u.hostname,"calendar.google.com");assert.equal(u.searchParams.get("text"),event.titulo);assert.equal(u.searchParams.get("ctz"),"America/Sao_Paulo");assert.equal(u.searchParams.has("details"),false);
+ await editar(contas.ana,event,{visibilidade:"grupo",equipes:[],colaboradores:[bia]});
+ assert.equal((await contas.caio.get("/agenda/"+event.id+"/")).status,404);
+});

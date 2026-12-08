@@ -11,7 +11,7 @@ import {
 } from "../../dominio/consultas.js";
 import { TIPOS_AGENDA, rotuloDe } from "../../dominio/modelos.js";
 import { pessoaDoUsuario } from "../../dominio/pessoas.js";
-import { contextoDaAgenda } from "../../dominio/agenda.js";
+import { contextoDaAgenda, colaboradoresDisponiveis, idsColaboradores, salvarGrupoAgenda, linkGoogleAgenda } from "../../dominio/agenda.js";
 import { compromissoDeOrigem, extrairReferencias } from "../../dominio/integracoes-ux.js";
 import * as repositorio from "../../dominio/repositorio.js";
 import { DEFINICOES } from "../definicoes.js";
@@ -143,6 +143,39 @@ export function registrarAgenda(app, ctx) {
     });
   });
 
+  // Private saved selection; does not grant access to other calendars.
+  app.post("/agenda/grupos/",exigirLogin,async(req,res)=>{
+    const ids=idsColaboradores(req.body.colaboradores);
+    const nome=String(req.body.nome??"").trim();
+    if(req.body.acao==="excluir"){
+      await banco.executar("DELETE FROM core_agendagrupo WHERE id=? AND dono_id=?",[String(req.body.grupo??""),req.usuario.id]);
+      return res.redirect("/agenda/?modo=conjunta");
+    }
+    const ativos=await colaboradoresDisponiveis(banco);
+    if(!ids?.length||ids.some(id=>!ativos.some(c=>c.id===id)))return res.status(422).send("Escolha colaboradores válidos.");
+    const periodo=new URLSearchParams({modo:"conjunta"});
+    if(["mes","semana","lista"].includes(req.body.ver))periodo.set("ver",req.body.ver);
+    if(req.body.acao==="salvar"){
+      if(!nome||nome.length>80)return res.status(422).send("Informe um nome de até 80 caracteres.");
+      const n=await banco.um("SELECT COUNT(*) AS n FROM core_agendagrupo WHERE dono_id=?",[req.usuario.id]);
+      if(Number(n.n)>=30)return res.status(422).send("Limite de 30 grupos.");
+      periodo.set("grupo",await salvarGrupoAgenda(banco,req.usuario.id,nome,ids));
+    }else periodo.set("colaboradores",ids.join(","));
+    return res.redirect("/agenda/?"+periodo.toString());
+  });
+  app.get("/agenda/reuniao/:id/google/",exigirLogin,async(req,res)=>{
+    const item=await banco.um("SELECT a.titulo,a.inicio,a.fim FROM core_meet_agenda a JOIN core_meet_convite c ON c.reuniao_id=a.id WHERE a.id=? AND c.usuario_id=? AND a.encerrada=0",[String(req.params.id),req.usuario.id]);
+    if(!item)return naoEncontrado(res);
+    res.set("Referrer-Policy","no-referrer");res.set("Cache-Control","no-store");
+    return res.redirect(linkGoogleAgenda(item));
+  });
+  app.get("/agenda/:pk/google/",exigirLogin,async(req,res)=>{
+    const item=await itemVisivel(req,idDe(req.params.pk));
+    if(!item)return naoEncontrado(res);
+    res.set("Referrer-Policy","no-referrer");res.set("Cache-Control","no-store");
+    return res.redirect(linkGoogleAgenda(item));
+  });
+
   // "nova" tem que ser registrada ANTES de "/agenda/:pk/": senao "nova" seria
   // lido como se fosse o numero de um item.
   const formulario = (editar) => async (req, res) => {
@@ -151,7 +184,9 @@ export function registrarAgenda(app, ctx) {
     const contexto = await contextoDaAgenda(banco, req.usuario, req.query);
     if (!contexto) return naoEncontrado(res);
     const equipes = await banco.consultar("SELECT id, nome FROM core_equipe ORDER BY nome");
+    const pessoas=await colaboradoresDisponiveis(banco);
     const definicao = { ...DEFINICOES.itemagenda, campos: DEFINICOES.itemagenda.campos.map((c) => {
+      if(c.nome==="colaboradores")return {...c,opcoes:pessoas.map(p=>[p.id,p.nome,{iniciais:p.nome.slice(0,2).toUpperCase()}])};
       if (c.nome === "equipes") return { ...c, opcoes: equipes.map((e) => [e.id, e.nome, { iniciais: e.nome.slice(0, 2).toUpperCase() }]) };
       if (c.nome === "visibilidade") return { ...c, padrao: "pessoal", opcoesOcultas: instancia?.visibilidade === "todos" ? [] : ["todos"] };
       return c;
@@ -165,7 +200,7 @@ export function registrarAgenda(app, ctx) {
     if (req.query.modo) {
       iniciais.visibilidade = contexto.modo;
       if (contexto.modo === "equipe") iniciais.equipe = contexto.selecionadas[0] ?? "";
-      if (contexto.modo === "conjunta") iniciais.equipes = contexto.selecionadas;
+      if (contexto.modo === "conjunta") { iniciais.equipes = contexto.selecionadas; if(contexto.pessoas.length){iniciais.visibilidade="grupo";iniciais.colaboradores=contexto.pessoas;} }
     }
     return (editar ? fluxoDeEdicao : fluxoDeCriacao)(ctx, { ...ficha, definicao, iniciais: () => iniciais })(req, res);
   };
@@ -237,7 +272,7 @@ export function registrarAgenda(app, ctx) {
       data: original.data, hora: original.hora, tipo: original.tipo, canal: original.canal,
       visibilidade: original.visibilidade, equipe: original.equipe_id ?? null,
       // As equipes da conjunta vão na mesma transação do item (repositorio.inserir).
-      equipes: original.equipes ?? [],
+      equipes: original.equipes ?? [], colaboradores:original.colaboradores??[],
       observacoes: original.observacoes, imagem: "",
       responsavel: await pessoaDoUsuario(banco, servicos, req.usuario),
     });

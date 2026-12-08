@@ -144,10 +144,11 @@ export const DEFINICOES = {
       { nome: "canal" },
       {
         nome: "visibilidade", rotulo: "quem vê",
-        ajuda: "Pessoal fica com você. Da equipe usa uma equipe sua. Conjunta compartilha o mesmo compromisso com as equipes escolhidas.",
+        ajuda: "Pessoal fica com você. Da equipe usa uma equipe sua. Conjunta compartilha o compromisso com equipes ou colaboradores escolhidos.",
       },
       { nome: "equipe", opcoesPara: equipesParaEscolher, ajuda: "Só vale com “Só uma equipe”." },
       { nome: "equipes", tipo: "multipla", numerico: true, branco: true, opcoes: [], rotulo: "equipes da agenda conjunta", ajuda: "Escolha uma ou mais equipes. Todas acompanham o mesmo compromisso, sem duplicar.", grupoAgenda: "conjunta" },
+      { nome:"colaboradores", tipo:"multipla", numerico:true, branco:true, opcoes:[], rotulo:"colaboradores do grupo", ajuda:"Selecione pessoas de qualquer setor. Não compartilha agendas particulares.", grupoAgenda:"grupo" },
       {
         nome: "imagem", rotulo: "imagem de capa", somenteNovo: true,
         ajuda: "Opcional. Outras imagens se anexam depois, no próprio item.",
@@ -157,7 +158,7 @@ export const DEFINICOES = {
     vazio: { equipe: "escolha a equipe" },
     // "Só uma equipe" pede a equipe; nas outras escolhas a equipe nao faz sentido e sai.
     async validar(form) {
-      if (form.erros.visibilidade || form.erros.equipe || form.erros.equipes) return;
+      if (form.erros.visibilidade || form.erros.equipe || form.erros.equipes || form.erros.colaboradores) return;
       if (form.valores.visibilidade === "equipe") {
         if (!form.valores.equipe) form.erros.equipe = ["Escolha a equipe que vê este item."];
       } else {
@@ -167,6 +168,8 @@ export const DEFINICOES = {
         if (!form.valores.equipes?.length) form.erros.equipes = ["Escolha ao menos uma equipe para compartilhar este compromisso."];
         else if (form.valores.equipes.length > 100) form.erros.equipes = ["Escolha até 100 equipes por compromisso."];
       } else form.valores.equipes = [];
+      if(form.valores.visibilidade==="grupo"){if(!form.valores.colaboradores?.length||form.valores.colaboradores.length>100)form.erros.colaboradores=["Escolha de 1 a 100 colaboradores."];}
+      else form.valores.colaboradores=[];
     },
   },
 
@@ -355,7 +358,7 @@ export function definicaoDePessoa(pessoa) {
       if (!semConta && !v.usuario) {
         form.erros.usuario = ["Não é permitido remover o vínculo da conta. Use Bloquear para suspender o acesso."];
       }
-      if (semConta && pessoa && v.usuario && await banco.um("SELECT id FROM core_itemagenda WHERE responsavel_id = ? AND visibilidade = 'pessoal' LIMIT 1", [pessoa.id])) {
+      if (semConta && pessoa && v.usuario && await banco.um("SELECT id FROM core_itemagenda WHERE responsavel_id = ? AND visibilidade IN ('pessoal','grupo') LIMIT 1", [pessoa.id])) {
         form.erros.usuario = ["Este cadastro possui dados pessoais antigos. Não é permitido atribuí-los a uma nova conta."];
       }
 
