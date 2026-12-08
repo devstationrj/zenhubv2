@@ -8,7 +8,7 @@ import { mkdir,writeFile } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { performance } from "node:perf_hooks";
-import { chromium } from "playwright";
+import { chromium,firefox,webkit } from "playwright";
 import { subir } from "../test/apoio-web.js";
 
 const output = "e2e/artifacts";
@@ -71,7 +71,7 @@ async function screenshot(page,name) {
   await mkdir(output,{recursive:true});
   await page.screenshot({path:output+"/"+name+".png",animations:"disabled"});
 }
-async function room(t) {
+async function room(t,{engine="chromium",touch=false}={}) {
   // Não herdar bancos de desenvolvimento, CI PostgreSQL ou produção.
   assert.ok(!process.env.RENDER && process.env.NODE_ENV!=="production","Somente teste local isolado");
   assert.ok(!process.env.TESTE_BANCO,"Não use banco externo para esta suíte");
@@ -89,10 +89,11 @@ async function room(t) {
   const created=await a.post("/chat/reunioes/nova/",{titulo:"Reunião E2E",convidados:String(memberId),modo:"agora"});
   assert.equal(created.status,303,created.texto.slice(0,300));
   assert.ok(created.local?.startsWith("/chat/reunioes/"));
-  browser=await chromium.launch({headless:true,args:["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream"]});
+  const browserType={chromium,firefox,webkit}[engine];assert.ok(browserType,"Navegador inválido");
+  browser=await browserType.launch({headless:true,...(engine==="chromium"?{args:["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream"]}:{})});
   const errors=[];
   async function newPage(nav){
-    const context=await browser.newContext({viewport:{width:1440,height:900},locale:"pt-BR"});
+    const context=await browser.newContext({viewport:{width:1440,height:900},locale:"pt-BR",hasTouch:touch});
     await context.addCookies([...nav.cookies].map(([name,value])=>({name,value,url:app.base})));
     // Impede chamadas HTTP externas durante o teste. Não valida TURN/SFU.
     await context.route("**/*",route=>{
@@ -433,7 +434,7 @@ test("05.7.1: foco e estados acessíveis dos controles, temas e saída por tecla
   assert.equal(await board.getAttribute("aria-expanded"),"false");
   await slides.focus();await slides.press("Enter");await visible(host,"[data-slides-panel]");
   assert.equal(await slides.getAttribute("aria-expanded"),"true");
-  assert.ok(await host.evaluate(()=>document.activeElement?.matches("[data-slide]")));
+  assert.ok(await host.evaluate(()=>document.activeElement?.matches("[data-studio-add]")),"Palco vazio direciona foco ao botão Adicionar conteúdo");
   await slides.focus();await slides.press("Enter");assert.equal(await slides.getAttribute("aria-expanded"),"false");
   assert.ok(await slides.evaluate(el=>document.activeElement===el));
   await host.keyboard.press("Tab");
@@ -443,4 +444,34 @@ test("05.7.1: foco e estados acessíveis dos controles, temas e saída por tecla
  const leave=actionButton(host,"leave");await leave.focus();await requestFor(host,"sair",()=>leave.press("Enter"));
  await visible(host,"[data-prejoin]");await host.waitForFunction(()=>document.activeElement?.matches("[data-join]"));
  assert.deepEqual(errors,[]);
+});
+
+
+test("05.7.3: smoke responsivo e temas em navegador selecionável",async t=>{
+ const engine=process.env.ZEN_MEET_UI_BROWSER||"chromium";
+ const {host,errors}=await room(t,{engine,touch:true});
+ const summary=host.locator(".meet-dock-more>summary"),menu=host.locator(".meet-dock-more>div");
+ for(const width of [320,390,768,1440]){
+  await host.setViewportSize({width,height:844});
+  for(const theme of ["dia","noite"]){
+   await host.evaluate(theme=>window.ZenTema.escolher(theme),theme);
+   await host.waitForFunction(theme=>document.documentElement.dataset.tema===theme,theme);
+   if(await host.locator(".meet-dock-more").evaluate(el=>el.open))await summary.click();
+   await summary.click();await menu.waitFor({state:"visible"});
+   const b=await menu.boundingBox();assert.ok(b&&b.x>=-1&&b.x+b.width<=width+1,"Menu fora da tela: "+engine+" "+width+" "+theme+" "+JSON.stringify(b));
+   await summary.click();
+   for(const action of ["mic","cam","leave"]){
+    const control=actionButton(host,action),rect=await control.boundingBox();assert.ok(rect&&rect.width>=24&&rect.height>=24,"Controle pequeno/oculto: "+action);
+    assert.ok(rect.x>=-1&&rect.x+rect.width<=width+1,"Controle fora da tela: "+action+" "+width);
+   }
+   assert.ok(await host.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"Overflow horizontal");
+  }
+ }
+ await host.setViewportSize({width:1440,height:900});
+ // Touch affordance: opacity must not depend on hovering the tile.
+ const pin=host.locator(".meet-pin").first();await pin.waitFor({state:"visible"});
+ assert.equal(await pin.evaluate(el=>getComputedStyle(el).opacity),"1");
+ await host.emulateMedia({reducedMotion:"reduce"});assert.equal(await host.locator("[data-room-chat]").evaluate(el=>getComputedStyle(el).animationName),"none");
+ assert.deepEqual(errors,[]);
+ console.log("[ui-smoke] "+engine+" · 320/390/768/1440 CSS px · dia/noite");
 });

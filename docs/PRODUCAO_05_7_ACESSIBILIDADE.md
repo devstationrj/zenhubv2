@@ -8,3 +8,11 @@ Estados iniciais aria-pressed para controles, regiões identificadas e aria-expa
 
 ## Limites da auditoria
 Revisão parcial dos critérios WCAG 2.2 AA de foco/teclado/nome-estado/área de alvo; não é declaração de conformidade. Ainda faltam contraste computado em todos os estados, inspeção da árvore acessível, leitores de tela NVDA/VoiceOver, zoom e reflow completos, alternativas à interação gráfica do quadro, legendas de mídia e testes Firefox/WebKit. Não há novos serviços, nem deploy no ambiente estável. Nova validação CI pendente. PDF integral, resolução e limites permanecem intactos.
+
+## 05.7.3–05.7.4 — consistência e responsividade
+
+CI de 8ba31e1: Chromium 8/9; único erro em foco do palco vazio (data-slide estava oculto). Correção de produto: focar Adicionar conteúdo ou título da mensagem vazia para participante; teste atualizado para comportamento esperado, não simplesmente removido. PDF sintético e benchmark aprovados novamente (publicação cache 33 ms, recepção 655 ms, salto 73 ms/987 ms). Banco ainda em execução na consulta inicial.
+
+Melhorias: botão de fixar câmera visível em dispositivos sem hover e quando fixado; reforço do contraste de borda do salto de página; menu secundário contido em telas de até 480px; barra do Presenter quebra linhas sem remover ferramentas; redução de movimento nos painéis e placeholders. Sem alteração de resolução, leitura integral, componentes principais ou permissões. Teste estático de 12 pares de tokens por tema (24 combinações) com limiares 4,5:1 para texto e 3:1 para componentes. Não cobre todos os fundos, sobreposições, estados e elementos renderizados.
+
+Smoke Chromium: 320/390/768/1440 CSS px, dois temas, menu, controles, toque e movimento reduzido. Firefox/WebKit: opção manual no workflow existente, somente teste de interface (sem exigir dispositivos falsos ou transmissão de mídia); execução depende de instalação do navegador e disponibilidade de CI. Não ativa automaticamente os dois jobs adicionais em pushes. Não é homologação Safari/iOS, Chrome/Edge/Firefox reais de usuários, nem teste de mídia; leitores de tela e zoom/reflow completos pendentes. Sem deploy ou serviços contratados.

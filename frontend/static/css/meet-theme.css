@@ -2,7 +2,7 @@
    No theme-specific layout. Media, documents, drawing colors and paper stay independent. */
 :root{
  --mt-bg:#f5f6f7;--mt-surface:#ffffff;--mt-raised:#edf0f2;--mt-control:#e7ebee;--mt-hover:#dce3e7;--mt-selected:#dcebea;--mt-field:#ffffff;
- --mt-line:#d1d8dc;--mt-line-strong:#75848c;--mt-ink:#18252b;--mt-muted:#4c5d65;--mt-accent:#155e63;--mt-accent-hover:#104b50;--mt-on-accent:#ffffff;--mt-focus:#146269;
+ --mt-line:#d1d8dc;--mt-line-strong:#65747c;--mt-ink:#18252b;--mt-muted:#4c5d65;--mt-accent:#155e63;--mt-accent-hover:#104b50;--mt-on-accent:#ffffff;--mt-focus:#146269;
  --mt-avatar:#dcebea;--mt-avatar-ink:#174b4f;--mt-tile:#e5ebed;--mt-tile-glow:#e5ebed;--mt-tile-line:#aab8bd;--mt-brand:#18252b;
  --mt-danger:#a52d39;--mt-danger-border:#a52d39;--mt-danger-soft:#fbe9ec;--mt-danger-ink:#942531;--mt-on-danger:#ffffff;
  --mt-warn:#79500b;--mt-warn-soft:#fff0d0;--mt-warn-border:#9a671d;--mt-warn-badge:#ffdf95;--mt-on-warn:#372a13;
