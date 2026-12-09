@@ -16,7 +16,7 @@ export function corresponde(termo, ...campos) {
   return tokens.length > 0 && tokens.every(t => texto.includes(t));
 }
 const item = (titulo, detalhe, href) => ({ titulo, detalhe, href });
-const linkAgenda = a => a.reuniao ? a.reuniao_href : a.demanda ? url("cartao_detalhe",a.cartao_id) : url("item_agenda_detalhe",a.id);
+const linkAgenda = a => a.aniversario ? null : a.reuniao ? a.reuniao_href : a.demanda ? url("cartao_detalhe",a.cartao_id) : url("item_agenda_detalhe",a.id);
 const diaItem = a => item(a.titulo,[a.hora||"Sem horário",a.tipo_rotulo].filter(Boolean).join(" · "),linkAgenda(a));
 const perfilValido = req => Boolean(req.corp && (req.corp.setor || pleno(req.corp)));
 async function demandasCorp(banco,req) {

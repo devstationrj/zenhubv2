@@ -37,13 +37,23 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
     }
     await page.locator("main").first().waitFor({state:"visible"});
     if(name==="perfil"){
-     assert.equal(await page.locator("main .perfil-integracoes").count(),1,"Integrações dentro do conteúdo principal");
+     assert.equal(await page.locator("main #integracoes-calendario.perfil-integracoes").count(),1,"Integrações dentro do conteúdo principal");
+     assert.equal(await page.locator("main #perfil-aniversario").count(),1,"Aniversário dentro do conteúdo principal");
+     assert.equal(await page.locator("#perfil-aniversario form").count(),1,"Formulário independente do aniversário");
+     assert.equal(await page.locator("form form").count(),0,"Sem formulários aninhados");
      assert.equal(await page.locator("main .perfil-integracoes #google-agenda").count(),1);
      assert.equal(await page.locator("main .perfil-integracoes #apple-agenda").count(),1);
      assert.equal(await page.locator(".perfil-google-agenda").count(),2);
      assert.equal(await page.locator(".perfil-form .perfil-google-agenda").count(),0,"Sem formulários aninhados");
      assert.ok(await page.evaluate(()=>{const p=document.querySelector(".pagina-perfil");return p&&p.getAttribute("class").length<300&&!p.getAttribute("class").includes("<section");}),"Classe da página não contém HTML");
     }
+    const menu=page.locator("nav.navtopo-abas");
+    assert.equal(await menu.getByRole("group",{name:"Minha rotina",exact:true}).count(),1);
+    assert.equal(await menu.getByRole("link",{name:"Meu dia",exact:true}).count(),1);
+    assert.equal(await menu.getByRole("group",{name:"Audiência",exact:true}).count(),0);
+    if(user==="demo.financeiro")assert.equal(await menu.getByRole("group",{name:"Marketing",exact:true}).count(),0);
+    if(user==="demo.marketing")assert.equal(await menu.getByRole("group",{name:"Marketing",exact:true}).count(),1);
+    assert.ok(await menu.locator('[aria-current="page"]').count()<=1,"Uma única página ativa no menu");
     if(name==="chat"){
      assert.equal(await page.locator(".zen-chat-flutuante").count(),0,"Atalho rápido não deve ser renderizado no módulo Chat");
     }

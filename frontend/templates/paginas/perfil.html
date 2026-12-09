@@ -36,7 +36,7 @@
   </form>
 </section>
 <section class="perfil-seguranca"><div><h2>Acesso e segurança</h2><p>Você entra como <b>{{ usuario.username }}</b>.</p></div><a class="btn" href="{{ url('usuario_proprio') }}">Alterar usuário</a><a class="btn" href="{{ url('senha_propria') }}">Trocar senha</a></section>
-<section class="perfil-integracoes" aria-labelledby="perfil-integracoes-titulo">
+<section id="integracoes-calendario" class="perfil-integracoes" aria-labelledby="perfil-integracoes-titulo">
   <header><h2 id="perfil-integracoes-titulo">Integrações de calendário</h2><p>Conecte sua agenda de trabalho ao calendário que você utiliza.</p></header>
   {% if ve_aba("agenda") %}
   <div id="lembretes-agenda" class="perfil-google-estado">

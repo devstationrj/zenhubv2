@@ -8,28 +8,28 @@ import { podeAdministrar } from "./permissoes.js";
 
 /** Mesmos grupos e destinos da navegação; regras de edição continuam no nível da conta. */
 export const ABAS_DO_PAINEL = [
-  { aba: "visao", rotulo: "Visão geral", grupo: "Operação", rota: "/" },
-  { aba: "agenda", rotulo: "Agenda", grupo: "Operação", rota: "/agenda/" },
-  { aba: "demandas", rotulo: "Demandas", grupo: "Operação", rota: "/demandas/" },
-  { aba: "chamados", rotulo: "Chamados", grupo: "Operação", rota: "/chamados/" },
-  { aba: "projetos", rotulo: "Projetos", grupo: "Conteúdo", rota: "/projetos/" },
-  { aba: "arquivos", rotulo: "Arquivos", grupo: "Conteúdo", rota: "/arquivos/" },
-  { aba: "mural", rotulo: "Mural", grupo: "Comunicação", rota: "/mural/" },
-  { aba: "chat", rotulo: "Chat", grupo: "Comunicação", rota: "/chat/" },
-  { aba: "metricas", rotulo: "Métricas", grupo: "Audiência", rota: "/metricas/" },
-  { aba: "influenciadores", rotulo: "Influenciadores", grupo: "Audiência", rota: "/influenciadores/" },
-  { aba: "perfis", rotulo: "Corporativo", grupo: "Audiência", rota: "/perfis/" },
-  { aba: "equipe", rotulo: "Equipe", grupo: "Sistema", rota: "/equipe/" },
-  { aba: "administracao", rotulo: "Administração", grupo: "Sistema", rota: "/administracao/" },
-  { aba: "conexoes", rotulo: "Conexões", grupo: "Sistema", rota: "/conexoes/" },
+  { aba: "visao", rotulo: "Visão geral", grupo: "Operações", rota: "/" },
+  { aba: "agenda", rotulo: "Agenda", grupo: "Minha rotina", rota: "/agenda/" },
+  { aba: "demandas", rotulo: "Minhas tarefas", grupo: "Minha rotina", rota: "/demandas/" },
+  { aba: "chamados", rotulo: "Chamados", grupo: "Operações", rota: "/chamados/" },
+  { aba: "projetos", rotulo: "Projetos", grupo: "Operações", rota: "/projetos/" },
+  { aba: "arquivos", rotulo: "Documentos", grupo: "Recursos", rota: "/arquivos/" },
+  { aba: "mural", rotulo: "Comunicados", grupo: "Comunicação", rota: "/mural/" },
+  { aba: "chat", rotulo: "Conversas", grupo: "Comunicação", rota: "/chat/" },
+  { aba: "metricas", rotulo: "Métricas de canais", grupo: "Marketing", rota: "/metricas/" },
+  { aba: "influenciadores", rotulo: "Influenciadores", grupo: "Marketing", rota: "/influenciadores/" },
+  { aba: "perfis", rotulo: "Perfis institucionais", grupo: "Marketing", rota: "/perfis/" },
+  { aba: "equipe", rotulo: "Colaboradores", grupo: "Recursos", rota: "/equipe/" },
+  { aba: "administracao", rotulo: "Administração", grupo: "Gestão", rota: "/administracao/" },
+  { aba: "conexoes", rotulo: "Conexões", grupo: "Gestão", rota: "/conexoes/" },
 ];
 export const abaPrincipal = (aba) => ["esteira", "pauta", "fluxo"].includes(aba) ? "projetos" : aba;
 
 /** As abas que podem ficar escondidas: chave da aba -> rotulo. */
 export const ABAS_OCULTAVEIS = [
-  ["chat", "Chat"],
+  ["chat", "Conversas"],
   ["conexoes", "Conexões"],
-  ["perfis", "Corporativo"],
+  ["perfis", "Perfis institucionais"],
 ];
 
 const chaveDaAba = (aba) => `aba_${aba}_visivel`;
