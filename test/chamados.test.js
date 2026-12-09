@@ -28,7 +28,7 @@ test("abas nativas, filas restritas por área, problema e histórico",async(t)=>
     await browser.entrar(name);
     assert.equal((await browser.get("/chamados/")).status,200);
   }
-  assert.equal((await admin.get("/chamados/?aba=pendentes")).status,403);
+  assert.equal((await admin.get("/chamados/?aba=pendentes")).status,200);
   assert.equal((await user.get("/chamados/?aba=pendentes")).status,403);
   assert.equal((await user.get("/chamados/?aba=permissoes")).status,403);
   assert.equal((await user.post("/chamados/permissoes/",{usuario_id:String(devId),setor:"desenvolvimento",acao:"conceder"})).status,403);
@@ -44,7 +44,7 @@ test("abas nativas, filas restritas por área, problema e histórico",async(t)=>
   assert.doesNotMatch(portal.texto,/aba=pendentes/);
   assert.match(portal.texto,/data-abrir-chamado href="\/chamados\/\?aba=novo"/);
   assert.doesNotMatch(portal.texto,/data-operacao-chamados/);
-  assert.doesNotMatch((await admin.get("/chamados/")).texto,/data-operacao-chamados/);
+  assert.match((await admin.get("/chamados/")).texto,/data-operacao-chamados/);
   assert.equal((await user.get("/chamados/?aba=novo")).status,200);
   const devPortal=await dev.get("/chamados/");
   assert.match(devPortal.texto,/data-abrir-chamado href="\/chamados\/\?aba=novo"/);
@@ -73,6 +73,8 @@ test("abas nativas, filas restritas por área, problema e histórico",async(t)=>
   assert.equal((await user.get(problem.local)).status,404);
   assert.equal((await dev.post(path+"atualizar/",{acao:"classificar",impacto:"alto",urgencia:"alto",motivo:"Indisponibilidade da aplicação demonstrativa"})).status,302);
   assert.equal((await dev.post(path+"atualizar/",{acao:"assumir"})).status,302);
+  assert.equal((await s.banco.um("SELECT status FROM core_ti_chamado WHERE id=?",[id])).status,"em_atendimento");
+  assert.equal((await admin.post(path+"atualizar/",{acao:"assumir"})).status,409);
   assert.equal((await dev.post(path+"atualizar/",{acao:"status",status:"resolvido",solucao:"Corrigida a falha no ambiente fictício."})).status,302);
   assert.doesNotMatch((await dev.get("/chamados/?aba=pendentes")).texto,/Falha Demo Aplicação/);
   assert.match((await user.get("/chamados/?aba=historico")).texto,/Falha Demo Aplicação/);
@@ -86,6 +88,6 @@ test("abas nativas, filas restritas por área, problema e histórico",async(t)=>
   const revogado=await dev.get("/chamados/");
   assert.match(revogado.texto,/data-abrir-chamado/);
   assert.doesNotMatch(revogado.texto,/data-operacao-chamados/);
-  // O administrador geral continua sem acesso à fila, até receber autorização própria.
-  assert.equal((await admin.get("/chamados/?aba=pendentes")).status,403);
+  // O superusuário mantém acesso integral à fila.
+  assert.equal((await admin.get("/chamados/?aba=pendentes")).status,200);
 });

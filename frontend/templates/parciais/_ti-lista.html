@@ -6,7 +6,7 @@
       {% for c in linhas %}
       <tr data-zen-filter-row>
         <td><a class="rowmain" data-zen-drawer-open href="{{ url('chamado_detalhe', c.id) }}">{{ c.titulo }}</a><div class="rowsub">{{ c.codigo }} · {{ c.solicitante }}</div></td>
-        <td>{{ c.setor_nome }}<div class="rowsub">{{ c.tipo_nome }}</div></td>
+        <td>{{ c.categoria_nome }}<div class="rowsub">{{ c.tipo_nome }} · {{ c.impacto_nome }}</div></td>
         <td><span class="pill {% if c.status == 'resolvido' or c.status == 'fechado' %}ok{% elif c.status == 'cancelado' %}crit{% elif c.status == 'triagem' %}warn{% elif c.status == 'em_atendimento' %}accent{% endif %}">{{ c.status_nome }}</span></td>
         <td>{{ c.prioridade }}{% if c.atrasado %}<div class="rowsub"><span class="pill crit">SLA vencido</span></div>{% endif %}</td>
         <td>{{ c.responsavel or "Sem responsável" }}</td><td>{{ c.atualizado_em | data("d/m/Y H:i") }}</td>

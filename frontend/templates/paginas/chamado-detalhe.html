@@ -7,32 +7,36 @@
     <header><h2>{{ c.codigo }} · {{ c.titulo }}</h2><span class="pill">{{ c.status_nome }}</span><span class="pill">{{ c.tipo_nome }}</span></header>
     <div class="body">
       {% if ve_aba("chat") %}<div class="zen-integracao-acoes"><a class="btn tiny" href="/chat/reunioes/?agendar=1&amp;chamado={{ c.id }}">Agendar reunião de atendimento</a></div>{% endif %}<div class="detalhe-texto">{{ c.descricao | linebreaks }}</div>
-      <dl class="ficha ti-ficha"><dt>Área responsável</dt><dd>{{ c.setor_nome }}</dd><dt>Solicitante</dt><dd>{{ c.solicitante }}</dd><dt>Prestador</dt><dd>{{ c.responsavel or "Sem responsável" }}</dd><dt>Prioridade</dt><dd>{{ c.prioridade }}</dd><dt>Prazo de primeira resposta</dt><dd>{{ c.prazo_resposta | data("d/m/Y H:i") }}</dd><dt>Prazo de solução</dt><dd>{{ (c.prazo_solucao | data("d/m/Y H:i")) or "A classificar" }}</dd></dl>
+      <dl class="ficha ti-ficha"><dt>Área responsável</dt><dd>{{ c.setor_nome }}</dd><dt>Solicitante</dt><dd>{{ c.solicitante }}</dd><dt>Prestador</dt><dd>{{ c.responsavel or "Sem responsável" }}</dd><dt>Categoria</dt><dd>{{ c.categoria_nome }}</dd><dt>Impacto informado</dt><dd>{{ c.impacto_informado_nome }}</dd><dt>Impacto avaliado pela TI</dt><dd>{{ c.impacto_nome }}</dd><dt>Prioridade</dt><dd>{{ c.prioridade }}</dd><dt>Prazo de primeira resposta</dt><dd>{{ c.prazo_resposta | data("d/m/Y H:i") }}</dd><dt>Prazo de solução</dt><dd>{{ (c.prazo_solucao | data("d/m/Y H:i")) or "A classificar" }}</dd></dl>
       {% if c.solucao %}<h3>Solução registrada</h3><div class="detalhe-texto">{{ c.solucao | linebreaks }}</div>{% endif %}
-      {% if c.status == "resolvido" and c.tipo != "problema" and c.solicitante_id == usuario.id %}<form method="post" action="{{ url('chamado_atualizar', c.id) }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="confirmar"><button class="btn primary" type="submit">Confirmar solução e fechar</button></form>{% endif %}
+      {% if evidencias | length %}<h3>Prints anexados</h3><div class="zen-quick">{% for a in evidencias %}<a class="btn zen-action-secondary" href="/chamados/{{ c.id }}/evidencia/{{ a.id }}/">{{ a.nome }}</a>{% endfor %}</div>{% endif %}
+      {% if c.feedback %}<h3>Feedback do solicitante</h3><div class="detalhe-texto">{{ c.feedback | linebreaks }}</div>{% endif %}
+      {% if c.status == "resolvido" and c.tipo != "problema" and c.solicitante_id == usuario.id %}<form class="ti-form" method="post" action="{{ url('chamado_atualizar', c.id) }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><label class="field"><span>Feedback sobre a solução</span><textarea name="feedback" rows="3" maxlength="3000" placeholder="Funcionou? Se não, explique o que continua ocorrendo."></textarea></label><div class="zen-quick"><button class="btn primary" name="acao" value="confirmar" type="submit">Confirmar solução e fechar</button><button class="btn zen-action-secondary" name="acao" value="reabrir" type="submit">Não resolveu · reabrir</button></div></form>{% endif %}
     </div>
   </section>
   {% if operar and c.status != "fechado" and c.status != "cancelado" %}
-  <div class="ti-opcoes">
+  {% if not c.responsavel_id and c.status != "resolvido" %}<section class="panel"><header><h2>Chamado aguardando atendimento</h2></header><div class="body"><form method="post" action="{{ url('chamado_atualizar', c.id) }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="assumir"><button class="btn primary" type="submit">Assumir chamado</button></form></div></section>{% endif %}
+  {% if pode_tratar or not c.responsavel_id %}<div class="ti-opcoes">
     <section class="panel"><header><h2>Classificação e SLA</h2></header><div class="body">
       <form method="post" class="ti-form" action="{{ url('chamado_atualizar', c.id) }}">
         <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="classificar">
-        <label class="field"><span>Impacto</span><select name="impacto" required>{% for n in niveis %}<option value="{{ n }}" {% if c.impacto == n %}selected{% endif %}>{{ n | capitalize }}</option>{% endfor %}</select></label>
+        <label class="field"><span>Impacto</span><select name="impacto" required>{% for n in niveis %}<option value="{{ n }}" {% if c.impacto == n %}selected{% endif %}>{{ impactos[n] }}</option>{% endfor %}</select></label>
         <label class="field"><span>Urgência</span><select name="urgencia" required>{% for n in niveis %}<option value="{{ n }}" {% if c.urgencia == n %}selected{% endif %}>{{ n | capitalize }}</option>{% endfor %}</select></label>
+        <label class="field"><span>Prioridade</span><select name="prioridade"><option value="">Calcular pelo impacto e urgência</option>{% for p in ["P1","P2","P3","P4"] %}<option value="{{ p }}">{{ p }}</option>{% endfor %}</select></label>
         <label class="field"><span>Justificativa</span><textarea name="motivo" minlength="10" maxlength="500" required rows="2"></textarea></label>
         <button class="btn" type="submit">Salvar classificação</button>
       </form>
     </div></section>
-    <section class="panel"><header><h2>Operação</h2></header><div class="body ti-form">
-      <form method="post" action="{{ url('chamado_atualizar', c.id) }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="assumir"><button class="btn" type="submit">Assumir atendimento</button></form>
+    {% if pode_tratar %}<section class="panel"><header><h2>Operação do atendimento</h2></header><div class="body ti-form">
       <form method="post" class="ti-form" action="{{ url('chamado_atualizar', c.id) }}">
         <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="status">
-        <label class="field"><span>Status</span><select name="status">{% for id,nome in estados %}<option value="{{ id }}" {% if c.status == id %}selected{% endif %}>{{ nome }}</option>{% endfor %}</select></label>
-        <label class="field"><span>Solução (obrigatória ao resolver)</span><textarea name="solucao" maxlength="3000" rows="3">{{ c.solucao }}</textarea></label>
+        <label class="field"><span>Status</span><select name="status"><option value="">Selecione o próximo status</option>{% for e in transicoes %}<option value="{{ e.id }}">{{ e.nome }}</option>{% endfor %}</select></label>
+        <label class="field"><span>Solução realizada / motivo (obrigatório ao resolver ou cancelar)</span><textarea name="solucao" maxlength="3000" rows="3">{{ c.solucao }}</textarea></label>
         <button class="btn primary" type="submit">Atualizar atendimento</button>
       </form>
-    </div></section>
-  </div>
+    {% if not finalizado %}<form class="ti-form" method="post" action="{{ url('chamado_atualizar',c.id) }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="devolver"><label class="field"><span>Motivo para devolver à fila</span><input name="motivo" minlength="10" maxlength="500" required></label><button type="submit" class="btn zen-action-secondary">Devolver à fila</button></form>{% endif %}
+    </div></section>{% endif %}
+  </div>{% endif %}
   {% endif %}
   {% if operar and c.tipo == "incidente" %}
     <section class="panel"><header><h2>Problema relacionado</h2></header><div class="body"><form method="post" class="ti-form" action="{{ url('chamado_atualizar', c.id) }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="vincular"><label class="field"><span>Vínculo interno (mesmo setor)</span><select name="problema_id"><option value="">Sem problema associado</option>{% for p in problemas %}<option value="{{ p.id }}" {% if p.id == c.problema_id %}selected{% endif %}>#{{ p.id }} — {{ p.titulo }} ({{ estados[p.status] }})</option>{% endfor %}</select></label><button class="btn" type="submit">Salvar vínculo</button></form></div></section>

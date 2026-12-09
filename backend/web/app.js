@@ -24,7 +24,7 @@ import { criarMotorDeTemplates } from "./templates.js";
 import { lerCorpo, nomeParaMostrar } from "./uploads.js";
 import { registrarAdministracao } from "./visoes/administracao.js";
 import { registrarChamados } from "./visoes/chamados.js";
-import { acessosTI } from "../dominio/chamados.js";
+import { papeisTI } from "../dominio/chamados.js";
 import { perfilCorporativo, pleno } from "../dominio/corporativo.js";
 import { acessoOrganograma, identidadeOrganograma } from "../dominio/organograma.js";
 import { registrarCorporativo } from "./visoes/corporativo.js";
@@ -171,7 +171,7 @@ export function criarApp(deps) {
       };
       req.veAba = res.locals.ve_aba;
       // Abrir chamados é geral; a entrada de operação no menu exige autorização de atendimento.
-      res.locals.prestador_chamados = req.veAba("chamados") && (await acessosTI(banco, req.usuario.id)).length > 0;
+      res.locals.prestador_chamados = req.veAba("chamados") && (await papeisTI(banco, req.usuario,req.corp)).length > 0;
       // Cuida do Mural quem esta numa equipe que o edita (dominio/mural.js, cuidaDoMural).
       if (req.usuario && !req.usuario.senha_provisoria && !podeAdministrar(req.usuario)) req.usuario.edita_mural = await contaEditaOMural(banco, req.usuario.id);
     } catch (erro) {

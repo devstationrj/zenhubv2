@@ -496,6 +496,16 @@ export const MIGRACOES = [
       "CREATE TABLE core_zen_aviso_leitura (aviso_id integer NOT NULL REFERENCES core_aviso(id) ON DELETE CASCADE, usuario_id integer NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE, revisao varchar(64) NOT NULL, lido_em text NOT NULL, PRIMARY KEY(aviso_id,usuario_id,revisao))"
     ]);
   }},
+  {id:"0069_ti_atendimento",descricao:"Categoria, impacto informado, evidências privadas e feedback de chamados.",async aplicar(tx){
+    const pk=tx.dialeto==="sqlite"?"INTEGER PRIMARY KEY AUTOINCREMENT":"SERIAL PRIMARY KEY";
+    await tx.executarDdl([
+      "ALTER TABLE core_ti_chamado ADD COLUMN categoria varchar(30) NOT NULL DEFAULT 'outros'",
+      "ALTER TABLE core_ti_chamado ADD COLUMN impacto_informado varchar(15) NOT NULL DEFAULT ''",
+      "ALTER TABLE core_ti_chamado ADD COLUMN feedback text NOT NULL DEFAULT ''",
+      "CREATE TABLE core_ti_evidencia (id "+pk+", chamado_id integer NOT NULL REFERENCES core_ti_chamado(id) ON DELETE CASCADE, nome varchar(160) NOT NULL, mime varchar(30) NOT NULL, conteudo text NOT NULL, tamanho integer NOT NULL)",
+      "CREATE INDEX idx_ti_evidencia ON core_ti_evidencia(chamado_id)"
+    ]);
+  }},
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

@@ -6,7 +6,7 @@ import { alcanceDaEquipe } from "../../dominio/alcance-equipe.js";
 import { demandasNaVisao, acessoPeloCartao } from "../../dominio/quadros.js";
 import { compartilhaveis, contasParaConversar, mensagensNaoLidas } from "../../dominio/chat.js";
 import { naoLidas, TIPOS_NO_SINO } from "../../dominio/notificacoes.js";
-import { acessosTI, filtroVisivel, finalizado, ESTADOS as ESTADOS_TI } from "../../dominio/chamados.js";
+import { papeisTI, filtroVisivel, finalizado, ESTADOS as ESTADOS_TI } from "../../dominio/chamados.js";
 import { convitesDaAgenda } from "../../dominio/agenda-confirmacoes.js";
 import { avisos as comunicadosDaEmpresa } from "../../dominio/mural.js";
 import { somarDias } from "../../dominio/tempo.js";
@@ -30,7 +30,7 @@ async function demandasCorp(banco,req) {
 }
 async function chamadosVisiveis(banco,req) {
   if(!req.veAba("chamados"))return [];
-  const roles=pleno(req.corp)?["gestao_ti"]:await acessosTI(banco,req.usuario.id);
+  const roles=await papeisTI(banco,req.usuario,req.corp);
   const f=filtroVisivel(req.usuario,roles);
   return banco.consultar("SELECT c.id,c.titulo,c.tipo,c.status,c.solicitante_id,c.responsavel_id,c.setor FROM core_ti_chamado c WHERE ("+f.sql+") ORDER BY c.atualizado_em DESC,c.id DESC",f.args);
 }

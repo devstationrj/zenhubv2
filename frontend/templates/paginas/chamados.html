@@ -36,23 +36,24 @@
     <section class="panel"><header><h2>Meus atendimentos recentes</h2></header><div class="body">{% include "parciais/_ti-lista.html" %}</div></section>
   {% elif tab == "novo" %}
     <div class="sectionhead centro"><p>Selecione a natureza do pedido. O prestador autorizado fará a triagem, classificação e priorização.</p></div>
-    <form class="panel" method="post" action="{{ url('criar_chamado') }}" data-zen-dirty>
+    <form class="panel" method="post" enctype="multipart/form-data" action="{{ url('criar_chamado') }}" data-zen-dirty>
       <div class="body ti-form">
         <input type="hidden" name="_csrf" value="{{ csrf }}">
         <div class="ti-opcoes">
           <label class="registro-card ti-escolha" id="solicitacao"><input name="tipo" type="radio" value="solicitacao" required checked><span><b>Solicitação</b><small>Pedido planejável: plugin, acesso ou movimentação de equipamento.</small></span></label>
           <label class="registro-card ti-escolha" id="incidente"><input name="tipo" type="radio" value="incidente" required><span><b>Incidente</b><small>Uma falha ou interrupção está afetando seu trabalho.</small></span></label>
         </div>
-        <label class="field"><span>Qual área pode ajudar?</span><select name="setor" required><option value="">Selecione a área de atendimento</option>{% for s in setores %}<option value="{{ s.id }}">{{ s.nome }}</option>{% endfor %}</select></label>
-        <div class="ti-ajudas">{% for s in setores %}<p class="tip"><b>{{ s.nome }}</b> — {{ s.ajuda }}</p>{% endfor %}</div>
+        <label class="field"><span>Categoria</span><select name="categoria" required><option value="">Selecione o assunto</option>{% for cat in categorias %}<option value="{{ cat.id }}">{{ cat.nome }}</option>{% endfor %}</select></label>
+        <label class="field"><span>Quem está sendo afetado?</span><select name="impacto_informado" required>{% for id,nome in impactos %}<option value="{{ id }}">{{ nome }}</option>{% endfor %}</select></label>
         <label class="field"><span>Assunto</span><input name="titulo" required minlength="8" maxlength="140" placeholder="Resuma o pedido ou a falha"></label>
         <label class="field"><span>Descrição</span><textarea name="descricao" required minlength="15" maxlength="5000" rows="5" data-zen-length placeholder="O que precisa ser feito? O que está sendo afetado?"></textarea><small class="zen-length-count" data-zen-length-count>0 / 5000 caracteres</small></label>
-        <p class="tip">Não inclua senhas, tokens ou dados sensíveis. Prioridade e SLA são definidos pela equipe responsável.</p>
+        <label class="field"><span>Prints (opcional)</span><input type="file" name="imagem" accept="image/png,image/jpeg,image/webp" multiple><small>Até 3 imagens, 2 MB cada. Não anexe senhas, tokens ou dados de segurados.</small></label>
+        <p class="tip">O impacto informado e o tipo sugerem a prioridade inicial. A TI pode revisar a classificação.</p>
         <div class="ti-acoes"><button class="btn primary" type="submit">Enviar chamado</button><span class="zen-form-status" data-zen-dirty-status role="status"></span></div>
       </div>
     </form>
   {% elif tab == "permissoes" %}
-    <div class="sectionhead centro"><p>Conceda a cada pessoa apenas as áreas que ela atende. O setor cadastrado na Equipe é uma referência; não libera acesso automaticamente. Administrar a Central não equivale a prestar suporte.</p></div>
+    <div class="sectionhead centro"><p>Conceda a cada pessoa apenas as áreas que ela atende. O setor cadastrado na Equipe é uma referência; não libera acesso automaticamente. O superusuário e o setor corporativo TI têm acesso integral à fila. Outros administradores precisam de autorização.</p></div>
     <section class="panel">
       <header><h2>Prestadores autorizados</h2><span class="hint">Autorizações independentes dos níveis gerais da Central</span></header>
       <div class="body ti-perfis">
@@ -96,7 +97,7 @@
     </div></section>
     {% endif %}
     <section class="panel">
-      <header><h2>{% if tab == "pendentes" %}Caixa de chamados pendentes{% elif tab == "andamento" %}Atendimentos em andamento{% elif tab == "problemas" %}Problemas em investigação{% elif tab == "historico" %}Histórico{% else %}Meus chamados ativos{% endif %}</h2>
+      <header><h2>{% if tab == "pendentes" %}Caixa de chamados pendentes{% elif tab == "andamento" %}Atendimentos em andamento{% elif tab == "problemas" %}Problemas em investigação{% elif tab == "resolvidos" %}Resolvidos · aguardando fechamento{% elif tab == "historico" %}Histórico{% else %}Meus chamados ativos{% endif %}</h2>
       <span class="hint">{{ linhas | length }} registros{% if tab == "historico" %} · resolvidos, fechados e cancelados{% endif %}</span></header>
       <div class="body">{% include "parciais/_ti-lista.html" %}</div>
     </section>
