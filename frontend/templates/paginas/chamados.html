@@ -53,9 +53,9 @@
       </div>
     </form>
   {% elif tab == "permissoes" %}
-    <div class="sectionhead centro"><p>Conceda a cada pessoa apenas as áreas que ela atende. O setor cadastrado na Equipe é uma referência; não libera acesso automaticamente. O superusuário e o setor corporativo TI têm acesso integral à fila. Outros administradores precisam de autorização.</p></div>
+    <div class="sectionhead centro"><p>Conceda a cada pessoa apenas as áreas que ela atende. O setor cadastrado na Equipe é uma referência; não libera acesso automaticamente. Somente o superusuário concede ou revoga permissões de atendimento. O setor ou cargo não libera a fila automaticamente. Sem autorização, o colaborador abre e acompanha apenas seus próprios chamados.</p></div>
     <section class="panel">
-      <header><h2>Prestadores autorizados</h2><span class="hint">Autorizações independentes dos níveis gerais da Central</span></header>
+      <header><h2>Prestadores autorizados</h2><span class="hint">Autorizações explícitas por área; Gestão de TI libera todas as filas</span></header>
       <div class="body ti-perfis">
       {% for u in contas %}
         <article class="registro-card">

@@ -98,6 +98,7 @@ test("fluxo revisado: categoria, prints privados, impacto, responsável e feedba
  for(const [login,setor] of [["usuario","financeiro"],["tecnico","ti"],["tecnico2","ti"],["outro","cadastro"]]){
   const id=await s.criarConta(login,"Marketing",{pessoa:login});
   await s.banco.inserir("core_corp_perfil",{usuario_id:id,setor,papel:"colaborador"},{retorno:null});
+  if(login==="tecnico"||login==="tecnico2")await s.banco.inserir("core_ti_acesso",{usuario_id:id,setor:"infraestrutura"},{retorno:null});
   n[login]=s.navegador();await n[login].entrar(login);await n[login].get("/chamados/");
  }
  const dados={tipo:"incidente",categoria:"internet",impacto_informado:"alto",titulo:"Internet indisponível",descricao:"A conexão está indisponível para toda a empresa."};
@@ -121,4 +122,37 @@ test("fluxo revisado: categoria, prints privados, impacto, responsável e feedba
  assert.equal((await n.usuario.post(a,{acao:"confirmar",feedback:"Funcionou corretamente."})).status,302);
  assert.equal((await s.banco.um("SELECT status FROM core_ti_chamado WHERE id=?",[id])).status,"fechado");
  assert.match((await n.usuario.get(path)).texto,/Funcionou corretamente/);
+});
+
+test("fila exige concessão explícita; cargo TI, gestor e administrador comum não liberam operação",async t=>{
+ const s=await subir();t.after(()=>s.encerrar());
+ const n={},ids={};
+ for(const [login,grupo,setor,papel,superusuario] of [["sup","Administracao","ti","desenvolvimento",true],["ti-leitor","Marketing","ti","colaborador",false],["ti-gestor","Marketing","ti","gestor",false],["admin-leitor","Administracao","financeiro","gestor",false],["diretor-leitor","Diretoria",null,"diretoria",false],["sol","Marketing","financeiro","colaborador",false]]){
+  const id=ids[login]=await s.criarConta(login,grupo,{pessoa:login,superusuario});
+  await s.banco.inserir("core_corp_perfil",{usuario_id:id,setor,papel},{retorno:null});
+  n[login]=s.navegador();await n[login].entrar(login);await n[login].get("/chamados/");
+ }
+ const dados={tipo:"incidente",categoria:"internet",impacto_informado:"medio",titulo:"Conexão exclusiva do teste",descricao:"Falha de conectividade na área financeira."};
+ const r=await n.sol.post("/chamados/novo/",dados);assert.equal(r.status,302);
+ const path=r.local;
+ for(const nome of ["ti-leitor","ti-gestor","admin-leitor","diretor-leitor"]){
+  const b=n[nome];
+  assert.doesNotMatch((await b.get("/chamados/")).texto,/data-operacao-chamados/);
+  for(const aba of ["pendentes","andamento","problemas","indicadores","permissoes"])assert.equal((await b.get("/chamados/?aba="+aba)).status,403);
+  assert.equal((await b.get(path)).status,404);
+  assert.equal((await b.post(path+"atualizar/",{acao:"assumir"})).status,404);
+  assert.doesNotMatch((await b.get("/busca/?q=Conexão%20exclusiva%20do%20teste")).texto,/Conexão exclusiva do teste/);
+  assert.equal((await b.post("/chamados/permissoes/",{usuario_id:String(ids[nome]),setor:"gestao_ti",acao:"conceder"})).status,403);
+ }
+ assert.doesNotMatch((await n.sol.get(path)).texto,/Assumir chamado|Operação do atendimento|Salvar classificação|Nota interna/);
+ assert.equal((await n.sol.post(path+"atualizar/",{acao:"assumir"})).status,403);
+ const grant={usuario_id:String(ids["ti-leitor"]),setor:"infraestrutura"};
+ assert.equal((await n.sup.post("/chamados/permissoes/",{...grant,acao:"conceder"})).status,302);
+ assert.match((await n["ti-leitor"].get("/chamados/?aba=pendentes")).texto,/Conexão exclusiva do teste/);
+ assert.equal((await n["ti-leitor"].post(path+"atualizar/",{acao:"assumir"})).status,302);
+ assert.equal((await n.sup.post("/chamados/permissoes/",{...grant,acao:"revogar"})).status,302);
+ assert.equal((await n["ti-leitor"].get(path)).status,404);
+ const c=await s.banco.um("SELECT status,responsavel_id FROM core_ti_chamado WHERE id=?",[Number(path.match(/\d+/)[0])]);
+ assert.equal(c.status,"triagem");assert.equal(c.responsavel_id,null);
+ assert.match((await n.sup.get("/chamados/?aba=pendentes")).texto,/Conexão exclusiva do teste/);
 });

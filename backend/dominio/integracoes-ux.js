@@ -2,7 +2,7 @@
 import { url } from "../web/rotas.js";
 import { acessoPeloCartao } from "./quadros.js";
 import { pleno,ve } from "./corporativo.js";
-import { acessosTI,podeVer } from "./chamados.js";
+import { papeisTI,podeVer } from "./chamados.js";
 import { acessoAConversa } from "./chat.js";
 const positivo=v=>typeof v==="string"&&/^\d{1,12}$/.test(v)&&Number(v)>0?Number(v):null;
 const referencia=(path)=>"Referência Central Zen: "+path;
@@ -13,7 +13,7 @@ export function extrairReferencias(texto){
 export async function chamadoOrigem(banco,req,raw){
   const id=positivo(raw);if(!id||!req.veAba("chamados"))return null;
   const c=await banco.um("SELECT id,tipo,setor,solicitante_id,responsavel_id FROM core_ti_chamado WHERE id=?",[id]);
-  const roles=["diretoria","desenvolvimento"].includes(req.corp?.papel)?["gestao_ti"]:await acessosTI(banco,req.usuario.id);
+  const roles=await papeisTI(banco,req.usuario);
   return c&&podeVer(req.usuario,roles,c)?c:null;
 }
 export async function compromissoDeOrigem(banco,req){

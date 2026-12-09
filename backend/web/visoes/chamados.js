@@ -1,10 +1,10 @@
 import { ROTAS, url } from "../rotas.js";
 import { exigirLogin, exigirAdministracao } from "../seguranca.js";
 import { idDe, naoEncontrado } from "./comum.js";
-import { podeAdministrar, podeMexerNaConta } from "../../dominio/permissoes.js";
+import { podeMexerNaConta } from "../../dominio/permissoes.js";
 import { carregarUsuario } from "../../dominio/contas.js";
 import { nomeParaMostrar } from "../uploads.js";
-import { CATEGORIAS, IMPACTOS, TRANSICOES_TI, papeisTI, SETORES, ACESSOS, ESTADOS, TIPOS, finalizado, setorValido, atende, podeVer, prioridade, SLA, prazo, acessosTI, filtroVisivel } from "../../dominio/chamados.js";
+import { CATEGORIAS, IMPACTOS, TRANSICOES_TI, papeisTI, SETORES, ACESSOS, ESTADOS, TIPOS, finalizado, setorValido, atende, podeVer, prioridade, SLA, prazo, filtroVisivel } from "../../dominio/chamados.js";
 
 const texto=(v,n)=>typeof v==="string"?v.trim().slice(0,n):"";
 const agora=()=>new Date().toISOString();
@@ -24,7 +24,7 @@ const evento=async(tx,id,autor,mensagem,interno=false)=>tx.inserir("core_ti_even
 function enfeitar(c){return {...c,categoria_nome:CATEGORIAS.find(x=>x.id===c.categoria)?.nome||"Outros",impacto_nome:IMPACTOS[c.impacto]||"A classificar",impacto_informado_nome:IMPACTOS[c.impacto_informado]||"Não informado",setor_nome:rotuloSetor(c.setor),status_nome:ESTADOS[c.status]||c.status,tipo_nome:TIPOS[c.tipo],codigo:"TI-"+String(c.id).padStart(5,"0"),finalizado:finalizado(c),atrasado:!finalizado(c)&&!!c.prazo_solucao&&c.prazo_solucao<agora()};}
 
 export function registrarChamados(app,{banco,registrar}){
-  const acesso=req=>papeisTI(banco,req.usuario,req.corp);
+  const acesso=req=>papeisTI(banco,req.usuario);
   const porId=async(id,tx=banco)=>id?tx.um(baseSql+" WHERE c.id = ?",[id]):null;
   const listar=async(req,roles)=>{
     const f=filtroVisivel(req.usuario,roles);
@@ -45,7 +45,7 @@ export function registrarChamados(app,{banco,registrar}){
         ...(roles.length?[{id:"pendentes",nome:"Pendentes",total:pendentes.length},{id:"andamento",nome:"Em atendimento",total:andamento.length},{id:"problemas",nome:"Problemas",total:problemas.length}]:[]),
         {id:"resolvidos",nome:"Aguardando fechamento",total:resolvidos.length},{id:"historico",nome:"Histórico",total:historico.length},
         ...(roles.length?[{id:"indicadores",nome:"Indicadores"}]:[]),
-        ...(podeAdministrar(req.usuario)?[{id:"permissoes",nome:"Permissões"}]:[])],
+        ...(req.usuario.is_superuser?[{id:"permissoes",nome:"Permissões"}]:[])],
       meus,pendentes,andamento,problemas,historico,resolvidos,fila
     };
   };
@@ -70,6 +70,7 @@ export function registrarChamados(app,{banco,registrar}){
       total_proprios_finalizados:a.historico.filter(c=>Number(c.solicitante_id)===Number(req.usuario.id)&&c.tipo!=="problema").length});
   });
   app.post(ROTAS.chamados_permissoes,exigirAdministracao,async(req,res)=>{
+    if(!req.usuario.is_superuser)return negado(res);
     const id=idDe(req.body.usuario_id),setor=texto(req.body.setor,30),acao=texto(req.body.acao,20);
     if(!id||!ACESSOS.some(s=>s.id===setor)||!["conceder","revogar"].includes(acao))return invalido(res,"Permissão inválida.");
     const alvo=await carregarUsuario(banco,id);
@@ -79,9 +80,9 @@ export function registrarChamados(app,{banco,registrar}){
         await tx.executar("INSERT INTO core_ti_acesso(usuario_id,setor) VALUES (?,?) ON CONFLICT(usuario_id,setor) DO NOTHING",[id,setor]);
       }else{
         await tx.executar("DELETE FROM core_ti_acesso WHERE usuario_id=? AND setor=?",[id,setor]);
-        const restantes=await acessosTI(tx,id);
+        const restantes=await papeisTI(tx,alvo);
         for(const s of SETORES.filter(s=>!atende(restantes,s.id))){
-          await tx.executar("UPDATE core_ti_chamado SET responsavel_id=NULL, atualizado_em=? WHERE responsavel_id=? AND setor=? AND status IN ('triagem','em_atendimento','aguardando_usuario')",[agora(),id,s.id]);
+          await tx.executar("UPDATE core_ti_chamado SET responsavel_id=NULL, status=CASE WHEN status='resolvido' THEN status ELSE 'triagem' END, atualizado_em=? WHERE responsavel_id=? AND setor=? AND status IN ('triagem','em_atendimento','aguardando_usuario','resolvido')",[agora(),id,s.id]);
         }
       }
     });
@@ -145,7 +146,7 @@ export function registrarChamados(app,{banco,registrar}){
       const feedback=texto(req.body.feedback,3000);
       if(op==="reabrir"&&feedback.length<10)return invalido(res,"Explique por que a solução não resolveu o chamado.");
       const ok=await banco.transacao(async tx=>{
-        const r=await tx.executar("UPDATE core_ti_chamado SET status=?,feedback=?,resolvido_em=?,atualizado_em=? WHERE id=? AND status='resolvido'",[op==="confirmar"?"fechado":"em_atendimento",feedback,op==="confirmar"?c.resolvido_em:null,agora(),id]);
+        const r=await tx.executar("UPDATE core_ti_chamado SET status=?,feedback=?,resolvido_em=?,atualizado_em=? WHERE id=? AND status='resolvido'",[op==="confirmar"?"fechado":c.responsavel_id?"em_atendimento":"triagem",feedback,op==="confirmar"?c.resolvido_em:null,agora(),id]);
         if(r.alterados)await evento(tx,id,req.usuario.id,(op==="confirmar"?"Solicitante confirmou a solução.":"Solicitante reabriu o chamado.")+(feedback?" "+feedback:""));
         return Boolean(r.alterados);
       });

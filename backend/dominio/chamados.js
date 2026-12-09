@@ -1,6 +1,6 @@
 // A autorização de suporte NÃO é o grupo de edição/administração da Central.
-// O setor corporativo TI e o superusuário têm fila completa. Demais prestadores
-// recebem escopos explícitos; administrador comum não ganha fila automaticamente.
+// Apenas o superusuário tem gestão automática. Prestadores recebem concessões
+// explícitas, independentemente do setor, cargo ou grupo administrativo.
 export const SETORES=[
   {id:"suporte",nome:"Suporte técnico",ajuda:"Equipamentos, instalações de plugins, acessos e movimentações."},
   {id:"desenvolvimento",nome:"Desenvolvimento",ajuda:"Sistemas internos, erros de aplicações e melhorias."},
@@ -20,13 +20,10 @@ export const CATEGORIAS=[
 ];
 export const IMPACTOS={baixo:"Individual (solo)",medio:"Setor ou equipe",alto:"Empresa / vários setores"};
 export const TRANSICOES_TI={triagem:["em_atendimento","cancelado"],em_atendimento:["aguardando_usuario","resolvido","cancelado"],aguardando_usuario:["em_atendimento","resolvido","cancelado"],resolvido:["em_atendimento","fechado"],fechado:[],cancelado:[]};
-export async function papeisTI(banco,usuario,perfil){
- if(!usuario?.id)return [];
- // Superusuário e integrantes do setor corporativo TI atendem a fila completa.
- // Concessões explícitas para prestadores fora do setor continuam restritas.
+export async function papeisTI(banco,usuario){
+ if(!usuario?.id||usuario.is_active===false||usuario.is_active===0)return [];
  if(usuario.is_superuser)return ["gestao_ti"];
- const concedidos=await acessosTI(banco,usuario.id);
- return perfil?.setor==="ti"?[...new Set([...SETORES.map(s=>s.id),...concedidos,...(perfil.papel==="gestor"?["gestao_ti"]:[])])]:concedidos;
+ return acessosTI(banco,usuario.id);
 }
 export const ACESSOS=[...SETORES,{id:"gestao_ti",nome:"Gestão de TI (todos os setores)"}];
 export const ESTADOS={triagem:"Em triagem",em_atendimento:"Em atendimento",aguardando_usuario:"Aguardando usuário",resolvido:"Resolvido",fechado:"Fechado",cancelado:"Cancelado"};

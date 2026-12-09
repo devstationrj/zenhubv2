@@ -30,7 +30,7 @@ async function demandasCorp(banco,req) {
 }
 async function chamadosVisiveis(banco,req) {
   if(!req.veAba("chamados"))return [];
-  const roles=await papeisTI(banco,req.usuario,req.corp);
+  const roles=await papeisTI(banco,req.usuario);
   const f=filtroVisivel(req.usuario,roles);
   return banco.consultar("SELECT c.id,c.titulo,c.tipo,c.status,c.solicitante_id,c.responsavel_id,c.setor FROM core_ti_chamado c WHERE ("+f.sql+") ORDER BY c.atualizado_em DESC,c.id DESC",f.args);
 }
