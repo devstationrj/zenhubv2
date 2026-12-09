@@ -65,7 +65,7 @@ export function registrarChamados(app,{banco,registrar}){
     }
     const linhas=tab==="visao"?a.meus.slice(0,8):a[tab]||[];
     const indicadores=areas.map(s=>({nome:s.nome,ativos:a.fila.filter(c=>c.setor===s.id).length,pendentes:a.pendentes.filter(c=>c.setor===s.id).length,
-      atrasados:a.fila.filter(c=>c.setor===s.id&&c.atrasado).length,concluidos:a.historico.filter(c=>c.setor===s.id&&c.tipo!=="problema").length}));
+      atrasados:a.fila.filter(c=>c.setor===s.id&&c.atrasado).length,concluidos:a.historico.filter(c=>c.setor===s.id&&c.tipo!=="problema"&&c.status==="fechado").length}));
     return res.renderizar("paginas/chamados.html",{...dadosComuns,...a,tab,linhas,roles,areas,contas,indicadores,acessos:ACESSOS,prestador:roles.length>0,
       total_proprios_finalizados:a.historico.filter(c=>Number(c.solicitante_id)===Number(req.usuario.id)&&c.tipo!=="problema").length});
   });
@@ -146,7 +146,9 @@ export function registrarChamados(app,{banco,registrar}){
       const feedback=texto(req.body.feedback,3000);
       if(op==="reabrir"&&feedback.length<10)return invalido(res,"Explique por que a solução não resolveu o chamado.");
       const ok=await banco.transacao(async tx=>{
-        const r=await tx.executar("UPDATE core_ti_chamado SET status=?,feedback=?,resolvido_em=?,atualizado_em=? WHERE id=? AND status='resolvido'",[op==="confirmar"?"fechado":c.responsavel_id?"em_atendimento":"triagem",feedback,op==="confirmar"?c.resolvido_em:null,agora(),id]);
+        // Decida a reabertura com o responsável atual na mesma instrução SQL.
+        // A revogação de acesso pode ter removido o responsável após a leitura inicial.
+        const r=await tx.executar("UPDATE core_ti_chamado SET status=CASE WHEN ? = 'confirmar' THEN 'fechado' WHEN responsavel_id IS NULL THEN 'triagem' ELSE 'em_atendimento' END,feedback=?,resolvido_em=CASE WHEN ? = 'confirmar' THEN resolvido_em ELSE NULL END,atualizado_em=? WHERE id=? AND status='resolvido'",[op,feedback,op,agora(),id]);
         if(r.alterados)await evento(tx,id,req.usuario.id,(op==="confirmar"?"Solicitante confirmou a solução.":"Solicitante reabriu o chamado.")+(feedback?" "+feedback:""));
         return Boolean(r.alterados);
       });
