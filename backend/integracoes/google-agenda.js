@@ -1,10 +1,6 @@
 // Google Calendar: conexão individual, sem leitura de calendários pessoais.
 import { randomBytes, randomUUID, createHash, createCipheriv, createDecipheriv } from "node:crypto";
-import { carregarUsuario } from "../dominio/contas.js";
-import { alcanceDaAgenda, filtroDaAgenda } from "../dominio/agenda.js";
-import { abasDaConta, abasLiberadas, veAba } from "../dominio/configuracao.js";
-import { perfilCorporativo, pleno } from "../dominio/corporativo.js";
-import { hojeNoFuso, somarDias } from "../dominio/tempo.js";
+import { acessoAgendaExportacao, eventosAgendaExportacao } from "../dominio/agenda-exportacao.js";
 
 const SCOPE="https://www.googleapis.com/auth/calendar.app.created";
 const API="https://www.googleapis.com/calendar/v3/";
@@ -52,37 +48,6 @@ export function criarGoogleAgenda({banco,config,fuso="America/Sao_Paulo",agendar
  const revoke=async(refresh)=>chamada("https://oauth2.googleapis.com/revoke",{method:"POST",body:new URLSearchParams({token:refresh})});
  const rowDe=uid=>banco.um("SELECT * FROM core_google_agenda WHERE usuario_id=?",[uid]);
  const endpoint=row=>"calendars/"+encodeURIComponent(row.calendar_id)+"/events";
- async function acesso(uid){
-  const u=await carregarUsuario(banco,uid);
-  if(!u?.is_active||u.senha_provisoria)return null;
-  const globais=await abasLiberadas(banco),abas=await abasDaConta(banco,u,globais),corp=await perfilCorporativo(banco,uid);
-  if(!(corp&&(corp.setor||pleno(corp)))&&!veAba(u,"agenda",abas))return null;
-  return u;
- }
- async function desejados(uid,mapa){
-  const u=await acesso(uid);if(!u)return new Map();
-  // Não exportar o acesso administrativo a calendários de setores alheios.
-  const alcance={...alcanceDaAgenda(u),todasAsEquipes:false};
-  const f=filtroDaAgenda(alcance),hoje=hojeNoFuso(fuso),limite=somarDias(hoje,365),agora=Date.now(),out=new Map();
-  const itens=await banco.consultar("SELECT i.id,i.titulo,i.data,i.hora FROM core_itemagenda i WHERE "+f.sql,f.parametros);
-  for(const i of itens){
-   const origem="agenda:"+i.id,data=String(i.data).slice(0,10);
-   if(!mapa.has(origem)&&(data<hoje||data>limite))continue;
-   let start,end;
-   if(i.hora){const ms=Date.parse(data+"T"+String(i.hora).slice(0,5)+":00-03:00");if(!Number.isFinite(ms))continue;start={dateTime:new Date(ms).toISOString(),timeZone:fuso};end={dateTime:new Date(ms+3600000).toISOString(),timeZone:fuso};}
-   else {start={date:data};end={date:somarDias(data,1)};}
-   out.set(origem,{summary:i.titulo,start,end,visibility:"private"});
-  }
-  const reunioes=await banco.consultar("SELECT a.id,a.titulo,a.inicio,a.fim,a.encerrada FROM core_meet_agenda a JOIN core_meet_convite c ON c.reuniao_id=a.id WHERE c.usuario_id=?",[uid]);
-  for(const r of reunioes){
-   const origem="reuniao:"+r.id,inicio=Number(r.inicio),fim=Number(r.fim);
-   if(!Number.isFinite(inicio)||!Number.isFinite(fim)||fim<=inicio)continue;
-   if(!mapa.has(origem)&&(Number(r.encerrada)||fim<agora||inicio>agora+365*86400000))continue;
-   if(Number(r.encerrada)&&fim>agora)continue;
-   out.set(origem,{summary:r.titulo,start:{dateTime:new Date(inicio).toISOString(),timeZone:fuso},end:{dateTime:new Date(fim).toISOString(),timeZone:fuso},visibility:"private"});
-  }
-  return out;
- }
  async function sincronizar(uid){
   if(!ativo||stop.signal.aborted)return false;
   return trava(uid,async()=>{
@@ -93,7 +58,7 @@ export function criarGoogleAgenda({banco,config,fuso="America/Sao_Paulo",agendar
     if(!t.access_token)throw new GoogleErro(401,"invalid_grant");
     if(t.refresh_token)await banco.executar("UPDATE core_google_agenda SET refresh_cifrado=? WHERE usuario_id=?",[cifrar(config.key,uid,row.vinculo,t.refresh_token),uid]);
     const existentes=await banco.consultar("SELECT * FROM core_google_agenda_evento WHERE usuario_id=?",[uid]),mapa=new Map(existentes.map(x=>[x.origem,x]));
-    const destino=await desejados(uid,mapa);
+    const destino=await eventosAgendaExportacao(banco,uid,fuso,mapa);
     const remocoes=existentes.filter(x=>!destino.has(x.origem));
     const mudancas=[...destino].filter(([k,v])=>mapa.get(k)?.hash!==hash(JSON.stringify(v)));
     let feito=0,total=remocoes.length+mudancas.length;
@@ -159,7 +124,7 @@ export function criarGoogleAgenda({banco,config,fuso="America/Sao_Paulo",agendar
     try{
      t=await token({grant_type:"authorization_code",code:query.code,redirect_uri:config.redirect,code_verifier:s.verifier});
      if(!t.refresh_token||!t.access_token||!String(t.scope||"").split(" ").includes(SCOPE))throw Error("Consentimento incompleto");
-     if(!await acesso(uid))throw Error("Acesso indisponível");
+     if(!await acessoAgendaExportacao(banco,uid))throw Error("Acesso indisponível");
      cal=await api(t.access_token,"calendars","POST",{summary:"Zen Plus",timeZone:fuso,description:"Compromissos sincronizados pelo Zen Plus."});
      if(typeof cal.id!=="string"||!cal.id||cal.id.length>512)throw Error("Calendário inválido");
      const vinculo=randomUUID();

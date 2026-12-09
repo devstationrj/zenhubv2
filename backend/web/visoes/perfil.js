@@ -15,7 +15,7 @@ const DEFINICAO = {
   ],
 };
 
-export function registrarPerfil(app, { banco, config, hub, googleAgenda }) {
+export function registrarPerfil(app, { banco, config, hub, googleAgenda, appleAgenda }) {
   app.route(ROTAS.perfil_proprio).get(exigirLogin, tratar).post(exigirLogin, tratar);
   const rotaGoogle="/contas/perfil/google-agenda/";
   const voltar=(res,estado)=>res.redirect(303,url("perfil_proprio")+"?google_agenda="+estado+"#google-agenda");
@@ -43,7 +43,19 @@ export function registrarPerfil(app, { banco, config, hub, googleAgenda }) {
     const resultado=await googleAgenda?.desvincular(req.usuario.id);
     return voltar(res,resultado?"desvinculado":"falha_revogacao");
   });
+  const rotaApple="/contas/perfil/apple-agenda/";
+  app.post(rotaApple+"ativar/",exigirLogin,async(req,res)=>{
+    proteger(res);
+    if(!appleAgenda.ativo||!req.veAba("agenda")||req.body.consentimento!=="1")return res.status(403).send("Autorize a assinatura individual.");
+    await appleAgenda.ativar(req.usuario.id);
+    return res.redirect(303,url("perfil_proprio")+"#apple-agenda");
+  });
+  app.post(rotaApple+"revogar/",exigirLogin,async(req,res)=>{
+    proteger(res);await appleAgenda.revogar(req.usuario.id);
+    return res.redirect(303,url("perfil_proprio")+"#apple-agenda");
+  });
   async function tratar(req, res) {
+    proteger(res);
     const pessoa = await banco.um("SELECT * FROM core_responsavel WHERE usuario_id = ?", [req.usuario.id]);
     const instancia = { ...(pessoa ?? { nome: req.usuario.nome, area: "", bio: "" }), email: req.usuario.email };
     const enviado = req.method === "POST";
@@ -89,6 +101,8 @@ export function registrarPerfil(app, { banco, config, hub, googleAgenda }) {
     return res.renderizar("paginas/perfil.html", {
       titulo: "Meu perfil", subtitulo: "Sua identidade na equipe, nos quadros e nas conversas",
       aba: "", pessoa: pessoa ?? instancia, form, campos: form.campos(),
+      apple_agenda_ativo:Boolean(appleAgenda?.ativo&&req.veAba("agenda")),
+      apple_agenda:await appleAgenda?.estado(req.usuario.id),
       google_agenda_ativo: Boolean(googleAgenda?.ativo && req.veAba("agenda")),
       google_agenda: await googleAgenda?.estado(req.usuario.id),
       google_agenda_aviso: ["vinculado","falha","indisponivel","ja_vinculado","solicitado","desvinculado","falha_revogacao"].includes(req.query.google_agenda)?req.query.google_agenda:null,

@@ -458,6 +458,9 @@ export const MIGRACOES = [
       "CREATE TABLE core_google_agenda_evento (usuario_id integer NOT NULL REFERENCES core_google_agenda(usuario_id) ON DELETE CASCADE, origem varchar(100) NOT NULL, google_id varchar(64) NOT NULL, hash varchar(64) NOT NULL, PRIMARY KEY(usuario_id,origem), UNIQUE(usuario_id,google_id))"
     ]);
   }},
+  {id:"0063_apple_agenda_assinatura",descricao:"Assinatura privada e revogável de calendário por usuário.",async aplicar(tx){
+    await tx.executarDdl(["CREATE TABLE core_apple_agenda (usuario_id integer PRIMARY KEY REFERENCES auth_user(id) ON DELETE CASCADE, nonce varchar(64) NOT NULL, token_hash varchar(64) NOT NULL UNIQUE)"]);
+  }},
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

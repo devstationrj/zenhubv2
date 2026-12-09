@@ -31,6 +31,7 @@ import { registrarCorporativo } from "./visoes/corporativo.js";
 import { registrarAgenda } from "./visoes/agenda.js";
 import { registrarContas } from "./visoes/contas.js";
 import { registrarPesquisa } from "./visoes/pesquisa.js";
+import { criarAppleAgenda } from "../integracoes/apple-agenda.js";
 import { registrarPerfil } from "./visoes/perfil.js";
 import { registrarDemandas } from "./visoes/demandas.js";
 import { registrarEsteira } from "./visoes/esteira.js";
@@ -60,6 +61,7 @@ export function criarApp(deps) {
     registrar: deps.registrar ?? console,
     servicos: criarServicos({ banco, hub }),
   };
+  ctx.appleAgenda=criarAppleAgenda({banco,config});
   const motor = criarMotorDeTemplates(config);
 
   const app = express();
@@ -91,6 +93,11 @@ export function criarApp(deps) {
   });
 
   app.use(cabecalhosDeSeguranca(config));
+  // Assinatura de calendário por credencial opaca; sem sessão ou cookie.
+  app.get("/calendario/assinatura/:token/zen-plus.ics",async(req,res)=>{
+    res.set({"Cache-Control":"private, no-store","Referrer-Policy":"no-referrer","X-Robots-Tag":"noindex, nofollow, noarchive"});
+    try{const ics=await ctx.appleAgenda.feed(req.params.token);return ics===null?res.sendStatus(404):res.set("Content-Type","text/calendar; charset=utf-8").send(ics);}catch{return res.sendStatus(503);}
+  });
 
   // Arquivos estaticos (CSS, JS, logo). O ?v=<versao> do endereco muda com o
   // arquivo, entao o navegador pode guardar por muito tempo.

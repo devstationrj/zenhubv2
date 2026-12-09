@@ -90,6 +90,7 @@ export function montarConfig(env = process.env, raiz = RAIZ) {
     meetMaxSfuRoom:configurarTetoSfu(env),
     meetGooglePicker: configuracaoMeetGoogle(env),
     googleAgenda: configurarGoogleAgenda(env),
+    appleAgendaOrigem: origemAgendaApple(env,hostsPermitidos),
     meetOriginais: env.MEET_ORIGINAIS_ENABLED==="1",
     mfaKey,
     mfaPiloto: Boolean(mfaKey && env.MFA_PILOTO==="1" && (debug || /^postgres(ql)?:/.test(env.DATABASE_URL||""))),
@@ -110,4 +111,10 @@ export function montarConfig(env = process.env, raiz = RAIZ) {
     // da pasta do codigo), MEDIA_ROOT aponta para ele; vazio = media/ do projeto.
     pastaMidia: env.MEDIA_ROOT?.trim() ? path.resolve(env.MEDIA_ROOT.trim()) : path.join(raiz, "media"),
   };
+}
+
+function origemAgendaApple(env,hosts){
+ if(env.APPLE_AGENDA_ENABLED==="0")return null;
+ const origem=String(env.APPLE_AGENDA_ORIGIN|| (env.RENDER_EXTERNAL_HOSTNAME?"https://"+env.RENDER_EXTERNAL_HOSTNAME:"")).trim();
+ try{const u=new URL(origem);return u.protocol==="https:"&&!u.username&&!u.password&&!u.port&&u.pathname==="/"&&!u.search&&!u.hash&&hosts.includes(u.hostname)?u.origin:null;}catch{return null;}
 }

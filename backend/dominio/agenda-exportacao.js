@@ -1,0 +1,37 @@
+import { carregarUsuario } from "./"contas.js";
+import { alcanceDaAgenda, filtroDaAgenda } from "./"agenda.js";
+import { abasDaConta, abasLiberadas, veAba } from "./"configuracao.js";
+import { perfilCorporativo, pleno } from "./"corporativo.js";
+import { hojeNoFuso, somarDias } from "./"tempo.js";
+
+export async function acessoAgendaExportacao(banco,uid){
+  const u=await carregarUsuario(banco,uid);
+  if(!u?.is_active||u.senha_provisoria)return null;
+  const globais=await abasLiberadas(banco),abas=await abasDaConta(banco,u,globais),corp=await perfilCorporativo(banco,uid);
+  if(!(corp&&(corp.setor||pleno(corp)))&&!veAba(u,"agenda",abas))return null;
+  return u;
+ }
+export async function eventosAgendaExportacao(banco,uid,fuso,mapa=new Map()){
+  const u=await acessoAgendaExportacao(banco,uid);if(!u)return new Map();
+  // Não exportar o acesso administrativo a calendários de setores alheios.
+  const alcance={...alcanceDaAgenda(u),todasAsEquipes:false};
+  const f=filtroDaAgenda(alcance),hoje=hojeNoFuso(fuso),limite=somarDias(hoje,365),agora=Date.now(),out=new Map();
+  const itens=await banco.consultar("SELECT i.id,i.titulo,i.data,i.hora FROM core_itemagenda i WHERE "+f.sql,f.parametros);
+  for(const i of itens){
+   const origem="agenda:"+i.id,data=String(i.data).slice(0,10);
+   if(!mapa.has(origem)&&(data<hoje||data>limite))continue;
+   let start,end;
+   if(i.hora){const ms=Date.parse(data+"T"+String(i.hora).slice(0,5)+":00-03:00");if(!Number.isFinite(ms))continue;start={dateTime:new Date(ms).toISOString(),timeZone:fuso};end={dateTime:new Date(ms+3600000).toISOString(),timeZone:fuso};}
+   else {start={date:data};end={date:somarDias(data,1)};}
+   out.set(origem,{summary:i.titulo,start,end,visibility:"private"});
+  }
+  const reunioes=await banco.consultar("SELECT a.id,a.titulo,a.inicio,a.fim,a.encerrada FROM core_meet_agenda a JOIN core_meet_convite c ON c.reuniao_id=a.id WHERE c.usuario_id=?",[uid]);
+  for(const r of reunioes){
+   const origem="reuniao:"+r.id,inicio=Number(r.inicio),fim=Number(r.fim);
+   if(!Number.isFinite(inicio)||!Number.isFinite(fim)||fim<=inicio)continue;
+   if(!mapa.has(origem)&&(Number(r.encerrada)||fim<agora||inicio>agora+365*86400000))continue;
+   if(Number(r.encerrada)&&fim>agora)continue;
+   out.set(origem,{summary:r.titulo,start:{dateTime:new Date(inicio).toISOString(),timeZone:fuso},end:{dateTime:new Date(fim).toISOString(),timeZone:fuso},visibility:"private"});
+  }
+  return out;
+ }

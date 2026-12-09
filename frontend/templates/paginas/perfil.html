@@ -9,6 +9,18 @@
   {% elif google_agenda_ativo %}<form method="post" action="/contas/perfil/google-agenda/vincular/"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn primary">Vincular Google Agenda</button></form>
   {% else %}<p class="tip">Aguardando habilitação da integração pela administração.</p><button class="btn" disabled>Vincular Google Agenda</button>{% endif %}
 </section>
+<section class="perfil-google-agenda" id="apple-agenda" aria-labelledby="apple-agenda-titulo">
+  <div class="perfil-google-identidade"><span class="perfil-google-icone" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/></svg></span><div><h2 id="apple-agenda-titulo">Calendário Apple</h2><p>Acompanhe os compromissos do Zen Plus no Calendário do iPhone, iPad ou Mac. Assinatura somente para leitura, sem senha Apple.</p></div></div>
+  {% if apple_agenda and apple_agenda.link and apple_agenda_ativo %}
+  <div class="perfil-google-estado"><b>Assinatura disponível</b><small>O calendário é atualizado pelo iOS/iCloud. Não é possível confirmar pelo Zen Plus se o aparelho já assinou.</small></div>
+  <label class="field"><span>Endereço privado de assinatura</span><input type="text" value="{{ apple_agenda.link }}" readonly autocomplete="off" spellcheck="false" dir="ltr"><small>Este endereço funciona como uma senha. Não compartilhe. O serviço Apple poderá receber os títulos e horários dos eventos.</small></label>
+  <div class="perfil-google-acoes"><a class="btn primary" href="{{ apple_agenda.webcal }}" rel="noreferrer">Assinar no Calendário</a><form method="post" action="/contas/perfil/apple-agenda/revogar/"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn zen-action-text">Revogar endereço</button></form></div>
+  <small>Se o aplicativo não abrir, copie o endereço HTTPS. No iPhone: Calendário → Calendários → Adicionar Calendário → Adicionar Assinatura de Calendário. Revogar bloqueia novas consultas; remova a assinatura antiga também no aparelho.</small>
+  {% elif apple_agenda_ativo %}
+  <form method="post" action="/contas/perfil/apple-agenda/ativar/" class="perfil-apple-consent"><input type="hidden" name="_csrf" value="{{ csrf }}"><label><input type="checkbox" name="consentimento" value="1" required> Autorizo a publicação dos meus compromissos acessíveis em um endereço privado de assinatura. Qualquer pessoa com esse endereço poderá consultar os eventos enquanto estiver ativo.</label><button class="btn primary">Gerar assinatura Apple</button></form>
+  {% elif apple_agenda %}<form method="post" action="/contas/perfil/apple-agenda/revogar/"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn zen-action-text">Revogar endereço</button></form><small>Assinatura indisponível neste ambiente.</small>
+  {% else %}<p class="tip">A assinatura requer um endereço HTTPS configurado pela administração.</p>{% endif %}
+</section>
 {% endblock %}
 {% block conteudo %}
 {% if salvo %}<div class="perfil-sucesso" role="status">Perfil atualizado. Sua foto e seu nome já aparecem no Zen Plus.</div>{% endif %}

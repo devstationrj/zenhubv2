@@ -714,3 +714,9 @@ html[data-zen-density="compact"] .area-trabalho :is(.corp-kpis,.ti-kpis) .zen-kp
 .perfil-google-acoes{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .perfil-google-aviso{font-size:13px;line-height:1.6;color:var(--ink-2);margin:0}
 @media(max-width:700px){.perfil-google-agenda{padding:16px}.perfil-google-acoes .btn,.perfil-google-agenda form>.btn{min-height:44px}}
+
+.perfil-apple-consent{display:grid;gap:12px;justify-items:start}
+.perfil-apple-consent label{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.6;color:var(--ink-2)}
+.perfil-apple-consent input[type=checkbox]{flex:none;margin-top:4px}
+#apple-agenda .field{min-width:0}
+#apple-agenda .field input{width:100%;min-width:0}
