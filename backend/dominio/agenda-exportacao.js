@@ -1,3 +1,4 @@
+import { aniversariosExportacao } from "./agenda-aniversarios.js";
 import { carregarUsuario } from "./contas.js";
 import { alcanceDaAgenda, filtroDaAgenda } from "./agenda.js";
 import { abasDaConta, abasLiberadas, veAba } from "./configuracao.js";
@@ -42,5 +43,6 @@ export async function eventosAgendaExportacao(banco,uid,fuso,mapa=new Map()){
    if(Number(r.encerrada)&&fim>agora)continue;
    out.set(origem,{summary:r.titulo,start:{dateTime:new Date(inicio).toISOString(),timeZone:fuso},end:{dateTime:new Date(fim).toISOString(),timeZone:fuso},visibility:"private",reminders:lembretes(minutos)});
   }
+  for(const [origem,evento] of await aniversariosExportacao(banco,uid))out.set(origem,evento);
   return out;
  }

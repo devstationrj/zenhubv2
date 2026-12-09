@@ -748,3 +748,12 @@ html[data-zen-density="compact"] .area-trabalho :is(.corp-kpis,.ti-kpis) .zen-kp
 .zen-agenda-convite-acoes{display:flex;flex-wrap:wrap;gap:8px}
 .zen-agenda-convite-acoes .btn{border-radius:10px;min-height:40px}
 @media(max-width:600px){.zen-agenda-convite-acoes{width:100%}.zen-agenda-convite-acoes .btn{flex:1 1 auto;white-space:normal}}
+
+.zen-aniversario-form{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+.zen-aniversario-campos{display:flex;flex-wrap:wrap;gap:12px;width:100%}
+.zen-aniversario-campos .field{flex:1 1 160px;min-width:0}
+.zen-aniversario-form .btn{border-radius:10px}
+.zen-aniversario-evento{--aniversario-cor:#a76baf;cursor:default}
+.tipo-aniversario{color:var(--aniversario-cor,#a76baf)}
+.zen-aniversario-evento .t,.zen-aniversario-evento b{display:flex;align-items:center;gap:6px;min-width:0;overflow-wrap:anywhere}
+.zen-aniversario-evento svg{color:var(--aniversario-cor);flex:none}

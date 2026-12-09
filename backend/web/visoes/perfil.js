@@ -1,5 +1,6 @@
 import * as repositorio from "../../dominio/repositorio.js";
 import { OPCOES_LEMBRETE,preferenciaLembrete } from "../../dominio/agenda-exportacao.js";
+import { aniversarioDoPerfil,salvarAniversario } from "../../dominio/agenda-aniversarios.js";
 import { Formulario } from "../formulario.js";
 import { ROTAS, url } from "../rotas.js";
 import { exigirLogin } from "../seguranca.js";
@@ -21,6 +22,13 @@ export function registrarPerfil(app, { banco, config, hub, googleAgenda, appleAg
   const rotaGoogle="/contas/perfil/google-agenda/";
   const voltar=(res,estado)=>res.redirect(303,url("perfil_proprio")+"?google_agenda="+estado+"#google-agenda");
   const proteger=(res)=>res.set("Cache-Control","no-store").set("Referrer-Policy","no-referrer");
+  app.post("/contas/perfil/aniversario/",exigirLogin,async(req,res)=>{
+    proteger(res);
+    const dia=String(req.body.dia??""),mes=String(req.body.mes??"");
+    if(!await salvarAniversario(banco,req.usuario.id,dia,mes,req.body.compartilhar==="1"))return res.redirect(303,url("perfil_proprio")+"?aniversario=erro#perfil-aniversario");
+    hub?.publicar("agenda");
+    return res.redirect(303,url("perfil_proprio")+"?aniversario=salvo#perfil-aniversario");
+  });
   app.post("/contas/perfil/lembretes-agenda/",exigirLogin,async(req,res)=>{
     proteger(res);
     if(!req.veAba("agenda"))return res.sendStatus(403);
@@ -97,7 +105,7 @@ export function registrarPerfil(app, { banco, config, hub, googleAgenda, appleAg
           });
           if (r.ok) {
             if (pessoa?.foto && foto !== pessoa.foto) await apagarImagem(config.pastaMidia, pessoa.foto);
-            hub.publicarVarios(["equipe", "chat", "online", "visao"]);
+            hub.publicarVarios(["equipe", "chat", "online", "visao", "agenda"]);
             return res.redirect(`${url("perfil_proprio")}?salvo=1`);
           }
           if (plano) await apagarImagem(config.pastaMidia, foto);
@@ -116,6 +124,8 @@ export function registrarPerfil(app, { banco, config, hub, googleAgenda, appleAg
     return res.renderizar("paginas/perfil.html", {
       titulo: "Meu perfil", subtitulo: "Sua identidade na equipe, nos quadros e nas conversas",
       aba: "", pessoa: pessoa ?? instancia, form, campos: form.campos(),
+      aniversario:await aniversarioDoPerfil(banco,req.usuario.id), aniversario_aviso:["erro","salvo"].includes(req.query.aniversario)?req.query.aniversario:null,
+      aniversario_dias:Array.from({length:31},(_,j)=>j+1), aniversario_meses:["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"].map((nome,j)=>({valor:j+1,nome})),
       lembrete_minutos:await preferenciaLembrete(banco,req.usuario.id), lembrete_opcoes:OPCOES_LEMBRETE,lembrete_salvo:req.query.lembrete_salvo==="1",
       apple_agenda_ativo:Boolean(appleAgenda?.ativo&&req.veAba("agenda")),
       apple_agenda:await appleAgenda?.estado(req.usuario.id),

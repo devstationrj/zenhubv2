@@ -17,6 +17,8 @@ function calendario(eventos,uid,chave){
   linhas.push("BEGIN:VEVENT","UID:"+createHmac("sha256",chave).update("zen-ics-event:"+uid+":"+origem).digest("hex")+"@zen-plus","DTSTAMP:"+dt,"SUMMARY:"+escapar(e.summary),"CLASS:PRIVATE");
   if(e.start.date)linhas.push("DTSTART;VALUE=DATE:"+e.start.date.replace(/-/g,""),"DTEND;VALUE=DATE:"+e.end.date.replace(/-/g,""));
   else linhas.push("DTSTART:"+carimbo(e.start.dateTime),"DTEND:"+carimbo(e.end.dateTime));
+  if(e.transparency==="transparent")linhas.push("TRANSP:TRANSPARENT");
+  for(const regra of e.recurrence||[])if(/^RRULE:FREQ=YEARLY;BYMONTH=\d{1,2};BYMONTHDAY=(?:-1|\d{1,2})$/.test(regra))linhas.push(regra);
   for(const alerta of e.reminders?.overrides||[]){
    if(alerta.method==="popup"&&Number.isInteger(alerta.minutes)&&alerta.minutes>0){
     linhas.push("BEGIN:VALARM","TRIGGER:-PT"+alerta.minutes+"M","ACTION:DISPLAY","DESCRIPTION:"+escapar("Zen Plus: "+e.summary),"END:VALARM");

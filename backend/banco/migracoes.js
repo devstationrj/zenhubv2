@@ -476,6 +476,11 @@ export const MIGRACOES = [
       "CREATE INDEX idx_agenda_lembrete_enviado ON core_agenda_lembrete(enviado)"
     ]);
   }},
+  {id:"0066_agenda_aniversarios",descricao:"Dia e mês de aniversário por colaborador, com autorização individual de compartilhamento.",async aplicar(tx){
+    await tx.executarDdl([
+      "CREATE TABLE core_perfil_aniversario (usuario_id integer PRIMARY KEY REFERENCES auth_user(id) ON DELETE CASCADE, dia integer NOT NULL CHECK(dia BETWEEN 1 AND 31), mes integer NOT NULL CHECK(mes BETWEEN 1 AND 12), compartilhar integer NOT NULL CHECK(compartilhar IN (0,1)))"
+    ]);
+  }},
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

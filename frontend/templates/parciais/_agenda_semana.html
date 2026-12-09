@@ -13,7 +13,8 @@
   <header><span class="d">{{ dia.data | data("d") }}</span><span class="m">{{ dia.data | data("D") }} · {{ dia.data | data("M") }}</span>{% if dia.hoje %}<span class="pill accent">Hoje</span>{% endif %}<span class="count">{{ dia.itens | length }}</span></header>
   <div class="stack" {% if pode_editar %}data-soltar-em="{{ dia.data }}"{% endif %}>
     {% for item in dia.itens %}
-      {% set item_href = (item.reuniao_href or '#') if item.reuniao else (url('cartao_detalhe', item.cartao_id) if item.demanda else (url('item_agenda_detalhe', item.id) ~ agenda_destino)) %}
+      {% if item.aniversario %}<article class="slot cartao-trello zen-aniversario-evento"><div class="cartao-etiquetas"><span class="etiqueta tipo-aniversario">Aniversário</span></div><span class="t"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13h16v7H4zM7 13V9h10v4M12 9V5M12 2v1M2 20h20M4 16c2 2 4 2 6 0 2 2 4 2 6 0 2 2 3 1 4 0"/></svg> {{ item.titulo }}</span><small>Dia inteiro · sem alerta</small></article>
+      {% else %}{% set item_href = (item.reuniao_href or '#') if item.reuniao else (url('cartao_detalhe', item.cartao_id) if item.demanda else (url('item_agenda_detalhe', item.id) ~ agenda_destino)) %}
       <article class="slot cartao-trello cartao-clicavel {% if item.demanda %}cartao-demanda-agenda{% endif %}" data-cartao="{{ item.id }}"
         {% if pode_editar and not item.demanda and not item.reuniao %}data-arrastar data-mover="{{ url('mover_item_agenda', item.id) }}" data-de="{{ item.data }}"{% endif %} {% if not item.reuniao %}{{ menu_do_item(item) }}{% endif %}>
         {% if item.imagem %}
@@ -50,7 +51,7 @@
             <span class="avatar" title="Responsável: {{ item.responsavel }}">{{ item.responsavel_iniciais }}</span>
           {% endif %}
         </div>
-      </article>
+      </article>{% endif %}
     {% else %}
       <div class="dia-vazio">Nenhum compromisso.</div>
     {% endfor %}

@@ -21,6 +21,20 @@
     <footer><a class="btn ghost" href="{{ url('visao_geral') }}">Voltar</a><button class="btn primary" type="submit">Salvar perfil</button></footer>
   </form>
 </div>
+<section id="perfil-aniversario" class="perfil-integracoes" aria-labelledby="perfil-aniversario-titulo">
+  <header><h2 id="perfil-aniversario-titulo">Aniversário</h2><p>Informe apenas o dia e mês. Não solicitamos o ano de nascimento nem exibimos sua idade.</p></header>
+  {% if aniversario_aviso == "salvo" %}<p role="status" class="perfil-google-aviso">Aniversário atualizado.</p>{% elif aniversario_aviso == "erro" %}<p role="alert" class="form-erro-geral">Escolha um dia e mês válidos ou deixe ambos em branco para remover.</p>{% endif %}
+  <form method="post" action="/contas/perfil/aniversario/" class="zen-aniversario-form">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <div class="zen-aniversario-campos">
+      <label class="field"><span>Dia</span><select name="dia"><option value="">Não informado</option>{% for d in aniversario_dias %}<option value="{{ d }}" {% if aniversario and aniversario.dia == d %}selected{% endif %}>{{ d }}</option>{% endfor %}</select></label>
+      <label class="field"><span>Mês</span><select name="mes"><option value="">Não informado</option>{% for m in aniversario_meses %}<option value="{{ m.valor }}" {% if aniversario and aniversario.mes == m.valor %}selected{% endif %}>{{ m.nome }}</option>{% endfor %}</select></label>
+    </div>
+    <label class="perfil-remover"><input type="checkbox" name="compartilhar" value="1" {% if aniversario and aniversario.compartilhar %}checked{% endif %}> Compartilhar meu aniversário nos calendários dos colaboradores (Zen Plus, Google e Apple vinculados).</label>
+    <small>Sem compartilhar, o aniversário fica apenas na sua agenda. Nenhum alerta automático é configurado e o evento não ocupa sua disponibilidade.</small>
+    <button type="submit" class="btn zen-action-secondary">Salvar aniversário</button>
+  </form>
+</section>
 <section class="perfil-seguranca"><div><h2>Acesso e segurança</h2><p>Você entra como <b>{{ usuario.username }}</b>.</p></div><a class="btn" href="{{ url('usuario_proprio') }}">Alterar usuário</a><a class="btn" href="{{ url('senha_propria') }}">Trocar senha</a></section>
 <section class="perfil-integracoes" aria-labelledby="perfil-integracoes-titulo">
   <header><h2 id="perfil-integracoes-titulo">Integrações de calendário</h2><p>Conecte sua agenda de trabalho ao calendário que você utiliza.</p></header>

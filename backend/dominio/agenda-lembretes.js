@@ -19,6 +19,7 @@ export async function processarLembretes({banco,hub,fuso,agora=Date.now()}){
   const uid=Number(c.usuario_id);
   const eventos=await eventosAgendaExportacao(banco,uid,fuso);
   for(const [origem,e] of eventos){
+   if(origem.startsWith("aniversario:"))continue;
    const inteiro=Boolean(e.start.date),inicio=Date.parse(inteiro?e.start.date+"T00:00:00-03:00":e.start.dateTime);
    const min=e.reminders?.overrides?.[0]?.minutes;
    if(!Number.isFinite(inicio)||!Number.isInteger(min)||min<=0)continue;

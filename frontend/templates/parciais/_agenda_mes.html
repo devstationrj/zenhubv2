@@ -22,7 +22,8 @@
       </header>
       <div class="stack" {% if pode_editar %}data-soltar-em="{{ dia.data }}"{% endif %}>
         {% for item in dia.itens %}
-          <article class="slot cartao-mini tipo-{{ item.tipo }} {% if item.visibilidade == 'equipe' %}cor-{{ item.equipe_cor }}{% endif %}" data-cartao="{{ item.id }}"
+          {% if item.aniversario %}<article class="slot cartao-mini tipo-aniversario zen-aniversario-evento" title="{{ item.titulo }} · dia inteiro · sem alerta"><span class="t"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13h16v7H4zM7 13V9h10v4M12 9V5M12 2v1M2 20h20M4 16c2 2 4 2 6 0 2 2 4 2 6 0 2 2 3 1 4 0"/></svg><span>{{ item.titulo }}</span></span></article>
+          {% else %}<article class="slot cartao-mini tipo-{{ item.tipo }} {% if item.visibilidade == 'equipe' %}cor-{{ item.equipe_cor }}{% endif %}" data-cartao="{{ item.id }}"
             {% if pode_editar and not item.demanda and not item.reuniao %}data-arrastar data-mover="{{ url('mover_item_agenda', item.id) }}" data-de="{{ item.data }}"{% endif %} {% if not item.reuniao %}{{ menu_do_item(item) }}{% endif %}
             title="{{ item.titulo }}{% if item.hora %} · {{ item.hora | hora('H:i') }}{% endif %} · {{ item.tipo_rotulo }}{% if item.demanda %} · {{ item.quadro }} · prazo{% elif item.equipe %} · {{ item.equipe }}{% elif item.visibilidade == 'pessoal' %} · só você{% endif %}">
             <a class="t abrir-cartao" {% if not item.reuniao and not item.demanda %}data-zen-drawer-open{% endif %} {% if item.reuniao and not item.reuniao_href %}aria-disabled="true" data-meet-unavailable{% endif %} href="{% if item.reuniao %}{{ item.reuniao_href or '#' }}{% elif item.demanda %}{{ url('cartao_detalhe', item.cartao_id) }}{% else %}{{ url('item_agenda_detalhe', item.id) }}{{ agenda_destino }}{% endif %}">
@@ -32,7 +33,7 @@
               {% if item.visibilidade == "conjunta" %}<span class="mini-selo" title="Compartilhado com {% for e in item.equipes_compartilhadas %}{{ e.nome }}{% if not loop.last %}, {% endif %}{% endfor %}" aria-label="Agenda conjunta">▦</span>{% endif %}
               {% if item.visibilidade == "pessoal" %}<svg class="mini-selo" viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4" fill="none" stroke="currentColor" stroke-width="2"/></svg>{% endif %}
             </a>
-          </article>
+          </article>{% endif %}
         {% endfor %}
       </div>
     </section>
