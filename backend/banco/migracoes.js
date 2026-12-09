@@ -481,6 +481,12 @@ export const MIGRACOES = [
       "CREATE TABLE core_perfil_aniversario (usuario_id integer PRIMARY KEY REFERENCES auth_user(id) ON DELETE CASCADE, dia integer NOT NULL CHECK(dia BETWEEN 1 AND 31), mes integer NOT NULL CHECK(mes BETWEEN 1 AND 12), compartilhar integer NOT NULL CHECK(compartilhar IN (0,1)))"
     ]);
   }},
+  {id:"0067_corp_processos",descricao:"Aprovações individuais e encaminhamentos de processos corporativos.",async aplicar(tx){
+    await tx.executarDdl([
+      "CREATE TABLE core_corp_aprovacao (demanda_id integer PRIMARY KEY REFERENCES core_corp_demanda(id) ON DELETE CASCADE, estado varchar(15) NOT NULL CHECK(estado IN ('pendente','aprovada','recusada')), decisor_id integer REFERENCES auth_user(id) ON DELETE SET NULL, motivo text, decidido_em text)",
+      "CREATE TABLE core_corp_etapa (demanda_id integer PRIMARY KEY REFERENCES core_corp_demanda(id) ON DELETE CASCADE, anterior_id integer NOT NULL UNIQUE REFERENCES core_corp_demanda(id) ON DELETE RESTRICT, CHECK(demanda_id<>anterior_id))"
+    ]);
+  }},
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

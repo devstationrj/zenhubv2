@@ -70,8 +70,9 @@
     <div class="aba-grupo" role="group" aria-label="Operações"><span class="aba-grupo-nome" aria-hidden="true">Operações</span>
       <div class="aba-grupo-itens">
         {% if corp and (corp.setor or corp_pleno) %}
-        <a class="aba" href="{{ url('corporativo') }}" title="Área de trabalho" {% if aba == "corporativo" %}aria-current="page"{% endif %}>{{ icone("visao") }}<span>{% if corp_pleno %}Áreas de trabalho{% else %}Meu setor{% endif %}</span></a>
+        <a class="aba" href="{{ url('corporativo') }}" title="Área de trabalho" {% if aba == "corporativo" and tab != "nova" %}aria-current="page"{% endif %}>{{ icone("visao") }}<span>{% if corp_pleno %}Áreas de trabalho{% else %}Meu setor{% endif %}</span></a>
         {% else %}{{ item("visao", "visao_geral", "Visão geral") }}{% endif %}
+        {% if corp and (corp.setor or corp_pleno) %}<a class="aba" href="/trabalho/?aba=nova" title="Nova solicitação" {% if aba == "corporativo" and tab == "nova" %}aria-current="page"{% endif %}>{{ icone("demandas") }}<span>Solicitar</span></a>{% endif %}
         {{ item("projetos", "projetos", "Projetos") }}
         {% if ve_aba("chamados") %}
         <a class="aba" href="{{ url('chamados') }}?aba=meus" title="Meus chamados" {% if aba == "chamados" and not (prestador_chamados and (tab == "pendentes" or tab == "andamento" or tab == "problemas" or tab == "indicadores" or operar)) %}aria-current="page"{% endif %}>{{ icone("chamados") }}<span>Meus chamados</span></a>

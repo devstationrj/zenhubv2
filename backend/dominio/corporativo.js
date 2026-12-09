@@ -13,6 +13,10 @@ export const SETORES=[
 ];
 export const ESTADOS={recebida:"Recebida",execucao:"Em execução",dependencia:"Aguardando informação",validacao:"Em validação",concluida:"Concluída",cancelada:"Cancelada"};
 export const PRIORIDADES={baixa:"Baixa",normal:"Normal",alta:"Alta"};
+// Metas iniciais internas, em dias corridos, somente quando o solicitante optar.
+// Não são prazos regulatórios, contratuais ou de cobertura de seguros.
+export const METAS_PRAZO={alta:3,normal:5,baixa:10};
+export const podeAprovar=(p,uid,demanda)=>Boolean(p&&Number(uid)!==Number(demanda.autor_id)&&(p.papel==="diretoria"||(p.papel==="gestor"&&p.setor===demanda.origem)));
 export const setorValido=id=>SETORES.some(s=>s.id===id);
 export const nomeSetor=id=>SETORES.find(s=>s.id===id)?.nome??id;
 export const pleno=p=>["diretoria","desenvolvimento"].includes(p?.papel);
@@ -34,7 +38,7 @@ export function indicadores(lista,hoje,inicio="",fim=""){
   const tratadas=lista.filter(d=>noPeriodo(d.criado_em));
   const ab=lista.filter(ativo);
   return {abertas:ab.length,entregas:entregas.length,vencidas:ab.filter(d=>d.prazo&&d.prazo<hoje).length,
-    semPrazo:ab.filter(d=>!d.prazo).length,prazo:comPrazo.length?Math.round(100*comPrazo.filter(d=>d.concluido_em.slice(0,10)<=d.prazo).length/comPrazo.length):null,
+    semPrazo:ab.filter(d=>!d.prazo).length, aVencer:ab.filter(d=>d.prazo&&d.prazo>=hoje&&d.prazo<=new Date(Date.parse(hoje)+3*86400000).toISOString().slice(0,10)).length, aprovacaoPendente:ab.filter(d=>d.aprovacao_estado==="pendente").length,prazo:comPrazo.length?Math.round(100*comPrazo.filter(d=>d.concluido_em.slice(0,10)<=d.prazo).length/comPrazo.length):null,
     mediana:tempos.length?Math.round((tempos.length%2?tempos[meio]:(tempos[meio-1]+tempos[meio])/2)*10)/10:null,
     retrabalho:tratadas.length?Math.round(100*tratadas.filter(d=>d.devolucoes>0).length/tratadas.length):null,
     dependencias:ab.filter(d=>d.origem!==d.destino||d.estado==="dependencia").length,

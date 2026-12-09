@@ -1,18 +1,19 @@
 import { ROTAS,url } from "../rotas.js";
 import { exigirLogin } from "../seguranca.js";
 import { idDe,naoEncontrado,hojeDaEmpresa } from "./comum.js";
-import { SETORES,ESTADOS,PRIORIDADES,TRANSICOES,setorValido,nomeSetor,pleno,opera,ve,ativo,indicadores,dataValida } from "../../dominio/corporativo.js";
+import { somarDias } from "../../dominio/tempo.js";
+import { METAS_PRAZO,podeAprovar,SETORES,ESTADOS,PRIORIDADES,TRANSICOES,setorValido,nomeSetor,pleno,opera,ve,ativo,indicadores,dataValida } from "../../dominio/corporativo.js";
 
 const texto=(x,n)=>typeof x==="string"?x.trim().slice(0,n):"";
 const agora=()=>new Date().toISOString();
 const falha=(res,msg,status=400)=>res.status(status).type("text/plain").send(msg);
 const baseSql=`SELECT d.*, COALESCE(a.username,'Conta removida') autor,
-  COALESCE(r.username,'Sem responsável') responsavel FROM core_corp_demanda d
-  LEFT JOIN auth_user a ON a.id=d.autor_id LEFT JOIN auth_user r ON r.id=d.responsavel_id`;
+  COALESCE(r.username,'Sem responsável') responsavel, ap.estado AS aprovacao_estado FROM core_corp_demanda d
+  LEFT JOIN auth_user a ON a.id=d.autor_id LEFT JOIN auth_user r ON r.id=d.responsavel_id LEFT JOIN core_corp_aprovacao ap ON ap.demanda_id=d.id`;
 const enfeitar=d=>({...d,origem_nome:nomeSetor(d.origem),destino_nome:nomeSetor(d.destino),estado_nome:ESTADOS[d.estado],prioridade_nome:PRIORIDADES[d.prioridade],ativo:ativo(d)});
 const evento=(tx,id,autor,tipo,mensagem)=>tx.inserir("core_corp_evento",{demanda_id:id,autor_id:autor,tipo,mensagem,criado_em:agora()});
 const acesso=(req,res,next)=>req.corp&&(req.corp.setor||pleno(req.corp))?next():naoEncontrado(res);
-const tabs=[{id:"visao",nome:"Visão geral"},{id:"recebidas",nome:"Demandas da equipe"},{id:"enviadas",nome:"Encaminhamentos"},{id:"nova",nome:"Nova demanda"}];
+const tabs=[{id:"visao",nome:"Visão geral"},{id:"recebidas",nome:"Demandas da equipe"},{id:"enviadas",nome:"Encaminhamentos"},{id:"aprovacoes",nome:"Aprovações"},{id:"nova",nome:"Nova solicitação"}];
 export function registrarCorporativo(app,{banco,config}){
   const lista=async p=>{
     const sql=pleno(p)?"": " WHERE d.origem=? OR d.destino=?";
@@ -29,18 +30,25 @@ export function registrarCorporativo(app,{banco,config}){
     const filtro=escolhido||(!global?req.corp.setor:"");
     const recebidas=all.filter(d=>(!filtro||d.destino===filtro)&&opera(req.corp,d));
     const enviadas=all.filter(d=>(!filtro||d.origem===filtro)&&d.origem!==d.destino);
-    const linhas=tab==="enviadas"?enviadas:recebidas;
+    const aprovacoes=all.filter(d=>d.aprovacao_estado==="pendente"&&podeAprovar(req.corp,req.usuario.id,d)&&ativo(d));
+    const linhas=tab==="aprovacoes"?aprovacoes:tab==="enviadas"?enviadas:recebidas;
     const k=indicadores(recebidas,hoje);
     const status=texto(req.query.estado,25);
     if(status&&!Object.hasOwn(ESTADOS,status))return falha(res,"Estado inválido.");
-    return res.renderizar("paginas/corporativo.html",{...comum(req,"corporativo","Área de trabalho"),tab,tabs,linhas:linhas.filter(d=>!status||d.estado===status),recebidas,enviadas,k,filtro,setores_visiveis:setores,status,hoje});
+    const setor_atual=SETORES.find(s=>s.id===filtro)||null;
+    const membros=setor_atual?await banco.consultar("SELECT u.id,COALESCE(r.nome,u.username) nome,p.papel FROM core_corp_perfil p JOIN auth_user u ON u.id=p.usuario_id LEFT JOIN core_responsavel r ON r.usuario_id=u.id WHERE p.setor=? AND u.is_active=1 ORDER BY p.papel,u.username",[setor_atual.id]):[];
+    const equipes=req.usuario.responsavel?.id?await banco.consultar("SELECT e.id,e.nome FROM core_equipemembro m JOIN core_equipe e ON e.id=m.equipe_id WHERE m.pessoa_id=? ORDER BY e.nome",[req.usuario.responsavel.id]):[];
+    return res.renderizar("paginas/corporativo.html",{setor_atual,membros,equipes,metas:METAS_PRAZO,aprovacoes,...comum(req,"corporativo","Área de trabalho"),tab,tabs,linhas:linhas.filter(d=>!status||d.estado===status),recebidas,enviadas,k,filtro,setores_visiveis:setores,status,hoje});
   });
   app.post(ROTAS.corp_nova,exigirLogin,acesso,async(req,res)=>{
-    const p=req.corp,origem=pleno(p)?texto(req.body.origem,30):p.setor,destino=texto(req.body.destino,30),titulo=texto(req.body.titulo,140),descricao=texto(req.body.descricao,5000),categoria=texto(req.body.categoria,60),prioridade=texto(req.body.prioridade,15),prazo=texto(req.body.prazo,10);
+    const p=req.corp,origem=pleno(p)?texto(req.body.origem,30):p.setor,destino=texto(req.body.destino,30),titulo=texto(req.body.titulo,140),descricao=texto(req.body.descricao,5000),categoria=texto(req.body.categoria,60),prioridade=texto(req.body.prioridade,15);let prazo=texto(req.body.prazo,10);
+    if(!prazo&&req.body.meta_prazo==="1"&&Object.hasOwn(METAS_PRAZO,prioridade))prazo=somarDias(hojeDaEmpresa(config),METAS_PRAZO[prioridade]);
+    const exigeAprovacao=req.body.exige_aprovacao==="1";
     if(!setorValido(origem)||!setorValido(destino)||titulo.length<8||descricao.length<15||categoria.length<3||!Object.hasOwn(PRIORIDADES,prioridade)||(prazo&&!dataValida(prazo)))return falha(res,"Preencha origem, destino, assunto, descrição, categoria, prioridade e prazo válido.");
     const stamp=agora();
     const id=await banco.transacao(async tx=>{
       const id=await tx.inserir("core_corp_demanda",{origem,destino,titulo,descricao,categoria,prioridade,prazo:prazo||null,autor_id:req.usuario.id,estado:"recebida",criado_em:stamp,atualizado_em:stamp});
+      if(exigeAprovacao)await tx.executar("INSERT INTO core_corp_aprovacao(demanda_id,estado) VALUES (?,?)",[id,"pendente"]);
       await evento(tx,id,req.usuario.id,"criacao",origem===destino?"Demanda criada.":"Demanda encaminhada de "+nomeSetor(origem)+" para "+nomeSetor(destino)+".");
       return id;
     });
@@ -52,7 +60,16 @@ export function registrarCorporativo(app,{banco,config}){
     const operacao=opera(req.corp,d);
     const eventos=await banco.consultar("SELECT e.*,COALESCE(u.username,'Conta removida') autor FROM core_corp_evento e LEFT JOIN auth_user u ON u.id=e.autor_id WHERE e.demanda_id=? ORDER BY e.id",[id]);
     const responsaveis=operacao?await banco.consultar("SELECT u.id,u.username FROM auth_user u JOIN core_corp_perfil p ON p.usuario_id=u.id WHERE u.is_active=1 AND p.setor=? ORDER BY u.username",[d.destino]):[];
-    return res.renderizar("paginas/corporativo-detalhe.html",{...comum(req,"corporativo","Demanda interna"),d:enfeitar(d),operacao,eventos,responsaveis,transicoes:(TRANSICOES[d.estado]||[]).map(id=>({id,nome:ESTADOS[id]}))});
+    const anterior=await banco.um("SELECT anterior_id FROM core_corp_etapa WHERE demanda_id=?",[id]);
+    const seguinte=await banco.um("SELECT demanda_id FROM core_corp_etapa WHERE anterior_id=?",[id]);
+    const relacionados=[];
+    for(const ref of [{id:anterior?.anterior_id,rotulo:"Etapa anterior"},{id:seguinte?.demanda_id,rotulo:"Próxima etapa"}]){
+      if(!ref.id)continue;
+      const outro=await banco.um(baseSql+" WHERE d.id=?",[ref.id]);
+      if(outro&&ve(req.corp,outro))relacionados.push({...ref,titulo:outro.titulo,estado:ESTADOS[outro.estado]});
+    }
+    const pendente=d.aprovacao_estado==="pendente";
+    return res.renderizar("paginas/corporativo-detalhe.html",{relacionados,pode_aprovar:pendente&&ativo(d)&&podeAprovar(req.corp,req.usuario.id,d),pode_encaminhar:operacao&&d.estado==="concluida"&&!seguinte,...comum(req,"corporativo","Demanda interna"),d:enfeitar(d),operacao,eventos,responsaveis,transicoes:(pendente||d.aprovacao_estado==="recusada"?[]:TRANSICOES[d.estado]||[]).map(id=>({id,nome:ESTADOS[id]}))});
   });
   app.post(ROTAS.corp_atualizar,exigirLogin,acesso,async(req,res)=>{
     const id=idDe(req.params.pk),d=id?await banco.um(baseSql+" WHERE d.id=?",[id]):null;
@@ -63,13 +80,47 @@ export function registrarCorporativo(app,{banco,config}){
       await evento(banco,id,req.usuario.id,"comentario",msg);
       return res.redirect(303,url("corp_detalhe",id));
     }
+    if(acao==="aprovar"||acao==="recusar"){
+      if(!ativo(d)||!podeAprovar(req.corp,req.usuario.id,d)||d.aprovacao_estado!=="pendente")return falha(res,"Aprovação não autorizada.",403);
+      if(!msg)return falha(res,"Informe a justificativa.");
+      const decisao=acao==="aprovar"?"aprovada":"recusada",stamp=agora();
+      const ok=await banco.transacao(async tx=>{
+        const a=await tx.executar("UPDATE core_corp_aprovacao SET estado=?,decisor_id=?,motivo=?,decidido_em=? WHERE demanda_id=? AND estado='pendente'",[decisao,req.usuario.id,msg,stamp,id]);
+        if(!a.alterados)return false;
+        const r=await tx.executar("UPDATE core_corp_demanda SET estado=?,atualizado_em=?,versao=versao+1 WHERE id=? AND versao=?",[acao==="recusar"?"cancelada":d.estado,stamp,id,d.versao]);
+        if(!r.alterados)throw Error("Conflito na decisão corporativa");
+        await evento(tx,id,req.usuario.id,"aprovacao",decisao+": "+msg);
+        return true;
+      });
+      if(!ok)return falha(res,"Decisão já registrada.",409);
+      return res.redirect(303,url("corp_detalhe",id));
+    }
     if(!opera(req.corp,d))return falha(res,"Somente a equipe de destino pode operar a demanda.",403);
+    if(d.aprovacao_estado==="pendente"||d.aprovacao_estado==="recusada")return falha(res,"A solicitação não está aprovada para execução.",409);
+    if(acao==="encaminhar"){
+      if(d.estado!=="concluida")return falha(res,"Conclua esta etapa antes de encaminhar.",409);
+      const destino=texto(req.body.destino,30),titulo=texto(req.body.titulo,140),descricao=texto(req.body.descricao,5000),categoria=texto(req.body.categoria,60),prazo=texto(req.body.prazo,10);
+      if(!setorValido(destino)||destino===d.destino||titulo.length<8||descricao.length<15||categoria.length<3||(prazo&&!dataValida(prazo)))return falha(res,"Informe uma nova equipe e os dados mínimos da próxima etapa.");
+      const stamp=agora();
+      const novo=await banco.transacao(async tx=>{
+        const lock=await tx.executar("UPDATE core_corp_demanda SET versao=versao+1,atualizado_em=? WHERE id=? AND estado='concluida' AND versao=?",[stamp,id,d.versao]);
+        if(!lock.alterados||await tx.um("SELECT demanda_id FROM core_corp_etapa WHERE anterior_id=?",[id]))return null;
+        const novo=await tx.inserir("core_corp_demanda",{origem:d.destino,destino,titulo,descricao,categoria,prioridade:d.prioridade,prazo:prazo||null,autor_id:req.usuario.id,estado:"recebida",criado_em:stamp,atualizado_em:stamp});
+        await tx.executar("INSERT INTO core_corp_etapa(demanda_id,anterior_id) VALUES (?,?)",[novo,id]);
+        // Não propagar título, descrição nem identificador de registro restrito no histórico de outro setor.
+        await evento(tx,id,req.usuario.id,"encaminhamento","Próxima etapa registrada.");
+        await evento(tx,novo,req.usuario.id,"encaminhamento","Etapa originada em processo interno.");
+        return novo;
+      });
+      return novo?res.redirect(303,url("corp_detalhe",novo)):falha(res,"Etapa já encaminhada ou atualizada.",409);
+    }
     const versao=Number(req.body.versao);
     if(!Number.isInteger(versao)||versao!==Number(d.versao))return falha(res,"A demanda mudou. Atualize a página e tente novamente.",409);
     const stamp=agora();
     let mudanca;
     if(acao==="estado"){
       const estado=texto(req.body.estado,25);
+      if(d.estado==="concluida"&&await banco.um("SELECT demanda_id FROM core_corp_etapa WHERE anterior_id=?",[id]))return falha(res,"Etapa já encaminhada; trate ajustes na próxima etapa.",409);
       if(!TRANSICOES[d.estado]?.includes(estado)||!msg)return falha(res,"Escolha uma transição válida e informe o motivo/resultado.");
       mudanca={sql:"estado=?, concluido_em=?, devolucoes=devolucoes+?",args:[estado,estado==="concluida"?stamp:null,Number(d.estado==="concluida"||d.estado==="validacao"&&estado==="execucao")],mensagem:ESTADOS[d.estado]+" → "+ESTADOS[estado]+": "+msg};
     }else if(acao==="atribuir"){
