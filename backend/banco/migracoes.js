@@ -451,6 +451,13 @@ export const MIGRACOES = [
       "CREATE TABLE core_agendagrupomembro (grupo_id varchar(36) NOT NULL REFERENCES core_agendagrupo(id) ON DELETE CASCADE, usuario_id integer NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE, PRIMARY KEY(grupo_id,usuario_id))"
     ]);
   }},
+  {id:"0062_google_agenda_oauth",descricao:"Vínculo Google Calendar por usuário, OAuth temporário e projeções idempotentes.",async aplicar(tx){
+    await tx.executarDdl([
+      "CREATE TABLE core_google_agenda_oauth (usuario_id integer PRIMARY KEY REFERENCES auth_user(id) ON DELETE CASCADE, sessao_hash varchar(128) NOT NULL, state_hash varchar(64) NOT NULL, verifier varchar(100) NOT NULL, expira bigint NOT NULL)",
+      "CREATE TABLE core_google_agenda (usuario_id integer PRIMARY KEY REFERENCES auth_user(id) ON DELETE CASCADE, vinculo varchar(36) NOT NULL UNIQUE, calendar_id varchar(512) NOT NULL, refresh_cifrado text NOT NULL, estado varchar(24) NOT NULL, tentativa bigint NOT NULL DEFAULT 0, sucesso bigint NOT NULL DEFAULT 0, pendentes integer NOT NULL DEFAULT 0)",
+      "CREATE TABLE core_google_agenda_evento (usuario_id integer NOT NULL REFERENCES core_google_agenda(usuario_id) ON DELETE CASCADE, origem varchar(100) NOT NULL, google_id varchar(64) NOT NULL, hash varchar(64) NOT NULL, PRIMARY KEY(usuario_id,origem), UNIQUE(usuario_id,google_id))"
+    ]);
+  }},
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

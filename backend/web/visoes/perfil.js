@@ -15,8 +15,34 @@ const DEFINICAO = {
   ],
 };
 
-export function registrarPerfil(app, { banco, config, hub }) {
+export function registrarPerfil(app, { banco, config, hub, googleAgenda }) {
   app.route(ROTAS.perfil_proprio).get(exigirLogin, tratar).post(exigirLogin, tratar);
+  const rotaGoogle="/contas/perfil/google-agenda/";
+  const voltar=(res,estado)=>res.redirect(303,url("perfil_proprio")+"?google_agenda="+estado+"#google-agenda");
+  const proteger=(res)=>res.set("Cache-Control","no-store").set("Referrer-Policy","no-referrer");
+  app.post(rotaGoogle+"vincular/",exigirLogin,async(req,res)=>{
+    proteger(res);
+    if(!googleAgenda?.ativo||!req.veAba("agenda"))return voltar(res,"indisponivel");
+    const destino=await googleAgenda.autorizar(req.usuario.id,req.sessao.idHash);
+    return destino?res.redirect(303,destino):voltar(res,"ja_vinculado");
+  });
+  app.get(rotaGoogle+"callback/",exigirLogin,async(req,res)=>{
+    proteger(res);
+    if(!googleAgenda?.ativo||!req.veAba("agenda"))return voltar(res,"indisponivel");
+    const ok=await googleAgenda.concluir(req.usuario.id,req.sessao.idHash,req.query);
+    return voltar(res,ok?"vinculado":"falha");
+  });
+  app.post(rotaGoogle+"sincronizar/",exigirLogin,async(req,res)=>{
+    proteger(res);
+    if(!googleAgenda?.ativo||!req.veAba("agenda"))return voltar(res,"indisponivel");
+    await googleAgenda.solicitar(req.usuario.id);
+    return voltar(res,"solicitado");
+  });
+  app.post(rotaGoogle+"desvincular/",exigirLogin,async(req,res)=>{
+    proteger(res);
+    const resultado=await googleAgenda?.desvincular(req.usuario.id);
+    return voltar(res,resultado?"desvinculado":"falha_revogacao");
+  });
   async function tratar(req, res) {
     const pessoa = await banco.um("SELECT * FROM core_responsavel WHERE usuario_id = ?", [req.usuario.id]);
     const instancia = { ...(pessoa ?? { nome: req.usuario.nome, area: "", bio: "" }), email: req.usuario.email };
@@ -63,6 +89,9 @@ export function registrarPerfil(app, { banco, config, hub }) {
     return res.renderizar("paginas/perfil.html", {
       titulo: "Meu perfil", subtitulo: "Sua identidade na equipe, nos quadros e nas conversas",
       aba: "", pessoa: pessoa ?? instancia, form, campos: form.campos(),
+      google_agenda_ativo: Boolean(googleAgenda?.ativo && req.veAba("agenda")),
+      google_agenda: await googleAgenda?.estado(req.usuario.id),
+      google_agenda_aviso: ["vinculado","falha","indisponivel","ja_vinculado","solicitado","desvinculado","falha_revogacao"].includes(req.query.google_agenda)?req.query.google_agenda:null,
       salvo: req.query.salvo === "1", versao: pessoa?.atualizado_em ?? "", conflitou, sem_equipe: semEquipe,
     });
   }

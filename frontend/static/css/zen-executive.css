@@ -702,3 +702,15 @@ html[data-zen-density="compact"] .area-trabalho :is(.corp-kpis,.ti-kpis) .zen-kp
 .zen-agenda-group-row>a[aria-current=true]{background:var(--accent-soft);color:var(--accent-ink)}
 .zen-agenda-group-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 @media(max-width:700px){.zen-agenda-people label,.zen-agenda-groups>summary,.zen-agenda-group-actions .btn{min-height:44px}}
+
+/* Integração pessoal: uma seção, estado textual e ações com pesos diferentes. */
+.perfil-google-agenda{display:grid;gap:14px;padding:20px;margin-block:18px;background:var(--surface);border-radius:14px;max-width:100%;min-width:0}
+.perfil-google-identidade{display:flex;align-items:flex-start;gap:12px}
+.perfil-google-icone{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:12px;background:var(--accent-soft);color:var(--accent-ink)}
+.perfil-google-identidade h2{font-size:16px;margin:0 0 5px;font-weight:650}
+.perfil-google-identidade p,.perfil-google-agenda>small{color:var(--muted);font-size:13px;line-height:1.6;margin:0}
+.perfil-google-estado{display:grid;gap:4px;background:var(--surface-2);border-radius:10px;padding:12px 14px}
+.perfil-google-estado small{color:var(--muted)}
+.perfil-google-acoes{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.perfil-google-aviso{font-size:13px;line-height:1.6;color:var(--ink-2);margin:0}
+@media(max-width:700px){.perfil-google-agenda{padding:16px}.perfil-google-acoes .btn,.perfil-google-agenda form>.btn{min-height:44px}}

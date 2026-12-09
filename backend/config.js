@@ -4,6 +4,7 @@
 // Os nomes das variaveis sao os mesmos de antes (SECRET_KEY, DEBUG,
 // ALLOWED_HOSTS, DATABASE_URL), para o .env existente continuar valendo.
 
+import { configurarGoogleAgenda } from "./integracoes/google-agenda.js";
 import { chaveMfa } from "./dominio/mfa.js";
 import {configurarChavesMeet} from "./web/meet-crypto.js";
 import {configurarTurn} from "./web/meet-turn.js";
@@ -88,6 +89,7 @@ export function montarConfig(env = process.env, raiz = RAIZ) {
     meetSfu:configurarSfu(env),
     meetMaxSfuRoom:configurarTetoSfu(env),
     meetGooglePicker: configuracaoMeetGoogle(env),
+    googleAgenda: configurarGoogleAgenda(env),
     meetOriginais: env.MEET_ORIGINAIS_ENABLED==="1",
     mfaKey,
     mfaPiloto: Boolean(mfaKey && env.MFA_PILOTO==="1" && (debug || /^postgres(ql)?:/.test(env.DATABASE_URL||""))),

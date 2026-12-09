@@ -6,6 +6,7 @@ import { migrar } from "./banco/migracoes.js";
 import { limparSessoesExpiradas } from "./dominio/contas.js";
 import { definirPush } from "./dominio/push.js";
 import { hojeNoFuso } from "./dominio/tempo.js";
+import { criarGoogleAgenda } from "./integracoes/google-agenda.js";
 import { iniciarAgendador } from "./integracoes/agendador.js";
 import { criarPainelDasConversas } from "./integracoes/rd_conversas.js";
 import { criarPainelDoMarketing } from "./integracoes/rd_marketing.js";
@@ -63,7 +64,8 @@ export async function iniciar({
   definirPush(push);
   if (!push.ativo) registrar.log("[push] sem VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY: avisos no celular desligados (gere com: node backend/cli.js gerar-chaves-push)");
 
-  const app = criarApp({ config, banco, hub, coleta, funil, youtube, conversas, marketing, push, env, registrar, limiteDeLogin });
+  const googleAgenda = criarGoogleAgenda({banco,config:config.googleAgenda,fuso:config.fuso,agendar});
+  const app = criarApp({ config, banco, hub, googleAgenda, coleta, funil, youtube, conversas, marketing, push, env, registrar, limiteDeLogin });
   const servidor = await new Promise((ok, falhou) => {
     const s = app.listen(config.porta, config.host, () => ok(s));
     s.once("error", falhou);
@@ -85,8 +87,9 @@ export async function iniciar({
       servidor.close(() => ok());
       servidor.closeAllConnections?.();
     });
+    await googleAgenda.parar();
     await banco.fechar();
   }
 
-  return { app, servidor, banco, hub, coleta, funil, youtube, conversas, marketing, push, encerrar, porta: servidor.address().port };
+  return { app, servidor, banco, hub, googleAgenda, coleta, funil, youtube, conversas, marketing, push, encerrar, porta: servidor.address().port };
 }
