@@ -80,7 +80,7 @@
     <div class="ti-opcoes">
     {% for i in indicadores %}
       <section class="registro-card"><h2>{{ i.nome }}</h2>
-        <dl class="ficha ti-ficha"><dt>Chamados ativos</dt><dd>{{ i.ativos }}</dd><dt>Em triagem</dt><dd>{{ i.pendentes }}</dd><dt>Prazo de solução vencido</dt><dd>{{ i.atrasados }}</dd><dt>Concluídos / cancelados</dt><dd>{{ i.concluidos }}</dd></dl>
+        <dl class="ficha ti-ficha"><dt>Chamados ativos</dt><dd>{{ i.ativos }}</dd><dt>Em triagem</dt><dd>{{ i.pendentes }}</dd><dt>Prazo de solução vencido</dt><dd>{{ i.atrasados }}</dd><dt>Fechados</dt><dd>{{ i.concluidos }}</dd><dt>Aguardando fechamento</dt><dd>{{ i.aguardando_fechamento }}</dd><dt>Cancelados</dt><dd>{{ i.cancelados }}</dd></dl>
       </section>
     {% endfor %}
     </div>
