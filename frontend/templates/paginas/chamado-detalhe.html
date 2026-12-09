@@ -30,7 +30,7 @@
     {% if pode_tratar %}<section class="panel"><header><h2>Operação do atendimento</h2></header><div class="body ti-form">
       <form method="post" class="ti-form" action="{{ url('chamado_atualizar', c.id) }}">
         <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="status">
-        <label class="field"><span>Status</span><select name="status"><option value="">Selecione o próximo status</option>{% for e in transicoes %}<option value="{{ e.id }}">{{ e.nome }}</option>{% endfor %}</select></label>
+        <label class="field"><span>Status</span><select name="status" required><option value="">Selecione o próximo status</option>{% for e in transicoes %}<option value="{{ e.id }}">{{ e.nome }}</option>{% endfor %}</select></label>
         <label class="field"><span>Solução realizada / motivo (obrigatório ao resolver ou cancelar)</span><textarea name="solucao" maxlength="3000" rows="3">{{ c.solucao }}</textarea></label>
         <button class="btn primary" type="submit">Atualizar atendimento</button>
       </form>

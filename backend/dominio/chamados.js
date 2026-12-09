@@ -24,8 +24,9 @@ export async function papeisTI(banco,usuario,perfil){
  if(!usuario?.id)return [];
  // Superusuário e integrantes do setor corporativo TI atendem a fila completa.
  // Concessões explícitas para prestadores fora do setor continuam restritas.
- if(usuario.is_superuser||perfil?.setor==="ti")return ["gestao_ti"];
- return acessosTI(banco,usuario.id);
+ if(usuario.is_superuser)return ["gestao_ti"];
+ const concedidos=await acessosTI(banco,usuario.id);
+ return perfil?.setor==="ti"?[...new Set([...SETORES.map(s=>s.id),...concedidos,...(perfil.papel==="gestor"?["gestao_ti"]:[])])]:concedidos;
 }
 export const ACESSOS=[...SETORES,{id:"gestao_ti",nome:"Gestão de TI (todos os setores)"}];
 export const ESTADOS={triagem:"Em triagem",em_atendimento:"Em atendimento",aguardando_usuario:"Aguardando usuário",resolvido:"Resolvido",fechado:"Fechado",cancelado:"Cancelado"};

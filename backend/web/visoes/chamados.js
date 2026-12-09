@@ -167,16 +167,19 @@ export function registrarChamados(app,{banco,registrar}){
     }
     if(["fechado","cancelado"].includes(c.status))return invalido(res,"Chamado encerrado.");
     const stamp=agora(),gestao=roles.includes("gestao_ti"),responsavel=Number(c.responsavel_id)===Number(req.usuario.id);
+    if(op==="assumir"&&c.responsavel_id)return res.status(409).send("Este chamado já tem responsável.");
     if(c.responsavel_id&&!responsavel&&!gestao)return negado(res);
     if(op==="classificar"){
       const impacto=texto(req.body.impacto,15),urgencia=texto(req.body.urgencia,15),motivo=texto(req.body.motivo,500);
       if(!niveis.includes(impacto)||!niveis.includes(urgencia)||motivo.length<10)return invalido(res,"Classifique impacto e urgência e justifique em pelo menos 10 caracteres.");
       const calculada=prioridade(impacto,urgencia),p=texto(req.body.prioridade,5)||calculada;
       if(!Object.hasOwn(SLA,p))return invalido(res,"Prioridade inválida.");
-      await banco.transacao(async tx=>{
-        await tx.executar("UPDATE core_ti_chamado SET impacto=?,urgencia=?,prioridade=?,prazo_resposta=?,prazo_solucao=?,atualizado_em=?,primeira_resposta_em=COALESCE(primeira_resposta_em,?) WHERE id=?",[impacto,urgencia,p,prazo(c.criado_em,SLA[p][0]),prazo(c.criado_em,SLA[p][1]),stamp,stamp,id]);
-        await evento(tx,id,req.usuario.id,"Classificação: "+p+" (sugerida "+calculada+"), impacto "+IMPACTOS[impacto]+", urgência "+urgencia+". "+motivo,true);
+      const ok=await banco.transacao(async tx=>{
+        const r=await tx.executar("UPDATE core_ti_chamado SET impacto=?,urgencia=?,prioridade=?,prazo_resposta=?,prazo_solucao=?,atualizado_em=? WHERE id=? AND status=? AND "+(c.responsavel_id?"responsavel_id=?":"responsavel_id IS NULL"),[impacto,urgencia,p,prazo(c.criado_em,SLA[p][0]),prazo(c.criado_em,SLA[p][1]),stamp,id,c.status,...(c.responsavel_id?[c.responsavel_id]:[])]);
+        if(r.alterados)await evento(tx,id,req.usuario.id,"Classificação: "+p+" (sugerida "+calculada+"), impacto "+IMPACTOS[impacto]+", urgência "+urgencia+". "+motivo,true);
+        return Boolean(r.alterados);
       });
+      if(!ok)return res.status(409).send("Chamado atualizado. Recarregue.");
     }else if(op==="assumir"){
       if(finalizado(c))return invalido(res,"Chamado já resolvido ou encerrado.");
       const ok=await banco.transacao(async tx=>{

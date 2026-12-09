@@ -7,7 +7,7 @@ test("06.6/06.7: aprovação separada, bloqueio e próxima etapa com escopo",asy
  for(const [login,setor,papel] of [["autor","cac","colaborador"],["gestor","cac","gestor"],["cad","cadastro","colaborador"],["fin","financeiro","colaborador"]]){
   const id=await s.criarConta(login,"Marketing",{pessoa:login});
   await s.banco.inserir("core_corp_perfil",{usuario_id:id,setor,papel},{retorno:null});
-  const nav=s.navegador();await nav.entrar(login);contas[login]=nav;
+  const nav=s.navegador();await nav.entrar(login);await nav.get("/trabalho/");contas[login]=nav;
  }
  const {autor,gestor,cad,fin}=contas;
  const r=await autor.post("/trabalho/nova/",{destino:"cadastro",titulo:"Solicitação de teste",descricao:"Conferência interna de referência fictícia.",categoria:"Conferência",prioridade:"normal",exige_aprovacao:"1",meta_prazo:"1"});

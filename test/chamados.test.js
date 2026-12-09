@@ -91,3 +91,34 @@ test("abas nativas, filas restritas por área, problema e histórico",async(t)=>
   // O superusuário mantém acesso integral à fila.
   assert.equal((await admin.get("/chamados/?aba=pendentes")).status,200);
 });
+
+test("fluxo revisado: categoria, prints privados, impacto, responsável e feedback",async t=>{
+ const s=await subir();t.after(()=>s.encerrar());
+ const n={};
+ for(const [login,setor] of [["usuario","financeiro"],["tecnico","ti"],["tecnico2","ti"],["outro","cadastro"]]){
+  const id=await s.criarConta(login,"Marketing",{pessoa:login});
+  await s.banco.inserir("core_corp_perfil",{usuario_id:id,setor,papel:"colaborador"},{retorno:null});
+  n[login]=s.navegador();await n[login].entrar(login);await n[login].get("/chamados/");
+ }
+ const dados={tipo:"incidente",categoria:"internet",impacto_informado:"alto",titulo:"Internet indisponível",descricao:"A conexão está indisponível para toda a empresa."};
+ const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jS6sAAAAASUVORK5CYII=","base64");
+ const r=await n.usuario.postArquivo("/chamados/novo/",dados,{buffer:png,nome:"print.png"});assert.equal(r.status,302);
+ const path=r.local,id=Number(path.match(/\d+/)[0]),a=path+"atualizar/";
+ const c=await s.banco.um("SELECT * FROM core_ti_chamado WHERE id=?",[id]);
+ assert.equal(c.prioridade,"P1");assert.equal(c.setor,"infraestrutura");assert.equal(c.impacto_informado,"alto");
+ const ev=await s.banco.um("SELECT id FROM core_ti_evidencia WHERE chamado_id=?",[id]);
+ assert.ok(ev);assert.equal((await n.outro.get(path+"evidencia/"+ev.id+"/")).status,404);
+ assert.equal((await n.usuario.get(path+"evidencia/"+ev.id+"/")).status,200);
+ assert.match((await n.tecnico.get(path)).texto,/Assumir chamado/);
+ assert.equal((await n.tecnico.post(a,{acao:"assumir"})).status,302);
+ assert.equal((await n.tecnico2.post(a,{acao:"assumir"})).status,409);
+ assert.equal((await n.tecnico2.post(a,{acao:"status",status:"resolvido",solucao:"Tentativa de resolver sem responsabilidade."})).status,403);
+ assert.equal((await n.tecnico.post(a,{acao:"status",status:"resolvido",solucao:""})).status,400);
+ assert.equal((await n.tecnico.post(a,{acao:"status",status:"resolvido",solucao:"Conexão restabelecida após diagnóstico."})).status,302);
+ assert.match((await n.usuario.get(path)).texto,/Conexão restabelecida/);
+ assert.equal((await n.usuario.post(a,{acao:"reabrir",feedback:"Ainda não funciona na minha estação."})).status,302);
+ assert.equal((await n.tecnico.post(a,{acao:"status",status:"resolvido",solucao:"Configuração da estação corrigida."})).status,302);
+ assert.equal((await n.usuario.post(a,{acao:"confirmar",feedback:"Funcionou corretamente."})).status,302);
+ assert.equal((await s.banco.um("SELECT status FROM core_ti_chamado WHERE id=?",[id])).status,"fechado");
+ assert.match((await n.usuario.get(path)).texto,/Funcionou corretamente/);
+});
