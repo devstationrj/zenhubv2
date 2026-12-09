@@ -11,7 +11,7 @@ import {
 } from "../../dominio/consultas.js";
 import { TIPOS_AGENDA, rotuloDe } from "../../dominio/modelos.js";
 import { pessoaDoUsuario } from "../../dominio/pessoas.js";
-import { contextoDaAgenda, colaboradoresDisponiveis, idsColaboradores, salvarGrupoAgenda, linkGoogleAgenda } from "../../dominio/agenda.js";
+import { contextoDaAgenda, colaboradoresDisponiveis, idsColaboradores, salvarGrupoAgenda } from "../../dominio/agenda.js";
 import { compromissoDeOrigem, extrairReferencias } from "../../dominio/integracoes-ux.js";
 import * as repositorio from "../../dominio/repositorio.js";
 import { DEFINICOES } from "../definicoes.js";
@@ -167,13 +167,13 @@ export function registrarAgenda(app, ctx) {
     const item=await banco.um("SELECT a.titulo,a.inicio,a.fim FROM core_meet_agenda a JOIN core_meet_convite c ON c.reuniao_id=a.id WHERE a.id=? AND c.usuario_id=? AND a.encerrada=0",[String(req.params.id),req.usuario.id]);
     if(!item)return naoEncontrado(res);
     res.set("Referrer-Policy","no-referrer");res.set("Cache-Control","no-store");
-    return res.redirect(linkGoogleAgenda(item));
+    return res.redirect(303,url("perfil_proprio")+"#google-agenda");
   });
   app.get("/agenda/:pk/google/",exigirLogin,async(req,res)=>{
     const item=await itemVisivel(req,idDe(req.params.pk));
     if(!item)return naoEncontrado(res);
     res.set("Referrer-Policy","no-referrer");res.set("Cache-Control","no-store");
-    return res.redirect(linkGoogleAgenda(item));
+    return res.redirect(303,url("perfil_proprio")+"#google-agenda");
   });
 
   // "nova" tem que ser registrada ANTES de "/agenda/:pk/": senao "nova" seria

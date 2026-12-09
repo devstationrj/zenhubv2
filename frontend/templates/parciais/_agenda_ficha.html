@@ -22,8 +22,7 @@
       <dd>{% if item.visibilidade == "grupo" %}Colaboradores escolhidos{% for p in item.colaboradores_compartilhados %}<span class="rowsub">{{ p.nome }}</span>{% endfor %}{% elif item.visibilidade == "conjunta" %}<span class="etiqueta etiqueta-conjunta">Conjunta</span>{% for e in item.equipes_compartilhadas %} <span class="etiqueta etiqueta-equipe cor-{{ e.cor }}">{{ e.nome }}</span>{% else %} Apenas o responsável, até escolher novas equipes.{% endfor %}{% elif item.equipe %}<span class="etiqueta etiqueta-equipe cor-{{ item.equipe_cor }}">{{ item.equipe }}</span>{% elif item.visibilidade == "pessoal" %}Só você{% else %}Todo mundo{% endif %}</dd>
 
     </dl>
-    <a class="btn zen-action-secondary" href="/agenda/{{ item.id }}/google/" target="_blank" rel="noopener noreferrer">Adicionar ao Google Agenda</a>
-    <p class="tip">Abre uma cópia para confirmar no Google. Compromissos com horário usam 1 hora; sem horário, dia inteiro.</p>
+    <p class="tip">Os compromissos elegíveis são enviados automaticamente ao calendário Google dos colaboradores com conta vinculada. <a href="{{ url('perfil_proprio') }}#google-agenda">Gerenciar integração</a>.</p>
   </div>
 </section>
 

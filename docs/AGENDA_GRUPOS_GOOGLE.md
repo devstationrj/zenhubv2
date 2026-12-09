@@ -38,3 +38,6 @@
 
 ## Correção do bloqueio CSP do OAuth
 - Chromium bloqueia a cadeia POST -> redirect externo sob form-action 'self'. A autorização agora encerra o POST autenticado/CSRF em um documento HTML local com no-store e no-referrer. A navegação seguinte é GET iniciada por script local/link para a origem e caminho fixos do Google; existe botão manual de continuidade. Nenhuma alteração à CSP global, aos cookies, PKCE ou escopos. Regressão no Chromium intercepta o provedor, sem enviar credenciais nem tráfego real.
+
+## Agenda automática sem exportação manual
+- Removidos os atalhos de criação manual no Google para itens e reuniões. URLs legadas autenticadas mantêm a verificação de acesso e direcionam somente ao perfil local, não ao Google. O OAuth continua necessário apenas para vinculação/renovação. Mutações notificadas pelo hub de agenda despertam o sincronizador após agrupamento de 2 segundos; processamento limitado a cinco contas por rodada e 25 alterações por conta, com varredura periódica para recuperação. A projeção individual aplica as permissões existentes, inclusive remoções por alteração de compartilhamento. Sem prometer tempo real, especialmente em hospedagem gratuita.

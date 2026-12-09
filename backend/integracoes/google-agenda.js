@@ -32,7 +32,7 @@ export function criarGoogleAgenda({banco,config,fuso="America/Sao_Paulo",agendar
  const ativo=Boolean(config),travas=new Map(),pedidos=new Set(),stop=new AbortController();
  const motivoSeguro=e=>["invalid_grant","invalid_client","access_denied","insufficientPermissions","accessNotConfigured","rateLimitExceeded","userRateLimitExceeded","quotaExceeded","dailyLimitExceeded","notFound","forbidden"].includes(e?.codigo)?e.codigo:"outro";
  const diagnostico=(evento,uid,fase,e=null,contagens={})=>{const info={evento,usuario_id:Number(uid),fase,...contagens};if(e){info.http=Number.isInteger(e.status)?e.status:null;info.motivo=motivoSeguro(e);}registrar[e?"warn":"log"]?.("[google-agenda] "+JSON.stringify(info));};
- let lote=null,timer=null;
+ let lote=null,timer=null,alteracaoTimer=null,alteracaoPendente=null;
  const trava=(uid,fn)=>{
   const anterior=travas.get(uid)||Promise.resolve();
   const p=anterior.catch(()=>{}).then(fn);travas.set(uid,p);
@@ -135,7 +135,22 @@ export function criarGoogleAgenda({banco,config,fuso="America/Sao_Paulo",agendar
    return true;
   }catch{pedidos.delete(uid);return false;}
  }
- return {ativo,
+ function avisarAlteracao(){
+  if(!ativo||!agendar||stop.signal.aborted||alteracaoTimer)return;
+  // Agrupa mutações próximas; a projeção individual continua aplicando ACL.
+  // Marca todas as conexões elegíveis, inclusive quem perdeu acesso a um item.
+  alteracaoTimer=setTimeout(()=>{
+   alteracaoTimer=null;
+   if(stop.signal.aborted)return;
+   if(alteracaoPendente){avisarAlteracao();return;}
+   alteracaoPendente=(async()=>{
+    await banco.executar("UPDATE core_google_agenda SET tentativa=0 WHERE estado NOT IN ('reconectar','calendario_ausente')");
+    await tick();
+   })().catch(()=>registrar.warn?.("[google-agenda] falha_notificacao_agenda")).finally(()=>{alteracaoPendente=null;});
+  },2000);
+  alteracaoTimer.unref?.();
+ }
+ return {ativo,avisarAlteracao,
   async estado(uid){
    const r=await banco.um("SELECT estado,sucesso,pendentes FROM core_google_agenda WHERE usuario_id=?",[uid]);
    if(!r)return null;
@@ -197,6 +212,6 @@ export function criarGoogleAgenda({banco,config,fuso="America/Sao_Paulo",agendar
    });
   },
   sincronizar,
-  async parar(){if(timer)clearInterval(timer);stop.abort();if(lote)await lote.catch(()=>{});await Promise.allSettled([...travas.values()]);}
+  async parar(){if(timer)clearInterval(timer);if(alteracaoTimer)clearTimeout(alteracaoTimer);stop.abort();if(alteracaoPendente)await alteracaoPendente.catch(()=>{});if(lote)await lote.catch(()=>{});await Promise.allSettled([...travas.values()]);}
  };
 }

@@ -34,6 +34,7 @@ let proximoId = 1;
 
 export class Hub {
   #conexoes = new Map();
+  #ouvintes = new Set();
   #batimento;
   // id da conta -> o temporizador da saida pendente (null enquanto ha conexao aberta)
   #online = new Map();
@@ -200,7 +201,13 @@ export class Hub {
     }
   }
 
+  observarPublicacoes(fn) {
+    this.#ouvintes.add(fn);
+    return () => this.#ouvintes.delete(fn);
+  }
+
   publicar(assunto, dados = {}) {
+    for (const fn of this.#ouvintes) { try { fn(assunto); } catch { /* Integrações não podem impedir a publicação. */ } }
     for (const c of this.#conexoes.values()) {
       if (c.assuntos.has(assunto)) this.#enviar(c, "mudou", { assunto, ...dados });
     }
@@ -257,6 +264,7 @@ export class Hub {
 
   encerrar() {
     clearInterval(this.#batimento);
+    this.#ouvintes.clear();
     for (const c of [...this.#conexoes.values()]) this.#remover(c, { fechar: true });
     for (const espera of this.#online.values()) clearTimeout(espera ?? undefined);
     this.#online.clear();

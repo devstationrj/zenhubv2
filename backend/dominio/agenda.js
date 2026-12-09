@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { somarDias } from "./tempo.js";
 import { podeAdministrar } from "./permissoes.js";
 
 const MODOS_AGENDA = ["pessoal", "equipe", "conjunta"];
@@ -131,16 +130,4 @@ export async function salvarGrupoAgenda(banco,conta,nome,ids){
   for(const uid of ids)await tx.executar("INSERT INTO core_agendagrupomembro(grupo_id,usuario_id) VALUES (?,?)",[id,uid]);
  });
  return id;
-}
-export function linkGoogleAgenda({titulo,data,hora,inicio,fim}){
- const u=new URL("https://calendar.google.com/calendar/r/eventedit");
- u.searchParams.set("action","TEMPLATE");u.searchParams.set("text",String(titulo));
- const stamp=ms=>new Date(Number(ms)).toISOString().replace(/[-:]/g,"").replace(/\.\d{3}Z$/,"Z");
- if(inicio!=null&&fim!=null)u.searchParams.set("dates",stamp(inicio)+"/"+stamp(fim));
- else if(hora){
-  const start=Date.parse(String(data).slice(0,10)+"T"+String(hora).slice(0,5)+":00-03:00");
-  u.searchParams.set("dates",stamp(start)+"/"+stamp(start+3600000));
- }else u.searchParams.set("dates",String(data).replace(/-/g,"")+"/"+somarDias(data,1).replace(/-/g,""));
- u.searchParams.set("ctz","America/Sao_Paulo");
- return u.toString();
 }
