@@ -180,6 +180,20 @@ test("reabertura após revogação do responsável resolvido devolve o chamado �
  c=await s.banco.um("SELECT status,responsavel_id,resolvido_em FROM core_ti_chamado WHERE id=?",[id]);
  assert.equal(c.status,"triagem");assert.equal(c.responsavel_id,null);assert.equal(c.resolvido_em,null);
  assert.match((await sup.get("/chamados/?aba=pendentes")).texto,/Conexão instável/);
+
+ // Novo ciclo: a revogação e a reabertura são disparadas sem aguardar uma à outra.
+ // Qualquer ordem deve devolver o chamado à triagem, sem responsável.
+ assert.equal((await sup.post("/chamados/permissoes/",{...grant,acao:"conceder"})).status,302);
+ assert.equal((await tec.post(a,{acao:"assumir"})).status,302);
+ assert.equal((await tec.post(a,{acao:"status",status:"resolvido",solucao:"Nova tentativa de correção da conectividade."})).status,302);
+ const [revogacao,reabertura]=await Promise.all([
+  sup.post("/chamados/permissoes/",{...grant,acao:"revogar"}),
+  sol.post(a,{acao:"reabrir",feedback:"A falha permanece após nova tentativa."})
+ ]);
+ assert.equal(revogacao.status,302);assert.equal(reabertura.status,302);
+ c=await s.banco.um("SELECT status,responsavel_id,resolvido_em FROM core_ti_chamado WHERE id=?",[id]);
+ assert.equal(c.status,"triagem");assert.equal(c.responsavel_id,null);assert.equal(c.resolvido_em,null);
+ assert.equal((await tec.get(r.local)).status,404);
 });
 
 
