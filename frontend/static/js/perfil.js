@@ -19,3 +19,12 @@
     leitor.readAsDataURL(arquivo);
   });
 })();
+
+(function(){
+ const link=document.querySelector("[data-apple-agenda-link]"),button=document.querySelector("[data-apple-agenda-copy]"),status=document.querySelector("[data-apple-agenda-status]");
+ if(!link||!button||!status)return;
+ button.addEventListener("click",async()=>{
+  try{await navigator.clipboard.writeText(link.value);status.textContent="Endereço copiado. Cole no Calendário da Apple.";}
+  catch{link.focus();link.select();status.textContent="Selecione e copie o endereço manualmente.";}
+ });
+})();

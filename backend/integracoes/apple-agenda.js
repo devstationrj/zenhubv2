@@ -31,7 +31,7 @@ export function criarAppleAgenda({banco,config}){
    if(!ativo)return {};
    const t=token(uid,r.nonce);if(hash(t)!==r.token_hash)return {};
    const link=origem+"/calendario/assinatura/"+t+"/zen-plus.ics";
-   return {link,webcal:link.replace(/^https:/,"webcal:")};
+   return {link};
   },
   async ativar(uid){
    if(!ativo||!await acessoAgendaExportacao(banco,uid))return false;
@@ -46,8 +46,8 @@ export function criarAppleAgenda({banco,config}){
   async revogar(uid){await banco.executar("DELETE FROM core_apple_agenda WHERE usuario_id=?",[uid]);},
   async feed(t){
    if(!ativo||typeof t!=="string"||! /^[A-Za-z0-9_-]{43}$/.test(t))return null;
-   const r=await banco.um("SELECT usuario_id FROM core_apple_agenda WHERE token_hash=?",[hash(t)]);
-   if(!r||!await acessoAgendaExportacao(banco,r.usuario_id))return null;
+   const r=await banco.um("SELECT usuario_id,nonce FROM core_apple_agenda WHERE token_hash=?",[hash(t)]);
+   if(!r||hash(token(r.usuario_id,r.nonce))!==hash(t)||!await acessoAgendaExportacao(banco,r.usuario_id))return null;
    const eventos=await eventosAgendaExportacao(banco,r.usuario_id,config.fuso);
    // Recheck revocation after reading events; no persistent public export.
    if(!await banco.um("SELECT usuario_id FROM core_apple_agenda WHERE usuario_id=? AND token_hash=?",[r.usuario_id,hash(t)]))return null;
