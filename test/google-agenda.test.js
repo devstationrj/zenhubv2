@@ -47,7 +47,7 @@ test("Google Agenda: OAuth individual, projeção idempotente e revogação, API
   const data=hojeNoFuso(app.config.fuso),evento=await repo.inserir(app.banco,"itemagenda",{titulo:"Privado de Ana",data,hora:"10:00",visibilidade:"pessoal",responsavel:a,observacoes:"SEGREDO INTERNO"});
   await repo.inserir(app.banco,"itemagenda",{titulo:"Privado de Bia",data,visibilidade:"pessoal",responsavel:b});
   assert.equal(await app.central.googleAgenda.sincronizar(uid),true);
-  assert.equal(events.size,1);assert.equal([...events.values()][0].summary,"Privado de Ana");assert.equal([...events.values()][0].description,undefined);
+  assert.equal(events.size,1);assert.equal([...events.values()][0].summary,"Privado de Ana");assert.equal([...events.values()][0].description,undefined);assert.deepEqual([...events.values()][0].reminders,{useDefault:false,overrides:[{method:"popup",minutes:15}]});
   const first=[...events.keys()][0];await app.central.googleAgenda.sincronizar(uid);assert.equal(events.size,1);assert.equal([...events.keys()][0],first);
   assert.equal((await app.central.googleAgenda.estado(uid)).exportados,1);
   assert.equal((await app.central.googleAgenda.estado(uid)).elegiveis,1);

@@ -43,7 +43,7 @@
       if (novaAgenda || novoChat) {
         var agora = Date.now();
         if (agora - ultimoSom > 1500) { tocar(novaAgenda ? "notificacao" : "mensagem"); ultimoSom = agora; }
-        avisoDoNavegador(novaAgenda ? "A agenda compartilhada foi atualizada." : chat + (chat === 1 ? " mensagem não lida no chat." : " mensagens não lidas no chat."));
+        avisoDoNavegador(novaAgenda ? "Você tem uma nova notificação na agenda." : chat + (chat === 1 ? " mensagem não lida no chat." : " mensagens não lidas no chat."));
       }
       g.agenda = agenda;
       g.chat = chat;

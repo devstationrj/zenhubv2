@@ -5,6 +5,7 @@ import { abrirBanco } from "./banco/index.js";
 import { migrar } from "./banco/migracoes.js";
 import { limparSessoesExpiradas } from "./dominio/contas.js";
 import { definirPush } from "./dominio/push.js";
+import { iniciarLembretes } from "./dominio/agenda-lembretes.js";
 import { hojeNoFuso } from "./dominio/tempo.js";
 import { criarGoogleAgenda } from "./integracoes/google-agenda.js";
 import { iniciarAgendador } from "./integracoes/agendador.js";
@@ -64,6 +65,7 @@ export async function iniciar({
   definirPush(push);
   if (!push.ativo) registrar.log("[push] sem VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY: avisos no celular desligados (gere com: node backend/cli.js gerar-chaves-push)");
 
+  const lembretes=iniciarLembretes({banco,hub,fuso:config.fuso,registrar,ativo:agendar||config.homologacao===true});
   const googleAgenda = criarGoogleAgenda({banco,config:config.googleAgenda,fuso:config.fuso,agendar:config.googleAgenda?.agendar!==false,registrar});
   hub.observarPublicacoes(assunto=>{if(assunto==="agenda")googleAgenda.avisarAlteracao();});
   const app = criarApp({ config, banco, hub, googleAgenda, coleta, funil, youtube, conversas, marketing, push, env, registrar, limiteDeLogin });
@@ -88,6 +90,7 @@ export async function iniciar({
       servidor.close(() => ok());
       servidor.closeAllConnections?.();
     });
+    await lembretes.parar();
     await googleAgenda.parar();
     await banco.fechar();
   }

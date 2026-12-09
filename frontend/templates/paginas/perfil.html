@@ -24,6 +24,19 @@
 <section class="perfil-seguranca"><div><h2>Acesso e segurança</h2><p>Você entra como <b>{{ usuario.username }}</b>.</p></div><a class="btn" href="{{ url('usuario_proprio') }}">Alterar usuário</a><a class="btn" href="{{ url('senha_propria') }}">Trocar senha</a></section>
 <section class="perfil-integracoes" aria-labelledby="perfil-integracoes-titulo">
   <header><h2 id="perfil-integracoes-titulo">Integrações de calendário</h2><p>Conecte sua agenda de trabalho ao calendário que você utiliza.</p></header>
+  {% if ve_aba("agenda") %}
+  <div id="lembretes-agenda" class="perfil-google-estado">
+    <b>Lembretes dos compromissos</b>
+    <p class="tip">A mesma preferência vale para o Zen Plus e os calendários vinculados. Apenas seus compromissos e convites aceitos. Eventos de dia inteiro: 9h do dia anterior.</p>
+    {% if lembrete_salvo %}<p role="status" class="perfil-google-aviso">Preferência salva. Os calendários vinculados serão atualizados automaticamente.</p>{% endif %}
+    <form method="post" action="/contas/perfil/lembretes-agenda/" class="zen-agenda-group-actions">
+      <input type="hidden" name="_csrf" value="{{ csrf }}">
+      <label class="field"><span>Avisar antes do evento</span><select name="minutos">{% for min in lembrete_opcoes %}<option value="{{ min }}" {% if min == lembrete_minutos %}selected{% endif %}>{% if min == 0 %}Desativado{% else %}{{ min }} minutos antes{% endif %}</option>{% endfor %}</select></label>
+      <button class="btn zen-action-secondary" type="submit">Salvar lembretes</button>
+    </form>
+    <small>Os avisos externos dependem das permissões de notificação e da atualização de cada calendário no aparelho.</small>
+  </div>
+  {% endif %}
   <div class="perfil-integracoes-lista">
 <section class="perfil-google-agenda" id="google-agenda" aria-labelledby="google-agenda-titulo">
   <div class="perfil-google-identidade"><span class="perfil-google-icone" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4m-8 8 2 2 4-4"/></svg></span><div><h3 id="google-agenda-titulo">Google Agenda</h3><p>Sincronize automaticamente os seus compromissos do Zen Plus em um calendário separado na sua conta Google. Não lemos seus eventos particulares.</p></div></div>
@@ -41,7 +54,7 @@
 <section class="perfil-google-agenda" id="apple-agenda" aria-labelledby="apple-agenda-titulo">
   <div class="perfil-google-identidade"><span class="perfil-google-icone" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/></svg></span><div><h3 id="apple-agenda-titulo">Calendário Apple</h3><p>Acompanhe os compromissos do Zen Plus no Calendário do iPhone, iPad ou Mac. Assinatura somente para leitura, sem senha Apple.</p></div></div>
   {% if apple_agenda and apple_agenda.link and apple_agenda_ativo %}
-  <div class="perfil-google-estado"><b>Assinatura disponível</b><small>O calendário é atualizado pelo iOS/iCloud. Não é possível confirmar pelo Zen Plus se o aparelho já assinou.</small></div>
+  <div class="perfil-google-estado"><b>Assinatura disponível</b><small>O calendário é atualizado pelo iOS/iCloud. Ative os alertas de eventos da assinatura no Calendário Apple. Não é possível confirmar pelo Zen Plus se o aparelho já assinou ou exibiu um alerta.</small></div>
   <label class="field"><span>Endereço privado de assinatura</span><input type="text" value="{{ apple_agenda.link }}" readonly autocomplete="off" spellcheck="false" dir="ltr" data-apple-agenda-link><small>Este endereço funciona como uma senha. Não compartilhe. O serviço Apple poderá receber os títulos e horários dos eventos.</small></label>
   <div class="perfil-google-acoes"><button type="button" class="btn primary" data-apple-agenda-copy>Copiar endereço de assinatura</button><form method="post" action="/contas/perfil/apple-agenda/revogar/"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn zen-action-text">Revogar endereço</button></form></div>
   <small role="status" data-apple-agenda-status></small><small>Copie o endereço HTTPS e abra o Calendário. No iPhone: Calendário → Calendários → Adicionar Calendário → Adicionar Assinatura de Calendário. Revogar bloqueia novas consultas; remova a assinatura antiga também no aparelho.</small>

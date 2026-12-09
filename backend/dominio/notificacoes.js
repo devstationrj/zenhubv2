@@ -32,12 +32,15 @@ async function visiveisPara(banco, usuarioId, linhas) {
   for (const n of linhas) {
     const demanda = n.tipo === "demanda" && /^\/demandas\/cartoes\/(\d+)\/$/.exec(n.link);
     const agenda = n.tipo === "agenda" && /^\/agenda\/(\d+)\/$/.exec(n.link);
-    const chave = demanda ? `cartao:${demanda[1]}` : agenda ? `agenda:${agenda[1]}` : null;
+    const reuniao = n.tipo === "agenda" && /^\/chat\/reunioes\/([0-9a-f-]{36})\/$/.exec(n.link);
+    const chave = demanda ? `cartao:${demanda[1]}` : agenda ? `agenda:${agenda[1]}` : reuniao ? `reuniao:${reuniao[1]}` : null;
     if (chave && !acessos.has(chave)) {
       if (demanda) {
         // Carregamento tardio: quadros tambem usa notificarDemanda.
         const { acessoPeloCartao } = await import("./quadros.js");
         acessos.set(chave, Boolean(await acessoPeloCartao(banco, usuario, Number(demanda[1]))));
+      } else if(reuniao) {
+        acessos.set(chave,Boolean(await banco.um("SELECT a.id FROM core_meet_agenda a WHERE a.id=? AND (a.host_id=? OR EXISTS (SELECT 1 FROM core_meet_convite c WHERE c.reuniao_id=a.id AND c.usuario_id=?))",[reuniao[1],usuarioId,usuarioId])));
       } else {
         const { alcanceDaAgenda, detalheDoItem } = await import("./consultas.js");
         acessos.set(chave, Boolean(await detalheDoItem(banco, Number(agenda[1]), alcanceDaAgenda(usuario))));

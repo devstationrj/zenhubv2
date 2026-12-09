@@ -24,7 +24,7 @@ test("assinatura Apple: consentimento, privacidade, formato ICS, atualização e
   const data=hojeNoFuso(app.config.fuso);
   const id=await repo.inserir(app.banco,"itemagenda",{titulo:"Reunião, teste; é",data,hora:"10:00",visibilidade:"pessoal",responsavel:p.id,observacoes:"SIGILO INTERNO"});
   await repo.inserir(app.banco,"itemagenda",{titulo:"Não exportar Bia",data,visibilidade:"pessoal",responsavel:b.id});
-  const r=await anon.get(path);assert.equal(r.status,200);assert.match(r.texto,/BEGIN:VCALENDAR\r\n/);assert.ok(r.texto.includes("SUMMARY:Reunião\\, teste\\; é"));assert.ok(!r.texto.includes("SIGILO INTERNO"));assert.ok(!r.texto.includes("Não exportar Bia"));assert.match(r.texto,/DTSTART:\d{8}T130000Z/);
+  const r=await anon.get(path);assert.equal(r.status,200);assert.match(r.texto,/BEGIN:VCALENDAR\r\n/);assert.ok(r.texto.includes("SUMMARY:Reunião\\, teste\\; é"));assert.ok(!r.texto.includes("SIGILO INTERNO"));assert.ok(!r.texto.includes("Não exportar Bia"));assert.match(r.texto,/DTSTART:\d{8}T130000Z/);assert.match(r.texto,/BEGIN:VALARM\r\nTRIGGER:-PT15M\r\nACTION:DISPLAY/);
   const uid=r.texto.match(/UID:([^\r]+)/)[1];
   await repo.atualizar(app.banco,"itemagenda",id,{titulo:"Atualizado",hora:"12:00"});
   const atualizado=await anon.get(path);assert.ok(atualizado.texto.includes("UID:"+uid));assert.ok(atualizado.texto.includes("SUMMARY:Atualizado"));

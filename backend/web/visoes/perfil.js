@@ -1,4 +1,5 @@
 import * as repositorio from "../../dominio/repositorio.js";
+import { OPCOES_LEMBRETE,preferenciaLembrete } from "../../dominio/agenda-exportacao.js";
 import { Formulario } from "../formulario.js";
 import { ROTAS, url } from "../rotas.js";
 import { exigirLogin } from "../seguranca.js";
@@ -20,6 +21,15 @@ export function registrarPerfil(app, { banco, config, hub, googleAgenda, appleAg
   const rotaGoogle="/contas/perfil/google-agenda/";
   const voltar=(res,estado)=>res.redirect(303,url("perfil_proprio")+"?google_agenda="+estado+"#google-agenda");
   const proteger=(res)=>res.set("Cache-Control","no-store").set("Referrer-Policy","no-referrer");
+  app.post("/contas/perfil/lembretes-agenda/",exigirLogin,async(req,res)=>{
+    proteger(res);
+    if(!req.veAba("agenda"))return res.sendStatus(403);
+    const valor=String(req.body.minutos??"");
+    if(!OPCOES_LEMBRETE.map(String).includes(valor))return res.status(422).send("Escolha um horário de lembrete válido.");
+    await banco.executar("INSERT INTO core_agenda_preferencia(usuario_id,minutos) VALUES (?,?) ON CONFLICT(usuario_id) DO UPDATE SET minutos=excluded.minutos",[req.usuario.id,Number(valor)]);
+    hub?.publicar("agenda");
+    return res.redirect(303,url("perfil_proprio")+"?lembrete_salvo=1#lembretes-agenda");
+  });
   app.post(rotaGoogle+"vincular/",exigirLogin,async(req,res)=>{
     proteger(res);
     if(!googleAgenda?.ativo||!req.veAba("agenda"))return voltar(res,"indisponivel");
@@ -106,6 +116,7 @@ export function registrarPerfil(app, { banco, config, hub, googleAgenda, appleAg
     return res.renderizar("paginas/perfil.html", {
       titulo: "Meu perfil", subtitulo: "Sua identidade na equipe, nos quadros e nas conversas",
       aba: "", pessoa: pessoa ?? instancia, form, campos: form.campos(),
+      lembrete_minutos:await preferenciaLembrete(banco,req.usuario.id), lembrete_opcoes:OPCOES_LEMBRETE,lembrete_salvo:req.query.lembrete_salvo==="1",
       apple_agenda_ativo:Boolean(appleAgenda?.ativo&&req.veAba("agenda")),
       apple_agenda:await appleAgenda?.estado(req.usuario.id),
       google_agenda_ativo: Boolean(googleAgenda?.ativo && req.veAba("agenda")),

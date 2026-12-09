@@ -469,6 +469,13 @@ export const MIGRACOES = [
       "CREATE INDEX idx_meet_confirmacao_usuario ON core_meet_confirmacao(usuario_id,estado)"
     ]);
   }},
+  {id:"0065_agenda_lembretes",descricao:"Preferências individuais de alerta e deduplicação persistente de lembretes.",async aplicar(tx){
+    await tx.executarDdl([
+      "CREATE TABLE core_agenda_preferencia (usuario_id integer PRIMARY KEY REFERENCES auth_user(id) ON DELETE CASCADE, minutos integer NOT NULL CHECK(minutos IN (0,5,10,15,30,60)))",
+      "CREATE TABLE core_agenda_lembrete (usuario_id integer NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE, origem varchar(100) NOT NULL, inicio bigint NOT NULL, enviado bigint NOT NULL, PRIMARY KEY(usuario_id,origem,inicio))",
+      "CREATE INDEX idx_agenda_lembrete_enviado ON core_agenda_lembrete(enviado)"
+    ]);
+  }},
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */
