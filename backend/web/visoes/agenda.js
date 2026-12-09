@@ -12,6 +12,7 @@ import {
 import { TIPOS_AGENDA, rotuloDe } from "../../dominio/modelos.js";
 import { pessoaDoUsuario } from "../../dominio/pessoas.js";
 import { contextoDaAgenda, colaboradoresDisponiveis, idsColaboradores, salvarGrupoAgenda } from "../../dominio/agenda.js";
+import { convitesDaAgenda, responderConvite } from "../../dominio/agenda-confirmacoes.js";
 import { compromissoDeOrigem, extrairReferencias } from "../../dominio/integracoes-ux.js";
 import * as repositorio from "../../dominio/repositorio.js";
 import { DEFINICOES } from "../definicoes.js";
@@ -141,6 +142,17 @@ export function registrarAgenda(app, ctx) {
         agenda_periodo: periodo.toString(), agenda_selecionadas: contexto.equipes.filter((e) => contexto.selecionadas.includes(e.id)),
         agenda_destino: contexto.contexto ? `?next=${encodeURIComponent(url("agenda") + dados.voltar)}` : "" },
     });
+  });
+
+  app.get("/agenda/convites/",exigirLogin,async(req,res)=>{
+    const convites=await convitesDaAgenda(banco,req.usuario,config.fuso);
+    res.set("Cache-Control","no-store");
+    return res.renderizar("paginas/agenda_convites.html",{aba:"agenda",titulo:"Convites da agenda",subtitulo:"Escolha o que entra no seu calendário pessoal",convites,pendentes:convites.filter(c=>c.estado==="pendente").length});
+  });
+  app.post("/agenda/convites/responder/",exigirLogin,async(req,res)=>{
+    if(!await responderConvite(banco,req.usuario,config.fuso,String(req.body.origem??""),String(req.body.id??""),String(req.body.estado??"")))return naoEncontrado(res);
+    ctx.hub?.publicar("agenda");
+    return res.redirect(303,"/agenda/convites/");
   });
 
   // Private saved selection; does not grant access to other calendars.

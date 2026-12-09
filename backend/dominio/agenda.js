@@ -7,7 +7,8 @@ export function alcanceDaAgenda(usuario) {
 }
 
 export function filtroDaAgenda(alcance) {
-  const { pessoa, todasAsEquipes } = alcance ?? { pessoa: 0, todasAsEquipes: true };
+  const { pessoa, todasAsEquipes: admin } = alcance ?? { pessoa: 0, todasAsEquipes: true };
+  const todasAsEquipes=alcance?.modo==="pessoal"?false:admin;
   const membro = "SELECT equipe_id FROM core_equipemembro WHERE pessoa_id = ?";
   const sqlBase = todasAsEquipes
     ? "(i.visibilidade IN ('todos', 'equipe', 'conjunta') OR (i.visibilidade = 'pessoal' AND i.responsavel_id = ?))"
@@ -18,7 +19,7 @@ export function filtroDaAgenda(alcance) {
   parametros.push(pessoa, alcance?.conta ?? 0);
   let extra = "";
   if (alcance?.modo === "pessoal") {
-    extra = " AND i.visibilidade = 'pessoal' AND i.responsavel_id = ?"; parametros.push(pessoa);
+    extra = " AND (i.responsavel_id = ? OR EXISTS (SELECT 1 FROM core_agenda_confirmacao acf WHERE acf.item_id=i.id AND acf.usuario_id=? AND acf.estado='aceito'))"; parametros.push(pessoa,alcance?.conta??0);
   } else if (alcance?.modo === "equipe" || (alcance?.modo === "conjunta" && alcance.equipes?.length)) {
     const ids = alcance.equipes || [];
     if (!ids.length) return { sql: "1 = 0", parametros: [] };

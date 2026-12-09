@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<div class="zen-quick"><a class="btn zen-action-secondary" href="/agenda/?modo=pessoal">Minha agenda</a><a class="btn zen-action-text" href="/agenda/">Agenda compartilhada</a></div>
+<section class="panel" aria-labelledby="convites-titulo">
+<header><h2 id="convites-titulo">Convites recebidos · {{ pendentes }} pendentes</h2></header>
+<div class="body">
+<p class="tip">Aceite apenas os compromissos que deseja incluir na sua agenda pessoal. A sincronização Google e Apple acompanha sua decisão. Recusar a inclusão não cancela a reunião nem impede sua entrada.</p>
+{% for c in convites %}
+<div class="zen-agenda-convite" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:14px 0;border-bottom:1px solid var(--line, rgba(128,128,128,.2))">
+<div><b>{{ c.titulo }}</b><p class="tip">{{ c.tipo_rotulo }} · {{ c.data | data("d/m/Y") }}{% if c.hora %} às {{ c.hora }}{% endif %}{% if c.organizador %} · {{ c.organizador }}{% endif %}</p><small>{% if c.estado == "aceito" %}Na sua agenda{% elif c.estado == "recusado" %}Recusado{% else %}Aguardando confirmação{% endif %}</small></div>
+<form method="post" action="/agenda/convites/responder/" class="zen-agenda-group-actions" style="display:flex;flex-wrap:wrap;gap:8px">
+<input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="origem" value="{{ c.origem }}"><input type="hidden" name="id" value="{{ c.id }}">
+{% if c.estado != "aceito" %}<button type="submit" class="btn primary" name="estado" value="aceito" aria-label="Adicionar {{ c.titulo }} à minha agenda">Adicionar à minha agenda</button>{% endif %}
+{% if c.estado != "recusado" %}<button type="submit" class="btn zen-action-text" name="estado" value="recusado" aria-label="{% if c.estado == 'aceito' %}Remover{% else %}Recusar{% endif %} {{ c.titulo }}">{% if c.estado == "aceito" %}Remover da minha agenda{% else %}Recusar{% endif %}</button>{% endif %}
+</form>
+</div>
+{% else %}<p>Não há convites futuros para responder.</p>{% endfor %}
+</div>
+</section>
+{% endblock %}

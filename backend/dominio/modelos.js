@@ -43,7 +43,8 @@ export const TIPOS_CARTAO = [
 export const TIPOS_DEMANDA = [
   ["geral", "Geral"],
   ["gravacao", "Gravação"],
-  ["live", "Live"],
+  ["live", "Livestream"],
+  ["workshop", "Workshop"],
   ["publicacao", "Publicação"],
   ["reuniao", "Reunião"],
   ["edicao", "Edição"],

@@ -11,8 +11,8 @@ export async function reunioesEntre(banco,inicio,fim,alcance){
   const inicial=Date.parse(inicio+"T00:00:00-03:00"),final=Date.parse(fim+"T00:00:00-03:00")+86400000;
   const convite="EXISTS (SELECT 1 FROM core_meet_convite c WHERE c.reuniao_id=a.id AND c.usuario_id=?)";
   const equipe=alcance.todasAsEquipes?"EXISTS (SELECT 1 FROM core_meet_equipe e WHERE e.reuniao_id=a.id)":"EXISTS (SELECT 1 FROM core_meet_equipe e JOIN core_equipemembro m ON m.equipe_id=e.equipe_id WHERE e.reuniao_id=a.id AND m.pessoa_id=?)";
-  let filtro=modo==="pessoal"?convite:"("+convite+" OR "+equipe+")";
-  const args=modo==="pessoal"?[conta]:[conta,...(alcance.todasAsEquipes?[]:[pessoa])];
+  let filtro=modo==="pessoal"?"(a.host_id=? OR ("+convite+" AND EXISTS (SELECT 1 FROM core_meet_confirmacao cf WHERE cf.reuniao_id=a.id AND cf.usuario_id=? AND cf.estado='aceito')))":"("+convite+" OR "+equipe+")";
+  const args=modo==="pessoal"?[conta,conta,conta]:[conta,...(alcance.todasAsEquipes?[]:[pessoa])];
   if(modo==="equipe"||modo==="conjunta"&&selecionadas.length){
     if(!selecionadas.length)return [];
     filtro+=" AND EXISTS (SELECT 1 FROM core_meet_equipe e WHERE e.reuniao_id=a.id AND e.equipe_id IN ("+selecionadas.map(()=>"?").join(",")+"))";args.push(...selecionadas);
@@ -22,7 +22,7 @@ export async function reunioesEntre(banco,inicio,fim,alcance){
   const rows=await banco.consultar("SELECT a.*, CASE WHEN "+convite+" THEN 1 ELSE 0 END AS convidado FROM core_meet_agenda a WHERE a.inicio>=? AND a.inicio<? AND "+filtro+" ORDER BY a.inicio",[conta,inicial,final,...args]);
   const local=ms=>new Date(Number(ms)-10800000).toISOString();
   return rows.map(a=>{
-    const inicio=local(a.inicio),fim=local(a.fim),convidado=Number(a.convidado)===1,encerrada=Number(a.encerrada)===1;
+    const inicio=local(a.inicio),fim=local(a.fim),convidado=Number(a.convidado)===1||Number(a.host_id)===Number(conta),encerrada=Number(a.encerrada)===1;
     return {id:"reuniao-"+a.id,reuniao:true,reuniao_href:convidado&&!encerrada&&Number(a.fim)>Date.now()?"/chat/reunioes/"+a.id+"/":null,titulo:(encerrada?"Encerrada · ":"")+(convidado?a.titulo:"Reunião interna · equipe ocupada"),data:inicio.slice(0,10),hora:inicio.slice(11,16),tipo:"reuniao",tipo_rotulo:"Reunião",canal:"",canal_rotulo:"",visibilidade:"reuniao",observacoes:"Até "+fim.slice(11,16)+" (Brasília)",imagem:"",anexos:0,responsavel:"",equipes_compartilhadas:[],encerrada};
   });
 }

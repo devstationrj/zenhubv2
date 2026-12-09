@@ -461,6 +461,14 @@ export const MIGRACOES = [
   {id:"0063_apple_agenda_assinatura",descricao:"Assinatura privada e revogável de calendário por usuário.",async aplicar(tx){
     await tx.executarDdl(["CREATE TABLE core_apple_agenda (usuario_id integer PRIMARY KEY REFERENCES auth_user(id) ON DELETE CASCADE, nonce varchar(64) NOT NULL, token_hash varchar(64) NOT NULL UNIQUE)"]);
   }},
+  {id:"0064_agenda_confirmacoes",descricao:"Confirmação individual de inclusão de compromissos recebidos e reuniões.",async aplicar(tx){
+    await tx.executarDdl([
+      "CREATE TABLE core_agenda_confirmacao (item_id integer NOT NULL REFERENCES core_itemagenda(id) ON DELETE CASCADE, usuario_id integer NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE, estado varchar(10) NOT NULL CHECK(estado IN ('aceito','recusado')), respondido bigint NOT NULL, PRIMARY KEY(item_id,usuario_id))",
+      "CREATE INDEX idx_agenda_confirmacao_usuario ON core_agenda_confirmacao(usuario_id,estado)",
+      "CREATE TABLE core_meet_confirmacao (reuniao_id varchar(36) NOT NULL REFERENCES core_meet_agenda(id) ON DELETE CASCADE, usuario_id integer NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE, estado varchar(10) NOT NULL CHECK(estado IN ('aceito','recusado')), respondido bigint NOT NULL, PRIMARY KEY(reuniao_id,usuario_id))",
+      "CREATE INDEX idx_meet_confirmacao_usuario ON core_meet_confirmacao(usuario_id,estado)"
+    ]);
+  }},
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

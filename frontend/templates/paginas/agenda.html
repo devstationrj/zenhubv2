@@ -9,7 +9,7 @@
   os pessoais dela (consultas.js, alcanceDaAgenda).
 #}
 {% block conteudo %}
-<div class="zen-quick" aria-label="Atalhos de agenda"><span class="zen-quick-label">Planejar meu dia</span><a class="btn" href="{{ url('zen_meu_dia') }}">Meu dia</a>{% if ve_aba("chat") %}<a class="btn" href="/chat/reunioes/?agendar=1">Agendar reunião e consultar disponibilidade</a>{% endif %}{% if pode_editar %}<a class="btn" href="{{ url('criar_item_agenda') }}?data={{ hoje }}&amp;modo=pessoal">Novo compromisso pessoal</a>{% endif %}</div>
+<div class="zen-quick" aria-label="Atalhos de agenda"><span class="zen-quick-label">Planejar meu dia</span><a class="btn zen-action-secondary" href="/agenda/convites/">Convites da agenda</a><a class="btn" href="{{ url('zen_meu_dia') }}">Meu dia</a>{% if ve_aba("chat") %}<a class="btn" href="/chat/reunioes/?agendar=1">Agendar reunião e consultar disponibilidade</a>{% endif %}{% if pode_editar %}<a class="btn" href="{{ url('criar_item_agenda') }}?data={{ hoje }}&amp;modo=pessoal">Novo compromisso pessoal</a>{% endif %}</div>
 <section class="agenda-escopo" aria-label="Calendários">
   <div class="agenda-escopo-topo">
     <nav class="segmento agenda-modos" aria-label="Modo da agenda">
@@ -40,7 +40,7 @@
     </form>
     {% endif %}
   </div>
-  <p>{% if agenda_contexto.modo == "pessoal" %}Seu espaço para organizar compromissos particulares. Só você tem acesso.
+  <p>{% if agenda_contexto.modo == "pessoal" %}Seus compromissos e convites aceitos. Os compromissos particulares continuam privados.
   {% elif agenda_contexto.modo == "equipe" %}O calendário da sua equipe, incluindo os compromissos conjuntos compartilhados com ela.
   {% else %}Reúna compromissos visíveis de equipes ou colaboradores de setores diferentes. Agendas pessoais continuam privadas.{% endif %}</p>
   {% if agenda_contexto.modo == "conjunta" %}
