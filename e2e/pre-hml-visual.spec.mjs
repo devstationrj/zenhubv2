@@ -36,6 +36,7 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
      failures.push({user,route,kind:"navigation",status:response?.status(),finalPath:new URL(page.url()).pathname});continue;
     }
     await page.locator("main").first().waitFor({state:"visible"});
+    if(name==="meu-dia"){assert.equal(await page.locator("main .zen-home-intro").count(),1);assert.ok(await page.locator("main .zen-home-stat").count()>=3);}
     if(name==="perfil"){
      assert.equal(await page.locator("main #integracoes-calendario.perfil-integracoes").count(),1,"Integrações dentro do conteúdo principal");
      assert.equal(await page.locator("main #perfil-aniversario").count(),1,"Aniversário dentro do conteúdo principal");

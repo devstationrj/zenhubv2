@@ -1,0 +1,3 @@
+# Zen Plus — Fase 06.3
+
+Início corporativo em /meu-dia/ para perfis setoriais e plenos; legado /?legado=1 preservado. Contas sem perfil corporativo mantêm fluxo anterior. Resumo por ACL, tarefas em quadros acessíveis, demandas atribuídas, chamados próprios, compromissos confirmados, convites pendentes (consulta limitada a 100 por tipo), comunicados e aniversários sem alertas separados. Prioridades imediatas: demandas com prazo em até três dias e chamados resolvidos. Sem mudanças de permissões, integrações, banco, Zen Apps, temas ou logos. Homologação condicionada aos testes e validação manual.
