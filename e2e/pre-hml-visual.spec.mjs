@@ -15,10 +15,10 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
  await mkdir(out,{recursive:true});
  const results=[],failures=[],interactions=[];
  const plans=[
-  {user:"demo.admin",routes:[["visao","/"],["organograma","/equipe/"],["agenda","/agenda/"],["demandas","/demandas/"],["projetos","/projetos/"],["arquivos","/arquivos/"],["chat","/chat/"],["reunioes","/chat/reunioes/"],["notificacoes","/notificacoes/"],["administracao","/administracao/"],["monitoramento","/administracao/monitoramento/"],["perfil","/contas/perfil/"]]},
-  {user:"demo.marketing",routes:[["trabalho","/trabalho/"],["chamados","/chamados/"],["meu-dia","/meu-dia/"]]},
-  {user:"demo.diretoria",routes:[["insights","/insights/"]]},
-  {user:"demo.financeiro",routes:[["trabalho-financeiro","/trabalho/"]]},
+  {user:"demo.admin",routes:[["visao","/"],["organograma","/equipe/"],["agenda","/agenda/"],["demandas","/demandas/"],["projetos","/projetos/"],["arquivos","/arquivos/"],["chat","/chat/"],["reunioes","/chat/reunioes/"],["notificacoes","/notificacoes/"],["administracao","/administracao/"],["monitoramento","/administracao/monitoramento/"],["perfil","/contas/perfil/"],["perfis-setoriais","/administracao/perfis-setoriais/"]]},
+  {user:"demo.marketing",routes:[["trabalho","/trabalho/"],["nova-solicitacao","/trabalho/?aba=nova"],["aprovacoes","/trabalho/?aba=aprovacoes"],["conhecimento","/conhecimento/"],["chamados","/chamados/"],["meu-dia","/meu-dia/"]]},
+  {user:"demo.diretoria",routes:[["insights","/insights/"],["wiki-diretoria","/conhecimento/"]]},
+  {user:"demo.financeiro",routes:[["trabalho-financeiro","/trabalho/"],["wiki-financeiro","/conhecimento/"]]},
   {user:"demo.suporte",routes:[["fila-suporte","/chamados/"]]}
  ];
  for(const {user,routes} of plans){

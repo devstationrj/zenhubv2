@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block estilos %}<link rel="stylesheet" href="{{ estatico('css/corporativo.css') }}">{% endblock %}
 {% block conteudo %}
 <p class="tip">Procedimentos, políticas, treinamentos e onboarding. Conteúdo autorizado para toda a empresa ou para o seu setor.</p>
 <form method="get" action="/conhecimento/" class="zen-quick"><label class="field"><span>Buscar artigos</span><input type="search" name="q" value="{{ q }}" maxlength="100"></label><button class="btn zen-action-secondary">Buscar</button></form>

@@ -33,12 +33,14 @@ export function registrarCorporativo(app,{banco,config}){
     const aprovacoes=all.filter(d=>d.aprovacao_estado==="pendente"&&podeAprovar(req.corp,req.usuario.id,d)&&ativo(d));
     const linhas=tab==="aprovacoes"?aprovacoes:tab==="enviadas"?enviadas:recebidas;
     const k=indicadores(recebidas,hoje);
-    const status=texto(req.query.estado,25);
+    const status=texto(req.query.estado,25),prazoFiltro=texto(req.query.prazo,20);
+    if(prazoFiltro&&!["vencido","proximo","sem_prazo"].includes(prazoFiltro))return falha(res,"Filtro de prazo inválido.");
+    const porPrazo=d=>!prazoFiltro||(ativo(d)&&(prazoFiltro==="vencido"?d.prazo&&d.prazo<hoje:prazoFiltro==="proximo"?d.prazo&&d.prazo>=hoje&&d.prazo<=somarDias(hoje,3):!d.prazo));
     if(status&&!Object.hasOwn(ESTADOS,status))return falha(res,"Estado inválido.");
     const setor_atual=SETORES.find(s=>s.id===filtro)||null;
     const membros=setor_atual?await banco.consultar("SELECT u.id,COALESCE(r.nome,u.username) nome,p.papel FROM core_corp_perfil p JOIN auth_user u ON u.id=p.usuario_id LEFT JOIN core_responsavel r ON r.usuario_id=u.id WHERE p.setor=? AND u.is_active=1 ORDER BY p.papel,u.username",[setor_atual.id]):[];
     const equipes=req.usuario.responsavel?.id?await banco.consultar("SELECT e.id,e.nome FROM core_equipemembro m JOIN core_equipe e ON e.id=m.equipe_id WHERE m.pessoa_id=? ORDER BY e.nome",[req.usuario.responsavel.id]):[];
-    return res.renderizar("paginas/corporativo.html",{setor_atual,membros,equipes,metas:METAS_PRAZO,aprovacoes,...comum(req,"corporativo","Área de trabalho"),tab,tabs,linhas:linhas.filter(d=>!status||d.estado===status),recebidas,enviadas,k,filtro,setores_visiveis:setores,status,hoje});
+    return res.renderizar("paginas/corporativo.html",{setor_atual,membros,equipes,metas:METAS_PRAZO,aprovacoes,...comum(req,"corporativo","Área de trabalho"),tab,tabs,linhas:linhas.filter(d=>(!status||d.estado===status)&&porPrazo(d)),prazo_filtro:prazoFiltro,recebidas,enviadas,k,filtro,setores_visiveis:setores,status,hoje});
   });
   app.post(ROTAS.corp_nova,exigirLogin,acesso,async(req,res)=>{
     const p=req.corp,origem=pleno(p)?texto(req.body.origem,30):p.setor,destino=texto(req.body.destino,30),titulo=texto(req.body.titulo,140),descricao=texto(req.body.descricao,5000),categoria=texto(req.body.categoria,60),prioridade=texto(req.body.prioridade,15);let prazo=texto(req.body.prazo,10);
@@ -148,6 +150,7 @@ export function registrarCorporativo(app,{banco,config}){
     const all=(await lista(req.corp)).filter(d=>opera(req.corp,d));
     const registros=all.filter(d=>!filtro||d.destino===filtro);
     const paines=setores.filter(s=>!filtro||s.id===filtro).map(s=>({...s,...indicadores(all.filter(d=>d.destino===s.id),hoje,inicio,fim)}));
-    return res.renderizar("paginas/corporativo-insights.html",{...comum(req,"insights","Zen Insights"),k:indicadores(registros,hoje,inicio,fim),paines,filtro,setores_visiveis:setores,inicio,fim,hoje});
+    const criticas=registros.filter(d=>ativo(d)&&d.prazo&&d.prazo<hoje).sort((a,b)=>a.prazo.localeCompare(b.prazo)).slice(0,10);
+    return res.renderizar("paginas/corporativo-insights.html",{criticas,...comum(req,"insights","Zen Insights"),k:indicadores(registros,hoje,inicio,fim),paines,filtro,setores_visiveis:setores,inicio,fim,hoje});
   });
 }

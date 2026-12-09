@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block estilos %}<link rel="stylesheet" href="{{ estatico('css/corporativo.css') }}">{% endblock %}
 {% block conteudo %}
 <div class="zen-quick"><a class="btn zen-action-secondary" href="/conhecimento/">Voltar à Wiki</a></div>
 <section class="panel"><header><h2>{{ a.titulo }}</h2></header><div class="body"><p class="tip">{{ categorias[a.categoria] }} · {{ setor_nome }} · Versão {{ revisao }}{% if not atual %} (histórica){% endif %}</p><div class="detalhe-texto">{{ a.conteudo | linebreaks }}</div>

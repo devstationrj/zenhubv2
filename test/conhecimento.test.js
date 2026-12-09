@@ -13,7 +13,7 @@ test("Wiki: publicação setorial, revisão, confirmação e isolamento",async t
  assert.equal((await nav.cad.post("/conhecimento/novo/",body)).status,403);
  const r=await nav.gestor.post("/conhecimento/novo/",body);assert.equal(r.status,303);
  const path=r.local;
- assert.equal((await nav.fin.get(path)).status,404);assert.doesNotMatch((await nav.fin.get("/conhecimento/")).texto,/Treinamento de Cadastro/);
+ assert.equal((await nav.fin.get(path)).status,404);assert.equal((await nav.fin.post(path+"leitura/",{versao:"1"})).status,404);assert.doesNotMatch((await nav.fin.get("/conhecimento/")).texto,/Treinamento de Cadastro/);
  assert.match((await nav.cad.get(path)).texto,/Treinamento de Cadastro/);
  assert.equal((await nav.cad.post(path+"leitura/",{versao:"1"})).status,303);
  assert.match((await nav.cad.get(path)).texto,/Leitura confirmada/);

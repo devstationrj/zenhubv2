@@ -16,6 +16,8 @@ test("06.6/06.7: aprovação separada, bloqueio e próxima etapa com escopo",asy
  assert.equal((await autor.post(acao,{acao:"aprovar",mensagem:"Autoaprovação"})).status,403);
  assert.equal((await fin.get(p)).status,404);
  assert.match((await gestor.get("/trabalho/?aba=aprovacoes")).texto,/Solicitação de teste/);
+ assert.match((await gestor.get("/meu-dia/")).texto,/Aprovações a decidir/);
+ assert.equal((await gestor.post(acao,{acao:"aprovar",mensagem:"Sem CSRF"},{comCsrf:false})).status,403);
  assert.equal((await gestor.post(acao,{acao:"aprovar",mensagem:"Autorização de teste"})).status,303);
  assert.equal((await cad.post(acao,{acao:"estado",versao:"2",estado:"execucao",mensagem:"Início"})).status,303);
  assert.equal((await cad.post(acao,{acao:"estado",versao:"3",estado:"concluida",mensagem:"Finalizado"})).status,303);

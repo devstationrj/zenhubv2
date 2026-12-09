@@ -12,7 +12,7 @@ export function registrarConhecimento(app,{banco}){
  const dados=req=>({aba:"conhecimento",titulo:"Conhecimento",categorias,setores:SETORES,pode_publicar:["gestor","diretoria"].includes(req.corp?.papel),diretoria:req.corp?.papel==="diretoria",setor:req.corp?.setor});
  app.get("/conhecimento/",auth,async(req,res)=>{
   const p=req.corp,q=texto(req.query.q,100).toLocaleLowerCase("pt-BR");
-  const rows=await banco.consultar(sql+" WHERE a.arquivado=0 ORDER BY v.publicado_em DESC,a.id DESC");
+  const rows=await banco.consultar("SELECT a.id,a.setor,a.categoria,a.versao,v.titulo,v.publicado_em FROM core_zen_conhecimento a JOIN core_zen_conhecimento_versao v ON v.artigo_id=a.id AND v.versao=a.versao WHERE a.arquivado=0"+(p?.papel==="diretoria"?"":" AND (a.setor=\'todos\' OR a.setor=?)")+" ORDER BY v.publicado_em DESC,a.id DESC",p?.papel==="diretoria"?[]:[p?.setor||""]);
   const artigos=rows.filter(a=>ler(p,a)&&(!q||(a.titulo+" "+categorias[a.categoria]).toLocaleLowerCase("pt-BR").includes(q))).map(a=>({id:a.id,titulo:a.titulo,versao:a.versao,categoria:categorias[a.categoria],setor:a.setor==="todos"?"Toda a empresa":nomeSetor(a.setor)}));
   res.set("Cache-Control","private, no-store");return res.renderizar("paginas/conhecimento.html",{...dados(req),artigos,q});
  });
