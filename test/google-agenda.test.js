@@ -5,7 +5,7 @@ import * as repo from "../backend/dominio/repositorio.js";
 import { hojeNoFuso } from "../backend/dominio/tempo.js";
 
 test("Google Agenda: OAuth individual, projeção idempotente e revogação, API simulada",async()=>{
- const config={clientId:"test-client-123456.apps.googleusercontent.com",clientSecret:"test-only",redirect:"https://zen.example/contas/perfil/google-agenda/callback/",key:Buffer.alloc(32,7)};
+ const config={clientId:"test-client-123456.apps.googleusercontent.com",clientSecret:"test-only",redirect:"https://zen.example/contas/perfil/google-agenda/callback/",key:Buffer.alloc(32,7),agendar:false};
  const app=await subir({config:{googleAgenda:config}}),original=globalThis.fetch;
  const calls=[],events=new Map(),scope="https://www.googleapis.com/auth/calendar.app.created";
  let created=0,revoked=0;

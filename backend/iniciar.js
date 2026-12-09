@@ -64,7 +64,7 @@ export async function iniciar({
   definirPush(push);
   if (!push.ativo) registrar.log("[push] sem VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY: avisos no celular desligados (gere com: node backend/cli.js gerar-chaves-push)");
 
-  const googleAgenda = criarGoogleAgenda({banco,config:config.googleAgenda,fuso:config.fuso,agendar});
+  const googleAgenda = criarGoogleAgenda({banco,config:config.googleAgenda,fuso:config.fuso,agendar:config.googleAgenda?.agendar!==false});
   const app = criarApp({ config, banco, hub, googleAgenda, coleta, funil, youtube, conversas, marketing, push, env, registrar, limiteDeLogin });
   const servidor = await new Promise((ok, falhou) => {
     const s = app.listen(config.porta, config.host, () => ok(s));
