@@ -52,7 +52,9 @@ test("três modos e três apresentações filtram sem duplicar ou abrir outra eq
     assert.doesNotMatch(equipe.texto, /Compromisso particular/);
     const pessoal = await contas.ana.get(`/agenda/?modo=pessoal&ver=${ver}`);
     assert.match(pessoal.texto, /Compromisso particular/);
-    assert.doesNotMatch(pessoal.texto, /Encontro entre equipes|Planejamento de Marketing/);
+    assert.match(pessoal.texto, /Encontro entre equipes/); // próprio organizador: não exige aceite
+    assert.match(pessoal.texto, /Planejamento de Marketing/);
+    assert.doesNotMatch(pessoal.texto, /Restrito ao Corporativo/);
     assert.match((await contas.bia.get(`/agenda/?modo=equipe&equipes=${equipes[1]}&ver=${ver}`)).texto, /Encontro entre equipes/);
     const parcial = await contas.ana.get(`/agenda/?modo=conjunta&equipes=${equipes[0]},${equipes[1]}&ver=${ver}&parcial=principal`);
     assert.equal((parcial.texto.match(/Encontro entre equipes/g) || []).length, ver === "mes" ? 2 : 1, "um só cartão, mesmo compartilhado com duas equipes");

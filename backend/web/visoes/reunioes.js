@@ -245,7 +245,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
       fim=inicio+duracao*60000;
       await banco.transacao(tx=>guardarReuniao(tx,{id,titulo,host:req.usuario.id,inicio,fim,limite,ids,ampliavel:!cid}));
       hub?.publicar("agenda");hub?.publicar("visao");
-      await notificar(req,ids,"Reunião agendada: "+titulo+" · "+formato(inicio)+" (Brasília) · "+link(id));
+      await notificar(req,ids,"Reunião agendada: "+titulo+" · "+formato(inicio)+" (Brasília) · "+link(id)+" · Confirme a inclusão na sua agenda em Agenda > Convites da agenda.");
       return res.redirect(303,base);
     }
     if(!capacidade.reservar(id,req.usuario.id))return fail(res,"Limite de salas temporárias atingido. Tente novamente após encerrar outra reunião.",429);
@@ -445,7 +445,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
       });
       for(const id of novos)r.convidados.add(id);
       hub?.publicar("agenda");hub?.publicar("visao");
-      await notificar(req,novos,"Convite de reunião: "+r.titulo+" · "+link(r.id));
+      await notificar(req,novos,"Convite de reunião: "+r.titulo+" · "+link(r.id)+" · Confirme a inclusão na sua agenda em Agenda > Convites da agenda.");
       return res.json({adicionados:novos.length,total:r.convidados.size});
     }finally{r.adicionandoConvites=false;}
   });

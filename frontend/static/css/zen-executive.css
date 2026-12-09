@@ -741,3 +741,10 @@ html[data-zen-density="compact"] .area-trabalho :is(.corp-kpis,.ti-kpis) .zen-kp
 
 .pagina-perfil .perfil-google-vincular .btn{display:inline-flex;gap:8px;align-items:center;justify-content:center;min-height:44px;border-radius:10px}
 .pagina-perfil .perfil-google-vincular .btn svg{flex:none}
+
+.zen-agenda-convite{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:14px 0;border-bottom:1px solid var(--line,rgba(128,128,128,.2));min-width:0}
+.zen-agenda-convite>div{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+.zen-agenda-convite .tip{margin:4px 0}
+.zen-agenda-convite-acoes{display:flex;flex-wrap:wrap;gap:8px}
+.zen-agenda-convite-acoes .btn{border-radius:10px;min-height:40px}
+@media(max-width:600px){.zen-agenda-convite-acoes{width:100%}.zen-agenda-convite-acoes .btn{flex:1 1 auto;white-space:normal}}
