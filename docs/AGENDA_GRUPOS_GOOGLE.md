@@ -35,3 +35,6 @@
 - Logs sem títulos, tokens, URLs privadas ou respostas brutas do Google: fase, código HTTP, motivo limitado e contagens. Correção motivada por relato de calendário sem eventos; causa específica ainda não confirmada, pois a versão anterior não registrava falhas e o banco restringe consultas externas. A validação real exige conta Google vinculada e pelo menos um compromisso futuro elegível.
 
 - Confirmação de vínculo: estado explícito de conta não vinculada, CTA OAuth nativo por POST/CSRF, confirmação persistente derivada do registro de vínculo, mensagem de cancelamento, logs seguros de início, callback e rejeição de state. O Google exibe seu próprio consentimento; nenhum vínculo é confirmado só por clique ou parâmetro de URL.
+
+## Correção do bloqueio CSP do OAuth
+- Chromium bloqueia a cadeia POST -> redirect externo sob form-action 'self'. A autorização agora encerra o POST autenticado/CSRF em um documento HTML local com no-store e no-referrer. A navegação seguinte é GET iniciada por script local/link para a origem e caminho fixos do Google; existe botão manual de continuidade. Nenhuma alteração à CSP global, aos cookies, PKCE ou escopos. Regressão no Chromium intercepta o provedor, sem enviar credenciais nem tráfego real.

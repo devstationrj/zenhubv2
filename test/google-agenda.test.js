@@ -32,8 +32,9 @@ test("Google Agenda: OAuth individual, projeção idempotente e revogação, API
   const ana=app.navegador(),bia=app.navegador();
   await ana.entrar("ana");await bia.entrar("bia");const antes=await ana.get("/contas/perfil/");assert.match(antes.texto,/Conta Google não vinculada/);assert.match(antes.texto,/Vincular conta Google/);assert.match(antes.texto,/action="\/contas\/perfil\/google-agenda\/vincular\/"/);
   const rota="/contas/perfil/google-agenda/";
+  assert.equal((await ana.post(rota+"vincular/",{},{comCsrf:false})).status,403);
   const inicio=await ana.post(rota+"vincular/",{});
-  assert.equal(inicio.status,303);const auth=new URL(inicio.local);assert.equal(auth.searchParams.get("scope"),scope);assert.equal(auth.searchParams.get("code_challenge_method"),"S256");
+  assert.equal(inicio.status,200);assert.equal(inicio.local,null);assert.match(inicio.cabecalhos.get("content-security-policy"),/form-action 'self'(?:;|$)/);assert.equal(inicio.cabecalhos.get("referrer-policy"),"no-referrer");assert.match(inicio.cabecalhos.get("cache-control"),/no-store/);const href=inicio.texto.match(/href="(https:\/\/accounts\.google\.com\/o\/oauth2\/v2\/auth\?[^"]+)" rel="noreferrer" data-google-agenda-autorizar/);assert.ok(href);const auth=new URL(href[1].replaceAll("&amp;","&"));assert.equal(auth.searchParams.get("scope"),scope);assert.equal(auth.searchParams.get("code_challenge_method"),"S256");
   const callback=rota+"callback/?code=mock&state="+auth.searchParams.get("state");
   assert.match((await bia.get(callback)).local,/google_agenda=falha/);
   assert.equal(created,0);

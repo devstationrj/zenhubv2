@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block classe_da_pagina %}pagina-perfil{% endblock %}
+{% block conteudo %}
+<section class="perfil-integracoes" aria-labelledby="google-autorizar-titulo">
+  <header><h2 id="google-autorizar-titulo">Conectar ao Google Agenda</h2><p>O próximo passo acontece no site oficial do Google, onde você escolherá a conta e confirmará a autorização.</p></header>
+  <div class="perfil-google-acoes">
+    <a class="btn primary" href="{{ google_destino }}" rel="noreferrer" data-google-agenda-autorizar>Continuar para o Google</a>
+    <a class="btn ghost" href="{{ url('perfil_proprio') }}#google-agenda">Cancelar</a>
+  </div>
+  <small>Se a página do Google não abrir automaticamente, use o botão acima. Nenhuma conta será vinculada sem sua autorização.</small>
+</section>
+{% endblock %}

@@ -28,3 +28,12 @@
   catch{link.focus();link.select();status.textContent="Selecione e copie o endereço manualmente.";}
  });
 })();
+
+(function(){
+ const link=document.querySelector("a[data-google-agenda-autorizar]");
+ if(!link)return;
+ try{
+  const destino=new URL(link.href);
+  if(destino.origin==="https://accounts.google.com"&&destino.pathname==="/o/oauth2/v2/auth")window.location.assign(destino.href);
+ }catch{/* O link explícito continua disponível. */}
+})();

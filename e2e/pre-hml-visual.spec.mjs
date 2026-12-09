@@ -307,3 +307,33 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
  assert.deepEqual(failures,[],"Navegação e erros JavaScript são bloqueantes; achados visuais ficam no relatório");
  if(process.env.ZEN_HML_VISUAL_STRICT==="1"){assert.equal(report.rootOverflow.length,0,"Não deve haver rolagem horizontal no documento");assert.equal(report.multipleMain.length,0,"Um único landmark principal visível");assert.equal(report.unnamed.length,0,"Controles devem ter nome acessível na heurística");}
 });
+
+test("Google Agenda: navegação real do Chromium respeita form-action self e alcança consentimento", {timeout:30000}, async t=>{
+ const config={clientId:"test-client-123456.apps.googleusercontent.com",clientSecret:"test-only",redirect:"https://zen.example/contas/perfil/google-agenda/callback/",key:Buffer.alloc(32,7),agendar:false};
+ const s=await subir({config:{googleAgenda:config}});let browser;
+ t.after(async()=>{try{await browser?.close();}finally{await s.encerrar();}});
+ await s.criarConta("oauth-ana","Marketing",{pessoa:"Ana OAuth"});
+ const nav=s.navegador();await nav.entrar("oauth-ana");
+ browser=await chromium.launch({headless:true});
+ const ctx=await browser.newContext();
+ await ctx.addCookies([...nav.cookies].map(([name,value])=>({name,value,url:s.base})));
+ const page=await ctx.newPage(),violacoes=[];let destino=null,metodo=null;
+ page.on("console",m=>{if(/form-action.*self|violates.*Content Security Policy/i.test(m.text()))violacoes.push(m.text().slice(0,160));});
+ await ctx.route("**/*",async route=>{
+  const u=new URL(route.request().url());
+  if(u.origin===s.base||["data:","blob:"].includes(u.protocol))return route.continue();
+  if(u.origin==="https://accounts.google.com"&&u.pathname==="/o/oauth2/v2/auth"){
+   destino=u;metodo=route.request().method();
+   return route.fulfill({status:200,contentType:"text/html",body:"<html><body>Consentimento simulado</body></html>"});
+  }
+  return route.abort();
+ });
+ const r=await page.goto(s.base+"/contas/perfil/",{waitUntil:"domcontentloaded"});
+ assert.match(r.headers()["content-security-policy"],/form-action 'self'(?:;|$)/);
+ await page.getByRole("button",{name:"Vincular conta Google"}).click();
+ await page.waitForURL(u=>u.origin==="https://accounts.google.com"&&u.pathname==="/o/oauth2/v2/auth",{timeout:10000});
+ assert.equal(metodo,"GET");
+ assert.ok(destino.searchParams.get("state"));assert.equal(destino.searchParams.get("code_challenge_method"),"S256");
+ assert.deepEqual(violacoes,[]);
+ assert.equal(await page.locator("body").innerText(),"Consentimento simulado");
+});

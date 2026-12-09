@@ -24,7 +24,12 @@ export function registrarPerfil(app, { banco, config, hub, googleAgenda, appleAg
     proteger(res);
     if(!googleAgenda?.ativo||!req.veAba("agenda"))return voltar(res,"indisponivel");
     const destino=await googleAgenda.autorizar(req.usuario.id,req.sessao.idHash);
-    return destino?res.redirect(303,destino):voltar(res,"ja_vinculado");
+    if(!destino)return voltar(res,"ja_vinculado");
+    // Encerra o POST local antes de navegar ao Google: form-action self
+    // permanece intacta e não bloqueia a navegação GET independente.
+    const u=new URL(destino);
+    if(u.origin!=="https://accounts.google.com"||u.pathname!=="/o/oauth2/v2/auth")return voltar(res,"falha");
+    return res.renderizar("paginas/google-agenda-autorizar.html",{titulo:"Autorizar Google Agenda",subtitulo:"Conexão segura com o Google",google_destino:u.toString()});
   });
   app.get(rotaGoogle+"callback/",exigirLogin,async(req,res)=>{
     proteger(res);
