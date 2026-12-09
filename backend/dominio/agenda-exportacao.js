@@ -1,8 +1,8 @@
-import { carregarUsuario } from "./"contas.js";
-import { alcanceDaAgenda, filtroDaAgenda } from "./"agenda.js";
-import { abasDaConta, abasLiberadas, veAba } from "./"configuracao.js";
-import { perfilCorporativo, pleno } from "./"corporativo.js";
-import { hojeNoFuso, somarDias } from "./"tempo.js";
+import { carregarUsuario } from "./contas.js";
+import { alcanceDaAgenda, filtroDaAgenda } from "./agenda.js";
+import { abasDaConta, abasLiberadas, veAba } from "./configuracao.js";
+import { perfilCorporativo, pleno } from "./corporativo.js";
+import { hojeNoFuso, somarDias } from "./tempo.js";
 
 export async function acessoAgendaExportacao(banco,uid){
   const u=await carregarUsuario(banco,uid);

@@ -720,3 +720,21 @@ html[data-zen-density="compact"] .area-trabalho :is(.corp-kpis,.ti-kpis) .zen-kp
 .perfil-apple-consent input[type=checkbox]{flex:none;margin-top:4px}
 #apple-agenda .field{min-width:0}
 #apple-agenda .field input{width:100%;min-width:0}
+
+/* Profile calendar integrations live inside the page content, never in the shell. */
+.pagina-perfil .perfil-integracoes{margin-block:24px 8px;min-width:0;display:grid;gap:16px;padding:20px;border-radius:14px;background:var(--surface)}
+.pagina-perfil .perfil-integracoes>header{display:grid;gap:5px}
+.pagina-perfil .perfil-integracoes>header h2{font-size:18px;font-weight:650;line-height:1.4;margin:0}
+.pagina-perfil .perfil-integracoes>header p{font-size:13px;line-height:1.55;color:var(--muted);margin:0}
+.pagina-perfil .perfil-integracoes-lista{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+.pagina-perfil .perfil-integracoes .perfil-google-agenda{margin:0;padding:18px;gap:12px;background:var(--surface-2);border:0;border-radius:12px;scroll-margin-top:80px}
+.pagina-perfil .perfil-google-identidade>div{flex:1;min-width:0}
+.pagina-perfil .perfil-google-identidade h3{margin:0 0 6px;font-size:15px;font-weight:650;line-height:1.4}
+.pagina-perfil .perfil-integracao-indisponivel{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin:0;line-height:1.55}
+.pagina-perfil .perfil-integracao-ponto{width:7px;height:7px;background:var(--muted);border-radius:50%;flex:none}
+.pagina-perfil .perfil-google-estado{background:var(--surface-3)}
+.pagina-perfil .perfil-google-agenda form{min-width:0;max-width:100%}
+.pagina-perfil .perfil-google-agenda .btn{max-width:100%;white-space:normal}
+.pagina-perfil .perfil-google-agenda .field input{min-width:0;width:100%}
+@media(max-width:1100px){.pagina-perfil .perfil-integracoes-lista{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.pagina-perfil .perfil-integracoes{padding:12px;gap:12px}.pagina-perfil .perfil-integracoes .perfil-google-agenda{padding:14px}.pagina-perfil .perfil-google-acoes{align-items:stretch}.pagina-perfil .perfil-google-agenda .btn{min-height:44px}}

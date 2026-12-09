@@ -15,6 +15,9 @@ test("assinatura Apple: consentimento, privacidade, formato ICS, atualização e
   assert.equal((await ana.post(rota+"ativar/",{})).status,403);
   assert.equal((await ana.post(rota+"ativar/",{consentimento:"1"})).status,303);
   const tela=await ana.get("/contas/perfil/");
+  assert.match(tela.texto,/class="[^"]*pagina-perfil[^"]*"/);
+  assert.ok(!tela.texto.includes('pagina-perfil<section'));
+  assert.ok(tela.texto.indexOf('class="perfil-integracoes"')>tela.texto.indexOf('class="perfil-form"'));
   const match=tela.texto.match(/https:\/\/zen\.example(\/calendario\/assinatura\/[A-Za-z0-9_-]{43}\/zen-plus\.ics)/);
   assert.ok(match);const path=match[1];
   const p=await app.banco.um("SELECT id FROM core_responsavel WHERE nome='Ana'"),b=await app.banco.um("SELECT id FROM core_responsavel WHERE nome='Bia'");

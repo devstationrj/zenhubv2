@@ -25,3 +25,7 @@
 - Render HTTPS com banco persistente: disponível por padrão, APPLE_AGENDA_ENABLED=0 desabilita. Domínio próprio: APPLE_AGENDA_ORIGIN e ALLOWED_HOSTS. Piloto mídia e demo local não habilitam assinaturas por padrão. Nenhuma API paga ou credencial Apple necessária. Teste automatizado de isolamento, formato, atualização, exclusão e revogação; teste em aparelho físico pendente.
 
 - Revisão de segurança: o botão copia somente HTTPS, sem iniciar webcal (clientes podem traduzir o esquema para HTTP). O feed verifica novamente a derivação HMAC com a chave atual, invalidando links após rotação de SECRET_KEY. Não colar o endereço em serviços externos além do calendário escolhido.
+
+## Correção de estrutura do perfil
+- Corrigido o bloco de classe da página que recebia HTML das integrações, causando conteúdo fora do layout e exposição de atributos. Google e Apple agora aparecem em uma seção própria dentro de `conteudo`, depois das informações e segurança, com duas colunas em telas largas e uma em telas menores. Não exibir botão desabilitado sem finalidade para o Google ainda não configurado.
+- Corrigidos os imports inválidos do módulo compartilhado de exportação, responsáveis pela falha de inicialização e CI da rodada Apple. Acrescentada verificação de DOM do perfil em 10 combinações de tema/viewport, sem conectar contas reais. Testes e deploy precisam ser confirmados.
