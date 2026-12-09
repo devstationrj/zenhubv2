@@ -20,8 +20,9 @@ test("Google Agenda: OAuth individual, projeção idempotente e revogação, API
   assert.equal(u.hostname,"www.googleapis.com");assert.equal(op.headers.Authorization,"Bearer access-test");
   if(u.pathname==="/calendar/v3/calendars"){created++;assert.equal(JSON.parse(op.body).summary,"Zen Plus");return Response.json({id:"private-test-calendar"});}
   const id=u.pathname.split("/").at(-1);
+  if(op.method==="GET"&&id==="events")return Response.json({items:[...events].map(([id])=>({id,status:"confirmed"}))});
   if(op.method==="POST"){const v=JSON.parse(op.body);assert.ok(!events.has(v.id));events.set(v.id,v);return Response.json(v);}
-  if(op.method==="PUT"){events.set(id,JSON.parse(op.body));return Response.json(events.get(id));}
+  if(op.method==="PUT"){if(!events.has(id))return Response.json({error:{errors:[{reason:"notFound"}]}},{status:404});events.set(id,JSON.parse(op.body));return Response.json(events.get(id));}
   if(op.method==="DELETE"){events.delete(id);return new Response(null,{status:204});}
   throw Error("Unexpected endpoint");
  };
@@ -46,8 +47,13 @@ test("Google Agenda: OAuth individual, projeção idempotente e revogação, API
   assert.equal(await app.central.googleAgenda.sincronizar(uid),true);
   assert.equal(events.size,1);assert.equal([...events.values()][0].summary,"Privado de Ana");assert.equal([...events.values()][0].description,undefined);
   const first=[...events.keys()][0];await app.central.googleAgenda.sincronizar(uid);assert.equal(events.size,1);assert.equal([...events.keys()][0],first);
+  assert.equal((await app.central.googleAgenda.estado(uid)).exportados,1);
+  assert.equal((await app.central.googleAgenda.estado(uid)).elegiveis,1);
+  events.delete(first);await app.central.googleAgenda.sincronizar(uid,{verificar:true});assert.equal(events.size,1);const reparado=[...events.keys()][0];assert.notEqual(reparado,first);
   await repo.atualizar(app.banco,"itemagenda",evento,{titulo:"Horário alterado",hora:"12:00"});
-  await app.central.googleAgenda.sincronizar(uid);assert.equal(events.get(first).summary,"Horário alterado");
+  await app.central.googleAgenda.sincronizar(uid);assert.equal(events.get(reparado).summary,"Horário alterado");
+  assert.equal(await app.central.googleAgenda.solicitar(uid),true);
+  await app.central.googleAgenda.sincronizar(uid);assert.ok(calls.some(([path,method])=>path.endsWith("/events")&&method==="GET"));
   await repo.excluir(app.banco,"itemagenda",evento);await app.central.googleAgenda.sincronizar(uid);assert.equal(events.size,0);
   await ana.get("/contas/perfil/");assert.match((await ana.post(rota+"desvincular/",{})).local,/google_agenda=desvinculado/);assert.equal(revoked,1);assert.equal(await app.banco.um("SELECT * FROM core_google_agenda WHERE usuario_id=?",[uid]),undefined);
  }finally{globalThis.fetch=original;await app.encerrar();}

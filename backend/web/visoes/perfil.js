@@ -35,8 +35,8 @@ export function registrarPerfil(app, { banco, config, hub, googleAgenda, appleAg
   app.post(rotaGoogle+"sincronizar/",exigirLogin,async(req,res)=>{
     proteger(res);
     if(!googleAgenda?.ativo||!req.veAba("agenda"))return voltar(res,"indisponivel");
-    await googleAgenda.solicitar(req.usuario.id);
-    return voltar(res,"solicitado");
+    const iniciou=await googleAgenda.solicitar(req.usuario.id);
+    return voltar(res,iniciou?"solicitado":"sync_indisponivel");
   });
   app.post(rotaGoogle+"desvincular/",exigirLogin,async(req,res)=>{
     proteger(res);
@@ -105,7 +105,7 @@ export function registrarPerfil(app, { banco, config, hub, googleAgenda, appleAg
       apple_agenda:await appleAgenda?.estado(req.usuario.id),
       google_agenda_ativo: Boolean(googleAgenda?.ativo && req.veAba("agenda")),
       google_agenda: await googleAgenda?.estado(req.usuario.id),
-      google_agenda_aviso: ["vinculado","falha","indisponivel","ja_vinculado","solicitado","desvinculado","falha_revogacao"].includes(req.query.google_agenda)?req.query.google_agenda:null,
+      google_agenda_aviso: ["vinculado","falha","indisponivel","ja_vinculado","solicitado","sync_indisponivel","desvinculado","falha_revogacao"].includes(req.query.google_agenda)?req.query.google_agenda:null,
       salvo: req.query.salvo === "1", versao: pessoa?.atualizado_em ?? "", conflitou, sem_equipe: semEquipe,
     });
   }

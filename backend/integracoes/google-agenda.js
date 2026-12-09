@@ -28,8 +28,10 @@ function decifrar(key,row){
 class GoogleErro extends Error{
  constructor(status,codigo){super("Google Agenda indisponível");this.status=status;this.codigo=codigo;}
 }
-export function criarGoogleAgenda({banco,config,fuso="America/Sao_Paulo",agendar=true}){
- const ativo=Boolean(config),travas=new Map(),stop=new AbortController();
+export function criarGoogleAgenda({banco,config,fuso="America/Sao_Paulo",agendar=true,registrar=console}){
+ const ativo=Boolean(config),travas=new Map(),pedidos=new Set(),stop=new AbortController();
+ const motivoSeguro=e=>["invalid_grant","invalid_client","access_denied","insufficientPermissions","accessNotConfigured","rateLimitExceeded","userRateLimitExceeded","quotaExceeded","dailyLimitExceeded","notFound","forbidden"].includes(e?.codigo)?e.codigo:"outro";
+ const diagnostico=(evento,uid,fase,e=null,contagens={})=>{const info={evento,usuario_id:Number(uid),fase,...contagens};if(e){info.http=Number.isInteger(e.status)?e.status:null;info.motivo=motivoSeguro(e);}registrar[e?"warn":"log"]?.("[google-agenda] "+JSON.stringify(info));};
  let lote=null,timer=null;
  const trava=(uid,fn)=>{
   const anterior=travas.get(uid)||Promise.resolve();
@@ -40,7 +42,7 @@ export function criarGoogleAgenda({banco,config,fuso="America/Sao_Paulo",agendar
  const chamada=async(url,op={})=>{
   const r=await fetch(url,{...op,redirect:"error",signal:AbortSignal.any([stop.signal,AbortSignal.timeout(12000)])});
   const dados=r.status===204?{}:await r.json().catch(()=>({}));
-  if(!r.ok)throw new GoogleErro(r.status,typeof dados.error==="string"?dados.error:"");
+  if(!r.ok)throw new GoogleErro(r.status,typeof dados.error==="string"?dados.error:String(dados.error?.errors?.[0]?.reason||""));
   return dados;
  };
  const token=body=>chamada(TOKEN,{method:"POST",body:new URLSearchParams({...body,client_id:config.clientId,client_secret:config.clientSecret})});
@@ -48,21 +50,39 @@ export function criarGoogleAgenda({banco,config,fuso="America/Sao_Paulo",agendar
  const revoke=async(refresh)=>chamada("https://oauth2.googleapis.com/revoke",{method:"POST",body:new URLSearchParams({token:refresh})});
  const rowDe=uid=>banco.um("SELECT * FROM core_google_agenda WHERE usuario_id=?",[uid]);
  const endpoint=row=>"calendars/"+encodeURIComponent(row.calendar_id)+"/events";
- async function sincronizar(uid){
+ async function sincronizar(uid,{verificar=false}={}){
   if(!ativo||stop.signal.aborted)return false;
   return trava(uid,async()=>{
-   const row=await rowDe(uid);if(!row||row.estado==="reconectar")return false;
+   const row=await rowDe(uid);if(!row||["reconectar","calendario_ausente"].includes(row.estado))return false;
    await banco.executar("UPDATE core_google_agenda SET tentativa=?,estado='sincronizando' WHERE usuario_id=?",[Date.now(),uid]);
+   let fase="renovar_token";
    try{
     const t=await token({grant_type:"refresh_token",refresh_token:decifrar(config.key,row)});
     if(!t.access_token)throw new GoogleErro(401,"invalid_grant");
     if(t.refresh_token)await banco.executar("UPDATE core_google_agenda SET refresh_cifrado=? WHERE usuario_id=?",[cifrar(config.key,uid,row.vinculo,t.refresh_token),uid]);
+    fase="projetar_eventos";
     const existentes=await banco.consultar("SELECT * FROM core_google_agenda_evento WHERE usuario_id=?",[uid]),mapa=new Map(existentes.map(x=>[x.origem,x]));
     const destino=await eventosAgendaExportacao(banco,uid,fuso,mapa);
     const remocoes=existentes.filter(x=>!destino.has(x.origem));
-    const mudancas=[...destino].filter(([k,v])=>mapa.get(k)?.hash!==hash(JSON.stringify(v)));
-    let feito=0,total=remocoes.length+mudancas.length;
     const base=endpoint(row);
+    let remotos=null;
+    // Somente a assinatura dedicada: a revisão manual verifica IDs efetivamente presentes no Google.
+    if(verificar){
+     fase="verificar_eventos_google";remotos=new Set();
+     let pagina="",rodadas=0;
+     do{
+      const qs=new URLSearchParams({maxResults:"250",fields:"nextPageToken,items(id,status)",showDeleted:"false"});
+      if(pagina)qs.set("pageToken",pagina);
+      const dados=await api(t.access_token,base+"?"+qs.toString());
+      for(const item of dados.items||[])if(item.id&&item.status!=="cancelled")remotos.add(item.id);
+      pagina=String(dados.nextPageToken||"");rodadas++;
+      if(pagina&&rodadas>=20)throw new GoogleErro(429,"quotaExceeded");
+     }while(pagina);
+    }
+    const mudancas=[...destino].filter(([k,v])=>mapa.get(k)?.hash!==hash(JSON.stringify(v))||(remotos&&!remotos.has(mapa.get(k)?.google_id)));
+    fase="enviar_eventos";
+    let feito=0,total=remocoes.length+mudancas.length;
+    await banco.executar("UPDATE core_google_agenda SET pendentes=? WHERE usuario_id=?",[total,uid]);
     for(const x of remocoes){
      if(feito>=25)break;
      try{await api(t.access_token,base+"/"+x.google_id,"DELETE");}catch(e){if(![404,410].includes(e.status))throw e;}
@@ -80,9 +100,13 @@ export function criarGoogleAgenda({banco,config,fuso="America/Sao_Paulo",agendar
      if(!x.hash){try{await api(t.access_token,base,"POST",{id:x.google_id,...valor});}catch(e){if(e.status!==409)throw e;await api(t.access_token,base+"/"+x.google_id,"PUT",valor);}}
      await banco.executar("UPDATE core_google_agenda_evento SET hash=? WHERE usuario_id=? AND origem=?",[hash(JSON.stringify(valor)),uid,origem]);feito++;
     }
-    await banco.executar("UPDATE core_google_agenda SET estado='vinculado',sucesso=?,pendentes=? WHERE usuario_id=?",[Date.now(),total-feito,uid]);return true;
+    await banco.executar("UPDATE core_google_agenda SET estado='vinculado',sucesso=?,pendentes=? WHERE usuario_id=?",[Date.now(),total-feito,uid]);
+    if(total||verificar||!Number(row.sucesso))diagnostico("sincronizado",uid,"concluido",null,{elegiveis:destino.size,alteracoes:total,processadas:feito,pendentes:total-feito});
+    return true;
    }catch(e){
-    const estado=e.codigo==="invalid_grant"||e.status===401||e.status===403?"reconectar":"erro";
+    const motivo=motivoSeguro(e),limite=[429,503].includes(e.status)||["rateLimitExceeded","userRateLimitExceeded","quotaExceeded","dailyLimitExceeded"].includes(motivo);
+    const estado=limite?"limite_api":motivo==="accessNotConfigured"?"api_desabilitada":motivo==="invalid_client"?"cliente_invalido":e.status===404&&fase==="verificar_eventos_google"?"calendario_ausente":motivo==="invalid_grant"||e.status===401||e.status===403?"reconectar":fase==="enviar_eventos"&&e.status===400?"evento_invalido":"erro";
+    diagnostico("falha",uid,fase,e);
     await banco.executar("UPDATE core_google_agenda SET estado=? WHERE usuario_id=?",[estado,uid]);return false;
    }
   });
@@ -91,16 +115,33 @@ export function criarGoogleAgenda({banco,config,fuso="America/Sao_Paulo",agendar
   if(lote||stop.signal.aborted||!ativo)return;
   lote=(async()=>{
    await banco.executar("DELETE FROM core_google_agenda_oauth WHERE expira<?",[Date.now()]);
-   const contas=await banco.consultar("SELECT usuario_id FROM core_google_agenda WHERE estado<>'reconectar' AND tentativa<? ORDER BY tentativa,usuario_id LIMIT 5",[Date.now()-60000]);
+   const contas=await banco.consultar("SELECT usuario_id FROM core_google_agenda WHERE estado NOT IN ('reconectar','calendario_ausente') AND tentativa<? ORDER BY tentativa,usuario_id LIMIT 5",[Date.now()-60000]);
    await Promise.allSettled(contas.map(c=>sincronizar(c.usuario_id)));
   })();
-  try{await lote;}catch{/* Banco ou API indisponível: próxima rodada tenta de novo, sem registrar dados privados. */}finally{lote=null;}
+  try{await lote;}catch{registrar.warn?.("[google-agenda] falha_agendador");}finally{lote=null;}
  }
  if(ativo&&agendar){timer=setInterval(()=>{void tick();},30000);timer.unref?.();}
+ registrar.log?.("[google-agenda] "+(ativo?(agendar?"ativo; agendador habilitado":"ativo; agendador desabilitado"):"inativo; configuração incompleta ou desligada"));
+ async function solicitar(uid,verificar=true){
+  if(!ativo||stop.signal.aborted||pedidos.has(uid))return false;
+  const r=await rowDe(uid);
+  if(!r||r.estado==="reconectar"||r.estado==="calendario_ausente")return false;
+  if(pedidos.has(uid)||stop.signal.aborted)return false;
+  pedidos.add(uid);
+  try{
+   await banco.executar("UPDATE core_google_agenda SET tentativa=0 WHERE usuario_id=?",[uid]);
+   // Inicia o trabalho sem bloquear a resposta HTTP; a trava serializa por conta.
+   void sincronizar(uid,{verificar}).catch(()=>registrar.warn?.("[google-agenda] falha_solicitacao")).finally(()=>pedidos.delete(uid));
+   return true;
+  }catch{pedidos.delete(uid);return false;}
+ }
  return {ativo,
   async estado(uid){
    const r=await banco.um("SELECT estado,sucesso,pendentes FROM core_google_agenda WHERE usuario_id=?",[uid]);
-   return r?{estado:r.estado,pendentes:Number(r.pendentes),ultimo:Number(r.sucesso)?new Date(Number(r.sucesso)).toLocaleString("pt-BR",{timeZone:fuso}):null}:null;
+   if(!r)return null;
+   const n=await banco.um("SELECT COUNT(*) AS n FROM core_google_agenda_evento WHERE usuario_id=? AND hash<>''",[uid]);
+   let elegiveis=null;try{elegiveis=(await eventosAgendaExportacao(banco,uid,fuso)).size;}catch{/* Não bloquear a página de perfil. */}
+   return {estado:r.estado,pendentes:Number(r.pendentes),exportados:Number(n.n),elegiveis,ultimo:Number(r.sucesso)?new Date(Number(r.sucesso)).toLocaleString("pt-BR",{timeZone:fuso}):null};
   },
   async autorizar(uid,sessao){
    if(!ativo)return null;
@@ -115,29 +156,34 @@ export function criarGoogleAgenda({banco,config,fuso="America/Sao_Paulo",agendar
   },
   async concluir(uid,sessao,query){
    if(!ativo||typeof query.state!=="string"||query.state.length>200)return false;
-   return trava(uid,async()=>{
+   const ok=await trava(uid,async()=>{
     const s=await banco.um("SELECT * FROM core_google_agenda_oauth WHERE usuario_id=? AND sessao_hash=? AND state_hash=? AND expira>=?",[uid,sessao,hash(query.state),Date.now()]);
     if(!s)return false;
     const removido=await banco.executar("DELETE FROM core_google_agenda_oauth WHERE usuario_id=? AND sessao_hash=? AND state_hash=?",[uid,sessao,s.state_hash]);
     if(removido.alterados!==1||typeof query.code!=="string"||query.code.length>4096||await rowDe(uid))return false;
-    let t,cal;
+    let t,cal,fase="trocar_codigo";
     try{
      t=await token({grant_type:"authorization_code",code:query.code,redirect_uri:config.redirect,code_verifier:s.verifier});
      if(!t.refresh_token||!t.access_token||!String(t.scope||"").split(" ").includes(SCOPE))throw Error("Consentimento incompleto");
      if(!await acessoAgendaExportacao(banco,uid))throw Error("Acesso indisponível");
+     fase="criar_calendario";
      cal=await api(t.access_token,"calendars","POST",{summary:"Zen Plus",timeZone:fuso,description:"Compromissos sincronizados pelo Zen Plus."});
      if(typeof cal.id!=="string"||!cal.id||cal.id.length>512)throw Error("Calendário inválido");
+     fase="persistir_vinculo";
      const vinculo=randomUUID();
      await banco.executar("INSERT INTO core_google_agenda(usuario_id,vinculo,calendar_id,refresh_cifrado,estado) VALUES (?,?,?,?,'vinculado')",[uid,vinculo,cal.id,cifrar(config.key,uid,vinculo,t.refresh_token)]);
-     return true;
-    }catch{
+     diagnostico("vinculado",uid,"concluido");return true;
+    }catch(e){
+     diagnostico("falha_oauth",uid,fase,e);
      if(cal?.id&&t?.access_token)await api(t.access_token,"calendars/"+encodeURIComponent(cal.id),"DELETE").catch(()=>{});
      if(t?.refresh_token)await revoke(t.refresh_token).catch(()=>{});
      return false;
     }
    });
+   if(ok&&agendar)await solicitar(uid,false);
+   return ok;
   },
-  async solicitar(uid){await banco.executar("UPDATE core_google_agenda SET tentativa=0 WHERE usuario_id=? AND estado<>'reconectar'",[uid]);},
+  solicitar,
   async desvincular(uid){
    return trava(uid,async()=>{
     const row=await rowDe(uid);let ok=true;

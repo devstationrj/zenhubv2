@@ -25,7 +25,7 @@ export async function eventosAgendaExportacao(banco,uid,fuso,mapa=new Map()){
    else {start={date:data};end={date:somarDias(data,1)};}
    out.set(origem,{summary:i.titulo,start,end,visibility:"private"});
   }
-  const reunioes=await banco.consultar("SELECT a.id,a.titulo,a.inicio,a.fim,a.encerrada FROM core_meet_agenda a JOIN core_meet_convite c ON c.reuniao_id=a.id WHERE c.usuario_id=?",[uid]);
+  const reunioes=await banco.consultar("SELECT a.id,a.titulo,a.inicio,a.fim,a.encerrada FROM core_meet_agenda a WHERE a.host_id=? OR EXISTS (SELECT 1 FROM core_meet_convite c WHERE c.reuniao_id=a.id AND c.usuario_id=?)",[uid,uid]);
   for(const r of reunioes){
    const origem="reuniao:"+r.id,inicio=Number(r.inicio),fim=Number(r.fim);
    if(!Number.isFinite(inicio)||!Number.isFinite(fim)||fim<=inicio)continue;
