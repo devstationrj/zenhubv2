@@ -181,3 +181,27 @@ test("reabertura após revogação do responsável resolvido devolve o chamado �
  assert.equal(c.status,"triagem");assert.equal(c.responsavel_id,null);assert.equal(c.resolvido_em,null);
  assert.match((await sup.get("/chamados/?aba=pendentes")).texto,/Conexão instável/);
 });
+
+
+test("indicadores separam fechados, resolvidos e cancelados da mesma fila",async t=>{
+ const s=await subir();t.after(()=>s.encerrar());
+ await s.criarConta("sup-indicadores","Administracao",{superusuario:true});
+ await s.criarConta("sol-indicadores","Marketing");
+ const sup=s.navegador(),sol=s.navegador();
+ await sup.entrar("sup-indicadores");await sup.get("/chamados/");
+ await sol.entrar("sol-indicadores");await sol.get("/chamados/");
+ for(const destino of ["fechado","resolvido","cancelado"]){
+  const r=await sol.post("/chamados/novo/",{tipo:"solicitacao",categoria:"internet",impacto_informado:"baixo",titulo:"Indicador "+destino,descricao:"Solicitação de teste dos indicadores da fila."});
+  assert.equal(r.status,302);
+  const a=r.local+"atualizar/";
+  assert.equal((await sup.post(a,{acao:"assumir"})).status,302);
+  assert.equal((await sup.post(a,{acao:"status",status:destino==="cancelado"?"cancelado":"resolvido",solucao:"Registro de teste da solução ou do cancelamento."})).status,302);
+  if(destino==="fechado")assert.equal((await sol.post(a,{acao:"confirmar"})).status,302);
+ }
+ const painel=await sup.get("/chamados/?aba=indicadores");
+ assert.equal(painel.status,200);
+ const trecho=painel.texto.match(/<h2>Infraestrutura<\/h2>[\s\S]*?<\/section>/)?.[0]||"";
+ assert.match(trecho,/<dt>Fechados<\/dt>\s*<dd>1<\/dd>/);
+ assert.match(trecho,/<dt>Aguardando fechamento<\/dt>\s*<dd>1<\/dd>/);
+ assert.match(trecho,/<dt>Cancelados<\/dt>\s*<dd>1<\/dd>/);
+});
