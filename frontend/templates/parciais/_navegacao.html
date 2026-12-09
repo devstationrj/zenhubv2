@@ -83,11 +83,12 @@
       </div>
     </div>
     {% endif %}
-    {% if ve_aba("arquivos") or ve_aba("chat") or ve_aba("equipe") %}
+    {% if ve_aba("arquivos") or ve_aba("chat") or ve_aba("equipe") or ve_aba("mural") %}
     <div class="aba-grupo" role="group" aria-label="Recursos"><span class="aba-grupo-nome" aria-hidden="true">Recursos</span>
       <div class="aba-grupo-itens">
         {{ item("arquivos", "arquivos", "Documentos") }}
         {% if ve_aba("chat") and not ve_aba("arquivos") %}<a class="aba" href="/chat/reunioes/biblioteca/" title="Materiais de reuniões"{% if titulo == "Materiais de reuniões" or titulo == "Histórico de apresentações" %} aria-current="page"{% endif %}>{{ icone("arquivos") }}<span>Arquivos de reuniões</span></a>{% endif %}
+        {% if ve_aba("mural") %}<a class="aba" href="/conhecimento/" title="Conhecimento" {% if aba == "conhecimento" %}aria-current="page"{% endif %}>{{ icone("arquivos") }}<span>Conhecimento</span></a>{% endif %}
         {{ item("equipe", "equipe", "Colaboradores") }}
       </div>
     </div>

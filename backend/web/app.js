@@ -28,6 +28,7 @@ import { acessosTI } from "../dominio/chamados.js";
 import { perfilCorporativo, pleno } from "../dominio/corporativo.js";
 import { acessoOrganograma, identidadeOrganograma } from "../dominio/organograma.js";
 import { registrarCorporativo } from "./visoes/corporativo.js";
+import { registrarConhecimento } from "./visoes/conhecimento.js";
 import { registrarAgenda } from "./visoes/agenda.js";
 import { registrarContas } from "./visoes/contas.js";
 import { registrarPesquisa } from "./visoes/pesquisa.js";
@@ -281,6 +282,7 @@ export function criarApp(deps) {
   registrarAdministracao(app, ctx);
   registrarChamados(app, ctx);
   registrarCorporativo(app, ctx);
+  registrarConhecimento(app, ctx);
 
   app.use((req, res) => {
     if (req.usuario) return res.status(404).renderizar("paginas/404.html", { titulo: "Não encontrado", mensagem: "Esta página não existe." });

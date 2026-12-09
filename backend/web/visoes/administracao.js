@@ -48,6 +48,29 @@ export function registrarAdministracao(app, ctx) {
     hub.fecharDaConta(contaId, { exceto });
   }
 
+  // Atribuição explicitamente administrativa, sem inferir setores do nome da equipe
+  // e sem conceder papéis plenos. Não altera pertencimento nem permissões legadas.
+  app.get("/administracao/perfis-setoriais/",exigirAdministracao,async(req,res)=>{
+    if(!req.usuario.is_superuser)return res.sendStatus(403);
+    const usuarios=await banco.consultar("SELECT u.id,u.username,COALESCE(r.nome,u.username) nome,c.setor,c.papel FROM auth_user u LEFT JOIN core_responsavel r ON r.usuario_id=u.id LEFT JOIN core_corp_perfil c ON c.usuario_id=u.id WHERE u.is_active=1 AND u.is_superuser=0 AND (c.papel IS NULL OR c.papel IN ('colaborador','gestor')) ORDER BY u.username");
+    return res.renderizar("paginas/perfis-setoriais.html",{aba:"administracao",titulo:"Perfis setoriais",usuarios,setores:SETORES});
+  });
+  app.post("/administracao/perfis-setoriais/",exigirAdministracao,async(req,res)=>{
+    if(!req.usuario.is_superuser)return res.sendStatus(403);
+    const id=idDe(req.body.usuario_id),setor=String(req.body.setor||""),papel=String(req.body.papel||"");
+    if(!id||Number(id)===Number(req.usuario.id)||!SETORES.some(s=>s.id===setor)||!["colaborador","gestor"].includes(papel))return res.sendStatus(400);
+    const ok=await banco.transacao(async tx=>{
+      const alvo=await tx.um("SELECT u.id,c.papel FROM auth_user u LEFT JOIN core_corp_perfil c ON c.usuario_id=u.id WHERE u.id=? AND u.is_active=1 AND u.is_superuser=0",[id]);
+      if(!alvo||(alvo.papel&&!["colaborador","gestor"].includes(alvo.papel)))return false;
+      const r=await tx.executar("INSERT INTO core_corp_perfil(usuario_id,setor,papel) VALUES (?,?,?) ON CONFLICT(usuario_id) DO UPDATE SET setor=excluded.setor,papel=excluded.papel WHERE core_corp_perfil.papel IN ('colaborador','gestor')",[id,setor,papel]);
+      return Boolean(r.alterados);
+    });
+    if(!ok)return res.sendStatus(403);
+    anotar(req,"perfil_setorial_alterado",id);
+    await derrubarAcesso(id);hub.publicarVarios(["equipe","administracao","agenda"]);
+    return res.redirect(303,"/administracao/perfis-setoriais/");
+  });
+
   app.get(ROTAS.administracao, exigirAdministracao, async (req, res) => {
     const secoes_admin=[{id:"pessoas",nome:"Pessoas e acessos"},{id:"pedidos",nome:"Solicitações"},{id:"equipes",nome:"Equipes e organograma"},{id:"permissoes",nome:"Permissões"},{id:"configuracoes",nome:"Configurações"}];
     const secao_admin=secoes_admin.some(s=>s.id===req.query.secao)?req.query.secao:"pessoas";

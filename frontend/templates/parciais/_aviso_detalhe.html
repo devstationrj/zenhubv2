@@ -15,5 +15,6 @@
       </div>
     </div>
     <div class="aviso-texto detalhe-texto">{{ aviso.texto | linebreaks }}</div>
+    {% if revisao %}<div class="zen-quick">{% if leu %}<span role="status">Leitura confirmada nesta versão</span>{% else %}<form method="post" action="/mural/{{ aviso.id }}/confirmar-leitura/"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="revisao" value="{{ revisao }}"><button class="btn zen-action-secondary" type="submit">Confirmar leitura</button></form>{% endif %}{% if leitores != null %}<small>{{ leitores }} colaboradores ativos confirmaram esta versão.</small>{% endif %}</div>{% endif %}
   </div>
 </article>

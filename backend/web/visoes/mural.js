@@ -9,6 +9,7 @@
 // equipe que edita o Mural); mexer num aviso é de quem o escreveu ou de quem cuida
 // (404 para os outros); fixar, só de quem cuida.
 
+import { createHash } from "node:crypto";
 import * as mural from "../../dominio/mural.js";
 import { ROTAS, url } from "../rotas.js";
 import { exigirAba, exigirLogin } from "../seguranca.js";
@@ -30,6 +31,7 @@ const exigirCuidadoDoMural = (req, res, next) => {
   return res.status(403).renderizar("paginas/403.html", { titulo: "Sem permissão", mensagem: "Só quem cuida do Mural fixa avisos." });
 };
 
+const revisaoAviso=a=>createHash("sha256").update(JSON.stringify([a.titulo,a.texto,a.capa,a.atualizado_em])).digest("hex");
 export function registrarMural(app, ctx) {
   const { banco, hub } = ctx;
 
@@ -86,6 +88,9 @@ export function registrarMural(app, ctx) {
     const id = idDe(req.params.pk);
     const aviso = id ? await mural.avisoPorId(banco, req.usuario, id) : null;
     if (!aviso) return naoEncontrado(res);
+    const revisao=revisaoAviso(aviso);
+    const leu=Boolean(await banco.um("SELECT 1 AS sim FROM core_zen_aviso_leitura WHERE aviso_id=? AND usuario_id=? AND revisao=?",[id,req.usuario.id,revisao]));
+    const leitores=mural.podeMexerNoAviso(req.usuario,aviso)?Number((await banco.um("SELECT COUNT(*) AS n FROM core_zen_aviso_leitura l JOIN auth_user u ON u.id=l.usuario_id WHERE l.aviso_id=? AND l.revisao=? AND u.is_active=1",[id,revisao])).n):null;
     return paginaOuBloco(req, res, {
       pagina: "paginas/aviso_detalhe.html",
       blocos: { principal: "parciais/_aviso_detalhe.html" },
@@ -93,11 +98,19 @@ export function registrarMural(app, ctx) {
         ...dadosComuns(req),
         titulo: aviso.titulo,
         subtitulo: "aviso para toda a empresa",
-        aviso,
+        aviso,revisao,leu,leitores,
       },
     });
   });
 
+  app.post("/mural/:pk/confirmar-leitura/",exigirAba("mural"),async(req,res)=>{
+    const id=idDe(req.params.pk),a=id?await mural.avisoPorId(banco,req.usuario,id):null;
+    if(!a)return naoEncontrado(res);
+    const revisao=revisaoAviso(a);
+    if(req.body.revisao!==revisao)return res.status(409).type("text/plain").send("Comunicado atualizado. Abra a versão atual.");
+    await banco.executar("INSERT INTO core_zen_aviso_leitura(aviso_id,usuario_id,revisao,lido_em) VALUES (?,?,?,?) ON CONFLICT(aviso_id,usuario_id,revisao) DO NOTHING",[id,req.usuario.id,revisao,new Date().toISOString()]);
+    return res.redirect(303,url("ver_aviso",id));
+  });
   app.route(ROTAS.editar_aviso).all(exigirAba("mural"), exigirPublicacao, fluxoDeEdicao(ctx, ficha));
   app.route(ROTAS.excluir_aviso).all(exigirAba("mural"), exigirPublicacao, fluxoDeExclusao(ctx, ficha));
 

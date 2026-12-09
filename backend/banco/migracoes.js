@@ -487,6 +487,15 @@ export const MIGRACOES = [
       "CREATE TABLE core_corp_etapa (demanda_id integer PRIMARY KEY REFERENCES core_corp_demanda(id) ON DELETE CASCADE, anterior_id integer NOT NULL UNIQUE REFERENCES core_corp_demanda(id) ON DELETE RESTRICT, CHECK(demanda_id<>anterior_id))"
     ]);
   }},
+  {id:"0068_corp_conhecimento",descricao:"Conhecimento versionado, confirmações de leitura e comunicados.",async aplicar(tx){
+    const pk=tx.dialeto==="sqlite"?"INTEGER PRIMARY KEY AUTOINCREMENT":"SERIAL PRIMARY KEY";
+    await tx.executarDdl([
+      "CREATE TABLE core_zen_conhecimento (id "+pk+", setor varchar(30) NOT NULL, categoria varchar(20) NOT NULL CHECK(categoria IN ('procedimento','politica','treinamento','onboarding')), versao integer NOT NULL DEFAULT 1, arquivado integer NOT NULL DEFAULT 0 CHECK(arquivado IN (0,1)), criado_por integer REFERENCES auth_user(id) ON DELETE SET NULL)",
+      "CREATE TABLE core_zen_conhecimento_versao (artigo_id integer NOT NULL REFERENCES core_zen_conhecimento(id) ON DELETE CASCADE, versao integer NOT NULL, titulo varchar(140) NOT NULL, conteudo text NOT NULL, autor_id integer REFERENCES auth_user(id) ON DELETE SET NULL, publicado_em text NOT NULL, PRIMARY KEY(artigo_id,versao))",
+      "CREATE TABLE core_zen_conhecimento_leitura (artigo_id integer NOT NULL, versao integer NOT NULL, usuario_id integer NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE, lido_em text NOT NULL, PRIMARY KEY(artigo_id,versao,usuario_id), FOREIGN KEY(artigo_id,versao) REFERENCES core_zen_conhecimento_versao(artigo_id,versao) ON DELETE CASCADE)",
+      "CREATE TABLE core_zen_aviso_leitura (aviso_id integer NOT NULL REFERENCES core_aviso(id) ON DELETE CASCADE, usuario_id integer NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE, revisao varchar(64) NOT NULL, lido_em text NOT NULL, PRIMARY KEY(aviso_id,usuario_id,revisao))"
+    ]);
+  }},
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */
