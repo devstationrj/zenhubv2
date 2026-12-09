@@ -65,7 +65,9 @@ export function registrarChamados(app,{banco,registrar}){
     }
     const linhas=tab==="visao"?a.meus.slice(0,8):a[tab]||[];
     const indicadores=areas.map(s=>({nome:s.nome,ativos:a.fila.filter(c=>c.setor===s.id).length,pendentes:a.pendentes.filter(c=>c.setor===s.id).length,
-      atrasados:a.fila.filter(c=>c.setor===s.id&&c.atrasado).length,concluidos:a.historico.filter(c=>c.setor===s.id&&c.tipo!=="problema"&&c.status==="fechado").length}));
+      atrasados:a.fila.filter(c=>c.setor===s.id&&c.atrasado).length,concluidos:a.historico.filter(c=>c.setor===s.id&&c.tipo!=="problema"&&c.status==="fechado").length,
+      aguardando_fechamento:a.historico.filter(c=>c.setor===s.id&&c.tipo!=="problema"&&c.status==="resolvido").length,
+      cancelados:a.historico.filter(c=>c.setor===s.id&&c.tipo!=="problema"&&c.status==="cancelado").length}));
     return res.renderizar("paginas/chamados.html",{...dadosComuns,...a,tab,linhas,roles,areas,contas,indicadores,acessos:ACESSOS,prestador:roles.length>0,
       total_proprios_finalizados:a.historico.filter(c=>Number(c.solicitante_id)===Number(req.usuario.id)&&c.tipo!=="problema").length});
   });
