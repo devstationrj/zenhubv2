@@ -156,3 +156,28 @@ test("fila exige concessão explícita; cargo TI, gestor e administrador comum n
  assert.equal(c.status,"triagem");assert.equal(c.responsavel_id,null);
  assert.match((await n.sup.get("/chamados/?aba=pendentes")).texto,/Conexão exclusiva do teste/);
 });
+
+
+test("reabertura após revogação do responsável resolvido devolve o chamado à triagem",async t=>{
+ const s=await subir();t.after(()=>s.encerrar());
+ const supId=await s.criarConta("sup-reabertura","Administracao",{superusuario:true});
+ const tecnicoId=await s.criarConta("tec-reabertura","Marketing",{pessoa:"Técnico"});
+ await s.criarConta("sol-reabertura","Marketing",{pessoa:"Solicitante"});
+ assert.ok(supId);
+ const sup=s.navegador(),tec=s.navegador(),sol=s.navegador();
+ for(const [b,n] of [[sup,"sup-reabertura"],[tec,"tec-reabertura"],[sol,"sol-reabertura"]]){await b.entrar(n);await b.get("/chamados/");}
+ const grant={usuario_id:String(tecnicoId),setor:"infraestrutura"};
+ assert.equal((await sup.post("/chamados/permissoes/",{...grant,acao:"conceder"})).status,302);
+ const r=await sol.post("/chamados/novo/",{tipo:"incidente",categoria:"internet",impacto_informado:"medio",titulo:"Conexão instável",descricao:"Conectividade intermitente no setor de origem."});
+ assert.equal(r.status,302);
+ const id=Number(r.local.match(/\d+/)[0]),a=r.local+"atualizar/";
+ assert.equal((await tec.post(a,{acao:"assumir"})).status,302);
+ assert.equal((await tec.post(a,{acao:"status",status:"resolvido",solucao:"Conectividade restaurada após diagnóstico."})).status,302);
+ assert.equal((await sup.post("/chamados/permissoes/",{...grant,acao:"revogar"})).status,302);
+ let c=await s.banco.um("SELECT status,responsavel_id,resolvido_em FROM core_ti_chamado WHERE id=?",[id]);
+ assert.equal(c.status,"resolvido");assert.equal(c.responsavel_id,null);assert.ok(c.resolvido_em);
+ assert.equal((await sol.post(a,{acao:"reabrir",feedback:"A conexão voltou a apresentar instabilidade."})).status,302);
+ c=await s.banco.um("SELECT status,responsavel_id,resolvido_em FROM core_ti_chamado WHERE id=?",[id]);
+ assert.equal(c.status,"triagem");assert.equal(c.responsavel_id,null);assert.equal(c.resolvido_em,null);
+ assert.match((await sup.get("/chamados/?aba=pendentes")).texto,/Conexão instável/);
+});
