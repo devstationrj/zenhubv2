@@ -738,3 +738,6 @@ html[data-zen-density="compact"] .area-trabalho :is(.corp-kpis,.ti-kpis) .zen-kp
 .pagina-perfil .perfil-google-agenda .field input{min-width:0;width:100%}
 @media(max-width:1100px){.pagina-perfil .perfil-integracoes-lista{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:700px){.pagina-perfil .perfil-integracoes{padding:12px;gap:12px}.pagina-perfil .perfil-integracoes .perfil-google-agenda{padding:14px}.pagina-perfil .perfil-google-acoes{align-items:stretch}.pagina-perfil .perfil-google-agenda .btn{min-height:44px}}
+
+.pagina-perfil .perfil-google-vincular .btn{display:inline-flex;gap:8px;align-items:center;justify-content:center;min-height:44px;border-radius:10px}
+.pagina-perfil .perfil-google-vincular .btn svg{flex:none}

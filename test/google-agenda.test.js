@@ -30,7 +30,7 @@ test("Google Agenda: OAuth individual, projeção idempotente e revogação, API
   await app.criarConta("ana","Marketing",{pessoa:"Ana"});
   await app.criarConta("bia","Marketing",{pessoa:"Bia"});
   const ana=app.navegador(),bia=app.navegador();
-  await ana.entrar("ana");await bia.entrar("bia");await ana.get("/contas/perfil/");
+  await ana.entrar("ana");await bia.entrar("bia");const antes=await ana.get("/contas/perfil/");assert.match(antes.texto,/Conta Google não vinculada/);assert.match(antes.texto,/Vincular conta Google/);assert.match(antes.texto,/action="\/contas\/perfil\/google-agenda\/vincular\/"/);
   const rota="/contas/perfil/google-agenda/";
   const inicio=await ana.post(rota+"vincular/",{});
   assert.equal(inicio.status,303);const auth=new URL(inicio.local);assert.equal(auth.searchParams.get("scope"),scope);assert.equal(auth.searchParams.get("code_challenge_method"),"S256");
@@ -39,6 +39,7 @@ test("Google Agenda: OAuth individual, projeção idempotente e revogação, API
   assert.equal(created,0);
   assert.match((await ana.get(callback)).local,/google_agenda=vinculado/);
   assert.equal(created,1);assert.match((await ana.get(callback)).local,/google_agenda=falha/);
+  const vinculado=await ana.get("/contas/perfil/");assert.match(vinculado.texto,/Conta vinculada/);assert.ok(!vinculado.texto.includes("Conta Google não vinculada"));
   const uid=(await app.banco.um("SELECT id FROM auth_user WHERE username='ana'")).id;
   const a=(await app.banco.um("SELECT id FROM core_responsavel WHERE nome='Ana'")).id,b=(await app.banco.um("SELECT id FROM core_responsavel WHERE nome='Bia'")).id;
   const row=await app.banco.um("SELECT * FROM core_google_agenda WHERE usuario_id=?",[uid]);assert.ok(!row.refresh_cifrado.includes("refresh-test"));

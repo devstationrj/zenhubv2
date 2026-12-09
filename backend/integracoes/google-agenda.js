@@ -151,16 +151,20 @@ export function criarGoogleAgenda({banco,config,fuso="America/Sao_Paulo",agendar
     await banco.transacao(async tx=>{await tx.executar("DELETE FROM core_google_agenda_oauth WHERE usuario_id=?",[uid]);await tx.executar("INSERT INTO core_google_agenda_oauth(usuario_id,sessao_hash,state_hash,verifier,expira) VALUES (?,?,?,?,?)",[uid,sessao,hash(state),verifier,Date.now()+600000]);});
     const u=new URL("https://accounts.google.com/o/oauth2/v2/auth");
     u.search=new URLSearchParams({client_id:config.clientId,redirect_uri:config.redirect,response_type:"code",scope:SCOPE,access_type:"offline",prompt:"consent select_account",state,code_challenge:createHash("sha256").update(verifier).digest("base64url"),code_challenge_method:"S256"}).toString();
+    diagnostico("autorizacao_iniciada",uid,"redirecionar_google");
     return u.toString();
    });
   },
   async concluir(uid,sessao,query){
-   if(!ativo||typeof query.state!=="string"||query.state.length>200)return false;
+   if(!ativo||typeof query.state!=="string"||query.state.length>200){diagnostico("callback_recusado",uid,"state_ausente");return false;}
    const ok=await trava(uid,async()=>{
     const s=await banco.um("SELECT * FROM core_google_agenda_oauth WHERE usuario_id=? AND sessao_hash=? AND state_hash=? AND expira>=?",[uid,sessao,hash(query.state),Date.now()]);
-    if(!s)return false;
+    if(!s){diagnostico("callback_recusado",uid,"state_invalido_ou_expirado");return false;}
     const removido=await banco.executar("DELETE FROM core_google_agenda_oauth WHERE usuario_id=? AND sessao_hash=? AND state_hash=?",[uid,sessao,s.state_hash]);
-    if(removido.alterados!==1||typeof query.code!=="string"||query.code.length>4096||await rowDe(uid))return false;
+    if(removido.alterados!==1||await rowDe(uid)){diagnostico("callback_recusado",uid,"state_consumido_ou_vinculo_existente");return false;}
+    if(query.error==="access_denied"){diagnostico("autorizacao_cancelada",uid,"consentimento");return false;}
+    if(typeof query.code!=="string"||query.code.length>4096){diagnostico("callback_recusado",uid,"codigo_ausente");return false;}
+    diagnostico("callback_recebido",uid,"trocar_codigo");
     let t,cal,fase="trocar_codigo";
     try{
      t=await token({grant_type:"authorization_code",code:query.code,redirect_uri:config.redirect,code_verifier:s.verifier});
