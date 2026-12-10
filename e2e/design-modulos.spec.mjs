@@ -7,6 +7,8 @@ test("Design 3.0: navegação por módulo e responsividade em viewport real",asy
  const s=await subir();let browser;t.after(async()=>{try{await browser?.close();}finally{await s.encerrar();}});
  const id=await s.criarConta("design-fixture","Marketing",{superusuario:true});
  await s.banco.inserir("core_corp_perfil",{usuario_id:id,setor:null,papel:"diretoria"},{retorno:null});
+ const mes=new Date().toISOString().slice(0,7)+"-01";
+ await s.banco.inserir("core_metrica",{periodo:mes,canal:"trafego",investimento:1000,leads:11,origem:"meta_ads",alcance:0,conversas:0,observacoes:"",atualizado_em:"2026-01-01 00:00:00.000000"});
  const nav=s.navegador();await nav.entrar("design-fixture");
  browser=await chromium.launch({headless:true});const ctx=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:"reduce"});
  await ctx.addCookies([...nav.cookies].map(([name,value])=>({name,value,url:s.base})));await ctx.route("**/*",r=>new URL(r.request().url()).origin===s.base?r.continue():r.abort());
@@ -16,6 +18,7 @@ test("Design 3.0: navegação por módulo e responsividade em viewport real",asy
    await p.setViewportSize({width:w,height:h});
    for(const [url,grupo] of [["/demandas/","Trabalho"],["/trabalho/","Trabalho"],["/chat/","Comunicação"],["/chat/reunioes/","Comunicação"],["/chamados/?aba=meus","Chamados"],["/arquivos/","Biblioteca"],["/conhecimento/","Biblioteca"],["/insights/","Insights"],["/marketing/","Marketing"],["/metricas/","Marketing"],["/influenciadores/","Marketing"],["/perfis/","Marketing"],["/administracao/","Administração"],["/conexoes/","Administração"]]){
      assert.equal((await p.goto(s.base+url)).status(),200,url);
+     if(url==="/marketing/"){assert.ok(await p.locator("[data-marketing-painel]").count());assert.ok(await p.locator("[data-chave=\"mkt-leads\"]").count());assert.equal(await p.locator('.navtopo-abas a[title="Marketing"][aria-current="page"]').count(),1);}
      if(url==="/demandas/"){assert.equal(await p.locator('[data-shell-group="Trabalho"]').count(),0);assert.equal(await p.locator('.navtopo-abas a[title="Minhas demandas"][aria-current="page"]').count(),1);}
      const el=p.locator('[data-module-nav="'+grupo+'"]').first();await el.waitFor();
      assert.equal(await el.evaluate(n=>n.scrollWidth<=n.clientWidth+1),true,grupo+" "+w);

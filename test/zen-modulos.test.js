@@ -32,3 +32,32 @@ test("Design 3.0: navegação interna dos módulos respeita as autorizações",a
  assert.equal((await b.get("/metricas/")).status,404);
  const trabalho=await b.get("/trabalho/");assert.match(trabalho.texto,/data-module-nav="Trabalho"/);assert.doesNotMatch(trabalho.texto,/Abrir início/);
 });
+
+test("Marketing: painel e fragmentos respeitam fontes autorizadas e acesso a cadastros",async t=>{
+ const s=await subir();t.after(()=>s.encerrar());
+ const id=await s.criarConta("mkt-fontes","Marketing",{semEquipe:true});
+ const equipe=await s.equipeDeTeste("Marketing fontes limitadas",["mkt-fontes"]);
+ await s.banco.inserir("core_corp_perfil",{usuario_id:id,setor:"marketing",papel:"colaborador"},{retorno:null});
+ const estado=await acessosDaEquipe(s.banco,equipe);
+ assert.equal((await salvarAbasDaEquipe(s.banco,equipe,["metricas"],estado.versao,false,["trafego"])).ok,true);
+ const mes=new Date().toISOString().slice(0,7)+"-01";
+ const base={periodo:mes,alcance:0,conversas:0,observacoes:"",atualizado_em:"2026-01-01 00:00:00.000000"};
+ await s.banco.inserir("core_metrica",{...base,canal:"trafego",investimento:1000,leads:11,origem:"meta_ads"});
+ await s.banco.inserir("core_metrica",{...base,canal:"google_ads",investimento:500,leads:4,origem:"google_ads"});
+ const nav=s.navegador();await nav.entrar("mkt-fontes");
+ const r=await nav.get("/marketing/");assert.equal(r.status,200);assert.match(r.texto,/data-module-nav="Marketing"/);
+ assert.match(r.texto,/href="\/marketing\/" title="Marketing" aria-label="Marketing"/);
+ const bloco=await nav.get("/marketing/?parcial=principal");assert.equal(bloco.status,200);
+ assert.match(bloco.texto,/data-marketing-fonte="anuncios"/);assert.match(bloco.texto,/último valor 11 em/);
+ assert.doesNotMatch(bloco.texto,/último valor 15 em|data-marketing-fonte="rd_crm"|data-marketing-fonte="rd_marketing"|Google Ads|Influenciadores ativos|Perfis institucionais/);
+ assert.equal((await nav.get("/influenciadores/")).status,404);
+ const atualizado=await acessosDaEquipe(s.banco,equipe);
+ assert.equal((await salvarAbasDaEquipe(s.banco,equipe,["influenciadores"],atualizado.versao,false,[])).ok,true);
+ const restrito=await nav.get("/marketing/?parcial=principal");assert.equal(restrito.status,200);
+ assert.match(restrito.texto,/Influenciadores ativos/);assert.doesNotMatch(restrito.texto,/data-marketing-fonte=|Perfis institucionais/);
+ assert.equal((await nav.get("/metricas/")).status,404);
+ const bloqueado=await acessosDaEquipe(s.banco,equipe);
+ assert.equal((await salvarAbasDaEquipe(s.banco,equipe,[],bloqueado.versao,false,[])).ok,true);
+ assert.equal((await nav.get("/marketing/")).status,404);
+ assert.equal((await nav.get("/marketing/?parcial=principal")).status,404);
+});

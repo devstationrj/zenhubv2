@@ -100,10 +100,11 @@ export function registrarPaginas(app, ctx) {
   app.get(ROTAS.marketing, exigirLogin, async (req,res) => {
     const podeMetricas=req.veAba("metricas"), podeInflu=req.veAba("influenciadores"), podePerfis=req.veAba("perfis");
     if(!podeMetricas&&!podeInflu&&!podePerfis)return naoEncontrado(res);
+    res.set("Cache-Control","private, no-store");
     const fontes=podeMetricas?await fontesDaConta(banco,req.usuario):new Set();
-    const fontesAnuncios=new Set([...fontes].filter(c=>["trafego","google_ads","rd_crm"].includes(c)));
+    const fontesResumo=new Set([...fontes].filter(c=>["trafego","google_ads","rd_crm"].includes(c)));
     const [numeros,parceiros,perfis]=await Promise.all([
-      podeMetricas?montarNumeros({banco,config,env,funil,fontes:fontesAnuncios}):null,
+      podeMetricas?montarNumeros({banco,config,env,funil,fontes:fontesResumo}):null,
       podeInflu?consultas.influenciadores(banco):null,
       podePerfis?consultas.perfis(banco):null,
     ]);

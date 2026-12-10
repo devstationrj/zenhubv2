@@ -141,7 +141,7 @@
 {# O enquadramento das imagens personalizadas (foco e zoom por arquivo, data-ajustes no body). #}
 <script src="{{ estatico('js/enquadramento.js') }}" defer></script><script src="{{ estatico('js/seletor-cor.js') }}" defer></script>{% endif %}
 {% if arquivo and ajuste %}<script src="{{ estatico('js/ajuste-imagem.js') }}" defer></script>{% endif %}
-{% if aba == "metricas" or aba == "visao" %}
+{% if aba == "metricas" or aba == "visao" or aba == "marketing" %}
 <script src="{{ estatico('js/graficos-react.js') }}" defer></script>
 {% endif %}
 {% if aba == "metricas" or aba == "visao" %}
