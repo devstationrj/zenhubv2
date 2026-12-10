@@ -1,0 +1,10 @@
+<section class="panel" id="insights-alertas" data-insights-alertas aria-labelledby="insights-alertas-titulo">
+<header><div><h2 id="insights-alertas-titulo">Atenção operacional</h2><p class="tip">Sinais calculados ao abrir o painel, sem envio automático de notificações.</p></div></header>
+<div class="body"><div class="corp-grid">
+{% for titulo,sinais in [["Chamados de TI",chamados.alertas.sinais],["Demandas internas",alertasDemandas]] %}
+<section class="registro-card corp-metricas"><h3>{{ titulo }}</h3>{% for s in sinais %}<article class="insights-alerta" data-alerta="{{ s.id }}" data-nivel="{{ s.nivel }}"><div class="corp-row"><b>{{ s.titulo }}</b><strong>{{ s.total }}</strong></div><p class="tip">{{ "Crítico" if s.nivel == "critico" else "Atenção" }} · {{ s.acao }}</p></article>{% else %}<p class="empty">Nenhum sinal nestas regras.</p>{% endfor %}</section>
+{% endfor %}</div>
+{% if chamados.alertas.gargalos | length %}<h3>Filas com acúmulo ou atraso</h3><div class="tablewrap"><table><thead><tr><th scope="col">Fila</th><th scope="col">Ativos</th><th scope="col">Com atraso</th></tr></thead><tbody>{% for f in chamados.alertas.gargalos %}<tr><th scope="row">{{ f.nome }}</th><td>{{ f.ativos }}</td><td>{{ f.vencidos }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+{% if chamados.alertas.concentracoes | length %}<h3>Concentração de incidentes por categoria</h3>{% for f in chamados.alertas.concentracoes %}<div class="corp-row"><span>{{ f.nome }}</span><b>{{ f.total }}</b></div>{% endfor %}{% endif %}
+<p class="tip">Chamados: recorte selecionado pela criação, situação atual, horas corridas. Demandas: fotografia atual. Limiares iniciais: 5 ativos por fila ou atraso, 5 em triagem ou aguardando usuário, 3 incidentes da mesma categoria nos últimos 7 dias dentro do recorte. Concentração não comprova causa comum. Um chamado pode disparar mais de um sinal; não some os totais.</p>
+</div></section>

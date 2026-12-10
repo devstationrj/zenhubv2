@@ -1,7 +1,7 @@
 import { crc32 } from "node:zlib";
 
 // Relatório exclusivamente agregado. Não recebe registros individuais.
-function planilhas({k,chamados:c,paines,inicio,fim,setor,gerado}){
+function planilhas({k,chamados:c,paines,alertasDemandas=[],inicio,fim,setor,gerado}){
   const linhas=[["Indicador","Valor","Unidade"]];
   const incluir=(nome,valor,unidade="")=>linhas.push([nome,valor??null,unidade]);
   const resumo=(dados)=>[
@@ -13,6 +13,9 @@ function planilhas({k,chamados:c,paines,inicio,fim,setor,gerado}){
   }
   for(const [nome,valor,unidade] of [["CSAT",c.qualidade.csat,"%"],["Nota média",c.qualidade.notaMedia,"/5"],["Adesão",c.qualidade.adesao,"%"],["Avaliações válidas",c.qualidade.avaliados,""],["Taxa de reabertura",c.qualidade.taxaReabertura,"%"],["Chamados reabertos",c.qualidade.reabertos,""],["Eventos de reabertura",c.qualidade.reaberturas,""],["Base de reabertura",c.qualidade.baseReabertura,""],["Incidentes vinculados",c.qualidade.vinculados,""],["Incidentes registrados",c.qualidade.incidentes,""]])incluir(nome,valor,unidade);
   const grupos=[["Grupo","Categoria","Total"]];
+  for(const s of [...(c.alertas?.sinais??[]),...alertasDemandas])grupos.push(["Alerta · "+s.nivel,s.titulo,s.total]);
+  for(const f of c.alertas?.gargalos??[]){grupos.push(["Fila · ativos",f.nome,f.ativos]);grupos.push(["Fila · com atraso",f.nome,f.vencidos]);}
+  for(const f of c.alertas?.concentracoes??[])grupos.push(["Incidentes · últimos 7 dias",f.nome,f.total]);
   for(const [nome,itens] of [["Estados",c.estados],["Tipos",c.tipos],["Prioridades",c.prioridades],["Categorias",c.categorias],["Filas",c.filas]])for(const v of itens)grupos.push([nome,v.nome,v.total]);
   const comparativos=[["Grupo","Área","Total","Ativos","Fechados","SLA solução (%)","CSAT (%)"]];
   for(const [nome,itens] of [["Setor solicitante",c.painel.setores],["Fila responsável",c.painel.filas]])for(const v of itens)comparativos.push([nome,v.nome,v.total,v.ativos,v.fechados,v.sla,v.csat]);

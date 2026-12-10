@@ -19,6 +19,9 @@
 <article class="tv-kpi"><span>{{ label }}</span><strong>{{ valor }}</strong></article>{% endfor %}
 </div><p class="tv-note">Abertas e pendências: situação atual. Entregas e prazo: conclusão no período.</p></section>
 <section data-tv-slide="volume" class="tv-slide" hidden><h2>Volume mensal de chamados</h2><div class="tv-bars">{% for item in chamados.painel.serie %}<div class="tv-bar"><label for="tv-mes-{{ loop.index }}">{{ item.mes }} <b>{{ item.total }}</b></label><progress id="tv-mes-{{ loop.index }}" value="{{ item.total }}" max="{{ chamados.painel.maxMes }}">{{ item.total }}</progress></div>{% else %}<p>Sem chamados neste período.</p>{% endfor %}</div><p class="tv-note">Últimos 12 meses com registros no recorte.</p></section>
+<section data-tv-slide="alertas" class="tv-slide" hidden><h2>Atenção operacional</h2><div class="tv-grid">
+{% for label,valor in [["Chamados sem resposta no prazo",chamados.tempos.resposta.vencidos],["Chamados com solução vencida",chamados.tempos.solucao.vencidos],["Demandas vencidas",k.vencidas],["Demandas vencem em até 3 dias",k.aVencer],["Aprovações pendentes",k.aprovacaoPendente],["Dependências ativas",k.dependencias]] %}<article class="tv-kpi"><span>{{ label }}</span><strong>{{ valor }}</strong></article>{% endfor %}
+</div><p class="tv-note">Contagens podem se sobrepor · chamados no recorte; demandas em situação atual.</p></section>
 <footer class="tv-footer"><span>Indicadores agregados · uso interno</span><span>Atualizado em <time data-tv-time datetime="{{ atualizado }}">{{ atualizado }}</time></span></footer>
 </main>
 </body></html>

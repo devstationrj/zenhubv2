@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { subir } from "./apoio-web.js";
-import { temposChamados, qualidadeChamados, painelChamados } from "../backend/dominio/insights-chamados.js";
+import { temposChamados, qualidadeChamados, painelChamados, alertasChamados } from "../backend/dominio/insights-chamados.js";
 
 test("Insights agrega chamados sem duplicar problemas e respeita o escopo de leitura",async t=>{
  const s=await subir();t.after(()=>s.encerrar());
@@ -40,13 +40,15 @@ test("Insights agrega chamados sem duplicar problemas e respeita o escopo de lei
  assert.equal((await b.diretor.get(periodo+"&modo=tv&exportar=xlsx")).status,400);
  const xlsx=await b.diretor.get(periodo+"&exportar=xlsx");assert.equal(xlsx.status,200);assert.ok(xlsx.texto.startsWith("PK"));assert.doesNotMatch(xlsx.texto,/Título privado da fixture/);
  assert.match((await b.diretor.get(periodo)).texto,/data-insights-export="xlsx"/);
+ assert.match((await b.diretor.get(periodo)).texto,/data-insights-alertas/);
+ assert.doesNotMatch((await b.dev.get(periodo)).texto,/data-alerta="resposta-vencida"/);
  for(const [quem,modo] of [["fin","individual"],["gestor","setorial"],["diretor","executivo"],["prestador","prestador"],["dev","individual"]]){
   const r=await b[quem].get(periodo);assert.match(r.texto,new RegExp('data-insights-perfil="'+modo+'"'));assert.match(r.texto,/Volume mensal/);
   if(quem==="diretor")assert.match(r.texto,/Setores solicitantes/);else assert.doesNotMatch(r.texto,/Setores solicitantes/);
  }
  const tv=periodo+"&modo=tv";
  for(const quem of ["diretor","gestor","prestador"]){
-  const r=await b[quem].get(tv);assert.equal(r.status,200);assert.match(r.texto,/data-tv-payload/);assert.match(r.texto,/data-tv-slide="sla"/);assert.doesNotMatch(r.texto,/Título privado da fixture|Descrição privada da fixture|meta name="usuario-id"|chat-rapido/);
+  const r=await b[quem].get(tv);assert.equal(r.status,200);assert.match(r.texto,/data-tv-payload/);assert.match(r.texto,/data-tv-slide="sla"/);assert.match(r.texto,/data-tv-slide="alertas"/);assert.doesNotMatch(r.texto,/Título privado da fixture|Descrição privada da fixture|meta name="usuario-id"|chat-rapido/);
  }
  assert.equal((await b.fin.get(tv)).status,403);
  assert.equal((await b.gestor.get(tv+"&setor=cadastro")).status,404);
@@ -128,4 +130,15 @@ test("conta TV dedicada tem setor fixo, bloqueia rotas e não recupera privilég
  const outro=s.navegador();await outro.entrar("tv-fin");
  assert.equal((await outro.get("/insights/?modo=tv")).status,403);
  assert.equal((await outro.get("/chamados/")).status,403);
+});
+
+test("alertas operacionais distinguem vencidos, próximos e concentração sem duplicar fila",()=>{
+ const agora=Date.parse("2026-12-10T12:00:00Z"),dt=h=>new Date(agora+h*3600000).toISOString();
+ const base={tipo:"incidente",categoria:"internet",setor:"infraestrutura",status:"triagem",prioridade:"P1",criado_em:dt(-24),prazo_resposta:dt(-1),prazo_solucao:dt(-2)};
+ const r=alertasChamados([{...base,total:3},{...base,total:2,prioridade:"P3",prazo_resposta:dt(1),prazo_solucao:dt(4)},{...base,status:"cancelado",total:20},{...base,tipo:"problema",total:20},{...base,status:"resolvido",criado_em:dt(-72),resolvido_em:dt(-48),total:1},{...base,status:"fechado",criado_em:dt(-200),total:10}],agora);
+ const m=Object.fromEntries(r.sinais.map(x=>[x.id,x.total]));
+ assert.deepEqual(m,{p1:3,"resposta-vencida":3,"solucao-vencida":3,"resposta-proxima":2,"solucao-proxima":2,triagem:5,fechamento:1});
+ assert.deepEqual(r.gargalos,[{nome:"Infraestrutura",ativos:5,vencidos:3}]);
+ assert.deepEqual(r.concentracoes,[{nome:"Internet e rede",total:6}]);
+ assert.deepEqual(alertasChamados([],agora),{sinais:[],gargalos:[],concentracoes:[]});
 });

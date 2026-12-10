@@ -75,6 +75,53 @@ export function painelChamados(rows,{executivo=false,gestao=false,gestor=false,p
   return {modo,rotulo:rotulos[modo],notas,serie,setores,filas,maxMes:Math.max(1,...serie.map(x=>x.total)),totalNotas:Math.max(1,notas.reduce((n,r)=>n+r.total,0))};
 }
 
+// Sinais determinísticos no mesmo escopo dos KPIs. Limiares iniciais.
+export function alertasChamados(rows,agora=Date.now()){
+  const cont={p1:0,respostaVencida:0,solucaoVencida:0,respostaProxima:0,solucaoProxima:0,triagem:0,aguardando:0,fechamento:0,semPrazo:0};
+  const filas=new Map(),incidentes=new Map(),hora=3600000;
+  for(const r of rows){
+    if(!["solicitacao","incidente"].includes(r.tipo)||r.status==="cancelado")continue;
+    const n=Number(r.total??1),inicio=instante(r.criado_em);
+    if(!Number.isFinite(n)||n<=0||!Number.isFinite(inicio)||inicio>agora)continue;
+    if(r.tipo==="incidente"&&inicio>=agora-7*24*hora)incidentes.set(r.categoria,(incidentes.get(r.categoria)??0)+n);
+    if(r.status==="resolvido"){
+      const resolvido=instante(r.resolvido_em);
+      if(Number.isFinite(resolvido)&&resolvido>=inicio&&agora-resolvido>=48*hora)cont.fechamento+=n;
+    }
+    if(!ativosTI.has(r.status))continue;
+    if(r.prioridade==="P1")cont.p1+=n;
+    if(r.status==="triagem")cont.triagem+=n;
+    if(r.status==="aguardando_usuario")cont.aguardando+=n;
+    const fila=filas.get(r.setor)??{ativos:0,vencidos:0};
+    fila.ativos+=n;
+    let vencido=false,ausente=false;
+    for(const [tipo,pendente,prazo,janela] of [["resposta",!r.primeira_resposta_em,r.prazo_resposta,1],["solucao",true,r.prazo_solucao,4]]){
+      if(!pendente)continue;
+      const p=instante(prazo);
+      if(!Number.isFinite(p)||p<inicio){ausente=true;continue;}
+      if(p<agora){cont[tipo+"Vencida"]+=n;vencido=true;}
+      else if(p-agora<=janela*hora)cont[tipo+"Proxima"]+=n;
+    }
+    if(vencido)fila.vencidos+=n;
+    if(ausente)cont.semPrazo+=n;
+    filas.set(r.setor,fila);
+  }
+  const gargalos=SETORES.map(s=>({nome:s.nome,...(filas.get(s.id)??{ativos:0,vencidos:0})})).filter(s=>s.ativos>=5||s.vencidos>0).sort((a,b)=>b.vencidos-a.vencidos||b.ativos-a.ativos||a.nome.localeCompare(b.nome));
+  const concentracoes=CATEGORIAS.map(c=>({nome:c.nome,total:incidentes.get(c.id)??0})).filter(c=>c.total>=3).sort((a,b)=>b.total-a.total||a.nome.localeCompare(b.nome));
+  const sinais=[
+    ["p1","critico","Chamados P1 ativos",cont.p1,"Priorizar coordenação do atendimento."],
+    ["resposta-vencida","critico","Primeiro atendimento vencido",cont.respostaVencida,"Revisar chamados sem primeiro atendimento."],
+    ["solucao-vencida","critico","Solução vencida",cont.solucaoVencida,"Reavaliar bloqueios e prazos."],
+    ["resposta-proxima","atencao","Primeiro atendimento vence em até 1 h",cont.respostaProxima,"Organizar a fila antes do vencimento."],
+    ["solucao-proxima","atencao","Solução vence em até 4 h",cont.solucaoProxima,"Acompanhar conclusão e dependências."],
+    ["sem-prazo","atencao","Chamados ativos sem meta válida",cont.semPrazo,"Revisar classificação e prazos ausentes."],
+    ["triagem","atencao","Triagem acumulada",cont.triagem>=5?cont.triagem:0,"Distribuir chamados pendentes."],
+    ["aguardando","atencao","Aguardando usuário",cont.aguardando>=5?cont.aguardando:0,"Revisar retornos pendentes."],
+    ["fechamento","atencao","Aguardando fechamento há 48 h ou mais",cont.fechamento,"Solicitar confirmação da solução."]
+  ].filter(x=>x[3]>0).map(([id,nivel,titulo,total,acao])=>({id,nivel,titulo,total,acao}));
+  return {sinais,gargalos,concentracoes};
+}
+
 // Indicadores agregados: não concedem acesso a títulos, anexos ou operação de filas.
 // O setor de origem é o perfil atual do solicitante, não um snapshot histórico.
 export async function indicadoresChamados(banco,usuario,perfil,{inicio="",fim="",setor="",tvDedicada=false}={}){
@@ -100,7 +147,7 @@ export async function indicadoresChamados(banco,usuario,perfil,{inicio="",fim=""
   const grupos=(defs,key)=>defs.map(({id,nome})=>({id,nome,total:soma(r=>r[key]===id)}));
   const ativos=soma(r=>ativosTI.has(r.status));
   const escopo=global?"Visão consolidada":gestor&&filas.length?"Meu setor, meus chamados e filas autorizadas":gestor?"Meu setor e meus chamados":filas.length?"Meus chamados e filas autorizadas":"Meus chamados";
-  return {escopo,painel:painelChamados(rows,{executivo:perfil?.papel==="diretoria",gestao:roles.includes("gestao_ti"),gestor,prestador:filas.length>0}),tempos:temposChamados(rows),qualidade:qualidadeChamados(rows),total:soma(()=>true),ativos,fechados:soma(r=>r.status==="fechado"),
+  return {escopo,alertas:alertasChamados(rows),painel:painelChamados(rows,{executivo:perfil?.papel==="diretoria",gestao:roles.includes("gestao_ti"),gestor,prestador:filas.length>0}),tempos:temposChamados(rows),qualidade:qualidadeChamados(rows),total:soma(()=>true),ativos,fechados:soma(r=>r.status==="fechado"),
     resolvidos:soma(r=>r.status==="resolvido"),cancelados:soma(r=>r.status==="cancelado"),
     estados:grupos(Object.entries(ESTADOS).map(([id,nome])=>({id,nome})),"status"),
     tipos:grupos(Object.entries(TIPOS).filter(([id])=>id!=="problema").map(([id,nome])=>({id,nome})),"tipo"),

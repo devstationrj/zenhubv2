@@ -159,8 +159,15 @@ export function registrarCorporativo(app,{banco,config}){
     const chamados=await indicadoresChamados(banco,req.usuario,req.corp,{inicio,fim,setor:req.tvDedicada?filtro:texto(req.query.setor,30),tvDedicada:Boolean(req.tvDedicada)});
     res.set("Cache-Control","private, no-store");
     const k=indicadores(registros,hoje,inicio,fim);
+    const alertasDemandas=[
+      {id:"demanda-vencida",nivel:"critico",titulo:"Demandas vencidas",total:k.vencidas,acao:"Revisar prioridades e impedimentos."},
+      {id:"demanda-proxima",nivel:"atencao",titulo:"Demandas vencem em até 3 dias",total:k.aVencer,acao:"Planejar entregas próximas."},
+      {id:"demanda-sem-prazo",nivel:"atencao",titulo:"Demandas sem prazo",total:k.semPrazo,acao:"Definir metas de entrega."},
+      {id:"aprovacao",nivel:"atencao",titulo:"Aprovações pendentes",total:k.aprovacaoPendente,acao:"Revisar decisões pendentes."},
+      {id:"dependencias",nivel:"atencao",titulo:"Dependências ativas",total:k.dependencias,acao:"Coordenar os setores envolvidos."}
+    ].filter(s=>s.total>0);
     if(formato){
-      const arquivo=exportarInsights(formato,{k,chamados,paines,inicio,fim,setor:filtro?nomeSetor(filtro):"Todos os setores permitidos",gerado:agora()});
+      const arquivo=exportarInsights(formato,{k,chamados,paines,alertasDemandas,inicio,fim,setor:filtro?nomeSetor(filtro):"Todos os setores permitidos",gerado:agora()});
       res.set({"Cache-Control":"private, no-store","Content-Disposition":"attachment; filename=zen-insights."+formato,"Content-Type":formato==="csv"?"text/csv; charset=utf-8":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
       return res.send(arquivo);
     }
@@ -178,6 +185,6 @@ export function registrarCorporativo(app,{banco,config}){
       // Tela independente: nunca renderiza a lista de demandas, conta ou notificações.
       return res.renderizar("paginas/insights-tv.html",{titulo:"Zen Insights · TV",aba:"insights",chamados,k,volta,tv_dedicada:Boolean(req.tvDedicada),atualizado:new Date().toISOString(),periodo:(inicio||"Início")+" a "+(fim||"Hoje"),setor_nome:filtro?nomeSetor(filtro):"Visão corporativa"});
     }
-    return res.renderizar("paginas/corporativo-insights.html",{chamados,criticas,...comum(req,"insights","Zen Insights"),k,paines,filtro,setores_visiveis:setores,inicio,fim,hoje,pode_tv,tv_url,csv_url,xlsx_url});
+    return res.renderizar("paginas/corporativo-insights.html",{chamados,criticas,alertasDemandas,...comum(req,"insights","Zen Insights"),k,paines,filtro,setores_visiveis:setores,inicio,fim,hoje,pode_tv,tv_url,csv_url,xlsx_url});
   });
 }
