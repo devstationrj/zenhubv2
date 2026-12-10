@@ -147,3 +147,21 @@ html[data-zen-density="compact"] .area-trabalho .cartao-trello{padding:8px 10px}
 .msg-acoes a.msg-acao{white-space:nowrap;width:auto;padding:4px 7px;font-size:11px;text-decoration:none}
 .meet-end{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .meet-end a.btn{white-space:nowrap}
+
+/* Design 3.0 / App Shell: grupos nativos, acessíveis mesmo sem JavaScript. */
+.navtopo .navtopo-abas{gap:14px}
+.navtopo .aba-grupo-nome{font-size:11px;font-weight:650;letter-spacing:.045em;padding-bottom:3px}
+.navtopo .shell-grupo{min-width:0}
+.navtopo .shell-grupo>summary{list-style:none;font-weight:550;min-height:36px}
+.navtopo .shell-grupo>summary::-webkit-details-marker{display:none}
+.navtopo .shell-grupo>summary:hover,.navtopo .shell-grupo[open]>summary{background:var(--zen-selected);color:var(--zen-link)}
+.navtopo .shell-grupo>summary:focus-visible{outline:2px solid var(--zen-focus);outline-offset:-2px}
+.navtopo .shell-chevron{width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);margin-inline-start:auto;margin-inline-end:3px;flex:none}
+.navtopo .shell-grupo[open]>summary .shell-chevron{transform:rotate(45deg)}
+.navtopo .shell-subnav{display:grid;gap:2px;border-inline-start:1px solid var(--zen-border);margin:4px 0 4px 18px;padding-inline-start:6px}
+.navtopo .shell-subnav .aba{font-size:12.5px;min-height:32px;gap:6px;padding-inline:6px}
+.navtopo .shell-subnav .aba>span{min-width:0;white-space:normal;overflow-wrap:anywhere}
+.navtopo .shell-subgrupo{display:grid;gap:2px}
+.navtopo .shell-grupo:not([open])>.shell-subnav{display:none}
+@media(min-width:901px){.nav-recolhida .navtopo .shell-chevron{display:none}.nav-recolhida .navtopo .shell-subnav{margin-inline:4px 0;padding-inline-start:2px}.nav-recolhida .navtopo .shell-subnav .aba{justify-content:center;padding:0}.nav-recolhida .navtopo .shell-grupo>summary{justify-content:center;padding:0}}
+@media(max-width:900px){.navtopo .shell-grupo>summary{min-height:44px}.navtopo .shell-subnav .aba{min-height:40px}.nav-recolhida .navtopo .shell-grupo>summary>span,.nav-recolhida .navtopo .shell-subnav .aba>span{display:inline}.nav-recolhida .navtopo .shell-grupo>summary{justify-content:flex-start;padding-inline:10px}}

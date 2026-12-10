@@ -18,7 +18,7 @@
     const href=url.pathname+url.search;
     const label=a.dataset.zenLabel||a.querySelector('span')?.textContent?.trim()||a.getAttribute('aria-label')||a.title||a.textContent.trim();
     if(!label||entries.has(href))continue;
-    entries.set(href,{href,label,group:a.closest('[aria-label].aba-grupo')?.getAttribute('aria-label')||'Ações',source:a});
+    entries.set(href,{href,label,group:a.closest('[data-shell-group]')?.dataset.shellGroup||a.closest('[aria-label].aba-grupo')?.getAttribute('aria-label')||'Ações',source:a});
   }
   function syncFavorites(){
     if(!favorites||!favList)return;

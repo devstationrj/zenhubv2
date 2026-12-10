@@ -17,10 +17,18 @@ test("06.2: menu institucional conserva escopo e rotas de Marketing e TI",async 
   const r=await b.get("/meu-dia/");assert.equal(r.status,200);assert.match(r.texto,/Resumo das suas pendências/);
   const html=menu(r.texto);assert.ok(html);
   for(const grupo of ["Minha rotina","Comunicação","Operações","Recursos","Indicadores"])assert.ok(html.includes('aria-label="'+grupo+'"'),login+" "+grupo);
-  assert.doesNotMatch(html,/aria-label="Audiência"/);
+  assert.doesNotMatch(html,/aria-label="Audiência"|title="Meu dia"|title="Visão geral"|title="Nova solicitação"|title="Busca de registros"/);
+  assert.match(html,/title="Início"/);
+  assert.match(html,/data-shell-group="Trabalho"/);
+  assert.match(html,/data-shell-group="Biblioteca"/);
+  assert.equal(html.includes('data-shell-group="Chamados"'),["nav-ti","nav-dir"].includes(login));
+  assert.ok(r.texto.includes('data-zen-command-open'));
+  assert.ok(r.texto.includes('data-zen-label="Nova solicitação"'));
+  assert.ok(!html.includes('href="/trabalho/?aba=nova"'));
   assert.match(html,/href="\/chamados\/\?aba=meus"/);
   assert.equal(html.includes("data-operacao-chamados"),["nav-ti","nav-dir"].includes(login));
   assert.equal(html.includes('aria-label="Marketing"'),["nav-mkt","nav-dir"].includes(login));
+  const trabalho=await b.get("/trabalho/");assert.equal(trabalho.status,200);assert.match(menu(trabalho.texto),/data-shell-group="Trabalho"\s+open/);
   assert.equal((await b.get("/metricas/")).status,["nav-mkt","nav-dir"].includes(login)?200:404);
   assert.equal((await b.get("/insights/")).status,200);
  }

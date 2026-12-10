@@ -49,73 +49,100 @@
   <div class="navtopo-menu" id="menu-principal">
   <div class="menu-topo"><b>Menu</b><button class="menu-fechar" type="button" data-menu-fechar aria-label="Fechar o menu">×</button></div>
   <div class="aba-grupo zen-favorites" data-zen-favorites hidden role="group" aria-label="Favoritos"><span class="aba-grupo-nome">Favoritos</span><div class="aba-grupo-itens" data-zen-favorite-items></div></div>
+  {% set tem_corp = corp and (corp.setor or corp_pleno) %}
+  {% set tem_marketing = ve_aba("influenciadores") or ve_aba("perfis") %}
+  {% set tem_trabalho = ve_aba("demandas") or tem_corp or tem_marketing %}
+  {% set tem_biblioteca = ve_aba("arquivos") or ve_aba("chat") or ve_aba("mural") %}
+  {% set tem_insights = tem_corp or ve_aba("metricas") %}
+  {% set tem_admin = ve_aba("administracao") and pode_administrar %}
+  {% set tem_reuniao = aba == "chat" and (titulo == "Reuniões" or titulo == "Materiais de reuniões" or titulo == "Histórico de apresentações") %}
   <nav class="navtopo-abas" aria-label="Seções do painel">
     <div class="aba-grupo" role="group" aria-label="Minha rotina"><span class="aba-grupo-nome" aria-hidden="true">Minha rotina</span>
       <div class="aba-grupo-itens">
-        <a class="aba" href="{{ url('zen_meu_dia') }}" title="Meu dia" {% if aba == "zen_meu_dia" %}aria-current="page"{% endif %}>{{ icone("visao") }}<span>Meu dia</span></a>
-        {{ item("demandas", "demandas", "Minhas tarefas") }}
+        <a class="aba shell-principal" href="{{ url('zen_meu_dia') }}" title="Início" data-zen-label="Início" {% if aba == "zen_meu_dia" or aba == "visao" %}aria-current="page"{% endif %}>{{ icone("visao") }}<span>Início</span></a>
+        {% if tem_trabalho %}
+        <details class="shell-grupo" data-shell-group="Trabalho" {% if aba == "demandas" or aba == "corporativo" or aba == "influenciadores" or aba == "perfis" %}open{% endif %}>
+          <summary class="aba shell-principal" title="Trabalho" aria-label="Trabalho">{{ icone("demandas") }}<span>Trabalho</span><i class="shell-chevron" aria-hidden="true"></i></summary>
+          <div class="shell-subnav">
+            {{ item("demandas", "demandas", "Minhas tarefas") }}
+            {% if tem_corp %}<a class="aba" href="{{ url('corporativo') }}" title="Área de trabalho" {% if aba == "corporativo" %}aria-current="page"{% endif %}>{{ icone("visao") }}<span>{{ "Áreas de trabalho" if corp_pleno else "Meu setor" }}</span></a>{% endif %}
+            {% if tem_marketing %}<div class="shell-subgrupo" role="group" aria-label="Marketing">
+              {{ item("influenciadores", "influenciadores", "Influenciadores") }}
+              {{ item("perfis", "perfis", "Perfis institucionais", not abas_liberadas.perfis) }}
+            </div>{% endif %}
+          </div>
+        </details>{% endif %}
         {{ item("agenda", "agenda", "Agenda") }}
-        <a class="aba" href="{{ url('zen_busca') }}" title="Busca de registros" {% if aba == "zen_busca" %}aria-current="page"{% endif %}>{{ icone("busca") }}<span>Buscar</span></a>
+        {{ item("projetos", "projetos", "Projetos") }}
       </div>
     </div>
     {% if ve_aba("chat") or ve_aba("mural") %}
     <div class="aba-grupo" role="group" aria-label="Comunicação"><span class="aba-grupo-nome" aria-hidden="true">Comunicação</span>
       <div class="aba-grupo-itens">
-        {% if ve_aba("chat") %}{{ item("chat", "chat", "Conversas", not abas_liberadas.chat) }}<a class="aba" href="/chat/reunioes/" title="Reuniões" {% if aba == "chat" and titulo == "Reuniões" %}aria-current="page"{% endif %}>{{ icone("reunioes") }}<span>Reuniões</span></a>{% endif %}
+        {% if ve_aba("chat") %}
+        <details class="shell-grupo" data-shell-group="Comunicação" {% if aba == "chat" and titulo != "Materiais de reuniões" and titulo != "Histórico de apresentações" %}open{% endif %}>
+          <summary class="aba shell-principal" title="Comunicação" aria-label="Comunicação">{{ icone("chat") }}<span>Comunicação</span><i class="shell-chevron" aria-hidden="true"></i></summary>
+          <div class="shell-subnav">{{ item("chat", "chat", "Conversas", not abas_liberadas.chat) }}
+          <a class="aba" href="/chat/reunioes/" title="Reuniões" {% if aba == "chat" and titulo == "Reuniões" %}aria-current="page"{% endif %}>{{ icone("reunioes") }}<span>Reuniões</span></a></div>
+        </details>{% endif %}
         {{ item("mural", "mural", "Comunicados") }}
       </div>
-    </div>
-    {% endif %}
-    {% if (corp and (corp.setor or corp_pleno)) or ve_aba("visao") or ve_aba("projetos") or ve_aba("chamados") %}
-    <div class="aba-grupo" role="group" aria-label="Operações"><span class="aba-grupo-nome" aria-hidden="true">Operações</span>
-      <div class="aba-grupo-itens">
-        {% if corp and (corp.setor or corp_pleno) %}
-        <a class="aba" href="{{ url('corporativo') }}" title="Área de trabalho" {% if aba == "corporativo" and tab != "nova" %}aria-current="page"{% endif %}>{{ icone("visao") }}<span>{% if corp_pleno %}Áreas de trabalho{% else %}Meu setor{% endif %}</span></a>
-        {% else %}{{ item("visao", "visao_geral", "Visão geral") }}{% endif %}
-        {% if corp and (corp.setor or corp_pleno) %}<a class="aba" href="/trabalho/?aba=nova" title="Nova solicitação" {% if aba == "corporativo" and tab == "nova" %}aria-current="page"{% endif %}>{{ icone("demandas") }}<span>Solicitar</span></a>{% endif %}
-        {{ item("projetos", "projetos", "Projetos") }}
-        {% if ve_aba("chamados") %}
-        <a class="aba" href="{{ url('chamados') }}?aba=meus" title="Meus chamados" {% if aba == "chamados" and not (prestador_chamados and (tab == "pendentes" or tab == "andamento" or tab == "problemas" or tab == "indicadores" or operar)) %}aria-current="page"{% endif %}>{{ icone("chamados") }}<span>Meus chamados</span></a>
-        {% endif %}
-        {% if prestador_chamados %}
-        <a class="aba" data-operacao-chamados href="{{ url('chamados') }}?aba=pendentes" title="Fila de atendimento" {% if aba == "chamados" and (tab == "pendentes" or tab == "andamento" or tab == "problemas" or tab == "indicadores" or operar) %}aria-current="page"{% endif %}>{{ icone("chamados") }}<span>Fila de atendimento</span></a>
-        {% endif %}
-      </div>
-    </div>
-    {% endif %}
-    {% if ve_aba("arquivos") or ve_aba("chat") or ve_aba("equipe") or ve_aba("mural") %}
-    <div class="aba-grupo" role="group" aria-label="Recursos"><span class="aba-grupo-nome" aria-hidden="true">Recursos</span>
-      <div class="aba-grupo-itens">
-        {{ item("arquivos", "arquivos", "Documentos") }}
-        {% if ve_aba("chat") and not ve_aba("arquivos") %}<a class="aba" href="/chat/reunioes/biblioteca/" title="Materiais de reuniões"{% if titulo == "Materiais de reuniões" or titulo == "Histórico de apresentações" %} aria-current="page"{% endif %}>{{ icone("arquivos") }}<span>Arquivos de reuniões</span></a>{% endif %}
-        {% if ve_aba("mural") %}<a class="aba" href="/conhecimento/" title="Conhecimento" {% if aba == "conhecimento" %}aria-current="page"{% endif %}>{{ icone("arquivos") }}<span>Conhecimento</span></a>{% endif %}
-        {{ item("equipe", "equipe", "Colaboradores") }}
-      </div>
-    </div>
-    {% endif %}
-    {% if corp and (corp.setor or corp_pleno) %}
-    <div class="aba-grupo" role="group" aria-label="Indicadores"><span class="aba-grupo-nome" aria-hidden="true">Indicadores</span>
-      <div class="aba-grupo-itens"><a class="aba" href="{{ url('corp_insights') }}" title="Zen Insights" {% if aba == "insights" %}aria-current="page"{% endif %}>{{ icone("metricas") }}<span>Zen Insights</span></a></div>
-    </div>
-    {% endif %}
-    {% if ve_aba("metricas") or ve_aba("influenciadores") or ve_aba("perfis") %}
-    <div class="aba-grupo" role="group" aria-label="Marketing"><span class="aba-grupo-nome" aria-hidden="true">Marketing</span>
-      <div class="aba-grupo-itens">
-        {{ item("metricas", "metricas", "Métricas de canais") }}
-        {{ item("influenciadores", "influenciadores", "Influenciadores") }}
-        {{ item("perfis", "perfis", "Perfis institucionais", not abas_liberadas.perfis) }}
-      </div>
-    </div>
-    {% endif %}
-    {% if (ve_aba("administracao") and pode_administrar) or ve_aba("conexoes") %}
-    <div class="aba-grupo" role="group" aria-label="Gestão"><span class="aba-grupo-nome" aria-hidden="true">Gestão</span>
-      <div class="aba-grupo-itens">
-        {% if pode_administrar %}{{ item("administracao", "administracao", "Administração") }}{% endif %}
-        {{ item("conexoes", "conexoes", "Conexões", not abas_liberadas.conexoes) }}
-      </div>
-    </div>
-    {% endif %}
+    </div>{% endif %}
+    {% if ve_aba("chamados") %}
+    <div class="aba-grupo" role="group" aria-label="Operações"><span class="aba-grupo-nome" aria-hidden="true">Operações</span><div class="aba-grupo-itens">
+      {% if prestador_chamados %}
+      <details class="shell-grupo" data-shell-group="Chamados" {% if aba == "chamados" %}open{% endif %}>
+        <summary class="aba shell-principal" title="Chamados" aria-label="Chamados">{{ icone("chamados") }}<span>Chamados</span><i class="shell-chevron" aria-hidden="true"></i></summary>
+        <div class="shell-subnav">
+          <a class="aba" href="{{ url('chamados') }}?aba=meus" title="Meus chamados" {% if aba == "chamados" and not (tab == "pendentes" or tab == "andamento" or tab == "problemas" or tab == "indicadores" or operar) %}aria-current="page"{% endif %}>{{ icone("chamados") }}<span>Meus chamados</span></a>
+          <a class="aba" data-operacao-chamados href="{{ url('chamados') }}?aba=pendentes" title="Fila de atendimento" {% if aba == "chamados" and (tab == "pendentes" or tab == "andamento" or tab == "problemas" or tab == "indicadores" or operar) %}aria-current="page"{% endif %}>{{ icone("chamados") }}<span>Fila de atendimento</span></a>
+        </div>
+      </details>
+      {% else %}<a class="aba shell-principal" href="{{ url('chamados') }}?aba=meus" title="Chamados" {% if aba == "chamados" %}aria-current="page"{% endif %}>{{ icone("chamados") }}<span>Chamados</span></a>{% endif %}
+    </div></div>{% endif %}
+    {% if tem_biblioteca or ve_aba("equipe") %}
+    <div class="aba-grupo" role="group" aria-label="Recursos"><span class="aba-grupo-nome" aria-hidden="true">Recursos</span><div class="aba-grupo-itens">
+      {% if tem_biblioteca %}
+      <details class="shell-grupo" data-shell-group="Biblioteca" {% if aba == "arquivos" or aba == "conhecimento" or (tem_reuniao and titulo != "Reuniões") %}open{% endif %}>
+        <summary class="aba shell-principal" title="Biblioteca" aria-label="Biblioteca">{{ icone("arquivos") }}<span>Biblioteca</span><i class="shell-chevron" aria-hidden="true"></i></summary>
+        <div class="shell-subnav">
+          {{ item("arquivos", "arquivos", "Documentos") }}
+          {% if ve_aba("mural") %}<a class="aba" href="/conhecimento/" title="Conhecimento" {% if aba == "conhecimento" %}aria-current="page"{% endif %}>{{ icone("arquivos") }}<span>Conhecimento</span></a>{% endif %}
+          {% if ve_aba("chat") %}<a class="aba" href="/chat/reunioes/biblioteca/" title="Materiais de reuniões" {% if titulo == "Materiais de reuniões" or titulo == "Histórico de apresentações" %}aria-current="page"{% endif %}>{{ icone("arquivos") }}<span>Materiais de reuniões</span></a>{% endif %}
+        </div>
+      </details>{% endif %}
+      {{ item("equipe", "equipe", "Pessoas") }}
+    </div></div>{% endif %}
+    {% if tem_insights %}
+    <div class="aba-grupo" role="group" aria-label="Indicadores"><span class="aba-grupo-nome" aria-hidden="true">Indicadores</span><div class="aba-grupo-itens">
+      {% if tem_corp and ve_aba("metricas") %}
+      <details class="shell-grupo" data-shell-group="Insights" {% if aba == "insights" or aba == "metricas" %}open{% endif %}>
+        <summary class="aba shell-principal" title="Insights" aria-label="Insights">{{ icone("metricas") }}<span>Insights</span><i class="shell-chevron" aria-hidden="true"></i></summary><div class="shell-subnav">
+          <a class="aba" href="{{ url('corp_insights') }}" title="Zen Insights" {% if aba == "insights" %}aria-current="page"{% endif %}>{{ icone("metricas") }}<span>Zen Insights</span></a>
+          {{ item("metricas", "metricas", "Métricas de canais") }}
+        </div>
+      </details>
+      {% elif tem_corp %}<a class="aba shell-principal" href="{{ url('corp_insights') }}" title="Insights" {% if aba == "insights" %}aria-current="page"{% endif %}>{{ icone("metricas") }}<span>Insights</span></a>
+      {% else %}{{ item("metricas", "metricas", "Insights") }}{% endif %}
+    </div></div>{% endif %}
+    {% if tem_admin or ve_aba("conexoes") %}
+    <div class="aba-grupo" role="group" aria-label="Gestão"><span class="aba-grupo-nome" aria-hidden="true">Gestão</span><div class="aba-grupo-itens">
+      {% if tem_admin and ve_aba("conexoes") %}
+      <details class="shell-grupo" data-shell-group="Administração" {% if aba == "administracao" or aba == "conexoes" %}open{% endif %}>
+        <summary class="aba shell-principal" title="Administração" aria-label="Administração">{{ icone("administracao") }}<span>Administração</span><i class="shell-chevron" aria-hidden="true"></i></summary><div class="shell-subnav">
+          {{ item("administracao", "administracao", "Administração") }}
+          {{ item("conexoes", "conexoes", "Integrações", not abas_liberadas.conexoes) }}
+        </div>
+      </details>
+      {% elif tem_admin %}{{ item("administracao", "administracao", "Administração") }}
+      {% else %}{{ item("conexoes", "conexoes", "Integrações", not abas_liberadas.conexoes) }}{% endif %}
+    </div></div>{% endif %}
   </nav>
+  {# Destinos de ações continuam disponíveis no Ctrl+K e em favoritos antigos. #}
+  <div hidden data-shell-actions>
+    <a data-zen-action data-zen-label="Buscar registros" href="{{ url('zen_busca') }}">Buscar registros</a>
+    {% if tem_corp %}<a data-zen-action data-zen-label="Nova solicitação" href="{{ url('corporativo') }}?aba=nova">Nova solicitação</a>{% endif %}
+  </div>
   <div class="navtopo-conta">
     <div class="conta-quem">
       {% if usuario.responsavel.foto %}<img class="avatar-conta avatar-conta-foto" src="/media/{{ usuario.responsavel.foto }}" alt="" width="32" height="32">{% else %}<span class="avatar-conta" aria-hidden="true">{{ usuario.nome | truncate(2, true, "") | upper }}</span>{% endif %}
