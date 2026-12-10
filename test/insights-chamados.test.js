@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { subir } from "./apoio-web.js";
+import { temposChamados } from "../backend/dominio/insights-chamados.js";
 
 test("Insights agrega chamados sem duplicar problemas e respeita o escopo de leitura",async t=>{
  const s=await subir();t.after(()=>s.encerrar());
@@ -36,4 +37,27 @@ test("Insights agrega chamados sem duplicar problemas e respeita o escopo de lei
  assert.equal((await b.prestador.get("/chamados/?aba=pendentes")).status,200);
  await s.banco.executar("DELETE FROM core_ti_acesso WHERE usuario_id=?",[ids.prestador]);
  await conferir("prestador",{total:0});
+});
+
+test("tempos e SLA usam amostras válidas, prazo inclusivo, atraso ativo e horas corridas",()=>{
+ const dt=h=>new Date(Date.UTC(2026,11,1,h)).toISOString();
+ const base={tipo:"incidente",criado_em:dt(0),prazo_resposta:dt(4),prazo_solucao:dt(8)};
+ const r=temposChamados([
+  {...base,status:"fechado",primeira_resposta_em:dt(4),resolvido_em:dt(8)},
+  {...base,status:"resolvido",primeira_resposta_em:dt(6),resolvido_em:dt(12)},
+  {...base,status:"triagem",total:2},
+  {...base,status:"aguardando_usuario",primeira_resposta_em:dt(2)},
+  {...base,status:"em_atendimento",primeira_resposta_em:dt(1),resolvido_em:dt(3)},
+  {...base,status:"cancelado",primeira_resposta_em:dt(1),resolvido_em:dt(1)},
+  {...base,status:"fechado",criado_em:"invalido",resolvido_em:dt(1)},
+  {...base,status:"fechado",prazo_resposta:null,prazo_solucao:null,primeira_resposta_em:dt(2),resolvido_em:dt(5)},
+  {...base,tipo:"problema",status:"triagem"}
+ ],Date.parse(dt(24)));
+ assert.deepEqual(r.resposta,{media:3,amostra:5,avaliados:4,noPrazo:3,percentual:75,vencidos:2});
+ assert.deepEqual(r.solucao,{media:8.3,amostra:3,avaliados:2,noPrazo:1,percentual:50,vencidos:4});
+ assert.equal(r.aguardando,1);
+ const vazio=temposChamados([],Date.parse(dt(24)));
+ assert.equal(vazio.resposta.media,null);assert.equal(vazio.solucao.percentual,null);
+ const aindaNoPrazo=temposChamados([{...base,status:"triagem"}],Date.parse(dt(4)));
+ assert.equal(aindaNoPrazo.resposta.vencidos,0);
 });

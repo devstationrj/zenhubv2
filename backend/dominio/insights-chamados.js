@@ -1,6 +1,39 @@
 import { papeisTI, atende, SETORES, CATEGORIAS, ESTADOS, TIPOS } from "./chamados.js";
 import { setorValido } from "./corporativo.js";
 
+const ativosTI=new Set(["triagem","em_atendimento","aguardando_usuario"]);
+const instante=v=>typeof v==="string"&&v.trim()?Date.parse(v):NaN;
+const media=(s,n)=>n?Math.round(s/n*10)/10:null;
+const pct=(s,n)=>n?Math.round(s/n*100):null;
+
+// Só usa prazos e eventos persistidos; não estima valores ausentes. A meta
+// pode ser recalculada por reclassificação e não representa SLA contratual.
+export function temposChamados(rows,agora=Date.now()){
+  const resposta={soma:0,amostra:0,avaliados:0,noPrazo:0,vencidos:0};
+  const solucao={soma:0,amostra:0,avaliados:0,noPrazo:0,vencidos:0};
+  let aguardando=0;
+  for(const r of rows){
+    if(r.status==="cancelado"||r.tipo==="problema")continue;
+    const n=Number(r.total??1),inicio=instante(r.criado_em);
+    if(r.status==="aguardando_usuario")aguardando+=n;
+    if(!Number.isFinite(inicio)||inicio>agora)continue;
+    const ativa=ativosTI.has(r.status);
+    const registrar=(k,evento,prazo,pendente)=>{
+      const e=instante(evento),p=instante(prazo);
+      const medido=Number.isFinite(e)&&e>=inicio&&e<=agora;
+      const prazoValido=Number.isFinite(p)&&p>=inicio;
+      if(medido){
+        k.soma+=(e-inicio)/3600000*n;k.amostra+=n;
+        if(prazoValido){k.avaliados+=n;if(e<=p)k.noPrazo+=n;}
+      }else if(pendente&&!evento&&prazoValido&&agora>p){k.vencidos+=n;}
+    };
+    registrar(resposta,r.primeira_resposta_em,r.prazo_resposta,ativa);
+    registrar(solucao,["resolvido","fechado"].includes(r.status)?r.resolvido_em:null,r.prazo_solucao,ativa);
+  }
+  const resumo=k=>({media:media(k.soma,k.amostra),amostra:k.amostra,avaliados:k.avaliados,noPrazo:k.noPrazo,percentual:pct(k.noPrazo,k.avaliados),vencidos:k.vencidos});
+  return {resposta:resumo(resposta),solucao:resumo(solucao),aguardando};
+}
+
 // Indicadores agregados: não concedem acesso a títulos, anexos ou operação de filas.
 // O setor de origem é o perfil atual do solicitante, não um snapshot histórico.
 export async function indicadoresChamados(banco,usuario,perfil,{inicio="",fim="",setor=""}={}){
@@ -20,13 +53,13 @@ export async function indicadoresChamados(banco,usuario,perfil,{inicio="",fim=""
   if(inicio){where.push("substr(c.criado_em,1,10)>=?");args.push(inicio);}
   if(fim){where.push("substr(c.criado_em,1,10)<=?");args.push(fim);}
   const rows=await banco.consultar(
-    "SELECT c.status,c.tipo,c.prioridade,c.categoria,c.setor,COUNT(*) AS total FROM core_ti_chamado c LEFT JOIN core_corp_perfil p ON p.usuario_id=c.solicitante_id WHERE "+
-    where.join(" AND ")+" GROUP BY c.status,c.tipo,c.prioridade,c.categoria,c.setor",args);
+    "SELECT c.status,c.tipo,c.prioridade,c.categoria,c.setor,c.criado_em,c.primeira_resposta_em,c.prazo_resposta,c.resolvido_em,c.prazo_solucao,COUNT(*) AS total FROM core_ti_chamado c LEFT JOIN core_corp_perfil p ON p.usuario_id=c.solicitante_id WHERE "+
+    where.join(" AND ")+" GROUP BY c.status,c.tipo,c.prioridade,c.categoria,c.setor,c.criado_em,c.primeira_resposta_em,c.prazo_resposta,c.resolvido_em,c.prazo_solucao",args);
   const soma=fn=>rows.reduce((n,r)=>n+(fn(r)?Number(r.total):0),0);
   const grupos=(defs,key)=>defs.map(({id,nome})=>({id,nome,total:soma(r=>r[key]===id)}));
-  const ativos=soma(r=>["triagem","em_atendimento","aguardando_usuario"].includes(r.status));
+  const ativos=soma(r=>ativosTI.has(r.status));
   const escopo=global?"Visão consolidada":gestor&&filas.length?"Meu setor, meus chamados e filas autorizadas":gestor?"Meu setor e meus chamados":filas.length?"Meus chamados e filas autorizadas":"Meus chamados";
-  return {escopo,total:soma(()=>true),ativos,fechados:soma(r=>r.status==="fechado"),
+  return {escopo,tempos:temposChamados(rows),total:soma(()=>true),ativos,fechados:soma(r=>r.status==="fechado"),
     resolvidos:soma(r=>r.status==="resolvido"),cancelados:soma(r=>r.status==="cancelado"),
     estados:grupos(Object.entries(ESTADOS).map(([id,nome])=>({id,nome})),"status"),
     tipos:grupos(Object.entries(TIPOS).filter(([id])=>id!=="problema").map(([id,nome])=>({id,nome})),"tipo"),
