@@ -32,6 +32,14 @@ test("Insights agrega chamados sem duplicar problemas e respeita o escopo de lei
  await conferir("diretor",{total:2},periodo+"&setor=cadastro");
  await conferir("prestador",{total:2,ativos:1,fechados:1,cancelados:0});
  await conferir("dev",{total:0});
+ for(const [quem,total] of [["fin",2],["gestor",2],["diretor",4],["prestador",2],["dev",0]]){
+  const r=await b[quem].get(periodo+"&exportar=csv");assert.equal(r.status,200);assert.ok(r.texto.includes('"Chamados";"Chamados registrados";'+total+';'));assert.doesNotMatch(r.texto,/Título privado da fixture|Descrição privada da fixture/);
+ }
+ assert.equal((await b.gestor.get(periodo+"&setor=cadastro&exportar=csv")).status,404);
+ assert.equal((await b.diretor.get(periodo+"&exportar=pdf")).status,400);
+ assert.equal((await b.diretor.get(periodo+"&modo=tv&exportar=xlsx")).status,400);
+ const xlsx=await b.diretor.get(periodo+"&exportar=xlsx");assert.equal(xlsx.status,200);assert.ok(xlsx.texto.startsWith("PK"));assert.doesNotMatch(xlsx.texto,/Título privado da fixture/);
+ assert.match((await b.diretor.get(periodo)).texto,/data-insights-export="xlsx"/);
  for(const [quem,modo] of [["fin","individual"],["gestor","setorial"],["diretor","executivo"],["prestador","prestador"],["dev","individual"]]){
   const r=await b[quem].get(periodo);assert.match(r.texto,new RegExp('data-insights-perfil="'+modo+'"'));assert.match(r.texto,/Volume mensal/);
   if(quem==="diretor")assert.match(r.texto,/Setores solicitantes/);else assert.doesNotMatch(r.texto,/Setores solicitantes/);
@@ -112,6 +120,8 @@ test("conta TV dedicada tem setor fixo, bloqueia rotas e não recupera privilég
  const r=await tv.get("/insights/?modo=tv");assert.equal(r.status,200);assert.match(r.texto,/data-tv-payload/);assert.match(r.texto,/Financeiro/);assert.match(r.texto,/Registrados<\/span><strong>1<\/strong>/);assert.doesNotMatch(r.texto,/Privado TV|Descrição privada|Cadastro/);
  assert.equal((await tv.get("/insights/?modo=tv&setor=cadastro")).status,404);
  assert.equal((await tv.get("/insights/")).status,303);
+ assert.equal((await tv.get("/insights/?modo=tv&exportar=xlsx")).status,400);
+ assert.equal((await tv.get("/insights/?modo=tv&exportar=csv")).status,400);
  for(const p of ["/chamados/","/trabalho/","/chat/","/administracao/","/eventos/?assuntos=online","/busca/?q=teste","/contas/perfil/","/sessao/status/"])assert.equal((await tv.get(p)).status,403,p);
  assert.equal((await tv.post("/chamados/novo/",{tipo:"incidente"})).status,403);
  assert.equal((await admin.post(rota,{usuario_id:String(tvId),acao:"revogar"})).status,303);

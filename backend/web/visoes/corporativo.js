@@ -3,6 +3,7 @@ import { exigirLogin } from "../seguranca.js";
 import { idDe,naoEncontrado,hojeDaEmpresa } from "./comum.js";
 import { somarDias } from "../../dominio/tempo.js";
 import { indicadoresChamados } from "../../dominio/insights-chamados.js";
+import { exportarInsights } from "../../dominio/insights-exportacao.js";
 import { METAS_PRAZO,podeAprovar,SETORES,ESTADOS,PRIORIDADES,TRANSICOES,setorValido,nomeSetor,pleno,opera,ve,ativo,indicadores,dataValida } from "../../dominio/corporativo.js";
 
 const texto=(x,n)=>typeof x==="string"?x.trim().slice(0,n):"";
@@ -143,6 +144,9 @@ export function registrarCorporativo(app,{banco,config}){
     return res.redirect(303,url("corp_detalhe",id));
   });
   app.get(ROTAS.corp_insights,exigirLogin,acesso,async(req,res)=>{
+    const formato=req.query.exportar;
+    if(formato!==undefined&&(!["csv","xlsx"].includes(formato)||req.query.modo==="tv"))return falha(res,"Formato de exportação inválido.");
+    if(req.tvDedicada&&formato!==undefined)return falha(res,"Conta TV não exporta relatórios.",403);
     const global=pleno(req.corp),setores=global?SETORES:SETORES.filter(s=>s.id===req.corp.setor);
     const filtro=texto(req.query.setor,30)||(!global?req.corp.setor:"");
     if(filtro&&!setores.some(s=>s.id===filtro))return req.tvDedicada?res.status(404).type("text/plain").send("Setor não autorizado."):naoEncontrado(res);
@@ -155,9 +159,17 @@ export function registrarCorporativo(app,{banco,config}){
     const chamados=await indicadoresChamados(banco,req.usuario,req.corp,{inicio,fim,setor:req.tvDedicada?filtro:texto(req.query.setor,30),tvDedicada:Boolean(req.tvDedicada)});
     res.set("Cache-Control","private, no-store");
     const k=indicadores(registros,hoje,inicio,fim);
+    if(formato){
+      const arquivo=exportarInsights(formato,{k,chamados,paines,inicio,fim,setor:filtro?nomeSetor(filtro):"Todos os setores permitidos",gerado:agora()});
+      res.set({"Cache-Control":"private, no-store","Content-Disposition":"attachment; filename=zen-insights."+formato,"Content-Type":formato==="csv"?"text/csv; charset=utf-8":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+      return res.send(arquivo);
+    }
     const parametros=new URLSearchParams();
     for(const [chave,valor] of [["setor",texto(req.query.setor,30)],["inicio",inicio],["fim",fim]])if(valor)parametros.set(chave,valor);
     const volta=url("corp_insights")+(parametros.size?"?"+parametros:"");
+    const exportarCsv=new URLSearchParams(parametros);exportarCsv.set("exportar","csv");
+    const exportarXlsx=new URLSearchParams(parametros);exportarXlsx.set("exportar","xlsx");
+    const csv_url=url("corp_insights")+"?"+exportarCsv,xlsx_url=url("corp_insights")+"?"+exportarXlsx;
     parametros.set("modo","tv");
     const tv_url=url("corp_insights")+"?"+parametros;
     const pode_tv=chamados.painel.modo!=="individual";
@@ -166,6 +178,6 @@ export function registrarCorporativo(app,{banco,config}){
       // Tela independente: nunca renderiza a lista de demandas, conta ou notificações.
       return res.renderizar("paginas/insights-tv.html",{titulo:"Zen Insights · TV",aba:"insights",chamados,k,volta,tv_dedicada:Boolean(req.tvDedicada),atualizado:new Date().toISOString(),periodo:(inicio||"Início")+" a "+(fim||"Hoje"),setor_nome:filtro?nomeSetor(filtro):"Visão corporativa"});
     }
-    return res.renderizar("paginas/corporativo-insights.html",{chamados,criticas,...comum(req,"insights","Zen Insights"),k,paines,filtro,setores_visiveis:setores,inicio,fim,hoje,pode_tv,tv_url});
+    return res.renderizar("paginas/corporativo-insights.html",{chamados,criticas,...comum(req,"insights","Zen Insights"),k,paines,filtro,setores_visiveis:setores,inicio,fim,hoje,pode_tv,tv_url,csv_url,xlsx_url});
   });
 }
