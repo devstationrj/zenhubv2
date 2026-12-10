@@ -30,6 +30,8 @@ test("06.2: menu institucional conserva escopo e rotas de Marketing e TI",async 
   assert.equal(html.includes("data-operacao-chamados"),["nav-ti","nav-dir"].includes(login));
   assert.equal(html.includes('aria-label="Marketing"'),["nav-mkt","nav-dir"].includes(login));
   const trabalho=await b.get("/trabalho/");assert.equal(trabalho.status,200);assert.match(menu(trabalho.texto),/href="\/demandas\/" title="Minhas demandas"\s+aria-current="location"/);assert.match(trabalho.texto,/data-module-nav="Trabalho"/);
+  const marketing=await b.get("/marketing/");assert.equal(marketing.status,["nav-mkt","nav-dir"].includes(login)?200:404);
+  if(marketing.status===200){assert.match(marketing.texto,/data-marketing-painel/);assert.match(menu(marketing.texto),/title="Marketing" aria-label="Marketing"\s+aria-current="page"/);}
   assert.equal((await b.get("/metricas/")).status,["nav-mkt","nav-dir"].includes(login)?200:404);
   assert.equal((await b.get("/insights/")).status,200);
  }

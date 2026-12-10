@@ -8,7 +8,7 @@
 {% if perfil_valido %}<a class="btn" href="{{ url('corporativo') }}">Área de trabalho setorial</a>{% endif %}
 {% if ve_aba("agenda") %}<a class="btn zen-action-secondary" href="/agenda/convites/">Convites</a>{% endif %}
 {% if perfil_valido %}<a class="btn primary" href="{{ url('corporativo') }}?aba=nova">Nova solicitação</a>{% endif %}
-{% if ve_aba("metricas") %}<a class="btn" href="{{ url('metricas') }}">Indicadores de canais</a>{% endif %}
+{% if ve_aba("metricas") or ve_aba("influenciadores") or ve_aba("perfis") %}<a class="btn" href="{{ url('marketing') }}">Marketing</a>{% endif %}
 </nav>
 <details class="zen-home-preferencia"><summary>Personalizar início</summary><form method="post" action="{{ url('preferencia_visao') }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><label class="field"><span>O que vem primeiro?</span><select name="prioridade"><option value="auto">Automático · minha rotina</option>{% for s in secoes %}<option value="{{ s.chave }}" {% if preferencia == s.chave %}selected{% endif %}>{{ s.nome }}</option>{% endfor %}</select></label><button type="submit" class="btn primary">Salvar preferência</button></form></details>
 {% if atalhos | length %}<nav class="zen-home-atalhos" aria-label="Atalhos personalizados">{% for a in atalhos %}<a href="{{ a.href }}"><b>{{ a.nome }}</b><small>{{ a.motivo }}</small></a>{% endfor %}</nav>{% endif %}

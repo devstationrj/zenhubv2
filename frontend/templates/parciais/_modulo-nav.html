@@ -6,6 +6,9 @@
 {% if modulo_shell == "Trabalho" %}
 {% if ve_aba("demandas") %}{{ destino(url("demandas"),"Minhas demandas","tarefas",modulo_atual) }}{% endif %}
 {% if acesso_corp %}{{ destino(url("corporativo"),"Meu setor" if not corp_pleno else "Setores","setor",modulo_atual) }}{% endif %}
+{% elif modulo_shell == "Marketing" %}
+{{ destino(url("marketing"),"Visão geral","visao",modulo_atual) }}
+{% if ve_aba("metricas") %}{{ destino(url("metricas"),"Métricas","canais",modulo_atual) }}{% endif %}
 {% if ve_aba("influenciadores") %}{{ destino(url("influenciadores"),"Influenciadores","influenciadores",modulo_atual) }}{% endif %}
 {% if ve_aba("perfis") %}{{ destino(url("perfis"),"Perfis institucionais","perfis",modulo_atual) }}{% endif %}
 {% elif modulo_shell == "Comunicação" %}
@@ -16,7 +19,7 @@
 {% if ve_aba("chat") %}{{ destino("/chat/reunioes/biblioteca/","Materiais de reuniões","materiais",modulo_atual) }}{{ destino("/chat/reunioes/historico/","Histórico de apresentações","historico",modulo_atual) }}{% endif %}
 {% elif modulo_shell == "Insights" %}
 {% if acesso_corp %}{{ destino(url("corp_insights"),"Indicadores corporativos","corporativo",modulo_atual) }}{% endif %}
-{% if ve_aba("metricas") %}{{ destino(url("metricas"),"Métricas de canais","canais",modulo_atual) }}{% endif %}
+{% if ve_aba("metricas") %}{{ destino(url("marketing"),"Marketing","marketing",modulo_atual) }}{% endif %}
 {% elif modulo_shell == "Administração" %}
 {% if ve_aba("administracao") and pode_administrar %}{{ destino(url("administracao"),"Gestão da plataforma","gestao",modulo_atual) }}{% endif %}
 {% if ve_aba("conexoes") %}{{ destino(url("conexoes"),"Integrações","integracoes",modulo_atual) }}{% endif %}

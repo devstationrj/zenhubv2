@@ -147,6 +147,7 @@ export const ROTAS = {
   abrir_notificacao: "/notificacoes/:pk/abrir/",
   balao_do_chat: "/chat/balao/",
   canais: "/canais/",
+  marketing: "/marketing/",
   metricas: "/metricas/",
   influenciadores: "/influenciadores/",
   perfis: "/perfis/",

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block conteudo %}
+{% block conteudo %}{% if aba == "influenciadores" or aba == "perfis" %}{% set modulo_shell="Marketing" %}{% set modulo_atual=aba %}{% include "parciais/_modulo-nav.html" %}{% endif %}
 <div class="vivo-solto" data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="{{ aba }}">
   {% include "parciais/_lista.html" %}
 </div>
