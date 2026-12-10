@@ -36,7 +36,7 @@ export const podeVer=(u,acessos,c)=>atende(acessos,c.setor)||(c.tipo!=="problema
 export const prioridade=(i,u)=>i==="alto"&&u==="alto"?"P1":(i==="alto"&&u==="medio")||(i==="medio"&&u==="alto")?"P2":i==="baixo"&&u==="baixo"?"P4":"P3";
 export const SLA={P1:[1,4],P2:[4,8],P3:[8,24],P4:[24,72]};
 export const prazo=(data,h)=>new Date(Date.parse(data)+h*3600000).toISOString();
-export async function acessosTI(banco,id){
+async function acessosTI(banco,id){
   return (await banco.consultar("SELECT setor FROM core_ti_acesso WHERE usuario_id = ?",[id])).map(x=>x.setor);
 }
 export function filtroVisivel(usuario,acessos){

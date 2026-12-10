@@ -141,7 +141,11 @@ test("fila exige concessão explícita; cargo TI, gestor e administrador comum n
   for(const aba of ["pendentes","andamento","problemas","indicadores","permissoes"])assert.equal((await b.get("/chamados/?aba="+aba)).status,403);
   assert.equal((await b.get(path)).status,404);
   assert.equal((await b.post(path+"atualizar/",{acao:"assumir"})).status,404);
-  assert.doesNotMatch((await b.get("/busca/?q=Conexão%20exclusiva%20do%20teste")).texto,/Conexão exclusiva do teste/);
+  // O campo de pesquisa ecoa q; teste o link e o título do resultado, não o input.
+  const busca=await b.get("/busca/?q="+encodeURIComponent(dados.titulo));
+  assert.equal(busca.status,200);
+  assert.ok(!busca.texto.includes('href="'+path+'"'));
+  assert.ok(!busca.texto.includes("<b>"+dados.titulo+"</b>"));
   assert.equal((await b.post("/chamados/permissoes/",{usuario_id:String(ids[nome]),setor:"gestao_ti",acao:"conceder"})).status,403);
  }
  assert.doesNotMatch((await n.sol.get(path)).texto,/Assumir chamado|Operação do atendimento|Salvar classificação|Nota interna/);
@@ -149,9 +153,18 @@ test("fila exige concessão explícita; cargo TI, gestor e administrador comum n
  const grant={usuario_id:String(ids["ti-leitor"]),setor:"infraestrutura"};
  assert.equal((await n.sup.post("/chamados/permissoes/",{...grant,acao:"conceder"})).status,302);
  assert.match((await n["ti-leitor"].get("/chamados/?aba=pendentes")).texto,/Conexão exclusiva do teste/);
+ const pesquisa="/busca/?q="+encodeURIComponent(dados.titulo);
+ const autorizado=await n["ti-leitor"].get(pesquisa);
+ assert.equal(autorizado.status,200);
+ assert.ok(autorizado.texto.includes('href="'+path+'"'));
+ assert.ok(autorizado.texto.includes("<b>"+dados.titulo+"</b>"));
  assert.equal((await n["ti-leitor"].post(path+"atualizar/",{acao:"assumir"})).status,302);
  assert.equal((await n.sup.post("/chamados/permissoes/",{...grant,acao:"revogar"})).status,302);
  assert.equal((await n["ti-leitor"].get(path)).status,404);
+ const semAcesso=await n["ti-leitor"].get(pesquisa);
+ assert.equal(semAcesso.status,200);
+ assert.ok(!semAcesso.texto.includes('href="'+path+'"'));
+ assert.ok(!semAcesso.texto.includes("<b>"+dados.titulo+"</b>"));
  const c=await s.banco.um("SELECT status,responsavel_id FROM core_ti_chamado WHERE id=?",[Number(path.match(/\d+/)[0])]);
  assert.equal(c.status,"triagem");assert.equal(c.responsavel_id,null);
  assert.match((await n.sup.get("/chamados/?aba=pendentes")).texto,/Conexão exclusiva do teste/);
