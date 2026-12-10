@@ -792,3 +792,10 @@ html[data-zen-density="compact"] .area-trabalho :is(.corp-kpis,.ti-kpis) .zen-kp
 .zen-ticket-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.zen-ticket-toolbar .zen-ticket-tabs{flex:1 1 300px}.zen-ticket-tabs{flex-wrap:wrap;gap:6px}.zen-ticket-operacao{background:var(--zen-raised);padding:8px;border-radius:var(--zen-radius-panel)}
 .zen-people-nav{display:flex;gap:6px;flex-wrap:wrap}.zen-people-nav .btn{min-height:36px}.zen-insights-filterbar{padding:12px;border:1px solid var(--zen-border);border-radius:var(--zen-radius-panel);background:var(--zen-surface)}
 @media(max-width:600px){.zen-module-nav{gap:6px}.zen-module-label{flex-basis:100%}.zen-module-tabs{flex:1 1 100%}.zen-module-tabs>a,.zen-ticket-tabs>a,.zen-people-nav>a{min-height:44px;padding:9px 10px}.zen-module-action{margin-inline-start:0}.pagina-chat .zen-module-label{display:none}.pagina-chat .zen-module-tabs{flex-basis:auto}.zen-ticket-toolbar>.btn{align-self:flex-start}.zen-insights-filterbar{padding:8px}}
+
+/* 07.8.11–13: estados de campos, microinterações e alvos táteis. */
+.zen-form-standard .field{gap:6px}.zen-form-standard .field :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=color]),select,textarea){max-width:100%;min-width:0;border-radius:var(--zen-radius-control)}
+.zen-form-standard [aria-invalid="true"]{border-color:var(--danger,#b91c1c)}.zen-field-errors{display:grid;gap:3px}.zen-form-status{font-size:12px;color:var(--zen-muted);flex-basis:100%;text-align:center}.zen-form-status:empty{display:none}
+.zen-module-tabs>a,.zen-ticket-tabs>a,.zen-people-nav>a{transition:background-color var(--zen-motion),color var(--zen-motion)}
+@media(max-width:600px){.zen-form-standard{max-width:100%;min-width:0}.zen-form-standard .form-acoes>.btn{min-height:44px}.zen-form-standard .form-acoes{gap:8px}}
+@media(prefers-reduced-motion:reduce){.zen-module-tabs>a,.zen-ticket-tabs>a,.zen-people-nav>a{transition:none}}

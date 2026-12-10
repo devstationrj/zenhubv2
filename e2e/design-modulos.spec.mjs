@@ -1,0 +1,26 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {mkdir} from "node:fs/promises";
+import {chromium} from "playwright";
+import {subir} from "../test/apoio-web.js";
+test("Design 3.0: navegação por módulo e responsividade em viewport real",async t=>{
+ const s=await subir();let browser;t.after(async()=>{try{await browser?.close();}finally{await s.encerrar();}});
+ const id=await s.criarConta("design-fixture","Marketing",{superusuario:true});
+ await s.banco.inserir("core_corp_perfil",{usuario_id:id,setor:null,papel:"diretoria"},{retorno:null});
+ const nav=s.navegador();await nav.entrar("design-fixture");
+ browser=await chromium.launch({headless:true});const ctx=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:"reduce"});
+ await ctx.addCookies([...nav.cookies].map(([name,value])=>({name,value,url:s.base})));await ctx.route("**/*",r=>new URL(r.request().url()).origin===s.base?r.continue():r.abort());
+ const p=await ctx.newPage();const erros=[];p.on("pageerror",e=>erros.push(e.message));
+ const out="e2e/artifacts/insights/design";await mkdir(out,{recursive:true});
+ for(const [w,h] of [[1440,900],[768,1024],[390,844]]){
+   await p.setViewportSize({width:w,height:h});
+   for(const [url,grupo] of [["/demandas/","Trabalho"],["/trabalho/","Trabalho"],["/chat/","Comunicação"],["/chat/reunioes/","Comunicação"],["/chamados/?aba=meus","Chamados"],["/arquivos/","Biblioteca"],["/conhecimento/","Biblioteca"],["/insights/","Insights"],["/administracao/","Administração"],["/conexoes/","Administração"]]){
+     assert.equal((await p.goto(s.base+url)).status(),200,url);
+     const el=p.locator('[data-module-nav="'+grupo+'"]').first();await el.waitFor();
+     assert.equal(await el.evaluate(n=>n.scrollWidth<=n.clientWidth+1),true,grupo+" "+w);
+     if(w===390&&grupo!=="Chamados")assert.ok(await el.locator(".zen-module-tabs>a").first().evaluate(n=>n.getBoundingClientRect().height>=44),grupo+" alvo");
+     if(url==="/trabalho/"||url==="/insights/")await p.screenshot({path:out+"/"+grupo+"-"+w+".png"});
+   }
+ }
+ assert.deepEqual(erros,[]);
+});

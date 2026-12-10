@@ -50,18 +50,23 @@
     input.value='';input.focus();input.dispatchEvent(new Event('input',{bubbles:true}));
   });
   document.addEventListener('vivo:depois',setup,true);
-  const forms=[...document.querySelectorAll('form[data-zen-dirty]')];
-  const snapshot=form=>JSON.stringify([...new FormData(form)].filter(([key])=>key!=='_csrf'));
-  const initial=new Map(forms.map(form=>[form,snapshot(form)]));
-  for(const form of forms){
-    form.addEventListener('submit',()=>{initial.set(form,snapshot(form));});
-    form.addEventListener('input',()=>{
-      const status=form.querySelector('[data-zen-dirty-status]');
-      if(status)status.textContent=snapshot(form)!==initial.get(form)?'Alterações não enviadas':'';
-    });
+  const initial=new WeakMap();
+  const snapshot=form=>JSON.stringify([...new FormData(form)].filter(([key])=>key!=='_csrf').map(([k,v])=>[k,v instanceof File?[v.name,v.size,v.lastModified]:v]));
+  const forms=()=>[...document.querySelectorAll('form[data-zen-dirty]')];
+  const register=()=>{for(const form of forms())if(!initial.has(form))initial.set(form,snapshot(form));};
+  function changed(event){
+    const form=event.target.closest?.('form[data-zen-dirty]');if(!form)return;
+    const status=form.querySelector('[data-zen-dirty-status]');
+    if(status&&initial.has(form))status.textContent=snapshot(form)!==initial.get(form)?'Alterações não enviadas':'';
   }
+  document.addEventListener('input',changed);
+  document.addEventListener('change',changed);
+  document.addEventListener('submit',event=>{const form=event.target;if(form.matches?.('form[data-zen-dirty]')){initial.set(form,snapshot(form));const status=form.querySelector('[data-zen-dirty-status]');if(status)status.textContent='';}});
+  register();
+  const observer=new MutationObserver(records=>{if(records.some(r=>[...r.addedNodes].some(n=>n.nodeType===1&&(n.matches?.('form[data-zen-dirty]')||n.querySelector?.('form[data-zen-dirty]')))))register();});
+  observer.observe(document.body,{childList:true,subtree:true});
   window.addEventListener('beforeunload',event=>{
-    if(forms.some(form=>snapshot(form)!==initial.get(form))){event.preventDefault();event.returnValue='';}
+    if(forms().some(form=>initial.has(form)&&snapshot(form)!==initial.get(form))){event.preventDefault();event.returnValue='';}
   });
   setup();
 })();

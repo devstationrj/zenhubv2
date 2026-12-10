@@ -61,14 +61,14 @@
   </div>
 {% endif %}
 
-<form method="post" enctype="multipart/form-data" class="form-pagina" novalidate>
+<form method="post" enctype="multipart/form-data" class="form-pagina zen-form-standard" {% if not senha_provisoria %}data-zen-dirty{% endif %} novalidate>
   <input type="hidden" name="_csrf" value="{{ csrf }}">
   <input type="hidden" name="next" value="{{ proximo }}">
   {# A hora que este formulário leu o registro. #}
   {% if versao %}<input type="hidden" name="versao" value="{{ versao }}">{% endif %}
 
   {% if form.errosGerais | length %}
-    <div class="form-erro-geral">
+    <div class="form-erro-geral" role="alert">
       {% for erro in form.errosGerais %}<p>{{ erro }}</p>{% endfor %}
     </div>
   {% endif %}
@@ -79,7 +79,7 @@
     </div>
   </section>
 
-  <div class="form-acoes">
+  <div class="form-acoes"><span data-zen-dirty-status class="zen-form-status" role="status"></span>
     <button class="btn primary" type="submit">
       {% if objeto %}Salvar alterações{% else %}Criar{% endif %}
     </button>

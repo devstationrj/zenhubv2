@@ -222,7 +222,7 @@ export function registrarPaginas(app, ctx) {
       blocos: { principal: "parciais/_equipe.html" },
       dados: {
         aba: "equipe",
-        titulo: "Equipe",
+        titulo: "Pessoas",
         subtitulo: ver === "empresa" ? "o organograma da empresa inteira" : dados.equipe ? `seu time · ${dados.equipe.nome}` : "seu time e quem lidera",
         ...dados,
       },
@@ -248,7 +248,7 @@ export function registrarPaginas(app, ctx) {
     const ligadas = integracoes.filter((i) => i.situacao === "configurada").length;
     return res.renderizar("paginas/conexoes.html", {
       aba: "conexoes",
-      titulo: "Conexões",
+      titulo: "Integrações",
       subtitulo: `${ligadas} de ${integracoes.length} ferramentas ligadas`,
       integracoes,
     });

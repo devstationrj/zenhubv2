@@ -1,0 +1,19 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {subir} from "./apoio-web.js";
+test("Design 3.0: navegação interna dos módulos respeita as autorizações",async t=>{
+ const s=await subir();t.after(()=>s.encerrar());
+ const fin=await s.criarConta("shell-fin","Marketing");
+ const adm=await s.criarConta("shell-admin","Marketing",{superusuario:true});
+ await s.banco.inserir("core_corp_perfil",{usuario_id:fin,setor:"financeiro",papel:"colaborador"},{retorno:null});
+ await s.banco.inserir("core_corp_perfil",{usuario_id:adm,setor:null,papel:"diretoria"},{retorno:null});
+ const a=s.navegador(),b=s.navegador();await a.entrar("shell-admin");await b.entrar("shell-fin");
+ for(const [url,grupo] of [["/demandas/","Trabalho"],["/trabalho/","Trabalho"],["/chat/","Comunicação"],["/chat/reunioes/","Comunicação"],["/chamados/?aba=meus","Chamados"],["/arquivos/","Biblioteca"],["/conhecimento/","Biblioteca"],["/chat/reunioes/biblioteca/","Biblioteca"],["/equipe/","Pessoas"],["/insights/","Insights"],["/metricas/","Insights"],["/administracao/","Administração"],["/conexoes/","Administração"]]){
+   const r=await a.get(url);assert.equal(r.status,200,url);assert.ok(r.texto.includes('data-module-nav="'+grupo+'"'),url);
+ }
+ const chamados=await b.get("/chamados/?aba=meus");assert.equal(chamados.status,200);assert.doesNotMatch(chamados.texto,/aria-label="Operação autorizada de chamados"/);
+ assert.equal((await b.get("/chamados/?aba=pendentes")).status,403);
+ const insights=await b.get("/insights/");assert.equal(insights.status,200);const nav=insights.texto.match(/<nav class="zen-module-nav"[\s\S]*?<\/nav>/)?.[0]||"";assert.ok(nav);assert.doesNotMatch(nav,/href="\/metricas\/"/);
+ assert.equal((await b.get("/metricas/")).status,404);
+ const trabalho=await b.get("/trabalho/");assert.match(trabalho.texto,/data-module-nav="Trabalho"/);assert.doesNotMatch(trabalho.texto,/Abrir início/);
+});
