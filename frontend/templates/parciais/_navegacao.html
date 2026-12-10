@@ -51,7 +51,6 @@
   <div class="aba-grupo zen-favorites" data-zen-favorites hidden role="group" aria-label="Favoritos"><span class="aba-grupo-nome">Favoritos</span><div class="aba-grupo-itens" data-zen-favorite-items></div></div>
   {% set tem_corp = corp and (corp.setor or corp_pleno) %}
   {% set tem_marketing = ve_aba("influenciadores") or ve_aba("perfis") %}
-  {% set tem_trabalho = ve_aba("demandas") or tem_corp or tem_marketing %}
   {% set tem_biblioteca = ve_aba("arquivos") or ve_aba("chat") or ve_aba("mural") %}
   {% set tem_insights = tem_corp or ve_aba("metricas") %}
   {% set tem_admin = ve_aba("administracao") and pode_administrar %}
@@ -60,18 +59,15 @@
     <div class="aba-grupo" role="group" aria-label="Minha rotina"><span class="aba-grupo-nome" aria-hidden="true">Minha rotina</span>
       <div class="aba-grupo-itens">
         <a class="aba shell-principal" href="{{ url('zen_meu_dia') }}" title="Início" data-zen-label="Início" {% if aba == "zen_meu_dia" or aba == "visao" %}aria-current="page"{% endif %}>{{ icone("visao") }}<span>Início</span></a>
-        {% if tem_trabalho %}
-        <details class="shell-grupo" data-shell-group="Trabalho" {% if aba == "demandas" or aba == "corporativo" or aba == "influenciadores" or aba == "perfis" %}open{% endif %}>
-          <summary class="aba shell-principal" title="Trabalho" aria-label="Trabalho">{{ icone("demandas") }}<span>Trabalho</span><i class="shell-chevron" aria-hidden="true"></i></summary>
-          <div class="shell-subnav">
-            {{ item("demandas", "demandas", "Minhas tarefas") }}
-            {% if tem_corp %}<a class="aba" href="{{ url('corporativo') }}" title="Área de trabalho" {% if aba == "corporativo" %}aria-current="page"{% endif %}>{{ icone("visao") }}<span>{{ "Áreas de trabalho" if corp_pleno else "Meu setor" }}</span></a>{% endif %}
-            {% if tem_marketing %}<div class="shell-subgrupo" role="group" aria-label="Marketing">
-              {{ item("influenciadores", "influenciadores", "Influenciadores") }}
-              {{ item("perfis", "perfis", "Perfis institucionais", not abas_liberadas.perfis) }}
-            </div>{% endif %}
-          </div>
-        </details>{% endif %}
+        {% if ve_aba("demandas") %}
+        <a class="aba shell-principal" href="{{ url('demandas') }}" title="Minhas demandas" {% if aba == "demandas" %}aria-current="page"{% elif aba == "corporativo" %}aria-current="location"{% endif %}>{{ icone("demandas") }}<span>Minhas demandas</span></a>
+        {% elif tem_corp %}
+        <a class="aba shell-principal" href="{{ url('corporativo') }}" title="Minhas demandas" {% if aba == "corporativo" %}aria-current="page"{% endif %}>{{ icone("demandas") }}<span>Minhas demandas</span></a>
+        {% endif %}
+        {% if tem_marketing %}<div class="shell-subgrupo" role="group" aria-label="Marketing">
+          {{ item("influenciadores", "influenciadores", "Influenciadores") }}
+          {{ item("perfis", "perfis", "Perfis institucionais", not abas_liberadas.perfis) }}
+        </div>{% endif %}
         {{ item("agenda", "agenda", "Agenda") }}
         {{ item("projetos", "projetos", "Projetos") }}
       </div>
@@ -141,7 +137,7 @@
   {# Destinos de ações continuam disponíveis no Ctrl+K e em favoritos antigos. #}
   <div hidden data-shell-actions>
     <a data-zen-action data-zen-label="Buscar registros" href="{{ url('zen_busca') }}">Buscar registros</a>
-    {% if tem_corp %}<a data-zen-action data-zen-label="Nova solicitação" href="{{ url('corporativo') }}?aba=nova">Nova solicitação</a>{% endif %}
+    {% if tem_corp %}{% if ve_aba("demandas") %}<a data-zen-action data-zen-label="Área de trabalho" href="{{ url('corporativo') }}">Área de trabalho</a>{% endif %}<a data-zen-action data-zen-label="Nova solicitação" href="{{ url('corporativo') }}?aba=nova">Nova solicitação</a>{% endif %}
   </div>
   <div class="navtopo-conta">
     <div class="conta-quem">

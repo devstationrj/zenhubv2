@@ -16,6 +16,7 @@ test("Design 3.0: navegação por módulo e responsividade em viewport real",asy
    await p.setViewportSize({width:w,height:h});
    for(const [url,grupo] of [["/demandas/","Trabalho"],["/trabalho/","Trabalho"],["/chat/","Comunicação"],["/chat/reunioes/","Comunicação"],["/chamados/?aba=meus","Chamados"],["/arquivos/","Biblioteca"],["/conhecimento/","Biblioteca"],["/insights/","Insights"],["/administracao/","Administração"],["/conexoes/","Administração"]]){
      assert.equal((await p.goto(s.base+url)).status(),200,url);
+     if(url==="/demandas/"){assert.equal(await p.locator('[data-shell-group="Trabalho"]').count(),0);assert.equal(await p.locator('.navtopo-abas a[title="Minhas demandas"][aria-current="page"]').count(),1);}
      const el=p.locator('[data-module-nav="'+grupo+'"]').first();await el.waitFor();
      assert.equal(await el.evaluate(n=>n.scrollWidth<=n.clientWidth+1),true,grupo+" "+w);
      if(w===390&&grupo!=="Chamados")assert.ok(await el.locator(".zen-module-tabs>a").first().evaluate(n=>n.getBoundingClientRect().height>=44),grupo+" alvo");

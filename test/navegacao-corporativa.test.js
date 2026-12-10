@@ -19,7 +19,8 @@ test("06.2: menu institucional conserva escopo e rotas de Marketing e TI",async 
   for(const grupo of ["Minha rotina","Comunicação","Operações","Recursos","Indicadores"])assert.ok(html.includes('aria-label="'+grupo+'"'),login+" "+grupo);
   assert.doesNotMatch(html,/aria-label="Audiência"|title="Meu dia"|title="Visão geral"|title="Nova solicitação"|title="Busca de registros"/);
   assert.match(html,/title="Início"/);
-  assert.match(html,/data-shell-group="Trabalho"/);
+  assert.doesNotMatch(html,/data-shell-group="Trabalho"|title="Trabalho"|title="Minhas tarefas"/);
+  assert.match(html,/href="\/demandas\/" title="Minhas demandas"/);
   assert.match(html,/data-shell-group="Biblioteca"/);
   assert.equal(html.includes('data-shell-group="Chamados"'),["nav-ti","nav-dir"].includes(login));
   assert.ok(r.texto.includes('data-zen-command-open'));
@@ -28,7 +29,7 @@ test("06.2: menu institucional conserva escopo e rotas de Marketing e TI",async 
   assert.match(html,/href="\/chamados\/\?aba=meus"/);
   assert.equal(html.includes("data-operacao-chamados"),["nav-ti","nav-dir"].includes(login));
   assert.equal(html.includes('aria-label="Marketing"'),["nav-mkt","nav-dir"].includes(login));
-  const trabalho=await b.get("/trabalho/");assert.equal(trabalho.status,200);assert.match(menu(trabalho.texto),/data-shell-group="Trabalho"\s+open/);
+  const trabalho=await b.get("/trabalho/");assert.equal(trabalho.status,200);assert.match(menu(trabalho.texto),/href="\/demandas\/" title="Minhas demandas"\s+aria-current="location"/);assert.match(trabalho.texto,/data-module-nav="Trabalho"/);
   assert.equal((await b.get("/metricas/")).status,["nav-mkt","nav-dir"].includes(login)?200:404);
   assert.equal((await b.get("/insights/")).status,200);
  }

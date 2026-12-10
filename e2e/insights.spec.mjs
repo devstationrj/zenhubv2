@@ -29,15 +29,11 @@ test("07.7: dashboard, exportação, TV Full HD/4K e revogação em navegador",a
  const painel=await abrir("fixture-diretor"),periodo="?inicio=2026-12-01&fim=2026-12-31";
  assert.equal((await painel.goto(s.base+"/insights/"+periodo)).status(),200);
  await painel.locator("[data-insights-alertas]").waitFor();
- if(await painel.locator('[data-shell-group="Trabalho"]').count()){
-   const trabalho=painel.locator('[data-shell-group="Trabalho"]');
-   assert.equal(await trabalho.getAttribute("open"),null);
-   await trabalho.locator("summary").click();assert.notEqual(await trabalho.getAttribute("open"),null);
-   await trabalho.locator("summary").click();assert.equal(await trabalho.getAttribute("open"),null);
-   await painel.locator("[data-zen-command-open]").click();await painel.locator("[data-zen-query]").fill("Nova solicitação");
-   assert.equal(await painel.locator('[data-zen-results] a[href="/trabalho/?aba=nova"]').count(),1);
-   await painel.locator("[data-zen-command-close]").click();
- }
+ assert.equal(await painel.locator('[data-shell-group="Trabalho"]').count(),0);
+ assert.equal(await painel.locator('.navtopo-abas a[title="Minhas demandas"]').count(),1);
+ await painel.locator("[data-zen-command-open]").click();await painel.locator("[data-zen-query]").fill("Nova solicitação");
+ assert.equal(await painel.locator('[data-zen-results] a[href="/trabalho/?aba=nova"]').count(),1);
+ await painel.locator("[data-zen-command-close]").click();
  assert.equal(await painel.locator('[data-ti-kpi="total"]').textContent(),"3");
  for(const tema of ["dia","noite"]){
   await painel.evaluate(v=>window.ZenTema.escolher(v),tema);

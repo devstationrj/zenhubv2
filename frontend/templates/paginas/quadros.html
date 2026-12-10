@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "parciais/_acoes.html" import acao with context %}
 {% block classe_da_pagina %}pagina-quadros{% endblock %}
-{% block conteudo %}{% set modulo_shell="Trabalho" %}{% set modulo_atual="tarefas" %}{% include "parciais/_modulo-nav.html" %}
+{% block conteudo %}{% if (corp and (corp.setor or corp_pleno)) or ve_aba("influenciadores") or ve_aba("perfis") %}{% set modulo_shell="Trabalho" %}{% set modulo_atual="tarefas" %}{% include "parciais/_modulo-nav.html" %}{% endif %}
 
 {#
   A aba Demandas: os quadros da pessoa e os que compartilharam com ela. A lista

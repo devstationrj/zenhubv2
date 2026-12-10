@@ -2,9 +2,9 @@
 {% set acesso_corp = corp and (corp.setor or corp_pleno) %}
 {% macro destino(href,nome,chave,atual) %}<a href="{{ href }}" {% if atual == chave %}aria-current="page"{% endif %}>{{ nome }}</a>{% endmacro %}
 <nav class="zen-module-nav" {% if modulo_shell == "Biblioteca" %}data-file-sections{% endif %} data-module-nav="{{ modulo_shell }}" aria-label="Seções de {{ modulo_shell }}">
-<span class="zen-module-label">{{ modulo_shell }}</span><div class="zen-module-tabs">
+{% if modulo_shell != "Trabalho" %}<span class="zen-module-label">{{ modulo_shell }}</span>{% endif %}<div class="zen-module-tabs">
 {% if modulo_shell == "Trabalho" %}
-{% if ve_aba("demandas") %}{{ destino(url("demandas"),"Minhas tarefas","tarefas",modulo_atual) }}{% endif %}
+{% if ve_aba("demandas") %}{{ destino(url("demandas"),"Minhas demandas","tarefas",modulo_atual) }}{% endif %}
 {% if acesso_corp %}{{ destino(url("corporativo"),"Meu setor" if not corp_pleno else "Setores","setor",modulo_atual) }}{% endif %}
 {% if ve_aba("influenciadores") %}{{ destino(url("influenciadores"),"Influenciadores","influenciadores",modulo_atual) }}{% endif %}
 {% if ve_aba("perfis") %}{{ destino(url("perfis"),"Perfis institucionais","perfis",modulo_atual) }}{% endif %}
