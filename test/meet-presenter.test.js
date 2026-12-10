@@ -1,3 +1,4 @@
+import {coresTema} from "./apoio-cores.js";
 import {criarCapacidadeMeet} from "../backend/web/meet-capacity.js";
 import {drenarSinais,removerSinaisDe} from "../backend/web/meet-security.js";
 import {DatabaseSync} from "node:sqlite";
@@ -72,8 +73,7 @@ test("design system Meetings: tokens resolvidos e contraste dos pares essenciais
  const css=files.map(n=>readFileSync("frontend/static/css/"+n+".css","utf8")),tokens=css.at(-1),defined=new Set([...tokens.matchAll(/(--mt-[\w-]+)\s*:/g)].map(m=>m[1]));
  files.push("meet-fluid");css.push(readFileSync("frontend/static/css/meet-fluid.css","utf8"));
  for(const source of css)for(const m of source.matchAll(/var\((--mt-[\w-]+)/g))assert.ok(defined.has(m[1]),m[1]+" indefinido");
- const parse=s=>Object.fromEntries([...s.matchAll(/--mt-([\w-]+):(#(?:[\da-f]{6}))\b/gi)].map(m=>[m[1],m[2]]));
- const day=parse(tokens.slice(tokens.indexOf(":root{"),tokens.indexOf(':root[data-tema'))),night={...day,...parse(tokens.slice(tokens.indexOf(':root[data-tema'),tokens.indexOf('.meet-room,.meet-public-page')))};
+ const day=coresTema(tokens,"dia","mt-"),night=coresTema(tokens,"noite","mt-");
  const luminance=s=>[.2126,.7152,.0722].reduce((r,k,i)=>{const x=parseInt(s.slice(i*2+1,i*2+3),16)/255;return r+k*(x<=.04045?x/12.92:((x+.055)/1.055)**2.4)},0);
  for(const p of [day,night])for(const [a,b] of [["ink","surface"],["muted","surface"],["muted","bg"],["ink","control"],["on-accent","accent"],["on-danger","danger"],["danger-ink","danger-soft"],["warn","warn-soft"],["avatar-ink","avatar"],["on-warn","warn-badge"],["workspace-ink","workspace"],["workspace-muted","workspace"],["ink","chat-own"],["accent","surface"]]){
    const x=luminance(p[a]),y=luminance(p[b]);assert.ok((Math.max(x,y)+.05)/(Math.min(x,y)+.05)>=4.5,a+"/"+b);
