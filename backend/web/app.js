@@ -128,6 +128,20 @@ export function criarApp(deps) {
     return res.redirect(303, ROTAS.senha_propria);
   });
 
+  // Contas de TV nunca recebem as rotas ou os metadados do portal normal.
+  // A marca permanece mesmo após revogação: não existe retorno implícito a privilégios antigos.
+  app.use(async (req,res,next)=>{
+    if(!req.usuario)return next();
+    const tv=await banco.um("SELECT setor,ativo FROM core_insights_tv WHERE usuario_id=?",[req.usuario.id]);
+    if(!tv)return next();
+    req.tvDedicada=tv;
+    if(req.path===ROTAS.sair&&req.method==="POST")return next();
+    if(Number(tv.ativo)!==1)return res.status(403).type("text/plain").send("Exibição TV desativada. Contate a TI.");
+    if(req.method==="GET"&&(req.path==="/"||req.path===ROTAS.entrar||req.path===ROTAS.corp_insights&&req.query.modo===undefined))return res.redirect(303,ROTAS.corp_insights+"?modo=tv");
+    if(req.method==="GET"&&req.path===ROTAS.corp_insights&&req.query.modo==="tv")return next();
+    return res.status(403).type("text/plain").send("Conta exclusiva de exibição TV.");
+  });
+
   // Verificação leve da sessão: distingue queda de conexão de autenticação inválida.
   app.get("/sessao/status/", (req, res) => {
     res.set("Cache-Control", "no-store");
@@ -144,6 +158,13 @@ export function criarApp(deps) {
 
   // O que toda tela precisa saber de quem esta olhando.
   app.use(async (req, res, next) => {
+    if(req.tvDedicada){
+      req.corp={setor:req.tvDedicada.setor,papel:"gestor"};
+      req.veAba=()=>false;
+      res.locals.csrf=req.sessao?.csrf??"";
+      res.locals.ve_aba=req.veAba;
+      return next();
+    }
     const somenteDados=rotaDeDadosMeet(req);
     res.locals.usuario = req.usuario;
     res.locals.senha_provisoria = Boolean(req.usuario?.senha_provisoria);

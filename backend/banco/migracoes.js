@@ -513,6 +513,11 @@ export const MIGRACOES = [
       "ALTER TABLE core_ti_chamado ADD COLUMN reaberturas integer NOT NULL DEFAULT 0 CHECK(reaberturas>=0)"
     ]);
   }},
+  {id:"0071_insights_tv",descricao:"Conta de exibição TV com setor fixo e revogação sem retorno a privilégios comuns.",async aplicar(tx){
+    await tx.executarDdl([
+      "CREATE TABLE core_insights_tv (usuario_id integer PRIMARY KEY REFERENCES auth_user(id) ON DELETE CASCADE, setor varchar(30) NOT NULL, ativo smallint NOT NULL DEFAULT 1 CHECK(ativo IN (0,1)), atualizado_em text NOT NULL)"
+    ]);
+  }},
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

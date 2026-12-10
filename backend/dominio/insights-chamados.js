@@ -77,8 +77,8 @@ export function painelChamados(rows,{executivo=false,gestao=false,gestor=false,p
 
 // Indicadores agregados: não concedem acesso a títulos, anexos ou operação de filas.
 // O setor de origem é o perfil atual do solicitante, não um snapshot histórico.
-export async function indicadoresChamados(banco,usuario,perfil,{inicio="",fim="",setor=""}={}){
-  const roles=await papeisTI(banco,usuario);
+export async function indicadoresChamados(banco,usuario,perfil,{inicio="",fim="",setor="",tvDedicada=false}={}){
+  const roles=tvDedicada?[]:await papeisTI(banco,usuario);
   const global=roles.includes("gestao_ti")||perfil?.papel==="diretoria";
   const filas=SETORES.filter(s=>atende(roles,s.id));
   const gestor=perfil?.papel==="gestor"&&setorValido(perfil.setor);

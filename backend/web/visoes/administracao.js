@@ -53,7 +53,12 @@ export function registrarAdministracao(app, ctx) {
   app.get("/administracao/perfis-setoriais/",exigirAdministracao,async(req,res)=>{
     if(!req.usuario.is_superuser)return res.sendStatus(403);
     const usuarios=await banco.consultar("SELECT u.id,u.username,COALESCE(r.nome,u.username) nome,c.setor,c.papel FROM auth_user u LEFT JOIN core_responsavel r ON r.usuario_id=u.id LEFT JOIN core_corp_perfil c ON c.usuario_id=u.id WHERE u.is_active=1 AND u.is_superuser=0 AND (c.papel IS NULL OR c.papel IN ('colaborador','gestor')) ORDER BY u.username");
-    return res.renderizar("paginas/perfis-setoriais.html",{aba:"administracao",titulo:"Perfis setoriais",usuarios,setores:SETORES});
+    const candidatos=await banco.consultar("SELECT u.id,u.username,t.setor,t.ativo,c.papel FROM auth_user u LEFT JOIN core_insights_tv t ON t.usuario_id=u.id LEFT JOIN core_corp_perfil c ON c.usuario_id=u.id WHERE u.is_active=1 AND u.is_superuser=0 ORDER BY u.username");
+    const televisores=[];
+    for(const u of candidatos){
+      if(u.ativo!=null||(!u.papel||u.papel==="colaborador")&&!podeAdministrar(await contas.carregarUsuario(banco,u.id))&&!(await banco.um("SELECT usuario_id FROM core_ti_acesso WHERE usuario_id=? LIMIT 1",[u.id])))televisores.push(u);
+    }
+    return res.renderizar("paginas/perfis-setoriais.html",{aba:"administracao",titulo:"Perfis setoriais",usuarios,setores:SETORES,televisores});
   });
   app.post("/administracao/perfis-setoriais/",exigirAdministracao,async(req,res)=>{
     if(!req.usuario.is_superuser)return res.sendStatus(403);
@@ -68,6 +73,25 @@ export function registrarAdministracao(app, ctx) {
     if(!ok)return res.sendStatus(403);
     anotar(req,"perfil_setorial_alterado",id);
     await derrubarAcesso(id);hub.publicarVarios(["equipe","administracao","agenda"]);
+    return res.redirect(303,"/administracao/perfis-setoriais/");
+  });
+
+  app.post("/administracao/perfis-setoriais/tv/",exigirAdministracao,async(req,res)=>{
+    if(!req.usuario.is_superuser)return res.sendStatus(403);
+    const id=idDe(req.body.usuario_id),setor=String(req.body.setor||""),acao=String(req.body.acao||"");
+    if(!id||id===Number(req.usuario.id)||!["ativar","revogar"].includes(acao)||acao==="ativar"&&!SETORES.some(s=>s.id===setor))return res.sendStatus(400);
+    const ok=await banco.transacao(async tx=>{
+      const alvo=await contas.carregarUsuario(tx,id);
+      if(!alvo||!alvo.is_active||alvo.is_superuser||podeAdministrar(alvo))return false;
+      if(acao==="revogar")return Boolean((await tx.executar("UPDATE core_insights_tv SET ativo=0,atualizado_em=? WHERE usuario_id=?",[new Date().toISOString(),id])).alterados);
+      const perfil=await tx.um("SELECT papel FROM core_corp_perfil WHERE usuario_id=?",[id]);
+      if(perfil&&perfil.papel!=="colaborador"||await tx.um("SELECT usuario_id FROM core_ti_acesso WHERE usuario_id=? LIMIT 1",[id]))return false;
+      await tx.executar("INSERT INTO core_insights_tv(usuario_id,setor,ativo,atualizado_em) VALUES (?,?,1,?) ON CONFLICT(usuario_id) DO UPDATE SET setor=excluded.setor,ativo=1,atualizado_em=excluded.atualizado_em",[id,setor,new Date().toISOString()]);
+      return true;
+    });
+    if(!ok)return res.sendStatus(403);
+    await derrubarAcesso(id);
+    anotar(req,"perfil_tv_"+acao,id);
     return res.redirect(303,"/administracao/perfis-setoriais/");
   });
 

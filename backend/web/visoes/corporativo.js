@@ -152,7 +152,7 @@ export function registrarCorporativo(app,{banco,config}){
     const registros=all.filter(d=>!filtro||d.destino===filtro);
     const paines=setores.filter(s=>!filtro||s.id===filtro).map(s=>({...s,...indicadores(all.filter(d=>d.destino===s.id),hoje,inicio,fim)}));
     const criticas=registros.filter(d=>ativo(d)&&d.prazo&&d.prazo<hoje).sort((a,b)=>a.prazo.localeCompare(b.prazo)).slice(0,10);
-    const chamados=await indicadoresChamados(banco,req.usuario,req.corp,{inicio,fim,setor:texto(req.query.setor,30)});
+    const chamados=await indicadoresChamados(banco,req.usuario,req.corp,{inicio,fim,setor:req.tvDedicada?filtro:texto(req.query.setor,30),tvDedicada:Boolean(req.tvDedicada)});
     res.set("Cache-Control","private, no-store");
     const k=indicadores(registros,hoje,inicio,fim);
     const parametros=new URLSearchParams();
@@ -164,7 +164,7 @@ export function registrarCorporativo(app,{banco,config}){
     if(req.query.modo==="tv"){
       if(!pode_tv)return falha(res,"Modo TV restrito à gestão e aos prestadores autorizados.",403);
       // Tela independente: nunca renderiza a lista de demandas, conta ou notificações.
-      return res.renderizar("paginas/insights-tv.html",{titulo:"Zen Insights · TV",aba:"insights",chamados,k,volta,atualizado:new Date().toISOString(),periodo:(inicio||"Início")+" a "+(fim||"Hoje"),setor_nome:filtro?nomeSetor(filtro):"Visão corporativa"});
+      return res.renderizar("paginas/insights-tv.html",{titulo:"Zen Insights · TV",aba:"insights",chamados,k,volta,tv_dedicada:Boolean(req.tvDedicada),atualizado:new Date().toISOString(),periodo:(inicio||"Início")+" a "+(fim||"Hoje"),setor_nome:filtro?nomeSetor(filtro):"Visão corporativa"});
     }
     return res.renderizar("paginas/corporativo-insights.html",{chamados,criticas,...comum(req,"insights","Zen Insights"),k,paines,filtro,setores_visiveis:setores,inicio,fim,hoje,pode_tv,tv_url});
   });

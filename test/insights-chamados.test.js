@@ -93,3 +93,29 @@ test("painel usa o mesmo escopo, agrega meses e não divulga identificadores",()
  const p=painelChamados(rows,{executivo:true});assert.equal(p.modo,"executivo");assert.deepEqual(p.serie,[{mes:"2026-11",total:2},{mes:"2026-12",total:1}]);assert.equal(p.notas[0].total,2);assert.equal(p.setores[0].total,2);assert.equal(p.setores[1].nome,"Sem setor identificado");assert.equal(p.filas.length,2);
  assert.equal(painelChamados(rows).setores.length,0);assert.equal(painelChamados(rows).filas.length,0);assert.equal(painelChamados(rows,{prestador:true}).filas.length,2);assert.equal(painelChamados([]).maxMes,1);
 });
+
+test("conta TV dedicada tem setor fixo, bloqueia rotas e não recupera privilégios após revogação",async t=>{
+ const s=await subir();t.after(()=>s.encerrar());
+ const adminId=await s.criarConta("tv-admin","Administracao",{superusuario:true});
+ const tvId=await s.criarConta("tv-fin","Diretoria");
+ const fin=await s.criarConta("tv-origem-fin","Marketing");
+ const cad=await s.criarConta("tv-origem-cad","Marketing");
+ for(const [usuario_id,setor] of [[fin,"financeiro"],[cad,"cadastro"]])await s.banco.inserir("core_corp_perfil",{usuario_id,setor,papel:"colaborador"},{retorno:null});
+ const stamp="2026-12-01T12:00:00.000Z";
+ for(const [id,n] of [[fin,1],[cad,2]])for(let j=0;j<n;j++)await s.banco.inserir("core_ti_chamado",{solicitante_id:id,tipo:"incidente",setor:"suporte",titulo:"Privado TV "+id,descricao:"Descrição privada para a fixture.",status:"triagem",criado_em:stamp,atualizado_em:stamp,prazo_resposta:stamp});
+ const admin=s.navegador(),tv=s.navegador();await admin.entrar("tv-admin");
+ await admin.get("/administracao/perfis-setoriais/");
+ const rota="/administracao/perfis-setoriais/tv/";
+ assert.equal((await admin.post(rota,{usuario_id:String(adminId),setor:"financeiro",acao:"ativar"})).status,400);
+ assert.equal((await admin.post(rota,{usuario_id:String(tvId),setor:"financeiro",acao:"ativar"})).status,303);
+ await tv.entrar("tv-fin");
+ const r=await tv.get("/insights/?modo=tv");assert.equal(r.status,200);assert.match(r.texto,/data-tv-payload/);assert.match(r.texto,/Financeiro/);assert.match(r.texto,/Registrados<\/span><strong>1<\/strong>/);assert.doesNotMatch(r.texto,/Privado TV|Descrição privada|Cadastro/);
+ assert.equal((await tv.get("/insights/?modo=tv&setor=cadastro")).status,404);
+ assert.equal((await tv.get("/insights/")).status,303);
+ for(const p of ["/chamados/","/trabalho/","/chat/","/administracao/","/eventos/?assuntos=online","/busca/?q=teste","/contas/perfil/","/sessao/status/"])assert.equal((await tv.get(p)).status,403,p);
+ assert.equal((await tv.post("/chamados/novo/",{tipo:"incidente"})).status,403);
+ assert.equal((await admin.post(rota,{usuario_id:String(tvId),acao:"revogar"})).status,303);
+ const outro=s.navegador();await outro.entrar("tv-fin");
+ assert.equal((await outro.get("/insights/?modo=tv")).status,403);
+ assert.equal((await outro.get("/chamados/")).status,403);
+});
