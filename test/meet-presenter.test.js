@@ -959,7 +959,13 @@ test("04C.5: todas as páginas da seção sem marca Zen Meetings",()=>{
 test("Reuniões: sem hero duplicado, materiais na seção Arquivos",()=>{
  const read=n=>readFileSync("frontend/templates/paginas/"+n+".html","utf8"),hub=read("reunioes"),files=read("arquivos"),lib=read("meet-biblioteca"),history=read("meet-historico"),routes=readFileSync("backend/web/visoes/reunioes.js","utf8");
  assert.doesNotMatch(hub,/meet-hub-hero|_meet_tema|href="\/chat\/reunioes\/biblioteca\//);assert.match(hub,/data-zen-meet-tab="rooms"/);assert.match(hub,/data-zen-meet-tab="create"/);assert.match(hub,/data-zen-meet-tab="agenda"/);
- for(const page of [files,lib,history]){assert.match(page,/data-file-sections/);assert.match(page,/href="\/chat\/reunioes\/biblioteca\//);assert.match(page,/href="\/chat\/reunioes\/historico\//);}
+ const nav=readFileSync("frontend/templates/parciais/_modulo-nav.html","utf8");
+ for(const [page,atual] of [[files,"documentos"],[lib,"materiais"],[history,"historico"]]){
+  assert.match(page,/{% include "parciais\/_modulo-nav.html" %}/);
+  assert.ok(page.includes('modulo_shell="Biblioteca"'));
+  assert.ok(page.includes('modulo_atual="'+atual+'"'));
+ }
+ assert.match(nav,/data-file-sections/);assert.match(nav,/destino\("\/chat\/reunioes\/biblioteca\//);assert.match(nav,/destino\("\/chat\/reunioes\/historico\//);
  assert.doesNotMatch(lib,/_meet_tema/);assert.doesNotMatch(history,/_meet_tema/);assert.match(routes,/const auth=exigirAba\("chat"\)/);assert.match(routes,/aba:req.veAba\("arquivos"\)\?"arquivos":"chat"/);
 });
 
@@ -968,7 +974,10 @@ test("Arquivos: navegação integrada mantém biblioteca e histórico acessívei
  await s.criarConta("arquivos-meet","Administracao",{superusuario:true});const nav=s.navegador();await nav.entrar("arquivos-meet");
  const hub=await nav.get("/chat/reunioes/");assert.equal(hub.status,200);assert.doesNotMatch(hub.texto,/class="zen-meet-overview meet-hub-hero"/);
  for(const path of ["/arquivos/","/chat/reunioes/biblioteca/","/chat/reunioes/historico/"]){
-  const page=await nav.get(path);assert.equal(page.status,200,path);assert.match(page.texto,/data-file-sections/);assert.match(page.texto,/data-area="arquivos"/);
+  const page=await nav.get(path);assert.equal(page.status,200,path);assert.match(page.texto,/data-area="arquivos"/);
+  const menu=page.texto.match(/<nav class="zen-module-nav"[^>]*data-file-sections[\s\S]*?<\/nav>/)?.[0];assert.ok(menu,path);
+  for(const destino of ["/arquivos/","/chat/reunioes/biblioteca/","/chat/reunioes/historico/"])assert.ok(menu.includes('href="'+destino+'"'),destino);
+  assert.ok(menu.includes('href="'+path+'" aria-current="page"'),path+" selecionado");
  }
 });
 

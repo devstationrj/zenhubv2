@@ -56,7 +56,7 @@ describe("tela Equipe: minha equipe e toda a empresa", () => {
   test("a visao padrao continua sendo a minha equipe, com o seletor das duas visoes", async () => {
     const r = await leitor.get("/equipe/");
     assert.equal(r.status, 200);
-    assert.ok(r.texto.includes("Toda a empresa"));
+    assert.match(r.texto,/href="\/equipe\/\?ver=empresa"[^>]*>Organograma da empresa<\/a>/);
     assert.ok(r.texto.includes("Minha equipe"));
     assert.ok(r.texto.includes("Financeiro"));
     assert.ok(!r.texto.includes('class="organograma"'));

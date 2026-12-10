@@ -9,7 +9,9 @@ test("Design 3.0: navegação interna dos módulos respeita as autorizações",a
  await s.banco.inserir("core_corp_perfil",{usuario_id:adm,setor:null,papel:"diretoria"},{retorno:null});
  const a=s.navegador(),b=s.navegador();await a.entrar("shell-admin");await b.entrar("shell-fin");
  for(const [url,grupo] of [["/demandas/","Trabalho"],["/trabalho/","Trabalho"],["/chat/","Comunicação"],["/chat/reunioes/","Comunicação"],["/chamados/?aba=meus","Chamados"],["/arquivos/","Biblioteca"],["/conhecimento/","Biblioteca"],["/chat/reunioes/biblioteca/","Biblioteca"],["/equipe/","Pessoas"],["/insights/","Insights"],["/metricas/","Insights"],["/administracao/","Administração"],["/conexoes/","Administração"]]){
-   const r=await a.get(url);assert.equal(r.status,200,url);assert.ok(r.texto.includes('data-module-nav="'+grupo+'"'),url);
+   let r=await a.get(url);
+   if(url==="/chat/"&&r.status===302){assert.match(r.local,/^\/chat\/\d+\/$/);r=await a.get(r.local);}
+   assert.equal(r.status,200,url);assert.ok(r.texto.includes('data-module-nav="'+grupo+'"'),url);
  }
  const chamados=await b.get("/chamados/?aba=meus");assert.equal(chamados.status,200);assert.doesNotMatch(chamados.texto,/aria-label="Operação autorizada de chamados"/);
  assert.equal((await b.get("/chamados/?aba=pendentes")).status,403);
