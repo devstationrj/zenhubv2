@@ -122,6 +122,16 @@ test("fluxo revisado: categoria, prints privados, impacto, responsável e feedba
  assert.equal((await n.usuario.post(a,{acao:"confirmar",feedback:"Funcionou corretamente."})).status,302);
  assert.equal((await s.banco.um("SELECT status FROM core_ti_chamado WHERE id=?",[id])).status,"fechado");
  assert.match((await n.usuario.get(path)).texto,/Funcionou corretamente/);
+ assert.match((await n.usuario.get(path)).texto,/data-ti-avaliacao method/);
+ assert.doesNotMatch((await n.tecnico.get(path)).texto,/data-ti-avaliacao method/);
+ assert.equal((await n.tecnico.post(a,{acao:"avaliar",avaliacao:"5"})).status,403);
+ assert.equal((await n.outro.post(a,{acao:"avaliar",avaliacao:"5"})).status,404);
+ assert.equal((await n.usuario.post(a,{acao:"avaliar",avaliacao:"6"})).status,400);
+ assert.equal((await n.usuario.post(a,{acao:"avaliar",avaliacao:"4"})).status,302);
+ assert.equal((await n.usuario.post(a,{acao:"avaliar",avaliacao:"1"})).status,409);
+ const q=await s.banco.um("SELECT avaliacao,avaliado_em,reaberturas FROM core_ti_chamado WHERE id=?",[id]);
+ assert.equal(Number(q.avaliacao),4);assert.ok(q.avaliado_em);assert.equal(Number(q.reaberturas),1);
+ assert.match((await n.usuario.get(path)).texto,/4 de 5/);
 });
 
 test("fila exige concessão explícita; cargo TI, gestor e administrador comum não liberam operação",async t=>{

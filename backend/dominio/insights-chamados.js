@@ -34,6 +34,27 @@ export function temposChamados(rows,agora=Date.now()){
   return {resposta:resumo(resposta),solucao:resumo(solucao),aguardando};
 }
 
+// CSAT: avaliações 4 ou 5 entre avaliações válidas de chamados fechados.
+export function qualidadeChamados(rows){
+  let fechados=0,avaliados=0,satisfeitos=0,somaNotas=0,reabertos=0,reaberturas=0,baseReabertura=0,vinculados=0,incidentes=0;
+  for(const r of rows){
+    if(r.tipo==="problema")continue;
+    const n=Number(r.total??1),nota=Number(r.avaliacao),vezes=Number(r.reaberturas??0);
+    if(r.tipo==="incidente"){incidentes+=n;if(r.problema_vinculado) vinculados+=n;}
+    if(r.status==="fechado"){
+      fechados+=n;
+      if(Number.isInteger(nota)&&nota>=1&&nota<=5){
+        avaliados+=n;somaNotas+=nota*n;if(nota>=4)satisfeitos+=n;
+      }
+    }
+    if(r.status!=="cancelado"&&(["resolvido","fechado"].includes(r.status)||vezes>0)){
+      baseReabertura+=n;
+      if(vezes>0){reabertos+=n;reaberturas+=vezes*n;}
+    }
+  }
+  return {fechados,avaliados,satisfeitos,csat:pct(satisfeitos,avaliados),notaMedia:media(somaNotas,avaliados),adesao:pct(avaliados,fechados),reabertos,reaberturas,baseReabertura,taxaReabertura:pct(reabertos,baseReabertura),vinculados,incidentes};
+}
+
 // Indicadores agregados: não concedem acesso a títulos, anexos ou operação de filas.
 // O setor de origem é o perfil atual do solicitante, não um snapshot histórico.
 export async function indicadoresChamados(banco,usuario,perfil,{inicio="",fim="",setor=""}={}){
@@ -53,13 +74,13 @@ export async function indicadoresChamados(banco,usuario,perfil,{inicio="",fim=""
   if(inicio){where.push("substr(c.criado_em,1,10)>=?");args.push(inicio);}
   if(fim){where.push("substr(c.criado_em,1,10)<=?");args.push(fim);}
   const rows=await banco.consultar(
-    "SELECT c.status,c.tipo,c.prioridade,c.categoria,c.setor,c.criado_em,c.primeira_resposta_em,c.prazo_resposta,c.resolvido_em,c.prazo_solucao,COUNT(*) AS total FROM core_ti_chamado c LEFT JOIN core_corp_perfil p ON p.usuario_id=c.solicitante_id WHERE "+
-    where.join(" AND ")+" GROUP BY c.status,c.tipo,c.prioridade,c.categoria,c.setor,c.criado_em,c.primeira_resposta_em,c.prazo_resposta,c.resolvido_em,c.prazo_solucao",args);
+    "SELECT c.status,c.tipo,c.prioridade,c.categoria,c.setor,c.criado_em,c.primeira_resposta_em,c.prazo_resposta,c.resolvido_em,c.prazo_solucao,c.avaliacao,c.reaberturas,CASE WHEN c.problema_id IS NULL THEN 0 ELSE 1 END AS problema_vinculado,COUNT(*) AS total FROM core_ti_chamado c LEFT JOIN core_corp_perfil p ON p.usuario_id=c.solicitante_id WHERE "+
+    where.join(" AND ")+" GROUP BY c.status,c.tipo,c.prioridade,c.categoria,c.setor,c.criado_em,c.primeira_resposta_em,c.prazo_resposta,c.resolvido_em,c.prazo_solucao,c.avaliacao,c.reaberturas,CASE WHEN c.problema_id IS NULL THEN 0 ELSE 1 END",args);
   const soma=fn=>rows.reduce((n,r)=>n+(fn(r)?Number(r.total):0),0);
   const grupos=(defs,key)=>defs.map(({id,nome})=>({id,nome,total:soma(r=>r[key]===id)}));
   const ativos=soma(r=>ativosTI.has(r.status));
   const escopo=global?"Visão consolidada":gestor&&filas.length?"Meu setor, meus chamados e filas autorizadas":gestor?"Meu setor e meus chamados":filas.length?"Meus chamados e filas autorizadas":"Meus chamados";
-  return {escopo,tempos:temposChamados(rows),total:soma(()=>true),ativos,fechados:soma(r=>r.status==="fechado"),
+  return {escopo,tempos:temposChamados(rows),qualidade:qualidadeChamados(rows),total:soma(()=>true),ativos,fechados:soma(r=>r.status==="fechado"),
     resolvidos:soma(r=>r.status==="resolvido"),cancelados:soma(r=>r.status==="cancelado"),
     estados:grupos(Object.entries(ESTADOS).map(([id,nome])=>({id,nome})),"status"),
     tipos:grupos(Object.entries(TIPOS).filter(([id])=>id!=="problema").map(([id,nome])=>({id,nome})),"tipo"),

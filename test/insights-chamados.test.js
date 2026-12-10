@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { subir } from "./apoio-web.js";
-import { temposChamados } from "../backend/dominio/insights-chamados.js";
+import { temposChamados, qualidadeChamados } from "../backend/dominio/insights-chamados.js";
 
 test("Insights agrega chamados sem duplicar problemas e respeita o escopo de leitura",async t=>{
  const s=await subir();t.after(()=>s.encerrar());
@@ -60,4 +60,17 @@ test("tempos e SLA usam amostras válidas, prazo inclusivo, atraso ativo e horas
  assert.equal(vazio.resposta.media,null);assert.equal(vazio.solucao.percentual,null);
  const aindaNoPrazo=temposChamados([{...base,status:"triagem"}],Date.parse(dt(4)));
  assert.equal(aindaNoPrazo.resposta.vencidos,0);
+});
+
+test("qualidade: CSAT, adesão, reabertura e vínculos sem notas inventadas",()=>{
+ const rows=[
+ {tipo:"incidente",status:"fechado",avaliacao:5,reaberturas:1,problema_vinculado:1},
+ {tipo:"solicitacao",status:"fechado",avaliacao:2,reaberturas:0},
+ {tipo:"incidente",status:"fechado",avaliacao:null,reaberturas:0},
+ {tipo:"incidente",status:"em_atendimento",reaberturas:2,problema_vinculado:1},
+ {tipo:"incidente",status:"cancelado",reaberturas:4},
+ {tipo:"problema",status:"fechado",avaliacao:5,reaberturas:1}
+ ];
+ assert.deepEqual(qualidadeChamados(rows),{fechados:3,avaliados:2,satisfeitos:1,csat:50,notaMedia:3.5,adesao:67,reabertos:2,reaberturas:3,baseReabertura:4,taxaReabertura:50,vinculados:2,incidentes:4});
+ assert.equal(qualidadeChamados([]).csat,null);
 });

@@ -506,6 +506,13 @@ export const MIGRACOES = [
       "CREATE INDEX idx_ti_evidencia ON core_ti_evidencia(chamado_id)"
     ]);
   }},
+  {id:"0070_ti_qualidade",descricao:"Avaliação única do solicitante e contagem estruturada de reaberturas.",async aplicar(tx){
+    await tx.executarDdl([
+      "ALTER TABLE core_ti_chamado ADD COLUMN avaliacao smallint CHECK(avaliacao BETWEEN 1 AND 5)",
+      "ALTER TABLE core_ti_chamado ADD COLUMN avaliado_em text",
+      "ALTER TABLE core_ti_chamado ADD COLUMN reaberturas integer NOT NULL DEFAULT 0 CHECK(reaberturas>=0)"
+    ]);
+  }},
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

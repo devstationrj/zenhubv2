@@ -143,6 +143,14 @@ export function registrarChamados(app,{banco,registrar}){
     const roles=await acesso(req),id=idDe(req.params.pk),c=await porId(id);
     if(!c||!podeVer(req.usuario,roles,c))return naoEncontrado(res);
     const op=texto(req.body.acao,30),operar=atende(roles,c.setor);
+    if(op==="avaliar"){
+      if(c.tipo==="problema"||Number(c.solicitante_id)!==Number(req.usuario.id)||c.status!=="fechado")return negado(res);
+      if(typeof req.body.avaliacao!=="string"||! /^[1-5]$/.test(req.body.avaliacao))return invalido(res,"Selecione uma nota de 1 a 5.");
+      const nota=Number(req.body.avaliacao);
+      const r=await banco.executar("UPDATE core_ti_chamado SET avaliacao=?,avaliado_em=? WHERE id=? AND solicitante_id=? AND tipo<>'problema' AND status='fechado' AND avaliacao IS NULL",[nota,agora(),id,req.usuario.id]);
+      if(!r.alterados)return res.status(409).send("Avaliação já registrada ou chamado alterado.");
+      return res.redirect(url("chamado_detalhe",id));
+    }
     if(op==="confirmar"||op==="reabrir"){
       if(c.tipo==="problema"||Number(c.solicitante_id)!==Number(req.usuario.id)||c.status!=="resolvido")return negado(res);
       const feedback=texto(req.body.feedback,3000);
@@ -150,7 +158,7 @@ export function registrarChamados(app,{banco,registrar}){
       const ok=await banco.transacao(async tx=>{
         // Decida a reabertura com o responsável atual na mesma instrução SQL.
         // A revogação de acesso pode ter removido o responsável após a leitura inicial.
-        const r=await tx.executar("UPDATE core_ti_chamado SET status=CASE WHEN ? = 'confirmar' THEN 'fechado' WHEN responsavel_id IS NULL THEN 'triagem' ELSE 'em_atendimento' END,feedback=?,resolvido_em=CASE WHEN ? = 'confirmar' THEN resolvido_em ELSE NULL END,atualizado_em=? WHERE id=? AND status='resolvido'",[op,feedback,op,agora(),id]);
+        const r=await tx.executar("UPDATE core_ti_chamado SET status=CASE WHEN ? = 'confirmar' THEN 'fechado' WHEN responsavel_id IS NULL THEN 'triagem' ELSE 'em_atendimento' END,feedback=?,resolvido_em=CASE WHEN ? = 'confirmar' THEN resolvido_em ELSE NULL END,reaberturas=reaberturas+CASE WHEN ? = 'reabrir' THEN 1 ELSE 0 END,atualizado_em=? WHERE id=? AND status='resolvido' AND solicitante_id=?",[op,feedback,op,op,agora(),id,req.usuario.id]);
         if(r.alterados)await evento(tx,id,req.usuario.id,(op==="confirmar"?"Solicitante confirmou a solução.":"Solicitante reabriu o chamado.")+(feedback?" "+feedback:""));
         return Boolean(r.alterados);
       });
@@ -208,7 +216,7 @@ export function registrarChamados(app,{banco,registrar}){
       if(!c.responsavel_id)return invalido(res,"Assuma o atendimento primeiro.");
       if(status==="cancelado"&&solucao.length<10)return invalido(res,"Informe o motivo do cancelamento.");
       const ok=await banco.transacao(async tx=>{
-        const r=await tx.executar("UPDATE core_ti_chamado SET status=?,solucao=?,resolvido_em=?,atualizado_em=?,primeira_resposta_em=COALESCE(primeira_resposta_em,?) WHERE id=? AND status=? AND responsavel_id=?",[status,status==="resolvido"?solucao:c.solucao,["resolvido","fechado"].includes(status)?(c.resolvido_em||stamp):null,stamp,stamp,id,c.status,c.responsavel_id]);
+        const r=await tx.executar("UPDATE core_ti_chamado SET status=?,solucao=?,resolvido_em=?,reaberturas=reaberturas+CASE WHEN status='resolvido' AND ?='em_atendimento' THEN 1 ELSE 0 END,atualizado_em=?,primeira_resposta_em=COALESCE(primeira_resposta_em,?) WHERE id=? AND status=? AND responsavel_id=?",[status,status==="resolvido"?solucao:c.solucao,["resolvido","fechado"].includes(status)?(c.resolvido_em||stamp):null,status,stamp,stamp,id,c.status,c.responsavel_id]);
         if(r.alterados)await evento(tx,id,req.usuario.id,"Status: "+ESTADOS[status]+"."+(status==="resolvido"||status==="cancelado"?" "+solucao:""));
         return Boolean(r.alterados);
       });
