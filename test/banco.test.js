@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { copyFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, test } from "node:test";
@@ -10,7 +10,6 @@ import { arquivoSqliteDe, abrirBanco } from "../backend/banco/index.js";
 import { GRUPOS, MIGRACOES, migrar } from "../backend/banco/migracoes.js";
 import { BancoPostgres, numerarMarcas } from "../backend/banco/postgres.js";
 import { BancoSqlite } from "../backend/banco/sqlite.js";
-import { RAIZ } from "../backend/config.js";
 
 const TABELAS = [
   "auth_group", "auth_user", "auth_user_groups", "sessoes", "core_responsavel", "core_projeto",
@@ -147,30 +146,59 @@ describe("SQLite: transacoes", () => {
   });
 });
 
-describe("SQLite: o db.sqlite3 que o Django deixou", () => {
-  const original = path.join(RAIZ, "db.sqlite3");
-
-  test("e adotado sem perder a conta de acesso, e as tabelas novas aparecem", { skip: !existsSync(original) }, async () => {
-    const pasta = mkdtempSync(path.join(os.tmpdir(), "central-"));
-    const copia = path.join(pasta, "legado.sqlite3");
-    copyFileSync(original, copia);
+describe("SQLite: adoção de banco Django legado sintético", () => {
+  test("preserva contas, hashes, grupos e vínculos e cria o esquema novo sem depender de dados reais", async () => {
+    const pasta = mkdtempSync(path.join(os.tmpdir(), "central-legado-"));
+    const arquivo = path.join(pasta, "legado.sqlite3");
+    let banco;
     try {
-      const banco = new BancoSqlite(copia);
-      const usuariosAntes = await banco.consultar("SELECT username, password FROM auth_user");
-
-      await migrar(banco);
-
-      assert.deepEqual(await banco.consultar("SELECT username, password FROM auth_user"), usuariosAntes);
-      const tabelas = await nomesDasTabelasSqlite(banco);
-      for (const t of ["sessoes", "migracoes_node", "django_migrations"]) {
-        assert.ok(tabelas.includes(t), `falta ${t}`);
+      banco = new BancoSqlite(arquivo);
+      // Fixture independente: apenas o núcleo de autenticação do Django, antes
+      // das migrações Node. Nenhum banco, segredo ou conta real é utilizado.
+      await banco.executarDdl([
+        "CREATE TABLE django_migrations (id integer PRIMARY KEY AUTOINCREMENT, app varchar(255) NOT NULL, name varchar(255) NOT NULL, applied datetime NOT NULL)",
+        "CREATE TABLE auth_group (id integer PRIMARY KEY AUTOINCREMENT, name varchar(150) NOT NULL UNIQUE)",
+        "CREATE TABLE auth_user (id integer PRIMARY KEY AUTOINCREMENT, password varchar(128) NOT NULL, last_login datetime NULL, is_superuser bool NOT NULL, username varchar(150) NOT NULL UNIQUE, last_name varchar(150) NOT NULL, email varchar(254) NOT NULL, is_staff bool NOT NULL, is_active bool NOT NULL, date_joined datetime NOT NULL, first_name varchar(150) NOT NULL)",
+        "CREATE TABLE auth_user_groups (id integer PRIMARY KEY AUTOINCREMENT, user_id integer NOT NULL REFERENCES auth_user(id), group_id integer NOT NULL REFERENCES auth_group(id), UNIQUE(user_id,group_id))"
+      ]);
+      await banco.inserir("django_migrations", { app: "auth", name: "0001_initial", applied: "2026-01-01 00:00:00" });
+      const grupo = await banco.inserir("auth_group", { id: 17, name: "Marketing" });
+      await banco.inserir("auth_group", { id: 23, name: "Grupo legado fictício" });
+      for (const [id, username, ativo] of [[41, "legado_teste", 1], [42, "legado_inativo", 0]]) {
+        await banco.inserir("auth_user", { id, username, password: "!hash-ficticio-" + id, last_login: null,
+          is_superuser: 0, last_name: "Fixture", email: username + "@example.invalid",
+          is_staff: 0, is_active: ativo, date_joined: "2026-01-01 00:00:00", first_name: "Teste" });
+        await banco.inserir("auth_user_groups", { user_id: id, group_id: grupo });
       }
-      // um grupo que ja existia nao foi duplicado
-      const marketing = await banco.consultar("SELECT id FROM auth_group WHERE name = 'Marketing'");
-      assert.equal(marketing.length, 1);
+      const consultarAntes = async () => ({
+        usuarios: await banco.consultar("SELECT * FROM auth_user ORDER BY id"),
+        grupos: await banco.consultar("SELECT * FROM auth_group WHERE id IN (17,23) ORDER BY id"),
+        vinculos: await banco.consultar("SELECT * FROM auth_user_groups ORDER BY id"),
+        django: await banco.consultar("SELECT * FROM django_migrations ORDER BY id"),
+      });
+      const antes = await consultarAntes();
+      assert.equal(antes.usuarios.length, 2);
+      assert.equal(antes.vinculos.length, 2);
       await banco.fechar();
+      banco = new BancoSqlite(arquivo);
+      const aplicadas = await migrar(banco);
+      assert.deepEqual(aplicadas, MIGRACOES.map(m => m.id));
+      const depois = await consultarAntes();
+      // Migrações acrescentam colunas em auth_user; compare os campos legados.
+      assert.deepEqual(depois.usuarios.map(u => Object.fromEntries(Object.keys(antes.usuarios[0]).map(k => [k, u[k]]))), antes.usuarios);
+      assert.deepEqual(depois.grupos, antes.grupos);
+      assert.deepEqual(depois.vinculos, antes.vinculos);
+      assert.deepEqual(depois.django, antes.django);
+      const tabelas = await nomesDasTabelasSqlite(banco);
+      for (const tabela of [...TABELAS, "migracoes_node", "django_migrations", "core_ti_chamado"]) {
+        assert.ok(tabelas.includes(tabela), "falta " + tabela);
+      }
+      assert.deepEqual(await banco.consultar("SELECT id FROM auth_group WHERE name = 'Marketing'"), [{ id: 17 }]);
+      assert.deepEqual(await migrar(banco), []);
+      assert.deepEqual(await consultarAntes(), depois);
+      assert.deepEqual(await banco.consultar("PRAGMA foreign_key_check"), []);
     } finally {
-      rmSync(pasta, { recursive: true, force: true });
+      try { await banco?.fechar(); } finally { rmSync(pasta, { recursive: true, force: true }); }
     }
   });
 });
