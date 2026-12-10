@@ -10,3 +10,6 @@ Próximas etapas: App Shell, Início unificado, Trabalho, Comunicação, Chamado
 
 ## 07.8.2 — App Shell
 Início concentra a entrada pessoal. Trabalho, Comunicação, Chamados (prestadores), Biblioteca, Insights e Administração agrupam destinos relacionados por detalhes nativos, abertos quando a área atual pertence ao grupo. Busca e nova solicitação ficam na paleta de comandos e nas ações contextuais. Pessoas substitui o rótulo Colaboradores. As rotas e verificações existentes permanecem, inclusive permissões distintas de Marketing e filas. Não é ainda a fusão de conteúdo/handlers, planejada a partir de 07.8.3. Favoritos continuam vinculados aos destinos autorizados.
+
+## 07.8.3 — Início unificado
+Entrada padrão de todas as contas comuns em /meu-dia/. Resumo de pendências, prioridades, agenda pessoal, comunicados, chamados e demandas, acrescidos de atividade recente dos quadros com verificação de acesso, projetos em andamento e produção autorizada. Preferência existente reaproveitada e ordenação de blocos secundários. Gráficos de marketing ficam nos destinos de métricas; rotas explicitamente legadas (?legado=1, ?ver=..., ?parcial=...) preservadas temporariamente para compatibilidade sem entrada no menu. A atualização ao vivo antiga permanece nos destinos legados, não se afirma que foi migrada para a nova página. Sem migração de banco.

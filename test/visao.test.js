@@ -36,7 +36,7 @@ async function quadroDe(dono, nome) {
 
 describe("visao geral", () => {
   test("o seletor lista as frentes; sem escolha abre em Tudo, e valor estranho tambem", async () => {
-    const t = (await leitor.get("/")).texto;
+    const t = (await leitor.get("/?legado=1")).texto;
     const itens = [...t.matchAll(/class="seletor-fonte[^"]*" href="\?ver=([a-z]+)"/g)].map((m) => m[1]);
     assert.deepEqual(itens, ["tudo", "esteira", "demandas", "vendas", "anuncios", "agenda", "mural"]);
     assert.equal(ativa(t), "tudo");
@@ -45,7 +45,7 @@ describe("visao geral", () => {
   });
 
   test("sem CRM e sem anuncios, essas secoes ficam fora do Tudo e explicam onde ligar", async () => {
-    const t = (await leitor.get("/")).texto.replace(/\s+/g, " ");
+    const t = (await leitor.get("/?legado=1")).texto.replace(/\s+/g, " ");
     assert.match(t, /<section class="metricas-secao" data-fonte="vendas" data-ordem="\d">.*?RD Station CRM ainda não está ligado/);
     assert.match(t, /<section class="metricas-secao" data-fonte="anuncios" data-ordem="\d">.*?Nenhuma plataforma de anúncios/);
     assert.match(t, /class="seletor-fonte desligada" href="\?ver=vendas"/);
@@ -82,7 +82,7 @@ describe("visao geral", () => {
     assert.equal(semanas.reduce((s, x) => s + x.n, 0), 3, "a de janeiro fica de fora");
     assert.equal(abertas, 4);
 
-    const t = (await leitor.get("/")).texto;
+    const t = (await leitor.get("/?legado=1")).texto;
     assert.match(t, /Últimas mexidas/);
     assert.match(t, /Carrossel de teste/);
     assert.ok(!t.includes("Segredo do outro"), "o quadro dos outros nao aparece");

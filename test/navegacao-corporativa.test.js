@@ -14,7 +14,7 @@ test("06.2: menu institucional conserva escopo e rotas de Marketing e TI",async 
  const menu=texto=>texto.match(/<nav class="navtopo-abas"[\s\S]*?<\/nav>/)?.[0]||"";
  for(const [login,b] of Object.entries(browsers)){
   const root=await b.get("/");assert.equal(root.status,303);assert.equal(root.local,"/meu-dia/");
-  const r=await b.get("/meu-dia/");assert.equal(r.status,200);assert.match(r.texto,/Resumo das suas pendências/);
+  const r=await b.get("/meu-dia/");assert.equal(r.status,200);assert.match(r.texto,/Resumo das suas pendências/);assert.match(r.texto,/data-home-unificado/);assert.match(r.texto,/<h1>Início<\/h1>/);assert.doesNotMatch(r.texto,/Visão geral anterior/);
   const html=menu(r.texto);assert.ok(html);
   for(const grupo of ["Minha rotina","Comunicação","Operações","Recursos","Indicadores"])assert.ok(html.includes('aria-label="'+grupo+'"'),login+" "+grupo);
   assert.doesNotMatch(html,/aria-label="Audiência"|title="Meu dia"|title="Visão geral"|title="Nova solicitação"|title="Busca de registros"/);

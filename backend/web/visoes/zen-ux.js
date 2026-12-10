@@ -3,6 +3,8 @@ import { exigirLogin } from "../seguranca.js";
 import { hojeDaEmpresa } from "./comum.js";
 import { alcanceDaAgenda, listaDaAgenda, arquivos, projetos } from "../../dominio/consultas.js";
 import { alcanceDaEquipe } from "../../dominio/alcance-equipe.js";
+import { preferenciasDaVisao, organizarVisao } from "../../dominio/visao-pessoal.js";
+import { esteiraNaVisao, alcanceNaEsteira } from "../../dominio/esteira.js";
 import { demandasNaVisao, acessoPeloCartao } from "../../dominio/quadros.js";
 import { compartilhaveis, contasParaConversar, mensagensNaoLidas } from "../../dominio/chat.js";
 import { naoLidas, TIPOS_NO_SINO } from "../../dominio/notificacoes.js";
@@ -41,14 +43,17 @@ export function registrarZenUx(app,{banco,config}){
   app.get(ROTAS.zen_meu_dia,exigirLogin,async(req,res)=>{
     const hoje=hojeDaEmpresa(config),u=req.usuario;
     const tipos=TIPOS_NO_SINO.filter(t=>req.veAba(t==="demanda"?"demandas":"agenda"));
-    const [agenda,quadros,corp,chamados,mensagens,avisos,convites,comunicados]=await Promise.all([
+    const [agenda,quadros,corp,chamados,mensagens,avisos,convites,comunicados,projetosVisiveis,esteira,preferencias]=await Promise.all([
       req.veAba("agenda")?listaDaAgenda(banco,hoje,{...alcanceDaAgenda(u),modo:"pessoal"}):null,
       req.veAba("demandas")?demandasNaVisao(banco,u,hoje,config.fuso):null,
       demandasCorp(banco,req),chamadosVisiveis(banco,req),
       req.veAba("chat")?mensagensNaoLidas(banco,u):null,
       tipos.length?naoLidas(banco,u.id,{tipos}):0,
       req.veAba("agenda")?convitesDaAgenda(banco,u,config.fuso):[],
-      req.veAba("mural")?comunicadosDaEmpresa(banco,u,{limite:4}):[]
+      req.veAba("mural")?comunicadosDaEmpresa(banco,u,{limite:4}):[],
+      req.veAba("projetos")?alcanceDaEquipe(banco,u).then(a=>projetos(banco,a)):[],
+      req.veAba("esteira")?alcanceNaEsteira(banco,u).then(a=>esteiraNaVisao(banco,hoje,a)):null,
+      preferenciasDaVisao(banco,u.id)
     ]);
     const aprovacoes=perfilValido(req)&&["gestor","diretoria"].includes(req.corp.papel)?(await banco.consultar("SELECT d.id FROM core_corp_demanda d JOIN core_corp_aprovacao a ON a.demanda_id=d.id WHERE a.estado=\'pendente\' AND d.estado NOT IN (\'concluida\',\'cancelada\')")).map(r=>corp.find(d=>Number(d.id)===Number(r.id))).filter(d=>d&&podeAprovar(req.corp,u.id,d)):[];
     const minhas=corp.filter(d=>ativo(d)&&Number(d.responsavel_id)===Number(u.id));
@@ -60,6 +65,7 @@ export function registrarZenUx(app,{banco,config}){
     const pendentes=convites.filter(c=>c.estado==="pendente");
     const urgentes=minhas.filter(d=>d.prazo&&d.prazo<=somarDias(hoje,3)).sort((a,b)=>a.prazo.localeCompare(b.prazo));
     const prioridades=[...urgentes.map(corpItem),...tickets.filter(c=>c.status==="resolvido").map(chamadoItem)];
+    const ativosProjeto=projetosVisiveis.filter(p=>p.status==="andamento");
     const resumo=[
       ...(["gestor","diretoria"].includes(req.corp?.papel)?[{rotulo:"Aprovações a decidir",valor:aprovacoes.length,detalhe:"Solicitações autorizadas para sua decisão",href:"/trabalho/?aba=aprovacoes"}]:[]),
       ...(quadros?[{rotulo:"Tarefas em quadros acessíveis",valor:quadros.abertas,detalhe:quadros.atrasadas+" em atraso",href:url("demandas")}]:[]),
@@ -69,6 +75,8 @@ export function registrarZenUx(app,{banco,config}){
     ];
     const prazosVisiveis=[];
     for(const a of quadros?.atencao||[]){const acesso=await acessoPeloCartao(banco,u,a.id);if(acesso)prazosVisiveis.push(item(a.titulo,(a.prazo||"Sem prazo")+(acesso.recebido_no_chat||acesso.lista_restrita?"":" · "+a.quadro_nome),url("cartao_detalhe",a.id)));}
+    const recentes=[];
+    for(const a of (quadros?.recentes||[]).slice(0,8)){const acesso=await acessoPeloCartao(banco,u,a.id);if(acesso)recentes.push(item(a.titulo,acesso.recebido_no_chat||acesso.lista_restrita?"Demanda compartilhada":[a.quadro_nome,a.lista_nome].filter(Boolean).join(" · "),url("cartao_detalhe",a.id)));}
     const blocos=[
       ...(aprovacoes.length?[{titulo:"Aprovações pendentes",total:aprovacoes.length,href:"/trabalho/?aba=aprovacoes",itens:aprovacoes.slice(0,5).map(corpItem),vazio:"Nenhuma aprovação pendente."}]:[]),
       ...(prioridades.length?[{titulo:"Prioridades imediatas",total:prioridades.length,href:null,itens:prioridades.slice(0,8),vazio:"Sem pendências urgentes."}]:[]),
@@ -76,13 +84,21 @@ export function registrarZenUx(app,{banco,config}){
       ...(agenda?[{titulo:"Hoje na minha agenda",total:compromissos.length,href:url("agenda")+"?modo=pessoal",itens:compromissos.slice(0,8).map(diaItem),vazio:"Nenhum compromisso pessoal ou convite hoje."},{titulo:"Próximos compromissos",total:null,href:url("agenda")+"?modo=pessoal&ver=lista",itens:proximos.map(a=>item(a.titulo,a.data+" · "+(a.hora||"Sem horário"),linkAgenda(a))),vazio:"Sem compromissos pessoais próximos."}]:[]),
       ...(quadros?[{titulo:"Prazos dos meus quadros",total:quadros.atrasadas+quadros.vencem_logo,href:url("demandas"),itens:prazosVisiveis,vazio:"Nenhum prazo urgente nos quadros acessíveis."}]:[]),
       ...(perfilValido(req)?[{titulo:"Demandas internas atribuídas a mim",total:minhas.length,href:url("corporativo")+"?aba=recebidas",itens:[...urgentes,...minhas.filter(d=>!urgentes.includes(d))].slice(0,8).map(corpItem),vazio:"Nenhuma demanda interna atribuída a você."}]:[]),
-      ...(req.veAba("chamados")?[{titulo:"Meus chamados e confirmações",total:tickets.length,href:url("chamados")+"?aba=meus",itens:tickets.slice(0,8).map(chamadoItem),vazio:"Nenhum chamado aguardando acompanhamento."}]:[])
+      ...(req.veAba("chamados")?[{titulo:"Meus chamados e confirmações",total:tickets.length,href:url("chamados")+"?aba=meus",itens:tickets.slice(0,8).map(chamadoItem),vazio:"Nenhum chamado aguardando acompanhamento."}]:[]),
+      ...(quadros?[{titulo:"Atividade recente dos quadros",total:null,href:url("demandas"),itens:recentes,vazio:"Nenhum cartão recente."}]:[]),
+      ...(req.veAba("projetos")?[{titulo:"Projetos em andamento",total:ativosProjeto.length,href:url("projetos"),itens:ativosProjeto.slice(0,5).map(p=>item(p.nome,p.equipe||"Projeto compartilhado",url("projeto",p.id))),vazio:"Nenhum projeto em andamento no seu alcance."}]:[]),
+      ...(esteira?[{titulo:"Produção dos projetos",total:esteira.n_meus,href:url("projetos"),itens:esteira.meus.map(p=>item(p.titulo,[p.etapa,p.prazo].filter(Boolean).join(" · "),url("trabalho_detalhe",p.id))),vazio:"Nenhum trabalho em aberto."}]:[])
     ];
+    const secoes=[{chave:"demandas",nome:"Tarefas",aba:"demandas",href:url("demandas")},{chave:"agenda",nome:"Agenda",aba:"agenda",href:url("agenda")+"?modo=pessoal"},{chave:"esteira",nome:"Projetos",aba:"projetos",href:url("projetos")},{chave:"mural",nome:"Comunicados",aba:"mural",href:url("mural")},{chave:"vendas",nome:"Vendas",aba:"metricas",href:url("metricas")+"?fonte=rd_crm"},{chave:"anuncios",nome:"Anúncios",aba:"metricas",href:url("metricas")+"?fonte=meta_ads"}].filter(s=>req.veAba(s.aba));
+    const pessoal=organizarVisao({secoes,perfil:req.corp?.papel==="diretoria"?"diretoria":u.is_superuser?"administracao":"marketing",preferencias,demandas:quadros||{n_quadros:0,recentes:[],atrasadas:0,vencem_logo:0},visao:{hoje_agenda:compromissos,proximos,projetos_ativos:ativosProjeto.length},trabalho:esteira,avisos:comunicados,ligada:{vendas:false,anuncios:false}});
+    const areaBloco=b=>b.titulo.includes("agenda")||b.titulo.includes("compromissos")||b.titulo.includes("Convites")?"agenda":b.titulo.includes("quadros")?"demandas":b.titulo.includes("projetos")||b.titulo.includes("Projetos")?"esteira":null;
+    const criticos=blocos.filter(b=>["Aprovações pendentes","Prioridades imediatas"].includes(b.titulo));
+    const demais=blocos.filter(b=>!criticos.includes(b)).sort((a,b)=>(pessoal.ordem[areaBloco(a)]??99)-(pessoal.ordem[areaBloco(b)]??99));
     const hora=Number(new Intl.DateTimeFormat("pt-BR",{timeZone:config.fuso,hour:"numeric",hourCycle:"h23"}).format(new Date()));
     const saudacao=hora<12?"Bom dia":hora<18?"Boa tarde":"Boa noite";
     const setor=req.corp?.setor?nomeSetor(req.corp.setor):pleno(req.corp)?"Visão corporativa":"";
     res.set("Cache-Control","private, no-store");
-    return res.renderizar("paginas/zen-meu-dia.html",{aba:"zen_meu_dia",titulo:"Meu dia",subtitulo:"Sua central de produtividade",hoje,blocos,resumo,mensagens,avisos,aniversarios,comunicados,saudacao,setor,perfil_valido:perfilValido(req)});
+    return res.renderizar("paginas/zen-meu-dia.html",{aba:"zen_meu_dia",titulo:"Início",subtitulo:"Seu espaço de trabalho",hoje,blocos:[...criticos,...demais],resumo,mensagens,avisos,aniversarios,comunicados,saudacao,setor,perfil_valido:perfilValido(req),secoes,preferencia:preferencias.prioridade,atalhos:pessoal.atalhos,primeiro_compromisso:compromissos[0]?diaItem(compromissos[0]):proximos[0]?diaItem(proximos[0]):null});
   });
   app.get(ROTAS.zen_busca,exigirLogin,async(req,res)=>{
     const q=typeof req.query.q==="string"?req.query.q.trim().slice(0,100):"";

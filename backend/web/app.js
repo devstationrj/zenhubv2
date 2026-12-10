@@ -255,7 +255,7 @@ export function criarApp(deps) {
 
   app.use((req, res, next) => {
     if (/^\/administracao(?:\/|$)/i.test(req.path) && req.usuario && !podeAdministrar(req.usuario)) return next(); // preserva o 403 de nível
-    if(req.usuario&&req.corp&&(req.corp.setor||pleno(req.corp))&&req.method==="GET"&&req.path==="/"&&!req.query.parcial&&req.query.legado!=="1"&&!req.query.ver)return res.redirect(303,ROTAS.zen_meu_dia);
+    if(req.usuario&&req.method==="GET"&&req.path==="/"&&!req.query.parcial&&req.query.legado!=="1"&&!req.query.ver)return res.redirect(303,ROTAS.zen_meu_dia);
     if (!req.usuario || abasDoCaminho(req.path).every(req.veAba)) return next();
     if (req.path === "/" && req.method === "GET" && !req.query.parcial) return res.redirect(primeiroDestino(req.veAba));
     return res.status(404).renderizar("paginas/404.html", { titulo: "Não encontrado", mensagem: "Esta página não está disponível para sua equipe." });

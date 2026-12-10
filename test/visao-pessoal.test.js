@@ -78,7 +78,9 @@ test("personalizacao exige login e CSRF, valida a area liberada e so altera a pr
   assert.equal(r.status, 303);
   assert.equal((await preferenciasDaVisao(app.banco, ana)).prioridade, "agenda");
   assert.equal((await preferenciasDaVisao(app.banco, bia)).prioridade, "auto");
-  const pagina = (await navegador.get("/")).texto;
+  const inicio = (await navegador.get("/meu-dia/")).texto;
+  assert.match(inicio,/value="agenda" selected/);assert.match(inicio,/data-home-unificado/);
+  const pagina = (await navegador.get("/?legado=1")).texto;
   assert.match(pagina, /value="agenda" selected/);
   assert.match(pagina, /data-fonte="tudo agenda" data-ordem="0"/);
   const ordemNoHtml = [...pagina.matchAll(/<section class="metricas-secao" data-fonte="[^"]+" data-ordem="(\d)"/g)].map((m) => Number(m[1]));

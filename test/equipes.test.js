@@ -57,7 +57,7 @@ describe("abas em desenvolvimento", () => {
 
   test("o superusuario ve as duas, com a marca dev, e so ele libera", async () => {
     const menu = (await dono.get("/")).texto;
-    assert.match(menu, /class="aba" href="\/conexoes\/"[^>]*>[^<]*(<svg[\s\S]*?<\/svg>)?\s*<span>Conexões<\/span><i class="aba-dev"/);
+    assert.match(menu, /class="aba" href="\/conexoes\/"[^>]*>[^<]*(<svg[\s\S]*?<\/svg>)?\s*<span>Integrações<\/span><i class="aba-dev"/);
     assert.equal((await dono.get("/conexoes/")).status, 200);
     assert.equal((await dono.get("/perfis/")).status, 200);
     for (const caminho of ["/mural/"]) assert.equal((await dono.get(caminho)).status, 200, caminho);

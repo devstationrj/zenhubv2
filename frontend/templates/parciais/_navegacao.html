@@ -123,7 +123,7 @@
         </div>
       </details>
       {% elif tem_corp %}<a class="aba shell-principal" href="{{ url('corp_insights') }}" title="Insights" {% if aba == "insights" %}aria-current="page"{% endif %}>{{ icone("metricas") }}<span>Insights</span></a>
-      {% else %}{{ item("metricas", "metricas", "Insights") }}{% endif %}
+      {% else %}{{ item("metricas", "metricas", "Métricas de canais") }}{% endif %}
     </div></div>{% endif %}
     {% if tem_admin or ve_aba("conexoes") %}
     <div class="aba-grupo" role="group" aria-label="Gestão"><span class="aba-grupo-nome" aria-hidden="true">Gestão</span><div class="aba-grupo-itens">
