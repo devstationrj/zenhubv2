@@ -5,21 +5,35 @@
 <article class="registro-card zen-kpi"><span class="zen-kpi-label">{{ label }}</span><strong class="zen-kpi-value" data-ti-kpi="{{ id }}">{{ valor }}</strong></article>
 {% endfor %}</div>
 <p class="tip">Solicitações e incidentes criados no período (datas UTC), por estado atual. Problemas vinculados não são contados novamente. O filtro de setor, quando aplicado, usa o perfil atual do solicitante. A visão é agregada e não autoriza acesso à operação de chamados.</p>
-<h3>Tempos e metas de atendimento</h3>
+<details class="insights-detail" open><summary>Tempos e metas de atendimento</summary>
 <div class="corp-kpis">
 {% for id,label,valor in [["tempo-resposta","Tempo médio até primeiro atendimento", (chamados.tempos.resposta.media ~ " h") if chamados.tempos.resposta.media != null else "—"],["tempo-solucao","Tempo médio até solução", (chamados.tempos.solucao.media ~ " h") if chamados.tempos.solucao.media != null else "—"],["sla-resposta","Primeiro atendimento no prazo", (chamados.tempos.resposta.percentual ~ "%") if chamados.tempos.resposta.percentual != null else "—"],["sla-solucao","Soluções no prazo", (chamados.tempos.solucao.percentual ~ "%") if chamados.tempos.solucao.percentual != null else "—"],["vencidos-resposta","Ativos sem resposta no prazo",chamados.tempos.resposta.vencidos],["vencidos-solucao","Ativos com solução vencida",chamados.tempos.solucao.vencidos],["aguardando-usuario","Aguardando usuário",chamados.tempos.aguardando]] %}
 <article class="registro-card zen-kpi"><span class="zen-kpi-label">{{ label }}</span><strong class="zen-kpi-value" data-ti-kpi="{{ id }}">{{ valor }}</strong></article>
 {% endfor %}</div>
 <p class="tip">Amostras de tempo: {{ chamados.tempos.resposta.amostra }} primeiro(s) atendimento(s) e {{ chamados.tempos.solucao.amostra }} solução(ões). Metas: {{ chamados.tempos.resposta.noPrazo }}/{{ chamados.tempos.resposta.avaliados }} atendimentos e {{ chamados.tempos.solucao.noPrazo }}/{{ chamados.tempos.solucao.avaliados }} soluções no prazo. Horas corridas, sem descontar espera pelo usuário, fins de semana ou feriados. Primeiro atendimento pode ser a atribuição do responsável. Metas internas atuais, recalculáveis por prioridade; não são SLA contratual. Cancelados e registros sem evidência suficiente não entram nos denominadores; atrasos ainda abertos são apresentados separadamente.</p>
-<h3>Qualidade e satisfação</h3>
+</details>
+<details class="insights-detail" {% if chamados.painel.modo != "individual" %}open{% endif %}><summary>Qualidade e satisfação</summary>
 <div class="corp-kpis">
 {% for id,label,valor in [["csat","Satisfação (CSAT)", (chamados.qualidade.csat ~ "%") if chamados.qualidade.csat != null else "—"],["nota-media","Nota média", (chamados.qualidade.notaMedia ~ " / 5") if chamados.qualidade.notaMedia != null else "—"],["adesao","Chamados fechados avaliados", (chamados.qualidade.adesao ~ "%") if chamados.qualidade.adesao != null else "—"],["reabertos","Chamados reabertos",chamados.qualidade.reabertos],["taxa-reabertura","Taxa de reabertura registrada", (chamados.qualidade.taxaReabertura ~ "%") if chamados.qualidade.taxaReabertura != null else "—"],["incidentes-vinculados","Incidentes vinculados a problemas",chamados.qualidade.vinculados]] %}
 <article class="registro-card zen-kpi"><span class="zen-kpi-label">{{ label }}</span><strong class="zen-kpi-value" data-ti-kpi="{{ id }}">{{ valor }}</strong></article>
 {% endfor %}</div>
 <p class="tip">CSAT: notas 4 e 5 entre {{ chamados.qualidade.avaliados }} avaliação(ões) de {{ chamados.qualidade.fechados }} chamados fechados. Reaberturas: {{ chamados.qualidade.reaberturas }} evento(s) registrados desde a implantação desta medição, entre {{ chamados.qualidade.baseReabertura }} chamados resolvidos, fechados ou já reabertos (não cancelados). Histórico anterior não reconstruído. Incidentes associados a problemas: {{ chamados.qualidade.vinculados }}/{{ chamados.qualidade.incidentes }}; vínculo não comprova reincidência individual. Sem avaliação não equivale a nota zero.</p>
+</details>
+<h3 id="insights-comparativos">Comparativos</h3>
+<div class="corp-grid insights-charts">
+<section class="registro-card corp-metricas" aria-label="Volume mensal de chamados"><h3>Volume mensal</h3><p class="tip">Últimos 12 meses com registros no recorte, por criação UTC.</p>
+{% for item in chamados.painel.serie %}<div class="insights-bar"><label for="ti-mes-{{ loop.index }}">{{ item.mes }} <b>{{ item.total }}</b></label><progress id="ti-mes-{{ loop.index }}" value="{{ item.total }}" max="{{ chamados.painel.maxMes }}">{{ item.total }}</progress></div>{% else %}<p class="empty">Sem chamados no período.</p>{% endfor %}
+</section>
+<section class="registro-card corp-metricas" aria-label="Distribuição das avaliações"><h3>Distribuição das avaliações</h3><p class="tip">{{ chamados.qualidade.avaliados }} avaliações válidas.</p>
+{% if chamados.qualidade.avaliados %}{% for item in chamados.painel.notas %}<div class="insights-bar"><label for="ti-nota-{{ item.nota }}">Nota {{ item.nota }} <b>{{ item.total }}</b></label><progress id="ti-nota-{{ item.nota }}" value="{{ item.total }}" max="{{ chamados.painel.totalNotas }}">{{ item.total }}</progress></div>{% endfor %}{% else %}<p class="empty">Nenhuma avaliação registrada.</p>{% endif %}
+</section></div>
+{% for titulo,itens in [["Setores solicitantes",chamados.painel.setores],["Filas responsáveis · comparação",chamados.painel.filas]] %}
+{% if itens | length %}<section class="registro-card" data-insights-comparacao><h3>{{ titulo }}</h3><div class="tablewrap"><table><thead><tr><th scope="col">Área</th><th scope="col">Total</th><th scope="col">Ativos</th><th scope="col">Fechados</th><th scope="col">SLA solução</th><th scope="col">CSAT</th></tr></thead><tbody>{% for item in itens %}<tr><th scope="row">{{ item.nome }}</th><td>{{ item.total }}</td><td>{{ item.ativos }}</td><td>{{ item.fechados }}</td><td>{{ (item.sla ~ "%") if item.sla != null else "—" }}</td><td>{{ (item.csat ~ "%") if item.csat != null else "—" }}</td></tr>{% endfor %}</tbody></table></div></section>{% endif %}
+{% endfor %}
+<details class="insights-detail"><summary>Detalhamento de estados, categorias e prioridades</summary>
 <div class="corp-grid">
 {% for titulo,itens in [["Estados",chamados.estados],["Tipos",chamados.tipos],["Prioridades",chamados.prioridades],["Categorias",chamados.categorias],["Filas responsáveis",chamados.filas]] %}
 <section class="registro-card corp-metricas"><h3>{{ titulo }}</h3>{% for item in itens %}<div class="corp-row"><span>{{ item.nome }}</span><b>{{ item.total }}</b></div>{% endfor %}</section>
 {% endfor %}
-</div>
+</div></details>
 </div></section>

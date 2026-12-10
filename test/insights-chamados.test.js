@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { subir } from "./apoio-web.js";
-import { temposChamados, qualidadeChamados } from "../backend/dominio/insights-chamados.js";
+import { temposChamados, qualidadeChamados, painelChamados } from "../backend/dominio/insights-chamados.js";
 
 test("Insights agrega chamados sem duplicar problemas e respeita o escopo de leitura",async t=>{
  const s=await subir();t.after(()=>s.encerrar());
@@ -32,6 +32,10 @@ test("Insights agrega chamados sem duplicar problemas e respeita o escopo de lei
  await conferir("diretor",{total:2},periodo+"&setor=cadastro");
  await conferir("prestador",{total:2,ativos:1,fechados:1,cancelados:0});
  await conferir("dev",{total:0});
+ for(const [quem,modo] of [["fin","individual"],["gestor","setorial"],["diretor","executivo"],["prestador","prestador"],["dev","individual"]]){
+  const r=await b[quem].get(periodo);assert.match(r.texto,new RegExp('data-insights-perfil="'+modo+'"'));assert.match(r.texto,/Volume mensal/);
+  if(quem==="diretor")assert.match(r.texto,/Setores solicitantes/);else assert.doesNotMatch(r.texto,/Setores solicitantes/);
+ }
  assert.equal((await b.gestor.get(periodo+"&setor=cadastro")).status,404);
  assert.equal((await b.diretor.get("/chamados/?aba=pendentes")).status,403);
  assert.equal((await b.prestador.get("/chamados/?aba=pendentes")).status,200);
@@ -73,4 +77,10 @@ test("qualidade: CSAT, adesão, reabertura e vínculos sem notas inventadas",()=
  ];
  assert.deepEqual(qualidadeChamados(rows),{fechados:3,avaliados:2,satisfeitos:1,csat:50,notaMedia:3.5,adesao:67,reabertos:2,reaberturas:3,baseReabertura:4,taxaReabertura:50,vinculados:2,incidentes:4});
  assert.equal(qualidadeChamados([]).csat,null);
+});
+
+test("painel usa o mesmo escopo, agrega meses e não divulga identificadores",()=>{
+ const rows=[{tipo:"incidente",status:"fechado",origem:"financeiro",setor:"suporte",criado_em:"2026-11-01T00:00:00Z",avaliacao:5,total:2},{tipo:"solicitacao",status:"triagem",origem:"",setor:"infraestrutura",criado_em:"2026-12-01T00:00:00Z",total:1}];
+ const p=painelChamados(rows,{executivo:true});assert.equal(p.modo,"executivo");assert.deepEqual(p.serie,[{mes:"2026-11",total:2},{mes:"2026-12",total:1}]);assert.equal(p.notas[0].total,2);assert.equal(p.setores[0].total,2);assert.equal(p.setores[1].nome,"Sem setor identificado");assert.equal(p.filas.length,2);
+ assert.equal(painelChamados(rows).setores.length,0);assert.equal(painelChamados(rows).filas.length,0);assert.equal(painelChamados(rows,{prestador:true}).filas.length,2);assert.equal(painelChamados([]).maxMes,1);
 });

@@ -1,5 +1,5 @@
 import { papeisTI, atende, SETORES, CATEGORIAS, ESTADOS, TIPOS } from "./chamados.js";
-import { setorValido } from "./corporativo.js";
+import { setorValido, SETORES as SETORES_CORP } from "./corporativo.js";
 
 const ativosTI=new Set(["triagem","em_atendimento","aguardando_usuario"]);
 const instante=v=>typeof v==="string"&&v.trim()?Date.parse(v):NaN;
@@ -55,6 +55,26 @@ export function qualidadeChamados(rows){
   return {fechados,avaliados,satisfeitos,csat:pct(satisfeitos,avaliados),notaMedia:media(somaNotas,avaliados),adesao:pct(avaliados,fechados),reabertos,reaberturas,baseReabertura,taxaReabertura:pct(reabertos,baseReabertura),vinculados,incidentes};
 }
 
+// Gráficos e comparações partem do mesmo conjunto autorizado dos KPIs.
+export function painelChamados(rows,{executivo=false,gestao=false,gestor=false,prestador=false}={}){
+  const soma=(lista,fn=()=>true)=>lista.reduce((n,r)=>n+(fn(r)?Number(r.total??1):0),0);
+  const resumo=(id,nome,lista)=>({id,nome,total:soma(lista),ativos:soma(lista,r=>ativosTI.has(r.status)),fechados:soma(lista,r=>r.status==="fechado"),csat:qualidadeChamados(lista).csat,sla:temposChamados(lista).solucao.percentual});
+  const modo=executivo?"executivo":gestao?"gestao-ti":gestor?"setorial":prestador?"prestador":"individual";
+  const rotulos={executivo:"Visão executiva","gestao-ti":"Gestão de TI",setorial:"Gestão setorial",prestador:"Filas autorizadas",individual:"Meu atendimento"};
+  const notas=[5,4,3,2,1].map(nota=>({nota,total:soma(rows,r=>r.status==="fechado"&&Number(r.avaliacao)===nota)}));
+  const meses=new Map();
+  for(const r of rows){
+    const data=instante(r.criado_em);if(!Number.isFinite(data))continue;
+    const mes=new Date(data).toISOString().slice(0,7);
+    meses.set(mes,(meses.get(mes)??0)+Number(r.total??1));
+  }
+  const serie=[...meses.entries()].sort(([a],[b])=>a.localeCompare(b)).slice(-12).map(([mes,total])=>({mes,total}));
+  const comparar=(defs,key)=>defs.map(s=>resumo(s.id,s.nome,rows.filter(r=>r[key]===s.id))).filter(s=>s.total>0).sort((a,b)=>b.total-a.total||a.nome.localeCompare(b.nome));
+  const setores=executivo||gestao?comparar([...SETORES_CORP,{id:"",nome:"Sem setor identificado"}],"origem"):[];
+  const filas=executivo||gestao||prestador?comparar(SETORES,"setor"):[];
+  return {modo,rotulo:rotulos[modo],notas,serie,setores,filas,maxMes:Math.max(1,...serie.map(x=>x.total)),totalNotas:Math.max(1,notas.reduce((n,r)=>n+r.total,0))};
+}
+
 // Indicadores agregados: não concedem acesso a títulos, anexos ou operação de filas.
 // O setor de origem é o perfil atual do solicitante, não um snapshot histórico.
 export async function indicadoresChamados(banco,usuario,perfil,{inicio="",fim="",setor=""}={}){
@@ -74,13 +94,13 @@ export async function indicadoresChamados(banco,usuario,perfil,{inicio="",fim=""
   if(inicio){where.push("substr(c.criado_em,1,10)>=?");args.push(inicio);}
   if(fim){where.push("substr(c.criado_em,1,10)<=?");args.push(fim);}
   const rows=await banco.consultar(
-    "SELECT c.status,c.tipo,c.prioridade,c.categoria,c.setor,c.criado_em,c.primeira_resposta_em,c.prazo_resposta,c.resolvido_em,c.prazo_solucao,c.avaliacao,c.reaberturas,CASE WHEN c.problema_id IS NULL THEN 0 ELSE 1 END AS problema_vinculado,COUNT(*) AS total FROM core_ti_chamado c LEFT JOIN core_corp_perfil p ON p.usuario_id=c.solicitante_id WHERE "+
-    where.join(" AND ")+" GROUP BY c.status,c.tipo,c.prioridade,c.categoria,c.setor,c.criado_em,c.primeira_resposta_em,c.prazo_resposta,c.resolvido_em,c.prazo_solucao,c.avaliacao,c.reaberturas,CASE WHEN c.problema_id IS NULL THEN 0 ELSE 1 END",args);
+    "SELECT c.status,c.tipo,c.prioridade,c.categoria,c.setor,c.criado_em,c.primeira_resposta_em,c.prazo_resposta,c.resolvido_em,c.prazo_solucao,c.avaliacao,c.reaberturas,COALESCE(p.setor,'') AS origem,CASE WHEN c.problema_id IS NULL THEN 0 ELSE 1 END AS problema_vinculado,COUNT(*) AS total FROM core_ti_chamado c LEFT JOIN core_corp_perfil p ON p.usuario_id=c.solicitante_id WHERE "+
+    where.join(" AND ")+" GROUP BY c.status,c.tipo,c.prioridade,c.categoria,c.setor,c.criado_em,c.primeira_resposta_em,c.prazo_resposta,c.resolvido_em,c.prazo_solucao,c.avaliacao,c.reaberturas,COALESCE(p.setor,''),CASE WHEN c.problema_id IS NULL THEN 0 ELSE 1 END",args);
   const soma=fn=>rows.reduce((n,r)=>n+(fn(r)?Number(r.total):0),0);
   const grupos=(defs,key)=>defs.map(({id,nome})=>({id,nome,total:soma(r=>r[key]===id)}));
   const ativos=soma(r=>ativosTI.has(r.status));
   const escopo=global?"Visão consolidada":gestor&&filas.length?"Meu setor, meus chamados e filas autorizadas":gestor?"Meu setor e meus chamados":filas.length?"Meus chamados e filas autorizadas":"Meus chamados";
-  return {escopo,tempos:temposChamados(rows),qualidade:qualidadeChamados(rows),total:soma(()=>true),ativos,fechados:soma(r=>r.status==="fechado"),
+  return {escopo,painel:painelChamados(rows,{executivo:perfil?.papel==="diretoria",gestao:roles.includes("gestao_ti"),gestor,prestador:filas.length>0}),tempos:temposChamados(rows),qualidade:qualidadeChamados(rows),total:soma(()=>true),ativos,fechados:soma(r=>r.status==="fechado"),
     resolvidos:soma(r=>r.status==="resolvido"),cancelados:soma(r=>r.status==="cancelado"),
     estados:grupos(Object.entries(ESTADOS).map(([id,nome])=>({id,nome})),"status"),
     tipos:grupos(Object.entries(TIPOS).filter(([id])=>id!=="problema").map(([id,nome])=>({id,nome})),"tipo"),
