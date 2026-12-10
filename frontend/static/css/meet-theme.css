@@ -1,12 +1,12 @@
 /* Zen Meetings — semantic design tokens. Follow the existing Central Zen theme.
    No theme-specific layout. Media, documents, drawing colors and paper stay independent. */
 :root{
- --mt-bg:#f3f5f7;--mt-surface:#ffffff;--mt-raised:#f1f4f8;--mt-control:#e5eaf0;--mt-hover:#dbe2eb;--mt-selected:#e6eefb;--mt-field:#ffffff;
- --mt-line:#dce2e9;--mt-line-strong:#687584;--mt-ink:#192435;--mt-muted:#526174;--mt-accent:#214c9f;--mt-accent-hover:#1d4598;--mt-on-accent:#ffffff;--mt-focus:#2454b5;
- --mt-avatar:#e6eefb;--mt-avatar-ink:#214c9f;--mt-tile:#e5eaf0;--mt-tile-glow:#e5eaf0;--mt-tile-line:#aab7c8;--mt-brand:#192435;
+ --mt-bg:var(--zen-bg);--mt-surface:var(--zen-surface);--mt-raised:var(--zen-raised);--mt-control:var(--zen-selected);--mt-hover:var(--zen-hover);--mt-selected:var(--zen-selected);--mt-field:#ffffff;
+ --mt-line:var(--zen-border);--mt-line-strong:var(--zen-border-strong);--mt-ink:var(--zen-text);--mt-muted:var(--zen-muted);--mt-accent:var(--zen-action);--mt-accent-hover:var(--zen-action-hover);--mt-on-accent:var(--zen-action-text);--mt-focus:var(--zen-focus);
+ --mt-avatar:var(--zen-selected);--mt-avatar-ink:var(--zen-link);--mt-tile:#e5eaf0;--mt-tile-glow:#e5eaf0;--mt-tile-line:#aab7c8;--mt-brand:#192435;
  --mt-danger:#a52d39;--mt-danger-border:#a52d39;--mt-danger-soft:#fbe9ec;--mt-danger-ink:#942531;--mt-on-danger:#ffffff;
  --mt-warn:#79500b;--mt-warn-soft:#fff0d0;--mt-warn-border:#9a671d;--mt-warn-badge:#ffdf95;--mt-on-warn:#372a13;
- --mt-success:#23664a;--mt-chat-own:#e6eefb;--mt-hero:#f1f4f8;--mt-hero-control:#e5eaf0;--mt-workspace:#e5eaf0;--mt-workspace-ink:#192435;--mt-workspace-muted:#526174;
+ --mt-success:#23664a;--mt-chat-own:var(--zen-selected);--mt-hero:var(--zen-surface);--mt-hero-control:var(--zen-selected);--mt-workspace:var(--zen-bg);--mt-workspace-ink:var(--zen-text);--mt-workspace-muted:var(--zen-muted);
  --mt-scroll:#8190a4;--mt-shadow:0 8px 28px #14263e26;--mt-shadow-heavy:0 12px 40px #14263e30;
  --mt-paper:#ffffff;--mt-paper-line:#cbd3df;--mt-paper-ink:#253549;--mt-media-bg:#101722;--mt-media-overlay:#101722de;--mt-media-ink:#ffffff;--mt-media-line:#42566d;
  --mt-radius:6px;--mt-radius-control:10px;--mt-radius-panel:8px;--mt-radius-pill:999px;--mt-gap:16px;--mt-control-size:44px;--mt-control-compact:40px;--mt-control-floating:34px;--mt-control-prejoin:48px;
@@ -17,11 +17,11 @@
  --studio-base:var(--mt-surface);--studio-surface:var(--mt-raised);--studio-line:var(--mt-line);--studio-muted:var(--mt-muted);--studio-text:var(--mt-ink);
 }
 :root[data-tema="noite"]{
- --mt-bg:#171b22;--mt-surface:#202630;--mt-raised:#272f3b;--mt-control:#303a48;--mt-hover:#3b4655;--mt-selected:#283c5b;--mt-field:#171b22;
- --mt-line:#384353;--mt-line-strong:#9aa9bd;--mt-ink:#f1f4f8;--mt-muted:#b3bfd0;--mt-accent:#b1caff;--mt-accent-hover:#d0dfff;--mt-on-accent:#192435;--mt-focus:#b1caff;
- --mt-avatar:#283c5b;--mt-avatar-ink:#b1caff;--mt-tile:#303a48;--mt-tile-glow:#303a48;--mt-tile-line:#536176;--mt-brand:#f1f4f8;
+ --mt-bg:var(--zen-bg);--mt-surface:var(--zen-surface);--mt-raised:var(--zen-raised);--mt-control:var(--zen-selected);--mt-hover:var(--zen-hover);--mt-selected:var(--zen-selected);--mt-field:#171b22;
+ --mt-line:var(--zen-border);--mt-line-strong:var(--zen-border-strong);--mt-ink:var(--zen-text);--mt-muted:var(--zen-muted);--mt-accent:var(--zen-link);--mt-accent-hover:#b7d5ff;--mt-on-accent:var(--zen-bg);--mt-focus:var(--zen-focus);
+ --mt-avatar:var(--zen-selected);--mt-avatar-ink:var(--zen-link);--mt-tile:#303a48;--mt-tile-glow:#303a48;--mt-tile-line:#536176;--mt-brand:#f1f4f8;
  --mt-danger:#a52d39;--mt-danger-border:#f18b96;--mt-danger-soft:#40282d;--mt-danger-ink:#ffd2d8;--mt-warn:#ffdf95;--mt-warn-soft:#49371f;--mt-warn-border:#c6994b;
- --mt-success:#9fdbc1;--mt-chat-own:#283c5b;--mt-hero:#202630;--mt-hero-control:#303a48;--mt-workspace:#171b22;--mt-workspace-ink:#f1f4f8;--mt-workspace-muted:#b3bfd0;
+ --mt-success:#9fdbc1;--mt-chat-own:var(--zen-selected);--mt-hero:var(--zen-surface);--mt-hero-control:var(--zen-selected);--mt-workspace:var(--zen-bg);--mt-workspace-ink:var(--zen-text);--mt-workspace-muted:var(--zen-muted);
  --mt-scroll:#8190a4;--mt-shadow:0 8px 28px #0006;--mt-shadow-heavy:0 12px 40px #0008;
 }
 .meet-room,.meet-public-page{color-scheme:light}

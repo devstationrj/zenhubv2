@@ -2,7 +2,7 @@
    Preserva tokens de marca, estados, tema, navegação e salas de reunião. */
 :root{
  --zen-page-gutter:clamp(16px,2.1vw,32px);
- --zen-section-gap:20px;--zen-panel-pad:20px;--zen-radius:8px;
+ --zen-section-gap:20px;--zen-panel-pad:20px;--zen-radius:var(--zen-radius-panel);
  --zen-space-1:4px;--zen-space-2:8px;--zen-space-3:12px;--zen-space-4:16px;
  --zen-text-small:12px;--zen-text-body:14px;--zen-text-heading:16px;
  --zen-control-height:40px;--zen-motion:140ms;--zen-focus-width:2px;
@@ -61,8 +61,8 @@ html[data-zen-density="compact"] .area-trabalho .zen-day-row{padding:7px 0}
  .navtopo .navtopo-marca{padding-inline:18px}
  .navtopo .navtopo-menu{padding-bottom:8px}
  .navtopo .aba{border-radius:6px;min-height:34px}
- .navtopo .aba[aria-current="page"]{font-weight:600;box-shadow:inset 3px 0 #a9c4ff}
- .navtopo .aba-dev{color:var(--zen-nav-text);background:#40516a}
+ .navtopo .aba[aria-current="page"]{font-weight:600;box-shadow:inset 3px 0 var(--zen-focus)}
+ .navtopo .aba-dev{color:var(--zen-link);background:var(--zen-selected)}
  .navtopo .conta-quem small{color:var(--zen-nav-muted)}
  .nav-recolhida .navtopo .navtopo-marca{padding-inline:0}
 }
@@ -760,3 +760,15 @@ html[data-zen-density="compact"] .area-trabalho :is(.corp-kpis,.ti-kpis) .zen-kp
 
 /* 06.3 — Início corporativo */
 .zen-home-intro{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:0 0 14px}.zen-home-intro>div{min-width:0;flex:1 1 260px}.zen-home-intro h2{font-size:clamp(22px,3vw,30px);font-weight:650;letter-spacing:-.025em;line-height:1.25;margin:5px 0;overflow-wrap:anywhere}.zen-home-intro p{margin:0;color:var(--muted)}.zen-home-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,174px),1fr));gap:10px;margin:16px 0}.zen-home-stat{display:flex;flex-direction:column;gap:5px;min-width:0;padding:16px;border-radius:12px;background:var(--surface-2,var(--paper));color:var(--ink);text-decoration:none;overflow-wrap:anywhere}.zen-home-stat:hover{text-decoration:underline}.zen-home-stat:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.zen-home-stat>span{font-size:13px;font-weight:600}.zen-home-stat>strong{font-size:25px;line-height:1.2;font-variant-numeric:tabular-nums}.zen-home-stat>small{font-size:12px;color:var(--muted)}.zen-home-grid .zen-day-row{overflow-wrap:anywhere}@media(max-width:480px){.zen-home-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.zen-home-stat{padding:12px}}
+
+/* 07.8.1: componentes comuns; nenhuma mudança de contrato JS ou ACL. */
+.area-trabalho .zen-home-intro{border:1px solid var(--zen-border);border-radius:var(--zen-radius-panel);background:linear-gradient(115deg,var(--zen-selected),var(--zen-surface) 75%);padding:clamp(16px,2vw,28px)}
+.area-trabalho .zen-home-intro h2{letter-spacing:-.025em;color:var(--zen-text)}
+.area-trabalho .zen-home-intro p{color:var(--zen-muted)}
+.area-trabalho .zen-home-stat{border-radius:var(--zen-radius-panel);background:var(--zen-surface);border-color:var(--zen-border)}
+.area-trabalho .zen-home-stat:hover{border-color:var(--zen-focus)}
+.area-trabalho .zen-home-stat strong{color:var(--zen-text)}
+.area-trabalho .insights-bar progress{accent-color:var(--zen-chart)}
+.area-trabalho :is(.btn,.zen-command-trigger,.zen-drawer-close):focus-visible{outline-color:var(--zen-focus)}
+.area-trabalho .navtopo :is(.aba,.nav-alternar):focus-visible{outline-color:var(--zen-focus)}
+@media(prefers-reduced-motion:reduce){.area-trabalho .zen-home-stat{transition:none}}

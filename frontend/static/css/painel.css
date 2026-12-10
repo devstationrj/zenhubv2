@@ -20,34 +20,34 @@
   /* ---- DIA ----
      superfícies: neutros frios, branco, e um passo entre eles — separadas por
      uma linha de 1px ou por um passo de tom, nunca por sombra */
-  --ground:#f3f5f7;          /* o cinza quente da referência do modo dia */
+  --ground:var(--zen-bg);          /* o cinza quente da referência do modo dia */
   --ceu-fundo:#101114;       /* o login mantém o céu escuro nos dois temas */
-  --surface:#ffffff;         /* painéis, listas, cartões */
-  --surface-2:#f1f4f8;       /* campos, trilhos, cabeçalhos de tabela */
-  --surface-3:#e5eaf0;       /* item ativo do menu, colunas dos quadros */
-  --surface-4:#dbe2eb;       /* o hover do botão secundário */
-  --white:#ffffff;           /* o cartão sólido: gráficos, campos (o "branco" de cada tema) */
-  --card:#ffffff;            /* o cartão dos quadros (Trello) */
-  --flutuante:#ffffff;       /* o que flutua: menu, janela de confirmação */
-  --line:#dce2e9;            /* a borda de painel: um sussurro sobre o fundo */
+  --surface:var(--zen-surface);         /* painéis, listas, cartões */
+  --surface-2:var(--zen-raised);       /* campos, trilhos, cabeçalhos de tabela */
+  --surface-3:var(--zen-selected);       /* item ativo do menu, colunas dos quadros */
+  --surface-4:var(--zen-hover);       /* o hover do botão secundário */
+  --white:var(--zen-surface);           /* o cartão sólido: gráficos, campos (o "branco" de cada tema) */
+  --card:var(--zen-surface);            /* o cartão dos quadros (Trello) */
+  --flutuante:var(--zen-surface);       /* o que flutua: menu, janela de confirmação */
+  --line:var(--zen-border);            /* a borda de painel: um sussurro sobre o fundo */
   --line-soft:#e9edf2;       /* divisória de lista */
-  --line-strong:#778494;     /* contorno de campo e de controle */
+  --line-strong:var(--zen-border-strong);     /* contorno de campo e de controle */
   --line-hover:#657487;
   --line-accent:#91acd9;     /* a borda que acende em azul (cartão em hover, coluna recebendo) */
   /* tinta: azul-marinho quase preto (o do Trafft), nunca cinza em texto corrido */
-  --ink:#192435;
-  --ink-2:#344359;
-  --muted:#526174;           /* 5.2:1 sobre o fundo */
+  --ink:var(--zen-text);
+  --ink-2:var(--zen-text-secondary);
+  --muted:var(--zen-muted);           /* 5.2:1 sobre o fundo */
   --faint:#586779;           /* placeholders: 4.5:1 */
   /* a ação: o azul elétrico do Legency, só no botão principal, no foco e na linha dos gráficos */
-  --accent:#2454b5;
-  --pilula-fundo:#e6eefb;    /* a pilula das instrucoes de tela */
-  --pilula-ink:#214c9f;
+  --accent:var(--zen-action);
+  --pilula-fundo:var(--zen-selected);    /* a pilula das instrucoes de tela */
+  --pilula-ink:var(--zen-link);
   --pilula-anel:#91acd9;
-  --accent-2:#1d4598;
-  --on-accent:#ffffff;
-  --accent-soft:#e6eefb;
-  --accent-ink:#214c9f;
+  --accent-2:var(--zen-action-hover);
+  --on-accent:var(--zen-action-text);
+  --accent-soft:var(--zen-selected);
+  --accent-ink:var(--zen-link);
   --accent-sub:rgba(36,84,181,.40);          /* o sublinhado dos links */
   --estrela:var(--ink);                    /* os links "abrir ... →" da Visão geral: tinta, não azul */
   --estrela-forte:var(--accent);
@@ -78,15 +78,15 @@
   --seletor-luz:#ffffff;                       /* a pílula que desliza no seletor de frentes */
   --seta-select:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path d='M1 1.5l5 5 5-5' fill='none' stroke='%235b647a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>");
   /* forma: cantos justos (8 / 6 / 4); a pílula fica só para status */
-  --r:8px; --r-sm:8px; --r-xs:4px; --r-pill:999px; --r-btn:10px;
+  --r:var(--zen-radius-panel); --r-sm:8px; --r-xs:4px; --r-pill:999px; --r-btn:var(--zen-radius-control);
   --sombra:none;                                   /* nada em repouso tem sombra */
   --sombra-2:0 12px 32px rgba(11,18,48,.16);       /* só o que flutua: menu, janela, aviso */
-  --foco:0 0 0 3px rgba(36,84,181,.23);
+  --foco:var(--zen-focus-shadow);
   --montanha-op-topo:.10; --montanha-op-base:.10;  /* a área sob a linha: um tom chapado */
   /* as fatias da pizza (web/graficos.js, pizza): cinco cores na ordem e o cinza do "Outros".
      Ordem conferida para daltonismo (vizinhas com ΔE >= 8) e contra o cartão; três ficam
      abaixo de 3:1 no claro, por isso a legenda sempre traz nome, valor e porcentagem. */
-  --serie-1:#2454b5; --serie-2:#eb6834; --serie-3:#1baf7a; --serie-4:#eda100; --serie-5:#e87ba4; --serie-outros:#a3a6b0;
+  --serie-1:var(--zen-chart); --serie-2:#eb6834; --serie-3:#1baf7a; --serie-4:#eda100; --serie-5:#e87ba4; --serie-outros:#a3a6b0;
   --sans:"DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
   --display:var(--sans);
   --mono:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;   /* só para código e nomes de variável */
@@ -106,30 +106,30 @@
 :root[data-tema="noite"]{
   /* ---- NOITE ----
      cinza neutro e superfícies um passo acima do fundo */
-  --ground:#171b22;
-  --surface:#202630;
-  --surface-2:#272f3b;
-  --surface-3:#303a48;
-  --surface-4:#3b4655;
-  --white:#202630;
-  --card:#202630;
-  --flutuante:#272f3b;
-  --line:#384353;
+  --ground:var(--zen-bg);
+  --surface:var(--zen-surface);
+  --surface-2:var(--zen-raised);
+  --surface-3:var(--zen-selected);
+  --surface-4:var(--zen-hover);
+  --white:var(--zen-surface);
+  --card:var(--zen-surface);
+  --flutuante:var(--zen-surface);
+  --line:var(--zen-border);
   --line-soft:#303a48;
-  --line-strong:#8190a4;
+  --line-strong:var(--zen-border-strong);
   --line-hover:#a2afbf;
   --line-accent:#6b8bc9;
-  --ink:#f1f4f8;
-  --ink-2:#d6dfeb;
-  --muted:#b3bfd0;
+  --ink:var(--zen-text);
+  --ink-2:var(--zen-text-secondary);
+  --muted:var(--zen-muted);
   --faint:#a7b5c7;
-  --accent:#416bcb;          /* o azul, aberto para ler sobre o preto */
-  --pilula-fundo:#283c5b;
-  --pilula-ink:#b1caff;
+  --accent:var(--zen-action);          /* o azul, aberto para ler sobre o preto */
+  --pilula-fundo:var(--zen-selected);
+  --pilula-ink:var(--zen-link);
   --pilula-anel:#6b8bc9;
-  --accent-2:#345bb3;
-  --accent-soft:#283c5b;
-  --accent-ink:#b1caff;
+  --accent-2:var(--zen-action-hover);
+  --accent-soft:var(--zen-selected);
+  --accent-ink:var(--zen-link);
   --accent-sub:rgba(177,202,255,.45);
   --estrela:var(--ink);
   --estrela-forte:var(--accent);
@@ -151,9 +151,9 @@
   --seletor-luz:#2a2a2a;
   --seta-select:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path d='M1 1.5l5 5 5-5' fill='none' stroke='%23b4b4b4' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>");
   --sombra-2:0 24px 60px rgba(0,0,0,.6);
-  --foco:0 0 0 3px rgba(177,202,255,.26);
+  --foco:var(--zen-focus-shadow);
   --montanha-op-topo:.14; --montanha-op-base:.14;
-  --serie-1:#8badf5; --serie-2:#d95926; --serie-3:#199e70; --serie-4:#c98500; --serie-5:#d55181; --serie-outros:#6b6e78;
+  --serie-1:var(--zen-chart); --serie-2:#d95926; --serie-3:#199e70; --serie-4:#c98500; --serie-5:#d55181; --serie-outros:#6b6e78;
   color-scheme:dark;
 }
 
@@ -184,12 +184,12 @@ body{
 }
 h1,h2,h3,h4{font-family:var(--display); margin:0; font-weight:500; letter-spacing:0; text-wrap:balance}
 button{font:inherit; color:inherit; letter-spacing:inherit}
-a{color:var(--accent); text-decoration:underline; text-decoration-color:var(--accent-sub); text-underline-offset:3px}
+a{color:var(--zen-link); text-decoration:underline; text-decoration-color:var(--accent-sub); text-underline-offset:3px}
 a:hover{text-decoration-color:var(--accent)}
 /* Sublinhado é para link dentro de texto corrido. Botão, item de menu e
    imagem são superfícies clicáveis — sublinhar só suja. */
 .btn,.aba,.slot,.add,.card .t,.detalhe-imagem,.login-logo,.rowmain,.navtopo-marca{text-decoration:none}
-:focus-visible{outline:2px solid var(--accent); outline-offset:2px; border-radius:6px}
+:focus-visible{outline:2px solid var(--zen-focus); outline-offset:2px; border-radius:6px}
 [hidden]{display:none !important}
 @media (prefers-reduced-motion: reduce){*{animation:none !important; transition:none !important}}
 

@@ -725,7 +725,7 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
    ===================================================================== */
 /* As cores das equipes: fundo pálido e tinta escura no Dia, o inverso na Noite. */
 :root{
-  --eq-azul:#2f5fe0; --eq-azul-soft:#e7edff;
+  --eq-azul:var(--zen-link); --eq-azul-soft:var(--zen-selected);
   --eq-verde:#1f8a4c; --eq-verde-soft:#def7e6;
   --eq-laranja:#c2600e; --eq-laranja-soft:#fff0e0;
   --eq-rosa:#c0266c; --eq-rosa-soft:#ffe6f0;
@@ -734,7 +734,7 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
   --eq-cinza:#5b647a; --eq-cinza-soft:#eceef2;
 }
 :root[data-tema="noite"]{
-  --eq-azul:#7ea2ff; --eq-azul-soft:#16213f;
+  --eq-azul:var(--zen-link); --eq-azul-soft:var(--zen-selected);
   --eq-verde:#5fd38d; --eq-verde-soft:#142a1b;
   --eq-laranja:#f0a35c; --eq-laranja-soft:#2e1f10;
   --eq-rosa:#ff86b8; --eq-rosa-soft:#30141f;

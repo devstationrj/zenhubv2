@@ -1,0 +1,47 @@
+/* Zen Plus 3.0 — referência visual Zen Seguros, não manual oficial de marca.
+   Fonte única dos tons institucionais e superfícies. Estados e mídia separados. */
+:root {
+  --zen-brand:#0755c5;
+  --zen-brand-cyan:#009fdc;
+  --zen-brand-secondary:#2563ce;
+  --zen-brand-gradient:linear-gradient(120deg,var(--zen-brand-cyan),var(--zen-brand));
+  --zen-bg:#f5f8fc;
+  --zen-surface:#ffffff;
+  --zen-raised:#eef4fb;
+  --zen-selected:#e7f1ff;
+  --zen-hover:#dce9f8;
+  --zen-border:#dce2e8;
+  --zen-border-strong:#748297;
+  --zen-text:#17212d;
+  --zen-text-secondary:#344359;
+  --zen-muted:#526174;
+  --zen-action:#0755c5;
+  --zen-action-hover:#0646a5;
+  --zen-action-text:#ffffff;
+  --zen-link:#0755c5;
+  --zen-focus:#0755c5;
+  --zen-focus-shadow:0 0 0 3px rgba(7,85,197,.24);
+  --zen-chart:#0755c5;
+  --zen-space-1:4px;--zen-space-2:8px;--zen-space-3:12px;--zen-space-4:16px;
+  --zen-space-5:24px;--zen-space-6:32px;
+  --zen-radius-control:10px;--zen-radius-panel:12px;
+}
+:root[data-tema="noite"]{
+  --zen-bg:#0b111b;
+  --zen-surface:#131d2b;
+  --zen-raised:#1a283a;
+  --zen-selected:#17345c;
+  --zen-hover:#213c60;
+  --zen-border:#34445b;
+  --zen-border-strong:#8190a4;
+  --zen-text:#f1f5f9;
+  --zen-text-secondary:#d6dfeb;
+  --zen-muted:#b3bfd0;
+  --zen-action:#2563ce;
+  --zen-action-hover:#1e54b5;
+  --zen-action-text:#ffffff;
+  --zen-link:#8cbcff;
+  --zen-focus:#8cbcff;
+  --zen-focus-shadow:0 0 0 3px rgba(140,188,255,.28);
+  --zen-chart:#60a5fa;
+}

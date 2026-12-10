@@ -32,6 +32,8 @@ test("07.7: dashboard, exportação, TV Full HD/4K e revogação em navegador",a
  assert.equal(await painel.locator('[data-ti-kpi="total"]').textContent(),"3");
  for(const tema of ["dia","noite"]){
   await painel.evaluate(v=>window.ZenTema.escolher(v),tema);
+  const tokens=await painel.evaluate(()=>{const s=getComputedStyle(document.documentElement);return {brand:s.getPropertyValue("--zen-brand").trim(),fundo:s.getPropertyValue("--ground").trim(),accent:s.getPropertyValue("--accent").trim()};});
+  if(tokens.brand){assert.equal(tokens.brand,"#0755c5");assert.equal(tokens.fundo,tema==="dia"?"#f5f8fc":"#0b111b");assert.equal(tokens.accent,tema==="dia"?"#0755c5":"#2563ce");}
   await painel.screenshot({path:out+"/dashboard-"+tema+".png",fullPage:true});
  }
  const download= painel.waitForEvent("download");await painel.locator('[data-insights-export="xlsx"]').click();await (await download).saveAs(out+"/zen-insights.xlsx");

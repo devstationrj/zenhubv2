@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-br" data-tema="noite">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>{{ titulo }}</title><link rel="stylesheet" href="{{ estatico('css/insights-tv.css') }}"><script src="{{ estatico('js/insights-tv.js') }}" defer></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>{{ titulo }}</title><link rel="stylesheet" href="{{ estatico('css/zen-brand.css') }}"><link rel="stylesheet" href="{{ estatico('css/insights-tv.css') }}"><script src="{{ estatico('js/insights-tv.js') }}" defer></script></head>
 <body>
 <header class="tv-header"><div><span class="tv-brand">ZEN INSIGHTS</span><h1>Modo TV</h1></div><div class="tv-controls"><button type="button" data-tv-prev aria-label="Painel anterior">Anterior</button><button type="button" data-tv-pause aria-pressed="false">Pausar</button><button type="button" data-tv-next aria-label="Próximo painel">Próximo</button><button type="button" data-tv-full>Tela cheia</button>{% if tv_dedicada %}<form method="post" action="/contas/sair/"><input type="hidden" name="_csrf" value="{{ csrf }}"><button type="submit">Encerrar sessão</button></form>{% else %}<a href="{{ volta }}">Sair</a>{% endif %}</div></header>
 <p data-tv-status class="tv-status" role="status" hidden></p>

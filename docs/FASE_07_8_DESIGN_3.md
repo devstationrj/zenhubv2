@@ -1,0 +1,9 @@
+# Zen Plus Design 3.0 — 07.8.1
+
+A referência é o azul institucional da Zen Seguros (captura fornecida pelo solicitante). As cores são aproximações propostas, não uma identidade oficial homologada.
+
+Marca: #0755C5, ciano #009FDC e secundário #2563CE. Claro com fundo #F5F8FC, escuro #0B111B. O ciano compõe gradientes e elementos decorativos, não texto branco pequeno sem contraste. Estados verde/amarelo/vermelho mantêm função semântica. O tema compartilhado continua usando a preferência ZenTema existente.
+
+Tokens em frontend/static/css/zen-brand.css; painel, navegação, cartões, Meetings (inclusive externo), Insights TV e cabeçalho de XLSX herdam a marca. Não redesenhar mídia, papel, whiteboard, status ou ícones de segurança indiscriminadamente. Componentes ainda serão refinados por módulo. Contraste automatizado dos pares principais não é certificação WCAG.
+
+Próximas etapas: App Shell, Início unificado, Trabalho, Comunicação, Chamados, Biblioteca, Pessoas, Insights, Administração, formulários, microinterações, responsividade e homologação. Preservar ACLs, dados e links antigos. Nenhum merge ou deploy desta branch sem CI e revisão.
