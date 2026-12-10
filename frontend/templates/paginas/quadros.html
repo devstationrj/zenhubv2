@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% from "parciais/_acoes.html" import acao with context %}
 {% block classe_da_pagina %}pagina-quadros{% endblock %}
-{% block conteudo %}
+{% block conteudo %}{% set modulo_shell="Trabalho" %}{% set modulo_atual="tarefas" %}{% include "parciais/_modulo-nav.html" %}
+
 {#
   A aba Demandas: os quadros da pessoa e os que compartilharam com ela. A lista
   acompanha o assunto "meus-quadros:<conta>" — quando alguém compartilha um

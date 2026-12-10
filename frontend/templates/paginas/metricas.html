@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% block conteudo %}
+{% block conteudo %}{% set modulo_shell="Insights" %}{% set modulo_atual="canais" %}{% include "parciais/_modulo-nav.html" %}
+
 <div class="sectionhead centro">
   <p>Números das plataformas, buscados sozinhos. Escolha uma integração.</p>
   {% if tem_automatica and pode_editar %}

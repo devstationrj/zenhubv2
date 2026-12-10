@@ -1,0 +1,25 @@
+{# Destinos reais, autorizados pelas rotas existentes. #}
+{% set acesso_corp = corp and (corp.setor or corp_pleno) %}
+{% macro destino(href,nome,chave,atual) %}<a href="{{ href }}" {% if atual == chave %}aria-current="page"{% endif %}>{{ nome }}</a>{% endmacro %}
+<nav class="zen-module-nav" {% if modulo_shell == "Biblioteca" %}data-file-sections{% endif %} data-module-nav="{{ modulo_shell }}" aria-label="Seções de {{ modulo_shell }}">
+<span class="zen-module-label">{{ modulo_shell }}</span><div class="zen-module-tabs">
+{% if modulo_shell == "Trabalho" %}
+{% if ve_aba("demandas") %}{{ destino(url("demandas"),"Minhas tarefas","tarefas",modulo_atual) }}{% endif %}
+{% if acesso_corp %}{{ destino(url("corporativo"),"Meu setor" if not corp_pleno else "Setores","setor",modulo_atual) }}{% endif %}
+{% if ve_aba("influenciadores") %}{{ destino(url("influenciadores"),"Influenciadores","influenciadores",modulo_atual) }}{% endif %}
+{% if ve_aba("perfis") %}{{ destino(url("perfis"),"Perfis institucionais","perfis",modulo_atual) }}{% endif %}
+{% elif modulo_shell == "Comunicação" %}
+{% if ve_aba("chat") %}{{ destino(url("chat"),"Conversas","conversas",modulo_atual) }}{{ destino("/chat/reunioes/","Reuniões","reunioes",modulo_atual) }}{% endif %}
+{% elif modulo_shell == "Biblioteca" %}
+{% if ve_aba("arquivos") %}{{ destino(url("arquivos"),"Arquivos gerais","documentos",modulo_atual) }}{% endif %}
+{% if ve_aba("mural") %}{{ destino("/conhecimento/","Conhecimento","wiki",modulo_atual) }}{% endif %}
+{% if ve_aba("chat") %}{{ destino("/chat/reunioes/biblioteca/","Materiais de reuniões","materiais",modulo_atual) }}{{ destino("/chat/reunioes/historico/","Histórico de apresentações","historico",modulo_atual) }}{% endif %}
+{% elif modulo_shell == "Insights" %}
+{% if acesso_corp %}{{ destino(url("corp_insights"),"Indicadores corporativos","corporativo",modulo_atual) }}{% endif %}
+{% if ve_aba("metricas") %}{{ destino(url("metricas"),"Métricas de canais","canais",modulo_atual) }}{% endif %}
+{% elif modulo_shell == "Administração" %}
+{% if ve_aba("administracao") and pode_administrar %}{{ destino(url("administracao"),"Gestão da plataforma","gestao",modulo_atual) }}{% endif %}
+{% if ve_aba("conexoes") %}{{ destino(url("conexoes"),"Integrações","integracoes",modulo_atual) }}{% endif %}
+{% endif %}</div>
+{% if modulo_shell == "Trabalho" and acesso_corp and modulo_atual == "tarefas" %}<a class="btn primary zen-module-action" href="{{ url('corporativo') }}?aba=nova">Nova solicitação</a>{% endif %}
+</nav>

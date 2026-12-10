@@ -8,7 +8,8 @@
   e o que exatamente falta no .env.
 #}
 
-{% block conteudo %}
+{% block conteudo %}{% set modulo_shell="Administração" %}{% set modulo_atual="integracoes" %}{% include "parciais/_modulo-nav.html" %}
+
 
 <div class="sectionhead centro">
   <p>As chaves ficam no <code>.env</code>, fora do git. Nenhuma aparece aqui.</p>

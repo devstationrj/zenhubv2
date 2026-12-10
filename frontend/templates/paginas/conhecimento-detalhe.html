@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block estilos %}<link rel="stylesheet" href="{{ estatico('css/corporativo.css') }}">{% endblock %}
-{% block conteudo %}
+{% block conteudo %}{% set modulo_shell="Biblioteca" %}{% set modulo_atual="wiki" %}{% include "parciais/_modulo-nav.html" %}
+
 <div class="zen-quick"><a class="btn zen-action-secondary" href="/conhecimento/">Voltar à Wiki</a></div>
 <section class="panel"><header><h2>{{ a.titulo }}</h2></header><div class="body"><p class="tip">{{ categorias[a.categoria] }} · {{ setor_nome }} · Versão {{ revisao }}{% if not atual %} (histórica){% endif %}</p><div class="detalhe-texto">{{ a.conteudo | linebreaks }}</div>
 {% if atual %}{% if leu %}<p role="status">Leitura confirmada nesta versão.</p>{% else %}<form method="post" action="/conhecimento/{{ a.id }}/leitura/"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="versao" value="{{ revisao }}"><button class="btn zen-action-secondary" type="submit">Confirmar leitura</button></form>{% endif %}{% endif %}

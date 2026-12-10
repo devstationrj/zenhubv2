@@ -8,9 +8,9 @@
 {# Duas visões (04/11/2026): a minha equipe (o organograma do próprio setor) e a
    empresa inteira (o mesmo organograma da Administração, para todo mundo ver; quem
    administra arrasta as pessoas entre as equipes ali mesmo). #}
-<nav class="equipe-visoes" aria-label="Visão da equipe">
+<nav class="equipe-visoes zen-people-nav" data-module-nav="Pessoas" aria-label="Seções de Pessoas">
   <a class="btn {% if ver != 'empresa' %}primary{% endif %}" href="{{ url('equipe') }}" {% if ver != 'empresa' %}aria-current="page"{% endif %}>Minha equipe</a>
-  <a class="btn {% if ver == 'empresa' %}primary{% endif %}" href="{{ url('equipe') }}?ver=empresa" {% if ver == 'empresa' %}aria-current="page"{% endif %}>Toda a empresa</a>
+  <a class="btn {% if ver == 'empresa' %}primary{% endif %}" href="{{ url('equipe') }}?ver=empresa" {% if ver == 'empresa' %}aria-current="page"{% endif %}>Organograma da empresa</a>
 </nav>
 {% if ver == 'empresa' %}
 {% if pode_organograma %}

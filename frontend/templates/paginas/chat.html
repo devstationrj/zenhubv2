@@ -11,7 +11,8 @@
   Sem JavaScript, o formulário envia e a página volta à mesma conversa.
 #}
 {% block classe_da_pagina %}pagina-chat{% endblock %}
-{% block conteudo %}
+{% block conteudo %}{% set modulo_shell="Comunicação" %}{% set modulo_atual="conversas" %}{% include "parciais/_modulo-nav.html" %}
+
 {% if erro_chat %}<div class="form-erro-geral" role="alert"><p>{{ erro_chat }}</p></div>{% endif %}
 <div class="chat {% if not atual %}so-lista{% endif %}" data-chat {% if atual %}data-conversa="{{ atual.id }}"{% endif %}>
   <aside class="chat-lista" data-chat-lista aria-label="Conversas">
