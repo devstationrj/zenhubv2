@@ -36,11 +36,20 @@ test("Insights agrega chamados sem duplicar problemas e respeita o escopo de lei
   const r=await b[quem].get(periodo);assert.match(r.texto,new RegExp('data-insights-perfil="'+modo+'"'));assert.match(r.texto,/Volume mensal/);
   if(quem==="diretor")assert.match(r.texto,/Setores solicitantes/);else assert.doesNotMatch(r.texto,/Setores solicitantes/);
  }
+ const tv=periodo+"&modo=tv";
+ for(const quem of ["diretor","gestor","prestador"]){
+  const r=await b[quem].get(tv);assert.equal(r.status,200);assert.match(r.texto,/data-tv-payload/);assert.match(r.texto,/data-tv-slide="sla"/);assert.doesNotMatch(r.texto,/Título privado da fixture|Descrição privada da fixture|meta name="usuario-id"|chat-rapido/);
+ }
+ assert.equal((await b.fin.get(tv)).status,403);
+ assert.equal((await b.gestor.get(tv+"&setor=cadastro")).status,404);
+ assert.match((await b.diretor.get(periodo)).texto,/data-insights-tv-link/);
+ assert.doesNotMatch((await b.fin.get(periodo)).texto,/data-insights-tv-link/);
  assert.equal((await b.gestor.get(periodo+"&setor=cadastro")).status,404);
  assert.equal((await b.diretor.get("/chamados/?aba=pendentes")).status,403);
  assert.equal((await b.prestador.get("/chamados/?aba=pendentes")).status,200);
  await s.banco.executar("DELETE FROM core_ti_acesso WHERE usuario_id=?",[ids.prestador]);
  await conferir("prestador",{total:0});
+ assert.equal((await b.prestador.get(tv)).status,403);
 });
 
 test("tempos e SLA usam amostras válidas, prazo inclusivo, atraso ativo e horas corridas",()=>{
