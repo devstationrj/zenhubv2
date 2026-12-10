@@ -144,9 +144,11 @@ export function registrarCorporativo(app,{banco,config}){
     return res.redirect(303,url("corp_detalhe",id));
   });
   app.get(ROTAS.corp_insights,exigirLogin,acesso,async(req,res)=>{
+    if(["setor","inicio","fim","modo","exportar"].some(k=>req.query[k]!==undefined&&typeof req.query[k]!=="string"))return falha(res,"Filtro inválido.");
+    if(["inicio","fim"].some(k=>req.query[k]&& !dataValida(req.query[k])))return falha(res,"Período inválido.");
     const formato=req.query.exportar;
-    if(formato!==undefined&&(!["csv","xlsx"].includes(formato)||req.query.modo==="tv"))return falha(res,"Formato de exportação inválido.");
     if(req.tvDedicada&&formato!==undefined)return falha(res,"Conta TV não exporta relatórios.",403);
+    if(formato!==undefined&&(!["csv","xlsx"].includes(formato)||req.query.modo==="tv"))return falha(res,"Formato de exportação inválido.");
     const global=pleno(req.corp),setores=global?SETORES:SETORES.filter(s=>s.id===req.corp.setor);
     const filtro=texto(req.query.setor,30)||(!global?req.corp.setor:"");
     if(filtro&&!setores.some(s=>s.id===filtro))return req.tvDedicada?res.status(404).type("text/plain").send("Setor não autorizado."):naoEncontrado(res);

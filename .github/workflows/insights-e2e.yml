@@ -1,0 +1,37 @@
+name: Zen Insights — homologação
+on:
+  push:
+    branches: [feat/07-1-insights-chamados, demo-ux-ui-2.0]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: insights-e2e-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm install --prefix e2e --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.56.1
+      - run: npm exec --prefix e2e -- playwright install --with-deps chromium
+      - name: Navegador, TV Full HD e 4K, exportação
+        run: node --test --test-timeout=180000 e2e/insights.spec.mjs
+      - name: Abrir XLSX com leitor independente (somente CI)
+        run: |
+          python3 -m venv /tmp/zen-insights-reader
+          /tmp/zen-insights-reader/bin/pip install openpyxl==3.1.5
+          /tmp/zen-insights-reader/bin/python e2e/insights-xlsx.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: insights-evidencias-sinteticas
+          path: e2e/artifacts/insights/
+          retention-days: 7
+          if-no-files-found: ignore

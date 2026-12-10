@@ -33,7 +33,7 @@
       const importado=document.importNode(novo,true);
       painel.replaceWith(importado);painel=importado;
       mostrar(Math.max(0,slides().findIndex(s=>s.getAttribute("data-tv-slide")===atual)));
-      formatar();restaurar();
+      formatar();if(!document.hidden)restaurar();
     }catch{ocultar("Não foi possível atualizar os indicadores. Dados ocultos até a reconexão.");}
     finally{clearTimeout(timeout);ocupado=false;}
   }

@@ -20,7 +20,10 @@ let origin,restored;
 const start=Date.now();
 try{
  for(const db of [src,dst])call(["createdb","-U","central",db]);
- origin=connect(src);await migrar(origin);await popularDemoCorporativa(origin,{senha:"Fixture-Local!2026#A",senhaAdmin:"Fixture-Admin!2026#B",umaVez:true});
+ // Senhas descartáveis, independentes dos nomes das contas (inclusive admin).
+ // A parte aleatória decimal evita coincidência com palavras de logins/nomes.
+ const senhaFixture=()=>"Q!7"+BigInt("0x"+randomBytes(24).toString("hex")).toString(10)+"z";
+ origin=connect(src);await migrar(origin);await popularDemoCorporativa(origin,{senha:senhaFixture(),senhaAdmin:senhaFixture(),umaVez:true});
  const count=async b=>Promise.all(["auth_user","core_corp_demanda","core_corp_perfil","migracoes_node"].map(async table=>Number((await b.um("SELECT COUNT(*) AS n FROM "+table)).n)));
  const expected=await count(origin);assert.equal(expected[1],50);assert.ok(expected[0]>=10);await origin.fechar();origin=null;
  const dump=call(["pg_dump","-U","central","--format=custom","--no-owner","--no-acl",src]);const attachment=Buffer.from("Anexo sintético independente para verificar integridade.");
