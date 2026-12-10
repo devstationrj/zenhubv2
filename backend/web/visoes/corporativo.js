@@ -2,6 +2,7 @@ import { ROTAS,url } from "../rotas.js";
 import { exigirLogin } from "../seguranca.js";
 import { idDe,naoEncontrado,hojeDaEmpresa } from "./comum.js";
 import { somarDias } from "../../dominio/tempo.js";
+import { indicadoresChamados } from "../../dominio/insights-chamados.js";
 import { METAS_PRAZO,podeAprovar,SETORES,ESTADOS,PRIORIDADES,TRANSICOES,setorValido,nomeSetor,pleno,opera,ve,ativo,indicadores,dataValida } from "../../dominio/corporativo.js";
 
 const texto=(x,n)=>typeof x==="string"?x.trim().slice(0,n):"";
@@ -151,6 +152,8 @@ export function registrarCorporativo(app,{banco,config}){
     const registros=all.filter(d=>!filtro||d.destino===filtro);
     const paines=setores.filter(s=>!filtro||s.id===filtro).map(s=>({...s,...indicadores(all.filter(d=>d.destino===s.id),hoje,inicio,fim)}));
     const criticas=registros.filter(d=>ativo(d)&&d.prazo&&d.prazo<hoje).sort((a,b)=>a.prazo.localeCompare(b.prazo)).slice(0,10);
-    return res.renderizar("paginas/corporativo-insights.html",{criticas,...comum(req,"insights","Zen Insights"),k:indicadores(registros,hoje,inicio,fim),paines,filtro,setores_visiveis:setores,inicio,fim,hoje});
+    const chamados=await indicadoresChamados(banco,req.usuario,req.corp,{inicio,fim,setor:texto(req.query.setor,30)});
+    res.set("Cache-Control","private, no-store");
+    return res.renderizar("paginas/corporativo-insights.html",{chamados,criticas,...comum(req,"insights","Zen Insights"),k:indicadores(registros,hoje,inicio,fim),paines,filtro,setores_visiveis:setores,inicio,fim,hoje});
   });
 }

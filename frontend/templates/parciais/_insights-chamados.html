@@ -1,0 +1,13 @@
+<section class="panel" data-insights-chamados aria-labelledby="insights-chamados-titulo">
+<header><div><h2 id="insights-chamados-titulo">Chamados de TI</h2><p class="tip">{{ chamados.escopo }}</p></div></header>
+<div class="body">
+<div class="corp-kpis">{% for id,label,valor in [["total","Chamados registrados",chamados.total],["ativos","Ativos",chamados.ativos],["resolvidos","Aguardando fechamento",chamados.resolvidos],["fechados","Fechados",chamados.fechados],["cancelados","Cancelados",chamados.cancelados]] %}
+<article class="registro-card zen-kpi"><span class="zen-kpi-label">{{ label }}</span><strong class="zen-kpi-value" data-ti-kpi="{{ id }}">{{ valor }}</strong></article>
+{% endfor %}</div>
+<p class="tip">Solicitações e incidentes criados no período (datas UTC), por estado atual. Problemas vinculados não são contados novamente. O filtro de setor, quando aplicado, usa o perfil atual do solicitante. A visão é agregada e não autoriza acesso à operação de chamados.</p>
+<div class="corp-grid">
+{% for titulo,itens in [["Estados",chamados.estados],["Tipos",chamados.tipos],["Prioridades",chamados.prioridades],["Categorias",chamados.categorias],["Filas responsáveis",chamados.filas]] %}
+<section class="registro-card corp-metricas"><h3>{{ titulo }}</h3>{% for item in itens %}<div class="corp-row"><span>{{ item.nome }}</span><b>{{ item.total }}</b></div>{% endfor %}</section>
+{% endfor %}
+</div>
+</div></section>
