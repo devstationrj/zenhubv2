@@ -145,7 +145,7 @@ export function registrarCorporativo(app,{banco,config}){
   app.get(ROTAS.corp_insights,exigirLogin,acesso,async(req,res)=>{
     const global=pleno(req.corp),setores=global?SETORES:SETORES.filter(s=>s.id===req.corp.setor);
     const filtro=texto(req.query.setor,30)||(!global?req.corp.setor:"");
-    if(filtro&&!setores.some(s=>s.id===filtro))return naoEncontrado(res);
+    if(filtro&&!setores.some(s=>s.id===filtro))return req.tvDedicada?res.status(404).type("text/plain").send("Setor não autorizado."):naoEncontrado(res);
     const inicio=texto(req.query.inicio,10),fim=texto(req.query.fim,10),hoje=hojeDaEmpresa(config);
     if(inicio&&!dataValida(inicio)||fim&&!dataValida(fim)||inicio&&fim&&inicio>fim)return falha(res,"Período inválido.");
     const all=(await lista(req.corp)).filter(d=>opera(req.corp,d));

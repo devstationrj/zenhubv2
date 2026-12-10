@@ -137,6 +137,7 @@ export function criarApp(deps) {
     req.tvDedicada=tv;
     if(req.path===ROTAS.sair&&req.method==="POST")return next();
     if(Number(tv.ativo)!==1)return res.status(403).type("text/plain").send("Exibição TV desativada. Contate a TI.");
+    if(req.usuario.senha_provisoria&&req.path===ROTAS.senha_propria&&["GET","POST"].includes(req.method))return next();
     if(req.method==="GET"&&(req.path==="/"||req.path===ROTAS.entrar||req.path===ROTAS.corp_insights&&req.query.modo===undefined))return res.redirect(303,ROTAS.corp_insights+"?modo=tv");
     if(req.method==="GET"&&req.path===ROTAS.corp_insights&&req.query.modo==="tv")return next();
     return res.status(403).type("text/plain").send("Conta exclusiva de exibição TV.");
@@ -162,6 +163,8 @@ export function criarApp(deps) {
       req.corp={setor:req.tvDedicada.setor,papel:"gestor"};
       req.veAba=()=>false;
       res.locals.csrf=req.sessao?.csrf??"";
+      res.locals.usuario=req.usuario;
+      res.locals.senha_provisoria=Boolean(req.usuario.senha_provisoria);
       res.locals.ve_aba=req.veAba;
       return next();
     }

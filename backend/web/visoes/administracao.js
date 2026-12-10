@@ -82,8 +82,8 @@ export function registrarAdministracao(app, ctx) {
     if(!id||id===Number(req.usuario.id)||!["ativar","revogar"].includes(acao)||acao==="ativar"&&!SETORES.some(s=>s.id===setor))return res.sendStatus(400);
     const ok=await banco.transacao(async tx=>{
       const alvo=await contas.carregarUsuario(tx,id);
-      if(!alvo||!alvo.is_active||alvo.is_superuser||podeAdministrar(alvo))return false;
       if(acao==="revogar")return Boolean((await tx.executar("UPDATE core_insights_tv SET ativo=0,atualizado_em=? WHERE usuario_id=?",[new Date().toISOString(),id])).alterados);
+      if(!alvo||!alvo.is_active||alvo.is_superuser||podeAdministrar(alvo))return false;
       const perfil=await tx.um("SELECT papel FROM core_corp_perfil WHERE usuario_id=?",[id]);
       if(perfil&&perfil.papel!=="colaborador"||await tx.um("SELECT usuario_id FROM core_ti_acesso WHERE usuario_id=? LIMIT 1",[id]))return false;
       await tx.executar("INSERT INTO core_insights_tv(usuario_id,setor,ativo,atualizado_em) VALUES (?,?,1,?) ON CONFLICT(usuario_id) DO UPDATE SET setor=excluded.setor,ativo=1,atualizado_em=excluded.atualizado_em",[id,setor,new Date().toISOString()]);
