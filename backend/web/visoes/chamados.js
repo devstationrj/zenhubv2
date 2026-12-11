@@ -4,7 +4,7 @@ import { idDe, naoEncontrado } from "./comum.js";
 import { podeMexerNaConta } from "../../dominio/permissoes.js";
 import { carregarUsuario } from "../../dominio/contas.js";
 import { nomeParaMostrar } from "../uploads.js";
-import { CATEGORIAS, IMPACTOS, TRANSICOES_TI, papeisTI, SETORES, ACESSOS, ESTADOS, TIPOS, finalizado, setorValido, atende, podeVer, prioridade, SLA, prazo, filtroVisivel } from "../../dominio/chamados.js";
+import { CATEGORIAS, IMPACTOS, TRANSICOES_TI, papeisTI, SETORES, ACESSOS, ESTADOS, TIPOS, finalizado, setorValido, atende, podeVer, prioridade, SLA, prazo, filtroVisivel, motivosEscalonamento } from "../../dominio/chamados.js";
 
 const texto=(v,n)=>typeof v==="string"?v.trim().slice(0,n):"";
 const agora=()=>new Date().toISOString();
@@ -36,17 +36,18 @@ export function registrarChamados(app,{banco,registrar}){
     const fila=lista.filter(c=>setor(c)&&c.tipo!=="problema"&&!c.finalizado);
     const pendentes=fila.filter(c=>!c.responsavel_id);
     const andamento=fila.filter(c=>c.responsavel_id);
+    const escalonados=fila.map(c=>({...c,escalonamento:motivosEscalonamento(c)})).filter(c=>c.escalonamento.length).sort((a,b)=>String(a.prioridade).localeCompare(String(b.prioridade))||b.escalonamento.length-a.escalonamento.length||a.criado_em.localeCompare(b.criado_em));
     const resolvidos=lista.filter(c=>c.status==="resolvido"&&(setor(c)||Number(c.solicitante_id)===Number(req.usuario.id))&&c.tipo!=="problema");
     pendentes.sort((a,b)=>String(a.prioridade).localeCompare(String(b.prioridade))||a.criado_em.localeCompare(b.criado_em));
     const problemas=lista.filter(c=>setor(c)&&c.tipo==="problema"&&!c.finalizado);
     const historico=lista.filter(c=>c.finalizado);
     return {
       tabs:[{id:"visao",nome:"Visão geral"},{id:"novo",nome:"Novo chamado"},{id:"meus",nome:"Meus chamados",total:meus.length},
-        ...(roles.length?[{id:"pendentes",nome:"Pendentes",total:pendentes.length},{id:"andamento",nome:"Em atendimento",total:andamento.length},{id:"problemas",nome:"Problemas",total:problemas.length}]:[]),
+        ...(roles.length?[{id:"pendentes",nome:"Pendentes",total:pendentes.length},{id:"andamento",nome:"Em atendimento",total:andamento.length},{id:"escalonados",nome:"Escalonados",total:escalonados.length},{id:"problemas",nome:"Problemas",total:problemas.length}]:[]),
         {id:"resolvidos",nome:"Aguardando fechamento",total:resolvidos.length},{id:"historico",nome:"Histórico",total:historico.length},
         ...(roles.length?[{id:"indicadores",nome:"Indicadores"}]:[]),
         ...(req.usuario.is_superuser?[{id:"permissoes",nome:"Permissões"}]:[])],
-      meus,pendentes,andamento,problemas,historico,resolvidos,fila
+      meus,pendentes,andamento,escalonados,problemas,historico,resolvidos,fila
     };
   };
   app.get(ROTAS.chamados,exigirLogin,async(req,res)=>{

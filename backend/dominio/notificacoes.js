@@ -10,9 +10,11 @@ import { enviarPush } from "./push.js";
 import { carregarUsuario } from "./contas.js";
 import { agoraParaBanco } from "./tempo.js";
 import { pleno, perfilCorporativo } from "./corporativo.js";
+import { motivosEscalonamento,papeisTI } from "./chamados.js";
+import { abasDaConta,abasLiberadas,veAba } from "./configuracao.js";
 
-const TIPOS_NO_SINO = ["agenda", "demanda", "corp_prazo"];
-export const tiposVisiveis = req => TIPOS_NO_SINO.filter(t=>t==="corp_prazo"?Boolean(req.corp&&(req.corp.setor||pleno(req.corp))&&!req.tvDedicada):req.veAba(t==="demanda"?"demandas":"agenda"));
+const TIPOS_NO_SINO = ["agenda", "demanda", "corp_prazo", "ti_escalonamento"];
+export const tiposVisiveis = req => TIPOS_NO_SINO.filter(t=>t==="corp_prazo"?Boolean(req.corp&&(req.corp.setor||pleno(req.corp))&&!req.tvDedicada):req.veAba(t==="ti_escalonamento"?"chamados":t==="demanda"?"demandas":"agenda"));
 /** "tipo IN (...)" so com os tipos pedidos (os que a conta ve); sem nenhum valido, nada. */
 const soTipos = (tipos) => {
   const t = (tipos ?? TIPOS_NO_SINO).filter((x) => TIPOS_NO_SINO.includes(x));
@@ -32,8 +34,15 @@ async function visiveisPara(banco, usuarioId, linhas) {
   const acessos = new Map();
   const perfil=linhas.some(n=>n.tipo==="corp_prazo")?await perfilCorporativo(banco,usuarioId):null;
   const corpPermitido=Boolean(perfil&&(perfil.setor||pleno(perfil))&&!usuario.senha_provisoria&&!(await banco.um("SELECT usuario_id FROM core_insights_tv WHERE usuario_id=?",[usuarioId])));
+  const gestao=linhas.some(n=>n.tipo==="ti_escalonamento")&&!usuario.senha_provisoria&&!(await banco.um("SELECT usuario_id FROM core_insights_tv WHERE usuario_id=?",[usuarioId]))&&(await papeisTI(banco,usuario)).includes("gestao_ti")&&veAba(usuario,"chamados",await abasDaConta(banco,usuario,await abasLiberadas(banco)));
   const visiveis = [];
   for (const n of linhas) {
+    if(n.tipo==="ti_escalonamento"){
+      if(!gestao||!n.id)continue;
+      const c=await banco.um("SELECT c.*,e.etapa,e.marco FROM core_ti_escalonamento e JOIN core_ti_chamado c ON c.id=e.chamado_id WHERE e.notificacao_id=? AND e.usuario_id=?",[n.id,usuarioId]);
+      if(c&&motivosEscalonamento(c).some(m=>m.etapa===c.etapa&&m.marco===c.marco)&&n.link==="/chamados/"+c.id+"/")visiveis.push(n);
+      continue;
+    }
     if(n.tipo==="corp_prazo"){
       if(!corpPermitido||!n.id)continue;
       const d=await banco.um("SELECT d.id,d.destino FROM core_corp_lembrete l JOIN core_corp_demanda d ON d.id=l.demanda_id WHERE l.notificacao_id=? AND l.usuario_id=? AND d.responsavel_id=? AND d.prazo=l.prazo AND d.estado NOT IN ('concluida','cancelada')",[n.id,usuarioId,usuarioId]);
@@ -50,7 +59,7 @@ async function visiveisPara(banco, usuarioId, linhas) {
         const { acessoPeloCartao } = await import("./quadros.js");
         acessos.set(chave, Boolean(await acessoPeloCartao(banco, usuario, Number(demanda[1]))));
       } else if(reuniao) {
-        acessos.set(chave,Boolean(await banco.um("SELECT a.id FROM core_meet_agenda a WHERE a.id=? AND (a.host_id=? OR EXISTS (SELECT 1 FROM core_meet_convite c WHERE c.reuniao_id=a.id AND c.usuario_id=?))",[reuniao[1],usuarioId,usuarioId])));
+        acessos.set(chave,Boolean(await banco.um("SELECT a.id FROM core_meet_agenda a WHERE a.id=? AND a.oculta_agenda=0 AND (a.host_id=? OR EXISTS (SELECT 1 FROM core_meet_convite c WHERE c.reuniao_id=a.id AND c.usuario_id=?))",[reuniao[1],usuarioId,usuarioId])));
       } else {
         const { alcanceDaAgenda, detalheDoItem } = await import("./consultas.js");
         acessos.set(chave, Boolean(await detalheDoItem(banco, Number(agenda[1]), alcanceDaAgenda(usuario))));
@@ -66,7 +75,7 @@ async function visiveisPara(banco, usuarioId, linhas) {
  * `dados` = { tipo, texto, link }. Devolve quantas foram criadas.
  */
 export async function notificar(banco, hub, contas, { tipo, texto, link = "" }, { exceto = null } = {}) {
-  if (!TIPOS_NO_SINO.includes(tipo)||tipo==="corp_prazo") return 0;
+  if (!TIPOS_NO_SINO.includes(tipo)||["corp_prazo","ti_escalonamento"].includes(tipo)) return 0;
   const destino = [...new Set(contas.map(Number).filter((id) => Number.isInteger(id) && id > 0 && id !== exceto))];
   if (!destino.length) return 0;
   const agora = agoraParaBanco();

@@ -5,7 +5,7 @@
   <div class="zen-ticket-toolbar" data-module-nav="Chamados">
 <nav class="projeto-abas ti-abas zen-ticket-tabs" aria-label="Acompanhamento de chamados">{% for t in tabs %}{% if t.id == "visao" or t.id == "meus" or t.id == "resolvidos" or t.id == "historico" %}<a href="{{ url('chamados') }}?aba={{ t.id }}" {% if t.id == tab %}aria-current="page"{% endif %}>{{ "Resumo" if t.id == "visao" else t.nome }}{% if t.total is defined %}<span class="ti-contagem">{{ t.total }}</span>{% endif %}</a>{% endif %}{% endfor %}</nav>
 <a class="btn primary" href="{{ url('chamados') }}?aba=novo" {% if tab == "novo" %}aria-current="page"{% endif %}>Novo chamado</a></div>
-{% if prestador or usuario.is_superuser %}<nav class="projeto-abas ti-abas zen-ticket-tabs zen-ticket-operacao" aria-label="Operação autorizada de chamados">{% for t in tabs %}{% if t.id == "pendentes" or t.id == "andamento" or t.id == "problemas" or t.id == "indicadores" or t.id == "permissoes" %}<a href="{{ url('chamados') }}?aba={{ t.id }}" {% if t.id == tab %}aria-current="page"{% endif %}>{{ t.nome }}{% if t.total is defined %}<span class="ti-contagem">{{ t.total }}</span>{% endif %}</a>{% endif %}{% endfor %}</nav>{% endif %}
+{% if prestador or usuario.is_superuser %}<nav class="projeto-abas ti-abas zen-ticket-tabs zen-ticket-operacao" aria-label="Operação autorizada de chamados">{% for t in tabs %}{% if t.id == "pendentes" or t.id == "andamento" or t.id == "escalonados" or t.id == "problemas" or t.id == "indicadores" or t.id == "permissoes" %}<a href="{{ url('chamados') }}?aba={{ t.id }}" {% if t.id == tab %}aria-current="page"{% endif %}>{{ t.nome }}{% if t.total is defined %}<span class="ti-contagem">{{ t.total }}</span>{% endif %}</a>{% endif %}{% endfor %}</nav>{% endif %}
   {% if prestador and tab != "permissoes" %}
   <p class="ti-contexto">Prestador de suporte · {% for s in areas %}{{ s.nome }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
   {% endif %}
@@ -84,6 +84,7 @@
     {% endfor %}
     </div>
   {% else %}
+    {% if tab == "escalonados" %}<p class="tip">Chamados P1 ou com SLA vencido nas suas filas autorizadas. A Gestão de TI recebe avisos internos deduplicados. O responsável continua sendo definido pelo atendimento.</p>{% endif %}
     {% if tab == "problemas" %}
     <section class="panel"><header><h2>Registrar problema</h2><span class="hint">Investigação de causa comum a vários incidentes.</span></header><div class="body">
       <form class="ti-form" method="post" action="{{ url('criar_chamado') }}">
@@ -96,7 +97,7 @@
     </div></section>
     {% endif %}
     <section class="panel">
-      <header><h2>{% if tab == "pendentes" %}Caixa de chamados pendentes{% elif tab == "andamento" %}Atendimentos em andamento{% elif tab == "problemas" %}Problemas em investigação{% elif tab == "resolvidos" %}Resolvidos · aguardando fechamento{% elif tab == "historico" %}Histórico{% else %}Meus chamados ativos{% endif %}</h2>
+      <header><h2>{% if tab == "pendentes" %}Caixa de chamados pendentes{% elif tab == "andamento" %}Atendimentos em andamento{% elif tab == "escalonados" %}Chamados escalonados{% elif tab == "problemas" %}Problemas em investigação{% elif tab == "resolvidos" %}Resolvidos · aguardando fechamento{% elif tab == "historico" %}Histórico{% else %}Meus chamados ativos{% endif %}</h2>
       <span class="hint">{{ linhas | length }} registros{% if tab == "historico" %} · resolvidos, fechados e cancelados{% endif %}</span></header>
       <div class="body">{% include "parciais/_ti-lista.html" %}</div>
     </section>

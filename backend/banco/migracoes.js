@@ -544,6 +544,12 @@ export const MIGRACOES = [
   {id:"0075_reunioes_remover_agenda",descricao:"Remoção de reuniões da agenda sem apagar histórico de apresentações.",async aplicar(tx){
     await tx.executarDdl(["ALTER TABLE core_meet_agenda ADD COLUMN oculta_agenda integer NOT NULL DEFAULT 0 CHECK(oculta_agenda IN (0,1))"]);
   }},
+  {id:"0076_ti_escalonamento",descricao:"Alertas idempotentes de escalonamento para Gestão de TI, sem alterar a classificação.",async aplicar(tx){
+    await tx.executarDdl([
+      "CREATE TABLE core_ti_escalonamento (chamado_id integer NOT NULL REFERENCES core_ti_chamado(id) ON DELETE CASCADE, usuario_id integer NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE, etapa varchar(20) NOT NULL CHECK(etapa IN ('p1','resposta','solucao')), marco varchar(40) NOT NULL, notificacao_id integer UNIQUE REFERENCES core_notificacao(id) ON DELETE SET NULL, criado bigint NOT NULL, PRIMARY KEY(chamado_id,usuario_id,etapa,marco))",
+      "CREATE INDEX idx_ti_escalonamento_usuario ON core_ti_escalonamento(usuario_id,notificacao_id)"
+    ]);
+  }},
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

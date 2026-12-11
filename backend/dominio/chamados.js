@@ -44,3 +44,14 @@ export function filtroVisivel(usuario,acessos){
   const own="(c.solicitante_id = ? AND c.tipo <> 'problema')";
   return setores.length?{sql:own+" OR c.setor IN ("+setores.map(()=>"?").join(",")+")",args:[usuario.id,...setores]}:{sql:own,args:[usuario.id]};
 }
+
+/** Escalonamento informativo. SLA permanece em horas corridas, inclusive aguardando usuário. */
+export function motivosEscalonamento(c,agora=Date.now()){
+ if(!c||c.tipo==="problema"||finalizado(c)||!["triagem","em_atendimento","aguardando_usuario"].includes(c.status))return [];
+ const motivos=[];
+ const vencido=p=>typeof p==="string"&&Number.isFinite(Date.parse(p))&&Date.parse(p)<agora;
+ if(c.prioridade==="P1"&&c.criado_em)motivos.push({etapa:"p1",marco:c.criado_em,nome:"P1 crítico"});
+ if(!c.primeira_resposta_em&&vencido(c.prazo_resposta))motivos.push({etapa:"resposta",marco:c.prazo_resposta,nome:"Primeira resposta vencida"});
+ if(vencido(c.prazo_solucao))motivos.push({etapa:"solucao",marco:c.prazo_solucao,nome:"Solução vencida"});
+ return motivos;
+}

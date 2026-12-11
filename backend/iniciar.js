@@ -11,6 +11,7 @@ import { criarGoogleAgenda } from "./integracoes/google-agenda.js";
 import { iniciarAgendador } from "./integracoes/agendador.js";
 import { iniciarRecorrencias } from "./dominio/recorrencias.js";
 import { iniciarLembretesCorporativos } from "./dominio/lembretes-corporativos.js";
+import { iniciarEscalonamentoTI } from "./dominio/escalonamento-ti.js";
 import { criarPainelDasConversas } from "./integracoes/rd_conversas.js";
 import { criarPainelDoMarketing } from "./integracoes/rd_marketing.js";
 import { criarFunilDoCrm } from "./integracoes/rd_crm.js";
@@ -69,6 +70,7 @@ export async function iniciar({
 
   const recorrencias=iniciarRecorrencias({banco,fuso:config.fuso,registrar,ativo:agendar||config.homologacao===true});
   const lembretesCorp=iniciarLembretesCorporativos({banco,hub,fuso:config.fuso,registrar,ativo:agendar||config.homologacao===true});
+  const escalonamentoTI=iniciarEscalonamentoTI({banco,hub,registrar,ativo:agendar||config.homologacao===true});
   const lembretes=iniciarLembretes({banco,hub,fuso:config.fuso,registrar,ativo:agendar||config.homologacao===true});
   const googleAgenda = criarGoogleAgenda({banco,config:config.googleAgenda,fuso:config.fuso,agendar:config.googleAgenda?.agendar!==false,registrar});
   hub.observarPublicacoes(assunto=>{if(assunto==="agenda")googleAgenda.avisarAlteracao();});
@@ -96,6 +98,7 @@ export async function iniciar({
     });
     await recorrencias.parar();
     await lembretesCorp.parar();
+    await escalonamentoTI.parar();
     await lembretes.parar();
     await googleAgenda.parar();
     await banco.fechar();
