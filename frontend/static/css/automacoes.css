@@ -1,0 +1,18 @@
+/* Editor declarativo — utiliza os mesmos tokens dos temas claro e escuro. */
+.auto-editor,.auto-form,.auto-preview{display:grid;gap:14px;min-width:0}
+.auto-trigger{border:1px solid var(--line);border-radius:var(--r);padding:14px;min-width:0}
+.auto-trigger>summary{cursor:pointer;font-weight:600;padding:4px;min-height:44px}
+.auto-trigger[open]>summary{margin-bottom:12px}
+.auto-flow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);align-items:stretch;gap:8px;min-width:0}
+.auto-node{min-width:0;display:flex;flex-direction:column;gap:9px;border:1px solid var(--line);border-radius:var(--r);padding:14px;background:var(--surface-2);overflow-wrap:anywhere}
+.auto-node p{margin:0}.auto-node small,.auto-preview small{color:var(--ink-2);font-size:12px}
+.auto-node-head{display:flex;align-items:center;gap:8px}
+.auto-step{display:grid;place-items:center;width:26px;height:26px;flex:none;border-radius:50%;background:var(--zen-selected);color:var(--ink);font-weight:600}
+.auto-arrow{align-self:center;color:var(--ink-2);font-size:20px}
+.auto-node select,.auto-preview select{width:100%;min-width:0;max-width:100%}
+.auto-preview{border:1px solid var(--line);border-radius:var(--r);padding:14px;justify-items:start}
+.auto-preview[hidden]{display:none}.auto-preview h3,.auto-preview p{margin:0;overflow-wrap:anywhere}
+.auto-preview .field{width:100%;max-width:460px}.auto-preview [role=status]{min-height:1.5em}
+.auto-flow-saved{margin:10px 0}.auto-flow-saved .auto-node{padding:10px}
+@media(max-width:1100px){.auto-flow{grid-template-columns:minmax(0,1fr)}.auto-arrow{justify-self:center;transform:rotate(90deg)}}
+@media(max-width:600px){.auto-node,.auto-trigger,.auto-preview{padding:10px}.auto-preview .btn,.auto-form select{min-height:44px}}

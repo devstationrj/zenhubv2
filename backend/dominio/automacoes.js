@@ -18,7 +18,7 @@ const definicao=r=>{
  if(!g||!campo||!acao||!escolha(campo.valores,r.valor)||!escolha(acao.valores,r.alvo))return null;
  return {g,campo,acao};
 };
-const autorizado=async (tx,ator)=>Boolean(Number.isSafeInteger(ator)&&ator>0&&await tx.um("SELECT u.id FROM auth_user u WHERE u.id=? AND u.is_active=1 AND u.is_superuser=1 AND NOT EXISTS (SELECT 1 FROM core_insights_tv t WHERE t.usuario_id=u.id)",[ator]));
+const autorizado=async (tx,ator)=>Boolean(Number.isSafeInteger(ator)&&ator>0&&await tx.um("SELECT u.id FROM auth_user u WHERE u.id=? AND u.is_active=1 AND u.senha_provisoria=0 AND u.is_superuser=1 AND NOT EXISTS (SELECT 1 FROM core_insights_tv t WHERE t.usuario_id=u.id)",[ator]));
 // Função pura: o evento vem do simulador, não de um webhook ou entrada de código.
 export function avaliarAutomacao(regra,evento){
  const d=definicao(regra);

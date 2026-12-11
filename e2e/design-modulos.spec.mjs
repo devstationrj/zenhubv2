@@ -25,6 +25,20 @@ test("Design 3.0: navegação por módulo e responsividade em viewport real",asy
    assert.ok(await dist.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
    assert.equal(await dist.locator("select[name=responsavel_id]").inputValue(),"");
    await p.screenshot({path:out+"/distribuicao-"+w+".png"});
+   assert.equal((await p.goto(s.base+"/administracao/automacoes/")).status(),200);
+   const editor=p.locator("[data-auto-form]").first();
+   await editor.locator("[data-auto-preview]").waitFor();
+   await editor.locator("select[name=condicao]").selectOption("categoria:internet");
+   await editor.locator("select[name=proposta]").selectOption("sugerir_fila:infraestrutura");
+   assert.match(await editor.locator("[data-auto-frase]").innerText(),/Internet/);
+   await editor.locator("[data-auto-valor]").selectOption("categoria:internet");
+   await editor.locator("[data-auto-testar]").click();
+   assert.match(await editor.locator("[data-auto-resultado]").innerText(),/Condição atendida/);
+   await editor.locator("[data-auto-valor]").selectOption("categoria:sistemas");
+   await editor.locator("[data-auto-testar]").click();
+   assert.match(await editor.locator("[data-auto-resultado]").innerText(),/Condição não atendida/);
+   assert.ok(await editor.locator(".auto-flow").evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+   await p.screenshot({path:out+"/automacoes-"+w+".png"});
    for(const [url,grupo] of [["/demandas/","Trabalho"],["/trabalho/","Trabalho"],["/chat/","Comunicação"],["/chat/reunioes/","Comunicação"],["/chamados/?aba=meus","Chamados"],["/arquivos/","Biblioteca"],["/conhecimento/","Biblioteca"],["/insights/","Insights"],["/metricas/","Marketing"],["/influenciadores/","Marketing"],["/perfis/","Marketing"],["/administracao/","Administração"],["/conexoes/","Administração"]]){
      assert.equal((await p.goto(s.base+url)).status(),200,url);
      if(url==="/metricas/"){

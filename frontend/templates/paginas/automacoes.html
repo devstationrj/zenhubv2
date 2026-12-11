@@ -1,20 +1,28 @@
 {% extends "base.html" %}
+{% block estilos %}<link rel="stylesheet" href="{{ estatico('css/automacoes.css') }}"><script src="{{ estatico('js/automacoes-editor.js') }}" defer></script>{% endblock %}
 {% block conteudo %}{% set modulo_shell="Administração" %}{% set modulo_atual="automacoes" %}{% include "parciais/_modulo-nav.html" %}
 {% include "parciais/_recorrencias.html" %}
 <section class="panel"><header><h2>Motor de automações</h2><span class="pill">Simulação</span></header><div class="body"><p>Defina um gatilho, uma condição e uma proposta de ação. As regras abaixo são rascunhos: simulá-las não modifica chamados ou demandas e não envia avisos. As rotinas recorrentes acima, quando ativadas, criam demandas reais. Somente superusuários podem configurar e simular.</p></div></section>
-<section class="panel"><header><h2>Nova regra</h2></header><div class="body">
+<section class="panel" data-auto-editor><header><h2>Construtor visual</h2><span class="pill">Rascunho</span></header><div class="body auto-editor">
+<p class="tip">Escolha um gatilho e monte a regra. A prévia é apenas uma demonstração no navegador; a simulação de um rascunho salvo registra o resultado no histórico.</p>
 {% for g in catalogo %}
-<details {% if loop.first %}open{% endif %}><summary>{{ g.nome }}</summary>
-<form class="form-pagina zen-form-standard" method="post" action="{{ url('automacao_criar') }}">
+<details class="auto-trigger" {% if loop.first %}open{% endif %}><summary>{{ g.nome }}</summary>
+<form class="form-pagina zen-form-standard auto-form" data-auto-form method="post" action="{{ url('automacao_criar') }}">
 <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="gatilho" value="{{ g.id }}">
 <label class="field"><span>Nome da regra</span><input name="nome" maxlength="100" required placeholder="Ex.: Internet — encaminhar à infraestrutura"></label>
-<label class="field"><span>Se a condição for</span><select name="condicao" required>{% for c in g.campos %}<optgroup label="{{ c.nome }}">{% for v in c.valores %}<option value="{{ c.id }}:{{ v.id }}">{{ v.nome }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
-<label class="field"><span>Então sugerir</span><select name="proposta" required>{% for a in g.acoes %}<optgroup label="{{ a.nome }}">{% for v in a.valores %}<option value="{{ a.id }}:{{ v.id }}">{{ v.nome }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+<div class="auto-flow" aria-label="Fluxo da regra">
+<section class="auto-node"><div class="auto-node-head"><span aria-hidden="true" class="auto-step">1</span><strong>Quando</strong></div><p>{{ g.nome }}</p><small>Gatilho</small></section>
+<span class="auto-arrow" aria-hidden="true">→</span>
+<section class="auto-node"><div class="auto-node-head"><span aria-hidden="true" class="auto-step">2</span><strong>Se</strong></div><label class="field"><span>Condição de igualdade</span><select name="condicao" required>{% for c in g.campos %}<optgroup label="{{ c.nome }}">{% for v in c.valores %}<option value="{{ c.id }}:{{ v.id }}">{{ v.nome }}</option>{% endfor %}</optgroup>{% endfor %}</select></label><small data-auto-condicao></small></section>
+<span class="auto-arrow" aria-hidden="true">→</span>
+<section class="auto-node"><div class="auto-node-head"><span aria-hidden="true" class="auto-step">3</span><strong>Então</strong></div><label class="field"><span>Proposta de ação</span><select name="proposta" required>{% for a in g.acoes %}<optgroup label="{{ a.nome }}">{% for v in a.valores %}<option value="{{ a.id }}:{{ v.id }}">{{ v.nome }}</option>{% endfor %}</optgroup>{% endfor %}</select></label><small data-auto-proposta></small></section>
+</div>
+<div class="auto-preview" data-auto-preview hidden><h3>Prévia local</h3><p data-auto-frase></p><label class="field"><span>Valor fictício da condição</span><select data-auto-valor aria-label="Valor fictício da condição"></select></label><button type="button" class="btn" data-auto-testar>Testar prévia</button><p data-auto-resultado role="status" aria-live="polite">Escolha um valor para testar.</p><small>Não salva nem executa a regra e não gera histórico.</small></div>
 <div class="form-acoes"><button class="btn primary" type="submit">Salvar rascunho</button></div></form></details>
 {% endfor %}</div></section>
 <section class="panel"><header><h2>Regras cadastradas</h2><span class="hint">100 mais recentes</span></header><div class="body">
 {% for r in regras %}
-<article class="registro-card"><div class="registro-cabecalho"><h3>{{ r.nome }}</h3><span class="pill">{% if r.arquivado %}Arquivada{% else %}Rascunho{% endif %}</span></div><p>{{ r.gatilho_nome }} · {{ r.campo_nome }} = {{ r.valor_nome }}</p><p>{{ r.acao_nome }}: {{ r.alvo_nome }}</p>
+<article class="registro-card"><div class="registro-cabecalho"><h3>{{ r.nome }}</h3><span class="pill">{% if r.arquivado %}Arquivada{% else %}Rascunho{% endif %}</span></div><div class="auto-flow auto-flow-saved" aria-label="Fluxo salvo"><div class="auto-node"><small>Quando</small><strong>{{ r.gatilho_nome }}</strong></div><span class="auto-arrow" aria-hidden="true">→</span><div class="auto-node"><small>Se</small><strong>{{ r.campo_nome }} = {{ r.valor_nome }}</strong></div><span class="auto-arrow" aria-hidden="true">→</span><div class="auto-node"><small>Então</small><strong>{{ r.acao_nome }}: {{ r.alvo_nome }}</strong></div></div>
 {% if not r.arquivado %}<form method="post" action="{{ url('automacao_simular',r.id) }}" class="form-pagina zen-form-standard">
 <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="chave" value="{{ r.chave }}">
 <label class="field"><span>Valor fictício de {{ r.campo_nome }}</span><select name="valor" required>{% for v in r.valores %}<option value="{{ v.id }}">{{ v.nome }}</option>{% endfor %}</select></label>
