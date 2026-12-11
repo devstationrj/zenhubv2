@@ -38,3 +38,23 @@ test("06.2: menu institucional conserva escopo e rotas de Marketing e TI",async 
  assert.equal((await browsers["nav-fin"].get("/chamados/?aba=pendentes")).status,403);
  assert.equal((await browsers["nav-ti"].get("/chamados/?aba=pendentes")).status,200);
 });
+
+test("07.9: superusuário de Administração da demo vê Marketing sem ampliar acesso setorial",async t=>{
+ const s=await subir();t.after(()=>s.encerrar());
+ for(const [login,superusuario,setor,papel,grupo] of [
+  ["mkt-demo-admin",true,null,"administracao","Administracao"],
+  ["mkt-ti-admin",true,"ti","colaborador","Administracao"],
+  ["mkt-admin-comum",false,null,"administracao","Administracao"],
+  ["mkt-ti-comum",false,"ti","colaborador","Marketing"],
+ ]){
+  const id=await s.criarConta(login,grupo,{superusuario});
+  await s.banco.inserir("core_corp_perfil",{usuario_id:id,setor,papel},{retorno:null});
+  const b=s.navegador();await b.entrar(login);
+  const inicio=await b.get("/meu-dia/");assert.equal(inicio.status,200,login);
+  const menu=inicio.texto.match(/<nav class="navtopo-abas"[\s\S]*?<\/nav>/)?.[0]||"";
+  assert.equal(menu.includes('title="Marketing"'),superusuario,login);
+  for(const destino of ["/marketing/","/marketing/?parcial=principal","/metricas/","/influenciadores/","/perfis/"]){
+   assert.equal((await b.get(destino)).status,superusuario?200:404,login+" "+destino);
+  }
+ }
+});

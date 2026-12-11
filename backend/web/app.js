@@ -190,7 +190,8 @@ export function criarApp(deps) {
         if(!req.usuario || req.usuario.senha_provisoria)return false;
         if(aba==="equipe"&&req.podeOrganograma)return true;
         if(["chat","agenda"].includes(aba)&&req.corp&&(req.corp.setor||pleno(req.corp)))return true;
-        if(req.corp&&!pleno(req.corp)&&req.corp.setor!=="marketing"&&["metricas","influenciadores","perfis"].includes(aba))return false;
+        // A restrição setorial não revoga a autorização de um superusuário.
+        if(!req.usuario.is_superuser&&req.corp&&!pleno(req.corp)&&req.corp.setor!=="marketing"&&["metricas","influenciadores","perfis"].includes(aba))return false;
         return veAba(req.usuario,aba,efetivas);
       };
       req.veAba = res.locals.ve_aba;
