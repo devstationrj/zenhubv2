@@ -11,7 +11,7 @@
     {{ s.nome }}{% if s.id == "pedidos" and pedidos | length %}<span class="admin-secao-count" aria-label="{{ pedidos | length }} pedidos pendentes">{{ pedidos | length }}</span>{% endif %}
   </a>
 {% endfor %}
-{% if usuario.is_superuser %}<a href="/administracao/monitoramento/" class="admin-secao">Monitoramento da TI</a>{% endif %}
+{% if usuario.is_superuser %}<a href="/administracao/monitoramento/" class="admin-secao">Monitoramento da TI</a><a href="{{ url('automacoes') }}" class="admin-secao">Automações</a>{% endif %}
 </nav>
 <div class="admin-secao-conteudo" data-admin-secao="{{ secao_admin }}">
 {% if secao_admin == "pessoas" %}

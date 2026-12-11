@@ -518,6 +518,14 @@ export const MIGRACOES = [
       "CREATE TABLE core_insights_tv (usuario_id integer PRIMARY KEY REFERENCES auth_user(id) ON DELETE CASCADE, setor varchar(30) NOT NULL, ativo smallint NOT NULL DEFAULT 1 CHECK(ativo IN (0,1)), atualizado_em text NOT NULL)"
     ]);
   }},
+  {id:"0072_automacoes_base",descricao:"Regras declarativas em rascunho e simulações auditáveis, sem efeitos reais.",async aplicar(tx){
+    await tx.executarDdl([
+      "CREATE TABLE core_automacao_regra (id varchar(36) PRIMARY KEY, nome varchar(100) NOT NULL, gatilho varchar(30) NOT NULL CHECK(gatilho IN ('chamado_aberto','demanda_recebida')), campo varchar(30) NOT NULL, valor varchar(40) NOT NULL, acao varchar(30) NOT NULL CHECK(acao IN ('sugerir_prioridade','sugerir_fila')), alvo varchar(40) NOT NULL, criado_por integer REFERENCES auth_user(id) ON DELETE SET NULL, criado bigint NOT NULL, arquivado bigint, arquivado_por integer REFERENCES auth_user(id) ON DELETE SET NULL)",
+      "CREATE TABLE core_automacao_simulacao (id varchar(36) PRIMARY KEY, regra_id varchar(36) NOT NULL REFERENCES core_automacao_regra(id) ON DELETE RESTRICT, ator_id integer REFERENCES auth_user(id) ON DELETE SET NULL, valor varchar(40) NOT NULL, corresponde integer NOT NULL CHECK(corresponde IN (0,1)), criado bigint NOT NULL)",
+      "CREATE INDEX idx_automacao_simulacao_regra ON core_automacao_simulacao(regra_id,criado)",
+      "CREATE INDEX idx_automacao_simulacao_criado ON core_automacao_simulacao(criado,id)"
+    ]);
+  }},
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

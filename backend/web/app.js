@@ -23,6 +23,7 @@ import {
 import { criarMotorDeTemplates } from "./templates.js";
 import { lerCorpo, nomeParaMostrar } from "./uploads.js";
 import { registrarAdministracao } from "./visoes/administracao.js";
+import { registrarAutomacoes } from "./visoes/automacoes.js";
 import { registrarChamados } from "./visoes/chamados.js";
 import { papeisTI } from "../dominio/chamados.js";
 import { perfilCorporativo, pleno } from "../dominio/corporativo.js";
@@ -305,6 +306,7 @@ export function criarApp(deps) {
   registrarAjusteDeImagem(app, ctx);
   registrarPaginas(app, ctx);
   registrarAdministracao(app, ctx);
+  registrarAutomacoes(app, ctx);
   registrarChamados(app, ctx);
   registrarCorporativo(app, ctx);
   registrarConhecimento(app, ctx);

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block conteudo %}{% set modulo_shell="Administração" %}{% set modulo_atual="automacoes" %}{% include "parciais/_modulo-nav.html" %}
+<section class="panel"><header><h2>Motor de automações</h2><span class="pill">Simulação</span></header><div class="body"><p>Defina um gatilho, uma condição e uma proposta de ação. Nesta fase, todas as regras são rascunhos: nenhum chamado ou demanda será modificado, nenhum aviso será enviado. Somente superusuários podem configurar e simular.</p></div></section>
+<section class="panel"><header><h2>Nova regra</h2></header><div class="body">
+{% for g in catalogo %}
+<details {% if loop.first %}open{% endif %}><summary>{{ g.nome }}</summary>
+<form class="form-pagina zen-form-standard" method="post" action="{{ url('automacao_criar') }}">
+<input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="gatilho" value="{{ g.id }}">
+<label class="field"><span>Nome da regra</span><input name="nome" maxlength="100" required placeholder="Ex.: Internet — encaminhar à infraestrutura"></label>
+<label class="field"><span>Se a condição for</span><select name="condicao" required>{% for c in g.campos %}<optgroup label="{{ c.nome }}">{% for v in c.valores %}<option value="{{ c.id }}:{{ v.id }}">{{ v.nome }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+<label class="field"><span>Então sugerir</span><select name="proposta" required>{% for a in g.acoes %}<optgroup label="{{ a.nome }}">{% for v in a.valores %}<option value="{{ a.id }}:{{ v.id }}">{{ v.nome }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+<div class="form-acoes"><button class="btn primary" type="submit">Salvar rascunho</button></div></form></details>
+{% endfor %}</div></section>
+<section class="panel"><header><h2>Regras cadastradas</h2><span class="hint">100 mais recentes</span></header><div class="body">
+{% for r in regras %}
+<article class="registro-card"><div class="registro-cabecalho"><h3>{{ r.nome }}</h3><span class="pill">{% if r.arquivado %}Arquivada{% else %}Rascunho{% endif %}</span></div><p>{{ r.gatilho_nome }} · {{ r.campo_nome }} = {{ r.valor_nome }}</p><p>{{ r.acao_nome }}: {{ r.alvo_nome }}</p>
+{% if not r.arquivado %}<form method="post" action="{{ url('automacao_simular',r.id) }}" class="form-pagina zen-form-standard">
+<input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="chave" value="{{ r.chave }}">
+<label class="field"><span>Valor fictício de {{ r.campo_nome }}</span><select name="valor" required>{% for v in r.valores %}<option value="{{ v.id }}">{{ v.nome }}</option>{% endfor %}</select></label>
+<div class="form-acoes"><button class="btn primary" type="submit">Simular</button></div></form>
+<form method="post" action="{{ url('automacao_arquivar',r.id) }}" class="acao-inline"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn" type="submit">Arquivar regra</button></form>{% endif %}</article>
+{% else %}<p class="empty">Nenhuma regra cadastrada. Crie um rascunho para começar.</p>{% endfor %}
+</div></section>
+<section class="panel"><header><h2>Histórico de simulações</h2><span class="hint">50 mais recentes</span></header><div class="body">
+{% for h in historico %}<article class="registro-card"><div class="registro-cabecalho"><h3>{{ h.regra_nome }}</h3><span class="pill {% if h.corresponde %}ok{% endif %}">{{ h.resultado }}</span></div><p>{{ h.campo_nome }}: {{ h.valor_nome }}{% if h.corresponde %} · Proposta: {{ h.acao_nome }} — {{ h.alvo_nome }}{% endif %}</p><small>Simulação sem efeitos · Conta #{{ h.ator_id or "excluída" }}</small></article>{% else %}<p class="empty">Nenhuma simulação registrada.</p>{% endfor %}</div></section>
+{% endblock %}
