@@ -541,6 +541,9 @@ export const MIGRACOES = [
       "CREATE INDEX idx_corp_demanda_prazo ON core_corp_demanda(prazo,estado)"
     ]);
   }},
+  {id:"0075_reunioes_remover_agenda",descricao:"Remoção de reuniões da agenda sem apagar histórico de apresentações.",async aplicar(tx){
+    await tx.executarDdl(["ALTER TABLE core_meet_agenda ADD COLUMN oculta_agenda integer NOT NULL DEFAULT 0 CHECK(oculta_agenda IN (0,1))"]);
+  }},
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

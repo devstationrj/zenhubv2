@@ -11,7 +11,7 @@ import { carregarUsuario } from "./contas.js";
 import { agoraParaBanco } from "./tempo.js";
 import { pleno, perfilCorporativo } from "./corporativo.js";
 
-export const TIPOS_NO_SINO = ["agenda", "demanda", "corp_prazo"];
+const TIPOS_NO_SINO = ["agenda", "demanda", "corp_prazo"];
 export const tiposVisiveis = req => TIPOS_NO_SINO.filter(t=>t==="corp_prazo"?Boolean(req.corp&&(req.corp.setor||pleno(req.corp))&&!req.tvDedicada):req.veAba(t==="demanda"?"demandas":"agenda"));
 /** "tipo IN (...)" so com os tipos pedidos (os que a conta ve); sem nenhum valido, nada. */
 const soTipos = (tipos) => {

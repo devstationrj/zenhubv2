@@ -19,10 +19,10 @@ export async function reunioesEntre(banco,inicio,fim,alcance){
   }
   const pessoas=alcance.colaboradores||[];
   if(modo==="conjunta"&&pessoas.length){filtro+=" AND EXISTS (SELECT 1 FROM core_meet_convite c WHERE c.reuniao_id=a.id AND c.usuario_id IN ("+pessoas.map(()=>"?").join(",")+"))";args.push(...pessoas);}
-  const rows=await banco.consultar("SELECT a.*, CASE WHEN "+convite+" THEN 1 ELSE 0 END AS convidado FROM core_meet_agenda a WHERE a.inicio>=? AND a.inicio<? AND "+filtro+" ORDER BY a.inicio",[conta,inicial,final,...args]);
+  const rows=await banco.consultar("SELECT a.*, CASE WHEN "+convite+" THEN 1 ELSE 0 END AS convidado FROM core_meet_agenda a WHERE a.oculta_agenda=0 AND a.inicio>=? AND a.inicio<? AND "+filtro+" ORDER BY a.inicio",[conta,inicial,final,...args]);
   const local=ms=>new Date(Number(ms)-10800000).toISOString();
   return rows.map(a=>{
     const inicio=local(a.inicio),fim=local(a.fim),convidado=Number(a.convidado)===1||Number(a.host_id)===Number(conta),encerrada=Number(a.encerrada)===1;
-    return {id:"reuniao-"+a.id,reuniao:true,reuniao_href:convidado&&!encerrada&&Number(a.fim)>Date.now()?"/chat/reunioes/"+a.id+"/":null,titulo:(encerrada?"Encerrada · ":"")+(convidado?a.titulo:"Reunião interna · equipe ocupada"),data:inicio.slice(0,10),hora:inicio.slice(11,16),tipo:"reuniao",tipo_rotulo:"Reunião",canal:"",canal_rotulo:"",visibilidade:"reuniao",observacoes:"Até "+fim.slice(11,16)+" (Brasília)",imagem:"",anexos:0,responsavel:"",equipes_compartilhadas:[],encerrada};
+    return {id:"reuniao-"+a.id,reuniao:true,reuniao_agenda_href:Number(a.host_id)===Number(conta)?"/agenda/reuniao/"+a.id+"/gerenciar/":null,reuniao_href:convidado&&!encerrada&&Number(a.fim)>Date.now()?"/chat/reunioes/"+a.id+"/":null,titulo:(encerrada?"Encerrada · ":"")+(convidado?a.titulo:"Reunião interna · equipe ocupada"),data:inicio.slice(0,10),hora:inicio.slice(11,16),tipo:"reuniao",tipo_rotulo:"Reunião",canal:"",canal_rotulo:"",visibilidade:"reuniao",observacoes:"Até "+fim.slice(11,16)+" (Brasília)",imagem:"",anexos:0,responsavel:"",equipes_compartilhadas:[],encerrada};
   });
 }

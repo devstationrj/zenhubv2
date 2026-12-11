@@ -11,6 +11,7 @@ import {
 } from "../../dominio/consultas.js";
 import { TIPOS_AGENDA, rotuloDe } from "../../dominio/modelos.js";
 import { pessoaDoUsuario } from "../../dominio/pessoas.js";
+import { podeAdministrar, podeEditar } from "../../dominio/permissoes.js";
 import { contextoDaAgenda, colaboradoresDisponiveis, idsColaboradores, salvarGrupoAgenda } from "../../dominio/agenda.js";
 import { convitesDaAgenda, responderConvite } from "../../dominio/agenda-confirmacoes.js";
 import { compromissoDeOrigem, extrairReferencias } from "../../dominio/integracoes-ux.js";
@@ -31,6 +32,7 @@ export function registrarAgenda(app, ctx) {
 
   /** Esta conta ve este item? (null quando nao.) */
   const itemVisivel = (req, id) => detalheDoItem(banco, id, alcanceDaAgenda(req.usuario));
+  const podeExcluir = (req,item)=>Boolean(item&&podeEditar(req.usuario)&&(podeAdministrar(req.usuario)||(req.usuario.responsavel?.id&&Number(item.responsavel_id)===Number(req.usuario.responsavel.id))));
 
   const IMAGENS_DO_ITEM = {
     chave: "itemagenda",
@@ -218,7 +220,8 @@ export function registrarAgenda(app, ctx) {
   };
   app.route(ROTAS.criar_item_agenda).get(exigirEdicao, formulario(false)).post(exigirEdicao, formulario(false));
   app.route(ROTAS.editar_item_agenda).get(exigirEdicao, formulario(true)).post(exigirEdicao, formulario(true));
-  app.route(ROTAS.excluir_item_agenda).get(exigirEdicao, fluxoDeExclusao(ctx, ficha)).post(exigirEdicao, fluxoDeExclusao(ctx, ficha));
+  const exclusao=fluxoDeExclusao(ctx,{...ficha,podeMexer:async(req,instancia)=>podeExcluir(req,await itemVisivel(req,instancia.id))});
+  app.route(ROTAS.excluir_item_agenda).get(exigirEdicao,exclusao).post(exigirEdicao,exclusao);
 
   // A tela do item: capa grande, imagens e descricao. Abrir e leitura — a
   // Diretoria tambem ve a arte do post (se o item e dela de ver).
@@ -227,7 +230,7 @@ export function registrarAgenda(app, ctx) {
     const item = id ? await itemVisivel(req, id) : null;
     if (!item) return naoEncontrado(res);
 
-    if (req.query.painel === "1") return res.renderizar("parciais/_zen_agenda_painel.html", { item, anexos: await anexosDoItem(banco, item), referencias: extrairReferencias(item.observacoes) });
+    if (req.query.painel === "1") return res.renderizar("parciais/_zen_agenda_painel.html", { item, pode_excluir_agenda:podeExcluir(req,item), anexos: await anexosDoItem(banco, item), referencias: extrairReferencias(item.observacoes) });
     return paginaOuBloco(req, res, {
       pagina: "paginas/agenda_detalhe.html",
       blocos: { corpo: "parciais/_agenda_corpo.html", ficha: "parciais/_agenda_ficha.html" },
@@ -236,6 +239,7 @@ export function registrarAgenda(app, ctx) {
         titulo: item.titulo,
         subtitulo: `${item.tipo_rotulo} · ${formatarData(item.data, "l, d/m", config.fuso)}`,
         item,
+        pode_excluir_agenda:podeExcluir(req,item),
         referencias: extrairReferencias(item.observacoes),
         anexos: await anexosDoItem(banco, item),
         aviso_imagens: AVISOS_DE_IMAGEM[req.query.imagens] ?? null,

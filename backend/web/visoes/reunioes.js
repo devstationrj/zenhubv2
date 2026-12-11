@@ -295,13 +295,34 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     if(!r||r.tipo!=="particular"||r.host!==req.usuario.id||r.chamada!=="tocando")return fail(res,"Chamada indisponível.",404);
     r.encerrada=true;if(midiaSala(r)&&r.midiaCriada)await media.encerrar(r.id).catch(()=>{void auditarMeet({ator:r.host,evento:"sala_midia_encerramento_falha",tipo:"sala",alvo:r.id,status:503});});limpar();return res.sendStatus(204);
   });
-  app.post(base+"cancelar/",auth,noCache,async(req,res)=>{
-    const r=await sala({...req,params:{sala:txt(req.body.sala,36)}},{materializar:false});
+  const cancelarSala=async(req,res,r,destino)=>{
     if(!r||r.host!==req.usuario.id)return fail(res,"Reunião indisponível.",404);
     if(midiaSala(r)&&r.midiaCriada)try{await media.encerrar(r.id);}catch{await auditarMeet({ator:Number(req.usuario.id),evento:"sala_midia_encerramento_falha",tipo:"sala",alvo:r.id,status:503});return fail(res,"Falha ao encerrar a mídia.",503);}
-    if(r.agendada){await banco.executar("UPDATE core_meet_agenda SET encerrada=1 WHERE id=? AND host_id=?",[r.id,req.usuario.id]);hub?.publicar("agenda");hub?.publicar("visao");}
+    if(r.agendada){await banco.executar("UPDATE core_meet_agenda SET encerrada=1,oculta_agenda=1 WHERE id=? AND host_id=?",[r.id,req.usuario.id]);hub?.publicar("agenda");hub?.publicar("visao");}
     const atual=salas.get(r.id);if(atual&&atual!==r){atual.encerrada=true;if(midiaSala(atual)&&atual.midiaCriada)await media.encerrar(atual.id).catch(()=>{void auditarMeet({ator:atual.host,evento:"sala_midia_encerramento_falha",tipo:"sala",alvo:atual.id,status:503});});}
-    r.encerrada=true;terminadas.set(r.id,Date.now());if(terminadas.size>2048)terminadas.delete(terminadas.keys().next().value);limpar();return res.redirect(303,base);
+    r.encerrada=true;terminadas.set(r.id,Date.now());if(terminadas.size>2048)terminadas.delete(terminadas.keys().next().value);limpar();return res.redirect(303,destino);
+  };
+  app.post(base+"cancelar/",auth,noCache,async(req,res)=>cancelarSala(req,res,await sala({...req,params:{sala:txt(req.body.sala,36)}},{materializar:false}),base));
+  // A agenda é outra entrada da mesma reunião. Apenas o organizador pode
+  // cancelar para todos ou remover uma reunião encerrada do calendário.
+  const rotaAgenda="/agenda/reuniao/:id/gerenciar/";
+  const agendaDoHost=async req=>/^[0-9a-f-]{36}$/.test(req.params.id)?banco.um("SELECT id,titulo,inicio,fim,encerrada,host_id FROM core_meet_agenda WHERE id=? AND host_id=? AND oculta_agenda=0",[req.params.id,req.usuario.id]):null;
+  app.get(rotaAgenda,exigirAba("agenda"),noCache,async(req,res)=>{
+    const a=await agendaDoHost(req);if(!a)return fail(res,"Reunião indisponível.",404);
+    const ativa=!Number(a.encerrada)&&Number(a.fim)>Date.now();
+    return res.renderizar("paginas/agenda_reuniao_gerenciar.html",{aba:"agenda",titulo:a.titulo,reuniao:a,ativa,inicio:formato(Number(a.inicio)),fim:formato(Number(a.fim)),link_sala:link(a.id)});
+  });
+  app.post(rotaAgenda,exigirAba("agenda"),noCache,async(req,res)=>{
+    const a=await agendaDoHost(req);if(!a)return fail(res,"Reunião indisponível.",404);
+    if(!Number(a.encerrada)&&Number(a.fim)>Date.now()){
+      const r=await sala({...req,params:{sala:a.id}},{materializar:false});
+      return cancelarSala(req,res,r,"/agenda/");
+    }
+    // Não apagar a reunião nem os seus registros: só a projeção na agenda.
+    const r=await banco.executar("UPDATE core_meet_agenda SET oculta_agenda=1 WHERE id=? AND host_id=? AND oculta_agenda=0 AND (encerrada=1 OR fim<=?)",[a.id,req.usuario.id,Date.now()]);
+    if(!r.alterados)return fail(res,"Reunião indisponível.",404);
+    hub?.publicar("agenda");hub?.publicar("visao");
+    return res.redirect(303,"/agenda/");
   });
   // Monitoring uses the same per-process room registry but does not mutate it.
   const monitoramento=criarMonitoramento({banco,capacidade:()=>capacidade.estado(),configurado:()=>({sfu:!!media,turn:!!config.meetTurn,limiteSalaSfu:media?MAX:0}),pendencias:()=>{let total=0;for(const sala of salas.values())total+=sala.revogacoesMidia?.size||0;return total;}});
