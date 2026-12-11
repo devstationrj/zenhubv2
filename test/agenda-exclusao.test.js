@@ -11,8 +11,10 @@ test("Agenda: excluir pelo painel, confirmação, ACL de proprietário e reuniã
  const host=await s.criarConta("agenda-dono","Marketing",{pessoa:"Dono"}),convidado=await s.criarConta("agenda-convidado","Marketing",{pessoa:"Convidado"});
  const a=s.navegador(),b=s.navegador();await a.entrar("agenda-dono");await b.entrar("agenda-convidado");
  const hoje=hojeNoFuso(s.config.fuso);
- const pessoa=(await s.banco.um("SELECT id FROM core_responsavel WHERE usuario_id=?",[host])).id;
- const id=await s.banco.inserir("core_itemagenda",{titulo:"Evento para excluir",data:hoje,hora:"13:00",tipo:"reuniao",canal:"",visibilidade:"todos",observacoes:"",imagem:"",responsavel_id:pessoa,atualizado_em:"2026-01-01 00:00:00"});
+ await a.get("/agenda/nova/");
+ const criado=await a.post("/agenda/nova/",{titulo:"Evento para excluir",data:hoje,hora:"13:00",tipo:"reuniao",canal:"",visibilidade:"todos",equipe:"",observacoes:""});
+ assert.equal(criado.status,302);
+ const id=(await s.banco.um("SELECT id FROM core_itemagenda WHERE titulo=?",["Evento para excluir"])).id;
  const rota="/agenda/"+id+"/excluir/";
  assert.match((await a.get("/agenda/"+id+"/?painel=1")).texto,/data-agenda-excluir/);
  assert.doesNotMatch((await b.get("/agenda/"+id+"/?painel=1")).texto,/data-agenda-excluir/);

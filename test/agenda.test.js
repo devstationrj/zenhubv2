@@ -122,7 +122,9 @@ describe("imagens do item da agenda", () => {
   });
 
   test("excluir o item leva as imagens do disco junto", async () => {
-    const id = await novoItem({ titulo: "Vai sumir" });
+    await editor.get("/agenda/nova/");
+    assert.equal((await editor.post("/agenda/nova/", { titulo: "Vai sumir", data: hoje, tipo: "evento", visibilidade: "pessoal", hora: "", canal: "", observacoes: "" })).status, 302);
+    const id = (await app.banco.um("SELECT id FROM core_itemagenda WHERE titulo=?", ["Vai sumir"])).id;
     await anexar(editor, id, ["x.png"]);
     const [x] = await anexos(id);
     await editor.get(`/agenda/${id}/excluir/`);
