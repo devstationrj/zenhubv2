@@ -30,8 +30,8 @@ test("06.2: menu institucional conserva escopo e rotas de Marketing e TI",async 
   assert.equal(html.includes("data-operacao-chamados"),["nav-ti","nav-dir"].includes(login));
   assert.equal(html.includes('aria-label="Marketing"'),["nav-mkt","nav-dir"].includes(login));
   const trabalho=await b.get("/trabalho/");assert.equal(trabalho.status,200);assert.match(menu(trabalho.texto),/href="\/demandas\/" title="Minhas demandas"\s+aria-current="location"/);assert.match(trabalho.texto,/data-module-nav="Trabalho"/);
-  const marketing=await b.get("/marketing/");assert.equal(marketing.status,["nav-mkt","nav-dir"].includes(login)?200:404);
-  if(marketing.status===200){assert.match(marketing.texto,/data-marketing-painel/);assert.match(menu(marketing.texto),/title="Marketing" aria-label="Marketing"\s+aria-current="page"/);}
+  const marketing=await b.get("/marketing/");assert.equal(marketing.status,["nav-mkt","nav-dir"].includes(login)?302:404);
+  if(marketing.status===302){assert.equal(marketing.local,"/metricas/");const m=await b.get(marketing.local);assert.match(m.texto,/data-metricas-palco/);assert.match(menu(m.texto),/data-shell-group="Marketing"\s+open/);}
   assert.equal((await b.get("/metricas/")).status,["nav-mkt","nav-dir"].includes(login)?200:404);
   assert.equal((await b.get("/insights/")).status,200);
  }
@@ -54,7 +54,9 @@ test("07.9: superusuário de Administração da demo vê Marketing sem ampliar a
   const menu=inicio.texto.match(/<nav class="navtopo-abas"[\s\S]*?<\/nav>/)?.[0]||"";
   assert.equal(menu.includes('title="Marketing"'),superusuario,login);
   for(const destino of ["/marketing/","/marketing/?parcial=principal","/metricas/","/influenciadores/","/perfis/"]){
-   assert.equal((await b.get(destino)).status,superusuario?200:404,login+" "+destino);
+   const resp=await b.get(destino);
+   assert.equal(resp.status,superusuario?(destino.startsWith("/marketing/")?302:200):404,login+" "+destino);
+   if(superusuario&&destino.startsWith("/marketing/"))assert.equal(resp.local,"/metricas/"+(destino.includes("?")?"?parcial=principal":""));
   }
  }
 });

@@ -7,10 +7,8 @@
 {% if ve_aba("demandas") %}{{ destino(url("demandas"),"Minhas demandas","tarefas",modulo_atual) }}{% endif %}
 {% if acesso_corp %}{{ destino(url("corporativo"),"Meu setor" if not corp_pleno else "Setores","setor",modulo_atual) }}{% endif %}
 {% elif modulo_shell == "Marketing" %}
-{{ destino(url("marketing"),"Visão geral","visao",modulo_atual) }}
 {% if ve_aba("metricas") %}{{ destino(url("metricas"),"Métricas","canais",modulo_atual) }}{% endif %}
 {% if ve_aba("influenciadores") %}{{ destino(url("influenciadores"),"Influenciadores","influenciadores",modulo_atual) }}{% endif %}
-{% if ve_aba("perfis") %}{{ destino(url("perfis"),"Perfis institucionais","perfis",modulo_atual) }}{% endif %}
 {% elif modulo_shell == "Comunicação" %}
 {% if ve_aba("chat") %}{{ destino(url("chat"),"Conversas","conversas",modulo_atual) }}{{ destino("/chat/reunioes/","Reuniões","reunioes",modulo_atual) }}{% endif %}
 {% elif modulo_shell == "Biblioteca" %}
@@ -24,5 +22,6 @@
 {% if ve_aba("administracao") and pode_administrar %}{{ destino(url("administracao"),"Gestão da plataforma","gestao",modulo_atual) }}{% endif %}
 {% if ve_aba("conexoes") %}{{ destino(url("conexoes"),"Integrações","integracoes",modulo_atual) }}{% endif %}
 {% endif %}</div>
+{% if modulo_shell == "Marketing" and ve_aba("perfis") and modulo_atual != "perfis" %}<a class="btn zen-module-action" href="{{ url('perfis') }}">Perfis institucionais</a>{% endif %}
 {% if modulo_shell == "Trabalho" and acesso_corp and modulo_atual == "tarefas" %}<a class="btn primary zen-module-action" href="{{ url('corporativo') }}?aba=nova">Nova solicitação</a>{% endif %}
 </nav>

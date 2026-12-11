@@ -16,14 +16,22 @@ test("Design 3.0: navegação por módulo e responsividade em viewport real",asy
  const out="e2e/artifacts/insights/design";await mkdir(out,{recursive:true});
  for(const [w,h] of [[1440,900],[768,1024],[390,844]]){
    await p.setViewportSize({width:w,height:h});
-   for(const [url,grupo] of [["/demandas/","Trabalho"],["/trabalho/","Trabalho"],["/chat/","Comunicação"],["/chat/reunioes/","Comunicação"],["/chamados/?aba=meus","Chamados"],["/arquivos/","Biblioteca"],["/conhecimento/","Biblioteca"],["/insights/","Insights"],["/marketing/","Marketing"],["/metricas/","Marketing"],["/influenciadores/","Marketing"],["/perfis/","Marketing"],["/administracao/","Administração"],["/conexoes/","Administração"]]){
+   for(const [url,grupo] of [["/demandas/","Trabalho"],["/trabalho/","Trabalho"],["/chat/","Comunicação"],["/chat/reunioes/","Comunicação"],["/chamados/?aba=meus","Chamados"],["/arquivos/","Biblioteca"],["/conhecimento/","Biblioteca"],["/insights/","Insights"],["/metricas/","Marketing"],["/influenciadores/","Marketing"],["/perfis/","Marketing"],["/administracao/","Administração"],["/conexoes/","Administração"]]){
      assert.equal((await p.goto(s.base+url)).status(),200,url);
-     if(url==="/marketing/"){assert.ok(await p.locator("[data-marketing-painel]").count());assert.ok(await p.locator("[data-chave=\"mkt-leads\"]").count());assert.equal(await p.locator('.navtopo-abas a[title="Marketing"][aria-current="page"]').count(),1);}
+     if(url==="/metricas/"){
+       assert.equal(await p.locator('[data-shell-group="Marketing"] .shell-subnav a').count(),2);
+       assert.equal(await p.locator('[data-module-nav="Marketing"] .zen-module-tabs a').count(),2);
+       assert.ok(await p.locator('[data-chave="leads"]').count());
+       assert.equal(await p.locator('[data-shell-group="Marketing"] a[title="Métricas"][aria-current="page"]').count(),1);
+       await p.locator('[data-seletor-fontes] a[data-fonte="meta_ads"]').first().click();
+       assert.equal(await p.locator('[data-metricas-palco]').getAttribute("data-fonte-ativa"),"meta_ads");
+       assert.ok(await p.locator('[data-chave="meta_ads-leads"]').isVisible());
+     }
      if(url==="/demandas/"){assert.equal(await p.locator('[data-shell-group="Trabalho"]').count(),0);assert.equal(await p.locator('.navtopo-abas a[title="Minhas demandas"][aria-current="page"]').count(),1);}
      const el=p.locator('[data-module-nav="'+grupo+'"]').first();await el.waitFor();
      assert.equal(await el.evaluate(n=>n.scrollWidth<=n.clientWidth+1),true,grupo+" "+w);
      if(w===390&&grupo!=="Chamados")assert.ok(await el.locator(".zen-module-tabs>a").first().evaluate(n=>n.getBoundingClientRect().height>=44),grupo+" alvo");
-     if(url==="/trabalho/"||url==="/insights/"||url==="/marketing/")await p.screenshot({path:out+"/"+grupo+"-"+w+".png"});
+     if(url==="/trabalho/"||url==="/insights/"||url==="/metricas/")await p.screenshot({path:out+"/"+grupo+"-"+w+".png"});
    }
  }
  assert.deepEqual(erros,[]);

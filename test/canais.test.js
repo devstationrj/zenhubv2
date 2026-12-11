@@ -60,7 +60,7 @@ describe("a tela de Canais foi para dentro das Metricas", () => {
     assert.equal(r.local, "/metricas/");
     const t = (await editor.get("/metricas/")).texto;
     assert.ok(!t.includes('href="/canais/"'), "nenhum link para a tela antiga");
-    assert.match(t, /href="\/marketing\/" title="Marketing" aria-label="Marketing"\s+aria-current="location"/);
+    assert.match(t, /class="aba" href="\/metricas\/" title="Métricas"\s+aria-current="page"/);
   });
 });
 

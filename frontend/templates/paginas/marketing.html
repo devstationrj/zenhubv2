@@ -1,5 +1,0 @@
-{% extends "base.html" %}
-{% block conteudo %}{% set modulo_shell="Marketing" %}{% set modulo_atual="visao" %}{% include "parciais/_modulo-nav.html" %}
-<div class="zen-mkt-hero"><div><h2>Visão geral de Marketing</h2><p>Desempenho, parceiros e conteúdo no mesmo espaço.</p></div><div class="zen-mkt-quick">{% if ve_aba("projetos") %}<a class="btn" href="{{ url('projetos') }}">Produção de conteúdo</a>{% endif %}{% if ve_aba("agenda") %}<a class="btn" href="{{ url('agenda') }}">Calendário</a>{% endif %}{% if pode_metricas %}<a class="btn primary" href="{{ url('metricas') }}">Ver métricas</a>{% endif %}</div></div>
-<div class="vivo-solto" data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="{% if pode_metricas %}canais {% endif %}{% if pode_influ %}influenciadores {% endif %}{% if pode_perfis %}perfis{% endif %}">{% include "parciais/_marketing-painel.html" %}</div>
-{% endblock %}

@@ -95,36 +95,13 @@ export function registrarPaginas(app, ctx) {
   // (por mes). Nada e digitado.
   // Graficos de montanha, uma serie cada (web/graficos.js).
 
-  // Hub de Marketing. Não é uma nova concessão de acesso: as permissões
-  // de cada fonte, cadastro e área continuam independentes.
-  app.get(ROTAS.marketing, exigirLogin, async (req,res) => {
-    const podeMetricas=req.veAba("metricas"), podeInflu=req.veAba("influenciadores"), podePerfis=req.veAba("perfis");
-    if(!podeMetricas&&!podeInflu&&!podePerfis)return naoEncontrado(res);
+  // Favoritos antigos de Marketing abrem a tela completa, não um segundo painel.
+  app.get(ROTAS.marketing, exigirLogin, (req,res) => {
+    const destino=req.veAba("metricas")?"metricas":req.veAba("influenciadores")?"influenciadores":req.veAba("perfis")?"perfis":null;
+    if(!destino)return naoEncontrado(res);
     res.set("Cache-Control","private, no-store");
-    const fontes=podeMetricas?await fontesDaConta(banco,req.usuario):new Set();
-    const fontesResumo=new Set([...fontes].filter(c=>["trafego","google_ads","rd_crm"].includes(c)));
-    const [numeros,parceiros,perfis]=await Promise.all([
-      podeMetricas?montarNumeros({banco,config,env,funil,fontes:fontesResumo}):null,
-      podeInflu?consultas.influenciadores(banco):null,
-      podePerfis?consultas.perfis(banco):null,
-    ]);
-    const rdm=fontes.has("rd_marketing")?montarMarketing(marketing?.atual()??{ligado:false},config):null;
-    const mapa=[["rd_station","rd_marketing"],["rd_crm","rd_crm"],["rd_conversas","rd_conversas"],["meta_ads","trafego"],["google_ads","google_ads"],["youtube","youtube"]];
-    const integracoes=mapa.filter(([,fonte])=>fontes.has(fonte)).map(([chave,fonte])=>{
-      const i=INTEGRACOES.find(v=>v.chave===chave);
-      return {nome:i.nome,situacao:estado(i,env)[0],href:url("metricas")+"?fonte="+(chave==="rd_station"?fonte:chave)};
-    });
-    return paginaOuBloco(req,res,{
-      pagina:"paginas/marketing.html",blocos:{principal:"parciais/_marketing-painel.html"},
-      dados:{aba:"marketing",titulo:"Marketing",subtitulo:"Campanhas, audiência e produção de conteúdo",
-        pode_metricas:podeMetricas,pode_influ:podeInflu,pode_perfis:podePerfis,
-        ve_crm:fontes.has("rd_crm"),ve_anuncios:fontes.has("trafego")||fontes.has("google_ads"),
-        ve_rd:fontes.has("rd_marketing"),rdm,numeros,integracoes,
-        parceiros_total:parceiros?.length??null,parceiros_ativos:parceiros?.filter(p=>p.status==="ativo").length??null,
-        perfis_total:perfis?.length??null,
-        proximas_entregas:parceiros?.filter(p=>p.status==="ativo"&&p.proxima_entrega&&p.proxima_entrega>=hojeDaEmpresa(config)).sort((a,b)=>String(a.proxima_entrega).localeCompare(String(b.proxima_entrega))).slice(0,5)??[],
-      }
-    });
+    if(req.query.parcial!==undefined&&req.query.parcial!=="principal")return naoEncontrado(res);
+    return res.redirect(302,url(destino)+(req.query.parcial==="principal"?"?parcial=principal":""));
   });
 
   app.get(ROTAS.metricas, exigirLogin, async (req, res) => {

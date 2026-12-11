@@ -10,7 +10,7 @@
 #}
 
 {# ------------------------------------------------- RD Station Marketing #}
-{% include "parciais/_marketing_rd.html" %}
+{% if "rd_marketing" in fontes_visiveis %}{% include "parciais/_marketing_rd.html" %}{% endif %}
 
 {# ------------------------------------------------ funil de vendas (CRM) #}
 {% if funil.ligado %}
@@ -131,7 +131,7 @@
 {% endif %}
 
 {# ------------------------------------------- atendimento (RD Conversas) #}
-{% include "parciais/_conversas.html" %}
+{% if "rd_conversas" in fontes_visiveis %}{% include "parciais/_conversas.html" %}{% endif %}
 
 {# ------------------------------------------------ canais (plataformas) #}
 <section class="metricas-secao" data-fonte="todas">
