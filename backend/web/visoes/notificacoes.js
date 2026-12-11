@@ -11,7 +11,7 @@ export function registrarNotificacoes(app, ctx) {
   const { banco, hub } = ctx;
 
   // Cada tipo do sino so aparece para quem ve a aba dele (agenda; demanda -> Demandas).
-  const tiposVisiveis = (req) => notificacoes.TIPOS_NO_SINO.filter((t) => req.veAba(t === "demanda" ? "demandas" : "agenda"));
+  const tiposVisiveis = notificacoes.tiposVisiveis;
   app.get(ROTAS.notificacoes, exigirLogin, async (req, res) => {
     const tipos = tiposVisiveis(req);
     const [lista, nao_lidas, chat_nao_lidas] = await Promise.all([

@@ -9,8 +9,10 @@
 import { enviarPush } from "./push.js";
 import { carregarUsuario } from "./contas.js";
 import { agoraParaBanco } from "./tempo.js";
+import { pleno, perfilCorporativo } from "./corporativo.js";
 
-export const TIPOS_NO_SINO = ["agenda", "demanda"];
+export const TIPOS_NO_SINO = ["agenda", "demanda", "corp_prazo"];
+export const tiposVisiveis = req => TIPOS_NO_SINO.filter(t=>t==="corp_prazo"?Boolean(req.corp&&(req.corp.setor||pleno(req.corp))&&!req.tvDedicada):req.veAba(t==="demanda"?"demandas":"agenda"));
 /** "tipo IN (...)" so com os tipos pedidos (os que a conta ve); sem nenhum valido, nada. */
 const soTipos = (tipos) => {
   const t = (tipos ?? TIPOS_NO_SINO).filter((x) => TIPOS_NO_SINO.includes(x));
@@ -28,8 +30,16 @@ async function visiveisPara(banco, usuarioId, linhas) {
   const usuario = await carregarUsuario(banco, usuarioId);
   if (!usuario?.is_active) return [];
   const acessos = new Map();
+  const perfil=linhas.some(n=>n.tipo==="corp_prazo")?await perfilCorporativo(banco,usuarioId):null;
+  const corpPermitido=Boolean(perfil&&(perfil.setor||pleno(perfil))&&!usuario.senha_provisoria&&!(await banco.um("SELECT usuario_id FROM core_insights_tv WHERE usuario_id=?",[usuarioId])));
   const visiveis = [];
   for (const n of linhas) {
+    if(n.tipo==="corp_prazo"){
+      if(!corpPermitido||!n.id)continue;
+      const d=await banco.um("SELECT d.id,d.destino FROM core_corp_lembrete l JOIN core_corp_demanda d ON d.id=l.demanda_id WHERE l.notificacao_id=? AND l.usuario_id=? AND d.responsavel_id=? AND d.prazo=l.prazo AND d.estado NOT IN ('concluida','cancelada')",[n.id,usuarioId,usuarioId]);
+      if(d&&(pleno(perfil)||perfil.setor===d.destino)&&n.link==="/trabalho/"+d.id+"/")visiveis.push(n);
+      continue;
+    }
     const demanda = n.tipo === "demanda" && /^\/demandas\/cartoes\/(\d+)\/$/.exec(n.link);
     const agenda = n.tipo === "agenda" && /^\/agenda\/(\d+)\/$/.exec(n.link);
     const reuniao = n.tipo === "agenda" && /^\/chat\/reunioes\/([0-9a-f-]{36})\/$/.exec(n.link);
@@ -56,7 +66,7 @@ async function visiveisPara(banco, usuarioId, linhas) {
  * `dados` = { tipo, texto, link }. Devolve quantas foram criadas.
  */
 export async function notificar(banco, hub, contas, { tipo, texto, link = "" }, { exceto = null } = {}) {
-  if (!TIPOS_NO_SINO.includes(tipo)) return 0;
+  if (!TIPOS_NO_SINO.includes(tipo)||tipo==="corp_prazo") return 0;
   const destino = [...new Set(contas.map(Number).filter((id) => Number.isInteger(id) && id > 0 && id !== exceto))];
   if (!destino.length) return 0;
   const agora = agoraParaBanco();
@@ -78,7 +88,7 @@ export async function listar(banco, usuarioId, { limite = 30, tipos = null } = {
 }
 
 export async function naoLidas(banco, usuarioId, { tipos = null } = {}) {
-  const linhas = await banco.consultar(`SELECT tipo, link FROM core_notificacao WHERE usuario_id = ? AND ${soTipos(tipos)} AND lida = 0`, [usuarioId]);
+  const linhas = await banco.consultar(`SELECT id, tipo, link FROM core_notificacao WHERE usuario_id = ? AND ${soTipos(tipos)} AND lida = 0`, [usuarioId]);
   return (await visiveisPara(banco, usuarioId, linhas)).length;
 }
 
@@ -103,7 +113,7 @@ export async function marcarLidas(banco, hub, usuarioId, id = null, { tipos = nu
 
 /** Abre uma notificacao: marca como lida e devolve o link (ou null se nao e desta conta). */
 export async function abrir(banco, hub, usuarioId, id, { tipos = null } = {}) {
-  const n = await banco.um(`SELECT tipo, link FROM core_notificacao WHERE usuario_id = ? AND id = ? AND ${soTipos(tipos)}`, [usuarioId, id]);
+  const n = await banco.um(`SELECT id, tipo, link FROM core_notificacao WHERE usuario_id = ? AND id = ? AND ${soTipos(tipos)}`, [usuarioId, id]);
   if (!n || !(await visiveisPara(banco, usuarioId, [n])).length) return null;
   await marcarLidas(banco, hub, usuarioId, id, { tipos });
   return n.link || "/";

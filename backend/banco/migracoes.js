@@ -534,6 +534,13 @@ export const MIGRACOES = [
       "CREATE INDEX idx_automacao_ocorrencia_criado ON core_automacao_ocorrencia(criado,rotina_id)"
     ]);
   }},
+  {id:"0074_lembretes_corporativos",descricao:"Deduplicação por demanda, responsável, prazo e estágio dos lembretes internos.",async aplicar(tx){
+    await tx.executarDdl([
+      "CREATE TABLE core_corp_lembrete (demanda_id integer NOT NULL REFERENCES core_corp_demanda(id) ON DELETE CASCADE, usuario_id integer NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE, prazo varchar(10) NOT NULL, etapa varchar(10) NOT NULL CHECK(etapa IN ('proximo','hoje','vencido')), notificacao_id integer UNIQUE REFERENCES core_notificacao(id) ON DELETE SET NULL, criado bigint NOT NULL, PRIMARY KEY(demanda_id,usuario_id,prazo,etapa))",
+      "CREATE INDEX idx_corp_lembrete_usuario ON core_corp_lembrete(usuario_id,notificacao_id)",
+      "CREATE INDEX idx_corp_demanda_prazo ON core_corp_demanda(prazo,estado)"
+    ]);
+  }},
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

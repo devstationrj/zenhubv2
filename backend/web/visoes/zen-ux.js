@@ -7,7 +7,7 @@ import { preferenciasDaVisao, organizarVisao } from "../../dominio/visao-pessoal
 import { esteiraNaVisao, alcanceNaEsteira } from "../../dominio/esteira.js";
 import { demandasNaVisao, acessoPeloCartao } from "../../dominio/quadros.js";
 import { compartilhaveis, contasParaConversar, mensagensNaoLidas } from "../../dominio/chat.js";
-import { naoLidas, TIPOS_NO_SINO } from "../../dominio/notificacoes.js";
+import { naoLidas, tiposVisiveis } from "../../dominio/notificacoes.js";
 import { papeisTI, filtroVisivel, finalizado, ESTADOS as ESTADOS_TI } from "../../dominio/chamados.js";
 import { convitesDaAgenda } from "../../dominio/agenda-confirmacoes.js";
 import { avisos as comunicadosDaEmpresa } from "../../dominio/mural.js";
@@ -42,7 +42,7 @@ const corpItem = d => item(d.titulo,(ESTADOS_CORP[d.estado]||d.estado)+" · "+(d
 export function registrarZenUx(app,{banco,config}){
   app.get(ROTAS.zen_meu_dia,exigirLogin,async(req,res)=>{
     const hoje=hojeDaEmpresa(config),u=req.usuario;
-    const tipos=TIPOS_NO_SINO.filter(t=>req.veAba(t==="demanda"?"demandas":"agenda"));
+    const tipos=tiposVisiveis(req);
     const [agenda,quadros,corp,chamados,mensagens,avisos,convites,comunicados,projetosVisiveis,esteira,preferencias]=await Promise.all([
       req.veAba("agenda")?listaDaAgenda(banco,hoje,{...alcanceDaAgenda(u),modo:"pessoal"}):null,
       req.veAba("demandas")?demandasNaVisao(banco,u,hoje,config.fuso):null,

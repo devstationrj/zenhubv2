@@ -226,7 +226,7 @@ export function criarApp(deps) {
     try {
       if (!somenteDados && req.usuario && !req.usuario.senha_provisoria && !req.query.parcial) {
         const [agenda, chat] = await Promise.all([
-          notificacoes.naoLidas(banco, req.usuario.id, { tipos: notificacoes.TIPOS_NO_SINO.filter((t) => req.veAba(t === "demanda" ? "demandas" : "agenda")) }),
+          notificacoes.naoLidas(banco, req.usuario.id, { tipos: notificacoes.tiposVisiveis(req) }),
           req.veAba("chat") ? mensagensNaoLidas(banco, req.usuario) : 0,
         ]);
         res.locals.sino_nao_lidas = agenda + (chat > 0 ? 1 : 0);
