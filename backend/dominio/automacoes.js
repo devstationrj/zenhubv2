@@ -10,7 +10,7 @@ const CATALOGO=[
  {id:"chamado_aberto",nome:"Chamado aberto",campos:[opcao("categoria","Categoria",CATEGORIAS.map(({id,nome})=>({id,nome}))),opcao("impacto","Impacto",escolhas(IMPACTOS)),opcao("tipo","Tipo",escolhas({incidente:"Incidente",solicitacao:"Solicitação"}))],acoes:[opcao("sugerir_prioridade","Sugerir prioridade",["P1","P2","P3","P4"].map(id=>({id,nome:id}))),opcao("sugerir_fila","Sugerir fila de atendimento",FILAS.map(({id,nome})=>({id,nome})))]},
  {id:"demanda_recebida",nome:"Demanda recebida",campos:[opcao("destino","Setor de destino",SETORES.map(({id,nome})=>({id,nome}))),opcao("prioridade","Prioridade informada",escolhas(PRIORIDADES))],acoes:[opcao("sugerir_prioridade","Sugerir prioridade",escolhas(PRIORIDADES))]}
 ];
-export const catalogoAutomacoes=()=>structuredClone(CATALOGO);
+const catalogoAutomacoes=()=>structuredClone(CATALOGO);
 const uuid=v=>typeof v==="string"&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(v);
 const escolha=(itens,id)=>itens?.find(i=>i.id===id);
 const definicao=r=>{
