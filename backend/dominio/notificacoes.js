@@ -50,7 +50,7 @@ async function visiveisPara(banco, usuarioId, linhas) {
     }
     if(n.tipo==="corp_prazo"){
       if(!corpPermitido||!n.id)continue;
-      const d=await banco.um("SELECT d.id,d.destino FROM core_corp_lembrete l JOIN core_corp_demanda d ON d.id=l.demanda_id WHERE l.notificacao_id=? AND l.usuario_id=? AND d.responsavel_id=? AND d.prazo=l.prazo AND d.estado NOT IN ('concluida','cancelada')",[n.id,usuarioId,usuarioId]);
+      const d=await banco.um("SELECT d.id,d.destino FROM core_corp_lembrete l JOIN core_corp_demanda d ON d.id=l.demanda_id WHERE l.notificacao_id=? AND l.usuario_id=? AND d.responsavel_id=? AND d.prazo=l.prazo AND d.estado NOT IN ('concluida','cancelada') AND NOT EXISTS (SELECT 1 FROM core_corp_aprovacao ap WHERE ap.demanda_id=d.id AND ap.estado IN ('pendente','recusada'))",[n.id,usuarioId,usuarioId]);
       if(d&&(pleno(perfil)||perfil.setor===d.destino)&&n.link==="/trabalho/"+d.id+"/")visiveis.push(n);
       continue;
     }

@@ -13,6 +13,9 @@ test("08.3: lembretes internos são idempotentes, limitados ao responsável e re
  const nova=(p,responsavel=uid,estado="recebida")=>s.banco.inserir("core_corp_demanda",{origem:"ti",destino:"ti",titulo:"Demanda privada de teste",descricao:"Descrição fictícia da atividade.",categoria:"Manutenção",prioridade:"normal",prazo:p,autor_id:uid,responsavel_id:responsavel,estado,criado_em:stamp,atualizado_em:stamp});
  const id=await nova(prazo);
  await nova(somarDias(hoje,-8));await nova(prazo,fin);await nova(prazo,uid,"concluida");await nova(null);
+ // Importação ou registro legado pode ter responsável antes da aprovação.
+ const pendente=await nova(prazo);
+ await s.banco.inserir("core_corp_aprovacao",{demanda_id:pendente,estado:"pendente"},{retorno:null});
  const rodar=dia=>processarLembretesCorporativos({banco:s.banco,hub:s.hub,fuso:s.config.fuso,agora:Date.parse(dia+"T12:00:00-03:00")});
  assert.equal((await Promise.all([rodar(hoje),rodar(hoje)])).reduce((a,b)=>a+b,0),1);
  assert.equal(await rodar(somarDias(hoje,1)),0);
@@ -30,6 +33,10 @@ test("08.3: lembretes internos são idempotentes, limitados ao responsável e re
  assert.equal(await naoLidas(s.banco,outro),0);
  await s.banco.executar("UPDATE core_corp_demanda SET responsavel_id=?,prazo=? WHERE id=?",[uid,somarDias(prazo,4),id]);
  assert.equal(await rodar(somarDias(prazo,2)),1);
+ assert.equal(await naoLidas(s.banco,uid),1);
+ await s.banco.inserir("core_corp_aprovacao",{demanda_id:id,estado:"pendente"},{retorno:null});
+ assert.equal(await naoLidas(s.banco,uid),0);
+ await s.banco.executar("DELETE FROM core_corp_aprovacao WHERE demanda_id=?",[id]);
  assert.equal(await naoLidas(s.banco,uid),1);
  await s.banco.executar("UPDATE core_corp_demanda SET estado='concluida' WHERE id=?",[id]);
  assert.equal(await naoLidas(s.banco,uid),0);
