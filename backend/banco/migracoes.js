@@ -526,6 +526,14 @@ export const MIGRACOES = [
       "CREATE INDEX idx_automacao_simulacao_criado ON core_automacao_simulacao(criado,id)"
     ]);
   }},
+  {id:"0073_demandas_recorrentes",descricao:"Rotinas explícitas, cursor de calendário e histórico idempotente de ocorrências.",async aplicar(tx){
+    await tx.executarDdl([
+      "CREATE TABLE core_automacao_recorrencia (id varchar(36) PRIMARY KEY, titulo varchar(140) NOT NULL, descricao text NOT NULL, categoria varchar(60) NOT NULL, setor varchar(30) NOT NULL, prioridade varchar(15) NOT NULL CHECK(prioridade IN ('baixa','normal','alta')), frequencia varchar(15) NOT NULL CHECK(frequencia IN ('diaria','semanal','quinzenal','mensal')), inicio varchar(10) NOT NULL, proxima varchar(10) NOT NULL, dias_prazo integer NOT NULL CHECK(dias_prazo BETWEEN 0 AND 90), autor_id integer REFERENCES auth_user(id) ON DELETE SET NULL, responsavel_id integer REFERENCES auth_user(id) ON DELETE SET NULL, ativo integer NOT NULL DEFAULT 1 CHECK(ativo IN (0,1)), motivo_pausa varchar(40), criado bigint NOT NULL, pausado bigint, pausado_por integer REFERENCES auth_user(id) ON DELETE SET NULL)",
+      "CREATE INDEX idx_automacao_recorrencia_devida ON core_automacao_recorrencia(ativo,proxima,id)",
+      "CREATE TABLE core_automacao_ocorrencia (rotina_id varchar(36) NOT NULL REFERENCES core_automacao_recorrencia(id) ON DELETE RESTRICT, data varchar(10) NOT NULL, demanda_id integer UNIQUE REFERENCES core_corp_demanda(id) ON DELETE SET NULL, resultado varchar(20) NOT NULL CHECK(resultado IN ('criada','ignorada','bloqueada')), acumuladas integer NOT NULL CHECK(acumuladas>=0), criado bigint NOT NULL, PRIMARY KEY(rotina_id,data))",
+      "CREATE INDEX idx_automacao_ocorrencia_criado ON core_automacao_ocorrencia(criado,rotina_id)"
+    ]);
+  }},
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

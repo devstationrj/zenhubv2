@@ -1,0 +1,23 @@
+<section class="panel"><header><h2>Demandas recorrentes</h2><span class="hint">Fuso da empresa · dias corridos</span></header><div class="body">
+<p>Após ativação, o sistema gera uma demanda interna por ocorrência. No retorno de uma indisponibilidade, recupera somente a ocorrência mais recente dos últimos sete dias. Nenhum chamado de TI é criado.</p>
+<form class="form-pagina zen-form-standard" method="post" action="{{ url('recorrencia_criar') }}">
+<input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="chave" value="{{ recorrencias.chave }}">
+<label class="field"><span>Título</span><input name="titulo" required minlength="8" maxlength="140"></label>
+<label class="field"><span>Descrição da atividade</span><textarea name="descricao" required minlength="15" maxlength="5000"></textarea></label>
+<label class="field"><span>Categoria</span><input name="categoria" required minlength="3" maxlength="60"></label>
+<label class="field"><span>Setor</span><select name="setor" required>{% for s in recorrencias.setores %}<option value="{{ s.id }}">{{ s.nome }}</option>{% endfor %}</select></label>
+<label class="field"><span>Responsável (do setor escolhido)</span><select name="responsavel_id" required><option value="">Escolha uma conta</option>{% for s in recorrencias.setores %}<optgroup label="{{ s.nome }}">{% for m in s.membros %}<option value="{{ m.id }}">{{ m.username }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+<label class="field"><span>Prioridade</span><select name="prioridade">{% for p in recorrencias.prioridades %}<option value="{{ p[0] }}" {% if p[0] == "normal" %}selected{% endif %}>{{ p[1] }}</option>{% endfor %}</select></label>
+<label class="field"><span>Frequência</span><select name="frequencia">{% for f in recorrencias.frequencias %}<option value="{{ f[0] }}">{{ f[1] }}</option>{% endfor %}</select></label>
+<label class="field"><span>Primeira ocorrência</span><input type="date" name="inicio" value="{{ recorrencias.hoje }}" min="{{ recorrencias.hoje }}" required></label>
+<label class="field"><span>Prazo em dias corridos após cada ocorrência</span><input type="number" name="dias_prazo" min="0" max="90" value="3" required></label>
+<label><input type="checkbox" name="confirmar" value="1" required> Autorizo a criação automática de demandas reais para este setor.</label>
+<div class="form-acoes"><button class="btn primary" type="submit">Ativar rotina</button></div></form></div></section>
+<section class="panel"><header><h2>Rotinas cadastradas</h2><span class="hint">100 mais recentes</span></header><div class="body">
+{% for r in recorrencias.rotinas %}<article class="registro-card"><div class="registro-cabecalho"><h3>{{ r.titulo }}</h3><span class="pill {% if r.ativo %}ok{% endif %}">{% if r.ativo %}Ativa{% else %}Pausada{% endif %}</span></div>
+<p>{{ r.setor_nome }} · {{ r.responsavel_nome or "Conta removida" }} · {{ r.frequencia_nome }}</p>
+{% if r.ativo %}<p>Próxima ocorrência: {{ r.proxima | data("d/m/Y") }}</p><form class="acao-inline" method="post" action="{{ url('recorrencia_pausar',r.id) }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn" type="submit">Pausar rotina</button></form>{% elif r.motivo_pausa == "acesso_revogado" %}<p class="tip">Pausada automaticamente: acesso do criador ou responsável deixou de ser válido.</p>{% else %}<p>Interrompida manualmente. Para alterar ou reativar, cadastre uma nova rotina.</p>{% endif %}</article>
+{% else %}<p class="empty">Nenhuma rotina ativa ou cadastrada.</p>{% endfor %}</div></section>
+<section class="panel"><header><h2>Ocorrências das rotinas</h2><span class="hint">50 mais recentes</span></header><div class="body">
+{% for h in recorrencias.historico %}<article class="registro-card"><h3>{{ h.titulo }}</h3><p>{{ h.data | data("d/m/Y") }} · {% if h.resultado == "criada" %}Demanda criada{% elif h.resultado == "bloqueada" %}Bloqueada por permissão{% else %}Ignorada por atraso{% endif %}{% if h.demanda_id %} · Demanda #{{ h.demanda_id }}{% endif %}</p>{% if h.acumuladas %}<small>{{ h.acumuladas }} ocorrência(s) anterior(es) não gerada(s).</small>{% endif %}</article>
+{% else %}<p class="empty">Nenhuma ocorrência processada.</p>{% endfor %}</div></section>

@@ -1,8 +1,9 @@
 import {exigirAdministracao} from "../seguranca.js";
 import {ROTAS,url} from "../rotas.js";
 import {criarRegra,simularRegra,arquivarRegra,painelAutomacoes} from "../../dominio/automacoes.js";
+import {criarRecorrencia,pausarRecorrencia,painelRecorrencias} from "../../dominio/recorrencias.js";
 
-export function registrarAutomacoes(app,{banco}){
+export function registrarAutomacoes(app,{banco,config}){
  const acesso=(req,res,next)=>req.usuario?.is_superuser&&!req.tvDedicada?next():res.sendStatus(403);
  const responder=(res,r)=>{
   if(r.negado)return res.sendStatus(403);
@@ -15,8 +16,12 @@ export function registrarAutomacoes(app,{banco}){
   const painel=await painelAutomacoes(banco,req.usuario.id);
   if(!painel)return res.sendStatus(403);
   res.set("Cache-Control","private, no-store");
-  return res.renderizar("paginas/automacoes.html",{aba:"administracao",titulo:"Automações",...painel});
+  const recorrencias=await painelRecorrencias(banco,req.usuario.id,config.fuso);
+  if(!recorrencias)return res.sendStatus(403);
+  return res.renderizar("paginas/automacoes.html",{aba:"administracao",titulo:"Automações",...painel,recorrencias});
  });
+ app.post(ROTAS.recorrencia_criar,exigirAdministracao,acesso,async(req,res)=>responder(res,await criarRecorrencia(banco,req.usuario.id,req.body,config.fuso)));
+ app.post(ROTAS.recorrencia_pausar,exigirAdministracao,acesso,async(req,res)=>responder(res,await pausarRecorrencia(banco,req.usuario.id,req.params.pk)));
  app.post(ROTAS.automacao_criar,exigirAdministracao,acesso,async(req,res)=>{
   const {nome,gatilho,condicao,proposta}=req.body??{};
   if(typeof condicao!=="string"||typeof proposta!=="string"||condicao.split(":").length!==2||proposta.split(":").length!==2)return res.sendStatus(400);

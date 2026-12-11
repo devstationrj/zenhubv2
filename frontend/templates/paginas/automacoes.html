@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block conteudo %}{% set modulo_shell="Administração" %}{% set modulo_atual="automacoes" %}{% include "parciais/_modulo-nav.html" %}
-<section class="panel"><header><h2>Motor de automações</h2><span class="pill">Simulação</span></header><div class="body"><p>Defina um gatilho, uma condição e uma proposta de ação. Nesta fase, todas as regras são rascunhos: nenhum chamado ou demanda será modificado, nenhum aviso será enviado. Somente superusuários podem configurar e simular.</p></div></section>
+{% include "parciais/_recorrencias.html" %}
+<section class="panel"><header><h2>Motor de automações</h2><span class="pill">Simulação</span></header><div class="body"><p>Defina um gatilho, uma condição e uma proposta de ação. As regras abaixo são rascunhos: simulá-las não modifica chamados ou demandas e não envia avisos. As rotinas recorrentes acima, quando ativadas, criam demandas reais. Somente superusuários podem configurar e simular.</p></div></section>
 <section class="panel"><header><h2>Nova regra</h2></header><div class="body">
 {% for g in catalogo %}
 <details {% if loop.first %}open{% endif %}><summary>{{ g.nome }}</summary>

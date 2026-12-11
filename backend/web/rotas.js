@@ -177,6 +177,8 @@ export const ROTAS = {
   administracao: "/administracao/",
   automacoes: "/administracao/automacoes/",
   automacao_criar: "/administracao/automacoes/criar/",
+  recorrencia_criar: "/administracao/automacoes/recorrencias/criar/",
+  recorrencia_pausar: "/administracao/automacoes/recorrencias/:pk/pausar/",
   automacao_simular: "/administracao/automacoes/:pk/simular/",
   automacao_arquivar: "/administracao/automacoes/:pk/arquivar/",
   criar_pessoa: "/administracao/nova/",
