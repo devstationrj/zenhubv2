@@ -39,6 +39,14 @@ test("Design 3.0: navegação por módulo e responsividade em viewport real",asy
    assert.match(await editor.locator("[data-auto-resultado]").innerText(),/Condição não atendida/);
    assert.ok(await editor.locator(".auto-flow").evaluate(n=>n.scrollWidth<=n.clientWidth+1));
    await p.screenshot({path:out+"/automacoes-"+w+".png"});
+   assert.equal((await p.goto(s.base+"/administracao/automacoes/auditoria/")).status(),200);
+   const audit=p.locator("[data-auto-audit]");await audit.waitFor();
+   assert.ok(await audit.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+   await audit.locator("select[name=tipo]").selectOption("simulacao");
+   await audit.locator("button[type=submit]").click();
+   assert.equal(new URL(p.url()).searchParams.get("tipo"),"simulacao");
+   assert.equal(await audit.locator("select[name=tipo]").inputValue(),"simulacao");
+   await p.screenshot({path:out+"/auditoria-automacoes-"+w+".png"});
    for(const [url,grupo] of [["/demandas/","Trabalho"],["/trabalho/","Trabalho"],["/chat/","Comunicação"],["/chat/reunioes/","Comunicação"],["/chamados/?aba=meus","Chamados"],["/arquivos/","Biblioteca"],["/conhecimento/","Biblioteca"],["/insights/","Insights"],["/metricas/","Marketing"],["/influenciadores/","Marketing"],["/perfis/","Marketing"],["/administracao/","Administração"],["/conexoes/","Administração"]]){
      assert.equal((await p.goto(s.base+url)).status(),200,url);
      if(url==="/metricas/"){

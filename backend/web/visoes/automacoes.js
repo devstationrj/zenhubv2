@@ -2,6 +2,7 @@ import {exigirAdministracao} from "../seguranca.js";
 import {ROTAS,url} from "../rotas.js";
 import {criarRegra,simularRegra,arquivarRegra,painelAutomacoes} from "../../dominio/automacoes.js";
 import {criarRecorrencia,pausarRecorrencia,painelRecorrencias} from "../../dominio/recorrencias.js";
+import {auditoriaAutomacoes} from "../../dominio/automacoes-auditoria.js";
 
 export function registrarAutomacoes(app,{banco,config}){
  const acesso=(req,res,next)=>req.usuario?.is_superuser&&!req.tvDedicada?next():res.sendStatus(403);
@@ -19,6 +20,13 @@ export function registrarAutomacoes(app,{banco,config}){
   const recorrencias=await painelRecorrencias(banco,req.usuario.id,config.fuso);
   if(!recorrencias)return res.sendStatus(403);
   return res.renderizar("paginas/automacoes.html",{aba:"administracao",titulo:"Automações",...painel,recorrencias});
+ });
+ app.get(ROTAS.automacoes_auditoria,exigirAdministracao,acesso,async(req,res)=>{
+  const painel=await auditoriaAutomacoes(banco,req.usuario.id,req.query.tipo,config.fuso);
+  if(painel.negado)return res.sendStatus(403);
+  if(painel.invalido)return res.sendStatus(400);
+  res.set("Cache-Control","private, no-store");
+  return res.renderizar("paginas/automacoes-auditoria.html",{aba:"administracao",titulo:"Auditoria de automações",...painel});
  });
  app.post(ROTAS.recorrencia_criar,exigirAdministracao,acesso,async(req,res)=>responder(res,await criarRecorrencia(banco,req.usuario.id,req.body,config.fuso)));
  app.post(ROTAS.recorrencia_pausar,exigirAdministracao,acesso,async(req,res)=>responder(res,await pausarRecorrencia(banco,req.usuario.id,req.params.pk)));

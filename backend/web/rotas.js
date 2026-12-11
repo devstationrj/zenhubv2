@@ -176,6 +176,7 @@ export const ROTAS = {
   chamados_permissoes: "/chamados/permissoes/",
   administracao: "/administracao/",
   automacoes: "/administracao/automacoes/",
+  automacoes_auditoria: "/administracao/automacoes/auditoria/",
   automacao_criar: "/administracao/automacoes/criar/",
   recorrencia_criar: "/administracao/automacoes/recorrencias/criar/",
   recorrencia_pausar: "/administracao/automacoes/recorrencias/:pk/pausar/",

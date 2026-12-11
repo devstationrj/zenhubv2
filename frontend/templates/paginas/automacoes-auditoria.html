@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block estilos %}<link rel="stylesheet" href="{{ estatico('css/automacoes.css') }}">{% endblock %}
+{% block conteudo %}{% set modulo_shell="Administração" %}{% set modulo_atual="automacoes" %}{% include "parciais/_modulo-nav.html" %}
+<section class="panel" data-auto-audit><header><h2>Histórico consolidado</h2><a class="btn" href="{{ url('automacoes') }}">Voltar às automações</a></header><div class="body">
+<p class="tip">Somente leitura. Exibe até {{ limite }} registros recentes do tipo selecionado, no fuso da empresa. Simulações não são ações reais. Aviso registrado não comprova entrega ou leitura.</p>
+<form class="auto-audit-tools" method="get" action="{{ url('automacoes_auditoria') }}"><label class="field"><span>Tipo de registro</span><select name="tipo">{% for t in tipos %}<option value="{{ t[0] }}" {% if t[0] == tipo %}selected{% endif %}>{{ t[1] }}</option>{% endfor %}</select></label><button class="btn primary" type="submit">Filtrar</button><a class="btn" href="{{ url('automacoes_auditoria') }}">Limpar filtro</a></form>
+<p>{{ linhas | length }} registros exibidos{% if mais %} · Existem registros anteriores; esta consulta não é uma exportação completa.{% endif %}</p>
+<div class="auto-audit-list">
+{% for r in linhas %}<article class="auto-audit-item" data-audit-tipo="{{ r.tipo }}"><div><strong>{{ r.tipo_nome }}</strong><small>{{ r.horario }}</small></div><div><strong>{{ r.resultado }}</strong>{% if r.nome %}<span>{{ r.nome }}</span>{% endif %}<small>{{ r.referencia }}</small>{% if r.detalhe %}<small>{{ r.detalhe }}</small>{% endif %}{% if r.estado_aviso %}<small>{{ r.estado_aviso }}</small>{% endif %}</div><div><small>Autor</small><span>{{ r.ator_nome }}</span>{% if r.destinatario_nome %}<small>Destinatário</small><span>{{ r.destinatario_nome }}</span>{% endif %}</div></article>
+{% else %}<p class="empty">Nenhum registro deste tipo disponível.</p>{% endfor %}
+</div>
+<p class="tip">O histórico reflete os registros ainda existentes. Falhas de processamento registradas apenas em logs e prévias locais não aparecem aqui. Não há exclusão ou alteração de registros por esta tela.</p>
+</div></section>
+{% endblock %}

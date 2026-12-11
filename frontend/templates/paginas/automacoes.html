@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block estilos %}<link rel="stylesheet" href="{{ estatico('css/automacoes.css') }}"><script src="{{ estatico('js/automacoes-editor.js') }}" defer></script>{% endblock %}
 {% block conteudo %}{% set modulo_shell="Administração" %}{% set modulo_atual="automacoes" %}{% include "parciais/_modulo-nav.html" %}
+<section class="panel"><header><h2>Auditoria de automações</h2></header><div class="body"><p>Consulte o histórico consolidado de regras, simulações, ocorrências e avisos internos.</p><a class="btn" href="{{ url('automacoes_auditoria') }}">Consultar auditoria</a></div></section>
 {% include "parciais/_recorrencias.html" %}
 <section class="panel"><header><h2>Motor de automações</h2><span class="pill">Simulação</span></header><div class="body"><p>Defina um gatilho, uma condição e uma proposta de ação. As regras abaixo são rascunhos: simulá-las não modifica chamados ou demandas e não envia avisos. As rotinas recorrentes acima, quando ativadas, criam demandas reais. Somente superusuários podem configurar e simular.</p></div></section>
 <section class="panel" data-auto-editor><header><h2>Construtor visual</h2><span class="pill">Rascunho</span></header><div class="body auto-editor">
