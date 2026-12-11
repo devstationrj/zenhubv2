@@ -7,7 +7,7 @@ import path from "node:path";
 
 import express from "express";
 
-import { abasDaConta, abasLiberadas, veAba } from "../dominio/configuracao.js";
+import { carregarAcessoEfetivo } from "./acesso-efetivo.js";
 import { abasDoCaminho, primeiroDestino } from "./acesso-abas.js";
 import { registrarErroWeb } from "./auditoria.js";
 import { criarServicos } from "../dominio/servicos.js";
@@ -26,8 +26,8 @@ import { registrarAdministracao } from "./visoes/administracao.js";
 import { registrarAutomacoes } from "./visoes/automacoes.js";
 import { registrarChamados } from "./visoes/chamados.js";
 import { papeisTI } from "../dominio/chamados.js";
-import { perfilCorporativo, pleno } from "../dominio/corporativo.js";
-import { acessoOrganograma, identidadeOrganograma } from "../dominio/organograma.js";
+import { pleno } from "../dominio/corporativo.js";
+import { identidadeOrganograma } from "../dominio/organograma.js";
 import { registrarCorporativo } from "./visoes/corporativo.js";
 import { registrarConhecimento } from "./visoes/conhecimento.js";
 import { registrarAgenda } from "./visoes/agenda.js";
@@ -178,24 +178,15 @@ export function criarApp(deps) {
     // As abas em desenvolvimento (Conexoes, Corporativo): o superusuario sempre as ve;
     // os outros, so depois de liberadas na Administracao. A rota confere de novo.
     try {
-      const liberadas = req.usuario && !req.usuario.senha_provisoria ? await abasLiberadas(banco) : {};
-      res.locals.abas_liberadas = liberadas;
-      const efetivas = req.usuario && !req.usuario.senha_provisoria ? await abasDaConta(banco, req.usuario, liberadas) : {};
-      req.corp = req.usuario && !req.usuario.senha_provisoria ? await perfilCorporativo(banco,req.usuario.id) : null;
+      const acesso = await carregarAcessoEfetivo(banco,req.usuario,{verificarTV:false});
+      res.locals.abas_liberadas = acesso.liberadas;
+      req.corp = acesso.corp;
       res.locals.corp = req.corp;
       res.locals.corp_pleno = pleno(req.corp);
-      req.podeOrganograma = await acessoOrganograma(banco,req.usuario,req.corp);
+      req.podeOrganograma = acesso.organograma;
       res.locals.pode_organograma = req.podeOrganograma;
       res.locals.org_identidade = req.usuario ? await identidadeOrganograma(banco) : null;
-      res.locals.ve_aba = (aba) => {
-        if(!req.usuario || req.usuario.senha_provisoria)return false;
-        if(aba==="equipe"&&req.podeOrganograma)return true;
-        if(["chat","agenda"].includes(aba)&&req.corp&&(req.corp.setor||pleno(req.corp)))return true;
-        // A restrição setorial não revoga a autorização de um superusuário.
-        if(!req.usuario.is_superuser&&req.corp&&!pleno(req.corp)&&req.corp.setor!=="marketing"&&["metricas","influenciadores","perfis"].includes(aba))return false;
-        return veAba(req.usuario,aba,efetivas);
-      };
-      req.veAba = res.locals.ve_aba;
+      req.veAba = res.locals.ve_aba = acesso.ve;
       // Abrir chamados é geral; a entrada de operação no menu exige autorização de atendimento.
       res.locals.prestador_chamados = req.veAba("chamados") && (await papeisTI(banco, req.usuario)).length > 0;
       // Cuida do Mural quem esta numa equipe que o edita (dominio/mural.js, cuidaDoMural).

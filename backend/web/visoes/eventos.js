@@ -6,7 +6,7 @@
 
 import { podeEditar } from "../../dominio/permissoes.js";
 import { carregarUsuario } from "../../dominio/contas.js";
-import { abasDaConta, abasLiberadas, veAba } from "../../dominio/configuracao.js";
+import { carregarAcessoEfetivo } from "../acesso-efetivo.js";
 import { instanteParaBanco } from "../../dominio/tempo.js";
 import { alcanceDaAgenda, detalheDoItem } from "../../dominio/consultas.js";
 import * as chat from "../../dominio/chat.js";
@@ -85,8 +85,9 @@ export function registrarEventos(app, ctx) {
       if (!sessao || sessao.usuario_id !== req.usuario.id || sessao.expira_em <= instanteParaBanco(new Date())) return false;
       const usuario = await carregarUsuario(ctx.banco, req.usuario.id);
       if (!usuario?.is_active || usuario.senha_provisoria) return false;
-      const efetivas = await abasDaConta(ctx.banco, usuario, await abasLiberadas(ctx.banco));
-      const ve = (aba) => veAba(usuario, aba, efetivas);
+      const acesso = await carregarAcessoEfetivo(ctx.banco, usuario);
+      if(acesso.bloqueado)return false;
+      const ve = acesso.ve;
       // A copia de uma mensagem em chat:<conta> tambem pode estar na fila quando
       // a conta sai do grupo. Ser dona do canal nao abre a conversa da previa.
       if (chat.ehAssuntoDaConta(assunto) && dados?.novidade?.conversa !== undefined) {

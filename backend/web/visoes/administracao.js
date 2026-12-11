@@ -10,7 +10,10 @@
 import { estaAberta as pesquisaAberta } from "../../dominio/pesquisa.js";
 import { ABAS_OCULTAVEIS, abasLiberadas, liberarAba, acessosDaEquipe, salvarAbasDaEquipe, soDaAdministracao } from "../../dominio/configuracao.js";
 import * as contas from "../../dominio/contas.js";
-import { SETORES } from "../../dominio/corporativo.js";
+import { SETORES,pleno,nomeSetor } from "../../dominio/corporativo.js";
+import { ABAS_DO_PAINEL, fontesDaConta } from "../../dominio/configuracao.js";
+import { papeisTI } from "../../dominio/chamados.js";
+import { carregarAcessoEfetivo } from "../acesso-efetivo.js";
 import * as equipes from "../../dominio/equipes.js";
 import { NIVEIS, podeMexerNaConta } from "../../dominio/permissoes.js";
 import { listaDePessoas } from "../../dominio/lista-pessoas.js";
@@ -95,6 +98,28 @@ export function registrarAdministracao(app, ctx) {
     return res.redirect(303,"/administracao/perfis-setoriais/");
   });
 
+  // Inspeção de acesso, não impersonação: nenhuma sessão ou permissão é alterada.
+  app.get(ROTAS.acesso_efetivo,exigirAdministracao,async(req,res)=>{
+    if(!req.usuario.is_superuser||req.usuario.senha_provisoria)return res.sendStatus(403);
+    res.set("Cache-Control","private, no-store");
+    const q=req.query.conta;
+    if(q!==undefined&&(typeof q!=="string"||!/^\d{1,10}$/.test(q)||Number(q)<=0))return res.sendStatus(400);
+    const usuarios=await banco.consultar("SELECT id,username,is_active FROM auth_user ORDER BY username,id LIMIT 201");
+    const alvo=q===undefined?null:await contas.carregarUsuario(banco,Number(q));
+    if(q!==undefined&&!alvo)return res.sendStatus(404);
+    let consulta=null;
+    if(alvo){
+      const acesso=await carregarAcessoEfetivo(banco,alvo);
+      const modulos=ABAS_DO_PAINEL.map(a=>({...a,...acesso.decidir(a.aba)}));
+      consulta={id:alvo.id,username:alvo.username,grupos:alvo.grupos,superusuario:alvo.is_superuser,
+        bloqueio:acesso.bloqueado,perfil:acesso.corp?.papel??null,setor:acesso.corp?.setor?nomeSetor(acesso.corp.setor):null,
+        corporativo:!acesso.bloqueado&&Boolean(acesso.corp&&(acesso.corp.setor||pleno(acesso.corp))),
+        pleno:!acesso.bloqueado&&pleno(acesso.corp),organograma:acesso.organograma,
+        fontes:acesso.ve("metricas")?[...await fontesDaConta(banco,alvo)].sort():[],
+        filas:acesso.ve("chamados")?await papeisTI(banco,alvo):[],modulos};
+    }
+    return res.renderizar("paginas/acesso-efetivo.html",{aba:"administracao",titulo:"Acesso efetivo",usuarios:usuarios.slice(0,200),mais:usuarios.length>200,consulta});
+  });
   app.get(ROTAS.administracao, exigirAdministracao, async (req, res) => {
     const secoes_admin=[{id:"pessoas",nome:"Pessoas e acessos"},{id:"pedidos",nome:"Solicitações"},{id:"equipes",nome:"Equipes e organograma"},{id:"permissoes",nome:"Permissões"},{id:"configuracoes",nome:"Configurações"}];
     const secao_admin=secoes_admin.some(s=>s.id===req.query.secao)?req.query.secao:"pessoas";

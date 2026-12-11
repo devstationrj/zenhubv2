@@ -175,6 +175,7 @@ export const ROTAS = {
   chamado_mensagem: "/chamados/:pk/mensagem/",
   chamados_permissoes: "/chamados/permissoes/",
   administracao: "/administracao/",
+  acesso_efetivo: "/administracao/acesso-efetivo/",
   automacoes: "/administracao/automacoes/",
   automacoes_auditoria: "/administracao/automacoes/auditoria/",
   automacao_criar: "/administracao/automacoes/criar/",

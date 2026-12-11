@@ -21,7 +21,7 @@
 {% elif modulo_shell == "Administração" %}
 {% if ve_aba("administracao") and pode_administrar %}{{ destino(url("administracao"),"Gestão da plataforma","gestao",modulo_atual) }}{% endif %}
 {% if ve_aba("conexoes") %}{{ destino(url("conexoes"),"Integrações","integracoes",modulo_atual) }}{% endif %}
-{% if usuario.is_superuser %}{{ destino(url("automacoes"),"Automações","automacoes",modulo_atual) }}{% endif %}
+{% if usuario.is_superuser %}{{ destino(url("automacoes"),"Automações","automacoes",modulo_atual) }}{{ destino(url("acesso_efetivo"),"Acesso efetivo","acesso",modulo_atual) }}{% endif %}
 {% endif %}</div>
 {% if modulo_shell == "Marketing" and ve_aba("perfis") and modulo_atual != "perfis" %}<a class="btn zen-module-action" href="{{ url('perfis') }}">Perfis institucionais</a>{% endif %}
 {% if modulo_shell == "Trabalho" and acesso_corp and modulo_atual == "tarefas" %}<a class="btn primary zen-module-action" href="{{ url('corporativo') }}?aba=nova">Nova solicitação</a>{% endif %}

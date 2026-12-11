@@ -3,7 +3,7 @@
 {% from "parciais/_organograma.html" import organograma with context %}
 {% block conteudo %}{% set modulo_shell="Administração" %}{% set modulo_atual="gestao" %}{% include "parciais/_modulo-nav.html" %}
 
-{% if usuario.is_superuser %}<div class="zen-quick"><a class="btn zen-action-secondary" href="/administracao/perfis-setoriais/">Gerenciar perfis setoriais</a></div>{% endif %}
+{% if usuario.is_superuser %}<div class="zen-quick"><a class="btn zen-action-secondary" href="/administracao/perfis-setoriais/">Gerenciar perfis setoriais</a><a class="btn zen-action-secondary" href="{{ url('acesso_efetivo') }}">Consultar acesso efetivo</a></div>{% endif %}
 <p class="zen-admin-intro">Gerencie pessoas, setores, acessos e configurações em seções independentes.</p>
 <nav class="admin-secoes" aria-label="Seções da administração">
 {% for s in secoes_admin %}

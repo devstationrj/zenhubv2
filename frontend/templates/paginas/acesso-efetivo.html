@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block conteudo %}{% set modulo_shell="Administração" %}{% set modulo_atual="acesso" %}{% include "parciais/_modulo-nav.html" %}
+<section class="panel" data-acesso-efetivo><header><h2>Consultar acesso efetivo</h2></header><div class="body">
+<p class="tip">Inspeção somente leitura. Não entra como outro usuário nem concede permissões. O acesso ao módulo não implica acesso a todos os registros ou ações. Contas TV têm acesso apenas à exibição dedicada, fora desta matriz.</p>
+<form class="form-pagina zen-form-standard" method="get" action="{{ url('acesso_efetivo') }}"><label class="field"><span>Conta</span><select name="conta" required><option value="">Selecione a conta</option>{% for u in usuarios %}<option value="{{ u.id }}" {% if consulta and u.id == consulta.id %}selected{% endif %}>{{ u.username }}{% if not u.is_active %} (inativa){% endif %}</option>{% endfor %}</select></label><div class="form-acoes"><button class="btn primary" type="submit">Consultar</button></div></form>
+{% if mais %}<p class="tip">As primeiras 200 contas são exibidas nesta seleção.</p>{% endif %}
+</div></section>
+{% if consulta %}<section class="panel"><header><h2>{{ consulta.username }}</h2><span class="hint">Conta #{{ consulta.id }}</span></header><div class="body">
+{% if consulta.bloqueio %}<p class="aviso-coleta ruim">{{ consulta.bloqueio }}</p>{% endif %}
+<dl><dt>Nível</dt><dd>{% if consulta.superusuario %}Superusuário{% else %}{{ consulta.grupos | join(", ") or "Sem grupo" }}{% endif %}</dd><dt>Perfil corporativo</dt><dd>{{ consulta.perfil or "Sem perfil disponível" }}{% if consulta.setor %} · {{ consulta.setor }}{% endif %}</dd><dt>Área de trabalho e Insights</dt><dd>{% if consulta.pleno %}Visão corporativa plena{% elif consulta.corporativo %}Escopo setorial{% else %}Sem acesso corporativo comum{% endif %}</dd><dt>Gestão do organograma</dt><dd>{{ "Autorizada" if consulta.organograma else "Não autorizada" }}</dd><dt>Filas operacionais de chamados</dt><dd>{{ consulta.filas | join(", ") or "Nenhuma" }}</dd><dt>Fontes de Marketing</dt><dd>{{ consulta.fontes | join(", ") or "Nenhuma disponível" }}</dd></dl>
+<div class="tablewrap"><table class="tabela"><thead><tr><th>Módulo</th><th>Acesso</th><th>Motivo</th></tr></thead><tbody>{% for m in consulta.modulos %}<tr data-acesso-aba="{{ m.aba }}" data-permitido="{{ '1' if m.permitido else '0' }}"><td>{{ m.rotulo }}</td><td><span class="pill {% if m.permitido %}ok{% endif %}">{{ "Permitido" if m.permitido else "Restrito" }}</span></td><td>{{ m.motivo }}</td></tr>{% endfor %}</tbody></table></div>
+</div></section>{% endif %}
+{% endblock %}
