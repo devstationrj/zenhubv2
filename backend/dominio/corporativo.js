@@ -16,7 +16,15 @@ export const PRIORIDADES={baixa:"Baixa",normal:"Normal",alta:"Alta"};
 // Metas iniciais internas, em dias corridos, somente quando o solicitante optar.
 // Não são prazos regulatórios, contratuais ou de cobertura de seguros.
 export const METAS_PRAZO={alta:3,normal:5,baixa:10};
-export const podeAprovar=(p,uid,demanda)=>Boolean(p&&Number(uid)!==Number(demanda.autor_id)&&(p.papel==="diretoria"||(p.papel==="gestor"&&p.setor===demanda.origem)));
+export const POLITICAS_APROVACAO={unica:"Liderança de origem ou Diretoria",diretoria:"Somente Diretoria",dupla:"Liderança de origem, depois Diretoria"};
+export const etapaInicial=politica=>politica==="dupla"?"origem":politica==="diretoria"?"diretoria":"unica";
+export function podeAprovar(p,uid,d){
+ if(!p||!uid||Number(uid)===Number(d.autor_id)||Number(uid)===Number(d.origem_decisor_id))return false;
+ const gestor=p.papel==="gestor"&&p.setor===d.origem,diretor=p.papel==="diretoria";
+ const etapa=d.aprovacao_etapa||"unica";
+ return etapa==="origem"?gestor:etapa==="diretoria"?diretor:etapa==="unica"&&(gestor||diretor);
+}
+export const rotuloEtapaAprovacao=d=>d.aprovacao_etapa==="origem"?"Liderança de origem":d.aprovacao_etapa==="diretoria"?"Diretoria":"Liderança de origem ou Diretoria";
 export const setorValido=id=>SETORES.some(s=>s.id===id);
 export const nomeSetor=id=>SETORES.find(s=>s.id===id)?.nome??id;
 export const pleno=p=>["diretoria","desenvolvimento"].includes(p?.papel);

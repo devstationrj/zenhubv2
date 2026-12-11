@@ -550,6 +550,15 @@ export const MIGRACOES = [
       "CREATE INDEX idx_ti_escalonamento_usuario ON core_ti_escalonamento(usuario_id,notificacao_id)"
     ]);
   }},
+  {id:"0077_corp_aprovacao_etapas",descricao:"Aprovações sequenciais e exclusivas da Diretoria.",async aplicar(tx){
+    await tx.executarDdl([
+      "ALTER TABLE core_corp_aprovacao ADD COLUMN politica varchar(25) NOT NULL DEFAULT 'unica' CHECK(politica IN ('unica','diretoria','dupla'))",
+      "ALTER TABLE core_corp_aprovacao ADD COLUMN etapa varchar(15) NOT NULL DEFAULT 'unica' CHECK(etapa IN ('unica','origem','diretoria'))",
+      "ALTER TABLE core_corp_aprovacao ADD COLUMN origem_decisor_id integer REFERENCES auth_user(id) ON DELETE SET NULL",
+      "ALTER TABLE core_corp_aprovacao ADD COLUMN origem_decidido_em text",
+      "ALTER TABLE core_corp_aprovacao ADD COLUMN origem_motivo text"
+    ]);
+  }},
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

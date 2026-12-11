@@ -4,15 +4,15 @@ import { idDe,naoEncontrado,hojeDaEmpresa } from "./comum.js";
 import { somarDias } from "../../dominio/tempo.js";
 import { indicadoresChamados } from "../../dominio/insights-chamados.js";
 import { exportarInsights } from "../../dominio/insights-exportacao.js";
-import { METAS_PRAZO,podeAprovar,SETORES,ESTADOS,PRIORIDADES,TRANSICOES,setorValido,nomeSetor,pleno,opera,ve,ativo,indicadores,dataValida } from "../../dominio/corporativo.js";
+import { METAS_PRAZO,podeAprovar,POLITICAS_APROVACAO,etapaInicial,rotuloEtapaAprovacao,perfilCorporativo,SETORES,ESTADOS,PRIORIDADES,TRANSICOES,setorValido,nomeSetor,pleno,opera,ve,ativo,indicadores,dataValida } from "../../dominio/corporativo.js";
 
 const texto=(x,n)=>typeof x==="string"?x.trim().slice(0,n):"";
 const agora=()=>new Date().toISOString();
 const falha=(res,msg,status=400)=>res.status(status).type("text/plain").send(msg);
 const baseSql=`SELECT d.*, COALESCE(a.username,'Conta removida') autor,
-  COALESCE(r.username,'Sem responsável') responsavel, ap.estado AS aprovacao_estado FROM core_corp_demanda d
+  COALESCE(r.username,'Sem responsável') responsavel, ap.estado AS aprovacao_estado,ap.politica AS aprovacao_politica,ap.etapa AS aprovacao_etapa,ap.origem_decisor_id,ap.origem_decidido_em FROM core_corp_demanda d
   LEFT JOIN auth_user a ON a.id=d.autor_id LEFT JOIN auth_user r ON r.id=d.responsavel_id LEFT JOIN core_corp_aprovacao ap ON ap.demanda_id=d.id`;
-const enfeitar=d=>({...d,origem_nome:nomeSetor(d.origem),destino_nome:nomeSetor(d.destino),estado_nome:ESTADOS[d.estado],prioridade_nome:PRIORIDADES[d.prioridade],ativo:ativo(d)});
+const enfeitar=d=>({...d,origem_nome:nomeSetor(d.origem),destino_nome:nomeSetor(d.destino),estado_nome:ESTADOS[d.estado],prioridade_nome:PRIORIDADES[d.prioridade],ativo:ativo(d),aprovacao_etapa_nome:rotuloEtapaAprovacao(d),aprovacao_politica_nome:POLITICAS_APROVACAO[d.aprovacao_politica]});
 const evento=(tx,id,autor,tipo,mensagem)=>tx.inserir("core_corp_evento",{demanda_id:id,autor_id:autor,tipo,mensagem,criado_em:agora()});
 const acesso=(req,res,next)=>req.corp&&(req.corp.setor||pleno(req.corp))?next():naoEncontrado(res);
 const tabs=[{id:"visao",nome:"Visão geral"},{id:"recebidas",nome:"Demandas da equipe"},{id:"enviadas",nome:"Encaminhamentos"},{id:"aprovacoes",nome:"Aprovações"},{id:"nova",nome:"Nova solicitação"}];
@@ -21,7 +21,7 @@ export function registrarCorporativo(app,{banco,config}){
     const sql=pleno(p)?"": " WHERE d.origem=? OR d.destino=?";
     return (await banco.consultar(baseSql+sql+" ORDER BY d.atualizado_em DESC,d.id DESC",pleno(p)?[]:[p.setor,p.setor])).map(enfeitar);
   };
-  const comum=(req,aba,titulo)=>({aba,titulo,subtitulo:"Trabalho interno, colaboração e entregas.",setores:SETORES,estados:ESTADOS,prioridades:PRIORIDADES,perfil:req.corp,global:pleno(req.corp),setor_nome:pleno(req.corp)?"Visão corporativa":nomeSetor(req.corp.setor)});
+  const comum=(req,aba,titulo)=>({aba,titulo,subtitulo:"Trabalho interno, colaboração e entregas.",setores:SETORES,estados:ESTADOS,prioridades:PRIORIDADES,politicas_aprovacao:POLITICAS_APROVACAO,perfil:req.corp,global:pleno(req.corp),setor_nome:pleno(req.corp)?"Visão corporativa":nomeSetor(req.corp.setor)});
   app.get(ROTAS.corporativo,exigirLogin,acesso,async(req,res)=>{
     const tab=texto(req.query.aba,25)||"visao";
     if(!tabs.some(t=>t.id===tab))return naoEncontrado(res);
@@ -32,7 +32,7 @@ export function registrarCorporativo(app,{banco,config}){
     const filtro=escolhido||(!global?req.corp.setor:"");
     const recebidas=all.filter(d=>(!filtro||d.destino===filtro)&&opera(req.corp,d));
     const enviadas=all.filter(d=>(!filtro||d.origem===filtro)&&d.origem!==d.destino);
-    const aprovacoes=all.filter(d=>d.aprovacao_estado==="pendente"&&podeAprovar(req.corp,req.usuario.id,d)&&ativo(d));
+    const aprovacoes=all.filter(d=>d.aprovacao_estado==="pendente"&&podeAprovar(req.corp,req.usuario.id,d)&&ativo(d)&&(!filtro||d.origem===filtro));
     const linhas=tab==="aprovacoes"?aprovacoes:tab==="enviadas"?enviadas:recebidas;
     const k=indicadores(recebidas,hoje);
     const status=texto(req.query.estado,25),prazoFiltro=texto(req.query.prazo,20);
@@ -47,12 +47,13 @@ export function registrarCorporativo(app,{banco,config}){
   app.post(ROTAS.corp_nova,exigirLogin,acesso,async(req,res)=>{
     const p=req.corp,origem=pleno(p)?texto(req.body.origem,30):p.setor,destino=texto(req.body.destino,30),titulo=texto(req.body.titulo,140),descricao=texto(req.body.descricao,5000),categoria=texto(req.body.categoria,60),prioridade=texto(req.body.prioridade,15);let prazo=texto(req.body.prazo,10);
     if(!prazo&&req.body.meta_prazo==="1"&&Object.hasOwn(METAS_PRAZO,prioridade))prazo=somarDias(hojeDaEmpresa(config),METAS_PRAZO[prioridade]);
-    const exigeAprovacao=req.body.exige_aprovacao==="1";
+    const politica=req.body.politica_aprovacao===undefined?(req.body.exige_aprovacao==="1"?"unica":"nenhuma"):req.body.politica_aprovacao;
+    if(typeof politica!=="string"||(politica!=="nenhuma"&&!Object.hasOwn(POLITICAS_APROVACAO,politica)))return falha(res,"Política de aprovação inválida.");
     if(!setorValido(origem)||!setorValido(destino)||titulo.length<8||descricao.length<15||categoria.length<3||!Object.hasOwn(PRIORIDADES,prioridade)||(prazo&&!dataValida(prazo)))return falha(res,"Preencha origem, destino, assunto, descrição, categoria, prioridade e prazo válido.");
     const stamp=agora();
     const id=await banco.transacao(async tx=>{
       const id=await tx.inserir("core_corp_demanda",{origem,destino,titulo,descricao,categoria,prioridade,prazo:prazo||null,autor_id:req.usuario.id,estado:"recebida",criado_em:stamp,atualizado_em:stamp});
-      if(exigeAprovacao)await tx.executar("INSERT INTO core_corp_aprovacao(demanda_id,estado) VALUES (?,?)",[id,"pendente"]);
+      if(politica!=="nenhuma")await tx.executar("INSERT INTO core_corp_aprovacao(demanda_id,estado,politica,etapa) VALUES (?,?,?,?)",[id,"pendente",politica,etapaInicial(politica)]);
       await evento(tx,id,req.usuario.id,"criacao",origem===destino?"Demanda criada.":"Demanda encaminhada de "+nomeSetor(origem)+" para "+nomeSetor(destino)+".");
       return id;
     });
@@ -87,16 +88,27 @@ export function registrarCorporativo(app,{banco,config}){
     if(acao==="aprovar"||acao==="recusar"){
       if(!ativo(d)||!podeAprovar(req.corp,req.usuario.id,d)||d.aprovacao_estado!=="pendente")return falha(res,"Aprovação não autorizada.",403);
       if(!msg)return falha(res,"Informe a justificativa.");
-      const decisao=acao==="aprovar"?"aprovada":"recusada",stamp=agora();
-      const ok=await banco.transacao(async tx=>{
-        const a=await tx.executar("UPDATE core_corp_aprovacao SET estado=?,decisor_id=?,motivo=?,decidido_em=? WHERE demanda_id=? AND estado='pendente'",[decisao,req.usuario.id,msg,stamp,id]);
-        if(!a.alterados)return false;
-        const r=await tx.executar("UPDATE core_corp_demanda SET estado=?,atualizado_em=?,versao=versao+1 WHERE id=? AND versao=?",[acao==="recusar"?"cancelada":d.estado,stamp,id,d.versao]);
-        if(!r.alterados)throw Error("Conflito na decisão corporativa");
-        await evento(tx,id,req.usuario.id,"aprovacao",decisao+": "+msg);
-        return true;
+      if(d.aprovacao_politica!=="unica"&&(req.body.etapa_aprovacao!==d.aprovacao_etapa||String(req.body.versao)!==String(d.versao)))return falha(res,"A etapa de aprovação mudou. Atualize a página.",409);
+      if(req.body.versao!==undefined&&String(req.body.versao)!==String(d.versao))return falha(res,"A demanda mudou. Atualize a página.",409);
+      const stamp=agora(),uid=req.usuario.id;
+      const resultado=await banco.transacao(async tx=>{
+        const lock=await tx.executar("UPDATE core_corp_demanda SET id=id WHERE id=? AND versao=?",[id,d.versao]);
+        if(!lock.alterados)return "conflito";
+        const atual=await tx.um(baseSql+" WHERE d.id=?",[id]),perfil=await perfilCorporativo(tx,uid);
+        const conta=await tx.um("SELECT id FROM auth_user WHERE id=? AND is_active=1 AND senha_provisoria=0 AND NOT EXISTS (SELECT 1 FROM core_insights_tv WHERE usuario_id=?)",[uid,uid]);
+        if(!conta||!atual||!ativo(atual)||!podeAprovar(perfil,uid,atual))return "negado";
+        if(atual.aprovacao_estado!=="pendente"||atual.aprovacao_etapa!==d.aprovacao_etapa)return "conflito";
+        const intermediaria=acao==="aprovar"&&atual.aprovacao_politica==="dupla"&&atual.aprovacao_etapa==="origem",decisao=acao==="aprovar"?"aprovada":"recusada";
+        const a=intermediaria?
+          await tx.executar("UPDATE core_corp_aprovacao SET etapa='diretoria',origem_decisor_id=?,origem_motivo=?,origem_decidido_em=? WHERE demanda_id=? AND estado='pendente' AND etapa='origem'",[uid,msg,stamp,id]):
+          await tx.executar("UPDATE core_corp_aprovacao SET estado=?,decisor_id=?,motivo=?,decidido_em=? WHERE demanda_id=? AND estado='pendente' AND etapa=?",[decisao,uid,msg,stamp,id,atual.aprovacao_etapa]);
+        if(!a.alterados)return "conflito";
+        await tx.executar("UPDATE core_corp_demanda SET estado=?,atualizado_em=?,versao=versao+1 WHERE id=?",[acao==="recusar"?"cancelada":atual.estado,stamp,id]);
+        await evento(tx,id,uid,"aprovacao",rotuloEtapaAprovacao(atual)+": "+(intermediaria?"aprovada; aguardando Diretoria":decisao)+". "+msg);
+        return "ok";
       });
-      if(!ok)return falha(res,"Decisão já registrada.",409);
+      if(resultado==="negado")return falha(res,"Aprovação não autorizada.",403);
+      if(resultado!=="ok")return falha(res,"Decisão já registrada ou etapa atualizada.",409);
       return res.redirect(303,url("corp_detalhe",id));
     }
     if(!opera(req.corp,d))return falha(res,"Somente a equipe de destino pode operar a demanda.",403);
@@ -104,12 +116,15 @@ export function registrarCorporativo(app,{banco,config}){
     if(acao==="encaminhar"){
       if(d.estado!=="concluida")return falha(res,"Conclua esta etapa antes de encaminhar.",409);
       const destino=texto(req.body.destino,30),titulo=texto(req.body.titulo,140),descricao=texto(req.body.descricao,5000),categoria=texto(req.body.categoria,60),prazo=texto(req.body.prazo,10);
+      const politica=req.body.politica_aprovacao??"nenhuma";
+      if(typeof politica!=="string"||(politica!=="nenhuma"&&!Object.hasOwn(POLITICAS_APROVACAO,politica)))return falha(res,"Política de aprovação inválida.");
       if(!setorValido(destino)||destino===d.destino||titulo.length<8||descricao.length<15||categoria.length<3||(prazo&&!dataValida(prazo)))return falha(res,"Informe uma nova equipe e os dados mínimos da próxima etapa.");
       const stamp=agora();
       const novo=await banco.transacao(async tx=>{
         const lock=await tx.executar("UPDATE core_corp_demanda SET versao=versao+1,atualizado_em=? WHERE id=? AND estado='concluida' AND versao=?",[stamp,id,d.versao]);
         if(!lock.alterados||await tx.um("SELECT demanda_id FROM core_corp_etapa WHERE anterior_id=?",[id]))return null;
         const novo=await tx.inserir("core_corp_demanda",{origem:d.destino,destino,titulo,descricao,categoria,prioridade:d.prioridade,prazo:prazo||null,autor_id:req.usuario.id,estado:"recebida",criado_em:stamp,atualizado_em:stamp});
+        if(politica!=="nenhuma")await tx.executar("INSERT INTO core_corp_aprovacao(demanda_id,estado,politica,etapa) VALUES (?,?,?,?)",[novo,"pendente",politica,etapaInicial(politica)]);
         await tx.executar("INSERT INTO core_corp_etapa(demanda_id,anterior_id) VALUES (?,?)",[novo,id]);
         // Não propagar título, descrição nem identificador de registro restrito no histórico de outro setor.
         await evento(tx,id,req.usuario.id,"encaminhamento","Próxima etapa registrada.");

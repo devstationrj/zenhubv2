@@ -55,7 +55,7 @@ export function registrarZenUx(app,{banco,config}){
       req.veAba("esteira")?alcanceNaEsteira(banco,u).then(a=>esteiraNaVisao(banco,hoje,a)):null,
       preferenciasDaVisao(banco,u.id)
     ]);
-    const aprovacoes=perfilValido(req)&&["gestor","diretoria"].includes(req.corp.papel)?(await banco.consultar("SELECT d.id FROM core_corp_demanda d JOIN core_corp_aprovacao a ON a.demanda_id=d.id WHERE a.estado=\'pendente\' AND d.estado NOT IN (\'concluida\',\'cancelada\')")).map(r=>corp.find(d=>Number(d.id)===Number(r.id))).filter(d=>d&&podeAprovar(req.corp,u.id,d)):[];
+    const aprovacoes=perfilValido(req)&&["gestor","diretoria"].includes(req.corp.papel)?(await banco.consultar("SELECT d.id,a.etapa AS aprovacao_etapa,a.origem_decisor_id FROM core_corp_demanda d JOIN core_corp_aprovacao a ON a.demanda_id=d.id WHERE a.estado=\'pendente\' AND d.estado NOT IN (\'concluida\',\'cancelada\')")).flatMap(r=>{const d=corp.find(d=>Number(d.id)===Number(r.id));return d?[{...d,...r}]:[];}).filter(d=>podeAprovar(req.corp,u.id,d)):[];
     const minhas=corp.filter(d=>ativo(d)&&Number(d.responsavel_id)===Number(u.id));
     const tickets=chamados.filter(c=>c.tipo!=="problema"&&Number(c.solicitante_id)===Number(u.id)&&(!finalizado(c)||c.status==="resolvido"));
     const dias=agenda?.dias||[],hojeItens=dias.find(d=>d.data===hoje)?.itens||[];
