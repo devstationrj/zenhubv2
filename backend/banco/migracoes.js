@@ -559,6 +559,12 @@ export const MIGRACOES = [
       "ALTER TABLE core_corp_aprovacao ADD COLUMN origem_motivo text"
     ]);
   }},
+  {id:"0078_corp_notificacoes",descricao:"Avisos condicionais vinculados a eventos corporativos e destinatários.",async aplicar(tx){
+    await tx.executarDdl([
+      "CREATE TABLE core_corp_aviso (evento_id integer NOT NULL REFERENCES core_corp_evento(id) ON DELETE CASCADE, demanda_id integer NOT NULL REFERENCES core_corp_demanda(id) ON DELETE CASCADE, usuario_id integer NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE, motivo varchar(20) NOT NULL CHECK(motivo IN ('aprovar','receber','atribuicao','decisao','andamento')), etapa varchar(15), notificacao_id integer UNIQUE REFERENCES core_notificacao(id) ON DELETE SET NULL, PRIMARY KEY(evento_id,usuario_id,motivo))",
+      "CREATE INDEX idx_corp_aviso_usuario ON core_corp_aviso(usuario_id,notificacao_id)"
+    ]);
+  }},
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

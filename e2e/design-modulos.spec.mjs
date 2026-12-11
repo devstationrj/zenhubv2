@@ -9,13 +9,22 @@ test("Design 3.0: navegação por módulo e responsividade em viewport real",asy
  await s.banco.inserir("core_corp_perfil",{usuario_id:id,setor:null,papel:"diretoria"},{retorno:null});
  const mes=new Date().toISOString().slice(0,7)+"-01";
  await s.banco.inserir("core_metrica",{periodo:mes,canal:"trafego",investimento:1000,leads:11,origem:"meta_ads",alcance:0,conversas:0,observacoes:"",atualizado_em:"2026-01-01 00:00:00.000000"});
- const nav=s.navegador();await nav.entrar("design-fixture");
+ const membro=await s.criarConta("design-distribuicao","Marketing");
+ await s.banco.inserir("core_corp_perfil",{usuario_id:membro,setor:"ti",papel:"colaborador"},{retorno:null});
+ const nav=s.navegador();await nav.entrar("design-fixture");await nav.get("/trabalho/");
+ const criada=await nav.post("/trabalho/nova/",{origem:"financeiro",destino:"ti",titulo:"Distribuição de teste visual",descricao:"Descrição fictícia de demanda para validar a interface.",categoria:"Documentação",prioridade:"normal"});
+ assert.equal(criada.status,303);
  browser=await chromium.launch({headless:true});const ctx=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:"reduce"});
  await ctx.addCookies([...nav.cookies].map(([name,value])=>({name,value,url:s.base})));await ctx.route("**/*",r=>new URL(r.request().url()).origin===s.base?r.continue():r.abort());
  const p=await ctx.newPage();const erros=[];p.on("pageerror",e=>erros.push(e.message));
  const out="e2e/artifacts/insights/design";await mkdir(out,{recursive:true});
  for(const [w,h] of [[1440,900],[768,1024],[390,844]]){
    await p.setViewportSize({width:w,height:h});
+   assert.equal((await p.goto(s.base+criada.local)).status(),200);
+   const dist=p.locator("[data-distribuicao]");await dist.waitFor();assert.equal(await dist.locator("[data-candidato]").count(),1);
+   assert.ok(await dist.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+   assert.equal(await dist.locator("select[name=responsavel_id]").inputValue(),"");
+   await p.screenshot({path:out+"/distribuicao-"+w+".png"});
    for(const [url,grupo] of [["/demandas/","Trabalho"],["/trabalho/","Trabalho"],["/chat/","Comunicação"],["/chat/reunioes/","Comunicação"],["/chamados/?aba=meus","Chamados"],["/arquivos/","Biblioteca"],["/conhecimento/","Biblioteca"],["/insights/","Insights"],["/metricas/","Marketing"],["/influenciadores/","Marketing"],["/perfis/","Marketing"],["/administracao/","Administração"],["/conexoes/","Administração"]]){
      assert.equal((await p.goto(s.base+url)).status(),200,url);
      if(url==="/metricas/"){

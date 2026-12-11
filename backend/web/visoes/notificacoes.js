@@ -25,7 +25,7 @@ export function registrarNotificacoes(app, ctx) {
       dados: {
         aba: "notificacoes",
         titulo: "Notificações",
-        subtitulo: nao_lidas ? `${nao_lidas} ${nao_lidas === 1 ? "aviso novo" : "avisos novos"} da agenda e das demandas` : chat_nao_lidas ? `${chat_nao_lidas} ${chat_nao_lidas === 1 ? "mensagem não lida" : "mensagens não lidas"} no chat` : "nada novo por enquanto",
+        subtitulo: nao_lidas ? `${nao_lidas} ${nao_lidas === 1 ? "aviso novo" : "avisos novos"}` : chat_nao_lidas ? `${chat_nao_lidas} ${chat_nao_lidas === 1 ? "mensagem não lida" : "mensagens não lidas"} no chat` : "nada novo por enquanto",
         notificacoes: lista,
         tem_lidas: lista.some(n => n.lida),
         nao_lidas,

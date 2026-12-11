@@ -5,6 +5,8 @@ import { somarDias } from "../../dominio/tempo.js";
 import { indicadoresChamados } from "../../dominio/insights-chamados.js";
 import { exportarInsights } from "../../dominio/insights-exportacao.js";
 import { sugerirResponsaveis, responsavelElegivel } from "../../dominio/distribuicao.js";
+import { criarAvisosCorporativos } from "../../dominio/avisos-corporativos.js";
+import { assuntoDe } from "../../dominio/notificacoes.js";
 import { METAS_PRAZO,podeAprovar,POLITICAS_APROVACAO,etapaInicial,rotuloEtapaAprovacao,perfilCorporativo,SETORES,ESTADOS,PRIORIDADES,TRANSICOES,setorValido,nomeSetor,pleno,opera,ve,ativo,indicadores,dataValida } from "../../dominio/corporativo.js";
 
 const texto=(x,n)=>typeof x==="string"?x.trim().slice(0,n):"";
@@ -17,7 +19,12 @@ const enfeitar=d=>({...d,origem_nome:nomeSetor(d.origem),destino_nome:nomeSetor(
 const evento=(tx,id,autor,tipo,mensagem)=>tx.inserir("core_corp_evento",{demanda_id:id,autor_id:autor,tipo,mensagem,criado_em:agora()});
 const acesso=(req,res,next)=>req.corp&&(req.corp.setor||pleno(req.corp))?next():naoEncontrado(res);
 const tabs=[{id:"visao",nome:"Visão geral"},{id:"recebidas",nome:"Demandas da equipe"},{id:"enviadas",nome:"Encaminhamentos"},{id:"aprovacoes",nome:"Aprovações"},{id:"nova",nome:"Nova solicitação"}];
-export function registrarCorporativo(app,{banco,config}){
+export function registrarCorporativo(app,{banco,config,hub}){
+  const publicar=ids=>{for(const id of ids)hub?.publicar(assuntoDe(id));};
+  const eventoComAvisos=async(tx,ids,id,autor,tipo,mensagem,opcoes)=>{
+    const ev=await evento(tx,id,autor,tipo,mensagem);
+    for(const uid of await criarAvisosCorporativos(tx,{eventoId:ev,demandaId:id,autor,...opcoes}))ids.add(uid);
+  };
   const lista=async p=>{
     const sql=pleno(p)?"": " WHERE d.origem=? OR d.destino=?";
     return (await banco.consultar(baseSql+sql+" ORDER BY d.atualizado_em DESC,d.id DESC",pleno(p)?[]:[p.setor,p.setor])).map(enfeitar);
@@ -52,12 +59,14 @@ export function registrarCorporativo(app,{banco,config}){
     if(typeof politica!=="string"||(politica!=="nenhuma"&&!Object.hasOwn(POLITICAS_APROVACAO,politica)))return falha(res,"Política de aprovação inválida.");
     if(!setorValido(origem)||!setorValido(destino)||titulo.length<8||descricao.length<15||categoria.length<3||!Object.hasOwn(PRIORIDADES,prioridade)||(prazo&&!dataValida(prazo)))return falha(res,"Preencha origem, destino, assunto, descrição, categoria, prioridade e prazo válido.");
     const stamp=agora();
+    const avisados=new Set();
     const id=await banco.transacao(async tx=>{
       const id=await tx.inserir("core_corp_demanda",{origem,destino,titulo,descricao,categoria,prioridade,prazo:prazo||null,autor_id:req.usuario.id,estado:"recebida",criado_em:stamp,atualizado_em:stamp});
       if(politica!=="nenhuma")await tx.executar("INSERT INTO core_corp_aprovacao(demanda_id,estado,politica,etapa) VALUES (?,?,?,?)",[id,"pendente",politica,etapaInicial(politica)]);
-      await evento(tx,id,req.usuario.id,"criacao",origem===destino?"Demanda criada.":"Demanda encaminhada de "+nomeSetor(origem)+" para "+nomeSetor(destino)+".");
+      await eventoComAvisos(tx,avisados,id,req.usuario.id,"criacao",origem===destino?"Demanda criada.":"Demanda encaminhada de "+nomeSetor(origem)+" para "+nomeSetor(destino)+".",{gatilho:"entrada"});
       return id;
     });
+    publicar(avisados);
     return res.redirect(303,url("corp_detalhe",id));
   });
   app.get(ROTAS.corp_detalhe,exigirLogin,acesso,async(req,res)=>{
@@ -92,7 +101,7 @@ export function registrarCorporativo(app,{banco,config}){
       if(!msg)return falha(res,"Informe a justificativa.");
       if(d.aprovacao_politica!=="unica"&&(req.body.etapa_aprovacao!==d.aprovacao_etapa||String(req.body.versao)!==String(d.versao)))return falha(res,"A etapa de aprovação mudou. Atualize a página.",409);
       if(req.body.versao!==undefined&&String(req.body.versao)!==String(d.versao))return falha(res,"A demanda mudou. Atualize a página.",409);
-      const stamp=agora(),uid=req.usuario.id;
+      const stamp=agora(),uid=req.usuario.id,avisados=new Set();
       const resultado=await banco.transacao(async tx=>{
         const lock=await tx.executar("UPDATE core_corp_demanda SET id=id WHERE id=? AND versao=?",[id,d.versao]);
         if(!lock.alterados)return "conflito";
@@ -106,11 +115,12 @@ export function registrarCorporativo(app,{banco,config}){
           await tx.executar("UPDATE core_corp_aprovacao SET estado=?,decisor_id=?,motivo=?,decidido_em=? WHERE demanda_id=? AND estado='pendente' AND etapa=?",[decisao,uid,msg,stamp,id,atual.aprovacao_etapa]);
         if(!a.alterados)return "conflito";
         await tx.executar("UPDATE core_corp_demanda SET estado=?,atualizado_em=?,versao=versao+1 WHERE id=?",[acao==="recusar"?"cancelada":atual.estado,stamp,id]);
-        await evento(tx,id,uid,"aprovacao",rotuloEtapaAprovacao(atual)+": "+(intermediaria?"aprovada; aguardando Diretoria":decisao)+". "+msg);
+        await eventoComAvisos(tx,avisados,id,uid,"aprovacao",rotuloEtapaAprovacao(atual)+": "+(intermediaria?"aprovada; aguardando Diretoria":decisao)+". "+msg,{gatilho:"decisao"});
         return "ok";
       });
       if(resultado==="negado")return falha(res,"Aprovação não autorizada.",403);
       if(resultado!=="ok")return falha(res,"Decisão já registrada ou etapa atualizada.",409);
+      publicar(avisados);
       return res.redirect(303,url("corp_detalhe",id));
     }
     if(!opera(req.corp,d))return falha(res,"Somente a equipe de destino pode operar a demanda.",403);
@@ -122,6 +132,7 @@ export function registrarCorporativo(app,{banco,config}){
       if(typeof politica!=="string"||(politica!=="nenhuma"&&!Object.hasOwn(POLITICAS_APROVACAO,politica)))return falha(res,"Política de aprovação inválida.");
       if(!setorValido(destino)||destino===d.destino||titulo.length<8||descricao.length<15||categoria.length<3||(prazo&&!dataValida(prazo)))return falha(res,"Informe uma nova equipe e os dados mínimos da próxima etapa.");
       const stamp=agora();
+      const avisados=new Set();
       const novo=await banco.transacao(async tx=>{
         const lock=await tx.executar("UPDATE core_corp_demanda SET versao=versao+1,atualizado_em=? WHERE id=? AND estado='concluida' AND versao=?",[stamp,id,d.versao]);
         if(!lock.alterados||await tx.um("SELECT demanda_id FROM core_corp_etapa WHERE anterior_id=?",[id]))return null;
@@ -130,9 +141,10 @@ export function registrarCorporativo(app,{banco,config}){
         await tx.executar("INSERT INTO core_corp_etapa(demanda_id,anterior_id) VALUES (?,?)",[novo,id]);
         // Não propagar título, descrição nem identificador de registro restrito no histórico de outro setor.
         await evento(tx,id,req.usuario.id,"encaminhamento","Próxima etapa registrada.");
-        await evento(tx,novo,req.usuario.id,"encaminhamento","Etapa originada em processo interno.");
+        await eventoComAvisos(tx,avisados,novo,req.usuario.id,"encaminhamento","Etapa originada em processo interno.",{gatilho:"entrada"});
         return novo;
       });
+      if(novo)publicar(avisados);
       return novo?res.redirect(303,url("corp_detalhe",novo)):falha(res,"Etapa já encaminhada ou atualizada.",409);
     }
     const versao=Number(req.body.versao);
@@ -151,6 +163,7 @@ export function registrarCorporativo(app,{banco,config}){
       if(!conta)return falha(res,"Responsável não pertence à equipe de destino.");
       mudanca={sql:"responsavel_id=?",args:[responsavel],responsavel,mensagem:"Responsável atribuído: #"+responsavel};
     }else return falha(res,"Ação inválida.");
+    const avisados=new Set();
     const ok=await banco.transacao(async tx=>{
       if(mudanca.responsavel){
         const atual=await tx.um(baseSql+" WHERE d.id=?",[id]);
@@ -160,10 +173,11 @@ export function registrarCorporativo(app,{banco,config}){
       }
       const r=await tx.executar("UPDATE core_corp_demanda SET "+mudanca.sql+", atualizado_em=?, versao=versao+1 WHERE id=? AND versao=?",[...mudanca.args,stamp,id,versao]);
       if(!r.alterados)return false;
-      await evento(tx,id,req.usuario.id,acao,mudanca.mensagem);
+      await eventoComAvisos(tx,avisados,id,req.usuario.id,acao,mudanca.mensagem,{gatilho:acao==="atribuir"&&Number(d.responsavel_id)!==Number(mudanca.responsavel)?"atribuicao":acao==="estado"?"andamento":null});
       return true;
     });
     if(!ok)return falha(res,"A demanda mudou; recarregue a página.",409);
+    publicar(avisados);
     return res.redirect(303,url("corp_detalhe",id));
   });
   app.get(ROTAS.corp_insights,exigirLogin,acesso,async(req,res)=>{

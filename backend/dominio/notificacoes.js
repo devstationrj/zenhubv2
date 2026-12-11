@@ -10,11 +10,12 @@ import { enviarPush } from "./push.js";
 import { carregarUsuario } from "./contas.js";
 import { agoraParaBanco } from "./tempo.js";
 import { pleno, perfilCorporativo } from "./corporativo.js";
+import { avisoCorporativoVisivel } from "./avisos-corporativos.js";
 import { motivosEscalonamento,papeisTI } from "./chamados.js";
 import { abasDaConta,abasLiberadas,veAba } from "./configuracao.js";
 
-const TIPOS_NO_SINO = ["agenda", "demanda", "corp_prazo", "ti_escalonamento"];
-export const tiposVisiveis = req => TIPOS_NO_SINO.filter(t=>t==="corp_prazo"?Boolean(req.corp&&(req.corp.setor||pleno(req.corp))&&!req.tvDedicada):req.veAba(t==="ti_escalonamento"?"chamados":t==="demanda"?"demandas":"agenda"));
+const TIPOS_NO_SINO = ["agenda", "demanda", "corp_prazo", "ti_escalonamento", "corp_evento"];
+export const tiposVisiveis = req => TIPOS_NO_SINO.filter(t=>["corp_prazo","corp_evento"].includes(t)?Boolean(req.corp&&(req.corp.setor||pleno(req.corp))&&!req.tvDedicada):req.veAba(t==="ti_escalonamento"?"chamados":t==="demanda"?"demandas":"agenda"));
 /** "tipo IN (...)" so com os tipos pedidos (os que a conta ve); sem nenhum valido, nada. */
 const soTipos = (tipos) => {
   const t = (tipos ?? TIPOS_NO_SINO).filter((x) => TIPOS_NO_SINO.includes(x));
@@ -32,11 +33,15 @@ async function visiveisPara(banco, usuarioId, linhas) {
   const usuario = await carregarUsuario(banco, usuarioId);
   if (!usuario?.is_active) return [];
   const acessos = new Map();
-  const perfil=linhas.some(n=>n.tipo==="corp_prazo")?await perfilCorporativo(banco,usuarioId):null;
+  const perfil=linhas.some(n=>["corp_prazo","corp_evento"].includes(n.tipo))?await perfilCorporativo(banco,usuarioId):null;
   const corpPermitido=Boolean(perfil&&(perfil.setor||pleno(perfil))&&!usuario.senha_provisoria&&!(await banco.um("SELECT usuario_id FROM core_insights_tv WHERE usuario_id=?",[usuarioId])));
   const gestao=linhas.some(n=>n.tipo==="ti_escalonamento")&&!usuario.senha_provisoria&&!(await banco.um("SELECT usuario_id FROM core_insights_tv WHERE usuario_id=?",[usuarioId]))&&(await papeisTI(banco,usuario)).includes("gestao_ti")&&veAba(usuario,"chamados",await abasDaConta(banco,usuario,await abasLiberadas(banco)));
   const visiveis = [];
   for (const n of linhas) {
+    if(n.tipo==="corp_evento"){
+      if(corpPermitido&&n.id&&await avisoCorporativoVisivel(banco,usuarioId,perfil,n))visiveis.push(n);
+      continue;
+    }
     if(n.tipo==="ti_escalonamento"){
       if(!gestao||!n.id)continue;
       const c=await banco.um("SELECT c.*,e.etapa,e.marco FROM core_ti_escalonamento e JOIN core_ti_chamado c ON c.id=e.chamado_id WHERE e.notificacao_id=? AND e.usuario_id=?",[n.id,usuarioId]);
@@ -75,7 +80,7 @@ async function visiveisPara(banco, usuarioId, linhas) {
  * `dados` = { tipo, texto, link }. Devolve quantas foram criadas.
  */
 export async function notificar(banco, hub, contas, { tipo, texto, link = "" }, { exceto = null } = {}) {
-  if (!TIPOS_NO_SINO.includes(tipo)||["corp_prazo","ti_escalonamento"].includes(tipo)) return 0;
+  if (!TIPOS_NO_SINO.includes(tipo)||["corp_prazo","ti_escalonamento","corp_evento"].includes(tipo)) return 0;
   const destino = [...new Set(contas.map(Number).filter((id) => Number.isInteger(id) && id > 0 && id !== exceto))];
   if (!destino.length) return 0;
   const agora = agoraParaBanco();
