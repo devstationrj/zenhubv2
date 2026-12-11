@@ -4,6 +4,7 @@ import { idDe,naoEncontrado,hojeDaEmpresa } from "./comum.js";
 import { somarDias } from "../../dominio/tempo.js";
 import { indicadoresChamados } from "../../dominio/insights-chamados.js";
 import { exportarInsights } from "../../dominio/insights-exportacao.js";
+import { sugerirResponsaveis, responsavelElegivel } from "../../dominio/distribuicao.js";
 import { METAS_PRAZO,podeAprovar,POLITICAS_APROVACAO,etapaInicial,rotuloEtapaAprovacao,perfilCorporativo,SETORES,ESTADOS,PRIORIDADES,TRANSICOES,setorValido,nomeSetor,pleno,opera,ve,ativo,indicadores,dataValida } from "../../dominio/corporativo.js";
 
 const texto=(x,n)=>typeof x==="string"?x.trim().slice(0,n):"";
@@ -64,7 +65,8 @@ export function registrarCorporativo(app,{banco,config}){
     if(!d||!ve(req.corp,d))return naoEncontrado(res);
     const operacao=opera(req.corp,d);
     const eventos=await banco.consultar("SELECT e.*,COALESCE(u.username,'Conta removida') autor FROM core_corp_evento e LEFT JOIN auth_user u ON u.id=e.autor_id WHERE e.demanda_id=? ORDER BY e.id",[id]);
-    const responsaveis=operacao?await banco.consultar("SELECT u.id,u.username FROM auth_user u JOIN core_corp_perfil p ON p.usuario_id=u.id WHERE u.is_active=1 AND p.setor=? ORDER BY u.username",[d.destino]):[];
+    const distribuivel=operacao&&ativo(d)&&!["pendente","recusada"].includes(d.aprovacao_estado);
+    const responsaveis=distribuivel?await sugerirResponsaveis(banco,d,hojeDaEmpresa(config)):[];
     const anterior=await banco.um("SELECT anterior_id FROM core_corp_etapa WHERE demanda_id=?",[id]);
     const seguinte=await banco.um("SELECT demanda_id FROM core_corp_etapa WHERE anterior_id=?",[id]);
     const relacionados=[];
@@ -74,7 +76,7 @@ export function registrarCorporativo(app,{banco,config}){
       if(outro&&ve(req.corp,outro))relacionados.push({...ref,titulo:outro.titulo,estado:ESTADOS[outro.estado]});
     }
     const pendente=d.aprovacao_estado==="pendente";
-    return res.renderizar("paginas/corporativo-detalhe.html",{relacionados,pode_aprovar:pendente&&ativo(d)&&podeAprovar(req.corp,req.usuario.id,d),pode_encaminhar:operacao&&d.estado==="concluida"&&!seguinte,...comum(req,"corporativo","Demanda interna"),d:enfeitar(d),operacao,eventos,responsaveis,transicoes:(pendente||d.aprovacao_estado==="recusada"?[]:TRANSICOES[d.estado]||[]).map(id=>({id,nome:ESTADOS[id]}))});
+    return res.renderizar("paginas/corporativo-detalhe.html",{relacionados,pode_aprovar:pendente&&ativo(d)&&podeAprovar(req.corp,req.usuario.id,d),pode_encaminhar:operacao&&d.estado==="concluida"&&!seguinte,...comum(req,"corporativo","Demanda interna"),d:enfeitar(d),operacao,eventos,responsaveis,distribuivel,transicoes:(pendente||d.aprovacao_estado==="recusada"?[]:TRANSICOES[d.estado]||[]).map(id=>({id,nome:ESTADOS[id]}))});
   });
   app.post(ROTAS.corp_atualizar,exigirLogin,acesso,async(req,res)=>{
     const id=idDe(req.params.pk),d=id?await banco.um(baseSql+" WHERE d.id=?",[id]):null;
@@ -145,11 +147,17 @@ export function registrarCorporativo(app,{banco,config}){
     }else if(acao==="atribuir"){
       if(!ativo(d))return falha(res,"Demanda finalizada.");
       const responsavel=idDe(req.body.responsavel_id);
-      const conta=responsavel?await banco.um("SELECT u.id FROM auth_user u JOIN core_corp_perfil p ON p.usuario_id=u.id WHERE u.id=? AND u.is_active=1 AND p.setor=?",[responsavel,d.destino]):null;
+      const conta=responsavel?await responsavelElegivel(banco,responsavel,d.destino):false;
       if(!conta)return falha(res,"Responsável não pertence à equipe de destino.");
-      mudanca={sql:"responsavel_id=?",args:[responsavel],mensagem:"Responsável atribuído: #"+responsavel};
+      mudanca={sql:"responsavel_id=?",args:[responsavel],responsavel,mensagem:"Responsável atribuído: #"+responsavel};
     }else return falha(res,"Ação inválida.");
     const ok=await banco.transacao(async tx=>{
+      if(mudanca.responsavel){
+        const atual=await tx.um(baseSql+" WHERE d.id=?",[id]);
+        const perfil=await perfilCorporativo(tx,req.usuario.id);
+        const conta=await tx.um("SELECT id FROM auth_user WHERE id=? AND is_active=1 AND senha_provisoria=0 AND NOT EXISTS (SELECT 1 FROM core_insights_tv WHERE usuario_id=?)",[req.usuario.id,req.usuario.id]);
+        if(!conta||!atual||!opera(perfil,atual)||!ativo(atual)||["pendente","recusada"].includes(atual.aprovacao_estado)||!await responsavelElegivel(tx,mudanca.responsavel,atual.destino))return false;
+      }
       const r=await tx.executar("UPDATE core_corp_demanda SET "+mudanca.sql+", atualizado_em=?, versao=versao+1 WHERE id=? AND versao=?",[...mudanca.args,stamp,id,versao]);
       if(!r.alterados)return false;
       await evento(tx,id,req.usuario.id,acao,mudanca.mensagem);
