@@ -95,7 +95,7 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
     }else{
      assert.equal(await page.locator('[data-shell-actions] a[href="/metricas/"], [data-shell-actions] a[href="/influenciadores/"], [data-shell-actions] a[href="/perfis/"]').count(),0,`${ponto}: sem atalhos de Marketing`);
     }
-    assert.equal(await menu.locator("[data-operacao-chamados]").count(),user==="demo.suporte"?1:0,`${ponto}: fila reservada ao prestador`);
+    assert.equal(await menu.locator("[data-operacao-chamados]").count(),(acessoAdmin||user==="demo.suporte")?1:0,`${ponto}: fila reservada ao prestador ou superusuário`);
     assert.ok(await menu.locator('[aria-current="page"]').count()<=1,`${ponto}: Uma única página ativa no menu`);
     if(name==="chat"){
      assert.equal(await page.locator(".zen-chat-flutuante").count(),0,"Atalho rápido não deve ser renderizado no módulo Chat");
