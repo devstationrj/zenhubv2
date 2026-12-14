@@ -3,7 +3,7 @@
 
 import { abrirBanco } from "./banco/index.js";
 import { migrar } from "./banco/migracoes.js";
-import { limparSessoesExpiradas } from "./dominio/contas.js";
+import { limparCredenciaisExpiradas } from "./dominio/retencao.js";
 import { definirPush } from "./dominio/push.js";
 import { iniciarLembretes } from "./dominio/agenda-lembretes.js";
 import { hojeNoFuso } from "./dominio/tempo.js";
@@ -82,14 +82,17 @@ export async function iniciar({
   // Conexoes de tempo real ficam abertas horas; o padrao do Node fecharia as ociosas.
   servidor.keepAliveTimeout = 65_000;
 
-  // Sessao vencida so ocupa espaco: limpa de hora em hora.
+  // Credenciais vencidas são descartadas sem tocar em registros de negócio.
+  let limpezaEmCurso=null;
   const faxina = setInterval(() => {
-    limparSessoesExpiradas(banco).catch((erro) => registrar.error(`[sessoes] limpeza falhou: ${erro.message}`));
+    if(limpezaEmCurso)return;
+    limpezaEmCurso=limparCredenciaisExpiradas(banco).catch(()=>registrar.error("[retencao] falha_limpeza_credenciais")).finally(()=>{limpezaEmCurso=null;});
   }, 3_600_000);
   faxina.unref();
 
   async function encerrar() {
     clearInterval(faxina);
+    await limpezaEmCurso;
     agendador?.parar();
     hub.encerrar();
     await new Promise((ok) => {

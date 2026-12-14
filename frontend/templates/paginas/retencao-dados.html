@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<section class="panel"><header><h2>Credenciais temporárias</h2></header><div class="body">
+<p class="tip">Somente credenciais já expiradas são removidas pela rotina horária. Não inclui dados pessoais de trabalho nem credenciais válidas.</p>
+<dl class="ficha">{% for item in expirados %}<dt>{{ item.nome }}</dt><dd>{{ item.total }} expirados</dd>{% endfor %}</dl>
+</div></section>
+<section class="panel"><header><h2>Simulação de retenção da auditoria</h2></header><div class="body">
+<p class="tip">A consulta é somente leitura. Nenhum prazo foi adotado como política da empresa. A exclusão de auditoria e dados corporativos permanece desabilitada até aprovação formal.</p>
+<form method="get" action="{{ url('retencao_dados') }}"><label class="field"><span>Simular período (dias)</span><select name="dias">{% for d in [90,180,365,730] %}<option value="{{ d }}" {% if dias == d %}selected{% endif %}>{{ d }} dias</option>{% endfor %}</select></label><button class="btn primary" type="submit">Simular</button></form>
+<dl class="ficha"><dt>Data de corte (UTC)</dt><dd>{{ corte }}</dd><dt>Eventos anteriores ao corte</dt><dd>{{ auditoria }}</dd></dl>
+</div></section>
+<section class="panel"><header><h2>Dados preservados</h2></header><div class="body"><p>Chamados, demandas, mensagens, documentos, agenda, registros de usuários e auditoria não são excluídos por esta rotina. Backups e logs da infraestrutura exigem política própria no Render corporativo.</p></div></section>
+{% endblock %}

@@ -26,6 +26,7 @@ import { apagarImagem } from "../uploads.js";
 import { DEFINICAO_TROCAR_SENHA, definicaoDeEquipe, definicaoDePessoa } from "../definicoes.js";
 import { Formulario } from "../formulario.js";
 import { registrarAuditoriaPersistente, consultarAuditoria } from "../auditoria.js";
+import { preverRetencao } from "../../dominio/retencao.js";
 import { caminhoSeguro, ROTAS, url } from "../rotas.js";
 import { ehChamadaDeFundo, exigirAdministracao, exigirOrganograma } from "../seguranca.js";
 import { agoraParaBanco } from "../../dominio/tempo.js";
@@ -120,6 +121,14 @@ export function registrarAdministracao(app, ctx) {
         filas:acesso.ve("chamados")?await papeisTI(banco,alvo):[],modulos};
     }
     return res.renderizar("paginas/acesso-efetivo.html",{aba:"administracao",titulo:"Acesso efetivo",usuarios:usuarios.slice(0,200),mais:usuarios.length>200,consulta});
+  });
+  app.get(ROTAS.retencao_dados,exigirAdministracao,async(req,res)=>{
+    if(!req.usuario.is_superuser||req.usuario.senha_provisoria)return res.sendStatus(403);
+    const dias=req.query.dias??"365";
+    if(typeof dias!=="string"||!["90","180","365","730"].includes(dias))return res.sendStatus(400);
+    res.set("Cache-Control","private, no-store");
+    const dados=await preverRetencao(banco,Number(dias));
+    return res.renderizar("paginas/retencao-dados.html",{aba:"administracao",titulo:"Retenção de dados",...dados});
   });
   app.get(ROTAS.auditoria_corporativa,exigirAdministracao,async(req,res)=>{
     if(!req.usuario.is_superuser)return res.sendStatus(403);
