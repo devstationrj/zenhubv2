@@ -7,6 +7,7 @@
 
 export const ROTAS = {
   zen_meu_dia: "/meu-dia/",
+  onboarding: "/primeiros-passos/",
   zen_busca: "/busca/", 
   visao_geral: "/",
   preferencia_visao: "/visao/preferencia/",

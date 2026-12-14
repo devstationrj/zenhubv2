@@ -1,0 +1,7 @@
+{% if onboarding and not onboarding.oculto and onboarding.feitos < onboarding.total %}
+<section class="panel zen-onboarding-summary" aria-labelledby="onboarding-home-titulo">
+ <div class="body"><div class="zen-onboarding-top"><div><h2 id="onboarding-home-titulo">Primeiros passos</h2><p class="tip">Seu guia pessoal de configuração e orientações.</p></div><span class="pill">{{ onboarding.feitos }} de {{ onboarding.total }}</span></div>
+ <progress max="{{ onboarding.total }}" value="{{ onboarding.feitos }}" aria-label="Progresso dos primeiros passos"></progress>
+ <div class="zen-onboarding-actions"><a class="btn primary" href="{{ url('onboarding') }}">Continuar configuração</a><form method="post" action="{{ url('onboarding') }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="ocultar"><button class="btn zen-action-secondary" type="submit">Ocultar guia do Início</button></form></div></div>
+</section>
+{% endif %}

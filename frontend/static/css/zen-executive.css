@@ -888,3 +888,14 @@ html[data-zen-density="compact"] .area-trabalho :is(.corp-kpis,.ti-kpis) .zen-kp
 .zen-notif-item>a{min-width:0;flex:1 1 240px;overflow-wrap:anywhere;color:var(--ink)}
 .zen-notif-item small{display:block;color:var(--muted);margin-top:4px}
 .zen-notif-group summary{cursor:pointer;padding:8px 0}
+
+/* 09.16: onboarding pessoal, sem depender de JavaScript. */
+.zen-onboarding-summary,.zen-onboarding-panel{margin-bottom:16px}
+.zen-onboarding-top,.zen-onboarding-actions,.zen-onboarding-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.zen-onboarding-top>div,.zen-onboarding-row>div{flex:1 1 230px;min-width:0}
+.zen-onboarding-top h2{font-size:16px;margin:0}.zen-onboarding-summary progress{display:block;width:100%;height:10px;accent-color:var(--accent,#497bcb);margin:10px 0}
+.zen-onboarding-row{padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.zen-onboarding-row small{display:block;color:var(--muted);margin-top:4px}
+.zen-onboarding-row a{color:var(--accent-ink);text-decoration:underline}
+.zen-onboarding-preferencias{display:flex;flex-wrap:wrap;gap:8px}.zen-onboarding-preferencias .tip{flex-basis:100%}
+#preferencias{scroll-margin-top:90px}

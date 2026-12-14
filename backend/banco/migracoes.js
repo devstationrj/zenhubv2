@@ -595,6 +595,9 @@ export const MIGRACOES = [
   {id:"0083_chamado_conhecimento",descricao:"Referência opcional de chamado a procedimento publicado.",async aplicar(tx){
     await tx.executarDdl(["ALTER TABLE core_ti_chamado ADD COLUMN artigo_conhecimento_id integer REFERENCES core_zen_conhecimento(id) ON DELETE SET NULL"]);
   }},
+  {id:"0084_onboarding_pessoal",descricao:"Checklist e visibilidade do guia de primeiros passos por conta.",async aplicar(tx){
+    await tx.executarDdl(["CREATE TABLE core_onboarding_pessoal (usuario_id integer NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE, etapa varchar(20) NOT NULL CHECK(etapa IN ('perfil','seguranca','equipe','preferencias','ocultar')), PRIMARY KEY(usuario_id,etapa))"]);
+  }},
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

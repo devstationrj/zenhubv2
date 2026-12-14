@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block conteudo %}
 <section class="zen-home-intro" aria-labelledby="zen-home-saudacao"><div><p>{{ hoje | data("l, d/m/Y") }}{% if setor %} · {{ setor }}{% endif %}</p><h2 id="zen-home-saudacao">{{ saudacao }}, {{ usuario.nome or usuario.username }}.</h2><p>Organize seu trabalho e acompanhe suas pendências.</p></div>{% if primeiro_compromisso %}<div class="zen-home-next"><small>Próximo compromisso</small>{% if primeiro_compromisso.href %}<a href="{{ primeiro_compromisso.href }}"><b>{{ primeiro_compromisso.titulo }}</b></a>{% else %}<b>{{ primeiro_compromisso.titulo }}</b>{% endif %}<span>{{ primeiro_compromisso.detalhe }}</span></div>{% endif %}</section>
+{% include "parciais/_onboarding-resumo.html" %}
 <nav class="zen-quick" aria-label="Ações do dia">
 {% if ve_aba("agenda") %}<a class="btn" href="{{ url('agenda') }}?modo=pessoal">Minha agenda</a><a class="btn" href="{{ url('agenda') }}?modo=conjunta">Agenda conjunta</a>{% endif %}
 {% if ve_aba("chat") %}<a class="btn" href="/chat/reunioes/">Reuniões</a>{% endif %}

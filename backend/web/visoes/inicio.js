@@ -10,6 +10,7 @@ import { demandasNaVisao } from "../../dominio/quadros.js";
 import { organizarVisao, preferenciasDaVisao, salvarPrioridade } from "../../dominio/visao-pessoal.js";
 import { montanha } from "../graficos.js";
 import { ROTAS } from "../rotas.js";
+import { onboardingPessoal, atualizarOnboarding } from "../../dominio/onboarding.js";
 import { exigirLogin } from "../seguranca.js";
 import { formatarData } from "../templates.js";
 import { hojeDaEmpresa, paginaOuBloco } from "./comum.js";
@@ -37,6 +38,16 @@ function perfilDe(usuario) {
 export function registrarInicio(app, ctx) {
   const { banco, config, env, funil } = ctx;
 
+  app.get(ROTAS.onboarding,exigirLogin,async(req,res)=>{
+    const onboarding=await onboardingPessoal(banco,req);
+    res.set("Cache-Control","private, no-store");
+    return res.renderizar("paginas/onboarding.html",{aba:"",titulo:"Primeiros passos",subtitulo:"Organize seu acesso e suas preferências.",onboarding});
+  });
+  app.post(ROTAS.onboarding,exigirLogin,async(req,res)=>{
+    const acao=req.body.acao,etapa=req.body.etapa;
+    if(typeof acao!=="string"||!await atualizarOnboarding(banco,req,acao,etapa))return res.sendStatus(422);
+    return res.redirect(303,ROTAS.onboarding);
+  });
   app.post(ROTAS.preferencia_visao, exigirLogin, async (req, res) => {
     const prioridade = String(req.body.prioridade ?? "");
     const permitida = prioridade === "auto" || SECOES.some((s) => s.chave === prioridade && (!s.aba || req.veAba(s.aba)));
@@ -81,6 +92,7 @@ export function registrarInicio(app, ctx) {
       pagina: "paginas/visao_geral.html",
       blocos: { principal: "parciais/_visao.html" },
       dados: {
+        onboarding: req.query.parcial ? null : await onboardingPessoal(banco,req),
         aba: "visao",
         titulo: "Visão geral",
         subtitulo: "o seu dia, num lugar só",

@@ -1,5 +1,6 @@
 import { ROTAS, url } from "../rotas.js";
 import { artigosConhecimentoVisiveis } from "./conhecimento.js";
+import { onboardingPessoal } from "../../dominio/onboarding.js";
 import { exigirLogin } from "../seguranca.js";
 import { hojeDaEmpresa } from "./comum.js";
 import { alcanceDaAgenda, listaDaAgenda, arquivos, projetos } from "../../dominio/consultas.js";
@@ -99,7 +100,7 @@ export function registrarZenUx(app,{banco,config}){
     const saudacao=hora<12?"Bom dia":hora<18?"Boa tarde":"Boa noite";
     const setor=req.corp?.setor?nomeSetor(req.corp.setor):pleno(req.corp)?"Visão corporativa":"";
     res.set("Cache-Control","private, no-store");
-    return res.renderizar("paginas/zen-meu-dia.html",{aba:"zen_meu_dia",titulo:"Início",subtitulo:"Seu espaço de trabalho",hoje,blocos:[...criticos,...demais],resumo,mensagens,avisos,aniversarios,comunicados,saudacao,setor,perfil_valido:perfilValido(req),secoes,preferencia:preferencias.prioridade,atalhos:pessoal.atalhos,primeiro_compromisso:compromissos[0]?diaItem(compromissos[0]):proximos[0]?diaItem(proximos[0]):null});
+    return res.renderizar("paginas/zen-meu-dia.html",{aba:"zen_meu_dia",titulo:"Início",subtitulo:"Seu espaço de trabalho",onboarding:await onboardingPessoal(banco,req),hoje,blocos:[...criticos,...demais],resumo,mensagens,avisos,aniversarios,comunicados,saudacao,setor,perfil_valido:perfilValido(req),secoes,preferencia:preferencias.prioridade,atalhos:pessoal.atalhos,primeiro_compromisso:compromissos[0]?diaItem(compromissos[0]):proximos[0]?diaItem(proximos[0]):null});
   });
   app.get(ROTAS.zen_busca,exigirLogin,async(req,res)=>{
     const q=typeof req.query.q==="string"?req.query.q.trim().slice(0,100):"";
