@@ -1,7 +1,7 @@
 // CI-only restore on the disposable PostgreSQL service. Never accepts a user DB URL.
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
-import {createCipheriv,createDecipheriv,randomBytes,createHash,randomUUID} from "node:crypto";
+import {randomBytes,createHash,randomUUID} from "node:crypto";
 import {mkdtemp,writeFile,readFile,rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import path from "node:path";
@@ -9,6 +9,10 @@ import {BancoPostgres} from "../backend/banco/postgres.js";
 import {migrar} from "../backend/banco/migracoes.js";
 import {popularDemoCorporativa} from "../backend/banco/popular-demo-corporativa.js";
 import {criarRegra,simularRegra} from "../backend/dominio/automacoes.js";
+import {criarSessao,localizarSessao} from "../backend/dominio/contas.js";
+import {mudarEstadoDaConta,revogarTodosAcessos} from "../backend/dominio/gestao-sessoes.js";
+import {dadosProprios} from "../backend/dominio/privacidade.js";
+import {preverRetencao} from "../backend/dominio/retencao.js";
 import {criarRecorrencia,processarRecorrencias} from "../backend/dominio/recorrencias.js";
 import {processarLembretesCorporativos} from "../backend/dominio/lembretes-corporativos.js";
 import {auditoriaAutomacoes} from "../backend/dominio/automacoes-auditoria.js";
@@ -19,8 +23,8 @@ const call=(args,input)=>execFileSync("docker",["exec","-i",id,...args],{input,m
 const src="zen_hml_origem",dst="zen_hml_restore",connect=db=>new BancoPostgres("postgres://central:so-para-o-ci@localhost:5432/"+db);
 const dir=await mkdtemp(path.join(tmpdir(),"zen-pg-restore-"));const key=randomBytes(32);
 const hash=b=>createHash("sha256").update(b).digest("hex");
-const seal=(data,kind)=>{const nonce=randomBytes(12),cipher=createCipheriv("aes-256-gcm",key,nonce);cipher.setAAD(Buffer.from(kind));return Buffer.concat([nonce,cipher.update(data),cipher.final(),cipher.getAuthTag()]);};
-const unseal=(data,kind)=>{const d=createDecipheriv("aes-256-gcm",key,data.subarray(0,12));d.setAAD(Buffer.from(kind));d.setAuthTag(data.subarray(-16));return Buffer.concat([d.update(data.subarray(12,-16)),d.final()]);};
+const arquivo=(modo,source,dest,senha=key.toString("base64url"))=>execFileSync(process.execPath,["scripts/backup-arquivo-seguro.mjs",modo,source,dest],{env:{...process.env,ZEN_BACKUP_KEY:senha},stdio:"pipe"});
+const configSessao={segredo:randomBytes(48).toString("hex"),diasDeSessao:7};
 let origin,restored;
 const start=Date.now();
 try{
@@ -40,16 +44,41 @@ try{
  const ocorrencia=await origin.um("SELECT * FROM core_automacao_ocorrencia WHERE rotina_id=? AND data=?",[rotina,hoje]);
  assert.ok(ocorrencia.demanda_id);
  const lembrete=await origin.um("SELECT * FROM core_corp_lembrete WHERE demanda_id=? AND usuario_id=?",[ocorrencia.demanda_id,membro]);assert.ok(lembrete.notificacao_id);
- const tabelas=["auth_user","core_corp_demanda","core_corp_perfil","migracoes_node","core_automacao_regra","core_automacao_simulacao","core_automacao_recorrencia","core_automacao_ocorrencia","core_corp_lembrete","core_notificacao"];
+ // Fixtures da fase 09: auditoria, privacidade, sessão e atendimento preservados.
+ const stamp=new Date(instante).toISOString();
+ await origin.inserir("core_auditoria",{categoria:"administracao",evento:"acesso_bloqueado",usuario_id:admin,alvo_id:membro,criado_em:new Date(instante-400*86400000).toISOString()});
+ await origin.executar("INSERT INTO core_perfil_aniversario(usuario_id,dia,mes,compartilhar) VALUES (?,?,?,?) ON CONFLICT(usuario_id) DO UPDATE SET dia=excluded.dia,mes=excluded.mes,compartilhar=excluded.compartilhar",[membro,7,11,0]);
+ const protocolo=await origin.inserir("core_ti_chamado",{tipo:"incidente",setor:"infraestrutura",titulo:"Incidente sintético de recuperação",descricao:"Fixture de continuidade.",solicitante_id:admin,responsavel_id:membro,status:"em_atendimento",criado_em:stamp,atualizado_em:stamp,prazo_resposta:stamp});
+ assert.ok(await mudarEstadoDaConta(origin,membro,false,admin));
+ const chamado=await origin.um("SELECT * FROM core_ti_chamado WHERE id=?",[protocolo]);
+ assert.equal(chamado.status,"triagem");assert.equal(chamado.responsavel_id,null);
+ const perfil=await dadosProprios(origin,admin);
+ const sessao=await criarSessao(origin,configSessao,admin,"CI sintético");
+ const tabelas=["auth_user","core_corp_demanda","core_corp_perfil","migracoes_node","core_automacao_regra","core_automacao_simulacao","core_automacao_recorrencia","core_automacao_ocorrencia","core_corp_lembrete","core_notificacao","core_auditoria","core_perfil_aniversario","core_ti_chamado","core_ti_evento","sessoes"];
  const count=async b=>Promise.all(tabelas.map(async table=>Number((await b.um("SELECT COUNT(*) AS n FROM "+table)).n)));
  const expected=await count(origin);assert.equal(expected[1],51);assert.ok(expected[0]>=10);await origin.fechar();origin=null;
  const dump=call(["pg_dump","-U","central","--format=custom","--no-owner","--no-acl",src]);const attachment=Buffer.from("Anexo sintético independente para verificar integridade.");
- const dumpFile=path.join(dir,"db.sealed"),mediaFile=path.join(dir,"media.sealed");
- await writeFile(dumpFile,seal(dump,"db"),{mode:0o600});await writeFile(mediaFile,seal(attachment,"media"),{mode:0o600});
- const damaged=Buffer.from(await readFile(dumpFile));damaged[15]^=1;assert.throws(()=>unseal(damaged,"db"));
- const plain=unseal(await readFile(dumpFile),"db");assert.equal(hash(plain),hash(dump));call(["pg_restore","-U","central","--exit-on-error","--no-owner","--no-acl","--dbname="+dst],plain);
+ const dumpRaw=path.join(dir,"db.dump"),mediaRaw=path.join(dir,"media.fixture");
+ await writeFile(dumpRaw,dump,{mode:0o600});await writeFile(mediaRaw,attachment,{mode:0o600});
+ const dbOut=path.join(dir,"db"),mediaOut=path.join(dir,"media");
+ arquivo("selar",dumpRaw,dbOut);arquivo("selar",mediaRaw,mediaOut);
+ const dumpFile=path.join(dbOut,"arquivo.zenbackup"),mediaFile=path.join(mediaOut,"arquivo.zenbackup");
+ const damaged=Buffer.from(await readFile(dumpFile));damaged[25]^=1;
+ const bad=path.join(dir,"adulterado");await writeFile(bad,damaged,{mode:0o600});
+ assert.throws(()=>arquivo("abrir",bad,path.join(dir,"falha")));
+ assert.throws(()=>arquivo("abrir",dumpFile,path.join(dir,"chave-errada"),randomBytes(32).toString("base64url")));
+ assert.throws(()=>arquivo("selar",dumpRaw,dbOut));
+ const dbRest=path.join(dir,"db-restaurado"),mediaRest=path.join(dir,"media-restaurada");
+ arquivo("abrir",dumpFile,dbRest);arquivo("abrir",mediaFile,mediaRest);
+ const plain=await readFile(path.join(dbRest,"arquivo.restaurado"));assert.equal(hash(plain),hash(dump));
+ call(["pg_restore","-U","central","--exit-on-error","--no-owner","--no-acl","--dbname="+dst],plain);
  restored=connect(dst);assert.deepEqual(await count(restored),expected);assert.deepEqual(await migrar(restored),[]);
- assert.equal(hash(unseal(await readFile(mediaFile),"media")),hash(attachment));
+ assert.equal(hash(await readFile(path.join(mediaRest,"arquivo.restaurado"))),hash(attachment));
+ assert.deepEqual(await restored.um("SELECT * FROM core_ti_chamado WHERE id=?",[protocolo]),chamado);
+ assert.equal(Boolean((await restored.um("SELECT is_active FROM auth_user WHERE id=?",[membro])).is_active),false);
+ assert.ok((await preverRetencao(restored,365,instante)).auditoria>=1);
+ const dados=await dadosProprios(restored,admin);assert.deepEqual(dados.conta,perfil.conta);assert.deepEqual(dados.registros,perfil.registros);
+ assert.ok(await localizarSessao(restored,configSessao,sessao.cookie));
  // O cursor e as chaves idempotentes devem sobreviver ao dump/restore.
  assert.deepEqual(await restored.um("SELECT * FROM core_automacao_ocorrencia WHERE rotina_id=? AND data=?",[rotina,hoje]),ocorrencia);
  assert.deepEqual(await restored.um("SELECT * FROM core_corp_lembrete WHERE demanda_id=? AND usuario_id=?",[ocorrencia.demanda_id,membro]),lembrete);
@@ -63,6 +92,9 @@ try{
  assert.ok(audit.linhas.some(r=>r.tipo==="ocorrencia"&&r.referencia==="Rotina "+rotina));
  assert.ok(audit.linhas.some(r=>r.tipo==="lembrete"&&r.referencia==="Demanda #"+ocorrencia.demanda_id));
 
+ // Uma restauração recupera sessões antigas; revogá-las antes de disponibilizar.
+ assert.ok(await revogarTodosAcessos(restored,admin));
+ assert.equal(await localizarSessao(restored,configSessao,sessao.cookie),null);
  const profiles=await restored.consultar("SELECT papel,COUNT(*) AS n FROM core_corp_perfil GROUP BY papel ORDER BY papel");assert.ok(profiles.some(r=>r.papel==="diretoria"));
- console.log("[hml-restore] "+JSON.stringify({scope:"PostgreSQL 16 descartável, dump/restore de esquema e fixtures ZenHub + anexo sintético independente; não é backup operacional",counts:expected,tables:tabelas,automationsReplay:true,dumpBytes:dump.length,elapsedMs:Date.now()-start,integrity:true}));
+ console.log("[hml-restore] "+JSON.stringify({scope:"PostgreSQL 16 descartável, dump/restore de esquema e fixtures ZenHub + anexo sintético independente; não é backup operacional",counts:expected,tables:tabelas,automationsReplay:true,phase09Recovery:true,encryptedFileTool:true,sessionRevocation:true,dumpBytes:dump.length,elapsedMs:Date.now()-start,integrity:true}));
 }finally{await origin?.fechar();await restored?.fechar();key.fill(0);await rm(dir,{recursive:true,force:true});}

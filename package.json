@@ -30,6 +30,7 @@
     "meet:criptografia": "node scripts/meet-criptografia.mjs",
     "meet:backup:sqlite": "node scripts/meet-backup-sqlite.mjs",
     "meet:backup:seguro": "node scripts/meet-backup-seguro.mjs",
+    "backup:arquivo": "node scripts/backup-arquivo-seguro.mjs",
     "meet:benchmark": "node scripts/meet-benchmark.mjs"
   },
   "dependencies": {
