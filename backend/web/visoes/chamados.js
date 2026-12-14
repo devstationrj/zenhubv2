@@ -210,6 +210,9 @@ export function registrarChamados(app,{banco,registrar}){
     }else if(op==="assumir"){
       if(finalizado(c))return invalido(res,"Chamado já resolvido ou encerrado.");
       const ok=await banco.transacao(async tx=>{
+        // Serializa a atribuição com a suspensão da conta responsável.
+        const ativo=await tx.executar("UPDATE auth_user SET versao_passe=versao_passe WHERE id=? AND is_active=?",[req.usuario.id,true]);
+        if(!Number(ativo.alterados)||!atende(await papeisTI(tx,req.usuario),c.setor))return false;
         const r=await tx.executar("UPDATE core_ti_chamado SET responsavel_id=?,status='em_atendimento',atualizado_em=?,primeira_resposta_em=COALESCE(primeira_resposta_em,?) WHERE id=? AND responsavel_id IS NULL AND status IN ('triagem','em_atendimento','aguardando_usuario')",[req.usuario.id,stamp,stamp,id]);
         if(r.alterados)await evento(tx,id,req.usuario.id,"Atendimento assumido; status: Em atendimento.");
         return Boolean(r.alterados);

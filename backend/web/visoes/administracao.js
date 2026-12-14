@@ -10,7 +10,7 @@
 import { estaAberta as pesquisaAberta } from "../../dominio/pesquisa.js";
 import { ABAS_OCULTAVEIS, abasLiberadas, liberarAba, acessosDaEquipe, salvarAbasDaEquipe, soDaAdministracao } from "../../dominio/configuracao.js";
 import * as contas from "../../dominio/contas.js";
-import { revogarTodosAcessos } from "../../dominio/gestao-sessoes.js";
+import { revogarTodosAcessos, mudarEstadoDaConta } from "../../dominio/gestao-sessoes.js";
 import { SETORES,pleno,nomeSetor } from "../../dominio/corporativo.js";
 import { ABAS_DO_PAINEL, fontesDaConta } from "../../dominio/configuracao.js";
 import { papeisTI } from "../../dominio/chamados.js";
@@ -581,11 +581,15 @@ export function registrarAdministracao(app, ctx) {
       return res.status(403).renderizar("paginas/403.html", { titulo: "Sem permissão", mensagem: MENSAGEM_DE_SUPERUSUARIO });
     }
 
-    const passaAAtiva = !conta.is_active;
-    await contas.definirAtivo(banco, conta.id, passaAAtiva);
-    if (!passaAAtiva) await derrubarAcesso(conta.id);
-    anotar(req, passaAAtiva ? "acesso_liberado" : "acesso_bloqueado", conta.id);
-    hub.publicar("equipe");
+    const acao=req.body.acao;
+    if(acao!==undefined&&!["bloquear","liberar"].includes(acao))return res.sendStatus(400);
+    // Compatibilidade com formulários anteriores; o menu atual envia o estado desejado.
+    const passaAAtiva=acao===undefined?!conta.is_active:acao==="liberar";
+    if(await mudarEstadoDaConta(banco,conta.id,passaAAtiva,req.usuario.id)){
+      hub.fecharDaConta(conta.id);
+      anotar(req, passaAAtiva ? "acesso_liberado" : "acesso_bloqueado", conta.id);
+      hub.publicarVarios(["equipe","administracao","online"]);
+    }
     return res.redirect(destinoSeguro(req, url("administracao")));
   });
 

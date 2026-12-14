@@ -96,6 +96,7 @@
                     <form method="post" action="{{ url('alternar_acesso', l.pessoa.id) }}" class="acao-inline">
                       <input type="hidden" name="_csrf" value="{{ csrf }}">
                       <input type="hidden" name="next" value="{{ usuarios.volta }}">
+                      <input type="hidden" name="acao" value="{{ 'liberar' if l.bloqueada else 'bloquear' }}">
                       <button class="btn tiny ghost{% if not l.bloqueada %} zen-admin-sensitive{% endif %}" type="submit" aria-label="{% if l.bloqueada %}Liberar{% else %}Bloquear{% endif %} acesso de {{ l.pessoa.nome }}">{% if l.bloqueada %}Liberar{% else %}Bloquear{% endif %}</button>
                     </form>
                     {% endif %}

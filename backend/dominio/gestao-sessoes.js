@@ -24,6 +24,24 @@ export async function revogarTodosAcessos(banco,id,exceto=null){
     return true;
   });
 }
+// Suspensão e reativação explícitas: repetições não alternam o estado.
+export async function mudarEstadoDaConta(banco,id,ativo,autorId){
+  return banco.transacao(async tx=>{
+    const r=await tx.executar("UPDATE auth_user SET is_active = ? WHERE id = ? AND is_active = ?",[ativo,id,!ativo]);
+    if(!Number(r.alterados))return false;
+    await invalidarCredenciais(tx,id);
+    await tx.executar("DELETE FROM sessoes WHERE usuario_id = ?",[id]);
+    if(!ativo){
+      const stamp=new Date().toISOString();
+      const chamados=await tx.consultar("SELECT id FROM core_ti_chamado WHERE responsavel_id=? AND status IN ('triagem','em_atendimento','aguardando_usuario','resolvido')",[id]);
+      for(const c of chamados){
+        const liberado=await tx.executar("UPDATE core_ti_chamado SET responsavel_id=NULL,status=CASE WHEN status='resolvido' THEN status ELSE 'triagem' END,atualizado_em=? WHERE id=? AND responsavel_id=? AND status IN ('triagem','em_atendimento','aguardando_usuario','resolvido')",[stamp,c.id,id]);
+        if(Number(liberado.alterados))await tx.inserir("core_ti_evento",{chamado_id:c.id,autor_id:autorId,mensagem:"Responsável teve o acesso suspenso. Atendimento devolvido à fila autorizada ou mantido aguardando confirmação da solução.",interno:1,criado_em:stamp});
+      }
+    }
+    return true;
+  });
+}
 export async function revogarSessoes(banco,config,usuarioId,atual,alvo){
   if(alvo!=="outras"&&!/^[A-Za-z0-9_-]{43}$/.test(alvo))return null;
   return banco.transacao(async tx=>{
