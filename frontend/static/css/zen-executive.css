@@ -862,3 +862,19 @@ html[data-zen-density="compact"] .area-trabalho :is(.corp-kpis,.ti-kpis) .zen-kp
 @media(max-width:900px){
  .com-shell-mobile .area-trabalho .zen-shell-actions{gap:0}
 }
+
+/* 09.13: visualizações alternativas dos mesmos cartões. */
+.zen-board-view{min-width:0;min-height:0;flex:1 1 auto;overflow:auto;padding:8px}
+.zen-board-table-wrap,.zen-board-calendar-scroll{overflow:auto;max-width:100%}
+.zen-board-list table{width:100%;border-collapse:collapse;text-align:left;min-width:680px}
+.zen-board-list :is(th,td){padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+.zen-board-list th{font-size:12px;color:var(--muted);background:var(--surface-2)}
+.zen-board-list td:first-child{min-width:160px;overflow-wrap:anywhere}.zen-board-list td .etiqueta{display:inline-flex;margin:4px 4px 0 0}
+.zen-board-view a{color:var(--accent-ink);text-decoration:underline}
+.zen-board-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(100px,1fr));min-width:700px;gap:3px}
+.zen-calendar-weekday{padding:6px;color:var(--muted);text-align:center;font-size:12px}
+.zen-calendar-day{display:flex;flex-direction:column;gap:4px;min-height:100px;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);overflow-wrap:anywhere}
+.zen-calendar-day>span{color:var(--muted);font-size:12px}.zen-calendar-outside{background:var(--surface-2)}
+.zen-calendar-day a{padding:4px 6px;border-radius:5px;background:var(--accent-soft);font-size:12px}.zen-calendar-day .zen-calendar-done{text-decoration:line-through}.zen-calendar-day .zen-calendar-late{border-inline-start:3px solid var(--danger,#b91c1c)}
+.zen-board-undated{margin-top:12px}.zen-board-undated summary{cursor:pointer}
+.zen-card-dependencies{display:grid;gap:8px}.zen-card-dependencies form{display:flex;flex-wrap:wrap;align-items:end;gap:8px}

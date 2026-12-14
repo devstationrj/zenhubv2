@@ -62,6 +62,7 @@ export const ROTAS = {
   concluir_cartao: "/demandas/cartoes/:pk/concluir/",
   comentar_cartao: "/demandas/cartoes/:pk/comentarios/",
   excluir_comentario_cartao: "/demandas/cartoes/:pk/comentarios/:item/excluir/",
+  dependencia_cartao: "/demandas/cartoes/:pk/dependencias/",
   checklist_cartao: "/demandas/cartoes/:pk/checklist/",
   item_checklist_cartao: "/demandas/cartoes/:pk/checklist/:item/",
   excluir_item_cartao: "/demandas/cartoes/:pk/checklist/:item/excluir/",

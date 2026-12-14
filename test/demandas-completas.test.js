@@ -240,3 +240,29 @@ test("Trello: formulario faz upload, previa e confirmacao com CSRF e retorno ao 
   assert.match(confirma.local, /\/demandas\/\d+\/\?importado=novo/);
   assert.equal((await ana.post("/demandas/importar/trello/", { confirmar: "1", token }, { comCsrf: false })).status, 403);
 });
+
+test("09.13: lista e calendário usam os mesmos cartões e filtros; quadro alheio continua privado",async()=>{
+ const c=await cenario();
+ const id=await gravar.criarCartao({titulo:"Prazo específico 09.13",tipo:"demanda",lista:c.lista,prazo:"2026-12-18",prioridade:"baixa"},{id:contas.ana});
+ const list=await ana.get(`/demandas/${c.quadro}/?ver=lista&prioridade=baixa`);
+ assert.equal(list.status,200);assert.match(list.texto,new RegExp(`data-cartao-lista="${id}"`));assert.doesNotMatch(list.texto,new RegExp(`data-cartao-lista="${c.cartao}"`));
+ const cal=await ana.get(`/demandas/${c.quadro}/?ver=calendario&mes=2026-12`);assert.equal(cal.status,200);assert.match(cal.texto,new RegExp(`data-cartao-calendario="${id}"`));
+ const parcial=await ana.get(`/demandas/${c.quadro}/?ver=lista&parcial=principal`);assert.match(parcial.texto,/data-visualizacao-quadro="lista"/);
+ for(const ver of ["lista","calendario"])assert.equal((await caio.get(`/demandas/${c.quadro}/?ver=${ver}`)).status,404);
+ await ana.get("/demandas/novo/");const novo=await ana.post("/demandas/novo/",{nome:"Modelo editorial 09.13",modelo:"editorial"});assert.equal(novo.status,302);
+ const q=Number(novo.local.split("/").filter(Boolean).at(-1));assert.deepEqual((await app.banco.consultar("SELECT nome FROM core_lista WHERE quadro_id=? ORDER BY posicao",[q])).map(l=>l.nome),["Ideias","Produção","Revisão","Publicação","Feito"]);
+});
+test("09.13: dependência informativa não cruza quadros, não admite ciclos ou edição de leitor",async()=>{
+ const c=await cenario(),outro=await cenario();
+ const segundo=await gravar.criarCartao({titulo:"Requisito interno 09.13",tipo:"demanda",lista:c.lista,prioridade:"media"},{id:contas.ana});
+ await ana.get(`/demandas/cartoes/${c.cartao}/`);
+ assert.equal((await ana.post(`/demandas/cartoes/${c.cartao}/dependencias/`,{requisito:outro.cartao},fundo)).status,404);
+ assert.equal((await ana.post(`/demandas/cartoes/${c.cartao}/dependencias/`,{requisito:segundo},fundo)).status,204);
+ assert.match((await ana.get(`/demandas/cartoes/${c.cartao}/`)).texto,/Requisito interno 09.13/);
+ assert.equal((await ana.post(`/demandas/cartoes/${segundo}/dependencias/`,{requisito:c.cartao},fundo)).status,409);
+ await gravar.definirMembro(c.quadro,contas.bia,false);await bia.get(`/demandas/cartoes/${c.cartao}/`);
+ assert.equal((await bia.post(`/demandas/cartoes/${c.cartao}/dependencias/`,{requisito:segundo,acao:"remover"},fundo)).status,403);
+ await compartilhar(c.cartao,contas.caio,"editor");const restrito=await caio.get(`/demandas/cartoes/${c.cartao}/`);assert.doesNotMatch(restrito.texto,/Requisito interno 09.13/);
+ assert.equal((await caio.post(`/demandas/cartoes/${c.cartao}/dependencias/`,{requisito:segundo,acao:"remover"},fundo)).status,403);
+ assert.equal((await ana.post(`/demandas/cartoes/${c.cartao}/dependencias/`,{requisito:segundo,acao:"remover"},fundo)).status,204);
+});

@@ -437,6 +437,7 @@ export function criarGravacoesDosQuadros({ banco, hub }) {
       `SELECT c.id FROM core_cartao c JOIN core_lista l ON l.id = c.lista_id WHERE ${filtro}`, parametros,
     )).map((l) => l.id);
     for (const id of ids) {
+      await tx.executar("DELETE FROM core_cartao_dependencia WHERE cartao_id=? OR requisito_id=?",[id,id]);
       for (const tabela of ["core_cartaoitem", "core_cartaocomentario", "core_cartaoatividade", "core_cartaolink"]) await tx.executar(`DELETE FROM ${tabela} WHERE cartao_id = ?`, [id]);
       await tx.executar("DELETE FROM core_anexocartao WHERE cartao_id = ?", [id]);
       await tx.executar("DELETE FROM core_cartao WHERE id = ?", [id]);
@@ -480,9 +481,11 @@ export function criarGravacoesDosQuadros({ banco, hub }) {
 
     /** O quadro novo ja nasce com as listas de sempre. */
     async criarQuadro(usuario, nome, extras = {}) {
+      const modelos={projeto:["Planejamento","Em execução","Revisão","Feito"],atendimento:["Recebido","Em atendimento","Aguardando retorno","Feito"],editorial:["Ideias","Produção","Revisão","Publicação","Feito"]};
+      const listas=Object.hasOwn(modelos,extras.modelo)?modelos[extras.modelo]:LISTAS_INICIAIS;
       const id = await banco.transacao(async (tx) => {
         const quadroId = await repositorio.inserir(tx, "quadro", { nome, descricao: extras.descricao ?? "", cor: extras.cor || "azul", capa: extras.capa ?? "", dono: usuario.id });
-        for (const [posicao, nomeDaLista] of LISTAS_INICIAIS.entries()) {
+        for (const [posicao, nomeDaLista] of listas.entries()) {
           await repositorio.inserir(tx, "lista", { nome: nomeDaLista, quadro: quadroId, posicao });
         }
         return quadroId;

@@ -136,14 +136,16 @@ export function registrarDemandas(app, ctx) {
       const plano = await capaDoQuadro(req, form);
       if (plano) {
         try {
-          const id = await gravar.criarQuadro(req.usuario, form.valores.nome, { ...form.valores, capa: plano.capa });
+          const id = await gravar.criarQuadro(req.usuario, form.valores.nome, { ...form.valores, capa: plano.capa, modelo: req.body.modelo });
           return res.redirect(url("quadro", id));
         } catch (erro) { if (plano.nova) await apagarImagem(config.pastaMidia, plano.capa); throw erro; }
       }
     }
     return formulario(res, {
       titulo: "Novo quadro",
-      subtitulo: "nasce com as listas A fazer, Fazendo e Feito — dá para mudar depois",
+      subtitulo: "Escolha um modelo de listas para começar. Você pode personalizar depois.",
+      modelos_quadro: [{id:"padrao",nome:"Kanban padrão"},{id:"projeto",nome:"Gestão de projetos"},{id:"atendimento",nome:"Atendimento"},{id:"editorial",nome:"Editorial"}],
+      modelo_quadro: enviado ? req.body.modelo : "padrao",
       form, campos: form.campos(), voltar_para: url("demandas"),
     });
   });
@@ -220,6 +222,9 @@ export function registrarDemandas(app, ctx) {
     const acesso = id ? await quadros.acessoPeloCartao(banco, req.usuario, id) : null;
     if (!confere(req, res, acesso)) return;
     const cartao = await quadros.detalheDoCartao(banco, id, hoje());
+    const quadroIntegral=cartao.demanda&&!acesso.recebido_no_chat&&!acesso.lista_restrita?await quadros.acessoAoQuadro(banco,req.usuario,acesso.quadro.id):null;
+    const dependencias=quadroIntegral?await banco.consultar("SELECT c.id,c.titulo,c.concluida,c.arquivado FROM core_cartao_dependencia d JOIN core_cartao c ON c.id=d.requisito_id JOIN core_lista l ON l.id=c.lista_id WHERE d.cartao_id=? AND l.quadro_id=? ORDER BY c.titulo,c.id",[id,acesso.quadro.id]):[];
+    const candidatos_dependencia=quadroIntegral?.pode_editar&&!cartao.arquivado?(await banco.consultar("SELECT c.id,c.titulo FROM core_cartao c JOIN core_lista l ON l.id=c.lista_id WHERE l.quadro_id=? AND c.id<>? AND c.tipo='demanda' AND c.arquivado=0 AND l.arquivada=0 ORDER BY c.titulo,c.id LIMIT 200",[acesso.quadro.id,id])).filter(c=>!dependencias.some(d=>d.id===c.id)):[];
 
     return paginaOuBloco(req, res, {
       pagina: "paginas/cartao_detalhe.html",
@@ -229,6 +234,7 @@ export function registrarDemandas(app, ctx) {
         titulo: cartao.titulo,
         subtitulo: `${cartao.tipo_rotulo.toLowerCase()}${cartao.demanda && cartao.tipo_demanda !== "geral" ? ` · ${cartao.tipo_demanda_rotulo}` : ""} · ${acesso.quadro.nome} · ${cartao.lista_nome}`,
         cartao,
+        dependencias,candidatos_dependencia,pode_dependencias:Boolean(quadroIntegral),pode_editar_dependencias:Boolean(quadroIntegral?.pode_editar&&!cartao.arquivado),
         referencias: extrairReferencias(cartao.texto),
         quadro: acesso.quadro,
         recebido_no_chat: acesso.recebido_no_chat ?? false,
@@ -424,6 +430,10 @@ export function registrarDemandas(app, ctx) {
     const estado = ["abertas", "concluidas", "arquivados"].includes(req.query.estado) ? req.query.estado : "todos";
     const etiqueta = String(req.query.etiqueta ?? "").slice(0, 40);
     const pessoa = idDe(req.query.pessoa);
+    const prioridade=["alta","media","baixa"].includes(req.query.prioridade)?req.query.prioridade:"";
+    const visualizacao=["lista","calendario"].includes(req.query.ver)?req.query.ver:"kanban";
+    const mesPedido=typeof req.query.mes==="string"?req.query.mes:"";
+    const mes=/^(?:19\d{2}|[2-8]\d{3}|9\d{2}[0-7])-(?:0[1-9]|1[0-2])$/.test(mesPedido)?mesPedido:hoje().slice(0,7);
     const todas = await quadros.listasDoQuadro(banco, id, hoje(), { incluirArquivadas: estado === "arquivados" || Boolean(listaUnica), listaId: listaUnica });
     const etiquetas = [...new Set(todas.flatMap((l) => l.cartoes.flatMap((c) => c.etiquetas_lista.map((e) => e.nome))))].sort();
     const listas = todas.map((l) => ({ ...l, cartoes: l.cartoes.filter((c) => {
@@ -432,8 +442,23 @@ export function registrarDemandas(app, ctx) {
       if (estado === "abertas" && (c.concluida || !c.demanda)) return false;
       if (estado === "concluidas" && !c.concluida) return false;
       if (etiqueta && !c.etiquetas_lista.some((e) => e.nome === etiqueta)) return false;
+      if(prioridade&&(!c.demanda||c.prioridade!==prioridade))return false;
       return !pessoa || c.responsavel_id === pessoa;
     }) }));
+    const itens=listas.flatMap(l=>l.cartoes.filter(c=>c.tipo!=="separador").map(c=>({...c,lista_nome:l.nome})));
+    const demandas=itens.filter(c=>c.demanda);
+    const [ano,numeroMes]=mes.split("-").map(Number);
+    const diaInicial=new Date(Date.UTC(ano,numeroMes-1,1));
+    const formatarMes=d=>d.toISOString().slice(0,7);
+    const deslocamento=(diaInicial.getUTCDay()+6)%7;
+    const diasNoMes=new Date(Date.UTC(ano,numeroMes,0)).getUTCDate();
+    const dias=Array.from({length:Math.ceil((deslocamento+diasNoMes)/7)*7},(_,i)=>{
+      const data=new Date(Date.UTC(ano,numeroMes-1,i-deslocamento+1)).toISOString().slice(0,10);
+      return {data,dia:Number(data.slice(8)),deste_mes:data.startsWith(mes),itens:data.startsWith(mes)?demandas.filter(c=>c.prazo===data):[]};
+    });
+    const calendario={mes,rotulo:new Intl.DateTimeFormat("pt-BR",{month:"long",year:"numeric",timeZone:"UTC"}).format(diaInicial),anterior:formatarMes(new Date(Date.UTC(ano,numeroMes-2,1))),proximo:formatarMes(new Date(Date.UTC(ano,numeroMes,1))),dias,sem_prazo:demandas.filter(c=>!c.prazo)};
+    const pessoasFiltro=listaUnica?[...new Map(todas.flatMap(l=>l.cartoes).filter(c=>c.responsavel_id&&c.responsavel_nome).map(c=>[c.responsavel_id,{id:c.responsavel_id,nome:c.responsavel_nome}])).values()]:await quadros.pessoasDoQuadro(banco,acesso.quadro);
+    res.set("Cache-Control","private, no-store");
     return paginaOuBloco(req, res, {
       pagina: "paginas/quadro.html",
       blocos: { principal: "parciais/_quadro.html", pessoas: "parciais/_quadro_pessoas.html" },
@@ -450,12 +475,13 @@ export function registrarDemandas(app, ctx) {
         assunto_quadro: listaUnica ? `lista:${listaUnica}` : `quadro:${id}`,
         pode_enviar_chat: req.veAba("chat") && acesso.pode_gerir,
         listas,
-        filtros: { busca, estado, etiqueta, pessoa },
+        filtros: { busca, estado, etiqueta, pessoa, prioridade },
+        visualizacao,itens,calendario,pessoas_filtro:pessoasFiltro,
         etiquetas,
         total_visiveis: listas.reduce((n, l) => n + l.cartoes.filter((c) => c.tipo !== "separador").length, 0),
         importacao: listaUnica ? null : await banco.um("SELECT id FROM core_importacaotrello WHERE quadro_id = ?", [id]),
         importado: req.query.importado,
-        pessoas: listaUnica ? [] : await quadros.pessoasDoQuadro(banco, acesso.quadro),
+        pessoas: listaUnica ? [] : pessoasFiltro,
         cores: CORES_ANOTACAO,
         // As cores do botao direito do cartao: as fixas e as criadas na paleta.
         cores_do_menu: acesso.pode_editar ? (await paletaDeCores(banco, CORES_ANOTACAO)).map(([valor, rotulo]) => ({ valor, rotulo })) : [],

@@ -11,6 +11,7 @@
   data-de (a lista em que estava) e o servidor só move se ele ainda estiver lá.
   Sem JavaScript, o cartão muda de lista pelo formulário de editar.
 #}
+{% if visualizacao == "lista" or visualizacao == "calendario" %}{% include "parciais/_quadro_visualizacoes.html" %}{% else %}
 {% for l in listas %}
   <div class="col lista cor-{{ l.cor }}" data-lista="{{ l.id }}" data-menu-contexto="lista"
        {%- if pode_mexer and (not lista_restrita or pode_gerir) %} data-menu-renomear="{{ url('editar_lista', l.id) }}" data-menu-excluir="{{ url('excluir_lista', l.id) }}"{% endif %}>
@@ -152,4 +153,6 @@
       <button class="btn tiny" type="submit">+ Lista</button>
     </form>
   </div>
+{% endif %}
+
 {% endif %}

@@ -39,12 +39,15 @@
 {% if quadro.descricao %}<p class="quadro-descricao">{{ quadro.descricao }}</p>{% endif %}
 {% if importado %}<p class="quadro-importado" role="status">{% if importado == 'existente' %}Este quadro já foi importado. Suas alterações foram preservadas.{% else %}Quadro importado do Trello. Confira os cartões e escolha com quem compartilhar.{% endif %}</p>{% endif %}
 <form class="quadro-filtros" method="get" role="search">
+  <label class="sr-only" for="quadro-ver">Visualização</label><select name="ver" id="quadro-ver" aria-label="Visualização"><option value="kanban" {% if visualizacao == 'kanban' %}selected{% endif %}>Kanban</option><option value="lista" {% if visualizacao == 'lista' %}selected{% endif %}>Lista</option><option value="calendario" {% if visualizacao == 'calendario' %}selected{% endif %}>Calendário</option></select>
+  {% if visualizacao == "calendario" %}<input type="month" name="mes" aria-label="Mês do calendário" value="{{ calendario.mes }}">{% endif %}
   <input type="search" name="q" value="{{ filtros.busca }}" placeholder="Buscar no quadro…" aria-label="Buscar no quadro">
   <select name="estado" aria-label="Situação"><option value="todos" {% if filtros.estado == 'todos' %}selected{% endif %}>Todos os cartões</option><option value="abertas" {% if filtros.estado == 'abertas' %}selected{% endif %}>Demandas abertas</option><option value="concluidas" {% if filtros.estado == 'concluidas' %}selected{% endif %}>Concluídas</option><option value="arquivados" {% if filtros.estado == 'arquivados' %}selected{% endif %}>Arquivados</option></select>
   <select name="etiqueta" aria-label="Etiqueta"><option value="">Todas as etiquetas</option>{% for e in etiquetas %}<option {% if filtros.etiqueta == e %}selected{% endif %}>{{ e }}</option>{% endfor %}</select>
-  <select name="pessoa" aria-label="Responsável"><option value="">Todos os responsáveis</option>{% for p in pessoas %}<option value="{{ p.id }}" {% if filtros.pessoa == p.id %}selected{% endif %}>{{ p.nome }}</option>{% endfor %}</select>
-  <button class="btn tiny" type="submit">Filtrar</button>
-  {% if filtros.busca or filtros.estado != 'todos' or filtros.etiqueta or filtros.pessoa %}<a class="btn tiny ghost" href="{% if lista_restrita %}{{ url('lista_detalhe', lista_id) }}{% else %}{{ url('quadro', quadro.id) }}{% endif %}">Limpar</a>{% endif %}
+  <select name="pessoa" aria-label="Responsável"><option value="">Todos os responsáveis</option>{% for p in pessoas_filtro %}<option value="{{ p.id }}" {% if filtros.pessoa == p.id %}selected{% endif %}>{{ p.nome }}</option>{% endfor %}</select>
+  <select name="prioridade" aria-label="Prioridade"><option value="">Todas as prioridades</option>{% for p in [["alta","Alta"],["media","Média"],["baixa","Baixa"]] %}<option value="{{ p[0] }}" {% if filtros.prioridade == p[0] %}selected{% endif %}>{{ p[1] }}</option>{% endfor %}</select>
+  <button class="btn tiny" type="submit">Aplicar</button>
+  {% if filtros.busca or filtros.estado != 'todos' or filtros.etiqueta or filtros.pessoa or filtros.prioridade %}<a class="btn tiny ghost" href="{% if lista_restrita %}{{ url('lista_detalhe', lista_id) }}{% else %}{{ url('quadro', quadro.id) }}{% endif %}">Limpar</a>{% endif %}
   {% if importacao and pode_gerir %}<a class="btn tiny" href="{{ url('midias_trello', quadro.id) }}">Fotos e mídias do Trello</a><a class="quadro-original" href="{{ url('exportar_trello_original', quadro.id) }}">JSON original ↧</a>{% endif %}
 </form>
 
@@ -52,7 +55,7 @@
   <p class="aviso-leitura">{% if lista_restrita %}Esta lista{% else %}Este quadro{% endif %} foi compartilhad{% if lista_restrita %}a{% else %}o{% endif %} com você só para ver.</p>
 {% endif %}
 
-<p class="quadro-dica-mouse">{% if pode_mexer %}Arraste os cartões para organizar.{% if not lista_restrita %} Para mover uma coluna inteira, arraste pela alça de pontos no cabeçalho.{% endif %} {% endif %}Para navegar para os lados, segure e puxe o fundo do quadro.</p>
+{% if visualizacao == "kanban" %}<p class="quadro-dica-mouse">{% if pode_mexer %}Arraste os cartões para organizar.{% if not lista_restrita %} Para mover uma coluna inteira, arraste pela alça de pontos no cabeçalho.{% endif %} {% endif %}Para navegar para os lados, segure e puxe o fundo do quadro.</p>
 <div class="board quadro-pessoal" data-quadro="lista" data-ordem
      data-navegar-quadro
      data-listas-arquivadas="{% if filtros.estado == 'arquivados' %}1{% else %}0{% endif %}"
@@ -60,5 +63,8 @@
      data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="{{ assunto_quadro }}">
   {% include "parciais/_quadro.html" %}
 </div>
+{% else %}
+<div class="zen-board-view" data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="{{ assunto_quadro }}">{% include "parciais/_quadro.html" %}</div>
+{% endif %}
 </div>
 {% endblock %}

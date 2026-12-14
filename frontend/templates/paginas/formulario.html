@@ -76,6 +76,7 @@
   <section class="panel">
     <div class="body form-campos">
       {% for c in campos %}{{ campo(c) }}{% endfor %}
+      {% if modelos_quadro %}<label class="field"><span>Modelo de listas</span><select name="modelo">{% for m in modelos_quadro %}<option value="{{ m.id }}" {% if modelo_quadro == m.id %}selected{% endif %}>{{ m.nome }}</option>{% endfor %}</select><small>Cria somente listas vazias, sem copiar pessoas ou dados.</small></label>{% endif %}
     </div>
   </section>
 

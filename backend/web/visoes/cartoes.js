@@ -46,6 +46,31 @@ export function registrarColaboracao(app, { banco, hub }, { gravar, confere }) {
     return voltar(req, res, a.cartao.id);
   });
 
+  // Dependências são orientativas, sem bloquear conclusão ou alterar prazos.
+  app.post(ROTAS.dependencia_cartao, exigirLogin, async(req,res)=>{
+    const a=await acesso(req,res);if(!a)return;
+    if(a.lista_restrita||a.recebido_no_chat)return res.sendStatus(403);
+    const alvo=idDe(req.body.requisito),remover=req.body.acao==="remover";
+    if(!alvo||alvo===a.cartao.id)return res.sendStatus(422);
+    const resultado=await banco.transacao(async tx=>{
+      // Serializa a edição das relações no quadro para impedir ciclos concorrentes.
+      await tx.executar("UPDATE core_quadro SET id=id WHERE id=?",[a.quadro.id]);
+      const atual=await quadros.acessoAoQuadro(tx,req.usuario,a.quadro.id);
+      if(!atual?.pode_editar)return 403;
+      const rows=await tx.consultar("SELECT c.id,c.tipo,c.arquivado,l.arquivada FROM core_cartao c JOIN core_lista l ON l.id=c.lista_id WHERE l.quadro_id=? AND c.id IN (?,?)",[a.quadro.id,a.cartao.id,alvo]);
+      if(rows.length!==2||rows.some(x=>x.tipo!=="demanda"))return 404;
+      if(remover){await tx.executar("DELETE FROM core_cartao_dependencia WHERE cartao_id=? AND requisito_id=?",[a.cartao.id,alvo]);return 204;}
+      if(rows.some(x=>x.arquivado||x.arquivada))return 422;
+      const relacoes=await tx.consultar("SELECT d.cartao_id,d.requisito_id FROM core_cartao_dependencia d JOIN core_cartao c ON c.id=d.cartao_id JOIN core_lista l ON l.id=c.lista_id WHERE l.quadro_id=?",[a.quadro.id]);
+      if(relacoes.filter(d=>d.cartao_id===a.cartao.id).length>=50)return 422;
+      const visitados=new Set(),pendentes=[alvo];
+      while(pendentes.length){const id=pendentes.pop();if(id===a.cartao.id)return 409;if(visitados.has(id))continue;visitados.add(id);for(const d of relacoes)if(d.cartao_id===id)pendentes.push(d.requisito_id);}
+      await tx.executar("INSERT INTO core_cartao_dependencia(cartao_id,requisito_id) VALUES (?,?) ON CONFLICT(cartao_id,requisito_id) DO NOTHING",[a.cartao.id,alvo]);return 204;
+    });
+    if(resultado!==204)return res.sendStatus(resultado);
+    await avisar(a);return voltar(req,res,a.cartao.id);
+  });
+
   app.post(ROTAS.checklist_cartao, exigirLogin, async (req, res) => {
     const a = await acesso(req, res);
     if (!a) return;

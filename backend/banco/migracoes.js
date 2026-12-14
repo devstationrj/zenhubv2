@@ -579,6 +579,12 @@ export const MIGRACOES = [
       "CREATE TABLE core_zen_conhecimento_rascunho (usuario_id integer PRIMARY KEY REFERENCES auth_user(id) ON DELETE CASCADE, setor varchar(30) NOT NULL, categoria varchar(20) NOT NULL CHECK(categoria IN ('procedimento','politica','treinamento','onboarding')), pai_id integer REFERENCES core_zen_conhecimento(id) ON DELETE SET NULL, titulo varchar(140) NOT NULL, conteudo text NOT NULL, atualizado_em text NOT NULL)"
     ]);
   }},
+  {id:"0081_dependencias_cartoes",descricao:"Dependências informativas entre demandas do mesmo quadro.",async aplicar(tx){
+    await tx.executarDdl([
+      "CREATE TABLE core_cartao_dependencia (cartao_id integer NOT NULL REFERENCES core_cartao(id) ON DELETE CASCADE, requisito_id integer NOT NULL REFERENCES core_cartao(id) ON DELETE CASCADE, PRIMARY KEY(cartao_id,requisito_id), CHECK(cartao_id<>requisito_id))",
+      "CREATE INDEX idx_cartao_dependencia_requisito ON core_cartao_dependencia(requisito_id)"
+    ]);
+  }},
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */
