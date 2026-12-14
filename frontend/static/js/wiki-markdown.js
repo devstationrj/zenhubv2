@@ -2,7 +2,7 @@
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function linkSeguro(s){try{const u=new URL(s);return ["https:","http:"].includes(u.protocol)&&!u.username&&!u.password?u.href:null;}catch{return null;}}
 function inline(s){
- const re=/(\x60[^\x60\n]+\x60|\[[^\]\n]+\]\([^\s()]+\)|\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|_[^_\n]+_|~~[^~\n]+~~)/g;
+ const re=/(\x60[^\x60\n]+\x60|\[[^\[\]\n]+\]\([^\s()]+\)|\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|_[^_\n]+_|~~[^~\n]+~~)/g;
  let out="",last=0;
  for(const m of s.matchAll(re)){
   out+=esc(s.slice(last,m.index));const t=m[0];

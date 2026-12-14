@@ -836,3 +836,5 @@ html[data-zen-density="compact"] .area-trabalho :is(.corp-kpis,.ti-kpis) .zen-kp
  .com-shell-mobile .area-trabalho .navtopo-marca img{max-width:54px}
  .com-shell-mobile .area-trabalho .zen-shell-tools :is(.topo-botao,.tema-alternar,.zen-command-trigger),.com-shell-mobile .area-trabalho .navtopo>.menu-botao,.com-shell-mobile .area-trabalho .zen-conta-trigger{width:40px;min-width:40px}
 }
+
+.nav-recolhida .area-trabalho .zen-conta-menu .aba>span{display:inline}
