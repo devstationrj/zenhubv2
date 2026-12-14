@@ -27,6 +27,7 @@
     "preparar:apresentacoes": "node scripts/instalar-apresentacoes.mjs",
     "postinstall": "npm run preparar:apresentacoes",
     "auditar:dependencias": "node scripts/auditar-dependencias.mjs",
+    "auditar:artefatos": "node scripts/auditar-artefatos.mjs",
     "meet:criptografia": "node scripts/meet-criptografia.mjs",
     "meet:backup:sqlite": "node scripts/meet-backup-sqlite.mjs",
     "meet:backup:seguro": "node scripts/meet-backup-seguro.mjs",

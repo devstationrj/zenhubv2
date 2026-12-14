@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 
 import path from "node:path";
+import {randomBytes} from "node:crypto";
 
 import { montarConfig } from "../backend/config.js";
 import { SENHA, subir } from "./apoio-web.js";
@@ -17,6 +18,19 @@ describe("configuracao", () => {
     }
     assert.throws(() => montarConfig({}), /SECRET_KEY/, "sem DEBUG conta como producao: o padrao e o seguro");
     assert.doesNotThrow(() => montarConfig({ DEBUG: "False", SECRET_KEY: CHAVE_BOA }));
+  });
+
+  test("09.9: produção rejeita host universal e reutilização de chaves", () => {
+    const a=randomBytes(32).toString("base64url"),b=randomBytes(32).toString("base64url"),c=randomBytes(32).toString("base64url");
+    const env={DEBUG:"False",SECRET_KEY:a,ALLOWED_HOSTS:"portal.zen.test"};
+    const google={GOOGLE_AGENDA_ENABLED:"1",GOOGLE_AGENDA_CLIENT_ID:"cliente123456.apps.googleusercontent.com",GOOGLE_AGENDA_CLIENT_SECRET:"fixture",GOOGLE_AGENDA_REDIRECT_URI:"https://portal.zen.test/contas/perfil/google-agenda/callback/"};
+    assert.throws(()=>montarConfig({...env,ALLOWED_HOSTS:"portal.zen.test,*"}),/ALLOWED_HOSTS/);
+    assert.throws(()=>montarConfig({...env,MFA_KEY:a}),/independentes/);
+    assert.throws(()=>montarConfig({...env,...google,GOOGLE_AGENDA_TOKEN_KEY:a}),/independentes/);
+    assert.throws(()=>montarConfig({...env,...google,MFA_KEY:b,GOOGLE_AGENDA_TOKEN_KEY:b}),/independentes/);
+    assert.throws(()=>montarConfig({...env,...google,GOOGLE_AGENDA_TOKEN_KEY:b,MEET_FILE_KEYS_JSON:JSON.stringify({v1:b}),MEET_FILE_ACTIVE_KEY:"v1"}),/independentes/);
+    assert.doesNotThrow(()=>montarConfig({...env,...google,MFA_KEY:b,GOOGLE_AGENDA_TOKEN_KEY:c}));
+    assert.doesNotThrow(()=>montarConfig({DEBUG:"True",ALLOWED_HOSTS:"*"}));
   });
 
   test("MEDIA_ROOT troca a pasta das artes; vazio cai em media/ do projeto", () => {

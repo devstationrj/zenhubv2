@@ -79,9 +79,23 @@ export function montarConfig(env = process.env, raiz = RAIZ) {
   const doRender = String(env.RENDER_EXTERNAL_HOSTNAME ?? "").trim().toLowerCase();
   if (doRender && !hostsPermitidos.includes(doRender)) hostsPermitidos.push(doRender);
 
+  if(producao&&hostsPermitidos.includes("*"))throw Error("ALLOWED_HOSTS não pode aceitar qualquer host em produção.");
   const mfaKey=env.MFA_KEY?chaveMfa(env.MFA_KEY):null;
   if(env.MFA_KEY&&!mfaKey)throw Error("MFA_KEY inválida: use 32 bytes aleatórios em base64url.");
   const meetFileKeys=configurarChavesMeet(env);
+  const googleAgenda=configurarGoogleAgenda(env);
+  if(producao){
+    const usadas=new Set([segredo]);
+    const adicionar=(chave)=>{
+      if(!chave)return;
+      const valor=chave.toString("base64url");
+      if(usadas.has(valor))throw Error("Chaves de sessão, MFA, arquivos e Google Agenda devem ser independentes.");
+      usadas.add(valor);
+    };
+    adicionar(mfaKey);
+    for(const chave of meetFileKeys?.keys.values()??[])adicionar(chave);
+    adicionar(googleAgenda?.key);
+  }
   if(producao&&env.MEET_ORIGINAIS_ENABLED==="1"&&!meetFileKeys)throw Error("Originais em produção exigem chaves de criptografia independentes.");
   return {
     meetFileKeys,
@@ -89,7 +103,7 @@ export function montarConfig(env = process.env, raiz = RAIZ) {
     meetSfu:configurarSfu(env),
     meetMaxSfuRoom:configurarTetoSfu(env),
     meetGooglePicker: configuracaoMeetGoogle(env),
-    googleAgenda: configurarGoogleAgenda(env),
+    googleAgenda,
     appleAgendaOrigem: origemAgendaApple(env,hostsPermitidos),
     meetOriginais: env.MEET_ORIGINAIS_ENABLED==="1",
     mfaKey,

@@ -46,3 +46,17 @@ demo-midia-render.sqlite3*
 media-demo-render/
 media-demo-midia-render/
 e2e/artifacts/
+
+# Cópias de segurança: nunca versionar dump, arquivo restaurado ou material de chave.
+*.dump
+*.zenbackup
+*.sql.gz
+*.sqlite
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.pem
+*.key
+*.p12
+*.pfx
+arquivo.restaurado

@@ -18,6 +18,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  seguranca:
+    name: Segurança e dependências de produção
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Bloquear artefatos sensíveis versionados
+        run: npm run auditar:artefatos
+      - name: Auditar dependências de produção (bloqueia alta/crítica ou resultado inconclusivo)
+        run: npm run auditar:dependencias
+
   sqlite:
     name: Auditoria e testes (SQLite)
     runs-on: ubuntu-latest
