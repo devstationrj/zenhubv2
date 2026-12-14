@@ -16,6 +16,16 @@
     <article class="monitor-kpi"><h3>Participantes SFU</h3><strong data-m="sfu">—</strong><p data-m="sfuLimit">Teto por sala —</p></article>
     <article class="monitor-kpi"><h3>Cache de apresentações</h3><strong data-m="cache">—</strong><p data-m="drafts">Rascunhos —</p></article>
   </div>
+  <section class="panel"><header><h2>Operação da plataforma</h2></header><div class="body">
+    <p class="tip">Janela local de até 60 minutos, reiniciada com o processo. Inclui requisições ao próprio painel e health check, não mede disponibilidade externa.</p>
+    <div class="monitor-grid">
+      <article class="monitor-kpi"><h3>Respostas HTTP</h3><strong data-m="httpTotal">—</strong><p>Requisições concluídas</p></article>
+      <article class="monitor-kpi"><h3>Erros HTTP 5xx</h3><strong data-m="httpErrors">—</strong><p data-m="httpAbort">Conexões interrompidas —</p></article>
+      <article class="monitor-kpi"><h3>Tempo de resposta</h3><strong data-m="httpAvg">—</strong><p data-m="httpMax">Máximo —</p></article>
+    </div>
+    <h3>Rotinas internas</h3><ul class="monitor-alerts" data-monitor-jobs aria-label="Estado das rotinas"><li>Sem amostra.</li></ul>
+    <p class="monitor-note">Amostras por processo, sem histórico persistente. Uma rotina sem amostra não é considerada saudável.</p>
+  </div></section>
   <section class="panel"><header><h2>Serviços e continuidade</h2></header><div class="body monitor-grid">
     <article class="monitor-kpi"><h3>LiveKit / SFU</h3><strong data-m="sfuProvider">—</strong><p>Configuração local, sem teste de conectividade.</p></article>
     <article class="monitor-kpi"><h3>TURN</h3><strong data-m="turnProvider">—</strong><p>Configuração local, sem teste de conectividade.</p></article>

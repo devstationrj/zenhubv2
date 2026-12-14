@@ -3,7 +3,7 @@ import {performance} from "node:perf_hooks";
 const MiB=1024*1024;
 const mib=n=>Math.round(n/MiB*10)/10;
 const pct=(n,d)=>d>0?Math.round(100*n/d):0;
-export function criarMonitoramento({banco,capacidade,configurado,pendencias=()=>0,clock=Date.now,monotonic=()=>performance.now(),cpu=()=>process.cpuUsage(),memory=()=>process.memoryUsage(),uptime=()=>process.uptime()}){
+export function criarMonitoramento({banco,capacidade,configurado,pendencias=()=>0,operacional=()=>null,clock=Date.now,monotonic=()=>performance.now(),cpu=()=>process.cpuUsage(),memory=()=>process.memoryUsage(),uptime=()=>process.uptime()}){
  let last=null,previous=null,pending=null;
  async function collect(){
   const stamp=clock(),tick=monotonic(),usage=cpu(),mem=memory(),state=capacidade(),provider=configurado();
@@ -27,7 +27,10 @@ export function criarMonitoramento({banco,capacidade,configurado,pendencias=()=>
   if(pct(metrics.p2p,metrics.limiteP2p)>=80)alertas.push("Ocupação P2P acima ou igual a 80% do limite lógico.");
   if(metrics.revogacoesPendentes>0)alertas.push("Há remoções de mídia pendentes.");
   if(audit.falhasMidia>0)alertas.push("Há falhas de mídia registradas nas últimas 24 horas.");
-  return {coletadoEm:stamp,processo:{cpuPercent,memoriaMiB:mib(mem.rss),heapMiB:mib(mem.heapUsed),uptimeSegundos:Math.floor(uptime())},banco:db,reunioes:metrics,provedores:{sfuConfigurado:!!provider.sfu,turnConfigurado:!!provider.turn,estado:"sem_sonda"},auditoria:audit,backup:{estado:"nao_verificado"},qualidadeMidia:{estado:"nao_medida"},consumo:{estado:"nao_medido"},alertas};
+  const ops=operacional();
+  if(ops?.http.erros>0)alertas.push("Há respostas HTTP 5xx na janela local de até 60 minutos.");
+  if(ops?.rotinas.some(j=>["falha","atrasada"].includes(j.estado)))alertas.push("Há rotinas operacionais com falha ou atraso.");
+  return {operacional:ops,coletadoEm:stamp,processo:{cpuPercent,memoriaMiB:mib(mem.rss),heapMiB:mib(mem.heapUsed),uptimeSegundos:Math.floor(uptime())},banco:db,reunioes:metrics,provedores:{sfuConfigurado:!!provider.sfu,turnConfigurado:!!provider.turn,estado:"sem_sonda"},auditoria:audit,backup:{estado:"nao_verificado"},qualidadeMidia:{estado:"nao_medida"},consumo:{estado:"nao_medido"},alertas};
  }
  return async function snapshot(){
   if(last&&clock()-last.finished<10000)return last.data;

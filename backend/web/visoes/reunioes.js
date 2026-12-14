@@ -27,7 +27,7 @@ const TTL_P2P=2*60*60*1000,TTL_SFU=8*60*60*1000;
 const MAX_CONVIDADOS_TOTAL=100;
 const txt=(x,n)=>typeof x==="string"?x.trim().slice(0,n):"";
 const fail=(res,erro,status=400)=>res.status(status).json({erro});
-export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
+export function registrarReunioes(app,{banco,config,env,hub,meetMedia,operacional}){
   const media=meetMedia??criarMidiaReuniao(config,env);
   const maxSfu=tetoSfu(config),TTL=media?TTL_SFU:TTL_P2P;
   // O limite persistido da agenda define o transporte imutável. O provedor
@@ -325,7 +325,7 @@ export function registrarReunioes(app,{banco,config,env,hub,meetMedia}){
     return res.redirect(303,"/agenda/");
   });
   // Monitoring uses the same per-process room registry but does not mutate it.
-  const monitoramento=criarMonitoramento({banco,capacidade:()=>capacidade.estado(),configurado:()=>({sfu:!!media,turn:!!config.meetTurn,limiteSalaSfu:media?MAX:0}),pendencias:()=>{let total=0;for(const sala of salas.values())total+=sala.revogacoesMidia?.size||0;return total;}});
+  const monitoramento=criarMonitoramento({banco,operacional:operacional?.snapshot,capacidade:()=>capacidade.estado(),configurado:()=>({sfu:!!media,turn:!!config.meetTurn,limiteSalaSfu:media?MAX:0}),pendencias:()=>{let total=0;for(const sala of salas.values())total+=sala.revogacoesMidia?.size||0;return total;}});
   const acessoMonitor=(req,res,next)=>req.usuario?.is_superuser?next():res.sendStatus(404);
   app.get("/administracao/monitoramento/",noCache,exigirAdministracao,acessoMonitor,(req,res)=>res.renderizar("paginas/monitoramento.html",{aba:"administracao",titulo:"Monitoramento da TI"}));
   app.get("/administracao/monitoramento/dados/",noCache,exigirAdministracao,acessoMonitor,async(req,res)=>res.json(await monitoramento()));

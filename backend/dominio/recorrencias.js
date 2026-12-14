@@ -84,9 +84,9 @@ export async function painelRecorrencias(banco,ator,fuso){
  const historico=await banco.consultar("SELECT o.*,r.titulo FROM core_automacao_ocorrencia o JOIN core_automacao_recorrencia r ON r.id=o.rotina_id ORDER BY o.criado DESC,o.rotina_id DESC LIMIT 50");
  return {chave:randomUUID(),hoje:hojeNoFuso(fuso),setores:SETORES.map(s=>({...s,membros:membros.filter(m=>m.setor===s.id)})),frequencias:Object.entries(FREQ),prioridades:Object.entries(PRIORIDADES),rotinas:rotinas.map(r=>({...r,frequencia_nome:FREQ[r.frequencia],setor_nome:SETORES.find(s=>s.id===r.setor)?.nome??r.setor})),historico};
 }
-export function iniciarRecorrencias({banco,fuso,registrar=console,ativo=true}){
+export function iniciarRecorrencias({banco,fuso,registrar=console,ativo=true,monitorar=fn=>fn()}){
  let pendente=null,timer=null,parado=false;
- const executar=()=>{if(parado||pendente)return;pendente=processarRecorrencias({banco,fuso}).catch(()=>registrar.warn?.("[recorrencias] falha de processamento")).finally(()=>{pendente=null;});};
+ const executar=()=>{if(parado||pendente)return;pendente=monitorar(()=>processarRecorrencias({banco,fuso})).catch(()=>registrar.warn?.("[recorrencias] falha de processamento")).finally(()=>{pendente=null;});};
  if(ativo){timer=setInterval(executar,60000);timer.unref?.();executar();}
  return {async parar(){parado=true;if(timer)clearInterval(timer);if(pendente)await pendente;}};
 }

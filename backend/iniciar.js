@@ -4,6 +4,7 @@
 import { abrirBanco } from "./banco/index.js";
 import { migrar } from "./banco/migracoes.js";
 import { limparCredenciaisExpiradas } from "./dominio/retencao.js";
+import { criarMonitoramentoOperacional } from "./dominio/monitoramento-operacional.js";
 import { definirPush } from "./dominio/push.js";
 import { iniciarLembretes } from "./dominio/agenda-lembretes.js";
 import { hojeNoFuso } from "./dominio/tempo.js";
@@ -68,13 +69,14 @@ export async function iniciar({
   definirPush(push);
   if (!push.ativo) registrar.log("[push] sem VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY: avisos no celular desligados (gere com: node backend/cli.js gerar-chaves-push)");
 
-  const recorrencias=iniciarRecorrencias({banco,fuso:config.fuso,registrar,ativo:agendar||config.homologacao===true});
-  const lembretesCorp=iniciarLembretesCorporativos({banco,hub,fuso:config.fuso,registrar,ativo:agendar||config.homologacao===true});
-  const escalonamentoTI=iniciarEscalonamentoTI({banco,hub,registrar,ativo:agendar||config.homologacao===true});
-  const lembretes=iniciarLembretes({banco,hub,fuso:config.fuso,registrar,ativo:agendar||config.homologacao===true});
+  const operacional=criarMonitoramentoOperacional({ativo:agendar||config.homologacao===true});
+  const recorrencias=iniciarRecorrencias({banco,fuso:config.fuso,registrar,ativo:agendar||config.homologacao===true,monitorar:fn=>operacional.executar("recorrencias",fn)});
+  const lembretesCorp=iniciarLembretesCorporativos({banco,hub,fuso:config.fuso,registrar,ativo:agendar||config.homologacao===true,monitorar:fn=>operacional.executar("lembretes_corp",fn)});
+  const escalonamentoTI=iniciarEscalonamentoTI({banco,hub,registrar,ativo:agendar||config.homologacao===true,monitorar:fn=>operacional.executar("escalonamento_ti",fn)});
+  const lembretes=iniciarLembretes({banco,hub,fuso:config.fuso,registrar,ativo:agendar||config.homologacao===true,monitorar:fn=>operacional.executar("lembretes_agenda",fn)});
   const googleAgenda = criarGoogleAgenda({banco,config:config.googleAgenda,fuso:config.fuso,agendar:config.googleAgenda?.agendar!==false,registrar});
   hub.observarPublicacoes(assunto=>{if(assunto==="agenda")googleAgenda.avisarAlteracao();});
-  const app = criarApp({ config, banco, hub, googleAgenda, coleta, funil, youtube, conversas, marketing, push, env, registrar, limiteDeLogin });
+  const app = criarApp({ config, banco, hub, googleAgenda, coleta, funil, youtube, conversas, marketing, push, env, registrar, limiteDeLogin, operacional });
   const servidor = await new Promise((ok, falhou) => {
     const s = app.listen(config.porta, config.host, () => ok(s));
     s.once("error", falhou);
@@ -86,7 +88,7 @@ export async function iniciar({
   let limpezaEmCurso=null;
   const faxina = setInterval(() => {
     if(limpezaEmCurso)return;
-    limpezaEmCurso=limparCredenciaisExpiradas(banco).catch(()=>registrar.error("[retencao] falha_limpeza_credenciais")).finally(()=>{limpezaEmCurso=null;});
+    limpezaEmCurso=operacional.executar("retencao",()=>limparCredenciaisExpiradas(banco)).catch(()=>registrar.error("[retencao] falha_limpeza_credenciais")).finally(()=>{limpezaEmCurso=null;});
   }, 3_600_000);
   faxina.unref();
 

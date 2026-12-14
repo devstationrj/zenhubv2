@@ -48,11 +48,11 @@ export async function processarLembretes({banco,hub,fuso,agora=Date.now()}){
  await banco.executar("DELETE FROM core_agenda_lembrete WHERE enviado<?",[agora-7*86400000]);
  return enviados;
 }
-export function iniciarLembretes({banco,hub,fuso,registrar=console,ativo=true}){
+export function iniciarLembretes({banco,hub,fuso,registrar=console,ativo=true,monitorar=fn=>fn()}){
  let timer=null,pendente=null,parado=false;
  const executar=()=>{
   if(parado||pendente)return;
-  pendente=processarLembretes({banco,hub,fuso}).catch(()=>registrar.warn?.("[agenda-lembretes] falha de processamento")).finally(()=>{pendente=null;});
+  pendente=monitorar(()=>processarLembretes({banco,hub,fuso})).catch(()=>registrar.warn?.("[agenda-lembretes] falha de processamento")).finally(()=>{pendente=null;});
  };
  if(ativo){timer=setInterval(executar,30000);timer.unref?.();executar();}
  return {async parar(){parado=true;if(timer)clearInterval(timer);if(pendente)await pendente;}};

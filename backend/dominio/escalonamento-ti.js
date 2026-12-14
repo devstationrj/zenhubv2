@@ -36,9 +36,9 @@ export async function processarEscalonamentoTI({banco,hub,agora=Date.now()}){
  }
  return enviados;
 }
-export function iniciarEscalonamentoTI({banco,hub,registrar=console,ativo=true}){
+export function iniciarEscalonamentoTI({banco,hub,registrar=console,ativo=true,monitorar=fn=>fn()}){
  let pendente=null,timer=null,parado=false;
- const executar=()=>{if(parado||pendente)return;pendente=processarEscalonamentoTI({banco,hub}).catch(()=>registrar.warn?.("[ti-escalonamento] falha de processamento")).finally(()=>{pendente=null;});};
+ const executar=()=>{if(parado||pendente)return;pendente=monitorar(()=>processarEscalonamentoTI({banco,hub})).catch(()=>registrar.warn?.("[ti-escalonamento] falha de processamento")).finally(()=>{pendente=null;});};
  if(ativo){timer=setInterval(executar,60000);timer.unref?.();executar();}
  return {async parar(){parado=true;if(timer)clearInterval(timer);if(pendente)await pendente;}};
 }

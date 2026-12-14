@@ -21,6 +21,6 @@ test("05.4: somente superusuário abre painel e JSON; resposta não cacheável",
  const owner=s.navegador();await owner.entrar("monitor-dono");assert.match((await owner.get("/administracao/")).texto,/Monitoramento da TI/);
  const page=await owner.get(path);assert.equal(page.status,200);assert.match(page.texto,/data-monitor-cost/);
  const response=await owner.get(api,{cabecalhos:headers});assert.equal(response.status,200);assert.match(response.cabecalhos.get("cache-control"),/no-store/);
- const data=JSON.parse(response.texto);assert.equal(data.banco.estado,"respondendo");assert.equal(data.reunioes.presencas,0);assert.equal(data.provedores.sfuConfigurado,false);assert.equal(data.provedores.turnConfigurado,false);assert.equal(data.consumo.estado,"nao_medido");
+ const data=JSON.parse(response.texto);assert.equal(data.banco.estado,"respondendo");assert.equal(data.reunioes.presencas,0);assert.equal(data.provedores.sfuConfigurado,false);assert.equal(data.provedores.turnConfigurado,false);assert.equal(data.consumo.estado,"nao_medido");assert.ok(data.operacional.http.total>=1);assert.equal(data.operacional.rotinas.length,5);assert.equal(data.operacional.rotinas.find(j=>j.nome==="recorrencias").estado,"desativada");
  for(const forbidden of ["SECRET_KEY","DATABASE_URL","credential","token","participantes","username"])assert.ok(!response.texto.includes(forbidden));
 });

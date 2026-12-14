@@ -1,0 +1,20 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {EventEmitter} from "node:events";
+import {criarMonitoramentoOperacional} from "../backend/dominio/monitoramento-operacional.js";
+test("09.8: janela limitada, falhas, interrupções e estado de rotinas sem dados pessoais",async()=>{
+ let agora=3600000,tick=0;
+ const m=criarMonitoramentoOperacional({clock:()=>agora,monotonic:()=>tick});
+ const resposta=new EventEmitter();resposta.statusCode=503;
+ m.observar({url:"/segredo"},resposta,()=>{});tick=40;resposta.emit("finish");resposta.emit("close");
+ m.registrar(200,20);m.registrar(0,0,true);
+ assert.deepEqual(m.snapshot().http,{total:2,erros:1,abortadas:1,mediaMs:30,maxMs:40});
+ assert.equal(m.snapshot().rotinas[0].estado,"sem_amostra");
+ await assert.rejects(m.executar("recorrencias",async()=>{throw Error("segredo");}));
+ assert.equal(m.snapshot().rotinas[0].estado,"falha");assert.equal(m.snapshot().rotinas[0].falhasSeguidas,1);
+ assert.ok(!JSON.stringify(m.snapshot()).includes("segredo"));
+ await m.executar("recorrencias",async()=>1);
+ assert.equal(m.snapshot().rotinas[0].estado,"ok");
+ agora+=121000;assert.equal(m.snapshot().rotinas[0].estado,"atrasada");
+ agora+=3600000;assert.deepEqual(m.snapshot().http,{total:0,erros:0,abortadas:0,mediaMs:null,maxMs:null});
+});

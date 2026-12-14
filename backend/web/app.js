@@ -75,6 +75,7 @@ export function criarApp(deps) {
   // Health check da hospedagem (Render e afins): vem de dentro da rede deles, por
   // HTTP e sem o Host do painel — por isso fica ANTES da checagem de host e do
   // redirecionamento para HTTPS. Confere o banco e nada mais; nao diz nada de dentro.
+  if(ctx.operacional)app.use(ctx.operacional.observar);
   app.get(ROTAS.saude, async (req, res) => {
     try {
       await banco.um("SELECT 1 AS ok");

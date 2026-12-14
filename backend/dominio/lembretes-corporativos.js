@@ -28,9 +28,9 @@ export async function processarLembretesCorporativos({banco,hub,fuso,agora=Date.
  }
  return enviados;
 }
-export function iniciarLembretesCorporativos({banco,hub,fuso,registrar=console,ativo=true}){
+export function iniciarLembretesCorporativos({banco,hub,fuso,registrar=console,ativo=true,monitorar=fn=>fn()}){
  let pendente=null,timer=null,parado=false;
- const executar=()=>{if(parado||pendente)return;pendente=processarLembretesCorporativos({banco,hub,fuso}).catch(()=>registrar.warn?.("[corp-lembretes] falha de processamento")).finally(()=>{pendente=null;});};
+ const executar=()=>{if(parado||pendente)return;pendente=monitorar(()=>processarLembretesCorporativos({banco,hub,fuso})).catch(()=>registrar.warn?.("[corp-lembretes] falha de processamento")).finally(()=>{pendente=null;});};
  if(ativo){timer=setInterval(executar,60000);timer.unref?.();executar();}
  return {async parar(){parado=true;if(timer)clearInterval(timer);if(pendente)await pendente;}};
 }
