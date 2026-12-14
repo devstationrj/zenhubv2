@@ -52,9 +52,28 @@ try{
  assert.ok(await mudarEstadoDaConta(origin,membro,false,admin));
  const chamado=await origin.um("SELECT * FROM core_ti_chamado WHERE id=?",[protocolo]);
  assert.equal(chamado.status,"triagem");assert.equal(chamado.responsavel_id,null);
+ // Dados das fases 09.12–09.16: artigo versionado, leitura, vínculo, preferências e progresso.
+ const artigo=await origin.inserir("core_zen_conhecimento",{setor:"ti",categoria:"onboarding",versao:2,criado_por:admin});
+ for(const versao of [1,2])await origin.inserir("core_zen_conhecimento_versao",{artigo_id:artigo,versao,titulo:"Orientação sintética v"+versao,conteudo:"Conteúdo fictício versionado para restauração.",autor_id:admin,publicado_em:stamp},{retorno:null});
+ await origin.inserir("core_zen_conhecimento_leitura",{artigo_id:artigo,versao:1,usuario_id:admin,lido_em:stamp},{retorno:null});
+ await origin.executar("UPDATE core_ti_chamado SET artigo_conhecimento_id=? WHERE id=?",[artigo,protocolo]);
+ const chamadoComVinculo=await origin.um("SELECT * FROM core_ti_chamado WHERE id=?",[protocolo]);
+ await origin.inserir("core_onboarding_pessoal",{usuario_id:admin,etapa:"perfil"},{retorno:null});
+ await origin.inserir("core_notificacao_preferencia",{usuario_id:admin,silencio_ate:instante+3600000,agrupar:0},{retorno:null});
+ const aviso=await origin.inserir("core_notificacao",{usuario_id:admin,tipo:"agenda",texto:"Aviso sintético adiado",link:"/agenda/",lida:0,criado_em:stamp,adiada_ate:instante+3600000});
+ const dadosNovos=async b=>Promise.all([
+  b.um("SELECT * FROM core_zen_conhecimento WHERE id=?",[artigo]),
+  b.consultar("SELECT * FROM core_zen_conhecimento_versao WHERE artigo_id=? ORDER BY versao",[artigo]),
+  b.consultar("SELECT * FROM core_zen_conhecimento_leitura WHERE artigo_id=? ORDER BY versao,usuario_id",[artigo]),
+  b.um("SELECT * FROM core_onboarding_pessoal WHERE usuario_id=? AND etapa='perfil'",[admin]),
+  b.um("SELECT * FROM core_notificacao_preferencia WHERE usuario_id=?",[admin]),
+  b.um("SELECT * FROM core_notificacao WHERE id=?",[aviso])
+ ]);
+ const estadoNovos=await dadosNovos(origin);
+ assert.equal(estadoNovos[1].length,2);assert.equal(estadoNovos[2].length,1);assert.ok(estadoNovos.every(Boolean));
  const perfil=await dadosProprios(origin,admin);
  const sessao=await criarSessao(origin,configSessao,admin,"CI sintético");
- const tabelas=["auth_user","core_corp_demanda","core_corp_perfil","migracoes_node","core_automacao_regra","core_automacao_simulacao","core_automacao_recorrencia","core_automacao_ocorrencia","core_corp_lembrete","core_notificacao","core_auditoria","core_perfil_aniversario","core_ti_chamado","core_ti_evento","sessoes"];
+ const tabelas=["auth_user","core_corp_demanda","core_corp_perfil","migracoes_node","core_automacao_regra","core_automacao_simulacao","core_automacao_recorrencia","core_automacao_ocorrencia","core_corp_lembrete","core_notificacao","core_auditoria","core_perfil_aniversario","core_ti_chamado","core_ti_evento","sessoes","core_zen_conhecimento","core_zen_conhecimento_versao","core_zen_conhecimento_leitura","core_zen_conhecimento_rascunho","core_cartao_dependencia","core_notificacao_preferencia","core_onboarding_pessoal"];
  const count=async b=>Promise.all(tabelas.map(async table=>Number((await b.um("SELECT COUNT(*) AS n FROM "+table)).n)));
  const expected=await count(origin);assert.equal(expected[1],51);assert.ok(expected[0]>=10);await origin.fechar();origin=null;
  const dump=call(["pg_dump","-U","central","--format=custom","--no-owner","--no-acl",src]);const attachment=Buffer.from("Anexo sintético independente para verificar integridade.");
@@ -74,7 +93,11 @@ try{
  call(["pg_restore","-U","central","--exit-on-error","--no-owner","--no-acl","--dbname="+dst],plain);
  restored=connect(dst);assert.deepEqual(await count(restored),expected);assert.deepEqual(await migrar(restored),[]);
  assert.equal(hash(await readFile(path.join(mediaRest,"arquivo.restaurado"))),hash(attachment));
- assert.deepEqual(await restored.um("SELECT * FROM core_ti_chamado WHERE id=?",[protocolo]),chamado);
+ assert.deepEqual(await restored.um("SELECT * FROM core_ti_chamado WHERE id=?",[protocolo]),chamadoComVinculo);
+ assert.deepEqual(await dadosNovos(restored),estadoNovos);
+ assert.equal(Number(estadoNovos[0].versao),2);assert.equal(Number(estadoNovos[2][0].versao),1);
+ assert.equal(Number(estadoNovos[4].silencio_ate),instante+3600000);
+ assert.equal(Number(estadoNovos[5].adiada_ate),instante+3600000);
  assert.equal(Boolean((await restored.um("SELECT is_active FROM auth_user WHERE id=?",[membro])).is_active),false);
  assert.ok((await preverRetencao(restored,365,instante)).auditoria>=1);
  const dados=await dadosProprios(restored,admin);assert.deepEqual(dados.conta,perfil.conta);assert.deepEqual(dados.registros,perfil.registros);
@@ -96,5 +119,5 @@ try{
  assert.ok(await revogarTodosAcessos(restored,admin));
  assert.equal(await localizarSessao(restored,configSessao,sessao.cookie),null);
  const profiles=await restored.consultar("SELECT papel,COUNT(*) AS n FROM core_corp_perfil GROUP BY papel ORDER BY papel");assert.ok(profiles.some(r=>r.papel==="diretoria"));
- console.log("[hml-restore] "+JSON.stringify({scope:"PostgreSQL 16 descartável, dump/restore de esquema e fixtures ZenHub + anexo sintético independente; não é backup operacional",counts:expected,tables:tabelas,automationsReplay:true,phase09Recovery:true,encryptedFileTool:true,sessionRevocation:true,dumpBytes:dump.length,elapsedMs:Date.now()-start,integrity:true}));
+ console.log("[hml-restore] "+JSON.stringify({scope:"PostgreSQL 16 descartável, dump/restore de esquema e fixtures ZenHub + anexo sintético independente; não é backup operacional",counts:expected,tables:tabelas,automationsReplay:true,phase09Recovery:true,phase0910to0918Recovery:true,encryptedFileTool:true,sessionRevocation:true,dumpBytes:dump.length,elapsedMs:Date.now()-start,integrity:true}));
 }finally{await origin?.fechar();await restored?.fechar();key.fill(0);await rm(dir,{recursive:true,force:true});}
