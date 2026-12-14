@@ -5,6 +5,7 @@ import { carregarEnv, montarConfig } from "./config.js";
 import { iniciar } from "./iniciar.js";
 import { abrirBanco } from "./banco/index.js";
 import { validarAmbiente, verificarBancoProducao } from "./ambiente.js";
+import { verificarMidiaProducao } from "./midia-producao.js";
 
 carregarEnv();
 
@@ -17,6 +18,8 @@ try {
   process.exit(1);
 }
 
+// Falhar antes da conexão/migração se o disco de produção não está montado.
+if(config.ambiente==="prod")await verificarMidiaProducao(config.pastaMidia,{escrita:true});
 const banco=abrirBanco(config.bancoUrl,config.raiz);
 let central;
 try{

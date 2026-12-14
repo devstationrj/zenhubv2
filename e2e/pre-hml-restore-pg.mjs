@@ -6,6 +6,7 @@ import {mkdtemp,writeFile,readFile,rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import path from "node:path";
 import {BancoPostgres} from "../backend/banco/postgres.js";
+import {criarManifesto,verificarManifesto} from "../scripts/backup-conjunto.mjs";
 import {migrar} from "../backend/banco/migracoes.js";
 import {popularDemoCorporativa} from "../backend/banco/popular-demo-corporativa.js";
 import {criarRegra,simularRegra} from "../backend/dominio/automacoes.js";
@@ -82,6 +83,10 @@ try{
  const dbOut=path.join(dir,"db"),mediaOut=path.join(dir,"media");
  arquivo("selar",dumpRaw,dbOut);arquivo("selar",mediaRaw,mediaOut);
  const dumpFile=path.join(dbOut,"arquivo.zenbackup"),mediaFile=path.join(mediaOut,"arquivo.zenbackup");
+ const conjunto={pasta:dir,ambiente:"hml",commit:process.env.GITHUB_SHA,env:{ZEN_BACKUP_KEY:key.toString("base64url")}};
+ const manifesto=await criarManifesto({...conjunto,confirmacao:"--captura-coordenada"});
+ assert.deepEqual(await verificarManifesto(conjunto),manifesto);
+ await assert.rejects(verificarManifesto({...conjunto,ambiente:"prod"}));
  const damaged=Buffer.from(await readFile(dumpFile));damaged[25]^=1;
  const bad=path.join(dir,"adulterado");await writeFile(bad,damaged,{mode:0o600});
  assert.throws(()=>arquivo("abrir",bad,path.join(dir,"falha")));
@@ -119,5 +124,5 @@ try{
  assert.ok(await revogarTodosAcessos(restored,admin));
  assert.equal(await localizarSessao(restored,configSessao,sessao.cookie),null);
  const profiles=await restored.consultar("SELECT papel,COUNT(*) AS n FROM core_corp_perfil GROUP BY papel ORDER BY papel");assert.ok(profiles.some(r=>r.papel==="diretoria"));
- console.log("[hml-restore] "+JSON.stringify({scope:"PostgreSQL 16 descartável, dump/restore de esquema e fixtures ZenHub + anexo sintético independente; não é backup operacional",counts:expected,tables:tabelas,automationsReplay:true,phase09Recovery:true,phase0910to0918Recovery:true,encryptedFileTool:true,sessionRevocation:true,dumpBytes:dump.length,elapsedMs:Date.now()-start,integrity:true}));
+ console.log("[hml-restore] "+JSON.stringify({scope:"PostgreSQL 16 descartável, dump/restore de esquema e fixtures ZenHub + anexo sintético independente; não é backup operacional",counts:expected,tables:tabelas,automationsReplay:true,phase09Recovery:true,phase0910to0918Recovery:true,phase1005Manifesto:true,encryptedFileTool:true,sessionRevocation:true,dumpBytes:dump.length,elapsedMs:Date.now()-start,integrity:true}));
 }finally{await origin?.fechar();await restored?.fechar();key.fill(0);await rm(dir,{recursive:true,force:true});}

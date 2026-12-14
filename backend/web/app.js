@@ -11,6 +11,7 @@ import { carregarAcessoEfetivo } from "./acesso-efetivo.js";
 import { abasDoCaminho, primeiroDestino } from "./acesso-abas.js";
 import { registrarErroWeb } from "./auditoria.js";
 import { criarServicos } from "../dominio/servicos.js";
+import { verificarMidiaProducao } from "../midia-producao.js";
 import { podeVerMidia } from "./midia.js";
 import { registrarUso, secaoVisitada } from "../dominio/visao-pessoal.js";
 import { podeAdministrar, podeEditar, nivelDe } from "../dominio/permissoes.js";
@@ -74,14 +75,16 @@ export function criarApp(deps) {
 
   // Health check da hospedagem (Render e afins): vem de dentro da rede deles, por
   // HTTP e sem o Host do painel — por isso fica ANTES da checagem de host e do
-  // redirecionamento para HTTPS. Confere o banco e nada mais; nao diz nada de dentro.
+  // redirecionamento para HTTPS. Em PROD confere também o disco sem escrever;
+  // não expõe caminho, nome do banco ou dados pessoais.
   if(ctx.operacional)app.use(ctx.operacional.observar);
   app.get(ROTAS.saude, async (req, res) => {
     try {
       await banco.um("SELECT 1 AS ok");
+      if(config.ambiente==="prod")await verificarMidiaProducao(config.pastaMidia);
       res.set("Cache-Control", "no-store").type("text/plain").send("ok");
     } catch {
-      res.status(503).set("Cache-Control", "no-store").type("text/plain").send("sem banco");
+      res.status(503).set("Cache-Control", "no-store").type("text/plain").send(config.ambiente==="prod"?"indisponível":"sem banco");
     }
   });
 
