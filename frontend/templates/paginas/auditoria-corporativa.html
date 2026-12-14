@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<section class="panel"><header><h2>Histórico de segurança e administração</h2></header><div class="body">
+<p class="tip">Eventos registrados a partir da implantação desta versão. Identificadores internos de ator e alvo; o tipo de alvo depende do evento. Não contém senhas, tokens ou mensagens. Tentativas anônimas permanecem nos logs operacionais.</p>
+<form method="get" action="{{ url('auditoria_corporativa') }}" class="form-pagina"><label class="field"><span>Categoria</span><select name="categoria"><option value="">Todas</option>{% for nome in ["acesso","administracao","chamados","auditoria"] %}<option value="{{ nome }}" {% if categoria == nome %}selected{% endif %}>{{ nome | capitalize }}</option>{% endfor %}</select></label><div class="form-acoes"><button class="btn primary" type="submit">Filtrar</button></div></form>
+<div class="tablewrap" role="region" aria-label="Eventos de auditoria" tabindex="0"><table class="tabela"><thead><tr><th scope="col">Data (UTC)</th><th scope="col">Categoria</th><th scope="col">Evento</th><th scope="col">Ator (ID)</th><th scope="col">Alvo (ID)</th></tr></thead><tbody>{% for r in registros %}<tr><td>{{ r.criado_em }}</td><td>{{ r.categoria }}</td><td>{{ r.evento }}</td><td>{{ r.usuario_id or "—" }}</td><td>{{ r.alvo_id or "—" }}</td></tr>{% else %}<tr><td colspan="5">Nenhum evento encontrado.</td></tr>{% endfor %}</tbody></table></div>
+{% if proximo %}<a class="btn" href="{{ url('auditoria_corporativa') }}?categoria={{ categoria | urlencode }}&amp;antes={{ proximo }}">Eventos anteriores</a>{% endif %}
+</div></section>
+{% endblock %}

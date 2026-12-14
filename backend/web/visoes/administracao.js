@@ -25,7 +25,7 @@ import * as quadros from "../../dominio/quadros.js";
 import { apagarImagem } from "../uploads.js";
 import { DEFINICAO_TROCAR_SENHA, definicaoDeEquipe, definicaoDePessoa } from "../definicoes.js";
 import { Formulario } from "../formulario.js";
-import { registrarAuditoria } from "../auditoria.js";
+import { registrarAuditoriaPersistente, consultarAuditoria } from "../auditoria.js";
 import { caminhoSeguro, ROTAS, url } from "../rotas.js";
 import { ehChamadaDeFundo, exigirAdministracao, exigirOrganograma } from "../seguranca.js";
 import { agoraParaBanco } from "../../dominio/tempo.js";
@@ -40,7 +40,7 @@ export function registrarAdministracao(app, ctx) {
   const { banco, hub, config } = ctx;
   registrarFotoDePessoa(app, ctx);
   const gravarQuadros = quadros.criarGravacoesDosQuadros({ banco, hub });
-  const anotar = (req, evento, alvoId = null) => registrarAuditoria(ctx.registrar, "administracao", evento, req.usuario.id, alvoId);
+  const anotar = (req, evento, alvoId = null) => registrarAuditoriaPersistente(banco,ctx.registrar, "administracao", evento, req.usuario.id, alvoId);
 
   async function pessoaDaRota(req) {
     const id = idDe(req.params.pk);
@@ -75,7 +75,7 @@ export function registrarAdministracao(app, ctx) {
       return Boolean(r.alterados);
     });
     if(!ok)return res.sendStatus(403);
-    anotar(req,"perfil_setorial_alterado",id);
+    await anotar(req,"perfil_setorial_alterado",id);
     await derrubarAcesso(id);hub.publicarVarios(["equipe","administracao","agenda"]);
     return res.redirect(303,"/administracao/perfis-setoriais/");
   });
@@ -95,7 +95,7 @@ export function registrarAdministracao(app, ctx) {
     });
     if(!ok)return res.sendStatus(403);
     await derrubarAcesso(id);
-    anotar(req,"perfil_tv_"+acao,id);
+    await anotar(req,"perfil_tv_"+acao,id);
     return res.redirect(303,"/administracao/perfis-setoriais/");
   });
 
@@ -120,6 +120,16 @@ export function registrarAdministracao(app, ctx) {
         filas:acesso.ve("chamados")?await papeisTI(banco,alvo):[],modulos};
     }
     return res.renderizar("paginas/acesso-efetivo.html",{aba:"administracao",titulo:"Acesso efetivo",usuarios:usuarios.slice(0,200),mais:usuarios.length>200,consulta});
+  });
+  app.get(ROTAS.auditoria_corporativa,exigirAdministracao,async(req,res)=>{
+    if(!req.usuario.is_superuser)return res.sendStatus(403);
+    const {categoria="",antes}=req.query;
+    if(typeof categoria!=="string"||antes!==undefined&&typeof antes!=="string")return res.sendStatus(400);
+    const dados=await consultarAuditoria(banco,categoria,antes);
+    if(!dados)return res.sendStatus(400);
+    res.set("Cache-Control","private, no-store");
+    await registrarAuditoriaPersistente(banco,ctx.registrar,"auditoria","consulta",req.usuario.id);
+    return res.renderizar("paginas/auditoria-corporativa.html",{aba:"administracao",titulo:"Auditoria corporativa",categoria,...dados});
   });
   app.get(ROTAS.administracao, exigirAdministracao, async (req, res) => {
     const secoes_admin=[{id:"pessoas",nome:"Pessoas e acessos"},{id:"pedidos",nome:"Solicitações"},{id:"equipes",nome:"Equipes e organograma"},{id:"permissoes",nome:"Permissões"},{id:"configuracoes",nome:"Configurações"}];
@@ -207,7 +217,7 @@ export function registrarAdministracao(app, ctx) {
       try{r=await equipes.salvarEquipe(banco, form.valores, equipe);}
       catch(erro){if(!erro.status)throw erro;return res.status(erro.status).type("text/plain").send(erro.message);}
       hub.recarregarContas([...new Set([...contasAntes, ...await contasDaEquipe(banco, r.id)])], { exceto: req.usuario.id });
-      anotar(req, equipe ? "equipe_alterada" : "equipe_criada", r.id);
+      await anotar(req, equipe ? "equipe_alterada" : "equipe_criada", r.id);
       hub.publicarVarios(["equipe", "administracao"]);
       return res.redirect(voltaEquipe(req));
     }
@@ -267,7 +277,7 @@ export function registrarAdministracao(app, ctx) {
       if(conta?.usuario_id)afetadas.add(conta.usuario_id);
       await equipes.moverPessoa(banco, { pessoa, de, para, clonar });
       hub.recarregarContas([...afetadas], { exceto: req.usuario.id });
-      anotar(req, clonar ? "pessoa_incluida_em_equipe" : "pessoa_movida_de_equipe", pessoa);
+      await anotar(req, clonar ? "pessoa_incluida_em_equipe" : "pessoa_movida_de_equipe", pessoa);
       hub.publicarVarios(["equipe", "administracao"]);
     } catch (erro) {
       if (!erro.status) throw erro;
@@ -286,7 +296,7 @@ export function registrarAdministracao(app, ctx) {
     if (!equipe || (req.body.alvo && !alvo) || !["dentro","antes","depois"].includes(modo) || (!alvo&&modo!=="dentro")) return recusar(400, "Escolha uma equipe de referência ou o primeiro nível.");
     try {
       await equipes.moverEquipe(banco, { equipe, alvo, modo });
-      anotar(req, "equipe_movida", equipe);
+      await anotar(req, "equipe_movida", equipe);
       hub.publicarVarios(["equipe", "administracao"]);
     } catch (erro) {
       if (!erro.status) throw erro;
@@ -316,7 +326,7 @@ export function registrarAdministracao(app, ctx) {
       const r = await salvarAbasDaEquipe(banco, id, permitidas, String(req.body.versao ?? ""), req.body.acao === "restaurar", fontes);
       if (r.inexistente) return naoEncontrado(res);
       if (r.ok) {
-        anotar(req, req.body.acao === "restaurar" ? "abas_restauradas" : "abas_alteradas", id);
+        await anotar(req, req.body.acao === "restaurar" ? "abas_restauradas" : "abas_alteradas", id);
         hub.recarregarContas(await contasDaEquipe(banco, id), { exceto: req.usuario.id });
         hub.publicar("administracao");
         return res.redirect(303, `${url("abas_equipe", id)}?salvo=1`);
@@ -345,7 +355,7 @@ export function registrarAdministracao(app, ctx) {
       try{await equipes.excluirEquipe(banco, equipe.id, {preservarVinculos:estrutura(req)});}
       catch(erro){if(!erro.status)throw erro;return res.status(erro.status).type("text/plain").send(erro.message);}
       hub.recarregarContas(afetadas, { exceto: req.usuario.id });
-      anotar(req, "equipe_excluida", equipe.id);
+      await anotar(req, "equipe_excluida", equipe.id);
       hub.publicarVarios(["equipe", "administracao"]);
       return res.redirect(voltaEquipe(req));
     }
@@ -369,7 +379,7 @@ export function registrarAdministracao(app, ctx) {
     await banco.transacao(async tx=>{
       for(const [chave,v] of campos)await tx.executar("INSERT INTO core_configuracao(chave,valor,atualizado_em) VALUES (?,?,?) ON CONFLICT(chave) DO UPDATE SET valor=excluded.valor,atualizado_em=excluded.atualizado_em",[chave,v.trim(),agoraParaBanco()]);
     });
-    anotar(req,"organograma_identidade_alterada");hub.publicarVarios(["equipe","administracao"]);
+    await anotar(req,"organograma_identidade_alterada");hub.publicarVarios(["equipe","administracao"]);
     return res.redirect(303,url("equipe")+"?ver=empresa");
   });
 
@@ -388,7 +398,7 @@ export function registrarAdministracao(app, ctx) {
     if(!alvo?.is_active||!podeMexerNaConta(req.usuario,alvo)||!["conceder","revogar"].includes(acao))return res.status(400).type("text/plain").send("Conta ou ação inválida.");
     if(acao==="conceder")await banco.executar("INSERT INTO core_org_editor(usuario_id,concedido_por,criado_em) VALUES (?,?,?) ON CONFLICT(usuario_id) DO NOTHING",[id,req.usuario.id,agoraParaBanco()]);
     else await banco.executar("DELETE FROM core_org_editor WHERE usuario_id=?",[id]);
-    anotar(req,acao==="conceder"?"organograma_autorizado":"organograma_revogado",id);
+    await anotar(req,acao==="conceder"?"organograma_autorizado":"organograma_revogado",id);
     hub.recarregarContas([id],{exceto:req.usuario.id});hub.publicar("equipe");
     return res.redirect(303,url("org_permissoes"));
   });
@@ -407,7 +417,7 @@ export function registrarAdministracao(app, ctx) {
     const visivel = req.body.visivel === "1";
     await liberarAba(banco, aba, visivel);
     hub.recarregarContas(await todasAsContas(banco), { exceto: req.usuario.id });
-    anotar(req, visivel ? "aba_liberada" : "aba_ocultada");
+    await anotar(req, visivel ? "aba_liberada" : "aba_ocultada");
     hub.publicar("administracao");
     return res.redirect(url("administracao")+"?secao=permissoes");
   });
@@ -441,7 +451,7 @@ export function registrarAdministracao(app, ctx) {
 
     if (enviado && (await form.validar())) {
       const r = await salvarPessoaComConta(banco, form.valores, null);
-      anotar(req, "pessoa_criada", r.pessoaId);
+      await anotar(req, "pessoa_criada", r.pessoaId);
       hub.publicarVarios(["equipe", "agenda"]);
       return res.redirect(destinoSeguro(req, url("administracao")));
     }
@@ -493,7 +503,7 @@ export function registrarAdministracao(app, ctx) {
       const r = await salvarPessoaComConta(banco, form.valores, pessoa);
       hub.recarregarContas([pessoa.usuario_id, r.contaId].filter(Boolean), { exceto: req.usuario.id });
       if (r.contaDesligada) await derrubarAcesso(r.contaDesligada);
-      anotar(req, "pessoa_alterada", pessoa.id);
+      await anotar(req, "pessoa_alterada", pessoa.id);
       hub.publicarVarios(["equipe", "agenda"]);
       return res.redirect(destinoSeguro(req, url("administracao")));
     }
@@ -517,7 +527,7 @@ export function registrarAdministracao(app, ctx) {
     const conta = pessoa?.usuario_id ? await contas.carregarUsuario(banco, pessoa.usuario_id) : null;
     if (!conta) return naoEncontrado(res, "Esta pessoa não tem conta de acesso.");
     if (!podeMexerNaConta(req.usuario, conta)) {
-      anotar(req, "redefinicao_de_senha_recusada", conta.id);
+      await anotar(req, "redefinicao_de_senha_recusada", conta.id);
       return res.status(403).renderizar("paginas/403.html", { titulo: "Sem permissão", mensagem: MENSAGEM_DE_SUPERUSUARIO });
     }
     // A própria conta continua confirmando a senha atual, inclusive superusuário.
@@ -530,7 +540,7 @@ export function registrarAdministracao(app, ctx) {
     if (enviado && (await form.validar())) {
       await contas.definirSenha(banco, conta.id, form.valores.senha);
       await derrubarAcesso(conta.id);
-      anotar(req, "senha_redefinida", conta.id);
+      await anotar(req, "senha_redefinida", conta.id);
       return res.redirect(destinoSeguro(req, url("administracao")));
     }
     return res.renderizar("paginas/formulario.html", {
@@ -556,7 +566,7 @@ export function registrarAdministracao(app, ctx) {
     if(req.method==="GET")return res.renderizar("paginas/revogar-acessos.html",{aba:"administracao",titulo:"Encerrar acessos",pessoa,volta});
     if(req.body.confirmar!=="1")return res.sendStatus(400);
     await derrubarAcesso(conta.id);
-    anotar(req,"acessos_revogados_emergencia",conta.id);
+    await anotar(req,"acessos_revogados_emergencia",conta.id);
     return res.redirect(303,volta);
   }
 
@@ -587,7 +597,7 @@ export function registrarAdministracao(app, ctx) {
     const passaAAtiva=acao===undefined?!conta.is_active:acao==="liberar";
     if(await mudarEstadoDaConta(banco,conta.id,passaAAtiva,req.usuario.id)){
       hub.fecharDaConta(conta.id);
-      anotar(req, passaAAtiva ? "acesso_liberado" : "acesso_bloqueado", conta.id);
+      await anotar(req, passaAAtiva ? "acesso_liberado" : "acesso_bloqueado", conta.id);
       hub.publicarVarios(["equipe","administracao","online"]);
     }
     return res.redirect(destinoSeguro(req, url("administracao")));
@@ -616,7 +626,7 @@ export function registrarAdministracao(app, ctx) {
       if (conta) await derrubarAcesso(conta.id);
       const r = await excluirPessoaEConta(banco, pessoa.id, { excluirQuadro: (id) => gravarQuadros.excluirQuadro(id) });
       for (const arquivo of r?.arquivos ?? []) await apagarImagem(config.pastaMidia, arquivo);
-      anotar(req, "pessoa_excluida", pessoa.id);
+      await anotar(req, "pessoa_excluida", pessoa.id);
       hub.recarregarContas([...afetadas].filter((c) => c !== conta?.id), { exceto: req.usuario.id });
       hub.publicarVarios(["equipe", "administracao", "chat", "online", "visao"]);
       return res.redirect(destinoSeguro(req, url("administracao")));
@@ -657,7 +667,7 @@ export function registrarAdministracao(app, ctx) {
     }
 
     const criada = await aceitarPedidoDeAcesso(banco, pedido, nivel);
-    anotar(req, "pedido_aceito", criada.contaId);
+    await anotar(req, "pedido_aceito", criada.contaId);
     hub.publicarVarios(["equipe", "agenda"]);
     return res.redirect(url("administracao")+"?secao=pedidos");
   });
@@ -666,7 +676,7 @@ export function registrarAdministracao(app, ctx) {
     const pedido = await pedidoDaRota(req);
     if (!pedido) return naoEncontrado(res, "Este pedido já foi atendido.");
     await contas.apagarPedido(banco, pedido.id);
-    anotar(req, "pedido_recusado", pedido.id);
+    await anotar(req, "pedido_recusado", pedido.id);
     return res.redirect(url("administracao")+"?secao=pedidos");
   });
 }

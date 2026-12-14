@@ -1,4 +1,5 @@
 import { ROTAS, url } from "../rotas.js";
+import { registrarAuditoriaPersistente } from "../auditoria.js";
 import { exigirLogin, exigirAdministracao } from "../seguranca.js";
 import { idDe, naoEncontrado } from "./comum.js";
 import { podeMexerNaConta } from "../../dominio/permissoes.js";
@@ -95,7 +96,7 @@ export function registrarChamados(app,{banco,registrar}){
         }
       }
     });
-    registrar?.log?.("[chamados] alteração de permissão TI: conta "+id+" / "+setor+" / "+acao+" por "+req.usuario.id);
+    await registrarAuditoriaPersistente(banco,registrar??console,"chamados",acao==="conceder"?"permissao_ti_concedida":"permissao_ti_revogada",req.usuario.id,id);
     return res.redirect(url("chamados_fila")+"?aba=permissoes");
   });
   app.post(ROTAS.criar_chamado,exigirLogin,async(req,res)=>{

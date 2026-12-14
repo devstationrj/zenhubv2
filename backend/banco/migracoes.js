@@ -565,6 +565,13 @@ export const MIGRACOES = [
       "CREATE INDEX idx_corp_aviso_usuario ON core_corp_aviso(usuario_id,notificacao_id)"
     ]);
   }},
+  {id:"0079_auditoria_corporativa",descricao:"Trilha mínima de segurança e administração, sem dados de conteúdo.",async aplicar(tx){
+    const pk=tx.dialeto==="sqlite"?"INTEGER PRIMARY KEY AUTOINCREMENT":"SERIAL PRIMARY KEY";
+    await tx.executarDdl([
+      "CREATE TABLE core_auditoria (id "+pk+", categoria varchar(25) NOT NULL, evento varchar(80) NOT NULL, usuario_id integer, alvo_id integer, criado_em text NOT NULL)",
+      "CREATE INDEX idx_auditoria_categoria_id ON core_auditoria(categoria,id)"
+    ]);
+  }},
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

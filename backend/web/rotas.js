@@ -178,6 +178,7 @@ export const ROTAS = {
   chamados_permissoes: "/chamados/permissoes/",
   administracao: "/administracao/",
   acesso_efetivo: "/administracao/acesso-efetivo/",
+  auditoria_corporativa: "/administracao/auditoria/",
   automacoes: "/administracao/automacoes/",
   automacoes_auditoria: "/administracao/automacoes/auditoria/",
   automacao_criar: "/administracao/automacoes/criar/",

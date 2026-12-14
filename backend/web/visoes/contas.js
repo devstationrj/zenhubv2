@@ -12,7 +12,7 @@ import { estaAberta as pesquisaAberta } from "../../dominio/pesquisa.js";
 import { conferirSenha, hashSenha, precisaRehash } from "../../dominio/senhas.js";
 import { DEFINICAO_PEDIR_ACESSO, DEFINICAO_SENHA_PROPRIA, DEFINICAO_USUARIO_PROPRIO } from "../definicoes.js";
 import { Formulario } from "../formulario.js";
-import { registrarAuditoria } from "../auditoria.js";
+import { registrarAuditoriaPersistente } from "../auditoria.js";
 import { ROTAS, caminhoSeguro, url } from "../rotas.js";
 import {
   LimiteDeTentativas, darPasse, encerrarSessao, esquecerConta, exigirLogin, garantirSessao, idsLembrados,
@@ -26,7 +26,7 @@ const ERRO_PENDENTE = "Seu pedido de acesso ainda não foi liberado. Quem admini
 export function registrarContas(app, ctx) {
   const { banco, config, hub } = ctx;
   const limite = ctx.limiteDeLogin ?? new LimiteDeTentativas();
-  const anotar = (evento, usuarioId = null) => registrarAuditoria(ctx.registrar, "acesso", evento, usuarioId);
+  const anotar = (evento, usuarioId = null) => registrarAuditoriaPersistente(banco,ctx.registrar, "acesso", evento, usuarioId);
 
   // Conferir uma senha custa tempo de CPU. Quando a conta nao existe, conferimos
   // contra um hash de mentira: o tempo da resposta nao entrega quais usuarios existem.
@@ -101,7 +101,7 @@ export function registrarContas(app, ctx) {
     const proximo = caminhoSeguro(req.body.next, "");
     const [conta] = idsLembrados(req, config).includes(id) ? await contas.contasLembradas(banco, [id]) : [];
     if (!conta || !contas.passeVale(passesDoNavegador(req, config).get(id), conta, config.segredo)) {
-      anotar("passe_recusado");
+      await anotar("passe_recusado");
       const sufixo = proximo ? `&next=${encodeURIComponent(proximo)}` : "";
       return res.redirect(`${url("entrar")}?conta=${id || "outra"}${sufixo}`);
     }
@@ -110,7 +110,7 @@ export function registrarContas(app, ctx) {
     adotarSessao(req,res,config,nova,conta.id);
     await contas.registrarLogin(banco, conta.id);
     lembrarConta(req, res, config, conta.id);
-    anotar("entrada_com_passe", conta.id);
+    await anotar("entrada_com_passe", conta.id);
     return res.redirect(proximo || url("visao_geral"));
   });
 
@@ -131,7 +131,7 @@ export function registrarContas(app, ctx) {
     const ip = req.ip;
 
     if (limite.bloqueado(ip, login)) {
-      anotar("limite_de_tentativas");
+      await anotar("limite_de_tentativas");
       return telaDeEntrada(req, res, { erro: ERRO_DE_LIMITE, status: 429 });
     }
 
@@ -139,7 +139,7 @@ export function registrarContas(app, ctx) {
     const confere = senha.length<=200 && await conferirSenha(senha, conta?.password ?? (await mentira()));
     if (!conta || !confere || !conta.is_active) {
       limite.falhou(ip, login);
-      anotar("entrada_recusada");
+      await anotar("entrada_recusada");
       // Quem pediu acesso e ainda nao foi liberado ouve isso, em vez de "senha
       // errada" — mas so se a senha for a do pedido: o aviso nao entrega a quem
       // chuta um e-mail que existe um pedido com ele.
@@ -161,7 +161,7 @@ export function registrarContas(app, ctx) {
       const sessao=await garantirSessao(req,res,{config,banco});
       const ok=await criarDesafio(banco,config.mfaKey,sessao,conta,"login",caminhoSeguro(req.body.next,url("visao_geral")));
       if(!ok)return telaDeEntrada(req,res,{erro:"Não foi possível iniciar a verificação. Tente novamente mais tarde.",status:429});
-      anotar("mfa_desafio",conta.id);
+      await anotar("mfa_desafio",conta.id);
       return res.redirect(303,"/contas/2fa/verificar/");
     }
     const nova=await criarSessaoSemMfa(banco,config,req.sessao,conta,descreverDispositivo(req.headers["user-agent"]));
@@ -171,7 +171,7 @@ export function registrarContas(app, ctx) {
     await contas.registrarLogin(banco, conta.id);
     lembrarConta(req, res, config, conta.id);
     darPasse(req, res, config, { id: conta.id, hashDaSenha: conta.password, versaoPasse: conta.versao_passe });
-    anotar("entrada", conta.id);
+    await anotar("entrada", conta.id);
     return res.redirect(caminhoSeguro(req.body.next, url("visao_geral")));
   });
 
@@ -185,12 +185,12 @@ export function registrarContas(app, ctx) {
     if(req.usuario||!await desafioAtivo(banco,config.mfaKey,req.sessao,"login"))return res.redirect(url("entrar"));
     const codigo=typeof req.body.codigo==="string"?req.body.codigo.slice(0,40):"";
     const r=await concluirDesafio(banco,config,req.sessao,"login",codigo,descreverDispositivo(req.headers["user-agent"]),Date.now(),{token:tokenDispositivo(req,config),optar:req.body.reconhecer==="1"});
-    if(!r){anotar("mfa_recusado");return telaMfaLogin(req,res,"Código inválido, usado ou expirado. Se necessário, volte ao login.");}
+    if(!r){await anotar("mfa_recusado");return telaMfaLogin(req,res,"Código inválido, usado ou expirado. Se necessário, volte ao login.");}
     adotarSessao(req,res,config,r.nova,r.usuarioId);
     await contas.registrarLogin(banco,r.usuarioId);
     lembrarConta(req,res,config,r.usuarioId);
     if(r.novo)gravarDispositivo(res,config,r.novo);
-    anotar(r.recuperado?"mfa_recuperacao":r.reconhecido?"mfa_dispositivo_reconhecido":"mfa_novo_dispositivo",r.usuarioId);
+    await anotar(r.recuperado?"mfa_recuperacao":r.reconhecido?"mfa_dispositivo_reconhecido":"mfa_novo_dispositivo",r.usuarioId);
     return res.redirect(303,caminhoSeguro(r.destino,url("visao_geral")));
   });
 
@@ -214,7 +214,7 @@ export function registrarContas(app, ctx) {
         // Cada pedido conta como uma "tentativa": ninguem enche a lista de uma vez so.
         limite.falhou(req.ip, "pedido-de-acesso");
         await contas.criarPedidoDeAcesso(banco, { ...form.valores, ip: req.ip });
-        anotar("pedido_de_acesso");
+        await anotar("pedido_de_acesso");
         feito = true;
       }
     }
@@ -228,7 +228,7 @@ export function registrarContas(app, ctx) {
   // Sair e POST: um link de GET deslogaria quem so passasse o mouse por uma imagem de fora.
   app.post(ROTAS.sair, exigirLogin, async (req, res) => {
     hub.fecharDaSessao(req.sessao.idHash);
-    anotar("saida", req.usuario.id);
+    await anotar("saida", req.usuario.id);
     await encerrarSessao(req, res, { config, banco });
     return res.redirect(url("entrar"));
   });
@@ -252,7 +252,7 @@ export function registrarContas(app, ctx) {
       return true;
     }
     limite.falhou(ip, login);
-    anotar("senha_atual_recusada", req.usuario.id);
+    await anotar("senha_atual_recusada", req.usuario.id);
     form.erros[campo] = [mensagem];
     return false;
   }
@@ -276,7 +276,7 @@ export function registrarContas(app, ctx) {
         await contas.definirSenha(banco, req.usuario.id, form.valores.nova);
         await revogarTodosAcessos(banco, req.usuario.id, req.sessao.idHash);
         hub.fecharDaConta(req.usuario.id, { exceto: req.sessao.idHash });
-        anotar("senha_propria_alterada", req.usuario.id);
+        await anotar("senha_propria_alterada", req.usuario.id);
         return res.redirect(303,req.usuario.senha_provisoria?url("visao_geral"):"/contas/sessoes/?senha=1#senha");
       }
     }
@@ -305,7 +305,7 @@ export function registrarContas(app, ctx) {
     const c=await contas.buscarPorUsername(banco,req.usuario.username);
     const senha=typeof req.body.senha==="string"?req.body.senha:"";
     if(limite.bloqueado(req.ip,req.usuario.username)||!c||Number(c.id)!==Number(req.usuario.id)||senha.length>200||!await conferirSenha(senha,c.password)){
-      limite.falhou(req.ip,req.usuario.username);anotar("mfa_ativacao_recusada",req.usuario.id);
+      limite.falhou(req.ip,req.usuario.username);await anotar("mfa_ativacao_recusada",req.usuario.id);
       return res.status(403).renderizar("paginas/mfa-config.html",{aba:"",titulo:"Autenticação em duas etapas",piloto:true,ativo:Boolean(c?.mfa_secret),erro:"Senha não confirmada ou limite atingido."});
     }
     if(!await criarDesafio(banco,config.mfaKey,req.sessao,c,"ativar"))return res.status(409).type("text/plain").send("Não foi possível preparar a ativação.");
@@ -317,15 +317,15 @@ export function registrarContas(app, ctx) {
     const senha=typeof req.body.senha==="string"?req.body.senha:"";
     if(!c||Number(c.id)!==Number(req.usuario.id)||!c.mfa_secret||limite.bloqueado(req.ip,req.usuario.username)||senha.length>200||!await conferirSenha(senha,c.password)){
       limite.falhou(req.ip,req.usuario.username);
-      anotar("mfa_troca_recusada",req.usuario.id);
+      await anotar("mfa_troca_recusada",req.usuario.id);
       return res.status(403).type("text/plain").send("Não foi possível confirmar a identidade.");
     }
     const codigo=typeof req.body.codigo==="string"&&req.body.codigo.length<=40?req.body.codigo:"";
     if(!await iniciarTrocaAutenticador(banco,config,req.sessao,c,codigo)){
-      anotar("mfa_troca_recusada",req.usuario.id);
+      await anotar("mfa_troca_recusada",req.usuario.id);
       return res.status(403).type("text/plain").send("Segundo fator inválido, usado ou bloqueado.");
     }
-    anotar("mfa_troca_iniciada",req.usuario.id);
+    await anotar("mfa_troca_iniciada",req.usuario.id);
     return res.redirect(303,"/contas/2fa/");
   });
   app.post("/contas/2fa/ativar/",exigirLogin,async(req,res)=>{
@@ -334,7 +334,7 @@ export function registrarContas(app, ctx) {
     const r=await concluirDesafio(banco,config,req.sessao,tipo,typeof req.body.codigo==="string"?req.body.codigo:"");
     if(!r)return res.status(400).renderizar("paginas/mfa-config.html",{aba:"",titulo:"Autenticação em duas etapas",piloto:true,erro:"Código inválido ou expirado. Reinicie a configuração."});
     hub.fecharDaConta(req.usuario.id,{exceto:req.sessao.idHash});
-    anotar(tipo==="trocar"?"mfa_autenticador_trocado":"mfa_ativado",req.usuario.id);
+    await anotar(tipo==="trocar"?"mfa_autenticador_trocado":"mfa_ativado",req.usuario.id);
     return res.renderizar("paginas/mfa-recuperacao.html",{aba:"",titulo:"Códigos de recuperação",codigos:r.codigos});
   });
 
@@ -342,20 +342,20 @@ export function registrarContas(app, ctx) {
     const c=await contas.buscarPorUsername(banco,req.usuario.username);
     const senha=typeof req.body.senha==="string"?req.body.senha:"";
     if(!config.mfaKey||!c||Number(c.id)!==Number(req.usuario.id)||!c.mfa_secret||limite.bloqueado(req.ip,req.usuario.username)||senha.length>200||!await conferirSenha(senha,c.password)){
-      limite.falhou(req.ip,req.usuario.username);anotar("mfa_recuperacao_recusada",req.usuario.id);
+      limite.falhou(req.ip,req.usuario.username);await anotar("mfa_recuperacao_recusada",req.usuario.id);
       return res.status(403).type("text/plain").send("Não foi possível confirmar a identidade. Volte à central de segurança.");
     }
     const codigo=typeof req.body.codigo==="string"&&req.body.codigo.length<=40?req.body.codigo:"";
     const r=await renovarRecuperacao(banco,config,req.sessao,c,codigo);
     if(!r)return res.status(403).type("text/plain").send("Segundo fator inválido, usado ou bloqueado. Volte à central de segurança.");
     hub.fecharDaConta(req.usuario.id,{exceto:req.sessao.idHash});
-    anotar("mfa_codigos_renovados",req.usuario.id);
+    await anotar("mfa_codigos_renovados",req.usuario.id);
     return res.renderizar("paginas/mfa-recuperacao.html",{aba:"",titulo:"Novos códigos de recuperação",codigos:r.codigos});
   });
   app.post("/contas/dispositivos/revogar/",exigirLogin,async(req,res)=>{
     const alvo=typeof req.body.alvo==="string"?req.body.alvo:"";
     if(!await revogarDispositivo(banco,config,req.usuario.id,alvo))return res.status(404).type("text/plain").send("Dispositivo indisponível.");
-    anotar("dispositivo_revogado",req.usuario.id);
+    await anotar("dispositivo_revogado",req.usuario.id);
     return res.redirect(303,"/contas/sessoes/#dispositivos");
   });
   app.get("/contas/sessoes/", exigirLogin, (req,res)=>renderSeguranca(req,res));
@@ -365,7 +365,7 @@ export function registrarContas(app, ctx) {
     if(ids===null)return res.status(404).renderizar("paginas/404.html",{titulo:"Sessão indisponível",mensagem:"A sessão não existe ou já foi encerrada."});
     for(const id of ids)hub.fecharDaSessao(id);
     if(alvo==="outras")hub.fecharDaConta(req.usuario.id,{exceto:req.sessao.idHash});
-    anotar("sessoes_revogadas",req.usuario.id);
+    await anotar("sessoes_revogadas",req.usuario.id);
     return res.redirect(303,"/contas/sessoes/?revogadas=1");
   });
 
@@ -378,7 +378,7 @@ export function registrarContas(app, ctx) {
     if (enviado && (await form.validar())) {
       if (await senhaAtualConfere(req, form, "atual", "A senha não confere.")) {
         await contas.definirUsername(banco, req.usuario.id, form.valores.novo);
-        anotar("login_proprio_alterado", req.usuario.id);
+        await anotar("login_proprio_alterado", req.usuario.id);
         return res.redirect(url("visao_geral"));
       }
     }
