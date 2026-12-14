@@ -1,0 +1,30 @@
+
+.wiki-editor{display:grid;gap:8px;min-width:0}
+.wiki-editor textarea{width:100%;min-height:230px;font-family:ui-monospace,Consolas,monospace;line-height:1.55;resize:vertical}
+.wiki-toolbar{display:flex;flex-wrap:wrap;gap:5px;padding:6px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px}
+.wiki-toolbar .btn{min-height:34px;min-width:34px}
+.wiki-toolbar [data-wiki-format="bold"]{font-weight:800}
+.wiki-toolbar [data-wiki-format="italic"]{font-style:italic}
+.wiki-toolbar [data-wiki-format="strike"]{text-decoration:line-through}
+.wiki-guide{padding:9px 12px;border:1px solid var(--line);border-radius:8px}
+.wiki-guide summary{cursor:pointer;font-weight:600}
+.wiki-guide dl{display:grid;grid-template-columns:minmax(65px,auto) minmax(0,1fr);gap:8px;margin:12px 0}
+.wiki-guide dd{margin:0;overflow-wrap:anywhere}
+.wiki-render{line-height:1.65;overflow-wrap:anywhere;min-width:0;color:var(--ink)}
+.wiki-preview{padding:16px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.wiki-preview[hidden]{display:none}
+.wiki-render :is(h1,h2,h3,h4,h5,h6){line-height:1.3;margin:1.1em 0 .45em;font-weight:650}
+.wiki-render h1{font-size:1.65em}.wiki-render h2{font-size:1.4em}.wiki-render h3{font-size:1.18em}
+.wiki-render p{margin:0 0 .9em}.wiki-render ul,.wiki-render ol{padding-inline-start:1.6em;margin:.75em 0}
+.wiki-render ul{list-style:disc}.wiki-render ol{list-style:decimal}
+.wiki-render blockquote{border-inline-start:3px solid var(--accent);padding:6px 12px;margin:12px 0;background:var(--surface-2)}
+.wiki-render pre{white-space:pre;overflow:auto;padding:12px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px}
+.wiki-render code,.wiki-guide code{font-family:ui-monospace,Consolas,monospace;background:var(--surface-2);border-radius:4px;padding:2px 4px}
+.wiki-render pre code{padding:0;background:none}
+.wiki-render a{text-decoration:underline;color:var(--accent-ink)}
+.wiki-render hr{border:0;border-top:1px solid var(--line);margin:18px 0}
+.wiki-table-scroll{overflow:auto;max-width:100%}
+.wiki-render table{border-collapse:collapse;width:100%;margin:10px 0}
+.wiki-render th,.wiki-render td{border:1px solid var(--line);padding:8px;text-align:left}
+.wiki-render th{background:var(--surface-2);font-weight:600}
+@media(max-width:700px){.wiki-toolbar .btn{min-height:44px;min-width:44px}}

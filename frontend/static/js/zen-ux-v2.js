@@ -13,7 +13,7 @@
   const favorites=document.querySelector('[data-zen-favorites]'),favList=favorites?.querySelector('[data-zen-favorite-items]');
   const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   const entries=new Map();
-  for(const a of document.querySelectorAll('.navtopo-abas .aba[href], .navtopo-conta a.aba[href], [data-zen-action][href], [data-abrir-chamado][href]')){
+  for(const a of document.querySelectorAll('.navtopo-abas .aba[href], .zen-conta-menu a.aba[href], [data-zen-action][href], [data-abrir-chamado][href]')){
     const url=new URL(a.href,location.href);if(url.origin!==location.origin)continue;
     const href=url.pathname+url.search;
     const label=a.dataset.zenLabel||a.querySelector('span')?.textContent?.trim()||a.getAttribute('aria-label')||a.title||a.textContent.trim();

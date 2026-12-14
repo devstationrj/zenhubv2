@@ -1,0 +1,12 @@
+{% macro editor_wiki(conteudo="",ident="wiki") %}
+<div class="wiki-editor" data-wiki-editor><label for="{{ ident }}-texto">Conteúdo (Markdown)</label>
+<div class="wiki-toolbar" data-wiki-toolbar role="group" aria-label="Ferramentas de formatação">
+{% for item in [["h1","H1","Título"],["h2","H2","Subtítulo"],["h3","H3","Seção"],["bold","B","Negrito"],["italic","I","Itálico"],["strike","S","Tachado"],["ul","• Lista","Lista com marcadores"],["ol","1. Lista","Lista numerada"],["check","☐","Checklist"],["link","Link","Inserir link"],["quote","❯","Citação"],["code","Código","Código inline"],["block","Bloco","Bloco de código"],["table","Tabela","Inserir tabela"],["hr","—","Divisor"]] %}
+<button type="button" class="btn tiny" data-wiki-format="{{ item[0] }}" aria-label="{{ item[2] }}" title="{{ item[2] }}">{{ item[1] }}</button>{% endfor %}
+<button type="button" class="btn tiny" data-wiki-toggle aria-expanded="false" aria-controls="{{ ident }}-previa">Prévia</button></div>
+<textarea id="{{ ident }}-texto" name="conteudo" required minlength="20" maxlength="30000" rows="12" aria-describedby="{{ ident }}-guia">{{ conteudo }}</textarea>
+<div id="{{ ident }}-previa" class="wiki-render wiki-preview" data-wiki-preview hidden></div>
+<details class="wiki-guide" id="{{ ident }}-guia"><summary>Guia rápido de Markdown</summary>
+<dl><dt>Títulos</dt><dd><code># Título</code>, <code>## Subtítulo</code></dd><dt>Ênfase</dt><dd><code>**negrito**</code>, <code>*itálico*</code>, <code>~~tachado~~</code></dd><dt>Listas</dt><dd><code>- Item</code>, <code>1. Item</code>, <code>- [ ] Tarefa</code>, <code>- [x] Feito</code></dd><dt>Link</dt><dd><code>[Texto](https://exemplo.com)</code></dd><dt>Citação</dt><dd><code>&gt; Texto</code></dd><dt>Código</dt><dd><code>&#96;código&#96;</code> ou três crases em linhas separadas</dd><dt>Tabela</dt><dd><code>| A | B |</code> seguido de <code>| --- | --- |</code> e linhas de valores</dd><dt>Divisor</dt><dd><code>---</code></dd></dl>
+<p>Selecione o texto e use a barra para formatar. A prévia usa a mesma formatação da publicação. HTML, scripts e imagens remotas não são aceitos. Checklists são ilustrativos.</p></details></div>
+{% endmacro %}

@@ -198,6 +198,10 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
       await page.setViewportSize({width,height});
       await page.waitForFunction(()=>document.querySelector("[data-shell-tools]")?.parentElement?.hasAttribute("data-shell-mobile"));
       assert.equal(await shell.count(),1);
+      const conta=shell.locator("[data-conta-topo]");assert.equal(await conta.count(),1);
+      await conta.locator("summary").click();await conta.locator(".zen-conta-menu").waitFor({state:"visible"});
+      const contaRect=await conta.locator(".zen-conta-menu").boundingBox();assert.ok(contaRect&&contaRect.x>=-1&&contaRect.x+contaRect.width<=width+1);
+      await page.keyboard.press("Escape");assert.equal(await conta.getAttribute("open"),null);
       await opener.click();await drawer.locator("[data-menu-fechar]").waitFor({state:"visible"});
       assert.equal(await opener.getAttribute("aria-expanded"),"true");
       await page.keyboard.press("Escape");
@@ -211,6 +215,10 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
      }
      await page.setViewportSize({width:1440,height:900});
      await page.waitForFunction(()=>document.querySelector("[data-shell-tools]")?.parentElement?.hasAttribute("data-shell-desktop"));
+     assert.equal(await page.locator(".navtopo-conta").count(),0);
+     assert.equal(await page.locator(".barra-topo [aria-label='Nova demanda']").count(),0);
+     const searchRect=await shell.locator("[data-zen-command-open]").boundingBox(),headerRect=await page.locator(".barra-topo").boundingBox();
+     assert.ok(searchRect&&headerRect&&Math.abs(searchRect.x+searchRect.width/2-headerRect.x-headerRect.width/2)<4);
      const collapse=page.locator("[data-nav-alternar]");
      const before=await collapse.getAttribute("aria-expanded");
      await collapse.click();assert.notEqual(await collapse.getAttribute("aria-expanded"),before);

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% block estilos %}<link rel="stylesheet" href="{{ estatico('css/corporativo.css') }}">{% endblock %}
+{% from "parciais/_wiki_editor.html" import editor_wiki %}
+{% block estilos %}<link rel="stylesheet" href="{{ estatico('css/corporativo.css') }}"><link rel="stylesheet" href="{{ estatico('css/wiki.css') }}">{% endblock %}
 {% block conteudo %}{% set modulo_shell="Biblioteca" %}{% set modulo_atual="wiki" %}{% include "parciais/_modulo-nav.html" %}
 
 <p class="tip">Procedimentos, políticas, treinamentos e onboarding. Conteúdo autorizado para toda a empresa ou para o seu setor.</p>
@@ -7,5 +8,6 @@
 <section class="panel"><header><h2>Wiki Zen</h2></header><div class="body">{% for a in artigos %}<div class="zen-day-row"><a href="/conhecimento/{{ a.id }}/"><b>{{ a.titulo }}</b></a><small>{{ a.categoria }} · {{ a.setor }} · Versão {{ a.versao }}</small></div>{% else %}<p class="empty">Nenhum artigo disponível neste recorte.</p>{% endfor %}</div></section>
 {% if pode_publicar %}<section class="panel"><header><h2>Publicar novo artigo</h2></header><div class="body"><form method="post" action="/conhecimento/novo/" class="corp-form"><input type="hidden" name="_csrf" value="{{ csrf }}">
 {% if diretoria %}<label class="field"><span>Público</span><select name="setor"><option value="todos">Toda a empresa</option>{% for s in setores %}<option value="{{ s.id }}">{{ s.nome }}</option>{% endfor %}</select></label>{% else %}<p>Publicação limitada ao seu setor.</p>{% endif %}
-<label class="field"><span>Categoria</span><select name="categoria">{% for id,nome in categorias %}<option value="{{ id }}">{{ nome }}</option>{% endfor %}</select></label><label class="field"><span>Título</span><input name="titulo" required minlength="5" maxlength="140"></label><label class="field"><span>Conteúdo (texto simples)</span><textarea name="conteudo" required minlength="20" maxlength="30000" rows="8"></textarea></label><p class="tip">Não publique dados de clientes, credenciais ou informações sensíveis.</p><label><input type="checkbox" name="confirmar" value="1" required> Revisei o conteúdo e autorizo sua publicação para o público selecionado.</label><button class="btn primary" type="submit">Publicar</button></form></div></section>{% endif %}
+<label class="field"><span>Categoria</span><select name="categoria">{% for id,nome in categorias %}<option value="{{ id }}">{{ nome }}</option>{% endfor %}</select></label><label class="field"><span>Título</span><input name="titulo" required minlength="5" maxlength="140"></label>{{ editor_wiki("", "wiki-novo") }}<p class="tip">Não publique dados de clientes, credenciais ou informações sensíveis.</p><label><input type="checkbox" name="confirmar" value="1" required> Revisei o conteúdo e autorizo sua publicação para o público selecionado.</label><button class="btn primary" type="submit">Publicar</button></form></div></section>{% endif %}
+<script type="module" src="{{ estatico('js/wiki-editor.js') }}"></script>
 {% endblock %}

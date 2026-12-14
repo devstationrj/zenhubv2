@@ -114,3 +114,10 @@ document.querySelectorAll("[data-chegada]").forEach((el) => {
  }
  mq.addEventListener("change",layout);layout();
 })();
+
+(() => {
+ const conta=document.querySelector("[data-conta-topo]");if(!conta)return;
+ const summary=conta.querySelector("summary");
+ document.addEventListener("click",e=>{if(conta.open&&!conta.contains(e.target))conta.open=false;});
+ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&conta.open){e.preventDefault();conta.open=false;summary.focus();}});
+})();

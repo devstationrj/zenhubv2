@@ -1,4 +1,5 @@
 import { exigirAba } from "../seguranca.js";
+import {renderWikiMarkdown} from "../../../frontend/static/js/wiki-markdown.js";
 import { idDe,naoEncontrado } from "./comum.js";
 import { SETORES,setorValido,nomeSetor } from "../../dominio/corporativo.js";
 const categorias={procedimento:"Procedimento",politica:"Política interna",treinamento:"Treinamento",onboarding:"Onboarding"};
@@ -40,7 +41,7 @@ export function registrarConhecimento(app,{banco}){
   const leu=Boolean(await banco.um("SELECT 1 AS sim FROM core_zen_conhecimento_leitura WHERE artigo_id=? AND versao=? AND usuario_id=?",[id,revisao,req.usuario.id]));
   const leitores=editor?Number((await banco.um("SELECT COUNT(*) AS n FROM core_zen_conhecimento_leitura l JOIN auth_user u ON u.id=l.usuario_id LEFT JOIN core_corp_perfil p ON p.usuario_id=u.id WHERE l.artigo_id=? AND l.versao=? AND u.is_active=1 AND (?='todos' OR p.setor=? OR p.papel='diretoria')",[id,revisao,a.setor,a.setor])).n):null;
   res.set("Cache-Control","private, no-store");
-  return res.renderizar("paginas/conhecimento-detalhe.html",{...dados(req),a:{...a,...v},revisao,atual,editor,versoes,leu,leitores,setor_nome:a.setor==="todos"?"Toda a empresa":nomeSetor(a.setor)});
+  return res.renderizar("paginas/conhecimento-detalhe.html",{...dados(req),a:{...a,...v},conteudo_renderizado:renderWikiMarkdown(v.conteudo),revisao,atual,editor,versoes,leu,leitores,setor_nome:a.setor==="todos"?"Toda a empresa":nomeSetor(a.setor)});
  });
  app.post("/conhecimento/:pk/leitura/",auth,async(req,res)=>{
   const id=idDe(req.params.pk),a=id?await banco.um(sql+" WHERE a.id=? AND a.arquivado=0",[id]):null;
