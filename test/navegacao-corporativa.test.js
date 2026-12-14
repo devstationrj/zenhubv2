@@ -22,7 +22,9 @@ test("06.2: menu institucional conserva escopo e rotas de Marketing e TI",async 
   assert.doesNotMatch(html,/data-shell-group="Trabalho"|title="Trabalho"|title="Minhas tarefas"/);
   assert.match(html,/href="\/demandas\/" title="Minhas demandas"/);
   assert.match(html,/data-shell-group="Biblioteca"/);
-  assert.equal(html.includes('data-shell-group="Chamados"'),["nav-ti","nav-dir"].includes(login));
+  assert.doesNotMatch(html,/data-shell-group="Chamados"/,login+" não deve agrupar os dois destinos");
+  assert.equal((html.match(/href="\/chamados\/\?aba=meus" title="Meus chamados"/g)||[]).length,1,login+" destino pessoal único");
+  assert.equal((html.match(/href="\/chamados\/fila\/" title="Fila de atendimento"/g)||[]).length,["nav-ti","nav-dir"].includes(login)?1:0,login+" destino operacional autorizado");
   assert.ok(r.texto.includes('data-zen-command-open'));
   assert.ok(r.texto.includes('data-zen-label="Nova solicitação"'));
   assert.ok(!html.includes('href="/trabalho/?aba=nova"'));
@@ -34,6 +36,15 @@ test("06.2: menu institucional conserva escopo e rotas de Marketing e TI",async 
   if(marketing.status===302){assert.equal(marketing.local,"/metricas/");const m=await b.get(marketing.local);assert.match(m.texto,/data-metricas-palco/);assert.match(menu(m.texto),/data-shell-group="Marketing"\s+open/);}
   assert.equal((await b.get("/metricas/")).status,["nav-mkt","nav-dir"].includes(login)?200:404);
   assert.equal((await b.get("/insights/")).status,200);
+  const meus=await b.get("/chamados/?aba=meus");assert.equal(meus.status,200);
+  assert.match(menu(meus.texto),/title="Meus chamados"\s+aria-current="page"/);
+  assert.doesNotMatch(menu(meus.texto),/title="Fila de atendimento"\s+aria-current="page"/);
+  const fila=await b.get("/chamados/fila/");
+  assert.equal(fila.status,["nav-ti","nav-dir"].includes(login)?200:403,login);
+  if(fila.status===200){
+   assert.match(menu(fila.texto),/title="Fila de atendimento"\s+aria-current="page"/);
+   assert.doesNotMatch(menu(fila.texto),/title="Meus chamados"\s+aria-current="page"/);
+  }
  }
  assert.equal((await browsers["nav-fin"].get("/chamados/?aba=pendentes")).status,403);
  assert.equal((await browsers["nav-ti"].get("/chamados/?aba=pendentes")).status,200);

@@ -9,7 +9,7 @@ test("Design 3.0: navegação interna dos módulos respeita as autorizações",a
  await s.banco.inserir("core_corp_perfil",{usuario_id:fin,setor:"financeiro",papel:"colaborador"},{retorno:null});
  await s.banco.inserir("core_corp_perfil",{usuario_id:adm,setor:null,papel:"diretoria"},{retorno:null});
  const a=s.navegador(),b=s.navegador();await a.entrar("shell-admin");await b.entrar("shell-fin");
- for(const [url,grupo] of [["/demandas/","Trabalho"],["/trabalho/","Trabalho"],["/chat/","Comunicação"],["/chat/reunioes/","Comunicação"],["/chamados/?aba=meus","Chamados"],["/arquivos/","Biblioteca"],["/conhecimento/","Biblioteca"],["/chat/reunioes/biblioteca/","Biblioteca"],["/equipe/","Pessoas"],["/insights/","Insights"],["/metricas/","Marketing"],["/influenciadores/","Marketing"],["/perfis/","Marketing"],["/administracao/","Administração"],["/conexoes/","Administração"]]){
+ for(const [url,grupo] of [["/demandas/","Trabalho"],["/trabalho/","Trabalho"],["/chat/","Comunicação"],["/chat/reunioes/","Comunicação"],["/chamados/?aba=meus","Meus chamados"],["/chamados/fila/","Fila de atendimento"],["/arquivos/","Biblioteca"],["/conhecimento/","Biblioteca"],["/chat/reunioes/biblioteca/","Biblioteca"],["/equipe/","Pessoas"],["/insights/","Insights"],["/metricas/","Marketing"],["/influenciadores/","Marketing"],["/perfis/","Marketing"],["/administracao/","Administração"],["/conexoes/","Administração"]]){
    let r=await a.get(url);
    if(url==="/chat/"&&r.status===302){assert.match(r.local,/^\/chat\/\d+\/$/);r=await a.get(r.local);}
    assert.equal(r.status,200,url);assert.ok(r.texto.includes('data-module-nav="'+grupo+'"'),url);
@@ -26,8 +26,18 @@ test("Design 3.0: navegação interna dos módulos respeita as autorizações",a
  assert.match(demandas.texto,/title="Minhas demandas"\s+aria-current="page"/);
  assert.doesNotMatch(demandas.texto,/data-shell-group="Trabalho"|data-module-nav="Trabalho"/);
  assert.equal((await c.get("/metricas/")).status,404);assert.equal((await c.get("/marketing/")).status,404);
- const chamados=await b.get("/chamados/?aba=meus");assert.equal(chamados.status,200);assert.doesNotMatch(chamados.texto,/aria-label="Operação autorizada de chamados"/);
+ const chamados=await b.get("/chamados/?aba=meus");assert.equal(chamados.status,200);
+ assert.match(chamados.texto,/data-module-nav="Meus chamados" data-chamados-area="meus"/);
+ assert.doesNotMatch(chamados.texto,/aria-label="Operação autorizada de chamados"|data-operacao-chamados/);
+ assert.equal((await b.get("/chamados/fila/")).status,403);
  assert.equal((await b.get("/chamados/?aba=pendentes")).status,403);
+ for(const aba of ["historico","resolvidos","indicadores","permissoes"])assert.equal((await b.get("/chamados/fila/?aba="+aba)).status,403,aba);
+ const meusAdmin=await a.get("/chamados/?aba=meus");
+ assert.match(meusAdmin.texto,/data-module-nav="Meus chamados"/);
+ assert.doesNotMatch(meusAdmin.texto,/aria-label="Operação autorizada de chamados"/);
+ const filaAdmin=await a.get("/chamados/fila/");
+ assert.equal(filaAdmin.status,200);assert.match(filaAdmin.texto,/data-module-nav="Fila de atendimento" data-chamados-area="fila"/);
+ assert.doesNotMatch(filaAdmin.texto,/aria-label="Acompanhamento de chamados"/);
  const insights=await b.get("/insights/");assert.equal(insights.status,200);const nav=insights.texto.match(/<nav class="zen-module-nav"[\s\S]*?<\/nav>/)?.[0]||"";assert.ok(nav);assert.doesNotMatch(nav,/href="\/metricas\/"/);
  assert.equal((await b.get("/metricas/")).status,404);
  const trabalho=await b.get("/trabalho/");assert.match(trabalho.texto,/data-module-nav="Trabalho"/);assert.doesNotMatch(trabalho.texto,/Abrir início/);

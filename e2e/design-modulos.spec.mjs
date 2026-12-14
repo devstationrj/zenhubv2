@@ -47,7 +47,7 @@ test("Design 3.0: navegação por módulo e responsividade em viewport real",asy
    assert.equal(new URL(p.url()).searchParams.get("tipo"),"simulacao");
    assert.equal(await audit.locator("select[name=tipo]").inputValue(),"simulacao");
    await p.screenshot({path:out+"/auditoria-automacoes-"+w+".png"});
-   for(const [url,grupo] of [["/demandas/","Trabalho"],["/trabalho/","Trabalho"],["/chat/","Comunicação"],["/chat/reunioes/","Comunicação"],["/chamados/?aba=meus","Chamados"],["/arquivos/","Biblioteca"],["/conhecimento/","Biblioteca"],["/insights/","Insights"],["/metricas/","Marketing"],["/influenciadores/","Marketing"],["/perfis/","Marketing"],["/administracao/","Administração"],["/conexoes/","Administração"]]){
+   for(const [url,grupo] of [["/demandas/","Trabalho"],["/trabalho/","Trabalho"],["/chat/","Comunicação"],["/chat/reunioes/","Comunicação"],["/chamados/?aba=meus","Meus chamados"],["/chamados/fila/","Fila de atendimento"],["/arquivos/","Biblioteca"],["/conhecimento/","Biblioteca"],["/insights/","Insights"],["/metricas/","Marketing"],["/influenciadores/","Marketing"],["/perfis/","Marketing"],["/administracao/","Administração"],["/conexoes/","Administração"]]){
      assert.equal((await p.goto(s.base+url)).status(),200,url);
      if(url==="/metricas/"){
        assert.equal(await p.locator('[data-shell-group="Marketing"] .shell-subnav a').count(),2);
@@ -61,7 +61,18 @@ test("Design 3.0: navegação por módulo e responsividade em viewport real",asy
      if(url==="/demandas/"){assert.equal(await p.locator('[data-shell-group="Trabalho"]').count(),0);assert.equal(await p.locator('.navtopo-abas a[title="Minhas demandas"][aria-current="page"]').count(),1);}
      const el=p.locator('[data-module-nav="'+grupo+'"]').first();await el.waitFor();
      assert.equal(await el.evaluate(n=>n.scrollWidth<=n.clientWidth+1),true,grupo+" "+w);
-     if(w===390&&grupo!=="Chamados")assert.ok(await el.locator(".zen-module-tabs>a").first().evaluate(n=>n.getBoundingClientRect().height>=44),grupo+" alvo");
+     if(url.startsWith("/chamados/")){
+       const fila=url.startsWith("/chamados/fila/");
+       assert.equal(await el.getAttribute("data-chamados-area"),fila?"fila":"meus");
+       const tabs=el.locator(".zen-ticket-tabs a");
+       assert.ok(await tabs.count()>0);
+       for(const href of await tabs.evaluateAll(nodes=>nodes.map(n=>n.getAttribute("href"))))assert.ok(href.startsWith(fila?"/chamados/fila/?aba=":"/chamados/?aba="),grupo+" link "+href);
+       assert.equal(await el.locator('a[href="/chamados/?aba=novo"]').count(),fila?0:1);
+       assert.equal(await p.locator('.navtopo-abas a[title="'+grupo+'"][aria-current="page"]').count(),1);
+       assert.equal(await p.locator('.navtopo-abas a[title="'+(fila?"Meus chamados":"Fila de atendimento")+'"][aria-current="page"]').count(),0);
+       assert.equal(await p.locator('[data-chamados-area]').count(),1);
+       await p.screenshot({path:out+"/"+(fila?"fila-atendimento":"meus-chamados")+"-"+w+".png"});
+     }else if(w===390)assert.ok(await el.locator(".zen-module-tabs>a").first().evaluate(n=>n.getBoundingClientRect().height>=44),grupo+" alvo");
      if(url==="/trabalho/"||url==="/insights/"||url==="/metricas/")await p.screenshot({path:out+"/"+grupo+"-"+w+".png"});
    }
  }
