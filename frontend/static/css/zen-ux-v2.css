@@ -165,3 +165,9 @@ html[data-zen-density="compact"] .area-trabalho .cartao-trello{padding:8px 10px}
 .navtopo .shell-grupo:not([open])>.shell-subnav{display:none}
 @media(min-width:901px){.nav-recolhida .navtopo .shell-chevron{display:none}.nav-recolhida .navtopo .shell-subnav{margin-inline:4px 0;padding-inline-start:2px}.nav-recolhida .navtopo .shell-subnav .aba{justify-content:center;padding:0}.nav-recolhida .navtopo .shell-grupo>summary{justify-content:center;padding:0}}
 @media(max-width:900px){.navtopo .shell-grupo>summary{min-height:44px}.navtopo .shell-subnav .aba{min-height:40px}.nav-recolhida .navtopo .shell-grupo>summary>span,.nav-recolhida .navtopo .shell-subnav .aba>span{display:inline}.nav-recolhida .navtopo .shell-grupo>summary{justify-content:flex-start;padding-inline:10px}}
+
+/* 09.11: consulta de registros sob demanda no modal. */
+.zen-command-record-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.zen-command [data-zen-record-status]{font-size:12px;color:var(--muted);margin-top:10px}
+.zen-command [data-zen-record-results] li>span{padding:10px 8px;min-width:0;overflow-wrap:anywhere}
+.zen-command [data-zen-record-results] li{overflow-wrap:anywhere}

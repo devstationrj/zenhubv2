@@ -1,4 +1,5 @@
 import { ROTAS, url } from "../rotas.js";
+import { artigosConhecimentoVisiveis } from "./conhecimento.js";
 import { exigirLogin } from "../seguranca.js";
 import { hojeDaEmpresa } from "./comum.js";
 import { alcanceDaAgenda, listaDaAgenda, arquivos, projetos } from "../../dominio/consultas.js";
@@ -103,37 +104,60 @@ export function registrarZenUx(app,{banco,config}){
   app.get(ROTAS.zen_busca,exigirLogin,async(req,res)=>{
     const q=typeof req.query.q==="string"?req.query.q.trim().slice(0,100):"";
     const grupos=[],hoje=hojeDaEmpresa(config),u=req.usuario;
-    const add=(nome,rows)=>{if(rows.length)grupos.push({nome,total:rows.length,itens:rows.slice(0,20)});};
+    const modulos=[
+      {id:"demandas",nome:"Demandas",permitido:perfilValido(req)||req.veAba("demandas")},
+      {id:"chamados",nome:"Chamados",permitido:req.veAba("chamados")},
+      {id:"wiki",nome:"WikiZen",permitido:req.veAba("mural")},
+      {id:"agenda",nome:"Agenda e reuniões",permitido:req.veAba("agenda")},
+      {id:"projetos",nome:"Projetos",permitido:req.veAba("projetos")},
+      {id:"arquivos",nome:"Documentos",permitido:req.veAba("arquivos")},
+      {id:"pessoas",nome:"Pessoas",permitido:req.veAba("chat")}
+    ].filter(m=>m.permitido).map(({id,nome})=>({id,nome}));
+    const pedido=typeof req.query.modulo==="string"?req.query.modulo:"";
+    const modulo=pedido&&pedido!=="todos"?pedido:"todos";
+    const quer=id=>modulos.some(m=>m.id===id)&&(modulo==="todos"||modulo===id);
+    const add=(id,nome,rows)=>{if(rows.length){
+      const n=normal(q),score=x=>normal(x.titulo)===n?0:normal(x.titulo).startsWith(n)?1:normal(x.titulo).includes(n)?2:3;
+      const unicos=[...new Map(rows.map(x=>[x.href||x.titulo+" "+x.detalhe,x])).values()].sort((a,b)=>score(a)-score(b));
+      grupos.push({id,nome,total:unicos.length,itens:unicos.slice(0,20)});
+    }};
     if(q.length>=2){
-      if(perfilValido(req))add("Demandas internas",(await demandasCorp(banco,req)).filter(d=>corresponde(q,d.titulo,d.categoria,d.id,ESTADOS_CORP[d.estado])).map(corpItem));
-      if(req.veAba("chamados"))add("Chamados",(await chamadosVisiveis(banco,req)).filter(c=>corresponde(q,c.titulo,protocolo(c),ESTADOS_TI[c.status])).map(chamadoItem));
-      if(req.veAba("agenda")){
-        const a=await listaDaAgenda(banco,hoje,alcanceDaAgenda(u));
-        add("Agenda e reuniões · próximos 90 dias",a.dias.flatMap(d=>d.itens).filter(x=>!x.demanda&&(!x.reuniao||x.reuniao_href)&&corresponde(q,x.titulo,x.tipo_rotulo)).map(x=>item(x.titulo,x.data+" · "+(x.hora||"Sem horário"),linkAgenda(x))));
+      if(quer("demandas")&&perfilValido(req))add("demandas","Demandas internas",(await demandasCorp(banco,req)).filter(d=>corresponde(q,d.titulo,d.categoria,d.id,ESTADOS_CORP[d.estado])).map(corpItem));
+      if(quer("chamados"))add("chamados","Chamados",(await chamadosVisiveis(banco,req)).filter(c=>corresponde(q,c.titulo,protocolo(c),ESTADOS_TI[c.status])).map(chamadoItem));
+      if(quer("wiki")){
+        const rows=await artigosConhecimentoVisiveis(banco,req.corp,{incluirConteudo:true});
+        add("wiki","WikiZen",rows.filter(x=>corresponde(q,x.titulo,x.categoria_nome,x.conteudo)).map(x=>item(x.titulo,x.categoria_nome+" · "+x.setor_nome+" · Versão "+x.versao,"/conhecimento/"+x.id+"/")));
       }
-      if(req.veAba("demandas")||req.veAba("projetos")){
-        // O mesmo alcance utilizado ao compartilhar cartões. O termo inicial reduz a consulta.
+      if(quer("agenda")){
+        const a=await listaDaAgenda(banco,hoje,alcanceDaAgenda(u));
+        add("agenda","Agenda e reuniões · próximos 90 dias",a.dias.flatMap(d=>d.itens).filter(x=>!x.demanda&&(!x.reuniao||x.reuniao_href)&&corresponde(q,x.titulo,x.tipo_rotulo)).map(x=>item(x.titulo,x.data+" · "+(x.hora||"Sem horário"),linkAgenda(x))));
+      }
+      const cartoesPermitidos=quer("demandas")&&req.veAba("demandas"),trabalhosPermitidos=quer("projetos");
+      if(cartoesPermitidos||trabalhosPermitidos){
+        // O mesmo alcance utilizado ao compartilhar cartões; só consulta os tipos solicitados.
         const termo=q.split(/\s+/)[0].replace(/[%_]/g,"");
         if(termo.length>=2){
-          const compartilhados=await compartilhaveis(banco,u,{busca:termo,limite:50});
-          if(req.veAba("demandas")){
+          const compartilhados=await compartilhaveis(banco,u,{busca:termo,limite:50,tipos:[...(cartoesPermitidos?["cartoes"]:[]),...(trabalhosPermitidos?["trabalhos"]:[])]});
+          if(cartoesPermitidos){
             const cartoes=[];
             for(const c of compartilhados.cartoes){if(!corresponde(q,c.titulo))continue;const acesso=await acessoPeloCartao(banco,u,c.id);if(acesso)cartoes.push(item(c.titulo,acesso.recebido_no_chat||acesso.lista_restrita?"Demanda compartilhada":c.quadro,url("cartao_detalhe",c.id)));}
-            add("Cartões e demandas",cartoes);
+            add("demandas","Cartões e demandas",cartoes);
           }
-          if(req.veAba("projetos"))add("Trabalhos em projetos",compartilhados.trabalhos.filter(x=>corresponde(q,x.titulo)).map(x=>item(x.titulo,x.etapa,url("trabalho_detalhe",x.id))));
+          if(trabalhosPermitidos)add("projetos","Trabalhos em projetos",compartilhados.trabalhos.filter(x=>corresponde(q,x.titulo)).map(x=>item(x.titulo,x.etapa,url("trabalho_detalhe",x.id))));
         }
       }
-      if(req.veAba("arquivos")||req.veAba("projetos")){
+      if(quer("arquivos")||quer("projetos")){
         const alcance=await alcanceDaEquipe(banco,u);
-        if(req.veAba("projetos"))add("Projetos",(await projetos(banco,alcance)).filter(x=>corresponde(q,x.nome)).map(x=>item(x.nome,x.equipe,url("projeto",x.id))));
-        if(req.veAba("arquivos")){
+        if(quer("projetos"))add("projetos","Projetos",(await projetos(banco,alcance)).filter(x=>corresponde(q,x.nome)).map(x=>item(x.nome,x.equipe,url("projeto",x.id))));
+        if(quer("arquivos")){
           const a=await arquivos(banco,{alcance});
-          add("Arquivos",a.grupos.flatMap(g=>g.arquivos).filter(x=>corresponde(q,x.nome,x.tipo_rotulo,x.projeto,x.arquivo_nome)).map(x=>item(x.nome,x.tipo_rotulo+" · "+(x.projeto||"Sem projeto"),x.arquivo?url("baixar_arquivo",x.id):url("arquivos")+"?tipo="+encodeURIComponent(x.tipo))));
+          add("arquivos","Arquivos",a.grupos.flatMap(g=>g.arquivos).filter(x=>corresponde(q,x.nome,x.tipo_rotulo,x.projeto,x.arquivo_nome)).map(x=>item(x.nome,x.tipo_rotulo+" · "+(x.projeto||"Sem projeto"),x.arquivo?url("baixar_arquivo",x.id):url("arquivos")+"?tipo="+encodeURIComponent(x.tipo))));
         }
       }
-      if(req.veAba("chat"))add("Pessoas",(await contasParaConversar(banco,u)).filter(x=>corresponde(q,x.nome)).map(x=>item(x.nome,"Perfil e conversa",url("perfil_no_chat",x.id))));
+      if(quer("pessoas"))add("pessoas","Pessoas",(await contasParaConversar(banco,u)).filter(x=>corresponde(q,x.nome)).map(x=>item(x.nome,"Perfil e conversa",url("perfil_no_chat",x.id))));
     }
-    return res.renderizar("paginas/zen-busca.html",{aba:"zen_busca",titulo:"Busca na Central",subtitulo:"Encontre registros aos quais sua conta tem acesso.",q,grupos});
+    res.set("Cache-Control","private, no-store");
+    if(req.query.formato==="json")return res.json({q,grupos:grupos.map(g=>({...g,itens:g.itens.slice(0,3)}))});
+    return res.renderizar("paginas/zen-busca.html",{aba:"zen_busca",titulo:"Busca na Central",subtitulo:"Encontre registros aos quais sua conta tem acesso.",q,grupos,modulos,modulo});
   });
 }

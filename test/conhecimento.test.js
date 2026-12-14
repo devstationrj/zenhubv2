@@ -14,6 +14,8 @@ test("Wiki: publicação setorial, revisão, confirmação e isolamento",async t
  const r=await nav.gestor.post("/conhecimento/novo/",body);assert.equal(r.status,303);
  const path=r.local;
  assert.equal((await nav.fin.get(path)).status,404);assert.equal((await nav.fin.post(path+"leitura/",{versao:"1"})).status,404);assert.doesNotMatch((await nav.fin.get("/conhecimento/")).texto,/Treinamento de Cadastro/);
+ const busca=await nav.cad.get("/busca/?q=procedimento&modulo=wiki&formato=json");assert.equal(busca.status,200);assert.match(busca.cabecalhos.get("cache-control"),/no-store/);assert.deepEqual(JSON.parse(busca.texto).grupos[0].itens.map(x=>x.titulo),["Treinamento de Cadastro"]);
+ const fora=await nav.fin.get("/busca/?q=procedimento&modulo=wiki&formato=json");assert.deepEqual(JSON.parse(fora.texto).grupos,[]);
  const page=await nav.cad.get(path);assert.match(page.texto,/Treinamento de Cadastro/);assert.match(page.texto,/<h1>Procedimento<\/h1>/);assert.match(page.texto,/<strong>Treinamento<\/strong>/);assert.doesNotMatch(page.texto,/<script>alert\(1\)<\/script>|href="javascript:/);assert.doesNotMatch(page.texto,/data-wiki-editor/);
  assert.match((await nav.gestor.get(path)).texto,/data-wiki-editor/);
  assert.equal((await nav.cad.post(path+"leitura/",{versao:"1"})).status,303);
