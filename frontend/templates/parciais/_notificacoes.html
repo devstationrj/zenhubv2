@@ -4,7 +4,7 @@
 </div>{% endmacro %}
 <ul class="notif-lista grande">
 {% if chat_visivel %}{% include "parciais/_notificacao_chat.html" %}{% endif %}
-{% for g in grupos %}<li class="zen-notif-group {% if not g.lida %}nova{% endif %}"><div class="zen-notif-label"><b>{{ g.nome }}</b>{% if g.urgente and not g.lida %}<span class="pill crit">Prioridade</span>{% endif %}<small>{{ "Lida" if g.lida else "Adiada" if estado == "adiadas" else "Não lida" }}</small></div>
+{% for g in grupos %}<li class="zen-notif-group {% if not g.lida %}nova{% endif %}"><div class="zen-notif-label"><b>{{ g.nome }}</b>{% if g.urgente and not g.lida %}<span class="pill crit">Prioridade</span>{% endif %}<small>{% if g.lida %}Lida{% elif estado == "adiadas" %}Adiada{% else %}Não lida{% endif %}</small></div>
 {% if g.itens.length > 1 %}<details><summary>{{ g.itens.length }} avisos do mesmo registro</summary>{% for n in g.itens %}{{ aviso(n) }}{% endfor %}</details>{% else %}{{ aviso(g.itens[0]) }}{% endif %}</li>
 {% else %}{% if not chat_visivel or not chat_nao_lidas %}<li class="empty">Nenhuma notificação neste recorte.</li>{% endif %}{% endfor %}
 </ul>
