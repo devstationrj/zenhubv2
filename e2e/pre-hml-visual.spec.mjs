@@ -50,7 +50,8 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
     }
     const menu=page.locator("nav.navtopo-abas");
     assert.equal(await menu.getByRole("group",{name:"Minha rotina",exact:true}).count(),1);
-    assert.equal(await menu.getByRole("link",{name:"Meu dia",exact:true}).count(),1);
+    assert.equal(await menu.getByRole("link",{name:"Início",exact:true}).count(),1,"Início unifica Meu dia e Visão geral");
+    assert.equal(await menu.getByRole("link",{name:"Meu dia",exact:true}).count(),0,"Sem destino duplicado com a nomenclatura antiga");
     assert.equal(await menu.getByRole("group",{name:"Audiência",exact:true}).count(),0);
     if(user==="demo.financeiro")assert.equal(await menu.getByRole("group",{name:"Marketing",exact:true}).count(),0);
     if(user==="demo.marketing")assert.equal(await menu.getByRole("group",{name:"Marketing",exact:true}).count(),1);
