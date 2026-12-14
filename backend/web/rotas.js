@@ -220,6 +220,7 @@ export const ROTAS = {
   senha_propria: "/contas/senha/",
   usuario_proprio: "/contas/usuario/",
   perfil_proprio: "/contas/perfil/",
+  privacidade_propria: "/contas/privacidade/",
 
   // Tempo real. O canal de eventos avisa que algo mudou; a tela entao pede de
   // novo a propria pagina com ?parcial=<bloco> e troca so aquele pedaco. Nao ha

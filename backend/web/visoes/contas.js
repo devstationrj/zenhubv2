@@ -13,6 +13,7 @@ import { conferirSenha, hashSenha, precisaRehash } from "../../dominio/senhas.js
 import { DEFINICAO_PEDIR_ACESSO, DEFINICAO_SENHA_PROPRIA, DEFINICAO_USUARIO_PROPRIO } from "../definicoes.js";
 import { Formulario } from "../formulario.js";
 import { registrarAuditoriaPersistente } from "../auditoria.js";
+import { dadosProprios } from "../../dominio/privacidade.js";
 import { ROTAS, caminhoSeguro, url } from "../rotas.js";
 import {
   LimiteDeTentativas, darPasse, encerrarSessao, esquecerConta, exigirLogin, garantirSessao, idsLembrados,
@@ -256,6 +257,25 @@ export function registrarContas(app, ctx) {
     form.erros[campo] = [mensagem];
     return false;
   }
+
+  // Privacidade: a conta vem exclusivamente da sessão; não há seleção de terceiros.
+  app.get(ROTAS.privacidade_propria,exigirLogin,async(req,res)=>{
+    const dados=await dadosProprios(banco,req.usuario.id);
+    if(!dados)return res.sendStatus(403);
+    res.set("Cache-Control","private, no-store").set("Referrer-Policy","no-referrer");
+    return res.renderizar("paginas/privacidade.html",{aba:"",titulo:"Meus dados e privacidade",dados});
+  });
+  app.post(ROTAS.privacidade_propria,exigirLogin,async(req,res)=>{
+    res.set("Cache-Control","private, no-store").set("Referrer-Policy","no-referrer");
+    const senha=req.body.senha;
+    if(typeof senha!=="string"||senha.length>200||senha.length===0)return res.sendStatus(400);
+    const form={valores:{senha},erros:{}};
+    if(!await senhaAtualConfere(req,form,"senha","Senha incorreta."))return res.status(403).type("text/plain").send("Não foi possível confirmar a identidade.");
+    const dados=await dadosProprios(banco,req.usuario.id);
+    if(!dados)return res.sendStatus(403);
+    await anotar("dados_proprios_exportados",req.usuario.id);
+    return res.attachment("zenhub-meus-dados.json").json(dados);
+  });
 
   // "Trocar a minha senha". Pede a atual: uma sessao esquecida aberta num
   // computador emprestado nao pode virar a posse da conta.

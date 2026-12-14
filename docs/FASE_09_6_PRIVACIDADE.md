@@ -1,0 +1,9 @@
+# 09.6 — Privacidade e apoio à adequação à LGPD
+
+Entrega técnica: área pessoal Meus dados e privacidade, com cadastro, preferências de aniversário, estado dos vínculos Google/Apple, contagens de registros próprios e exportação JSON parcial mediante senha atual, proteção CSRF e limitação de tentativas existente. Identidade sempre extraída da sessão; superusuário não pode consultar dados de terceiros por essa rota. Cabeçalhos no-store/no-referrer. Exportação auditada sem conteúdo. Segredos, hashes, tokens, caminhos de mídia, conteúdo de mensagens, documentos e dados de terceiros não integram o resumo.
+
+Inventário inicial: cadastro e acesso (identidade, credenciais, sessões); organização (equipes, permissões, setores); trabalho (demandas, chamados, anexos); comunicação (chat, reuniões, arquivos); calendário (preferências e integrações externas opcionais); segurança (auditoria e registros operacionais); infraestrutura (banco, mídia, backups). Finalidade operacional, acesso restrito e retenção precisam ser documentados pela empresa. A tela não é exportação integral ou mecanismo de exclusão automática, e não certifica conformidade legal.
+
+Antes de produção, definir e aprovar com a empresa: responsável e canal oficial de privacidade; inventário completo e bases de tratamento; prazos e exceções de retenção; atendimento a solicitações (identificação segura, protocolo restrito, triagem, análise de direitos de terceiros e retorno); procedimento de incidentes; fornecedores, transferências internacionais e localização dos dados no Render; avaliação dos contratos e dos controles de acesso e recuperação. Não utilizar chamados comuns como repositório de documentação sensível. Não inventar contato, prazo ou fundamento jurídico. Revisão jurídica/organizacional permanece necessária.
+
+Nenhuma mudança de esquema, deploy corporativo ou contratação. Próxima etapa 09.7 após homologação integral.
