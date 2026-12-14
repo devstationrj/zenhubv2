@@ -10,6 +10,7 @@
 import { estaAberta as pesquisaAberta } from "../../dominio/pesquisa.js";
 import { ABAS_OCULTAVEIS, abasLiberadas, liberarAba, acessosDaEquipe, salvarAbasDaEquipe, soDaAdministracao } from "../../dominio/configuracao.js";
 import * as contas from "../../dominio/contas.js";
+import { revogarTodosAcessos } from "../../dominio/gestao-sessoes.js";
 import { SETORES,pleno,nomeSetor } from "../../dominio/corporativo.js";
 import { ABAS_DO_PAINEL, fontesDaConta } from "../../dominio/configuracao.js";
 import { papeisTI } from "../../dominio/chamados.js";
@@ -47,7 +48,7 @@ export function registrarAdministracao(app, ctx) {
   }
 
   async function derrubarAcesso(contaId, { exceto = null } = {}) {
-    await contas.destruirSessoesDoUsuario(banco, contaId, exceto);
+    await revogarTodosAcessos(banco, contaId, exceto);
     hub.fecharDaConta(contaId, { exceto });
   }
 
@@ -543,6 +544,21 @@ export function registrarAdministracao(app, ctx) {
     });
   };
   app.route(ROTAS.trocar_senha).get(exigirAdministracao, trocarSenha).post(exigirAdministracao, trocarSenha);
+
+  // Revogação emergencial explícita, sem redefinir senha ou remover 2FA.
+  app.route(ROTAS.revogar_acessos).get(exigirAdministracao,revogarAcessos).post(exigirAdministracao,revogarAcessos);
+  async function revogarAcessos(req,res){
+    const pessoa=await pessoaDaRota(req);
+    const conta=pessoa?.usuario_id?await contas.carregarUsuario(banco,pessoa.usuario_id):null;
+    if(!conta)return naoEncontrado(res,"Esta pessoa não tem conta de acesso.");
+    if(!podeMexerNaConta(req.usuario,conta)||Number(conta.id)===Number(req.usuario.id))return res.sendStatus(403);
+    const volta=destinoSeguro(req,url("administracao"));
+    if(req.method==="GET")return res.renderizar("paginas/revogar-acessos.html",{aba:"administracao",titulo:"Encerrar acessos",pessoa,volta});
+    if(req.body.confirmar!=="1")return res.sendStatus(400);
+    await derrubarAcesso(conta.id);
+    anotar(req,"acessos_revogados_emergencia",conta.id);
+    return res.redirect(303,volta);
+  }
 
   // --------------------------------------------------------------- acesso
 

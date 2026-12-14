@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<section class="panel"><header><h2>Encerrar acessos de {{ pessoa.nome }}</h2></header><div class="body">
+<p>Encerra todas as sessões, invalida passes de entrada rápida, desafios 2FA pendentes e dispositivos reconhecidos. A senha, o autenticador e os códigos de recuperação permanecem válidos.</p>
+<p class="tip">A conta poderá entrar novamente com suas credenciais. Para impedir novos logins, bloqueie o acesso.</p>
+<form method="post" action="{{ url('revogar_acessos', pessoa.id) }}" class="form-pagina"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ volta }}">
+<label class="field"><span><input type="checkbox" name="confirmar" value="1" required> Confirmo encerrar os acessos desta conta.</span></label><div class="form-acoes"><button class="btn primary" type="submit">Encerrar acessos</button><a class="btn" href="{{ volta }}">Cancelar</a></div></form>
+</div></section>
+{% endblock %}

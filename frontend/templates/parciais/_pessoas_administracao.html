@@ -92,6 +92,7 @@
                     {% if l.sou_eu %}{{ acao("editar", "Senha", url("senha_propria"), { classe: "tiny ghost", dica: "Trocar minha senha", rotulo_aria: "Trocar minha senha" }) }}
                     {% else %}{{ acao("editar", "Senha", url("trocar_senha", l.pessoa.id) ~ "?next=" ~ (usuarios.volta | urlencode), { classe: "tiny ghost", rotulo_aria: "Trocar senha de " ~ l.pessoa.nome }) }}{% endif %}
                     {% if not l.sou_eu %}
+                    <a class="btn tiny ghost" href="{{ url('revogar_acessos', l.pessoa.id) }}?next={{ usuarios.volta | urlencode }}" aria-label="Encerrar acessos de {{ l.pessoa.nome }}">Encerrar acessos</a>
                     <form method="post" action="{{ url('alternar_acesso', l.pessoa.id) }}" class="acao-inline">
                       <input type="hidden" name="_csrf" value="{{ csrf }}">
                       <input type="hidden" name="next" value="{{ usuarios.volta }}">

@@ -6,7 +6,7 @@ import * as contas from "../../dominio/contas.js";
 import { criarDesafio, desafioAtivo, concluirDesafio, criarSessaoSemMfa, renovarRecuperacao, iniciarTrocaAutenticador } from "../../dominio/mfa-fluxos.js";
 import { listarDispositivos, revogarDispositivo } from "../../dominio/dispositivos-confiaveis.js";
 import { qrAutenticador } from "../../dominio/mfa-qr.js";
-import { listarSessoes, revogarSessoes } from "../../dominio/gestao-sessoes.js";
+import { listarSessoes, revogarSessoes, revogarTodosAcessos } from "../../dominio/gestao-sessoes.js";
 import { iniciaisDe } from "../../dominio/equipes.js";
 import { estaAberta as pesquisaAberta } from "../../dominio/pesquisa.js";
 import { conferirSenha, hashSenha, precisaRehash } from "../../dominio/senhas.js";
@@ -274,7 +274,7 @@ export function registrarContas(app, ctx) {
         form.erros.nova = ["Escolha uma senha diferente da senha inicial fornecida pela Administração."];
       } else if (await senhaAtualConfere(req, form, "atual", "A senha atual não confere.")) {
         await contas.definirSenha(banco, req.usuario.id, form.valores.nova);
-        await contas.destruirSessoesDoUsuario(banco, req.usuario.id, req.sessao.idHash);
+        await revogarTodosAcessos(banco, req.usuario.id, req.sessao.idHash);
         hub.fecharDaConta(req.usuario.id, { exceto: req.sessao.idHash });
         anotar("senha_propria_alterada", req.usuario.id);
         return res.redirect(303,req.usuario.senha_provisoria?url("visao_geral"):"/contas/sessoes/?senha=1#senha");

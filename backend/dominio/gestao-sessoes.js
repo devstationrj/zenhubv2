@@ -6,9 +6,28 @@ export async function listarSessoes(banco,config,usuarioId,atual){
   const rows=await banco.consultar("SELECT id_hash, dispositivo, criada_em, expira_em FROM sessoes WHERE usuario_id = ? AND expira_em > ? ORDER BY criada_em DESC",[usuarioId,instanteParaBanco(new Date())]);
   return rows.map(r=>({ref:referencia(config.segredo,r.id_hash),atual:r.id_hash===atual,dispositivo:r.dispositivo||"Dispositivo não identificado",criada_em:r.criada_em,expira_em:r.expira_em})).sort((a,b)=>Number(b.atual)-Number(a.atual));
 }
+// Serializa com login/MFA (que também bloqueiam auth_user antes de criar sessão).
+async function bloquearConta(tx,id){
+  return Number((await tx.executar("UPDATE auth_user SET versao_passe = versao_passe WHERE id = ?",[id])).alterados)>0;
+}
+async function invalidarCredenciais(tx,id){
+  await tx.executar("UPDATE auth_user SET versao_passe = versao_passe + 1 WHERE id = ?",[id]);
+  await tx.executar("DELETE FROM core_mfa_pending WHERE usuario_id = ?",[id]);
+  await tx.executar("DELETE FROM core_dispositivo_confiavel WHERE usuario_id = ?",[id]);
+}
+// Preserva senha, segredo TOTP e códigos de recuperação; não bloqueia novos logins.
+export async function revogarTodosAcessos(banco,id,exceto=null){
+  return banco.transacao(async tx=>{
+    if(!await bloquearConta(tx,id))return false;
+    await invalidarCredenciais(tx,id);
+    await tx.executar("DELETE FROM sessoes WHERE usuario_id = ? AND id_hash <> ?",[id,exceto??""]);
+    return true;
+  });
+}
 export async function revogarSessoes(banco,config,usuarioId,atual,alvo){
   if(alvo!=="outras"&&!/^[A-Za-z0-9_-]{43}$/.test(alvo))return null;
   return banco.transacao(async tx=>{
+    if(!await bloquearConta(tx,usuarioId))return null;
     const rows=await tx.consultar("SELECT id_hash FROM sessoes WHERE usuario_id = ? AND id_hash <> ? AND expira_em > ?",[usuarioId,atual,instanteParaBanco(new Date())]);
     const ids=rows.filter(r=>alvo==="outras"||referencia(config.segredo,r.id_hash)===alvo).map(r=>r.id_hash);
     if(alvo!=="outras"&&!ids.length)return null;
@@ -16,7 +35,7 @@ export async function revogarSessoes(banco,config,usuarioId,atual,alvo){
     // lembrados de todos os navegadores, inclusive os de sessões já encerradas.
     if(alvo==="outras")await tx.executar("DELETE FROM sessoes WHERE usuario_id = ? AND id_hash <> ?",[usuarioId,atual]);
     else await tx.executar("DELETE FROM sessoes WHERE usuario_id = ? AND id_hash = ? AND id_hash <> ?",[usuarioId,ids[0],atual]);
-    await tx.executar("UPDATE auth_user SET versao_passe = versao_passe + 1 WHERE id = ?",[usuarioId]);
+    await invalidarCredenciais(tx,usuarioId);
     return ids;
   });
 }
