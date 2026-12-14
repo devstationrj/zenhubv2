@@ -219,6 +219,15 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
      assert.equal(await page.locator(".barra-topo [aria-label='Nova demanda']").count(),0);
      const searchRect=await shell.locator("[data-zen-command-open]").boundingBox(),headerRect=await page.locator(".barra-topo").boundingBox();
      assert.ok(searchRect&&headerRect&&Math.abs(searchRect.x+searchRect.width/2-headerRect.x-headerRect.width/2)<4);
+     for(const width of [901,1024,1280,1440]){
+      await page.setViewportSize({width,height:900});
+      const geometry=await page.locator(".barra-topo").evaluate(el=>{
+       const r=x=>x.getBoundingClientRect(),b=r(el),l=r(el.querySelector(".trilha")),s=r(el.querySelector("[data-zen-command-open]")),a=r(el.querySelector("[data-shell-actions-topo]"));
+       return {center:Math.abs((s.left+s.right-b.left-b.right)/2),left:l.right,searchLeft:s.left,searchRight:s.right,actionsLeft:a.left,actionsRight:a.right,headerRight:b.right};
+      });
+      assert.ok(geometry.center<4&&geometry.left<=geometry.searchLeft+1&&geometry.searchRight<=geometry.actionsLeft+1&&geometry.actionsRight<=geometry.headerRight+1,"Cabeçalho sem sobreposição "+JSON.stringify({width,geometry}));
+     }
+     const skip=page.locator(".zen-skip-link");await skip.focus();await page.keyboard.press("Enter");assert.equal(await page.locator("#zen-conteudo").evaluate(el=>document.activeElement===el),true);
      const collapse=page.locator("[data-nav-alternar]");
      const before=await collapse.getAttribute("aria-expanded");
      await collapse.click();assert.notEqual(await collapse.getAttribute("aria-expanded"),before);
@@ -237,6 +246,8 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
        await command.waitFor({state:"visible"});
        const query=command.locator("[data-zen-query]");
        await query.fill("agenda");
+       await query.press("ArrowDown");assert.ok(await command.locator("[data-zen-results] a").first().evaluate(el=>document.activeElement===el));
+       await page.keyboard.press("ArrowUp");assert.ok(await query.evaluate(el=>document.activeElement===el));
        const metrics=await command.evaluate(el=>{
         const r=el.getBoundingClientRect(),s=getComputedStyle(el),field=el.querySelector("[data-zen-query]");
         const f=getComputedStyle(field);

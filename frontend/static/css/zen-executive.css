@@ -838,3 +838,27 @@ html[data-zen-density="compact"] .area-trabalho :is(.corp-kpis,.ti-kpis) .zen-kp
 }
 
 .nav-recolhida .area-trabalho .zen-conta-menu .aba>span{display:inline}
+
+/* 09.10: a busca ocupa uma coluna real, não sobrepõe breadcrumb ou ações. */
+.zen-skip-link{position:fixed;top:8px;left:8px;z-index:1000;padding:10px 16px;background:var(--surface);color:var(--ink);border:2px solid var(--accent);border-radius:8px;transform:translateY(calc(-100% - 12px))}
+.zen-skip-link:focus{transform:none}
+.area-trabalho .zen-shell-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0;flex:none}
+.area-trabalho .zen-conta-menu .aba svg{display:block}
+.area-trabalho .zen-conta-menu .aba{justify-content:flex-start;padding:8px 10px}
+.area-trabalho .zen-conta-menu .aba:focus-visible{outline:2px solid var(--zen-focus);outline-offset:-2px}
+@media(min-width:901px){
+ .area-trabalho .barra-topo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,32%) minmax(0,1fr);column-gap:8px}
+ .area-trabalho .barra-topo>.trilha{grid-column:1;grid-row:1;max-width:100%;min-width:0}
+ .area-trabalho .barra-topo .zen-shell-desktop-slot,.area-trabalho .barra-topo .zen-shell-tools{display:contents}
+ .area-trabalho .barra-topo .zen-shell-tools>.zen-command-trigger{grid-column:2;grid-row:1;position:static;transform:none;width:100%;max-width:none;min-width:0;overflow:hidden}
+ .area-trabalho .barra-topo .zen-command-trigger span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+ .area-trabalho .barra-topo .zen-shell-actions{grid-column:3;grid-row:1;justify-self:end}
+ .area-trabalho .barra-topo .pill{position:static;grid-column:1/-1;grid-row:2;justify-self:start;margin-inline-start:12px;margin-block-end:4px}
+}
+@media(min-width:901px) and (max-width:1100px){
+ .area-trabalho .barra-topo .zen-command-trigger kbd{display:none}
+ .area-trabalho .zen-shell-actions{gap:2px}
+}
+@media(max-width:900px){
+ .com-shell-mobile .area-trabalho .zen-shell-actions{gap:0}
+}

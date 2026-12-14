@@ -58,7 +58,7 @@ document.querySelectorAll("[data-chegada]").forEach((el) => {
   rotular();
 })();
 
-// Menu do celular: o ☰ abre as abas e a conta como uma gaveta lateral (o CSS so
+// Menu do celular: o ☰ abre as abas como uma gaveta lateral (o CSS so
 // vale ate 900px e com a classe .com-menu, que so existe se este arquivo rodou).
 (() => {
   const botao = document.querySelector("[data-menu-abrir]");
@@ -68,12 +68,14 @@ document.querySelectorAll("[data-chegada]").forEach((el) => {
   document.documentElement.classList.add("com-menu");
 
   const aberto = () => gaveta.classList.contains("aberto");
-  const focaveis = () => [...gaveta.querySelectorAll("a, button")].filter(el=>!el.disabled&&el.getClientRects().length&&getComputedStyle(el).visibility!=="hidden"&&!el.closest("[hidden]"));
+  const focaveis = () => [...gaveta.querySelectorAll("a, button, summary")].filter(el=>!el.disabled&&el.getClientRects().length&&getComputedStyle(el).visibility!=="hidden"&&!el.closest("[hidden]"));
   function abrir() {
     gaveta.classList.add("aberto");
     fundo.classList.add("aberto");
     botao.setAttribute("aria-expanded", "true");
-    (gaveta.querySelector('[aria-current="page"]') ?? focaveis()[0])?.focus();
+    const atual=gaveta.querySelector('[aria-current="page"]');
+    atual?.closest("details")?.setAttribute("open","");
+    (atual ?? focaveis()[0])?.focus();
   }
   function fechar({ devolverFoco = true } = {}) {
     gaveta.classList.remove("aberto");
@@ -87,7 +89,7 @@ document.querySelectorAll("[data-chegada]").forEach((el) => {
   gaveta.querySelector("[data-menu-fechar]")?.addEventListener("click", () => fechar());
   gaveta.addEventListener("keydown", (evento) => {
     if (!aberto()) return;
-    if (evento.key === "Escape") return fechar();
+    if (evento.key === "Escape") { evento.preventDefault(); return fechar(); }
     if (evento.key !== "Tab") return;
     // Tab nao sai da gaveta enquanto ela esta aberta.
     const itens = focaveis();
