@@ -2,7 +2,7 @@ import { nomeSetor } from "./corporativo.js";
 import { artigosConhecimentoVisiveis } from "../web/visoes/conhecimento.js";
 
 // Confirmações manuais são orientativas: não são auditoria de segurança nem liberam acesso.
-export function etapasDisponiveis(req){
+function etapasDisponiveis(req){
  return [
   {id:"perfil",titulo:"Revisar meu perfil",detalhe:"Nome, foto e informações profissionais.",href:"/contas/perfil/"},
   {id:"seguranca",titulo:"Revisar segurança da conta",detalhe:"Senha, sessões e autenticação em duas etapas, quando disponível.",href:"/contas/sessoes/"},

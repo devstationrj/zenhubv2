@@ -1,2 +1,5 @@
 # 09.16 — Onboarding e preferências
 Guia pessoal em /primeiros-passos/, com cartão no Início corporativo e legado, acesso permanente pelo perfil. Checklist manual de revisão de perfil, segurança, equipe (quando autorizada) e preferências; não certifica MFA, não muda permissões e não bloqueia acesso. Artigos de categoria onboarding da WikiZen no alcance atual são orientações, leitura real por versão; novas versões reabrem pendência; nenhum mecanismo de obrigação disciplinar ou aceite jurídico. Guia aparece para contas existentes e novas até conclusão ou ocultação; ocultar/reiniciar é pessoal e não apaga leituras. Preferências usam páginas existentes; não cria nova fonte de verdade nem exige integração externa. Migração aditiva 0084. Testes de isolamento, titularidade, versões, ocultação e reinício. Sem dependências ou custos. Próxima fase após quatro gates aprovados.
+
+## Correção de homologação
+O Knip sinalizou a exportação não utilizada externamente `etapasDisponiveis` no commit b4ad416. A função permanece no módulo, com a mesma lógica e os mesmos testes; apenas deixa de ser exportada. Nenhuma alteração de banco, permissões ou critérios de CI.
