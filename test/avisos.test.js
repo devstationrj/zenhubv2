@@ -91,7 +91,15 @@ describe("menu do celular", () => {
     assert.match(t, /<button class="menu-botao" type="button" data-menu-abrir aria-controls="menu-principal" aria-expanded="false"/);
     assert.match(t, /<div class="navtopo-menu" id="menu-principal">/);
     assert.match(t, new RegExp(`<meta name="usuario-id" content="${idDaAna}">`));
-    // as abas continuam dentro do menu: sem JavaScript, e a linha que rola de lado
-    assert.match(t, /id="menu-principal">[\s\S]*class="navtopo-abas"[\s\S]*class="navtopo-conta"/);
+    // As abas ficam na gaveta; a conta única fica junto dos atalhos do topo.
+    assert.match(t, /id="menu-principal">[\s\S]*class="navtopo-abas"/);
+    assert.doesNotMatch(t, /class="navtopo-conta"/);
+    assert.equal([...t.matchAll(/\bdata-conta-topo(?=[\s>])/g)].length, 1);
+    const topo=t.slice(t.indexOf('<header class="barra-topo"'),t.indexOf("</header>",t.indexOf('<header class="barra-topo"')));
+    assert.match(topo, /data-shell-tools[\s\S]*data-conta-topo/);
+    assert.match(topo, /href="\/contas\/perfil\/"[^>]*>[\s\S]*Meu perfil/);
+    assert.match(topo, /href="\/contas\/sessoes\/"[^>]*>[\s\S]*Segurança/);
+    assert.match(topo, /<form method="post" action="\/contas\/sair\/"[\s\S]*name="_csrf" value="[^"]+"[\s\S]*<span>Sair<\/span>/);
+    assert.doesNotMatch(topo, /aria-label="Nova demanda"/);
   });
 });

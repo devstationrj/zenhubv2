@@ -39,7 +39,22 @@ const apontar = (origem, destino) => {
 };
 
 for (const [arquivo, texto] of fontes) {
-  if (arquivo.startsWith("frontend/static/")) continue;
+  if (arquivo.startsWith("frontend/static/")) {
+    // Módulos ES do navegador podem importar outros recursos locais.
+    // Seguir apenas dependências literais; o grafo continua exigindo uma
+    // entrada alcançável pelo servidor, não basta um módulo referenciar outro.
+    if (arquivo.endsWith(".js")) {
+      for (const m of texto.matchAll(/\b(?:import|export)\s+(?:(?:[^;\n]*?)\s+from\s+)?["'](\.{1,2}\/[^"'\s]+)["']/g)) {
+        const alvo = m[1].split(/[?#]/)[0];
+        apontar(arquivo, path.posix.normalize(path.posix.join(path.posix.dirname(arquivo), alvo)));
+      }
+      for (const m of texto.matchAll(/\bimport\s*\(\s*["'](\.{1,2}\/[^"'\s]+)["']\s*\)/g)) {
+        const alvo = m[1].split(/[?#]/)[0];
+        apontar(arquivo, path.posix.normalize(path.posix.join(path.posix.dirname(arquivo), alvo)));
+      }
+    }
+    continue;
+  }
   // Includes/imports/extends literais e caminhos de páginas/blocos nas visões.
   for (const m of texto.matchAll(/["']((?:(?:paginas|parciais)\/)?[\w-]+\.html)["']/g)) apontar(arquivo, pastaTemplates + m[1]);
   for (const m of texto.matchAll(/estatico\(\s*['"]([^'"]+)['"]\s*\)/g)) apontar(arquivo, pastaEstatica + m[1]);
