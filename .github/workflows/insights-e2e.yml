@@ -1,7 +1,7 @@
 name: Zen Insights — homologação
 on:
   push:
-    branches: [feat/07-1-insights-chamados, refactor/zen-plus-design-3.0, demo-ux-ui-2.0]
+    branches: [feat/07-1-insights-chamados, refactor/zen-plus-design-3.0, demo-ux-ui-2.0, release/10]
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,7 +24,7 @@ jobs:
       - name: Navegador, TV Full HD e 4K, exportação
         run: node --test --test-timeout=180000 e2e/insights.spec.mjs
       - name: Navegação e responsividade Design 3.0
-        if: github.ref == 'refs/heads/refactor/zen-plus-design-3.0' || github.ref == 'refs/heads/demo-ux-ui-2.0'
+        if: github.ref == 'refs/heads/refactor/zen-plus-design-3.0' || github.ref == 'refs/heads/demo-ux-ui-2.0' || github.ref == 'refs/heads/release/10'
         run: node --test --test-timeout=180000 e2e/design-modulos.spec.mjs
       - name: Abrir XLSX com leitor independente (somente CI)
         run: |

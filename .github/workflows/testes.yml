@@ -81,7 +81,7 @@ jobs:
         run: npm test
 
       - name: Ensaio de dump e restore PostgreSQL isolado
-        if: github.ref == 'refs/heads/pre-homologacao-05-8' || github.ref == 'refs/heads/hml/estabilizacao-06-12' || github.ref == 'refs/heads/feat/07-1-insights-chamados' || github.ref == 'refs/heads/refactor/zen-plus-design-3.0' || github.ref == 'refs/heads/demo-ux-ui-2.0'
+        if: github.ref == 'refs/heads/pre-homologacao-05-8' || github.ref == 'refs/heads/hml/estabilizacao-06-12' || github.ref == 'refs/heads/feat/07-1-insights-chamados' || github.ref == 'refs/heads/refactor/zen-plus-design-3.0' || github.ref == 'refs/heads/demo-ux-ui-2.0' || github.ref == 'refs/heads/release/10'
         env:
           ZEN_CI_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: node e2e/pre-hml-restore-pg.mjs

@@ -1,7 +1,7 @@
 name: Pré-homologação — ensaios ampliados
 on:
   push:
-    branches: [pre-hml-ensaios-05-8, demo-ux-ui-2.0, hml/estabilizacao-06-12]
+    branches: [pre-hml-ensaios-05-8, demo-ux-ui-2.0, hml/estabilizacao-06-12, release/10]
   workflow_dispatch:
 
 permissions:
@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   interface-pdf:
-    if: github.ref == 'refs/heads/pre-hml-ensaios-05-8' || github.ref == 'refs/heads/demo-ux-ui-2.0' || github.ref == 'refs/heads/hml/estabilizacao-06-12'
+    if: github.ref == 'refs/heads/pre-hml-ensaios-05-8' || github.ref == 'refs/heads/demo-ux-ui-2.0' || github.ref == 'refs/heads/hml/estabilizacao-06-12' || github.ref == 'refs/heads/release/10'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -49,7 +49,7 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
   estabilidade:
-    if: github.ref == 'refs/heads/pre-hml-ensaios-05-8' || github.ref == 'refs/heads/demo-ux-ui-2.0' || github.ref == 'refs/heads/hml/estabilizacao-06-12'
+    if: github.ref == 'refs/heads/pre-hml-ensaios-05-8' || github.ref == 'refs/heads/demo-ux-ui-2.0' || github.ref == 'refs/heads/hml/estabilizacao-06-12' || github.ref == 'refs/heads/release/10'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:

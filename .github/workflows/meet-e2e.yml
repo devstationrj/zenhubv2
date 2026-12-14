@@ -2,7 +2,7 @@ name: Reuniões — E2E Chromium
 
 on:
   push:
-    branches: [demo-ux-ui-2.0, prep-producao-05-1, pre-homologacao-05-8, pre-hml-ensaios-05-8, hml/estabilizacao-06-12]
+    branches: [demo-ux-ui-2.0, prep-producao-05-1, pre-homologacao-05-8, pre-hml-ensaios-05-8, hml/estabilizacao-06-12, release/10]
   workflow_dispatch:
     inputs:
       navegadores_extras:
@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   chromium:
-    if: github.ref == 'refs/heads/demo-ux-ui-2.0' || github.ref == 'refs/heads/prep-producao-05-1' || github.ref == 'refs/heads/pre-homologacao-05-8' || github.ref == 'refs/heads/pre-hml-ensaios-05-8' || github.ref == 'refs/heads/hml/estabilizacao-06-12'
+    if: github.ref == 'refs/heads/demo-ux-ui-2.0' || github.ref == 'refs/heads/prep-producao-05-1' || github.ref == 'refs/heads/pre-homologacao-05-8' || github.ref == 'refs/heads/pre-hml-ensaios-05-8' || github.ref == 'refs/heads/hml/estabilizacao-06-12' || github.ref == 'refs/heads/release/10'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
