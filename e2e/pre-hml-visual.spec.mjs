@@ -15,14 +15,25 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
  await mkdir(out,{recursive:true});
  const results=[],failures=[],interactions=[];
  const plans=[
-  {user:"demo.admin",routes:[["visao","/"],["organograma","/equipe/"],["agenda","/agenda/"],["demandas","/demandas/"],["projetos","/projetos/"],["arquivos","/arquivos/"],["chat","/chat/"],["reunioes","/chat/reunioes/"],["notificacoes","/notificacoes/"],["administracao","/administracao/"],["monitoramento","/administracao/monitoramento/"],["perfil","/contas/perfil/"],["perfis-setoriais","/administracao/perfis-setoriais/"]]},
-  {user:"demo.marketing",routes:[["trabalho","/trabalho/"],["nova-solicitacao","/trabalho/?aba=nova"],["aprovacoes","/trabalho/?aba=aprovacoes"],["conhecimento","/conhecimento/"],["chamados","/chamados/"],["meu-dia","/meu-dia/"]]},
+  {user:"demo.admin",routes:[["visao","/"],["organograma","/equipe/"],["agenda","/agenda/"],["demandas","/demandas/"],["projetos","/projetos/"],["arquivos","/arquivos/"],["chat","/chat/"],["reunioes","/chat/reunioes/"],["notificacoes","/notificacoes/"],["administracao","/administracao/"],["monitoramento","/administracao/monitoramento/"],["perfil","/contas/perfil/"],["perfis-setoriais","/administracao/perfis-setoriais/"],["acesso-efetivo","/administracao/acesso-efetivo/"]]},
+  {user:"demo.marketing",routes:[["trabalho","/trabalho/"],["nova-solicitacao","/trabalho/?aba=nova"],["aprovacoes","/trabalho/?aba=aprovacoes"],["conhecimento","/conhecimento/"],["chamados","/chamados/"],["meu-dia","/meu-dia/"],["metricas","/metricas/"],["influenciadores","/influenciadores/"]]},
   {user:"demo.diretoria",routes:[["insights","/insights/"],["wiki-diretoria","/conhecimento/"]]},
   {user:"demo.financeiro",routes:[["trabalho-financeiro","/trabalho/"],["wiki-financeiro","/conhecimento/"]]},
   {user:"demo.suporte",routes:[["fila-suporte","/chamados/"]]}
  ];
  for(const {user,routes} of plans){
   const nav=s.navegador();assert.ok([302,303].includes((await nav.entrar(user)).status));
+  // Segurança não depende de esconder itens no menu: conferir também HTTP direto.
+  const acessoMarketing=["demo.admin","demo.marketing","demo.diretoria"].includes(user);
+  for(const rota of ["/metricas/","/influenciadores/","/marketing/"]){
+   const resposta=await nav.get(rota,{seguir:true});
+   assert.equal(resposta.status,acessoMarketing?200:404,`${user}: acesso direto ${rota}`);
+  }
+  if(!acessoMarketing)assert.equal((await nav.get("/perfis/")).status,404,`${user}: perfis institucionais restritos`);
+  const acessoAdmin=["demo.admin","demo.diretoria"].includes(user);
+  const consulta=await nav.get("/administracao/acesso-efetivo/");
+  if(acessoAdmin)assert.equal(consulta.status,200,`${user}: consulta administrativa`);
+  else assert.ok([403,404].includes(consulta.status),`${user}: consulta administrativa deve ser negada, recebido ${consulta.status}`);
   const context=await browser.newContext({viewport:{width:1920,height:1080},locale:"pt-BR",reducedMotion:"reduce"});
   await context.addCookies([...nav.cookies].map(([name,value])=>({name,value,url:s.base})));
   await context.route("**/*",route=>{const url=new URL(route.request().url());return url.origin===s.base||["data:","blob:"].includes(url.protocol)?route.continue():route.abort();});
@@ -49,13 +60,43 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
      assert.ok(await page.evaluate(()=>{const p=document.querySelector(".pagina-perfil");return p&&p.getAttribute("class").length<300&&!p.getAttribute("class").includes("<section");}),"Classe da página não contém HTML");
     }
     const menu=page.locator("nav.navtopo-abas");
-    assert.equal(await menu.getByRole("group",{name:"Minha rotina",exact:true}).count(),1);
-    assert.equal(await menu.getByRole("link",{name:"Início",exact:true}).count(),1,"Início unifica Meu dia e Visão geral");
-    assert.equal(await menu.getByRole("link",{name:"Meu dia",exact:true}).count(),0,"Sem destino duplicado com a nomenclatura antiga");
+    const ponto=`${user} ${route}`;
+    const rotina=menu.getByRole("group",{name:"Minha rotina",exact:true});
+    assert.equal(await rotina.count(),1,`${ponto}: Minha rotina única`);
+    const inicio=rotina.getByRole("link",{name:"Início",exact:true});
+    assert.equal(await inicio.count(),1,`${ponto}: Início unifica Meu dia e Visão geral`);
+    assert.equal(await inicio.getAttribute("href"),"/meu-dia/");
+    for(const antigo of ["Meu dia","Visão geral","Trabalho"]){
+     assert.equal(await menu.getByRole("link",{name:antigo,exact:true}).count(),0,`${ponto}: sem link legado ${antigo}`);
+    }
+    const demandas=rotina.getByRole("link",{name:"Minhas demandas",exact:true});
+    assert.equal(await demandas.count(),1,`${ponto}: Minhas demandas sem duplicidade`);
+    assert.ok(["/demandas/","/trabalho/"].includes(await demandas.getAttribute("href")),`${ponto}: destino de demandas válido`);
     assert.equal(await menu.getByRole("group",{name:"Audiência",exact:true}).count(),0);
-    if(user==="demo.financeiro")assert.equal(await menu.getByRole("group",{name:"Marketing",exact:true}).count(),0);
-    if(user==="demo.marketing")assert.equal(await menu.getByRole("group",{name:"Marketing",exact:true}).count(),1);
-    assert.ok(await menu.locator('[aria-current="page"]').count()<=1,"Uma única página ativa no menu");
+    const indicadores=menu.getByRole("group",{name:"Indicadores",exact:true});
+    assert.equal(await indicadores.count(),1,`${ponto}: Indicadores corporativos`);
+    // Summary não é um role=group. Inspecionar os dois formatos reais sem
+    // ignorar conteúdo de acordeões recolhidos (incluindo links não autorizados).
+    const marketing=menu.locator('summary[aria-label="Marketing"], a[aria-label="Marketing"]');
+    assert.equal(await marketing.count(),acessoMarketing?1:0,`${ponto}: entrada Marketing`);
+    const metricas=menu.locator('a[href="/metricas/"]');
+    const influenciadores=menu.locator('a[href="/influenciadores/"]');
+    assert.equal(await metricas.count(),acessoMarketing?1:0,`${ponto}: Métricas`);
+    assert.equal(await influenciadores.count(),acessoMarketing?1:0,`${ponto}: Influenciadores`);
+    if(acessoMarketing){
+     const grupo=indicadores.locator('details[data-shell-group="Marketing"]');
+     assert.equal(await grupo.count(),1,`${ponto}: acordeão com os dois módulos autorizados`);
+     assert.equal(await grupo.locator('a[href="/metricas/"]').getAttribute("title"),"Métricas");
+     assert.equal(await grupo.locator('a[href="/influenciadores/"]').getAttribute("title"),"Influenciadores");
+     if(name==="metricas"||name==="influenciadores"){
+      assert.ok(await grupo.evaluate(el=>el.open),`${ponto}: acordeão aberto no módulo ativo`);
+      assert.equal(await grupo.locator('a[aria-current="page"]').getAttribute("href"),route);
+     }
+    }else{
+     assert.equal(await page.locator('[data-shell-actions] a[href="/metricas/"], [data-shell-actions] a[href="/influenciadores/"], [data-shell-actions] a[href="/perfis/"]').count(),0,`${ponto}: sem atalhos de Marketing`);
+    }
+    assert.equal(await menu.locator("[data-operacao-chamados]").count(),user==="demo.suporte"?1:0,`${ponto}: fila reservada ao prestador`);
+    assert.ok(await menu.locator('[aria-current="page"]').count()<=1,`${ponto}: Uma única página ativa no menu`);
     if(name==="chat"){
      assert.equal(await page.locator(".zen-chat-flutuante").count(),0,"Atalho rápido não deve ser renderizado no módulo Chat");
     }
