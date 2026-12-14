@@ -1,3 +1,4 @@
+import { validarAmbiente } from "../ambiente.js";
 // Exclusivo para a demonstração local. Nenhuma credencial de teste no Git.
 import { abrirBanco } from "./index.js";
 import { migrar } from "./migracoes.js";
@@ -5,6 +6,7 @@ import { RAIZ } from "../config.js";
 
 import { popularDemoCorporativa } from "./popular-demo-corporativa.js";
 const BANCO="sqlite:///demo-corporativa.sqlite3";
+validarAmbiente(process.env,null,{entrada:"demo"});
 // Não carregar .env: exige a indicação explícita do ambiente local e do banco
 // de demonstração. Nunca abre DATABASE_URL de produção, nem outro SQLite.
 if(process.env.NODE_ENV==="production"||process.env.RENDER||!["true","1"].includes(String(process.env.DEBUG).toLowerCase())||

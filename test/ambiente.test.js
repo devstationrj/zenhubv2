@@ -1,0 +1,45 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { montarConfig } from "../backend/config.js";
+import { validarAmbiente, verificarBancoProducao } from "../backend/ambiente.js";
+const prod={ZEN_AMBIENTE:"prod",DEBUG:"False",SECRET_KEY:"s".repeat(48),DATABASE_URL:"postgres://corporativo_user:fixture@pg-corporativo/central",ZEN_PROD_DB_HOST:"pg-corporativo",ZEN_PROD_DB_NAME:"central",ZEN_PROD_DB_USER:"corporativo_user",MEDIA_ROOT:"/var/data/media"};
+const validar=(env,op)=>validarAmbiente(env,montarConfig(env),op);
+test("10.01: DEV/HML/PROD independentes de DEBUG e entradas incompatíveis",()=>{
+ assert.equal(validar({DEBUG:"True"}),"dev");
+ assert.equal(validar({ZEN_AMBIENTE:"dev",DEBUG:"True",DATABASE_URL:"postgres://dev_user:fixture@localhost/central_dev"}),"dev");
+ assert.throws(()=>validar({DEBUG:"True",DATABASE_URL:prod.DATABASE_URL}),/DEV/);
+ assert.throws(()=>validar({DEBUG:"True",HOST:"0.0.0.0"}),/DEV/);
+ assert.throws(()=>validar({DEBUG:"True",RENDER:"true"}),/DEV/);
+ assert.equal(validar(prod),"prod");
+ assert.throws(()=>validar({...prod,ZEN_AMBIENTE:""}),/ZEN_AMBIENTE/);
+ assert.throws(()=>validar({...prod,DEBUG:"True"}),/PROD/);
+ assert.throws(()=>validar({...prod,ZEN_AMBIENTE:"hml"}),/HML/);
+ assert.throws(()=>validar({...prod,ZEN_AMBIENTE:"errado"}),/ZEN_AMBIENTE/);
+ assert.throws(()=>validar({...prod,ZEN_HOMOLOGACAO:"1"}),/homologação/);
+ assert.equal(validarAmbiente({RENDER:"true",ZEN_HOMOLOGACAO:"1"},null,{entrada:"hml"}),"hml");
+ assert.throws(()=>validarAmbiente({RENDER:"true",ZEN_HOMOLOGACAO:"1",ZEN_AMBIENTE:"prod"},null,{entrada:"hml"}),/homologação/);
+ assert.equal(validarAmbiente({},null,{entrada:"demo"}),"dev");
+ assert.throws(()=>validarAmbiente({ZEN_AMBIENTE:"prod"},null,{entrada:"demo"}),/DEV/);
+});
+test("10.01: PROD falha antes de conexão se destino, mídia ou credenciais divergem",()=>{
+ for(const patch of [
+  {DATABASE_URL:""},{DATABASE_URL:"sqlite:///demo-render.sqlite3"},
+  {DATABASE_URL:"postgres://corporativo_user:fixture@outro/central"},
+  {DATABASE_URL:"postgres://corporativo_user:fixture@pg-corporativo:5433/central"},
+  {DATABASE_URL:prod.DATABASE_URL+"?host=outro"},
+  {DATABASE_URL:"postgres://central_zen_demo_db_user:fixture@dpg-dc4q81tg1s2s73fds6m0-a/central_zen_demo_db",ZEN_PROD_DB_HOST:"dpg-dc4q81tg1s2s73fds6m0-a",ZEN_PROD_DB_NAME:"central_zen_demo_db",ZEN_PROD_DB_USER:"central_zen_demo_db_user"},
+  {ZEN_PROD_DB_HOST:""},{MEDIA_ROOT:""},{MEDIA_ROOT:"media"},{MEDIA_ROOT:"/var/data/media-demo-render"},
+  {DEMO_PASSWORD:"fixture"},{RENDER_EXTERNAL_HOSTNAME:"central-zen-ux-ui.onrender.com"}
+ ])assert.throws(()=>validar({...prod,...patch}));
+ assert.throws(()=>validar(prod,{entrada:"cli",comando:"popular-inicial"}),/Carga inicial/);
+ assert.equal(validar(prod,{entrada:"cli",comando:"migrar"}),"prod");
+});
+test("10.01: verificação somente leitura bloqueia marcas e contas demo antes de migrar",async()=>{
+ const fake=(marca,contas)=>({dialeto:"postgres",um:async(sql)=>sql.startsWith("SELECT to_regclass")?{contas:"auth_user",configuracao:"core_configuracao"}:marca,consultar:async()=>contas});
+ await assert.rejects(verificarBancoProducao(fake({chave:"demo_render_seed_v1"},[])),/marcador/);
+ await assert.rejects(verificarBancoProducao(fake(null,[{username:"demo.admin",email:""}])),/contas/);
+ await assert.rejects(verificarBancoProducao(fake(null,[{username:"pessoa",email:"pessoa@example.invalid"}])),/contas/);
+ await verificarBancoProducao(fake(null,[{username:"colaborador",email:""}]));
+ await verificarBancoProducao({dialeto:"postgres",um:async()=>({contas:null,configuracao:null})});
+ await assert.rejects(verificarBancoProducao({dialeto:"sqlite"}),/PostgreSQL/);
+});

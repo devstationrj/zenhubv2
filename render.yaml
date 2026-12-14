@@ -1,7 +1,8 @@
 # Blueprint do Render (render.com): o painel como um servico web + um PostgreSQL.
 #
-# Como usar: no painel do Render, New > Blueprint, aponte para este repositorio.
-# Ele cria o banco, o servico e o disco das artes, gera a SECRET_KEY e liga tudo.
+# Candidato de produção institucional — NÃO aplicar sem aprovação de custos e workspace.
+# A fase 10.01 apenas define o contrato de ambiente; não provisiona recursos.
+# O Blueprint criaria banco, serviço e disco pagos. Aguardar fase 10.02.
 # As chaves das integracoes (sync: false) ficam para voce colar no painel do Render,
 # em Environment — nunca aqui.
 #
@@ -41,8 +42,19 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "24"
+      - key: ZEN_AMBIENTE
+        value: prod
       - key: DEBUG
         value: "False"
+      # Identidade independente do destino aprovado. Preencher antes do primeiro start.
+      - key: ZEN_PROD_DB_HOST
+        sync: false
+      - key: ZEN_PROD_DB_PORT
+        value: "5432"
+      - key: ZEN_PROD_DB_NAME
+        sync: false
+      - key: ZEN_PROD_DB_USER
+        sync: false
       - key: HOST
         value: 0.0.0.0
       - key: MEDIA_ROOT

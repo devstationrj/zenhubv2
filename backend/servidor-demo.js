@@ -1,8 +1,10 @@
+import { validarAmbiente } from "./ambiente.js";
 // Servidor isolado: não lê .env, não usa credenciais de integrações, não agenda coletas.
 import path from "node:path";
 import { montarConfig,RAIZ } from "./config.js";
 import { iniciar } from "./iniciar.js";
 const banco="sqlite:///demo-corporativa.sqlite3";
+validarAmbiente(process.env,null,{entrada:"demo"});
 if(process.env.RENDER||process.env.NODE_ENV==="production"||
    process.env.DATABASE_URL!==banco||!["true","1"].includes(String(process.env.DEBUG).toLowerCase())||
    !["127.0.0.1","localhost"].includes(process.env.HOST??"127.0.0.1")){

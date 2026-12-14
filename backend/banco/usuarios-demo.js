@@ -1,3 +1,4 @@
+import { validarAmbiente } from "../ambiente.js";
 // Exclusivo para a demonstração local. Nenhuma credencial de teste no Git.
 import { abrirBanco } from "./index.js";
 import { migrar } from "./migracoes.js";
@@ -18,6 +19,7 @@ const PERFIS = [
 ];
 const MARCA="Equipe fictícia criada pelo comando usuarios-demo.";
 const BANCO="sqlite:///demo-atual.sqlite3";
+validarAmbiente(process.env,null,{entrada:"demo"});
 const emailDe=p=>p.login+"@example.invalid";
 
 // Não carregar .env: exige a indicação explícita do ambiente local e do banco

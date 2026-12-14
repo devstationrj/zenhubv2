@@ -1,12 +1,13 @@
 // Instância pessoal de teste no Render. Sem integrações reais, sem leitura de .env.
 import { montarConfig, RAIZ } from "./config.js";
+import { validarAmbiente } from "./ambiente.js";
 import { execFileSync } from "node:child_process";
 import { exigirArgon2 } from "./dominio/senhas.js";
 import { iniciar } from "./iniciar.js";
 import { abrirBanco } from "./banco/index.js";
 import { migrar } from "./banco/migracoes.js";
 import { popularDemoCorporativa } from "./banco/popular-demo-corporativa.js";
-if(process.env.RENDER!=="true"||process.env.ZEN_HOMOLOGACAO!=="1")throw Error("Servidor exclusivo da homologação Render.");
+const ambiente=validarAmbiente(process.env,null,{entrada:"hml"});
 const pilotoMidia=process.env.ZEN_HOMOLOGACAO_MIDIA==="1";
 // Piloto de mídia: banco e arquivos efêmeros exclusivos; nunca herdar banco real.
 if(pilotoMidia&&process.env.DATABASE_URL)throw Error("Piloto de mídia não aceita DATABASE_URL externa.");
@@ -29,6 +30,7 @@ const googleAgendaEnv=!pilotoMidia&&/^postgres(ql)?:/.test(url)&&process.env.GOO
   ? Object.fromEntries(["GOOGLE_AGENDA_ENABLED","GOOGLE_AGENDA_CLIENT_ID","GOOGLE_AGENDA_CLIENT_SECRET","GOOGLE_AGENDA_REDIRECT_URI","GOOGLE_AGENDA_TOKEN_KEY"].map(k=>[k,process.env[k]])): {};
 const config=montarConfig({APPLE_AGENDA_ENABLED:pilotoMidia||!/^postgres(ql)?:/.test(url)?"0":process.env.APPLE_AGENDA_ENABLED,...googleAgendaEnv,...(pilotoMidia?{MEET_TURN_ENABLED:process.env.MEET_TURN_ENABLED,MEET_TURN_URLS:process.env.MEET_TURN_URLS,MEET_TURN_SECRET:process.env.MEET_TURN_SECRET,MEET_SFU_ENABLED:process.env.MEET_SFU_ENABLED,MEET_SFU_URL:process.env.MEET_SFU_URL,MEET_SFU_API_KEY:process.env.MEET_SFU_API_KEY,MEET_SFU_API_SECRET:process.env.MEET_SFU_API_SECRET,MEET_SFU_ROOM_MAX:process.env.MEET_SFU_ROOM_MAX}:{}),MEET_FILE_KEYS_JSON:process.env.MEET_FILE_KEYS_JSON,MEET_FILE_ACTIVE_KEY:process.env.MEET_FILE_ACTIVE_KEY,MEET_GOOGLE_PICKER_ENABLED:process.env.MEET_GOOGLE_PICKER_ENABLED,MEET_GOOGLE_CLIENT_ID:process.env.MEET_GOOGLE_CLIENT_ID,MEET_GOOGLE_API_KEY:process.env.MEET_GOOGLE_API_KEY,MEET_GOOGLE_APP_ID:process.env.MEET_GOOGLE_APP_ID,DEBUG:"False",SECRET_KEY:process.env.SECRET_KEY,MFA_KEY:process.env.MFA_KEY,MFA_PILOTO:process.env.MFA_PILOTO,DATABASE_URL:url,HOST:"0.0.0.0",PORT:process.env.PORT||"10000",RENDER_EXTERNAL_HOSTNAME:process.env.RENDER_EXTERNAL_HOSTNAME,MEDIA_ROOT:RAIZ+(pilotoMidia?"/media-demo-midia-render":"/media-demo-render")});
 config.homologacao=true;
+config.ambiente=ambiente;
 const banco=abrirBanco(url,RAIZ);
 try{
   await migrar(banco);
