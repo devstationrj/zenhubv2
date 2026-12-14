@@ -174,3 +174,15 @@ describe("as demandas com prazo na agenda", () => {
     assert.ok(!(await bia.get("/agenda/?ver=lista")).texto.includes("Post do Dia das Mães"), "concluida sai da agenda");
   });
 });
+
+test("09.14: modo silencioso não envia novos Web Push para a conta, sem afetar outra",async()=>{
+ await bia.get("/notificacoes/");
+ await app.central.push.inscrever(contas.bia,{endpoint:"https://fcm.googleapis.com/fcm/send/bia-silencio",p256dh:"p",auth:"a"});
+ await app.central.push.inscrever(contas.caio,{endpoint:"https://fcm.googleapis.com/fcm/send/caio-silencio",p256dh:"p",auth:"a"});
+ assert.equal((await bia.post("/notificacoes/preferencias/",{minutos:"30"},fundo)).status,204);
+ const antes=entregas.length;
+ await app.central.push.enviar([contas.bia,contas.caio],{titulo:"Teste silencioso",texto:"09.14",link:"/"});
+ const novas=entregas.slice(antes);assert.ok(novas.some(x=>x.endpoint.endsWith("/caio-silencio")));assert.ok(!novas.some(x=>x.endpoint.endsWith("/bia-silencio")));
+ await bia.post("/notificacoes/preferencias/",{minutos:"0"},fundo);
+ assert.ok(await app.central.push.enviar([contas.bia],{titulo:"Teste reativado",texto:"09.14",link:"/"}));
+});

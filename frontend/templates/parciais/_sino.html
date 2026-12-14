@@ -1,5 +1,5 @@
 {# A gaveta do sino: as últimas notificações, as não lidas em destaque. data-contador-valor alimenta o número do botão. #}
-<div class="topo-painel-topo" data-contador-valor="{{ total_notificacoes }}" data-agenda-nao-lidas="{{ nao_lidas }}" data-chat-nao-lidas="{{ chat_nao_lidas }}">
+<div class="topo-painel-topo" data-contador-valor="{{ total_notificacoes }}" data-agenda-nao-lidas="{{ nao_lidas }}" data-chat-nao-lidas="{{ chat_nao_lidas }}" data-silencio-ate="{{ silencio_ate or 0 }}">
   <b>Notificações</b>
   {% if nao_lidas %}
     <form method="post" action="{{ url('ler_notificacoes') }}" data-ler-todas><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ caminho_completo }}"><button class="btn tiny ghost" type="submit">Marcar todas como lidas</button><span data-notif-status role="status"></span></form>

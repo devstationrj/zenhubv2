@@ -137,6 +137,8 @@ export const ROTAS = {
   compartilhar_no_chat: "/chat/:pk/compartilhar/",
   // O sino (visoes/notificacoes.js): a pagina, o bloco do topo e os atalhos.
   notificacoes: "/notificacoes/",
+  preferencias_notificacoes: "/notificacoes/preferencias/",
+  adiar_notificacao: "/notificacoes/:pk/adiar/",
   ler_notificacoes: "/notificacoes/ler-todas/",
   // Avisos no celular (visoes/push.js): a chave publica, inscrever/soltar este aparelho.
   push_chave: "/push/chave/",

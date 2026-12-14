@@ -92,17 +92,46 @@ export async function notificar(banco, hub, contas, { tipo, texto, link = "" }, 
   return destino.length;
 }
 
+export async function preferencias(banco,usuarioId){
+ const p=await banco.um("SELECT silencio_ate,agrupar FROM core_notificacao_preferencia WHERE usuario_id=?",[usuarioId]);
+ return {silencio_ate:Number(p?.silencio_ate||0),agrupar:p?Boolean(p.agrupar):true};
+}
+export async function salvarPreferencias(banco,hub,usuarioId,{minutos=null,agrupar=null}){
+ const atual=await preferencias(banco,usuarioId),ate=minutos===null?atual.silencio_ate:minutos===0?0:Date.now()+minutos*60000;
+ await banco.executar("INSERT INTO core_notificacao_preferencia(usuario_id,silencio_ate,agrupar) VALUES (?,?,?) ON CONFLICT(usuario_id) DO UPDATE SET silencio_ate=excluded.silencio_ate,agrupar=excluded.agrupar",[usuarioId,ate,Number(agrupar??atual.agrupar)]);
+ hub?.publicar(assuntoDe(usuarioId));
+}
+export async function adiar(banco,hub,usuarioId,id,minutos,{tipos=null}={}){
+ const n=await banco.um(`SELECT id,tipo,link FROM core_notificacao WHERE usuario_id=? AND id=? AND lida=0 AND ${soTipos(tipos)}`,[usuarioId,id]);
+ if(!n||!(await visiveisPara(banco,usuarioId,[n])).length)return false;
+ const r=await banco.executar("UPDATE core_notificacao SET adiada_ate=? WHERE usuario_id=? AND id=? AND lida=0",[minutos?Date.now()+minutos*60000:0,usuarioId,id]);
+ if(r.alterados)hub?.publicar(assuntoDe(usuarioId));return Boolean(r.alterados);
+}
+export const categoriasNotificacao={ti_escalonamento:"Escalonamentos de TI",corp_prazo:"Prazos corporativos",corp_evento:"Ações corporativas",demanda:"Demandas",agenda:"Agenda"};
+const prioridadeTipo=t=>t==="ti_escalonamento"?0:t==="corp_prazo"?1:t==="corp_evento"?2:3;
+export function organizarCentral(linhas,{agrupar=true}={}){
+ const ordenadas=[...linhas].sort((a,b)=>Number(a.lida)-Number(b.lida)||prioridadeTipo(a.tipo)-prioridadeTipo(b.tipo)||b.id-a.id);
+ const grupos=new Map();
+ for(const n of ordenadas){
+  // Nunca agrupa avisos genéricos de registros diferentes (ex.: /agenda/).
+  const registro=/^\/(?:agenda\/\d+|demandas\/cartoes\/\d+|trabalho\/\d+|chamados\/\d+|chat\/reunioes\/[a-f0-9-]{36})\/$/.test(n.link);
+  const chave=agrupar&&registro?n.tipo+":"+n.link+":"+Number(n.lida):String(n.id);
+  if(!grupos.has(chave))grupos.set(chave,{id:n.id,nome:categoriasNotificacao[n.tipo],urgente:prioridadeTipo(n.tipo)<=1,lida:n.lida,itens:[]});
+  grupos.get(chave).itens.push(n);
+ }
+ return [...grupos.values()];
+}
 /** As ultimas notificacoes da conta (nao lidas primeiro). */
-export async function listar(banco, usuarioId, { limite = 30, tipos = null } = {}) {
+export async function listar(banco, usuarioId, { limite = 30, tipos = null, estado = "todos" } = {}) {
   const linhas = await banco.consultar(
-    `SELECT * FROM core_notificacao WHERE usuario_id = ? AND ${soTipos(tipos)} ORDER BY lida, id DESC`,
-    [usuarioId],
+    `SELECT * FROM core_notificacao WHERE usuario_id = ? AND ${soTipos(tipos)} AND ${estado==="adiadas"?"adiada_ate > ? AND lida=0":"adiada_ate <= ?"+(estado==="nao_lidas"?" AND lida=0":estado==="lidas"?" AND lida=1":"")} ORDER BY lida, id DESC`,
+    [usuarioId,Date.now()],
   );
-  return (await visiveisPara(banco, usuarioId, linhas)).slice(0, Number(limite)).map((n) => ({ ...n, lida: Boolean(n.lida) }));
+  return (await visiveisPara(banco, usuarioId, linhas)).slice(0, Number(limite)).map((n) => ({ ...n, lida: Boolean(n.lida),adiada_ate:Number(n.adiada_ate||0) }));
 }
 
 export async function naoLidas(banco, usuarioId, { tipos = null } = {}) {
-  const linhas = await banco.consultar(`SELECT id, tipo, link FROM core_notificacao WHERE usuario_id = ? AND ${soTipos(tipos)} AND lida = 0`, [usuarioId]);
+  const linhas = await banco.consultar(`SELECT id, tipo, link FROM core_notificacao WHERE usuario_id = ? AND ${soTipos(tipos)} AND lida = 0 AND adiada_ate<=?`, [usuarioId,Date.now()]);
   return (await visiveisPara(banco, usuarioId, linhas)).length;
 }
 
@@ -110,8 +139,8 @@ export async function naoLidas(banco, usuarioId, { tipos = null } = {}) {
 export async function marcarLidas(banco, hub, usuarioId, id = null, { tipos = null } = {}) {
   const filtro = soTipos(tipos);
   const linhas = await banco.consultar(
-    `SELECT id,tipo,link FROM core_notificacao WHERE usuario_id = ? AND lida = 0 AND ${filtro}` + (id !== null ? " AND id = ?" : ""),
-    id !== null ? [usuarioId,id] : [usuarioId],
+    `SELECT id,tipo,link FROM core_notificacao WHERE usuario_id = ? AND lida = 0 AND ${filtro}` + (id !== null ? " AND id = ?" : " AND adiada_ate<=?"),
+    id !== null ? [usuarioId,id] : [usuarioId,Date.now()],
   );
   const ids = (await visiveisPara(banco, usuarioId, linhas)).map(n=>n.id);
   if (!ids.length) return;
@@ -119,7 +148,7 @@ export async function marcarLidas(banco, hub, usuarioId, id = null, { tipos = nu
   await banco.transacao(async tx=>{
     for(let i=0;i<ids.length;i+=200){
       const lote=ids.slice(i,i+200);
-      await tx.executar(`UPDATE core_notificacao SET lida = 1 WHERE usuario_id = ? AND lida = 0 AND ${filtro} AND id IN (${lote.map(()=>"?").join(",")})`,[usuarioId,...lote]);
+      await tx.executar(`UPDATE core_notificacao SET lida = 1, adiada_ate=0 WHERE usuario_id = ? AND lida = 0 AND ${filtro} AND id IN (${lote.map(()=>"?").join(",")})`,[usuarioId,...lote]);
     }
   });
   if (hub) hub.publicar(assuntoDe(usuarioId));

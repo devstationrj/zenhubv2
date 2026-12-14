@@ -14,7 +14,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="apple-touch-icon" href="{{ estatico('img/icone-180.png') }}">
   <link rel="icon" type="image/png" sizes="192x192" href="{{ estatico('img/icone-192.png') }}">
-  {% if usuario %}<meta name="usuario-id" content="{{ usuario.id }}">{% endif %}
+  {% if usuario %}<meta name="usuario-id" content="{{ usuario.id }}"><meta name="zen-silencio-ate" content="{{ silencio_ate or 0 }}">{% endif %}
   <title>{{ titulo }} — Zen Plus</title>
   {# O tema (Dia, Noite ou Auto) entra antes do CSS, sem defer, para a página não piscar. #}
   <script src="{{ estatico('js/tema.js') }}"></script>

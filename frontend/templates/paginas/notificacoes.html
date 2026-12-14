@@ -2,12 +2,18 @@
 {# A página do sino: todas as notificações da conta. #}
 {% block conteudo %}
 <div class="sectionhead">
-  <p>Agenda compartilhada, demandas e chat não lido.</p>
+  <p>Central de notificações · acompanhe avisos e ações no seu alcance.</p>
   <div class="spacer"></div>
   {% if nao_lidas %}
     <form method="post" action="{{ url('ler_notificacoes') }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ url('notificacoes') }}"><button class="btn tiny" type="submit">Marcar todas como lidas</button></form>
   {% endif %}
 </div>
+<section class="panel zen-notif-controls"><header><h2>Preferências</h2></header><div class="body">
+<p class="tip">{% if silencio_ativo %}Modo silencioso ativo.{% else %}Modo silencioso desligado.{% endif %} Pausa sons e novos avisos de navegador e Web Push, sem apagar os registros nem alterar os lembretes externos.</p>
+<form method="post" action="{{ url('preferencias_notificacoes') }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><label class="field"><span>Modo silencioso</span><select name="minutos"><option value="0">Desligar</option><option value="30">30 minutos</option><option value="60">1 hora</option><option value="120">2 horas</option><option value="480">8 horas</option></select></label><button class="btn tiny" type="submit">Aplicar</button></form>
+<form method="post" action="{{ url('preferencias_notificacoes') }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="agrupar" value="{{ '0' if prefs.agrupar else '1' }}"><button class="btn tiny" type="submit" aria-pressed="{{ 'true' if prefs.agrupar else 'false' }}">{{ "Desagrupar por registro" if prefs.agrupar else "Agrupar por registro" }}</button></form>
+</div></section>
+<form class="panel zen-notif-controls" method="get"><div class="body"><label class="field"><span>Categoria</span><select name="categoria"><option value="">Todas</option>{% for c in categorias %}<option value="{{ c.id }}" {% if categoria == c.id %}selected{% endif %}>{{ c.nome }}</option>{% endfor %}</select></label><label class="field"><span>Situação</span><select name="estado">{% for e in [["todos","Todos"],["nao_lidas","Não lidas"],["lidas","Lidas"],["adiadas","Adiadas"]] %}<option value="{{ e[0] }}" {% if estado == e[0] %}selected{% endif %}>{{ e[1] }}</option>{% endfor %}</select></label><button class="btn tiny" type="submit">Filtrar</button></div></form>
 <div class="notif-pagina" data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="notificacoes:{{ usuario.id }}{% if ve_aba('chat') %} chat:{{ usuario.id }}{% endif %}">
   {% include "parciais/_notificacoes.html" %}
 </div>

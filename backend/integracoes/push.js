@@ -92,7 +92,7 @@ export function criarPush({ env, banco, registrar = console }) {
     async enviar(contas, dados) {
       const destino = [...new Set((contas ?? []).map(Number).filter((id) => Number.isInteger(id) && id > 0))];
       if (!ativo || !destino.length) return 0;
-      const inscricoes = await banco.consultar(`SELECT id, usuario_id, endpoint, p256dh, auth FROM core_pushinscricao WHERE usuario_id IN (${destino.map(() => "?").join(",")})`, destino);
+      const inscricoes = await banco.consultar(`SELECT i.id,i.usuario_id,i.endpoint,i.p256dh,i.auth FROM core_pushinscricao i WHERE i.usuario_id IN (${destino.map(() => "?").join(",")}) AND NOT EXISTS (SELECT 1 FROM core_notificacao_preferencia p WHERE p.usuario_id=i.usuario_id AND p.silencio_ate>?)`, [...destino,Date.now()]);
       if (!inscricoes.length) return 0;
       const corpo = JSON.stringify({
         titulo: String(dados.titulo ?? "Zen Plus").slice(0, 80),

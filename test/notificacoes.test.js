@@ -186,3 +186,31 @@ test("05.7.5: ler todas preserva aviso após perda temporária do vínculo com a
   assert.equal((await bia.get(`/notificacoes/${aviso.id}/abrir/`)).status,302);
   assert.equal(Number((await app.banco.um("SELECT lida FROM core_notificacao WHERE id=?",[aviso.id])).lida),1);
 });
+
+test("09.14: adiamento respeita titularidade, preserva não lida e reaparece após expirar",async()=>{
+ const item=await criar({titulo:"Aviso temporariamente adiado 09.14"});
+ const aviso=(await de(contas.bia)).find(n=>n.link===`/agenda/${item.id}/`);
+ await bia.get("/notificacoes/");
+ assert.equal((await caio.post(`/notificacoes/${aviso.id}/adiar/`,{minutos:"30"},fundo)).status,404);
+ assert.equal((await bia.post(`/notificacoes/${aviso.id}/adiar/`,{minutos:"30"},fundo)).status,204);
+ assert.doesNotMatch((await bia.get("/notificacoes/?parcial=sino")).texto,/Aviso temporariamente adiado 09.14/);
+ assert.match((await bia.get("/notificacoes/?estado=adiadas&categoria=agenda")).texto,/Aviso temporariamente adiado 09.14/);
+ assert.equal((await bia.post("/notificacoes/ler-todas/",{},fundo)).status,204);
+ assert.equal(Number((await app.banco.um("SELECT lida FROM core_notificacao WHERE id=?",[aviso.id])).lida),0);
+ await app.banco.executar("UPDATE core_notificacao SET adiada_ate=? WHERE id=?",[Date.now()-1,aviso.id]);
+ assert.match((await bia.get("/notificacoes/?estado=nao_lidas")).texto,/Aviso temporariamente adiado 09.14/);
+ assert.equal((await bia.post("/notificacoes/preferencias/",{minutos:"60",agrupar:"0"},fundo)).status,204);
+ assert.equal((await notificacoes.preferencias(app.banco,contas.bia)).agrupar,false);
+ assert.ok((await notificacoes.preferencias(app.banco,contas.bia)).silencio_ate>Date.now());
+ assert.equal((await notificacoes.preferencias(app.banco,contas.caio)).silencio_ate,0);
+ assert.equal((await bia.post("/notificacoes/preferencias/",{minutos:"99999"},fundo)).status,422);
+ assert.equal((await bia.post("/notificacoes/preferencias/",{minutos:"0"},fundo)).status,204);
+});
+test("09.14: agrupamento apenas por registro e situação, prioridade por tipo",()=>{
+ const base={tipo:"agenda",link:"/agenda/1/",lida:false};
+ const linhas=[{...base,id:1},{...base,id:2},{...base,id:3,lida:true},{...base,id:4,link:"/agenda/"},{...base,id:5,link:"/agenda/"},{...base,id:6,tipo:"ti_escalonamento",link:"/chamados/1/"}];
+ const grupos=notificacoes.organizarCentral(linhas);
+ assert.equal(grupos[0].id,6);assert.equal(grupos.length,5);
+ assert.deepEqual(grupos.find(g=>g.id===2).itens.map(n=>n.id),[2,1]);
+ assert.equal(notificacoes.organizarCentral(linhas,{agrupar:false}).length,6);
+});

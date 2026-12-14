@@ -8,6 +8,8 @@
 
   var gavetas = Array.prototype.slice.call(document.querySelectorAll("[data-gaveta]"));
   if (!gavetas.length) return;
+  var silencioAte=Number(document.querySelector('meta[name="zen-silencio-ate"]')?.content)||0;
+  function silencioso(){return silencioAte>Date.now();}
 
   function csrf() {
     var meta = document.querySelector('meta[name="csrf-token"]');
@@ -36,6 +38,7 @@
     var n = Number(topo.getAttribute("data-contador-valor")) || 0;
     var antes = g.ultimo === undefined ? n : g.ultimo;
     if (g.raiz.getAttribute("data-gaveta") === "sino") {
+      silencioAte=Number(topo.getAttribute("data-silencio-ate"))||0;
       var agenda = Number(topo.getAttribute("data-agenda-nao-lidas")) || 0;
       var chat = Number(topo.getAttribute("data-chat-nao-lidas")) || 0;
       var novaAgenda = g.agenda !== undefined && agenda > g.agenda;
@@ -124,7 +127,7 @@
     enviada: { tipo: "sine", volume: 0.07, notas: [[660, 0, 0.07], [990, 0.04, 0.1]] },
   };
   function tocar(nome) {
-    if (!somLigado) return;
+    if (!somLigado || silencioso()) return;
     var som = SONS[nome] || SONS.mensagem;
     try {
       var AC = window.AudioContext || window.webkitAudioContext;
@@ -150,7 +153,7 @@
   // O chat (chat.js) toca o "enviada" por aqui, para respeitar a mesma escolha de som.
   window.centralZenSom = tocar;
   function avisoDoNavegador(texto) {
-    if (!avisosLigados || document.visibilityState === "visible") return;
+    if (!avisosLigados || silencioso() || document.visibilityState === "visible") return;
     try {
       var n = new Notification("Zen Plus", { body: texto, tag: "central-zen", renotify: true });
       n.onclick = function () { window.focus(); n.close(); };

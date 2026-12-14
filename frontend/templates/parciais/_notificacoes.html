@@ -1,22 +1,11 @@
+{% macro aviso(n) %}
+<div class="zen-notif-item"><a href="{{ url('abrir_notificacao', n.id) }}"><span>{{ n.texto }}</span><small>{{ n.criado_em | data("l, d/m/Y H:i") }}</small></a>
+{% if not n.lida %}<form method="post" action="{{ url('adiar_notificacao', n.id) }}"><input type="hidden" name="_csrf" value="{{ csrf }}">{% if estado == "adiadas" %}<input type="hidden" name="minutos" value="0"><button class="btn tiny" type="submit">Reativar</button>{% else %}<label class="sr-only" for="adiar-{{ n.id }}">Adiar aviso</label><select id="adiar-{{ n.id }}" name="minutos"><option value="30">30 min</option><option value="60">1 hora</option><option value="240">4 horas</option><option value="1440">24 horas</option></select><button class="btn tiny" type="submit">Adiar</button>{% endif %}</form>{% endif %}
+</div>{% endmacro %}
 <ul class="notif-lista grande">
-  {% if nao_lidas or chat_nao_lidas %}<li class="zen-notif-section">Não lidas · requer atenção</li>{% endif %}
-  {% include "parciais/_notificacao_chat.html" %}
-  {% for n in notificacoes %}{% if not n.lida %}
-    <li class="notif {% if not n.lida %}nova{% endif %} tipo-{{ n.tipo }}">
-      <a href="{{ url('abrir_notificacao', n.id) }}">
-        <span class="notif-icone" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% if n.tipo == "demanda" or n.tipo == "corp_prazo" or n.tipo == "ti_escalonamento" or n.tipo == "corp_evento" %}<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6"/>{% else %}<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>{% endif %}</svg></span>
-        <span class="notif-texto"><span>{{ n.texto }}</span><small>{{ n.criado_em | data("l, d/m/Y H:i") }}</small></span>
-      </a>
-    </li>
-  {% endif %}{% endfor %}
-  {% if tem_lidas %}<li class="zen-notif-section">Já lidas</li>{% endif %}
-  {% for n in notificacoes %}{% if n.lida %}
-    <li class="notif {% if not n.lida %}nova{% endif %} tipo-{{ n.tipo }}">
-      <a href="{{ url('abrir_notificacao', n.id) }}">
-        <span class="notif-icone" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% if n.tipo == "demanda" or n.tipo == "corp_prazo" or n.tipo == "ti_escalonamento" or n.tipo == "corp_evento" %}<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6"/>{% else %}<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>{% endif %}</svg></span>
-        <span class="notif-texto"><span>{{ n.texto }}</span><small>{{ n.criado_em | data("l, d/m/Y H:i") }}</small></span>
-      </a>
-    </li>
-  {% endif %}{% endfor %}
-  {% if not (notificacoes | length) and not chat_nao_lidas %}<li class="empty">Você está em dia. Nenhuma notificação disponível.</li>{% endif %}
+{% if chat_visivel %}{% include "parciais/_notificacao_chat.html" %}{% endif %}
+{% for g in grupos %}<li class="zen-notif-group {% if not g.lida %}nova{% endif %}"><div class="zen-notif-label"><b>{{ g.nome }}</b>{% if g.urgente and not g.lida %}<span class="pill crit">Prioridade</span>{% endif %}<small>{{ "Lida" if g.lida else "Adiada" if estado == "adiadas" else "Não lida" }}</small></div>
+{% if g.itens.length > 1 %}<details><summary>{{ g.itens.length }} avisos do mesmo registro</summary>{% for n in g.itens %}{{ aviso(n) }}{% endfor %}</details>{% else %}{{ aviso(g.itens[0]) }}{% endif %}</li>
+{% else %}{% if not chat_visivel or not chat_nao_lidas %}<li class="empty">Nenhuma notificação neste recorte.</li>{% endif %}{% endfor %}
 </ul>
+<p class="tip">Mostrando até 100 avisos autorizados. Adiados voltam ao sino após o prazo quando a lista for atualizada.</p>

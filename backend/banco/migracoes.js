@@ -585,6 +585,13 @@ export const MIGRACOES = [
       "CREATE INDEX idx_cartao_dependencia_requisito ON core_cartao_dependencia(requisito_id)"
     ]);
   }},
+  {id:"0082_central_notificacoes",descricao:"Preferências individuais e adiamento temporário de avisos.",async aplicar(tx){
+    await tx.executarDdl([
+      "ALTER TABLE core_notificacao ADD COLUMN adiada_ate bigint NOT NULL DEFAULT 0",
+      "CREATE TABLE core_notificacao_preferencia (usuario_id integer PRIMARY KEY REFERENCES auth_user(id) ON DELETE CASCADE, silencio_ate bigint NOT NULL DEFAULT 0, agrupar integer NOT NULL DEFAULT 1 CHECK(agrupar IN (0,1)))",
+      "CREATE INDEX idx_notificacao_adiada ON core_notificacao(usuario_id,lida,adiada_ate)"
+    ]);
+  }},
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

@@ -217,10 +217,12 @@ export function criarApp(deps) {
     // O sino do topo: quantas notificacoes nao lidas (o balao do chat vem pelo bloco vivo).
     try {
       if (!somenteDados && req.usuario && !req.usuario.senha_provisoria && !req.query.parcial) {
-        const [agenda, chat] = await Promise.all([
+        const [agenda, chat, prefs] = await Promise.all([
           notificacoes.naoLidas(banco, req.usuario.id, { tipos: notificacoes.tiposVisiveis(req) }),
           req.veAba("chat") ? mensagensNaoLidas(banco, req.usuario) : 0,
+          notificacoes.preferencias(banco,req.usuario.id),
         ]);
+        res.locals.silencio_ate=prefs.silencio_ate;
         res.locals.sino_nao_lidas = agenda + (chat > 0 ? 1 : 0);
       } else res.locals.sino_nao_lidas = 0;
     } catch (erro) {
