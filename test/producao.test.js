@@ -155,3 +155,35 @@ describe("servidor em producao (atras do nginx)", () => {
     }
   });
 });
+
+
+test("10.04: configuração de origem fixa e integrações restritas ao domínio oficial",()=>{
+ const base={DEBUG:"False",SECRET_KEY:CHAVE_BOA,ALLOWED_HOSTS:"portal.zen.test",ZEN_PUBLIC_ORIGIN:"https://portal.zen.test"};
+ assert.equal(montarConfig(base).publicOrigin,"https://portal.zen.test");
+ assert.equal(montarConfig(base).appleAgendaOrigem,"https://portal.zen.test");
+ for(const origem of ["http://portal.zen.test","https://portal.zen.test:444","https://portal.zen.test:443","https://portal.zen.test/a","https://portal.zen.test?x=1","https://portal.zen.test/#x","https://user:pass@portal.zen.test","https://fora.zen.test","https://portal.zen.test."])assert.throws(()=>montarConfig({...base,ZEN_PUBLIC_ORIGIN:origem}),/ZEN_PUBLIC_ORIGIN/);
+ assert.throws(()=>montarConfig({...base,DEBUG:"True"}),/DEBUG/);
+ assert.throws(()=>montarConfig({...base,APPLE_AGENDA_ORIGIN:"https://hml.zen.test",ALLOWED_HOSTS:"portal.zen.test,hml.zen.test"}),/Apple Agenda/);
+ assert.equal(montarConfig({...base,APPLE_AGENDA_ENABLED:"0"}).appleAgendaOrigem,null);
+ const g={GOOGLE_AGENDA_ENABLED:"1",GOOGLE_AGENDA_CLIENT_ID:"cliente123456.apps.googleusercontent.com",GOOGLE_AGENDA_CLIENT_SECRET:"fixture",GOOGLE_AGENDA_TOKEN_KEY:randomBytes(32).toString("base64url")};
+ assert.throws(()=>montarConfig({...base,...g}),/Google Agenda/);
+ assert.throws(()=>montarConfig({...base,...g,GOOGLE_AGENDA_REDIRECT_URI:"https://hml.zen.test/contas/perfil/google-agenda/callback/"}),/Google Agenda/);
+ assert.ok(montarConfig({...base,...g,GOOGLE_AGENDA_REDIRECT_URI:"https://portal.zen.test/contas/perfil/google-agenda/callback/"}).googleAgenda);
+});
+test("10.04: origem oficial, alias, forwarded host, HTTPS e cookie isolado",async t=>{
+ const config=montarConfig({DEBUG:"False",SECRET_KEY:CHAVE_BOA,PORT:"0",HOST:"127.0.0.1",ALLOWED_HOSTS:"portal.zen.test,alias.zen.test",ZEN_PUBLIC_ORIGIN:"https://portal.zen.test"});
+ const s=await subir({config});t.after(()=>s.encerrar());
+ const n=s.navegador(),oficial={host:"portal.zen.test"},https={...oficial,"x-forwarded-proto":"https"};
+ const http=await n.get("/contas/entrar/?next=%2F",{cabecalhos:oficial});
+ assert.equal(http.status,301);assert.equal(http.local,"https://portal.zen.test/contas/entrar/?next=%2F");
+ const login=await n.get("/contas/entrar/",{cabecalhos:https});
+ assert.equal(login.status,200);assert.match(login.cabecalhos.get("strict-transport-security"),/max-age=31536000/);
+ assert.ok(login.cabecalhos.getSetCookie().some(c=>c.startsWith("__Host-sessao=")&&c.includes("Secure")&&!/Domain=/i.test(c)));
+ for(const headers of [{...https,host:"alias.zen.test"},{...https,host:"portal.zen.test:444"},{...https,"x-forwarded-host":"alias.zen.test"},{...https,"x-forwarded-host":"portal.zen.test,evil.test"}]){
+  const r=await n.get("/contas/entrar/",{cabecalhos:headers});assert.equal(r.status,421);assert.equal(r.cabecalhos.get("location"),null);assert.equal(r.cabecalhos.getSetCookie().length,0);
+ }
+ assert.equal((await n.get("/contas/entrar/",{cabecalhos:{...https,host:"evil.test"}})).status,400);
+ const post=await n.post("/contas/entrar/",{username:"fixture",password:"fixture"},{cabecalhos:oficial});
+ assert.equal(post.status,400);assert.equal(post.cabecalhos.get("location"),null);
+ assert.equal((await n.get("/saude/",{cabecalhos:{host:"10.0.0.7:10000"}})).status,200);
+});

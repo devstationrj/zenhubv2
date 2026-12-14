@@ -27,8 +27,16 @@ export function verificarHost(config) {
     permitidos.some((h) => h === "*" || h === host || (h.startsWith(".") && (host === h.slice(1) || host.endsWith(h))));
 
   return (req, res, next) => {
-    const host = semPorta(String(req.headers.host ?? "").toLowerCase());
+    const bruto=String(req.headers.host??"").toLowerCase();
+    const host=semPorta(bruto);
     if (!host || !vale(host)) return res.status(400).type("text/plain").send("Endereço não permitido.");
+    if(config.publicOrigin){
+      const oficial=new URL(config.publicOrigin).hostname;
+      const portas=req.protocol==="https"?[oficial,oficial+":443"]:[oficial,oficial+":80"];
+      const encaminhado=req.headers["x-forwarded-host"];
+      // Não mover sessão, token ICS ou callback OAuth entre origens.
+      if(!portas.includes(bruto)||(encaminhado!==undefined&&!portas.includes(String(encaminhado).toLowerCase())))return res.status(421).set("Cache-Control","no-store").type("text/plain").send("Utilize o endereço oficial da plataforma.");
+    }
     next();
   };
 }
@@ -59,6 +67,11 @@ export function cabecalhosDeSeguranca(config) {
   return (req, res, next) => {
     // Em producao o painel so fala HTTPS.
     if (config.producao && req.protocol !== "https") {
+      if(config.publicOrigin){
+        // Não reenviar POST nem outros métodos com credenciais por redirecionamento.
+        if(!["GET","HEAD"].includes(req.method)||!/^\/(?!\/)/.test(req.originalUrl)||/[\\\\\x00-\x20\x7f]/.test(req.originalUrl))return res.status(400).set("Cache-Control","no-store").type("text/plain").send("Conexão HTTPS obrigatória.");
+        return res.redirect(301,config.publicOrigin+req.originalUrl);
+      }
       return res.redirect(301, `https://${req.headers.host}${req.originalUrl}`);
     }
     res.set({

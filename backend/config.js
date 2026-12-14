@@ -50,6 +50,16 @@ export function configuracaoMeetGoogle(env={}){
   if(!/^[A-Za-z0-9_-]{10,180}\.apps\.googleusercontent\.com$/.test(clientId)||!/^AIza[A-Za-z0-9_-]{30,80}$/.test(apiKey)||!/^\d{6,20}$/.test(appId))return null;
   return {clientId,apiKey,appId};
 }
+// Origem única e explícita: nenhuma URL fornecida pelo cliente define o destino.
+function origemPublica(env,hosts){
+ const raw=String(env.ZEN_PUBLIC_ORIGIN||"").trim();
+ if(!raw)return null;
+ let u;
+ try{u=new URL(raw);}catch{throw Error("ZEN_PUBLIC_ORIGIN inválida.");}
+ const dns=/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+ if(!dns.test(u.hostname)||u.protocol!=="https:"||u.port||u.username||u.password||u.pathname!=="/"||u.search||u.hash||![u.origin,u.origin+"/"].includes(raw)||!hosts.includes(u.hostname))throw Error("ZEN_PUBLIC_ORIGIN exige domínio HTTPS exato presente em ALLOWED_HOSTS, sem porta, caminho ou credenciais.");
+ return u.origin;
+}
 export function montarConfig(env = process.env, raiz = RAIZ) {
   const debug = booleano(env.DEBUG, false);
   const producao = !debug;
@@ -84,6 +94,13 @@ export function montarConfig(env = process.env, raiz = RAIZ) {
   if(env.MFA_KEY&&!mfaKey)throw Error("MFA_KEY inválida: use 32 bytes aleatórios em base64url.");
   const meetFileKeys=configurarChavesMeet(env);
   const googleAgenda=configurarGoogleAgenda(env);
+  const publicOrigin=origemPublica(env,hostsPermitidos);
+  const appleAgendaOrigem=origemAgendaApple(env,hostsPermitidos,publicOrigin);
+  if(publicOrigin){
+    if(!producao)throw Error("ZEN_PUBLIC_ORIGIN exige DEBUG=False.");
+    if(env.GOOGLE_AGENDA_ENABLED==="1"&&(!googleAgenda||googleAgenda.redirect!==publicOrigin+"/contas/perfil/google-agenda/callback/"))throw Error("Google Agenda exige callback HTTPS na ZEN_PUBLIC_ORIGIN.");
+    if(env.APPLE_AGENDA_ENABLED!=="0"&&appleAgendaOrigem!==publicOrigin)throw Error("Apple Agenda exige a mesma ZEN_PUBLIC_ORIGIN.");
+  }
   if(producao){
     const usadas=new Set([segredo]);
     const adicionar=(chave)=>{
@@ -104,7 +121,8 @@ export function montarConfig(env = process.env, raiz = RAIZ) {
     meetMaxSfuRoom:configurarTetoSfu(env),
     meetGooglePicker: configuracaoMeetGoogle(env),
     googleAgenda,
-    appleAgendaOrigem: origemAgendaApple(env,hostsPermitidos),
+    publicOrigin,
+    appleAgendaOrigem,
     meetOriginais: env.MEET_ORIGINAIS_ENABLED==="1",
     mfaKey,
     mfaPiloto: Boolean(mfaKey && env.MFA_PILOTO==="1" && (debug || /^postgres(ql)?:/.test(env.DATABASE_URL||""))),
@@ -127,8 +145,8 @@ export function montarConfig(env = process.env, raiz = RAIZ) {
   };
 }
 
-function origemAgendaApple(env,hosts){
+function origemAgendaApple(env,hosts,publicOrigin){
  if(env.APPLE_AGENDA_ENABLED==="0")return null;
- const origem=String(env.APPLE_AGENDA_ORIGIN|| (env.RENDER_EXTERNAL_HOSTNAME?"https://"+env.RENDER_EXTERNAL_HOSTNAME:"")).trim();
+ const origem=String(env.APPLE_AGENDA_ORIGIN||publicOrigin|| (env.RENDER_EXTERNAL_HOSTNAME?"https://"+env.RENDER_EXTERNAL_HOSTNAME:"")).trim();
  try{const u=new URL(origem);return u.protocol==="https:"&&!u.username&&!u.password&&!u.port&&u.pathname==="/"&&!u.search&&!u.hash&&hosts.includes(u.hostname)?u.origin:null;}catch{return null;}
 }

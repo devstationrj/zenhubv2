@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { montarConfig } from "../backend/config.js";
 import { validarAmbiente, verificarBancoProducao } from "../backend/ambiente.js";
-const prod={ZEN_AMBIENTE:"prod",DEBUG:"False",SECRET_KEY:"s".repeat(48),DATABASE_URL:"postgres://corporativo_user:fixture@pg-corporativo/central",ZEN_PROD_DB_HOST:"pg-corporativo",ZEN_PROD_DB_NAME:"central",ZEN_PROD_DB_USER:"corporativo_user",MEDIA_ROOT:"/var/data/media"};
+const prod={ZEN_AMBIENTE:"prod",DEBUG:"False",SECRET_KEY:"s".repeat(48),DATABASE_URL:"postgres://corporativo_user:fixture@pg-corporativo/central",ZEN_PROD_DB_HOST:"pg-corporativo",ZEN_PROD_DB_NAME:"central",ZEN_PROD_DB_USER:"corporativo_user",MEDIA_ROOT:"/var/data/media",ZEN_PUBLIC_ORIGIN:"https://portal.zen.example",ALLOWED_HOSTS:"portal.zen.example"};
 const validar=(env,op)=>validarAmbiente(env,montarConfig(env),op);
 test("10.01: DEV/HML/PROD independentes de DEBUG e entradas incompatíveis",()=>{
  assert.equal(validar({DEBUG:"True"}),"dev");
@@ -42,4 +42,12 @@ test("10.01: verificação somente leitura bloqueia marcas e contas demo antes d
  await verificarBancoProducao(fake(null,[{username:"colaborador",email:""}]));
  await verificarBancoProducao({dialeto:"postgres",um:async()=>({contas:null,configuracao:null})});
  await assert.rejects(verificarBancoProducao({dialeto:"sqlite"}),/PostgreSQL/);
+});
+
+
+test("10.04: PROD exige domínio oficial sem aliases e separado de HML",()=>{
+ assert.throws(()=>validar({...prod,ZEN_PUBLIC_ORIGIN:""}),/ZEN_PUBLIC_ORIGIN/);
+ assert.throws(()=>validar({...prod,ZEN_PUBLIC_ORIGIN:"https://hml.zen.example",ALLOWED_HOSTS:"hml.zen.example"}),/homologação/);
+ assert.throws(()=>validar({...prod,ALLOWED_HOSTS:"portal.zen.example,.zen.example"}),/aliases/);
+ assert.equal(validar({...prod,RENDER_EXTERNAL_HOSTNAME:"zenhub-prod.onrender.com"}),"prod");
 });

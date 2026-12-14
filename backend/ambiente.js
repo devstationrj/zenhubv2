@@ -40,6 +40,10 @@ export function validarAmbiente(env,config,{entrada="servidor",comando=null}={})
   return ambiente;
  }
  if(config.debug)throw Error("PROD exige DEBUG=False.");
+ if(!config.publicOrigin)throw Error("PROD exige ZEN_PUBLIC_ORIGIN aprovada.");
+ const oficial=new URL(config.publicOrigin).hostname;
+ if(oficial==="central-zen-ux-ui.onrender.com"||oficial.endsWith(".localhost")||/(?:^|[.-])(?:hml|demo|dev|teste|test)(?:[.-]|$)/i.test(oficial))throw Error("Origem de homologação/desenvolvimento proibida em PROD.");
+ if(config.hostsPermitidos.some(h=>h!==oficial&&h!==String(env.RENDER_EXTERNAL_HOSTNAME||"").trim().toLowerCase()))throw Error("PROD permite apenas host oficial e hostname exato do Render, sem aliases ou curingas.");
  if(env.DEMO_PASSWORD||env.DEMO_ADMIN_PASSWORD)throw Error("PROD não aceita credenciais de demonstração.");
  if(comando==="popular-inicial")throw Error("Carga inicial de exemplo proibida em PROD.");
  const db=postgres(config.bancoUrl);
