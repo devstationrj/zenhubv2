@@ -15,7 +15,7 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
  await mkdir(out,{recursive:true});
  const results=[],failures=[],interactions=[];
  const plans=[
-  {user:"demo.admin",routes:[["visao","/"],["organograma","/equipe/"],["agenda","/agenda/"],["demandas","/demandas/"],["projetos","/projetos/"],["arquivos","/arquivos/"],["chat","/chat/"],["reunioes","/chat/reunioes/"],["notificacoes","/notificacoes/"],["administracao","/administracao/"],["monitoramento","/administracao/monitoramento/"],["perfil","/contas/perfil/"],["perfis-setoriais","/administracao/perfis-setoriais/"],["acesso-efetivo","/administracao/acesso-efetivo/"]]},
+  {user:"demo.admin",routes:[["visao","/"],["organograma","/equipe/"],["agenda","/agenda/"],["demandas","/demandas/"],["projetos","/projetos/"],["arquivos","/arquivos/"],["chat","/chat/"],["reunioes","/chat/reunioes/"],["notificacoes","/notificacoes/"],["administracao","/administracao/"],["monitoramento","/administracao/monitoramento/"],["perfil","/contas/perfil/"],["onboarding","/primeiros-passos/"],["perfis-setoriais","/administracao/perfis-setoriais/"],["acesso-efetivo","/administracao/acesso-efetivo/"]]},
   {user:"demo.marketing",routes:[["trabalho","/trabalho/"],["nova-solicitacao","/trabalho/?aba=nova"],["aprovacoes","/trabalho/?aba=aprovacoes"],["conhecimento","/conhecimento/"],["chamados","/chamados/"],["meu-dia","/meu-dia/"],["metricas","/metricas/"],["influenciadores","/influenciadores/"]]},
   {user:"demo.diretoria",routes:[["insights","/insights/"],["wiki-diretoria","/conhecimento/"]]},
   {user:"demo.financeiro",routes:[["trabalho-financeiro","/trabalho/"],["wiki-financeiro","/conhecimento/"]]},
@@ -48,6 +48,17 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
     }
     await page.locator("main").first().waitFor({state:"visible"});
     if(name==="meu-dia"){assert.equal(await page.locator("main .zen-home-intro").count(),1);assert.ok(await page.locator("main .zen-home-stat").count()>=3);}
+    if(name==="onboarding"){
+     const progresso=page.getByRole("progressbar",{name:"Progresso dos primeiros passos"});
+     assert.equal(await progresso.count(),1);
+     const revisao=page.getByRole("button",{name:"Confirmar revisão: Revisar meu perfil"});
+     assert.equal(await revisao.count(),1);
+     await page.setViewportSize({width:320,height:720});
+     await revisao.focus();
+     assert.ok(await revisao.evaluate(el=>{const c=getComputedStyle(el);return c.outlineStyle!=="none"&&parseFloat(c.outlineWidth)>=2;}),"Foco visível no checklist");
+     assert.ok(await revisao.evaluate(el=>el.getBoundingClientRect().height>=44),"Controle móvel com alvo de 44px");
+     await page.setViewportSize({width:1920,height:1080});
+    }
     if(name==="perfil"){
      assert.equal(await page.locator("main #integracoes-calendario.perfil-integracoes").count(),1,"Integrações dentro do conteúdo principal");
      assert.equal(await page.locator("main #perfil-aniversario").count(),1,"Aniversário dentro do conteúdo principal");

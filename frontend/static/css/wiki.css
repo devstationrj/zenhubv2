@@ -46,3 +46,9 @@
 .wiki-modelos [hidden]{display:none!important}
 #wiki-publicar{scroll-margin-top:90px}
 @media(max-width:760px){.wiki-library{grid-template-columns:minmax(0,1fr)}.wiki-spaces .body{display:flex;flex-wrap:wrap}}
+
+/* 09.17: acesso às regiões de rolagem sem mouse. */
+.wiki-render :is(pre,.wiki-table-scroll){max-inline-size:100%;min-inline-size:0;overscroll-behavior-x:contain}
+.wiki-render :is(pre,.wiki-table-scroll):focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.wiki-render td,.wiki-render th{overflow-wrap:anywhere}
+@media(max-width:480px){.wiki-library .zen-search-form>*{min-inline-size:0;max-inline-size:100%}.wiki-modelos select{max-inline-size:100%}.wiki-guide dl{grid-template-columns:minmax(0,1fr)}.wiki-guide dt{font-weight:600}.wiki-guide dd{margin-block-end:8px}}

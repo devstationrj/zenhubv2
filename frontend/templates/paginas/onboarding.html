@@ -2,7 +2,7 @@
 {% block conteudo %}
 <section class="panel zen-onboarding-summary"><header><h2>Seu progresso</h2><span class="pill">{{ onboarding.percentual }}%</span></header><div class="body">
 <p>{{ onboarding.feitos }} de {{ onboarding.total }} passos concluídos{% if onboarding.setor %} · {{ onboarding.setor }}{% endif %}</p>
-<progress value="{{ onboarding.feitos }}" max="{{ onboarding.total }}" aria-label="Progresso dos primeiros passos"></progress>
+<progress value="{{ onboarding.feitos }}" max="{{ onboarding.total }}" aria-label="Progresso dos primeiros passos">{{ onboarding.percentual }}%</progress>
 <p class="tip">Este checklist é pessoal e orientativo. Confirmar um passo não altera permissões nem certifica a segurança da sua conta.</p>
 <div class="zen-onboarding-actions"><form method="post" action="{{ url('onboarding') }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="{{ 'mostrar' if onboarding.oculto else 'ocultar' }}"><button class="btn zen-action-secondary" type="submit">{{ "Mostrar guia no Início" if onboarding.oculto else "Ocultar guia do Início" }}</button></form>
 <form method="post" action="{{ url('onboarding') }}" data-confirmar="Reiniciar as confirmações pessoais? As leituras da WikiZen serão preservadas."><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="reiniciar"><button class="btn zen-action-secondary" type="submit">Reiniciar checklist pessoal</button></form><a class="btn" href="{{ url('visao_geral') }}">Voltar ao Início</a></div>

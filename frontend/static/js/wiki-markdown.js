@@ -27,11 +27,11 @@ export function renderWikiMarkdown(value,{indice=null}={}){
  const special=j=>!lines[j]?.trim()||fence(lines[j])||heading(lines[j])||hr(lines[j])||quote(lines[j])||marker(lines[j])||tableAt(j);
  while(i<lines.length){
   const s=lines[i];if(!s.trim()){i++;continue;}
-  if(fence(s)){const code=[];i++;while(i<lines.length&&!/^\s*\x60{3,}\s*$/.test(lines[i]))code.push(lines[i++]);if(i<lines.length)i++;out.push("<pre><code>"+esc(code.join("\n"))+"</code></pre>");continue;}
+  if(fence(s)){const code=[];i++;while(i<lines.length&&!/^\s*\x60{3,}\s*$/.test(lines[i]))code.push(lines[i++]);if(i<lines.length)i++;out.push('<pre tabindex="0" role="region" aria-label="Bloco de código com rolagem"><code>'+esc(code.join("\n"))+"</code></pre>");continue;}
   const h=heading(s);if(h){const level=h[1].length,id=indice?"wiki-secao-"+(indice.length+1):null;if(indice)indice.push({id,nivel:level,titulo:h[2]});out.push("<h"+level+(id?' id="'+id+'"':"")+">"+inline(h[2])+"</h"+level+">");i++;continue;}
   if(hr(s)){out.push("<hr>");i++;continue;}
   if(tableAt(i)){const head=cells(s);i+=2;const rows=[];while(i<lines.length&&lines[i].includes("|")&&lines[i].trim()&&cells(lines[i]).length===head.length)rows.push(cells(lines[i++]));
-   out.push('<div class="wiki-table-scroll"><table><thead><tr>'+head.map(v=>"<th>"+inline(v)+"</th>").join("")+"</tr></thead><tbody>"+rows.map(row=>"<tr>"+row.map(v=>"<td>"+inline(v)+"</td>").join("")+"</tr>").join("")+"</tbody></table></div>");continue;}
+   out.push('<div class="wiki-table-scroll" role="region" aria-label="Tabela do artigo com rolagem horizontal" tabindex="0"><table><thead><tr>'+head.map(v=>'<th scope="col">'+inline(v)+"</th>").join("")+"</tr></thead><tbody>"+rows.map(row=>"<tr>"+row.map(v=>"<td>"+inline(v)+"</td>").join("")+"</tr>").join("")+"</tbody></table></div>");continue;}
   if(quote(s)){const q=[];while(i<lines.length&&quote(lines[i]))q.push(inline(quote(lines[i++])[1]));out.push("<blockquote>"+q.join("<br>")+"</blockquote>");continue;}
   const m=marker(s);if(m){const ordered=/^\d/.test(m[1]),tag=ordered?"ol":"ul",items=[];while(i<lines.length){const n=marker(lines[i]);if(!n||/^\d/.test(n[1])!==ordered)break;const task=/^\[([ xX])\]\s+(.*)$/.exec(n[2]);items.push("<li>"+(task?(task[1]===" "?"☐ ":"☑ ")+inline(task[2]):inline(n[2]))+"</li>");i++;}out.push("<"+tag+">"+items.join("")+"</"+tag+">");continue;}
   const paragraph=[inline(s)];i++;while(i<lines.length&&!special(i))paragraph.push(inline(lines[i++]));out.push("<p>"+paragraph.join("<br>")+"</p>");

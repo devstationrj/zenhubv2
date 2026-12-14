@@ -899,3 +899,31 @@ html[data-zen-density="compact"] .area-trabalho :is(.corp-kpis,.ti-kpis) .zen-kp
 .zen-onboarding-row a{color:var(--accent-ink);text-decoration:underline}
 .zen-onboarding-preferencias{display:flex;flex-wrap:wrap;gap:8px}.zen-onboarding-preferencias .tip{flex-basis:100%}
 #preferencias{scroll-margin-top:90px}
+
+/* 09.17: foco visível e reflow dirigidos aos fluxos 09.11–09.16.
+   Não alterar dimensões das salas, controles de mídia ou áreas de desenho. */
+.area-trabalho :is(.wiki-library,.wiki-render,.wiki-editor,.wiki-form-actions,.zen-board-view,.quadro-filtros,.zen-notif-controls,.zen-notif-group,.zen-onboarding-summary,.zen-onboarding-panel,.zen-search-form) :is(a[href],button,input,select,textarea,summary,[tabindex="0"]):focus-visible,
+.area-trabalho :is(.board.quadro-pessoal,.zen-board-table-wrap,.zen-board-calendar-scroll):focus-visible{
+ outline:2px solid var(--ink);outline-offset:2px;box-shadow:0 0 0 2px var(--surface)
+}
+.area-trabalho :is(.zen-onboarding-panel,.zen-onboarding-summary,.zen-notif-group,.wiki-library) :is(a:not(.btn),summary){text-decoration:underline;text-underline-offset:3px}
+.area-trabalho .zen-board-calendar-grid .zen-calendar-status{display:block;font-size:11px;font-weight:600;text-decoration:none}
+.area-trabalho :is(.zen-board-table-wrap,.zen-board-calendar-scroll){overscroll-behavior-x:contain}
+.area-trabalho :is(.zen-notif-controls,.zen-notif-item,.zen-onboarding-actions,.zen-onboarding-row,.wiki-modelos) :is(form,.field){min-inline-size:0;max-inline-size:100%}
+.area-trabalho :is(.zen-notif-controls,.zen-notif-item,.zen-onboarding-actions,.zen-onboarding-row,.wiki-modelos,.quadro-filtros) :is(select,input,button){max-inline-size:100%}
+.area-trabalho :is(.zen-onboarding-summary,.zen-onboarding-panel,.zen-notif-controls,.zen-notif-group,.wiki-library,.zen-board-list,.zen-board-calendar) .body{overflow-wrap:anywhere}
+@media(max-width:700px){
+ .area-trabalho :is(.zen-onboarding-actions,.zen-onboarding-row,.zen-onboarding-preferencias,.zen-notif-controls,.zen-notif-item,.wiki-form-actions,.wiki-modelos,.quadro-filtros) :is(.btn,select,input:not([type="hidden"])){min-block-size:44px;white-space:normal}
+ .area-trabalho :is(.zen-onboarding-actions,.zen-onboarding-preferencias,.zen-notif-controls,.wiki-form-actions) .btn{max-inline-size:100%;text-align:center;overflow-wrap:anywhere}
+ .area-trabalho .quadro-filtros{flex-wrap:wrap;max-inline-size:100%;min-inline-size:0}
+ .area-trabalho .quadro-filtros :is(select,input){min-inline-size:0;flex:1 1 130px}
+ .area-trabalho .zen-board-view{padding:4px}
+}
+@media(prefers-reduced-motion:reduce){
+ .area-trabalho :is(.zen-onboarding-panel,.zen-onboarding-summary,.zen-notif-group,.zen-notif-controls,.wiki-editor,.wiki-library,.zen-board-view,.quadro-filtros) *,
+ .area-trabalho :is(.zen-onboarding-panel,.zen-onboarding-summary,.zen-notif-group,.zen-notif-controls,.wiki-editor,.wiki-library,.zen-board-view,.quadro-filtros){scroll-behavior:auto!important;animation:none!important;transition:none!important}
+}
+@media(forced-colors:active){
+ .area-trabalho :is(a[href],button,input,select,textarea,summary,[tabindex="0"]):focus-visible{outline:2px solid Highlight!important;outline-offset:2px}
+ .area-trabalho .zen-calendar-day a{border:1px solid LinkText}
+}

@@ -56,7 +56,7 @@
 {% endif %}
 
 {% if visualizacao == "kanban" %}<p class="quadro-dica-mouse">{% if pode_mexer %}Arraste os cartões para organizar.{% if not lista_restrita %} Para mover uma coluna inteira, arraste pela alça de pontos no cabeçalho.{% endif %} {% endif %}Para navegar para os lados, segure e puxe o fundo do quadro.</p>
-<div class="board quadro-pessoal" data-quadro="lista" data-ordem
+<div class="board quadro-pessoal" role="region" aria-label="Quadro Kanban com rolagem horizontal" tabindex="0" data-quadro="lista" data-ordem
      data-navegar-quadro
      data-listas-arquivadas="{% if filtros.estado == 'arquivados' %}1{% else %}0{% endif %}"
      {% if cores_do_menu | length %}data-menu-cores="{{ cores_do_menu | dump }}"{% endif %}
