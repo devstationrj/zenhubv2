@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf }}">
   {# Instalável na tela inicial (26/10/2026): é o que o iPhone exige para entregar os avisos (Web Push). #}
-  {% if not senha_provisoria %}<link rel="manifest" href="{{ url('manifesto') }}">{% endif %}
+  {% if not senha_provisoria and not mfa_obrigatorio %}<link rel="manifest" href="{{ url('manifesto') }}">{% endif %}
   <meta name="theme-color" content="#101114">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -18,7 +18,7 @@
   <title>{{ titulo }} — Zen Plus</title>
   {# O tema (Dia, Noite ou Auto) entra antes do CSS, sem defer, para a página não piscar. #}
   <script src="{{ estatico('js/tema.js') }}"></script>
-  {% if usuario and not senha_provisoria and ve_aba("chat") %}<script src="{{ estatico('js/chamada-toque.js') }}"></script>{% endif %}
+  {% if usuario and not senha_provisoria and not mfa_obrigatorio and ve_aba("chat") %}<script src="{{ estatico('js/chamada-toque.js') }}"></script>{% endif %}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   {# Uma família só: DM Sans, para tudo. #}
@@ -31,15 +31,15 @@
   {% if aba == "equipe" or aba == "administracao" %}<link rel="stylesheet" href="{{ estatico('css/organograma.css') }}">{% endif %}
   {% if aba == "administracao" %}<link rel="stylesheet" href="{{ estatico('css/administracao.css') }}">{% endif %}
   {# CSS próprio de uma tela só (hoje, o Tailwind da Visão geral): vem depois, para valer sobre o do painel. #}
-  {% if usuario and not senha_provisoria and ve_aba("chat") %}<link rel="stylesheet" href="{{ estatico('css/chat-rapido.css') }}">{% endif %}
+  {% if usuario and not senha_provisoria and not mfa_obrigatorio and ve_aba("chat") %}<link rel="stylesheet" href="{{ estatico('css/chat-rapido.css') }}">{% endif %}
   {% block estilos %}{% endblock %}
   <link rel="stylesheet" href="{{ estatico('css/zen-ux-v2.css') }}">
-  {% if usuario and not senha_provisoria %}<link rel="stylesheet" href="{{ estatico('css/zen-executive.css') }}">{% endif %}
+  {% if usuario and not senha_provisoria and not mfa_obrigatorio %}<link rel="stylesheet" href="{{ estatico('css/zen-executive.css') }}">{% endif %}
   {% if paleta_css %}<style>{{ paleta_css | safe }}</style>{% endif %}
 </head>
 <body class="area-trabalho {% block classe_da_pagina %}{% endblock %}" data-area="{{ aba }}"{% if ajustes_imagens and ajustes_imagens != "{}" %} data-ajustes="{{ ajustes_imagens }}"{% endif %}>
 
-{% if usuario and not senha_provisoria %}
+{% if usuario and not senha_provisoria and not mfa_obrigatorio %}
 {#
   O esqueleto (21/10/2026, "moldura e folha"): a barra lateral e a
   barra do topo formam um L na cor do fundo, sem linha entre elas; a tela vive numa
@@ -102,7 +102,7 @@
 
       {% block conteudo %}{% endblock %}
 
-{% if usuario and not senha_provisoria %}
+{% if usuario and not senha_provisoria and not mfa_obrigatorio %}
     </div>
   </main>
   </div>
@@ -111,7 +111,7 @@
 </main>
 {% endif %}
 
-{% if usuario and not senha_provisoria %}
+{% if usuario and not senha_provisoria and not mfa_obrigatorio %}
       {# O atalho existe fora do módulo Chat; Reuniões e Arquivos de reuniões têm navegação própria. #}
       {% if ve_aba("chat") and (aba != "chat" or titulo == "Reuniões" or titulo == "Materiais de reuniões" or titulo == "Histórico de apresentações") %}
       <div class="topo-gaveta zen-chat-flutuante" data-gaveta="chat">
@@ -127,10 +127,10 @@
       {% endif %}
 
 {% endif %}
-{% if usuario and not senha_provisoria %}{% include "parciais/_zen_comandos.html" %}{% include "parciais/_zen_painel_lateral.html" %}<script src="{{ estatico('js/zen-painel-lateral.js') }}" defer></script><script src="{{ estatico('js/zen-ux-v2.js') }}" defer></script><script src="{{ estatico('js/zen-ux-fluxos.js') }}" defer></script>{% endif %}
+{% if usuario and not senha_provisoria and not mfa_obrigatorio %}{% include "parciais/_zen_comandos.html" %}{% include "parciais/_zen_painel_lateral.html" %}<script src="{{ estatico('js/zen-painel-lateral.js') }}" defer></script><script src="{{ estatico('js/zen-ux-v2.js') }}" defer></script><script src="{{ estatico('js/zen-ux-fluxos.js') }}" defer></script>{% endif %}
 <script src="{{ estatico('js/cartoes.js') }}" defer></script>
 <script src="{{ estatico('js/paginas.js') }}" defer></script>
-{% if usuario and not senha_provisoria %}<script src="{{ estatico('js/tempo-real.js') }}" defer></script>
+{% if usuario and not senha_provisoria and not mfa_obrigatorio %}<script src="{{ estatico('js/tempo-real.js') }}" defer></script>
 {# Os botões de adicionar, editar e excluir (frontend/fonte/acoes.jsx). #}
 <script src="{{ estatico('js/acoes-react.js') }}" defer></script>
 {# Escrever direto na tela: foco ao abrir, Enter salva e deixa pronto para o próximo; e o gancho do botão direito. #}
@@ -157,8 +157,8 @@
 {% if aba == "influenciadores" %}<script src="{{ estatico('js/previa.js') }}" defer></script>{% endif %}
 {# O mosaico e a esteira do Mural (frontend/fonte/mural.jsx). #}
 {% if aba == "mural" %}<script src="{{ estatico('js/mural-react.js') }}" defer></script>{% endif %}
-{% if usuario and not senha_provisoria %}<script src="{{ estatico('js/topo.js') }}" defer></script>{% endif %}
-{% if usuario and not senha_provisoria and ve_aba("chat") %}<script src="{{ estatico('js/chat-rapido.js') }}" defer></script><script src="{{ estatico('js/chat-setores.js') }}" defer></script><script src="{{ estatico('js/chamada-entrada.js') }}" defer></script><script src="{{ estatico('js/reuniao-janela.js') }}" defer></script>{% endif %}
+{% if usuario and not senha_provisoria and not mfa_obrigatorio %}<script src="{{ estatico('js/topo.js') }}" defer></script>{% endif %}
+{% if usuario and not senha_provisoria and not mfa_obrigatorio and ve_aba("chat") %}<script src="{{ estatico('js/chat-rapido.js') }}" defer></script><script src="{{ estatico('js/chat-setores.js') }}" defer></script><script src="{{ estatico('js/chamada-entrada.js') }}" defer></script><script src="{{ estatico('js/reuniao-janela.js') }}" defer></script>{% endif %}
 <script src="{{ estatico('js/perfil.js') }}" defer></script>
 </body>
 </html>

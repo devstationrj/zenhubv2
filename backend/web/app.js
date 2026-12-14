@@ -8,6 +8,7 @@ import path from "node:path";
 import express from "express";
 
 import { carregarAcessoEfetivo } from "./acesso-efetivo.js";
+import { exigeMfaInstitucional } from "./mfa-institucional.js";
 import { abasDoCaminho, primeiroDestino } from "./acesso-abas.js";
 import { registrarErroWeb } from "./auditoria.js";
 import { criarServicos } from "../dominio/servicos.js";
@@ -133,6 +134,19 @@ export function criarApp(deps) {
     return res.redirect(303, ROTAS.senha_propria);
   });
 
+  // Senha pessoal primeiro; depois, cadastro obrigatório de 2FA privilegiado.
+  // Não liberar dados, mídia, SSE ou mutações antes da confirmação do autenticador.
+  app.use(async(req,res,next)=>{
+    if(!req.usuario||req.usuario.senha_provisoria||!await exigeMfaInstitucional(banco,config,req.usuario))return next();
+    req.mfaObrigatorio=true;
+    res.set("Cache-Control","private, no-store");
+    const cadastro=req.method==="GET"&&req.path==="/contas/2fa/"||
+      req.method==="POST"&&["/contas/2fa/iniciar/","/contas/2fa/ativar/",ROTAS.sair].includes(req.path);
+    if(cadastro)return next();
+    if(req.path===ROTAS.eventos||ehChamadaDeFundo(req)||!["GET","HEAD"].includes(req.method))return res.status(403).json({ok:false,erro:"Configure a autenticação em duas etapas antes de continuar."});
+    return res.redirect(303,"/contas/2fa/");
+  });
+
   // Contas de TV nunca recebem as rotas ou os metadados do portal normal.
   // A marca permanece mesmo após revogação: não existe retorno implícito a privilégios antigos.
   app.use(async (req,res,next)=>{
@@ -164,8 +178,11 @@ export function criarApp(deps) {
 
   // O que toda tela precisa saber de quem esta olhando.
   app.use(async (req, res, next) => {
-    if(req.tvDedicada){
-      req.corp={setor:req.tvDedicada.setor,papel:"gestor"};
+    if(req.tvDedicada||req.mfaObrigatorio){
+      req.corp=req.mfaObrigatorio?null:{setor:req.tvDedicada.setor,papel:"gestor"};
+      res.locals.mfa_obrigatorio=Boolean(req.mfaObrigatorio);
+      res.locals.pode_administrar=false;
+      res.locals.pode_editar=false;
       req.veAba=()=>false;
       res.locals.csrf=req.sessao?.csrf??"";
       res.locals.usuario=req.usuario;

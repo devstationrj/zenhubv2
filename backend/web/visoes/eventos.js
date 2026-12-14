@@ -7,6 +7,7 @@
 import { podeEditar } from "../../dominio/permissoes.js";
 import { carregarUsuario } from "../../dominio/contas.js";
 import { carregarAcessoEfetivo } from "../acesso-efetivo.js";
+import { exigeMfaInstitucional } from "../mfa-institucional.js";
 import { instanteParaBanco } from "../../dominio/tempo.js";
 import { alcanceDaAgenda, detalheDoItem } from "../../dominio/consultas.js";
 import * as chat from "../../dominio/chat.js";
@@ -84,7 +85,7 @@ export function registrarEventos(app, ctx) {
       const sessao = await ctx.banco.um("SELECT usuario_id, expira_em FROM sessoes WHERE id_hash = ?", [req.sessao.idHash]);
       if (!sessao || sessao.usuario_id !== req.usuario.id || sessao.expira_em <= instanteParaBanco(new Date())) return false;
       const usuario = await carregarUsuario(ctx.banco, req.usuario.id);
-      if (!usuario?.is_active || usuario.senha_provisoria) return false;
+      if (!usuario?.is_active || usuario.senha_provisoria || await exigeMfaInstitucional(ctx.banco,ctx.config,usuario)) return false;
       const acesso = await carregarAcessoEfetivo(ctx.banco, usuario);
       if(acesso.bloqueado)return false;
       const ve = acesso.ve;

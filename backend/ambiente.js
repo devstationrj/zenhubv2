@@ -41,6 +41,7 @@ export function validarAmbiente(env,config,{entrada="servidor",comando=null}={})
  }
  if(config.debug)throw Error("PROD exige DEBUG=False.");
  if(!config.publicOrigin)throw Error("PROD exige ZEN_PUBLIC_ORIGIN aprovada.");
+ if(!config.mfaKey||!config.mfaPiloto||new Set(config.mfaKey).size<8)throw Error("PROD exige MFA_KEY independente e MFA_PILOTO=1 em PostgreSQL.");
  const oficial=new URL(config.publicOrigin).hostname;
  if(oficial==="central-zen-ux-ui.onrender.com"||oficial.endsWith(".localhost")||/(?:^|[.-])(?:hml|demo|dev|teste|test)(?:[.-]|$)/i.test(oficial))throw Error("Origem de homologação/desenvolvimento proibida em PROD.");
  if(config.hostsPermitidos.some(h=>h!==oficial&&h!==String(env.RENDER_EXTERNAL_HOSTNAME||"").trim().toLowerCase()))throw Error("PROD permite apenas host oficial e hostname exato do Render, sem aliases ou curingas.");
