@@ -123,11 +123,22 @@ export function organizarCentral(linhas,{agrupar=true}={}){
 }
 /** As ultimas notificacoes da conta (nao lidas primeiro). */
 export async function listar(banco, usuarioId, { limite = 30, tipos = null, estado = "todos" } = {}) {
-  const linhas = await banco.consultar(
-    `SELECT * FROM core_notificacao WHERE usuario_id = ? AND ${soTipos(tipos)} AND ${estado==="adiadas"?"adiada_ate > ? AND lida=0":"adiada_ate <= ?"+(estado==="nao_lidas"?" AND lida=0":estado==="lidas"?" AND lida=1":"")} ORDER BY lida, id DESC`,
-    [usuarioId,Date.now()],
-  );
-  return (await visiveisPara(banco, usuarioId, linhas)).slice(0, Number(limite)).map((n) => ({ ...n, lida: Boolean(n.lida),adiada_ate:Number(n.adiada_ate||0) }));
+  const max=Number(limite);
+  if(!Number.isSafeInteger(max)||max<=0)return [];
+  const filtro=estado==="adiadas"?"adiada_ate > ? AND lida=0":"adiada_ate <= ?"+(estado==="nao_lidas"?" AND lida=0":estado==="lidas"?" AND lida=1":"");
+  const base=`SELECT * FROM core_notificacao WHERE usuario_id = ? AND ${soTipos(tipos)} AND ${filtro}`;
+  const instante=Date.now(),lote=Math.min(128,Math.max(32,max)),visiveis=[];
+  let cursor=null;
+  // Limitar candidatos, não avisos autorizados. Continuar depois de uma página
+  // inteiramente revogada; preservar a ordem lida,id sem OFFSET nem teto de histórico.
+  while(visiveis.length<max){
+    const linhas=await banco.consultar(base+(cursor?" AND (lida > ? OR (lida = ? AND id < ?))":"")+" ORDER BY lida, id DESC LIMIT ?",[usuarioId,instante,...(cursor?[cursor.lida,cursor.lida,cursor.id]:[]),lote]);
+    if(!linhas.length)break;
+    visiveis.push(...await visiveisPara(banco,usuarioId,linhas));
+    cursor=linhas.at(-1);
+    if(linhas.length<lote)break;
+  }
+  return visiveis.slice(0,max).map(n=>({...n,lida:Boolean(n.lida),adiada_ate:Number(n.adiada_ate||0)}));
 }
 
 export async function naoLidas(banco, usuarioId, { tipos = null } = {}) {

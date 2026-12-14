@@ -19,9 +19,9 @@ export function registrarNotificacoes(app, ctx) {
     const filtrados=categoria?tipos.filter(t=>t===categoria):tipos;
     const [lista, nao_lidas, chat_nao_lidas,prefs] = await Promise.all([
       filtrados.length ? notificacoes.listar(banco, req.usuario.id, { limite: sino?8:100, tipos:filtrados,estado }) : [],
-      tipos.length ? notificacoes.naoLidas(banco, req.usuario.id, { tipos }) : 0,
-      req.veAba("chat") ? mensagensNaoLidas(banco, req.usuario) : 0,
-      notificacoes.preferencias(banco,req.usuario.id),
+      req.resumoSino?.agenda ?? (tipos.length ? notificacoes.naoLidas(banco, req.usuario.id, { tipos }) : 0),
+      req.resumoSino?.chat ?? (req.veAba("chat") ? mensagensNaoLidas(banco, req.usuario) : 0),
+      req.resumoSino?.prefs ?? notificacoes.preferencias(banco,req.usuario.id),
     ]);
     res.set("Cache-Control","private, no-store");
     return paginaOuBloco(req, res, {

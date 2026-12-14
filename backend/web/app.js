@@ -222,6 +222,8 @@ export function criarApp(deps) {
           req.veAba("chat") ? mensagensNaoLidas(banco, req.usuario) : 0,
           notificacoes.preferencias(banco,req.usuario.id),
         ]);
+        // Reutilização exclusivamente nesta requisição GET, sem cache compartilhado.
+        if(req.method==="GET")req.resumoSino={agenda,chat,prefs};
         res.locals.silencio_ate=prefs.silencio_ate;
         res.locals.sino_nao_lidas = agenda + (chat > 0 ? 1 : 0);
       } else res.locals.sino_nao_lidas = 0;

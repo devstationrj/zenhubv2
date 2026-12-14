@@ -10,9 +10,10 @@ const texto=(v,n)=>typeof v==="string"?v.trim().slice(0,n):"";
 const agora=()=>new Date().toISOString();
 const sql="SELECT a.*,v.titulo,v.conteudo,v.publicado_em FROM core_zen_conhecimento a JOIN core_zen_conhecimento_versao v ON v.artigo_id=a.id AND v.versao=a.versao";
 // A mesma política de leitura é usada pela Wiki e pela busca central.
-export async function artigosConhecimentoVisiveis(banco,p,{incluirConteudo=false}={}){
- const rows=await banco.consultar("SELECT a.id,a.setor,a.categoria,a.versao,a.pai_id,v.titulo,v.publicado_em"+(incluirConteudo?",v.conteudo":"")+" FROM core_zen_conhecimento a JOIN core_zen_conhecimento_versao v ON v.artigo_id=a.id AND v.versao=a.versao WHERE a.arquivado=0"+(p?.papel==="diretoria"?"":" AND (a.setor=\'todos\' OR a.setor=?)")+" ORDER BY v.publicado_em DESC,a.id DESC",p?.papel==="diretoria"?[]:[p?.setor||""]);
- return rows.filter(a=>ler(p,a)&&!Number(a.arquivado||0)).map(a=>({...a,categoria_nome:categorias[a.categoria],setor_nome:a.setor==="todos"?"Toda a empresa":nomeSetor(a.setor)}));
+export async function artigosConhecimentoVisiveis(banco,p,{incluirConteudo=false,categoria=null}={}){
+ if(categoria!==null&&!Object.hasOwn(categorias,categoria))return [];
+ const rows=await banco.consultar("SELECT a.id,a.setor,a.categoria,a.versao,a.pai_id,v.titulo,v.publicado_em"+(incluirConteudo?",v.conteudo":"")+" FROM core_zen_conhecimento a JOIN core_zen_conhecimento_versao v ON v.artigo_id=a.id AND v.versao=a.versao WHERE a.arquivado=0"+(p?.papel==="diretoria"?"":" AND (a.setor=\'todos\' OR a.setor=?)")+(categoria?" AND a.categoria=?":"")+" ORDER BY v.publicado_em DESC,a.id DESC",[...(p?.papel==="diretoria"?[]:[p?.setor||""]),...(categoria?[categoria]:[])]);
+ return rows.filter(a=>ler(p,a)&&!Number(a.arquivado||0)&&(!categoria||a.categoria===categoria)).map(a=>({...a,categoria_nome:categorias[a.categoria],setor_nome:a.setor==="todos"?"Toda a empresa":nomeSetor(a.setor)}));
 }
 const normal=s=>String(s??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const setorDe=(p,b)=>p?.papel==="diretoria"?texto(b.setor,30):p?.setor;

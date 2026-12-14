@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {subir} from "./apoio-web.js";
+import {onboardingPessoal} from "../backend/dominio/onboarding.js";
 test("09.16: guia pessoal, leitura versionada e isolamento entre setores",async t=>{
  const s=await subir();t.after(()=>s.encerrar());
  const nav={},ids={};
@@ -28,4 +29,18 @@ test("09.16: guia pessoal, leitura versionada e isolamento entre setores",async 
  assert.equal((await nav.leitor.post("/primeiros-passos/",{acao:"reiniciar"})).status,303);
  assert.match((await nav.leitor.get("/meu-dia/")).texto,/id="onboarding-home-titulo"/);
  assert.ok(await s.banco.um("SELECT 1 AS sim FROM core_zen_conhecimento_leitura WHERE artigo_id=? AND usuario_id=? AND versao=1",[Number(id),ids.leitor]));
+});
+
+
+test("09.18: resumo oculto não consulta WikiZen; guia completo continua disponível",async()=>{
+ const sqls=[],req={usuario:{id:17},corp:{setor:"cadastro",papel:"colaborador"},veAba:()=>true};
+ const banco={consultar:async(sql,args)=>{
+  sqls.push(sql);
+  if(sql.includes("core_onboarding_pessoal")){assert.deepEqual(args,[17]);return [{etapa:"ocultar"}];}
+  if(sql.includes("core_zen_conhecimento_leitura")){assert.deepEqual(args,[17]);assert.match(sql,/a.versao=l.versao/);return [{artigo_id:1,versao:2}];}
+  assert.match(sql,/a.categoria=\?/);assert.deepEqual(args,["cadastro","onboarding"]);
+  return [{id:1,setor:"cadastro",categoria:"onboarding",versao:2,titulo:"Orientação"},{id:2,setor:"financeiro",categoria:"onboarding",versao:1,titulo:"Reservado"},{id:3,setor:"cadastro",categoria:"politica",versao:1,titulo:"Política"}];
+ }};
+ assert.deepEqual(await onboardingPessoal(banco,req,{resumo:true}),{oculto:true});assert.equal(sqls.length,1);
+ const guia=await onboardingPessoal(banco,req);assert.equal(guia.oculto,true);assert.deepEqual(guia.artigos.map(a=>[a.id,a.feito]),[[1,true]]);
 });

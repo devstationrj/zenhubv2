@@ -224,3 +224,34 @@ test("09.14: agrupamento apenas por registro e situação, prioridade por tipo",
  assert.deepEqual(grupos.find(g=>g.id===2).itens.map(n=>n.id),[2,1]);
  assert.equal(notificacoes.organizarCentral(linhas,{agrupar:false}).length,6);
 });
+
+
+test("09.18: listagem limitada por lotes atravessa avisos revogados e preserva ordem e contagem",async()=>{
+ const uid=await app.criarConta("perf-sino","Marketing");
+ const base={usuario_id:uid,tipo:"agenda",criado_em:"2026-12-14 10:00:00",link:"/agenda/",lida:0};
+ const inserir=(tx,extra)=>tx.inserir("core_notificacao",{...base,...extra},{retorno:null});
+ await app.banco.transacao(async tx=>{
+  await inserir(tx,{texto:"Lido antigo",lida:1});
+  await inserir(tx,{texto:"Visível antigo"});
+  await inserir(tx,{texto:"Visível recente"});
+  for(let i=0;i<65;i++)await inserir(tx,{texto:"Revogado "+i,link:"/agenda/999999999/"});
+  await inserir(tx,{texto:"Lido recente",lida:1});
+  await inserir(tx,{texto:"Adiado",adiada_ate:Date.now()+3600000});
+ });
+ const lotes=[];
+ const banco=new Proxy(app.banco,{get(alvo,chave){
+  if(chave==="consultar")return async(sql,args)=>{
+   const rows=await alvo.consultar(sql,args);
+   if(sql.startsWith("SELECT * FROM core_notificacao WHERE usuario_id")){
+    assert.match(sql,/ORDER BY lida, id DESC LIMIT \?/);assert.ok(rows.length<=args.at(-1));lotes.push(rows.length);
+   }
+   return rows;
+  };
+  const v=alvo[chave];return typeof v==="function"?v.bind(alvo):v;
+ }});
+ const lista=await notificacoes.listar(banco,uid,{limite:3,tipos:["agenda"]});
+ assert.deepEqual(lista.map(n=>n.texto),["Visível recente","Visível antigo","Lido recente"]);
+ assert.ok(lotes.length>=3,"Busca precisa ultrapassar os 65 avisos revogados");
+ assert.equal(await notificacoes.naoLidas(app.banco,uid,{tipos:["agenda"]}),2);
+ assert.deepEqual((await notificacoes.listar(app.banco,uid,{estado:"adiadas",tipos:["agenda"]})).map(n=>n.texto),["Adiado"]);
+});

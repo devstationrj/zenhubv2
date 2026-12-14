@@ -92,7 +92,7 @@ export function registrarInicio(app, ctx) {
       pagina: "paginas/visao_geral.html",
       blocos: { principal: "parciais/_visao.html" },
       dados: {
-        onboarding: req.query.parcial ? null : await onboardingPessoal(banco,req),
+        onboarding: req.query.parcial ? null : await onboardingPessoal(banco,req,{resumo:true}),
         aba: "visao",
         titulo: "Visão geral",
         subtitulo: "o seu dia, num lugar só",

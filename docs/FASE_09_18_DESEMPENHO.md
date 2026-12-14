@@ -1,0 +1,5 @@
+# 09.18 — Desempenho e otimização
+- Notificações: leitura em lotes SQL de 32 a 128 candidatos com cursor por lida/id, mantendo o limite de avisos autorizados, inclusive se páginas inteiras estiverem revogadas. Contagem continua exata, sem limitar histórico, e permissões são reavaliadas. Nenhum cache persistente ou intercontas.
+- Reuso das contagens e preferências do cabeçalho exclusivamente na mesma requisição GET; rotas parciais recalculam normalmente.
+- Onboarding: resumo oculto encerra após consultar marcas pessoais; guia completo preservado. Categoria filtrada no SQL e na autorização; leituras restritas às versões atuais de onboarding. Nenhuma alteração nos dados, serviços ou dependências.
+- Testes verificam limites SQL e ordem após 65 avisos revogados, adiamento, contagem exata, isolamento e redução de consultas do guia oculto. A carga HTTP sintética e os quatro workflows permanecem obrigatórios. Ganho absoluto de latência/RSS no Render não foi medido; não há promessa percentual de desempenho. Sem migração.

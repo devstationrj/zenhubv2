@@ -10,15 +10,16 @@ function etapasDisponiveis(req){
   {id:"preferencias",titulo:"Revisar minhas preferências",detalhe:"Organização da página inicial, notificações e integrações de agenda.",href:"/primeiros-passos/#preferencias"}
  ];
 }
-export async function onboardingPessoal(banco,req){
+export async function onboardingPessoal(banco,req,{resumo=false}={}){
  const uid=req.usuario.id;
  const marcas=new Set((await banco.consultar("SELECT etapa FROM core_onboarding_pessoal WHERE usuario_id=?",[uid])).map(x=>x.etapa));
+ if(resumo&&marcas.has("ocultar"))return {oculto:true};
  const etapas=etapasDisponiveis(req).map(e=>({...e,feito:marcas.has(e.id)}));
  let artigos=[];
  if(req.veAba("mural")){
-  const publicados=(await artigosConhecimentoVisiveis(banco,req.corp)).filter(a=>a.categoria==="onboarding");
+  const publicados=await artigosConhecimentoVisiveis(banco,req.corp,{categoria:"onboarding"});
   if(publicados.length){
-   const leituras=new Set((await banco.consultar("SELECT artigo_id,versao FROM core_zen_conhecimento_leitura WHERE usuario_id=?",[uid])).map(x=>String(x.artigo_id)+":"+String(x.versao)));
+   const leituras=new Set((await banco.consultar("SELECT l.artigo_id,l.versao FROM core_zen_conhecimento_leitura l JOIN core_zen_conhecimento a ON a.id=l.artigo_id AND a.versao=l.versao WHERE l.usuario_id=? AND a.arquivado=0 AND a.categoria='onboarding'",[uid])).map(x=>String(x.artigo_id)+":"+String(x.versao)));
    artigos=publicados.map(a=>({id:a.id,titulo:a.titulo,setor:a.setor_nome,versao:a.versao,feito:leituras.has(String(a.id)+":"+String(a.versao))}));
   }
  }

@@ -49,8 +49,8 @@ export function registrarZenUx(app,{banco,config}){
       req.veAba("agenda")?listaDaAgenda(banco,hoje,{...alcanceDaAgenda(u),modo:"pessoal"}):null,
       req.veAba("demandas")?demandasNaVisao(banco,u,hoje,config.fuso):null,
       demandasCorp(banco,req),chamadosVisiveis(banco,req),
-      req.veAba("chat")?mensagensNaoLidas(banco,u):null,
-      tipos.length?naoLidas(banco,u.id,{tipos}):0,
+      req.veAba("chat")?(req.resumoSino?.chat??mensagensNaoLidas(banco,u)):null,
+      req.resumoSino?.agenda??(tipos.length?naoLidas(banco,u.id,{tipos}):0),
       req.veAba("agenda")?convitesDaAgenda(banco,u,config.fuso):[],
       req.veAba("mural")?comunicadosDaEmpresa(banco,u,{limite:4}):[],
       req.veAba("projetos")?alcanceDaEquipe(banco,u).then(a=>projetos(banco,a)):[],
@@ -100,7 +100,7 @@ export function registrarZenUx(app,{banco,config}){
     const saudacao=hora<12?"Bom dia":hora<18?"Boa tarde":"Boa noite";
     const setor=req.corp?.setor?nomeSetor(req.corp.setor):pleno(req.corp)?"Visão corporativa":"";
     res.set("Cache-Control","private, no-store");
-    return res.renderizar("paginas/zen-meu-dia.html",{aba:"zen_meu_dia",titulo:"Início",subtitulo:"Seu espaço de trabalho",onboarding:await onboardingPessoal(banco,req),hoje,blocos:[...criticos,...demais],resumo,mensagens,avisos,aniversarios,comunicados,saudacao,setor,perfil_valido:perfilValido(req),secoes,preferencia:preferencias.prioridade,atalhos:pessoal.atalhos,primeiro_compromisso:compromissos[0]?diaItem(compromissos[0]):proximos[0]?diaItem(proximos[0]):null});
+    return res.renderizar("paginas/zen-meu-dia.html",{aba:"zen_meu_dia",titulo:"Início",subtitulo:"Seu espaço de trabalho",onboarding:await onboardingPessoal(banco,req,{resumo:true}),hoje,blocos:[...criticos,...demais],resumo,mensagens,avisos,aniversarios,comunicados,saudacao,setor,perfil_valido:perfilValido(req),secoes,preferencia:preferencias.prioridade,atalhos:pessoal.atalhos,primeiro_compromisso:compromissos[0]?diaItem(compromissos[0]):proximos[0]?diaItem(proximos[0]):null});
   });
   app.get(ROTAS.zen_busca,exigirLogin,async(req,res)=>{
     const q=typeof req.query.q==="string"?req.query.q.trim().slice(0,100):"";
