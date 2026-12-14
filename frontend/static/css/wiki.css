@@ -28,3 +28,21 @@
 .wiki-render th,.wiki-render td{border:1px solid var(--line);padding:8px;text-align:left}
 .wiki-render th{background:var(--surface-2);font-weight:600}
 @media(max-width:700px){.wiki-toolbar .btn{min-height:44px;min-width:44px}}
+
+/* 09.12: biblioteca por público e categoria, índice e modelos. */
+.wiki-library{display:grid;grid-template-columns:minmax(180px,230px) minmax(0,1fr);gap:16px;align-items:start}
+.wiki-library-main{display:grid;gap:12px;min-width:0}
+.wiki-spaces .body{display:grid;gap:6px}.wiki-spaces a{justify-content:flex-start;white-space:normal}
+.wiki-spaces a[aria-current="page"]{background:var(--accent-soft);color:var(--accent-ink)}
+.wiki-groups{display:grid;gap:20px}.wiki-space h3{font-size:16px;margin:0 0 8px;color:var(--ink)}
+.wiki-space h4{font-size:13px;color:var(--muted);margin:12px 0 4px}
+.wiki-child{padding-inline-start:16px;border-inline-start:2px solid var(--line)}
+.wiki-indice,.wiki-subpaginas{display:grid;gap:6px;padding:12px 16px;margin:12px 0;background:var(--surface-2);border-radius:8px}
+.wiki-indice ol{list-style:none;padding:0;margin:0;display:grid;gap:4px}
+.wiki-indice a,.wiki-subpaginas a{color:var(--accent-ink);text-decoration:underline;overflow-wrap:anywhere}
+.wiki-indice .wiki-nivel-2{padding-inline-start:12px}.wiki-indice :is(.wiki-nivel-3,.wiki-nivel-4,.wiki-nivel-5,.wiki-nivel-6){padding-inline-start:24px}
+.wiki-render [id^="wiki-secao-"]{scroll-margin-top:90px}
+.wiki-modelos,.wiki-form-actions{display:flex;flex-wrap:wrap;align-items:end;gap:8px}.wiki-modelos .field{flex:1 1 180px;min-width:0}
+.wiki-modelos [hidden]{display:none!important}
+#wiki-publicar{scroll-margin-top:90px}
+@media(max-width:760px){.wiki-library{grid-template-columns:minmax(0,1fr)}.wiki-spaces .body{display:flex;flex-wrap:wrap}}

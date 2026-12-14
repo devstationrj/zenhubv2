@@ -572,6 +572,13 @@ export const MIGRACOES = [
       "CREATE INDEX idx_auditoria_categoria_id ON core_auditoria(categoria,id)"
     ]);
   }},
+  {id:"0080_wikizen_estrutura",descricao:"Subpáginas no mesmo público e rascunho privado por autor.",async aplicar(tx){
+    await tx.executarDdl([
+      "ALTER TABLE core_zen_conhecimento ADD COLUMN pai_id integer REFERENCES core_zen_conhecimento(id) ON DELETE SET NULL",
+      "CREATE INDEX idx_zen_conhecimento_pai ON core_zen_conhecimento(pai_id,setor,arquivado)",
+      "CREATE TABLE core_zen_conhecimento_rascunho (usuario_id integer PRIMARY KEY REFERENCES auth_user(id) ON DELETE CASCADE, setor varchar(30) NOT NULL, categoria varchar(20) NOT NULL CHECK(categoria IN ('procedimento','politica','treinamento','onboarding')), pai_id integer REFERENCES core_zen_conhecimento(id) ON DELETE SET NULL, titulo varchar(140) NOT NULL, conteudo text NOT NULL, atualizado_em text NOT NULL)"
+    ]);
+  }},
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

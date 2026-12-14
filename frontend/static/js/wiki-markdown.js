@@ -1,6 +1,6 @@
 // Subconjunto Markdown: toda entrada é escapada, só links HTTP(S), sem HTML cru.
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-function linkSeguro(s){try{const u=new URL(s);return ["https:","http:"].includes(u.protocol)&&!u.username&&!u.password?u.href:null;}catch{return null;}}
+function linkSeguro(s){if(/^\/conhecimento\/[1-9]\d{0,9}\/$/.test(s))return s;try{const u=new URL(s);return ["https:","http:"].includes(u.protocol)&&!u.username&&!u.password?u.href:null;}catch{return null;}}
 function inline(s){
  const re=/(\x60[^\x60\n]+\x60|\[[^\[\]\n]+\]\([^\s()]+\)|\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|_[^_\n]+_|~~[^~\n]+~~)/g;
  let out="",last=0;
@@ -20,7 +20,7 @@ const marker=s=>/^ {0,3}([-+*]|\d+[.)])\s+(.+)$/.exec(s);
 const heading=s=>/^ {0,3}(#{1,6})\s+(.+)$/.exec(s);
 const hr=s=>/^ {0,3}(?:-{3,}|\*{3,}|_{3,})\s*$/.test(s);
 const quote=s=>/^ {0,3}>\s?(.*)$/.exec(s);
-export function renderWikiMarkdown(value){
+export function renderWikiMarkdown(value,{indice=null}={}){
  const lines=String(value??"").slice(0,30000).replace(/\r\n?/g,"\n").split("\n"),out=[];
  let i=0;
  const tableAt=j=>lines[j]?.includes("|")&&sep(lines[j+1])&&cells(lines[j]).length===cells(lines[j+1]).length;
@@ -28,7 +28,7 @@ export function renderWikiMarkdown(value){
  while(i<lines.length){
   const s=lines[i];if(!s.trim()){i++;continue;}
   if(fence(s)){const code=[];i++;while(i<lines.length&&!/^\s*\x60{3,}\s*$/.test(lines[i]))code.push(lines[i++]);if(i<lines.length)i++;out.push("<pre><code>"+esc(code.join("\n"))+"</code></pre>");continue;}
-  const h=heading(s);if(h){const level=h[1].length;out.push("<h"+level+">"+inline(h[2])+"</h"+level+">");i++;continue;}
+  const h=heading(s);if(h){const level=h[1].length,id=indice?"wiki-secao-"+(indice.length+1):null;if(indice)indice.push({id,nivel:level,titulo:h[2]});out.push("<h"+level+(id?' id="'+id+'"':"")+">"+inline(h[2])+"</h"+level+">");i++;continue;}
   if(hr(s)){out.push("<hr>");i++;continue;}
   if(tableAt(i)){const head=cells(s);i+=2;const rows=[];while(i<lines.length&&lines[i].includes("|")&&lines[i].trim()&&cells(lines[i]).length===head.length)rows.push(cells(lines[i++]));
    out.push('<div class="wiki-table-scroll"><table><thead><tr>'+head.map(v=>"<th>"+inline(v)+"</th>").join("")+"</tr></thead><tbody>"+rows.map(row=>"<tr>"+row.map(v=>"<td>"+inline(v)+"</td>").join("")+"</tr>").join("")+"</tbody></table></div>");continue;}

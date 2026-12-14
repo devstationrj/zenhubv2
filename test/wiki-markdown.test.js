@@ -6,3 +6,9 @@ test("WikiZen: Markdown seguro, tabelas, código, listas e links",()=>{
  for(const expected of ["<h1>Título</h1>","<strong>bold</strong>","<em>itálico</em>","<del>riscado</del>","☑ Feito","<ol>","<blockquote>","<table>","<pre><code>","href=\"https://example.com/\"","&lt;script&gt;","&lt;img"])assert.ok(html.includes(expected),expected);
  assert.doesNotMatch(html,/<script|<img|href="javascript:/i);
 });
+
+test("índice usa IDs previsíveis e não inclui código cercado; links internos estritos",()=>{
+ const indice=[],html=renderWikiMarkdown("## Seção <x>\n\n## Seção <x>\n\n\x60\x60\x60\n# não entra\n\x60\x60\x60\n\n[Artigo](/conhecimento/42/)\n[Inseguro](//example.com/)",{indice});
+ assert.deepEqual(indice.map(x=>x.id),["wiki-secao-1","wiki-secao-2"]);
+ assert.match(html,/id="wiki-secao-1"/);assert.match(html,/href="\/conhecimento\/42\/"/);assert.doesNotMatch(html,/href="\/\/|<x>/);
+});

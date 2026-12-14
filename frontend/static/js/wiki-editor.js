@@ -17,3 +17,13 @@ for(const root of document.querySelectorAll("[data-wiki-editor]")){
  toggle.addEventListener("click",()=>{preview.hidden=!preview.hidden;toggle.setAttribute("aria-expanded",String(!preview.hidden));if(!preview.hidden)render();});
  input.addEventListener("input",()=>{if(!preview.hidden)render();});
 }
+
+for(const root of document.querySelectorAll("[data-wiki-modelos]")){
+ const form=root.closest("form"),select=root.querySelector("[data-wiki-modelo]"),input=form?.querySelector("[data-wiki-editor] textarea");
+ root.querySelector("[data-wiki-aplicar]")?.addEventListener("click",()=>{
+  const modelo=[...root.querySelectorAll("[data-wiki-modelo-texto]")].find(el=>el.dataset.wikiModeloTexto===select.value);
+  if(!modelo||!input)return;
+  if(input.value.trim()&&!window.confirm("Substituir o conteúdo atual pelo modelo escolhido?"))return;
+  input.value=modelo.value;input.dispatchEvent(new Event("input",{bubbles:true}));input.focus();
+ });
+}
