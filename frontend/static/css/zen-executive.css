@@ -847,7 +847,7 @@ html[data-zen-density="compact"] .area-trabalho :is(.corp-kpis,.ti-kpis) .zen-kp
 .area-trabalho .zen-conta-menu .aba{justify-content:flex-start;padding:8px 10px}
 .area-trabalho .zen-conta-menu .aba:focus-visible{outline:2px solid var(--zen-focus);outline-offset:-2px}
 @media(min-width:901px){
- .area-trabalho .barra-topo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,32%) minmax(0,1fr);column-gap:8px}
+ .area-trabalho .barra-topo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,32%) minmax(0,1fr);column-gap:8px;padding-inline:8px}
  .area-trabalho .barra-topo>.trilha{grid-column:1;grid-row:1;max-width:100%;min-width:0}
  .area-trabalho .barra-topo .zen-shell-desktop-slot,.area-trabalho .barra-topo .zen-shell-tools{display:contents}
  .area-trabalho .barra-topo .zen-shell-tools>.zen-command-trigger{grid-column:2;grid-row:1;position:static;transform:none;width:100%;max-width:none;min-width:0;overflow:hidden}
