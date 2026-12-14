@@ -12,7 +12,8 @@ test("10.01: DEV/HML/PROD independentes de DEBUG e entradas incompatíveis",()=>
  assert.throws(()=>validar({DEBUG:"True",RENDER:"true"}),/DEV/);
  assert.equal(validar(prod),"prod");
  assert.throws(()=>validar({...prod,ZEN_AMBIENTE:""}),/ZEN_AMBIENTE/);
- assert.throws(()=>validar({...prod,DEBUG:"True"}),/PROD/);
+ assert.throws(()=>validar({...prod,DEBUG:"True"}),/ZEN_PUBLIC_ORIGIN exige DEBUG=False/);
+ assert.throws(()=>validar({...prod,DEBUG:"True",ZEN_PUBLIC_ORIGIN:""}),/PROD exige DEBUG=False/);
  assert.throws(()=>validar({...prod,ZEN_AMBIENTE:"hml"}),/HML/);
  assert.throws(()=>validar({...prod,ZEN_AMBIENTE:"errado"}),/ZEN_AMBIENTE/);
  assert.throws(()=>validar({...prod,ZEN_HOMOLOGACAO:"1"}),/homologação/);

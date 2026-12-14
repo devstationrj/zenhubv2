@@ -5,6 +5,7 @@ import { after, before, describe, test } from "node:test";
 
 import path from "node:path";
 import {randomBytes} from "node:crypto";
+import {request} from "node:http";
 
 import { montarConfig } from "../backend/config.js";
 import { SENHA, subir } from "./apoio-web.js";
@@ -170,20 +171,39 @@ test("10.04: configuração de origem fixa e integrações restritas ao domínio
  assert.throws(()=>montarConfig({...base,...g,GOOGLE_AGENDA_REDIRECT_URI:"https://hml.zen.test/contas/perfil/google-agenda/callback/"}),/Google Agenda/);
  assert.ok(montarConfig({...base,...g,GOOGLE_AGENDA_REDIRECT_URI:"https://portal.zen.test/contas/perfil/google-agenda/callback/"}).googleAgenda);
 });
+// fetch/Undici pode sobrescrever Host pelo host de conexão. Para testar a
+// fronteira HTTP, usar node:http e manter o destino físico em loopback.
+function pedidoComHost(base,caminho,{metodo="GET",headers={},corpo=""}={}){
+ return new Promise((resolve,reject)=>{
+  const req=request(new URL(base),{path:caminho,method:metodo,headers:{...headers,...(corpo?{"content-type":"application/x-www-form-urlencoded","content-length":Buffer.byteLength(corpo)}:{})}},res=>{
+   const partes=[];res.on("data",chunk=>partes.push(chunk));res.on("error",reject);
+   res.on("end",()=>resolve({status:res.statusCode,headers:res.headers,texto:Buffer.concat(partes).toString("utf8")}));
+  });
+  req.setTimeout(10000,()=>req.destroy(Error("Timeout de teste HTTP")));
+  req.on("error",reject);req.end(corpo);
+ });
+}
 test("10.04: origem oficial, alias, forwarded host, HTTPS e cookie isolado",async t=>{
  const config=montarConfig({DEBUG:"False",SECRET_KEY:CHAVE_BOA,PORT:"0",HOST:"127.0.0.1",ALLOWED_HOSTS:"portal.zen.test,alias.zen.test",ZEN_PUBLIC_ORIGIN:"https://portal.zen.test"});
  const s=await subir({config});t.after(()=>s.encerrar());
- const n=s.navegador(),oficial={host:"portal.zen.test"},https={...oficial,"x-forwarded-proto":"https"};
- const http=await n.get("/contas/entrar/?next=%2F",{cabecalhos:oficial});
- assert.equal(http.status,301);assert.equal(http.local,"https://portal.zen.test/contas/entrar/?next=%2F");
- const login=await n.get("/contas/entrar/",{cabecalhos:https});
- assert.equal(login.status,200);assert.match(login.cabecalhos.get("strict-transport-security"),/max-age=31536000/);
- assert.ok(login.cabecalhos.getSetCookie().some(c=>c.startsWith("__Host-sessao=")&&c.includes("Secure")&&!/Domain=/i.test(c)));
+ const oficial={host:"portal.zen.test"},https={...oficial,"x-forwarded-proto":"https"};
+ const pedir=(caminho,headers,extra={})=>pedidoComHost(s.base,caminho,{headers,...extra});
+ const http=await pedir("/contas/entrar/?next=%2F",oficial);
+ assert.equal(http.status,301,http.texto);assert.equal(http.headers.location,"https://portal.zen.test/contas/entrar/?next=%2F");
+ const login=await pedir("/contas/entrar/",https);
+ assert.equal(login.status,200);assert.match(login.headers["strict-transport-security"],/max-age=31536000/);
+ assert.ok(login.headers["set-cookie"].some(c=>c.startsWith("__Host-sessao=")&&c.includes("Secure")&&!/Domain=/i.test(c)));
  for(const headers of [{...https,host:"alias.zen.test"},{...https,host:"portal.zen.test:444"},{...https,"x-forwarded-host":"alias.zen.test"},{...https,"x-forwarded-host":"portal.zen.test,evil.test"}]){
-  const r=await n.get("/contas/entrar/",{cabecalhos:headers});assert.equal(r.status,421);assert.equal(r.cabecalhos.get("location"),null);assert.equal(r.cabecalhos.getSetCookie().length,0);
+  const r=await pedir("/contas/entrar/",headers);assert.equal(r.status,421,r.texto);assert.equal(r.headers.location,undefined);assert.equal(r.headers["set-cookie"],undefined);
  }
- assert.equal((await n.get("/contas/entrar/",{cabecalhos:{...https,host:"evil.test"}})).status,400);
- const post=await n.post("/contas/entrar/",{username:"fixture",password:"fixture"},{cabecalhos:oficial});
- assert.equal(post.status,400);assert.equal(post.cabecalhos.get("location"),null);
- assert.equal((await n.get("/saude/",{cabecalhos:{host:"10.0.0.7:10000"}})).status,200);
+ assert.equal((await pedir("/contas/entrar/",{...https,host:"evil.test"})).status,400);
+ const post=await pedir("/contas/entrar/",oficial,{metodo:"POST",corpo:"username=fixture&password=fixture"});
+ assert.equal(post.status,400);assert.equal(post.headers.location,undefined);assert.equal(post.headers["set-cookie"],undefined);
+ assert.equal((await pedir("/saude/",{host:"10.0.0.7:10000"})).status,200);
+ const porta=await pedir("/contas/entrar/",{...https,host:"portal.zen.test:443","x-forwarded-host":"portal.zen.test"});
+ assert.equal(porta.status,200);
+ const hostHttp=await pedir("/contas/entrar/",{host:"portal.zen.test:80"});
+ assert.equal(hostHttp.status,301);assert.equal(hostHttp.headers.location,"https://portal.zen.test/contas/entrar/");
+ const caminhoDuplo=await pedir("//evil.test/",oficial);
+ assert.equal(caminhoDuplo.status,400);assert.equal(caminhoDuplo.headers.location,undefined);
 });
