@@ -1,0 +1,3 @@
+# Separação dos Chamados
+
+Meus chamados: /chamados/ (solicitações próprias, sem problemas internos). Fila de atendimento: /chamados/fila/ (somente setores com autorização explícita; superusuário mantém gestão). Detalhes de operação: /chamados/fila/:pk/. O detalhe legado permanece compatível, priorizando a perspectiva pessoal quando o usuário é o solicitante. Histórico e resolvidos têm escopos independentes. Links operacionais antigos continuam aceitos; ações mantêm as autorizações existentes. Não há cópia de registros ou alteração de esquema. Homologar em SQLite, PostgreSQL e Chromium antes da promoção corporativa.

@@ -5,7 +5,7 @@
     <tbody>
       {% for c in linhas %}
       <tr data-zen-filter-row>
-        <td><a class="rowmain" data-zen-drawer-open href="{{ url('chamado_detalhe', c.id) }}">{{ c.titulo }}</a><div class="rowsub">{{ c.codigo }} · {{ c.solicitante }}</div></td>
+        <td><a class="rowmain" data-zen-drawer-open href="{{ url('chamado_fila_detalhe' if operacao_chamados else 'chamado_detalhe', c.id) }}">{{ c.titulo }}</a><div class="rowsub">{{ c.codigo }} · {{ c.solicitante }}</div></td>
         <td>{{ c.categoria_nome }}<div class="rowsub">{{ c.tipo_nome }} · {{ c.impacto_nome }}</div></td>
         <td><span class="pill {% if c.status == 'resolvido' or c.status == 'fechado' %}ok{% elif c.status == 'cancelado' %}crit{% elif c.status == 'triagem' %}warn{% elif c.status == 'em_atendimento' %}accent{% endif %}">{{ c.status_nome }}</span></td>
         <td>{{ c.prioridade }}{% if c.escalonamento %}{% for m in c.escalonamento %}<div class="rowsub"><span class="pill crit">{{ m.nome }}</span></div>{% endfor %}{% elif c.atrasado %}<div class="rowsub"><span class="pill crit">SLA vencido</span></div>{% endif %}</td>

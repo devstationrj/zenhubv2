@@ -82,15 +82,8 @@
     </div>{% endif %}
     {% if ve_aba("chamados") %}
     <div class="aba-grupo" role="group" aria-label="Operações"><span class="aba-grupo-nome" aria-hidden="true">Operações</span><div class="aba-grupo-itens">
-      {% if prestador_chamados %}
-      <details class="shell-grupo" data-shell-group="Chamados" {% if aba == "chamados" %}open{% endif %}>
-        <summary class="aba shell-principal" title="Chamados" aria-label="Chamados">{{ icone("chamados") }}<span>Chamados</span><i class="shell-chevron" aria-hidden="true"></i></summary>
-        <div class="shell-subnav">
-          <a class="aba" href="{{ url('chamados') }}?aba=meus" title="Meus chamados" {% if aba == "chamados" and not (tab == "pendentes" or tab == "andamento" or tab == "problemas" or tab == "indicadores" or operar) %}aria-current="page"{% endif %}>{{ icone("chamados") }}<span>Meus chamados</span></a>
-          <a class="aba" data-operacao-chamados href="{{ url('chamados') }}?aba=pendentes" title="Fila de atendimento" {% if aba == "chamados" and (tab == "pendentes" or tab == "andamento" or tab == "problemas" or tab == "indicadores" or operar) %}aria-current="page"{% endif %}>{{ icone("chamados") }}<span>Fila de atendimento</span></a>
-        </div>
-      </details>
-      {% else %}<a class="aba shell-principal" href="{{ url('chamados') }}?aba=meus" title="Chamados" {% if aba == "chamados" %}aria-current="page"{% endif %}>{{ icone("chamados") }}<span>Chamados</span></a>{% endif %}
+      <a class="aba shell-principal" href="{{ url('chamados') }}?aba=meus" title="Meus chamados" {% if aba == "chamados" and not operacao_chamados %}aria-current="page"{% endif %}>{{ icone("chamados") }}<span>Meus chamados</span></a>
+      {% if prestador_chamados %}<a class="aba shell-principal" data-operacao-chamados href="{{ url('chamados_fila') }}" title="Fila de atendimento" {% if aba == "chamados" and operacao_chamados %}aria-current="page"{% endif %}>{{ icone("chamados") }}<span>Fila de atendimento</span></a>{% endif %}
     </div></div>{% endif %}
     {% if tem_biblioteca or ve_aba("equipe") %}
     <div class="aba-grupo" role="group" aria-label="Recursos"><span class="aba-grupo-nome" aria-hidden="true">Recursos</span><div class="aba-grupo-itens">

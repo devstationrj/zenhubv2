@@ -169,6 +169,8 @@ export const ROTAS = {
   corp_atualizar: "/trabalho/:pk/atualizar/",
   corp_insights: "/insights/",
   chamados: "/chamados/",
+  chamados_fila: "/chamados/fila/",
+  chamado_fila_detalhe: "/chamados/fila/:pk/",
   criar_chamado: "/chamados/novo/",
   chamado_detalhe: "/chamados/:pk/",
   chamado_atualizar: "/chamados/:pk/atualizar/",

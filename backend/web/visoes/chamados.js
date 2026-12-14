@@ -26,34 +26,37 @@ function enfeitar(c){return {...c,categoria_nome:CATEGORIAS.find(x=>x.id===c.cat
 export function registrarChamados(app,{banco,registrar}){
   const acesso=req=>papeisTI(banco,req.usuario);
   const porId=async(id,tx=banco)=>id?tx.um(baseSql+" WHERE c.id = ?",[id]):null;
-  const listar=async(req,roles)=>{
-    const f=filtroVisivel(req.usuario,roles);
+  const listar=async(req,roles,fila)=>{
+    const f=fila?{sql:"c.setor IN ("+SETORES.filter(s=>atende(roles,s.id)).map(()=>"?").join(",")+")",args:SETORES.filter(s=>atende(roles,s.id)).map(s=>s.id)}:filtroVisivel(req.usuario,[]);
     return (await banco.consultar(baseSql+" WHERE ("+f.sql+") ORDER BY c.atualizado_em DESC, c.id DESC",f.args)).map(enfeitar);
   };
-  const abas=(req,roles,lista)=>{
+  const abas=(req,roles,lista,operacao)=>{
     const setor=(c)=>atende(roles,c.setor);
     const meus=lista.filter(c=>Number(c.solicitante_id)===Number(req.usuario.id)&&c.tipo!=="problema"&&(!c.finalizado||c.status==="resolvido"));
     const fila=lista.filter(c=>setor(c)&&c.tipo!=="problema"&&!c.finalizado);
     const pendentes=fila.filter(c=>!c.responsavel_id);
     const andamento=fila.filter(c=>c.responsavel_id);
     const escalonados=fila.map(c=>({...c,escalonamento:motivosEscalonamento(c)})).filter(c=>c.escalonamento.length).sort((a,b)=>String(a.prioridade).localeCompare(String(b.prioridade))||b.escalonamento.length-a.escalonamento.length||a.criado_em.localeCompare(b.criado_em));
-    const resolvidos=lista.filter(c=>c.status==="resolvido"&&(setor(c)||Number(c.solicitante_id)===Number(req.usuario.id))&&c.tipo!=="problema");
+    const resolvidos=lista.filter(c=>c.status==="resolvido"&&c.tipo!=="problema");
     pendentes.sort((a,b)=>String(a.prioridade).localeCompare(String(b.prioridade))||a.criado_em.localeCompare(b.criado_em));
     const problemas=lista.filter(c=>setor(c)&&c.tipo==="problema"&&!c.finalizado);
     const historico=lista.filter(c=>c.finalizado);
     return {
-      tabs:[{id:"visao",nome:"Visão geral"},{id:"novo",nome:"Novo chamado"},{id:"meus",nome:"Meus chamados",total:meus.length},
-        ...(roles.length?[{id:"pendentes",nome:"Pendentes",total:pendentes.length},{id:"andamento",nome:"Em atendimento",total:andamento.length},{id:"escalonados",nome:"Escalonados",total:escalonados.length},{id:"problemas",nome:"Problemas",total:problemas.length}]:[]),
+      tabs:[...(operacao?[{id:"pendentes",nome:"Pendentes",total:pendentes.length},{id:"andamento",nome:"Em atendimento",total:andamento.length},{id:"escalonados",nome:"Escalonados",total:escalonados.length},{id:"problemas",nome:"Problemas",total:problemas.length}]:[{id:"visao",nome:"Resumo"},{id:"novo",nome:"Novo chamado"},{id:"meus",nome:"Meus chamados",total:meus.length}]),
         {id:"resolvidos",nome:"Aguardando fechamento",total:resolvidos.length},{id:"historico",nome:"Histórico",total:historico.length},
-        ...(roles.length?[{id:"indicadores",nome:"Indicadores"}]:[]),
-        ...(req.usuario.is_superuser?[{id:"permissoes",nome:"Permissões"}]:[])],
+        ...(operacao?[{id:"indicadores",nome:"Indicadores"}]:[]),
+        ...(operacao&&req.usuario.is_superuser?[{id:"permissoes",nome:"Permissões"}]:[])],
       meus,pendentes,andamento,escalonados,problemas,historico,resolvidos,fila
     };
   };
-  app.get(ROTAS.chamados,exigirLogin,async(req,res)=>{
+  // Rotas independentes; as abas operacionais antigas continuam compatíveis.
+  const abasOperacionais=["pendentes","andamento","escalonados","problemas","indicadores","permissoes"];
+  const painel=operacao=>async(req,res)=>{
     const roles=await acesso(req);
-    const lista=await listar(req,roles);
-    const a=abas(req,roles,lista),tab=texto(req.query.aba,30)||"visao";
+    if(operacao&&!roles.length)return negado(res);
+    const tab=texto(req.query.aba,30)||(operacao?"pendentes":"visao");
+    const lista=await listar(req,roles,operacao);
+    const a=abas(req,roles,lista,operacao);
     if(!a.tabs.some(x=>x.id===tab))return negado(res);
     const areas=SETORES.filter(s=>atende(roles,s.id));
     let contas=[], grants=[];
@@ -69,9 +72,12 @@ export function registrarChamados(app,{banco,registrar}){
       atrasados:a.fila.filter(c=>c.setor===s.id&&c.atrasado).length,concluidos:a.historico.filter(c=>c.setor===s.id&&c.tipo!=="problema"&&c.status==="fechado").length,
       aguardando_fechamento:a.historico.filter(c=>c.setor===s.id&&c.tipo!=="problema"&&c.status==="resolvido").length,
       cancelados:a.historico.filter(c=>c.setor===s.id&&c.tipo!=="problema"&&c.status==="cancelado").length}));
-    return res.renderizar("paginas/chamados.html",{...dadosComuns,...a,tab,linhas,roles,areas,contas,indicadores,acessos:ACESSOS,prestador:roles.length>0,
+    return res.renderizar("paginas/chamados.html",{...dadosComuns,...a,tab,linhas,roles,areas,contas,indicadores,acessos:ACESSOS,prestador:roles.length>0,operacao_chamados:operacao,
+      titulo:operacao?"Fila de atendimento":"Meus chamados",subtitulo:operacao?"Triagem e operação das filas autorizadas.":"Abra e acompanhe seus próprios chamados.",
       total_proprios_finalizados:a.historico.filter(c=>Number(c.solicitante_id)===Number(req.usuario.id)&&c.tipo!=="problema").length});
-  });
+  };
+  app.get(ROTAS.chamados,exigirLogin,(req,res)=>painel(abasOperacionais.includes(req.query.aba))(req,res));
+  app.get(ROTAS.chamados_fila,exigirLogin,painel(true));
   app.post(ROTAS.chamados_permissoes,exigirAdministracao,async(req,res)=>{
     if(!req.usuario.is_superuser)return negado(res);
     const id=idDe(req.body.usuario_id),setor=texto(req.body.setor,30),acao=texto(req.body.acao,20);
@@ -90,7 +96,7 @@ export function registrarChamados(app,{banco,registrar}){
       }
     });
     registrar?.log?.("[chamados] alteração de permissão TI: conta "+id+" / "+setor+" / "+acao+" por "+req.usuario.id);
-    return res.redirect(url("chamados")+"?aba=permissoes");
+    return res.redirect(url("chamados_fila")+"?aba=permissoes");
   });
   app.post(ROTAS.criar_chamado,exigirLogin,async(req,res)=>{
     const roles=await acesso(req),tipo=texto(req.body.tipo,20),categoria=texto(req.body.categoria,30)||"outros",cat=CATEGORIAS.find(x=>x.id===categoria),setor=req.body.categoria?cat?.setor:texto(req.body.setor,30),titulo=texto(req.body.titulo,140),descricao=texto(req.body.descricao,5000);
@@ -116,12 +122,14 @@ export function registrarChamados(app,{banco,registrar}){
       await evento(tx,id,req.usuario.id,tipo==="problema"?"Problema registrado pela equipe de TI.":"Chamado aberto.",tipo==="problema");
       return id;
     });
-    return res.redirect(url("chamado_detalhe",id));
+    return res.redirect(url(tipo==="problema"?"chamado_fila_detalhe":"chamado_detalhe",id));
   });
-  app.get(ROTAS.chamado_detalhe,exigirLogin,async(req,res)=>{
+  const detalhe=forcarFila=>async(req,res)=>{
     const roles=await acesso(req),c=await porId(idDe(req.params.pk));
     if(!c||!podeVer(req.usuario,roles,c))return naoEncontrado(res);
-    const operar=atende(roles,c.setor);
+    const proprio=c.tipo!=="problema"&&Number(c.solicitante_id)===Number(req.usuario.id);
+    const operar=atende(roles,c.setor)&&(forcarFila||!proprio);
+    if(forcarFila&&!operar)return naoEncontrado(res);
     const eventos=await banco.consultar(`SELECT e.*,COALESCE(p.nome,u.username,'Usuário excluído') autor
       FROM core_ti_evento e LEFT JOIN auth_user u ON u.id=e.autor_id
       LEFT JOIN core_responsavel p ON p.usuario_id=u.id WHERE e.chamado_id=?`+(operar?"":" AND e.interno=0")+" ORDER BY e.id",[c.id]);
@@ -130,8 +138,10 @@ export function registrarChamados(app,{banco,registrar}){
     const incidentes=operar&&c.tipo==="problema"&&!finalizado(c)?(await banco.consultar(baseSql+" WHERE c.setor=? AND c.tipo='incidente' AND c.problema_id IS NULL ORDER BY c.id",[c.setor])).map(enfeitar):[];
     const evidencias=await banco.consultar("SELECT id,nome,tamanho FROM core_ti_evidencia WHERE chamado_id=? ORDER BY id",[c.id]);
     const responsavel=Number(c.responsavel_id)===Number(req.usuario.id),gestao=roles.includes("gestao_ti");
-    return res.renderizar("paginas/chamado-detalhe.html",{...dadosComuns,c:enfeitar(c),operar,evidencias,responsavel,gestao,pode_tratar:operar&&(responsavel||gestao)&&Boolean(c.responsavel_id),transicoes:(TRANSICOES_TI[c.status]||[]).map(id=>({id,nome:ESTADOS[id]})),eventos,problemas,relacionados,incidentes,niveis,prestador:roles.length>0,finalizado:finalizado(c)});
-  });
+    return res.renderizar("paginas/chamado-detalhe.html",{...dadosComuns,titulo:operar?"Fila de atendimento":"Meus chamados",operacao_chamados:operar,c:enfeitar(c),operar,evidencias,responsavel,gestao,pode_tratar:operar&&(responsavel||gestao)&&Boolean(c.responsavel_id),transicoes:(TRANSICOES_TI[c.status]||[]).map(id=>({id,nome:ESTADOS[id]})),eventos,problemas,relacionados,incidentes,niveis,prestador:roles.length>0,finalizado:finalizado(c)});
+  };
+  app.get(ROTAS.chamado_fila_detalhe,exigirLogin,detalhe(true));
+  app.get(ROTAS.chamado_detalhe,exigirLogin,detalhe(false));
   app.get("/chamados/:pk/evidencia/:arquivo/",exigirLogin,async(req,res)=>{
     const c=await porId(idDe(req.params.pk)),roles=await acesso(req);
     if(!c||!podeVer(req.usuario,roles,c))return naoEncontrado(res);
@@ -143,14 +153,17 @@ export function registrarChamados(app,{banco,registrar}){
   app.post(ROTAS.chamado_atualizar,exigirLogin,async(req,res)=>{
     const roles=await acesso(req),id=idDe(req.params.pk),c=await porId(id);
     if(!c||!podeVer(req.usuario,roles,c))return naoEncontrado(res);
-    const op=texto(req.body.acao,30),operar=atende(roles,c.setor);
+    const op=texto(req.body.acao,30),operar=atende(roles,c.setor),contexto=texto(req.query.contexto,10);
+    if(contexto==="meus"&&(!["avaliar","confirmar","reabrir"].includes(op)||Number(c.solicitante_id)!==Number(req.usuario.id)))return negado(res);
+    if(contexto==="fila"&&(!operar||["avaliar","confirmar","reabrir"].includes(op)))return negado(res);
+    const destino=()=>url(contexto==="fila"?"chamado_fila_detalhe":"chamado_detalhe",id);
     if(op==="avaliar"){
       if(c.tipo==="problema"||Number(c.solicitante_id)!==Number(req.usuario.id)||c.status!=="fechado")return negado(res);
       if(typeof req.body.avaliacao!=="string"||! /^[1-5]$/.test(req.body.avaliacao))return invalido(res,"Selecione uma nota de 1 a 5.");
       const nota=Number(req.body.avaliacao);
       const r=await banco.executar("UPDATE core_ti_chamado SET avaliacao=?,avaliado_em=? WHERE id=? AND solicitante_id=? AND tipo<>'problema' AND status='fechado' AND avaliacao IS NULL",[nota,agora(),id,req.usuario.id]);
       if(!r.alterados)return res.status(409).send("Avaliação já registrada ou chamado alterado.");
-      return res.redirect(url("chamado_detalhe",id));
+      return res.redirect(destino());
     }
     if(op==="confirmar"||op==="reabrir"){
       if(c.tipo==="problema"||Number(c.solicitante_id)!==Number(req.usuario.id)||c.status!=="resolvido")return negado(res);
@@ -164,7 +177,7 @@ export function registrarChamados(app,{banco,registrar}){
         return Boolean(r.alterados);
       });
       if(!ok)return res.status(409).send("Chamado atualizado. Recarregue.");
-      return res.redirect(url("chamado_detalhe",id));
+      return res.redirect(destino());
     }
     if(!operar)return negado(res);
     if(op==="vincular"){
@@ -177,7 +190,7 @@ export function registrarChamados(app,{banco,registrar}){
         await tx.executar("UPDATE core_ti_chamado SET problema_id=?,atualizado_em=? WHERE id=?",[problema?.id??null,agora(),incidente.id]);
         await evento(tx,incidente.id,req.usuario.id,problema?"Incidente vinculado ao problema TI-"+String(problema.id).padStart(5,"0")+".":"Vínculo com problema removido.",true);
       });
-      return res.redirect(url("chamado_detalhe",id));
+      return res.redirect(destino());
     }
     if(["fechado","cancelado"].includes(c.status))return invalido(res,"Chamado encerrado.");
     const stamp=agora(),gestao=roles.includes("gestao_ti"),responsavel=Number(c.responsavel_id)===Number(req.usuario.id);
@@ -223,21 +236,24 @@ export function registrarChamados(app,{banco,registrar}){
       });
       if(!ok)return res.status(409).send("Chamado atualizado. Recarregue.");
     }else return invalido(res,"Ação inválida.");
-    return res.redirect(url("chamado_detalhe",id));
+    return res.redirect(destino());
   });
   app.post(ROTAS.chamado_mensagem,exigirLogin,async(req,res)=>{
     const roles=await acesso(req),id=idDe(req.params.pk),c=await porId(id);
     if(!c||!podeVer(req.usuario,roles,c))return naoEncontrado(res);
     if(["fechado","cancelado"].includes(c.status))return invalido(res,"Chamado encerrado.");
     const mensagem=texto(req.body.mensagem,3000),interno=req.body.interno==="1";
+    const contexto=texto(req.query.contexto,10);
+    if(contexto==="meus"&&(interno||c.tipo==="problema"||Number(c.solicitante_id)!==Number(req.usuario.id)))return negado(res);
+    if(contexto==="fila"&&!atende(roles,c.setor))return negado(res);
     if(interno&&!atende(roles,c.setor))return negado(res);
     if(mensagem.length<2)return invalido(res,"Escreva uma mensagem.");
     const stamp=agora();
     await banco.transacao(async tx=>{
       await evento(tx,id,req.usuario.id,mensagem,interno);
-      if(atende(roles,c.setor)&&!interno)await tx.executar("UPDATE core_ti_chamado SET atualizado_em=?,primeira_resposta_em=COALESCE(primeira_resposta_em,?) WHERE id=?",[stamp,stamp,id]);
+      if(contexto!=="meus"&&atende(roles,c.setor)&&!interno)await tx.executar("UPDATE core_ti_chamado SET atualizado_em=?,primeira_resposta_em=COALESCE(primeira_resposta_em,?) WHERE id=?",[stamp,stamp,id]);
       else await tx.executar("UPDATE core_ti_chamado SET atualizado_em=? WHERE id=?",[stamp,id]);
     });
-    return res.redirect(url("chamado_detalhe",id));
+    return res.redirect(url(contexto==="fila"?"chamado_fila_detalhe":"chamado_detalhe",id));
   });
 }

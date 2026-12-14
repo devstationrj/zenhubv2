@@ -48,7 +48,7 @@ test("abas nativas, filas restritas por área, problema e histórico",async(t)=>
   assert.equal((await user.get("/chamados/?aba=novo")).status,200);
   const devPortal=await dev.get("/chamados/");
   assert.match(devPortal.texto,/data-abrir-chamado href="\/chamados\/\?aba=novo"/);
-  assert.match(devPortal.texto,/data-operacao-chamados href="\/chamados\/\?aba=pendentes"/);
+  assert.match(devPortal.texto,/data-operacao-chamados href="\/chamados\/fila\/"/);
   const criar=(browser,tipo,setor,titulo)=>browser.post("/chamados/novo/",{tipo,setor,titulo,descricao:"Descrição de demonstração para atendimento de TI."});
   const ticket=await criar(user,"incidente","desenvolvimento","Falha Demo Aplicação");
   assert.equal(ticket.status,302);
@@ -241,4 +241,42 @@ test("indicadores separam fechados, resolvidos e cancelados da mesma fila",async
  assert.match(trecho,/<dt>Fechados<\/dt>\s*<dd>1<\/dd>/);
  assert.match(trecho,/<dt>Aguardando fechamento<\/dt>\s*<dd>1<\/dd>/);
  assert.match(trecho,/<dt>Cancelados<\/dt>\s*<dd>1<\/dd>/);
+});
+
+test("solicitante e fila são áreas independentes, inclusive para quem tem dupla função",async t=>{
+ const s=await subir();t.after(()=>s.encerrar());
+ const tecId=await s.criarConta("tec-separado","Marketing",{pessoa:"Técnico separado"});
+ await s.criarConta("sol-separado","Marketing",{pessoa:"Solicitante separado"});
+ await s.banco.inserir("core_ti_acesso",{usuario_id:tecId,setor:"infraestrutura"},{retorno:null});
+ const tec=s.navegador(),sol=s.navegador();
+ for(const [b,n] of [[tec,"tec-separado"],[sol,"sol-separado"]]){await b.entrar(n);await b.get("/chamados/");}
+ const criar=(b,titulo,categoria="internet")=>b.post("/chamados/novo/",{tipo:"incidente",categoria,impacto_informado:"medio",titulo,descricao:"Registro sintético para teste de separação."});
+ const a=await criar(tec,"Meu incidente pessoal");assert.equal(a.status,302);
+ const b=await criar(sol,"Incidente de outro colaborador");assert.equal(b.status,302);
+ const c=await criar(tec,"Meu chamado fora da fila","software");assert.equal(c.status,302);
+ const pessoal=await tec.get("/chamados/?aba=meus");
+ assert.match(pessoal.texto,/data-chamados-area="meus"/);
+ assert.match(pessoal.texto,/Meu incidente pessoal/);assert.match(pessoal.texto,/Meu chamado fora da fila/);
+ assert.doesNotMatch(pessoal.texto,/Incidente de outro colaborador|aria-label="Operação autorizada de chamados"/);
+ const fila=await tec.get("/chamados/fila/");
+ assert.match(fila.texto,/data-chamados-area="fila"/);
+ assert.match(fila.texto,/Incidente de outro colaborador|Meu incidente pessoal/);
+ assert.doesNotMatch(fila.texto,/Meu chamado fora da fila|aria-label="Acompanhamento de chamados"/);
+ assert.equal((await sol.get("/chamados/fila/")).status,403);
+ const id=Number(a.local.match(/\d+/)[0]),operacional="/chamados/fila/"+id+"/";
+ assert.equal((await sol.get(operacional)).status,404);
+ assert.equal((await tec.get(a.local)).status,200);
+ assert.doesNotMatch((await tec.get(a.local)).texto,/Assumir chamado|Salvar classificação|Nota interna/);
+ assert.match((await tec.get(operacional)).texto,/Assumir chamado/);
+ assert.equal((await tec.post(a.local+"mensagem/?contexto=meus",{mensagem:"Não deve ser nota interna",interno:"1"})).status,403);
+ assert.equal((await tec.post(a.local+"atualizar/?contexto=meus",{acao:"assumir"})).status,403);
+ assert.equal((await tec.post(a.local+"mensagem/?contexto=fila",{mensagem:"Nota reservada do teste",interno:"1"})).status,302);
+ assert.doesNotMatch((await tec.get(a.local)).texto,/Nota reservada do teste/);
+ assert.match((await tec.get(operacional)).texto,/Nota reservada do teste/);
+ const outroId=Number(b.local.match(/\d+/)[0]);
+ await s.banco.executar("UPDATE core_ti_chamado SET status='resolvido' WHERE id IN (?,?)",[id,outroId]);
+ assert.doesNotMatch((await tec.get("/chamados/?aba=historico")).texto,/Incidente de outro colaborador/);
+ assert.match((await tec.get("/chamados/fila/?aba=historico")).texto,/Incidente de outro colaborador/);
+ assert.doesNotMatch((await tec.get("/chamados/?aba=resolvidos")).texto,/Incidente de outro colaborador/);
+ assert.match((await tec.get("/chamados/fila/?aba=resolvidos")).texto,/Incidente de outro colaborador/);
 });

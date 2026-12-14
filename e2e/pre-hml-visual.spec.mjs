@@ -19,7 +19,7 @@ test("05.8.7: auditoria visual dirigida dos módulos, temas e perfis", {timeout:
   {user:"demo.marketing",routes:[["trabalho","/trabalho/"],["nova-solicitacao","/trabalho/?aba=nova"],["aprovacoes","/trabalho/?aba=aprovacoes"],["conhecimento","/conhecimento/"],["chamados","/chamados/"],["meu-dia","/meu-dia/"],["metricas","/metricas/"],["influenciadores","/influenciadores/"]]},
   {user:"demo.diretoria",routes:[["insights","/insights/"],["wiki-diretoria","/conhecimento/"]]},
   {user:"demo.financeiro",routes:[["trabalho-financeiro","/trabalho/"],["wiki-financeiro","/conhecimento/"]]},
-  {user:"demo.suporte",routes:[["fila-suporte","/chamados/"]]}
+  {user:"demo.suporte",routes:[["fila-suporte","/chamados/fila/"],["chamados-suporte","/chamados/?aba=meus"]]}
  ];
  for(const {user,routes} of plans){
   const nav=s.navegador();assert.ok([302,303].includes((await nav.entrar(user)).status));

@@ -2,13 +2,11 @@
 {% block estilos %}<link rel="stylesheet" href="{{ estatico('css/chamados.css') }}">{% endblock %}
 {% block conteudo %}
 <div class="ti-modulo">
-  <div class="zen-ticket-toolbar" data-module-nav="Chamados">
-<nav class="projeto-abas ti-abas zen-ticket-tabs" aria-label="Acompanhamento de chamados">{% for t in tabs %}{% if t.id == "visao" or t.id == "meus" or t.id == "resolvidos" or t.id == "historico" %}<a href="{{ url('chamados') }}?aba={{ t.id }}" {% if t.id == tab %}aria-current="page"{% endif %}>{{ "Resumo" if t.id == "visao" else t.nome }}{% if t.total is defined %}<span class="ti-contagem">{{ t.total }}</span>{% endif %}</a>{% endif %}{% endfor %}</nav>
-<a class="btn primary" href="{{ url('chamados') }}?aba=novo" {% if tab == "novo" %}aria-current="page"{% endif %}>Novo chamado</a></div>
-{% if prestador or usuario.is_superuser %}<nav class="projeto-abas ti-abas zen-ticket-tabs zen-ticket-operacao" aria-label="Operação autorizada de chamados">{% for t in tabs %}{% if t.id == "pendentes" or t.id == "andamento" or t.id == "escalonados" or t.id == "problemas" or t.id == "indicadores" or t.id == "permissoes" %}<a href="{{ url('chamados') }}?aba={{ t.id }}" {% if t.id == tab %}aria-current="page"{% endif %}>{{ t.nome }}{% if t.total is defined %}<span class="ti-contagem">{{ t.total }}</span>{% endif %}</a>{% endif %}{% endfor %}</nav>{% endif %}
-  {% if prestador and tab != "permissoes" %}
-  <p class="ti-contexto">Prestador de suporte · {% for s in areas %}{{ s.nome }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
-  {% endif %}
+  <div class="zen-ticket-toolbar" data-module-nav="{{ 'Fila de atendimento' if operacao_chamados else 'Meus chamados' }}" data-chamados-area="{{ 'fila' if operacao_chamados else 'meus' }}">
+<nav class="projeto-abas ti-abas zen-ticket-tabs" aria-label="{{ 'Operação autorizada de chamados' if operacao_chamados else 'Acompanhamento de chamados' }}">
+{% for t in tabs %}{% if t.id != "novo" %}<a href="{{ url('chamados_fila' if operacao_chamados else 'chamados') }}?aba={{ t.id }}" {% if t.id == tab %}aria-current="page"{% endif %}>{{ t.nome }}{% if t.total is defined %}<span class="ti-contagem">{{ t.total }}</span>{% endif %}</a>{% endif %}{% endfor %}
+</nav>{% if not operacao_chamados %}<a class="btn primary" href="{{ url('chamados') }}?aba=novo" {% if tab == "novo" %}aria-current="page"{% endif %}>Novo chamado</a>{% endif %}</div>
+{% if operacao_chamados and tab != "permissoes" %}<p class="ti-contexto">Prestador de suporte · {% for s in areas %}{{ s.nome }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
   {% if tab == "visao" %}
     <div class="sectionhead centro">
       <p>O que você precisa? Escolha um atendimento e acompanhe seu andamento.</p>
@@ -27,10 +25,7 @@
     <div class="ti-kpis">
       <a class="registro-card zen-kpi" href="{{ url('chamados') }}?aba=meus"><span class="zen-kpi-label">Meus chamados ativos</span><b>{{ meus | length }}</b></a>
       <a class="registro-card zen-kpi" href="{{ url('chamados') }}?aba=historico"><span class="zen-kpi-label">Meus chamados finalizados</span><b>{{ total_proprios_finalizados }}</b></a>
-      {% if prestador %}
-      <a class="registro-card zen-kpi" href="{{ url('chamados') }}?aba=pendentes"><span class="zen-kpi-label">Pendentes da minha área</span><b>{{ pendentes | length }}</b></a>
-      <a class="registro-card zen-kpi" href="{{ url('chamados') }}?aba=andamento"><span class="zen-kpi-label">Em atendimento</span><b>{{ andamento | length }}</b></a>
-      {% endif %}
+
     </div>
     <section class="panel"><header><h2>Meus atendimentos recentes</h2></header><div class="body">{% include "parciais/_ti-lista.html" %}</div></section>
   {% elif tab == "novo" %}
