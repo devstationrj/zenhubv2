@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { extrairReferencias, compromissoDeOrigem, rascunhoDeOrigem, chamadoOrigem } from "../backend/dominio/integracoes-ux.js";
+import { extrairReferencias, compromissoDeOrigem, rascunhoDeOrigem, chamadoOrigem, modeloAtaDeReuniao } from "../backend/dominio/integracoes-ux.js";
 test("referências aceitam somente destinos internos específicos",()=>{
   const texto=["Referência Central Zen: /trabalho/42/","Referência Central Zen: /trabalho/42/","Referência Central Zen: //evil.example/","Referência Central Zen: javascript:alert(1)","Referência Central Zen: /administracao/","Referência Central Zen: /chat/4/"].join("\n");
   assert.deepEqual(extrairReferencias(texto),["/trabalho/42/","/chat/4/"]);
@@ -30,4 +30,16 @@ test("rascunho de reunião exige convite e não copia conteúdo",async()=>{
   assert.equal(r.texto.includes("Confidencial"),false);
   banco.um=async()=>null;
   assert.equal(await rascunhoDeOrigem(banco,req),null);
+});
+
+test("09.15: modelo de ata só para publicador convidado, sem dados da reunião",async()=>{
+ const sala="12345678-1234-1234-1234-123456789abc",req={query:{origem:"reuniao",sala},usuario:{id:3},corp:{setor:"ti",papel:"gestor"},veAba:()=>true};
+ const banco={um:async()=>({id:sala,titulo:"Reunião confidencial"})};
+ const r=await modeloAtaDeReuniao(banco,req);assert.match(r.conteudo,/Decisões autorizadas/);assert.doesNotMatch(JSON.stringify(r),/confidencial|12345678/);
+ assert.equal(await modeloAtaDeReuniao(banco,{...req,corp:{papel:"colaborador"}}),null);
+ banco.um=async()=>null;assert.equal(await modeloAtaDeReuniao(banco,req),null);
+});
+test("09.15: demanda de chamado sem aba autorizada não consulta origem",async()=>{
+ const banco={um:async()=>{throw Error("Consulta indevida");}};
+ assert.equal(await rascunhoDeOrigem(banco,{query:{origem:"chamado",registro:"1"},veAba:()=>false}),null);
 });

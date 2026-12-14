@@ -1,4 +1,5 @@
 import { exigirAba } from "../seguranca.js";
+import { modeloAtaDeReuniao } from "../../dominio/integracoes-ux.js";
 import {renderWikiMarkdown} from "../../../frontend/static/js/wiki-markdown.js";
 import { idDe,naoEncontrado } from "./comum.js";
 import { SETORES,setorValido,nomeSetor } from "../../dominio/corporativo.js";
@@ -54,7 +55,12 @@ export function registrarConhecimento(app,{banco}){
   const candidatos=podePublicar?rows.filter(a=>a.pai_id==null&&editar(p,a)).map(a=>({id:a.id,titulo:a.titulo,setor:a.setor_nome})): [];
   const salvo=podePublicar?await banco.um("SELECT setor,categoria,pai_id,titulo,conteudo,atualizado_em FROM core_zen_conhecimento_rascunho WHERE usuario_id=?",[req.usuario.id]):null;
   const rascunho=salvo&&publicoValido(p,salvo.setor)?salvo:null;
-  res.set("Cache-Control","private, no-store");return res.renderizar("paginas/conhecimento.html",{...dados(req),grupos,permitidos,q,filtroSetor,filtroCategoria,candidatos,rascunho,modelos,total:filtrados.length});
+  const pedidoAta=req.query.origem==="reuniao";
+  const ata=pedidoAta?await modeloAtaDeReuniao(banco,req):null;
+  if(pedidoAta&&!ata)return naoEncontrado(res);
+  // Não substituir um rascunho já salvo; a ata só pré-preenche o editor.
+  const inicial=rascunho||(ata?{...ata,setor:p?.setor||"todos"}:null);
+  res.set("Cache-Control","private, no-store");return res.renderizar("paginas/conhecimento.html",{...dados(req),grupos,permitidos,q,filtroSetor,filtroCategoria,candidatos,rascunho,inicial,ata_sugerida:Boolean(ata&&!rascunho),ata_bloqueada:Boolean(ata&&rascunho),modelos,total:filtrados.length});
  });
  app.post("/conhecimento/rascunho/",auth,async(req,res)=>{
   const p=req.corp;

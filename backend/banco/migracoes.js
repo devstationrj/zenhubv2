@@ -592,6 +592,9 @@ export const MIGRACOES = [
       "CREATE INDEX idx_notificacao_adiada ON core_notificacao(usuario_id,lida,adiada_ate)"
     ]);
   }},
+  {id:"0083_chamado_conhecimento",descricao:"Referência opcional de chamado a procedimento publicado.",async aplicar(tx){
+    await tx.executarDdl(["ALTER TABLE core_ti_chamado ADD COLUMN artigo_conhecimento_id integer REFERENCES core_zen_conhecimento(id) ON DELETE SET NULL"]);
+  }},
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

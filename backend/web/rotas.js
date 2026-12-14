@@ -178,6 +178,7 @@ export const ROTAS = {
   chamado_detalhe: "/chamados/:pk/",
   chamado_atualizar: "/chamados/:pk/atualizar/",
   chamado_mensagem: "/chamados/:pk/mensagem/",
+  chamado_conhecimento: "/chamados/:pk/conhecimento/",
   chamados_permissoes: "/chamados/permissoes/",
   administracao: "/administracao/",
   acesso_efetivo: "/administracao/acesso-efetivo/",

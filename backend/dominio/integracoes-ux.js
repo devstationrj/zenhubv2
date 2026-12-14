@@ -33,6 +33,12 @@ export async function compromissoDeOrigem(banco,req){
   return null;
 }
 export async function rascunhoDeOrigem(banco,req){
+  if(req.query.origem==="chamado"){
+    if(!req.veAba("demandas"))return null;
+    const c=await chamadoOrigem(banco,req,req.query.registro);
+    if(!c)return null;
+    return {titulo:"Acompanhar chamado TI-"+String(c.id).padStart(5,"0"),texto:"Descreva apenas a ação que pode ser compartilhada com o quadro escolhido. Não copie notas internas, evidências ou dados pessoais.\n\n"+referencia(url("chamado_detalhe",c.id))};
+  }
   if(req.query.origem==="chat"&&req.veAba("chat")){
     const cid=positivo(req.query.conversa),mid=positivo(req.query.mensagem);
     if(!cid||!mid||!await acessoAConversa(banco,req.usuario,cid))return null;
@@ -50,4 +56,13 @@ export async function rascunhoDeOrigem(banco,req){
     return {titulo:"Ação definida em reunião",texto:"Decisão:\n\nResponsável e próximos passos:\n\nReunião de origem: "+id};
   }
   return null;
+}
+
+// A ata é um modelo vazio, não uma transcrição. O identificador da sala não entra no artigo.
+export async function modeloAtaDeReuniao(banco,req){
+  if(!req.veAba("chat")||!req.veAba("mural")||!["gestor","diretoria"].includes(req.corp?.papel))return null;
+  if(req.query.origem!=="reuniao")return null;
+  const origem=await rascunhoDeOrigem(banco,req);
+  if(!origem)return null;
+  return {titulo:"Ata de reunião",categoria:"procedimento",conteudo:"# Pauta\n\n## Decisões autorizadas para publicação\n\n## Ações e responsáveis\n\n## Prazos\n\n## Próxima revisão\n"};
 }

@@ -1,4 +1,5 @@
 import { ROTAS, url } from "../rotas.js";
+import { artigosConhecimentoVisiveis } from "./conhecimento.js";
 import { registrarAuditoriaPersistente } from "../auditoria.js";
 import { exigirLogin, exigirAdministracao } from "../seguranca.js";
 import { idDe, naoEncontrado } from "./comum.js";
@@ -139,10 +140,29 @@ export function registrarChamados(app,{banco,registrar}){
     const incidentes=operar&&c.tipo==="problema"&&!finalizado(c)?(await banco.consultar(baseSql+" WHERE c.setor=? AND c.tipo='incidente' AND c.problema_id IS NULL ORDER BY c.id",[c.setor])).map(enfeitar):[];
     const evidencias=await banco.consultar("SELECT id,nome,tamanho FROM core_ti_evidencia WHERE chamado_id=? ORDER BY id",[c.id]);
     const responsavel=Number(c.responsavel_id)===Number(req.usuario.id),gestao=roles.includes("gestao_ti");
-    return res.renderizar("paginas/chamado-detalhe.html",{...dadosComuns,titulo:operar?"Fila de atendimento":"Meus chamados",operacao_chamados:operar,c:enfeitar(c),operar,evidencias,responsavel,gestao,pode_tratar:operar&&(responsavel||gestao)&&Boolean(c.responsavel_id),transicoes:(TRANSICOES_TI[c.status]||[]).map(id=>({id,nome:ESTADOS[id]})),eventos,problemas,relacionados,incidentes,niveis,prestador:roles.length>0,finalizado:finalizado(c)});
+    const podeVincular=operar&&(responsavel||gestao)&&["resolvido","fechado"].includes(c.status)&&req.veAba("mural");
+    const artigos=req.veAba("mural")&&(c.artigo_conhecimento_id||podeVincular)?await artigosConhecimentoVisiveis(banco,req.corp):[];
+    const artigo=artigos.find(a=>Number(a.id)===Number(c.artigo_conhecimento_id))||null;
+    res.set("Cache-Control","private, no-store");
+    return res.renderizar("paginas/chamado-detalhe.html",{artigo,pode_vincular_artigo:podeVincular,artigos_vinculo:podeVincular?artigos.map(a=>({id:a.id,titulo:a.titulo,setor:a.setor_nome})):[],...dadosComuns,titulo:operar?"Fila de atendimento":"Meus chamados",operacao_chamados:operar,c:enfeitar(c),operar,evidencias,responsavel,gestao,pode_tratar:operar&&(responsavel||gestao)&&Boolean(c.responsavel_id),transicoes:(TRANSICOES_TI[c.status]||[]).map(id=>({id,nome:ESTADOS[id]})),eventos,problemas,relacionados,incidentes,niveis,prestador:roles.length>0,finalizado:finalizado(c)});
   };
   app.get(ROTAS.chamado_fila_detalhe,exigirLogin,detalhe(true));
   app.get(ROTAS.chamado_detalhe,exigirLogin,detalhe(false));
+  app.post(ROTAS.chamado_conhecimento,exigirLogin,async(req,res)=>{
+    const id=idDe(req.params.pk),c=await porId(id),roles=await acesso(req);
+    if(!c||!podeVer(req.usuario,roles,c))return naoEncontrado(res);
+    if(!req.veAba("mural")||!atende(roles,c.setor)||!(roles.includes("gestao_ti")||Number(c.responsavel_id)===Number(req.usuario.id))||!["resolvido","fechado"].includes(c.status))return negado(res);
+    const raw=req.body.artigo_id,artigoId=idDe(raw);
+    if(raw!==""&&!artigoId)return invalido(res,"Artigo inválido.");
+    if(artigoId&&!(await artigosConhecimentoVisiveis(banco,req.corp)).some(a=>Number(a.id)===artigoId))return naoEncontrado(res);
+    const ok=await banco.transacao(async tx=>{
+      const r=await tx.executar("UPDATE core_ti_chamado SET artigo_conhecimento_id=?,atualizado_em=? WHERE id=? AND status=? AND "+(c.responsavel_id?"responsavel_id=?":"responsavel_id IS NULL"),[artigoId||null,agora(),id,c.status,...(c.responsavel_id?[c.responsavel_id]:[])]);
+      if(r.alterados)await evento(tx,id,req.usuario.id,artigoId?"Referência de conhecimento vinculada.":"Referência de conhecimento removida.",true);
+      return Boolean(r.alterados);
+    });
+    if(!ok)return res.sendStatus(409);
+    return res.redirect(303,url("chamado_fila_detalhe",id));
+  });
   app.get("/chamados/:pk/evidencia/:arquivo/",exigirLogin,async(req,res)=>{
     const c=await porId(idDe(req.params.pk)),roles=await acesso(req);
     if(!c||!podeVer(req.usuario,roles,c))return naoEncontrado(res);

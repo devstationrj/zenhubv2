@@ -280,3 +280,26 @@ test("solicitante e fila são áreas independentes, inclusive para quem tem dupl
  assert.doesNotMatch((await tec.get("/chamados/?aba=resolvidos")).texto,/Incidente de outro colaborador/);
  assert.match((await tec.get("/chamados/fila/?aba=resolvidos")).texto,/Incidente de outro colaborador/);
 });
+
+test("09.15: chamado e artigo exigem acesso independente; vínculo não copia conteúdo",async t=>{
+ const s=await subir();t.after(()=>s.encerrar());
+ const adminId=await s.criarConta("integra-ti","Administracao",{superusuario:true});
+ const userId=await s.criarConta("integra-user","Marketing",{pessoa:"Solicitante"});
+ const foraId=await s.criarConta("integra-fora","Marketing",{pessoa:"Fora"});
+ for(const [id,setor,papel] of [[adminId,"ti","gestor"],[userId,"cadastro","colaborador"],[foraId,"financeiro","gestor"]])await s.banco.inserir("core_corp_perfil",{usuario_id:id,setor,papel},{retorno:null});
+ const [admin,user,fora]=await Promise.all(["integra-ti","integra-user","integra-fora"].map(async login=>{const n=s.navegador();await n.entrar(login);await n.get("/chamados/");return n;}));
+ const artigo=await admin.post("/conhecimento/novo/",{categoria:"procedimento",titulo:"Procedimento reservado TI",conteudo:"Conteúdo exclusivo do setor de TI.",confirmar:"1"});assert.equal(artigo.status,303);
+ const idArtigo=artigo.local.split("/").filter(Boolean).at(-1);
+ const outro=await fora.post("/conhecimento/novo/",{categoria:"procedimento",titulo:"Procedimento financeiro reservado",conteudo:"Conteúdo exclusivo do setor financeiro.",confirmar:"1"});assert.equal(outro.status,303);
+ const chamado=await user.post("/chamados/novo/",{tipo:"incidente",setor:"desenvolvimento",titulo:"Chamado de integração",descricao:"Descrição privada que não deve ser copiada."});assert.equal(chamado.status,302);
+ const path=chamado.local,id=Number(path.match(/\d+/)[0]);
+ await s.banco.executar("UPDATE core_ti_chamado SET status='resolvido',responsavel_id=? WHERE id=?",[adminId,id]);
+ assert.equal((await user.post(path+"conhecimento/",{artigo_id:idArtigo})).status,403);
+ assert.equal((await admin.post(path+"conhecimento/",{artigo_id:outro.local.split("/").filter(Boolean).at(-1)})).status,404);
+ assert.equal((await admin.post(path+"conhecimento/",{artigo_id:idArtigo})).status,303);
+ assert.match((await admin.get("/chamados/fila/"+id+"/")).texto,/Procedimento relacionado: Procedimento reservado TI/);
+ assert.doesNotMatch((await user.get(path)).texto,/Procedimento reservado TI/);
+ assert.equal((await fora.get(path)).status,404);
+ await admin.post(artigo.local+"editar/",{acao:"arquivar",versao:"1",confirmar:"1"});
+ assert.doesNotMatch((await admin.get("/chamados/fila/"+id+"/")).texto,/Procedimento reservado TI/);
+});

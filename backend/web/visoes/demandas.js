@@ -165,6 +165,8 @@ export function registrarDemandas(app, ctx) {
 
   formEmPagina(ROTAS.criar_cartao, async (req, res) => {
     const tipo = ["anotacao", "separador"].includes(req.query.tipo) ? req.query.tipo : "demanda";
+    const origem=req.query.origem?await rascunhoDeOrigem(banco,req):null;
+    if(req.query.origem&&!origem)return naoEncontrado(res);
     const opcoes = await quadros.listasOndeEscrever(banco, req.usuario);
     // Sem quadro nenhum ainda: o primeiro passo e criar um.
     if (!opcoes.length) return res.redirect(url("criar_quadro"));
@@ -180,8 +182,6 @@ export function registrarDemandas(app, ctx) {
     // Fixa so quando a propria lista foi pedida (o "+ Demanda" da coluna): do topo do
     // quadro ainda da para escolher a coluna.
     const listaFixa = Boolean(lista) && opcoes.some(([v]) => v === pedida);
-    const origem=!enviado&&req.query.origem?await rascunhoDeOrigem(banco,req):null;
-    if(!enviado&&req.query.origem&&!origem)return naoEncontrado(res);
     const form = new Formulario(banco, definicaoDoCartao(tipo, opcoes, listaFixa), {
       dados: enviado ? { tipo_demanda: "geral", ...req.body, cor: req.body.cor || "amarelo" } : null,
       usuario: req.usuario,
