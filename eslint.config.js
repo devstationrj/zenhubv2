@@ -21,7 +21,13 @@ export default [
   },
   {
     files: ["frontend/static/js/*.js"],
+    ignores: ["frontend/static/js/wiki-editor.js", "frontend/static/js/wiki-markdown.js"],
     languageOptions: { ecmaVersion: "latest", sourceType: "script", globals: globals.browser },
+    rules: regras,
+  },
+  {
+    files: ["frontend/static/js/wiki-editor.js", "frontend/static/js/wiki-markdown.js"],
+    languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: globals.browser },
     rules: regras,
   },
 ];
