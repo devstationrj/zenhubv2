@@ -67,7 +67,7 @@ describe("React nos botoes de adicionar, editar e excluir", () => {
     const texto = (await n.get("/projetos/")).texto.replace(/\s+/g, " ");
     assert.match(texto, /<script src="\/static\/js\/acoes-react\.js[^"]*" defer><\/script>/);
     // sem JavaScript continua um link comum para a pagina do formulario
-    assert.match(texto, /<a class="btn primary acao acao-adicionar" href="\/cadastro\/projeto\/novo\/" data-acao="adicionar" data-rotulo="Projeto"/);
+    assert.match(texto, /<a class="btn primary acao acao-adicionar" href="\/cadastro\/projeto\/novo\/" data-acao="adicionar" data-rotulo="Novo projeto"/);
     assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/.test(texto), "nenhum script inline (a CSP barraria)");
   });
 

@@ -73,7 +73,7 @@
     <a href="?ver=semana{{ agenda_sufixo }}" {% if ver == "semana" %}aria-current="true"{% endif %}>Semana</a>
     <a href="?ver=lista{{ agenda_sufixo }}" {% if ver == "lista" %}aria-current="true"{% endif %}>Lista</a>
   </nav>
-  {% if pode_editar %}{{ acao("adicionar", "Novo item", url("criar_item_agenda") ~ "?next=" ~ ((url("agenda") ~ voltar) | urlencode) ~ agenda_sufixo, { classe: "tiny" }) }}{% endif %}
+  {% if pode_editar %}{{ acao("adicionar", "Novo item", url("criar_item_agenda") ~ "?next=" ~ ((url("agenda") ~ voltar) | urlencode) ~ agenda_sufixo, { classe: "primary" }) }}{% endif %}
 </div>
 <p class="agenda-dica">{% if pode_editar and ver != "lista" %}Clique num cartão para ver as imagens e os detalhes; arraste para mudar de dia.{% else %}Clique num cartão para ver as imagens e os detalhes.{% endif %}</p>
 

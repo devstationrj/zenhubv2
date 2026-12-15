@@ -103,9 +103,9 @@
 .meet-room .presenter-control-strip{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:4px 12px;background:var(--studio-base);color:var(--studio-text);border-bottom:1px solid var(--studio-line);font-size:12px;flex:none}
 .meet-room .presenter-control-strip[hidden],.meet-room .presenter-control-strip [hidden]{display:none!important}
 .meet-room .presenter-control-options{position:relative;margin:0;max-width:100%}.meet-room .presenter-control-options summary{cursor:pointer}
-.meet-room .presenter-control-strip select{max-width:200px;background:var(--mt-field);color:var(--mt-ink);border:1px solid var(--mt-line-strong);border-radius:6px;padding:4px}
+.meet-room .presenter-control-strip select{max-width:200px;background-color:var(--mt-field);color:var(--mt-ink);border:1px solid var(--mt-line-strong);border-radius:6px;padding:4px}
 
-.meet-room .deck-library{display:grid;gap:9px}.meet-room .deck-library h3{font-size:13px;margin:6px 0 0}.meet-room .deck-library select{width:100%;padding:7px;background:var(--mt-field);color:var(--mt-ink);border:1px solid var(--mt-line-strong);border-radius:6px}.meet-room .deck-row{display:grid;gap:5px;border-bottom:1px solid var(--studio-line);padding:9px 0;overflow-wrap:anywhere}.meet-room .deck-row small{color:var(--studio-muted)}.meet-room .deck-row-actions{display:flex;gap:4px;flex-wrap:wrap}.meet-room .deck-library [hidden]{display:none!important}
+.meet-room .deck-library{display:grid;gap:9px}.meet-room .deck-library h3{font-size:13px;margin:6px 0 0}.meet-room .deck-library select{width:100%;padding:7px;background-color:var(--mt-field);color:var(--mt-ink);border:1px solid var(--mt-line-strong);border-radius:6px}.meet-room .deck-row{display:grid;gap:5px;border-bottom:1px solid var(--studio-line);padding:9px 0;overflow-wrap:anywhere}.meet-room .deck-row small{color:var(--studio-muted)}.meet-room .deck-row-actions{display:flex;gap:4px;flex-wrap:wrap}.meet-room .deck-library [hidden]{display:none!important}
 
 /* 04C.2 Quiet Stage — document-first workspace, contextual inspectors. */
 .meet-room[data-meet-ux] .studio-header,.meet-room[data-meet-ux] .studio-footer{border-radius:0;gap:var(--mt-space-2);padding:var(--mt-space-2) var(--mt-space-3);box-shadow:none}
@@ -153,7 +153,7 @@
 .meet-room[data-meet-ux] .presenter-annotation-rail .meet-annotation-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;min-width:0;padding:0;max-height:none;overflow:visible}
 .meet-room[data-meet-ux] :is(.presenter-annotation-rail,.presenter-history,.presenter-rail-text)[hidden],.meet-room[data-meet-ux] .presenter-annotation-rail [hidden]{display:none!important}
 .meet-room[data-meet-ux] .presenter-rail-field,.meet-room[data-meet-ux] .presenter-rail-text label{display:grid;gap:4px;font-size:11px;color:var(--mt-muted);margin:6px 0;min-width:0}
-.meet-room[data-meet-ux] .presenter-annotation-rail :is(select,input[type=number],textarea){width:100%;min-width:0;box-sizing:border-box;font-size:11px;padding:4px;min-height:30px;background:var(--mt-field);color:var(--mt-ink);border:1px solid var(--mt-line-strong);border-radius:var(--mt-radius-control)}
+.meet-room[data-meet-ux] .presenter-annotation-rail :is(select,input[type=number],textarea){width:100%;min-width:0;box-sizing:border-box;font-size:11px;padding:4px;min-height:30px;background-color:var(--mt-field);color:var(--mt-ink);border:1px solid var(--mt-line-strong);border-radius:var(--mt-radius-control)}
 .meet-room[data-meet-ux] .presenter-rail-text textarea{min-height:72px;resize:vertical}
 .meet-room[data-meet-ux] .studio-footer .presenter-history{display:flex;align-items:center;gap:4px;flex-wrap:wrap;position:relative}
 .meet-room[data-meet-ux] .presenter-clear{color:var(--mt-danger-ink)}

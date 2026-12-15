@@ -102,7 +102,7 @@ export function registrarDemandas(app, ctx) {
       blocos: { principal: "parciais/_quadros.html" },
       dados: {
         aba: "demandas",
-        titulo: "Demandas",
+        titulo: "Minhas demandas",
         subtitulo: "seus quadros de demandas e anotações, e os que compartilharam com você",
         ...(await quadros.quadrosDaConta(banco, req.usuario, hoje())),
         recebidas_chat: await quadros.demandasRecebidasNoChat(banco, req.usuario, hoje()),

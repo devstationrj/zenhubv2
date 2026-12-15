@@ -291,6 +291,9 @@ main.folha{
 .topbar > div:first-child{flex:1 1 320px; min-width:0; max-width:100%; overflow-wrap:anywhere}
 .topbar h1{font-size:24px; font-weight:600; line-height:1.2; letter-spacing:-.02em; color:var(--ink)}
 .topbar .sub{font-size:14px; line-height:1.5; color:var(--muted); margin-top:4px; max-width:64ch}
+/* Subtitulos e rotulos de campo nasceram ora em minuscula, ora em maiuscula: a primeira
+   letra sobe aqui, para as telas antigas e novas lerem do mesmo jeito. */
+.topbar .sub::first-letter,.field > :is(label,span):first-child::first-letter{text-transform:uppercase}
 /* A palavra que importa na frase do dia (o número de prazos vencidos) vai em tinta, mais pesada. */
 .topbar .sub b{font-weight:600; color:var(--ink)}
 .spacer{flex:1}

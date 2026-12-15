@@ -22,7 +22,7 @@
 <div class="sectionhead centro">
   <p><b>{{ total }}</b> arquivo{{ total | pluralize }}{% if tipo %} deste tipo{% endif %} · anexe o arquivo ou cole o link.</p>
   <div class="spacer"></div>
-  {% if pode_editar %}{{ acao("adicionar", "Arquivo", url("criar_cadastro", "arquivo") ~ "?next=" ~ (caminho_completo | urlencode), { classe: "primary", dica: "Novo arquivo" }) }}{% endif %}
+  {% if pode_editar %}{{ acao("adicionar", "Novo arquivo", url("criar_cadastro", "arquivo") ~ "?next=" ~ (caminho_completo | urlencode), { classe: "primary", dica: "Novo arquivo" }) }}{% endif %}
 </div>
 
 <nav class="filtro-tipos" aria-label="Filtrar por tipo">

@@ -29,7 +29,7 @@
 .meet-room[data-meet-ux] .prejoin-device-row{display:grid;grid-template-columns:minmax(110px,1fr) minmax(0,1.55fr);align-items:center;gap:8px;padding:4px 0;margin:0}
 .meet-room[data-meet-ux] .prejoin-device-label{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:550}
 .meet-room[data-meet-ux] .prejoin-device-label svg{width:18px;height:18px;flex:none;color:var(--mt-muted)}
-.meet-room[data-meet-ux] .prejoin-device-row select{min-width:0;width:100%;min-height:40px;padding:8px 10px;border:1px solid var(--mt-line-strong);background:var(--mt-field);border-radius:10px;font-size:12px}
+.meet-room[data-meet-ux] .prejoin-device-row select{min-width:0;width:100%;min-height:40px;padding:8px 10px;border:1px solid var(--mt-line-strong);background-color:var(--mt-field);border-radius:10px;font-size:12px}
 .meet-room[data-meet-ux] .meet-mic-meter{padding-inline-start:26px;margin-top:-6px;gap:8px}
 .meet-room[data-meet-ux] .meet-device-test .btn{background:transparent;border-color:transparent;color:var(--mt-accent);padding-inline:0;font-weight:600;text-align:left}
 .meet-room[data-meet-ux] .prejoin-advanced{padding-top:5px;border-color:var(--mt-line)}

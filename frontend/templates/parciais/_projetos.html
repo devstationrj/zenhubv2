@@ -5,7 +5,7 @@
   do título que a pessoa escolheu ao cadastrar. As classes cor-*, borda-* e
   fonte-* vêm das opções do modelo (CORES_EQUIPE, BORDAS_PROJETO, FONTES_TITULO).
 #}
-<div class="sectionhead centro"><p>Objetivos, responsáveis e prazos. Os arquivos ficam em <a href="{{ url('arquivos') }}">Arquivos</a>.</p><div class="spacer"></div>{% if pode_editar %}{{ acao("adicionar", "Projeto", url("criar_cadastro", "projeto"), { classe: "primary", dica: "Novo projeto" }) }}{% endif %}</div>
+<div class="sectionhead centro"><p>Objetivos, responsáveis e prazos. Os arquivos ficam em <a href="{{ url('arquivos') }}">Arquivos</a>.</p><div class="spacer"></div>{% if pode_editar %}{{ acao("adicionar", "Novo projeto", url("criar_cadastro", "projeto"), { classe: "primary", dica: "Novo projeto" }) }}{% endif %}</div>
 <div class="projects">
 {% for p in projetos %}
 <article class="proj cor-{{ p.cor }} borda-{{ p.borda }} fonte-{{ p.fonte }} cartao-clicavel">

@@ -10,7 +10,7 @@ import { podeAdministrar } from "./permissoes.js";
 export const ABAS_DO_PAINEL = [
   { aba: "visao", rotulo: "Visão geral", grupo: "Operações", rota: "/" },
   { aba: "agenda", rotulo: "Agenda", grupo: "Minha rotina", rota: "/agenda/" },
-  { aba: "demandas", rotulo: "Minhas tarefas", grupo: "Minha rotina", rota: "/demandas/" },
+  { aba: "demandas", rotulo: "Minhas demandas", grupo: "Minha rotina", rota: "/demandas/" },
   { aba: "chamados", rotulo: "Chamados", grupo: "Operações", rota: "/chamados/" },
   { aba: "projetos", rotulo: "Projetos", grupo: "Operações", rota: "/projetos/" },
   { aba: "arquivos", rotulo: "Documentos", grupo: "Recursos", rota: "/arquivos/" },

@@ -134,7 +134,7 @@ export function registrarChat(app, ctx) {
       blocos: { lista: "parciais/_chat_lista.html", mensagens: "parciais/_chat_mensagens.html" },
       dados: {
         aba: "chat",
-        titulo: arquivados ? "Arquivados" : "Chat",
+        titulo: arquivados ? "Arquivados" : "Conversas",
         hoje: dia,
         erro_chat: req.query.erro ? String(req.query.erro).slice(0, 200) : null,
         subtitulo: atual ? atual.subtitulo : arquivados ? "as conversas que você arquivou e os grupos encerrados — o histórico fica" : "a comunicação da empresa inteira",

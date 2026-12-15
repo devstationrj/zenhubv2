@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {liberarAba} from "../backend/dominio/configuracao.js";
 import {subir} from "./apoio-web.js";
 test("06.2: menu institucional conserva escopo e rotas de Marketing e TI",async t=>{
  const s=await subir();t.after(()=>s.encerrar());
@@ -69,5 +70,19 @@ test("07.9: superusuário de Administração da demo vê Marketing sem ampliar a
    assert.equal(resp.status,superusuario?(destino.startsWith("/marketing/")?302:200):404,login+" "+destino);
    if(superusuario&&destino.startsWith("/marketing/"))assert.equal(resp.local,"/metricas/"+(destino.includes("?")?"?parcial=principal":""));
   }
+ }
+});
+test("o título da página repete o nome que o menu dá ao destino",async t=>{
+ // A pessoa clica em "Comunicados" e caía numa página chamada "Mural" (idem Conversas/Chat e Minhas demandas/Demandas).
+ const s=await subir();t.after(()=>s.encerrar());
+ await liberarAba(s.banco,"chat",true);
+ await s.criarConta("nav-titulos","Marketing",{pessoa:"nav-titulos",superusuario:true});
+ const b=s.navegador();await b.entrar("nav-titulos");
+ for(const [rota,nome] of [["/demandas/","Minhas demandas"],["/mural/","Comunicados"],["/chat/","Conversas"],["/agenda/","Agenda"],["/projetos/","Projetos"]]){
+  const r=await b.get(rota,{seguir:true});assert.equal(r.status,200,rota);
+  const menu=r.texto.match(/<nav class="navtopo-abas"[\s\S]*?<\/nav>/)?.[0]||"";
+  const atual=menu.match(/aria-current="page"[^>]*>[\s\S]*?<span>([^<]+)<\/span>/)?.[1];
+  assert.equal(atual,nome,rota+": item marcado no menu");
+  assert.ok(r.texto.includes("<h1>"+nome+"</h1>"),rota+": título da página");
  }
 });

@@ -5,7 +5,7 @@
   <div class="sectionhead centro">
     <h2 id="pessoas-titulo">Pessoas e acessos</h2>
     <div class="spacer"></div>
-    {{ acao("adicionar", "Pessoa", url("criar_pessoa") ~ "?next=" ~ (usuarios.volta | urlencode), { classe: "primary", dica: "Cadastrar uma pessoa" }) }}
+    {{ acao("adicionar", "Nova pessoa", url("criar_pessoa") ~ "?next=" ~ (usuarios.volta | urlencode), { classe: "primary", dica: "Cadastrar uma pessoa" }) }}
   </div>
 
   <div class="panel usuarios-painel">
@@ -115,7 +115,7 @@
             </td>
           </tr>
           {% else %}
-          <tr><td colspan="6"><div class="usuarios-vazio">{% if usuarios.total_geral %}Nenhuma pessoa encontrada. Ajuste a busca ou a situação.{% else %}Ninguém cadastrado ainda.{% endif %}</div></td></tr>
+          <tr><td colspan="6"><div class="empty usuarios-vazio">{% if usuarios.total_geral %}Nenhuma pessoa encontrada. Ajuste a busca ou a situação.{% else %}Ninguém cadastrado ainda.{% endif %}</div></td></tr>
           {% endfor %}
         </tbody>
       </table>

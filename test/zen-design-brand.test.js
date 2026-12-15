@@ -24,7 +24,8 @@ test("Entradas independentes carregam os tokens compartilhados antes das superf�
 });
 test("Folhas do portal n찾o apagam a seta do select com o atalho background",()=>{
  // painel.css desenha a seta com background-image; `background:` numa regra posterior a remove (tema noite, filtros do quadro).
- const base=read("frontend/templates/base.html"),folhas=[...base.matchAll(/estatico\('(css\/[\w-]+\.css)'\)/g)].map(m=>m[1]);
+ // As folhas das reuni천es entram depois das do portal (parciais/_meet_estilos.html) e valem pela mesma regra.
+ const base=read("frontend/templates/base.html")+read("frontend/templates/parciais/_meet_estilos.html"),folhas=[...base.matchAll(/estatico\('(css\/[\w-]+\.css)'\)/g)].map(m=>m[1]);
  // S처 conta o que vem depois da regra da seta, na ordem em que base.html carrega as folhas.
  let seta=false;
  for(const f of folhas){
@@ -36,4 +37,17 @@ test("Folhas do portal n찾o apagam a seta do select com o atalho background",()=
   }
  }
  assert.ok(seta,"regra da seta do select n찾o encontrada");
+});
+test("Agenda: o dia comum n찾o usa o mesmo tom do dia de hoje",()=>{
+ // No Design 3.0, --surface-3 e --hoje-bg passaram a apontar para o mesmo token: todo dia parecia selecionado.
+ const folha=read("frontend/static/css/area-trabalho.css").replace(/\/\*[\s\S]*?\*\//g,""),painel=read("frontend/static/css/painel.css");
+ const apelidos=new Map();
+ for(const [,nome,alvo] of painel.matchAll(/(--[\w-]+)\s*:\s*var\((--[\w-]+)\)/g))if(!apelidos.has(nome))apelidos.set(nome,alvo);
+ const resolver=t=>{for(let i=0;i<8&&apelidos.has(t);i++)t=apelidos.get(t);return t;};
+ const fundo=seletor=>{
+  const regra=[...folha.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(m=>m[1].split(",").some(s=>s.trim()===seletor)&&/(^|;)\s*background(-color)?\s*:/.test(m[2])).pop();
+  assert.ok(regra,"sem fundo definido: "+seletor);
+  return resolver(regra[2].match(/background(?:-color)?\s*:\s*var\((--[\w-]+)\)/)[1]);
+ };
+ for(const [dia,hoje] of [[".mes-dia",".mes-dia.today"],[".day",".day.today"]])assert.notEqual(fundo(dia),fundo(hoje),dia+" e "+hoje+" com o mesmo tom");
 });

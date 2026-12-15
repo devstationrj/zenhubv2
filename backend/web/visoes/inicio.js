@@ -27,7 +27,7 @@ const SECOES = [
   { chave: "vendas", nome: "Vendas", resumo: "funil do RD Station CRM", aba: "metricas" },
   { chave: "anuncios", nome: "Anúncios", resumo: "leads, investimento e custo", aba: "metricas" },
   { chave: "agenda", nome: "Agenda e projetos", resumo: "sua agenda e o que está em andamento", aba: "agenda" },
-  { chave: "mural", nome: "Mural", resumo: "os últimos avisos", aba: "mural" },
+  { chave: "mural", nome: "Comunicados", resumo: "os últimos avisos", aba: "mural" },
 ];
 
 function perfilDe(usuario) {

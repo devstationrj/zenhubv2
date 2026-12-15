@@ -11,7 +11,7 @@
 <div class="sectionhead">
   <p class="mural-contagem">{{ total }} {% if total == 1 %}aviso{% else %}avisos{% endif %} para a empresa inteira</p>
   <div class="spacer"></div>
-  {% if pode_publicar %}{{ acao("adicionar", "Novo aviso", url("criar_aviso") ~ "?next=" ~ (caminho_completo | urlencode), { classe: "tiny" }) }}{% endif %}
+  {% if pode_publicar %}{{ acao("adicionar", "Novo aviso", url("criar_aviso") ~ "?next=" ~ (caminho_completo | urlencode), { classe: "primary" }) }}{% endif %}
 </div>
 <div class="mural" data-vivo data-vivo-url="{{ url_do_bloco('principal') }}" data-vivo-assunto="mural">
   {% include "parciais/_mural.html" %}

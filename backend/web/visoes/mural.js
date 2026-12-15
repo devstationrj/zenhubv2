@@ -73,7 +73,7 @@ export function registrarMural(app, ctx) {
       blocos: { principal: "parciais/_mural.html" },
       dados: {
         ...dadosComuns(req),
-        titulo: "Mural",
+        titulo: "Comunicados",
         subtitulo: "o que a empresa inteira precisa saber",
         total: lista.length,
         palco: mural.dadosDoPalco(lista, (id) => url("ver_aviso", id)),

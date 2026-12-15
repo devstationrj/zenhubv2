@@ -4,7 +4,6 @@
 {% block conteudo %}{% set modulo_shell="Administração" %}{% set modulo_atual="gestao" %}{% include "parciais/_modulo-nav.html" %}
 
 {% if usuario.is_superuser %}<div class="zen-quick"><a class="btn zen-action-secondary" href="/administracao/perfis-setoriais/">Gerenciar perfis setoriais</a><a class="btn zen-action-secondary" href="{{ url('acesso_efetivo') }}">Consultar acesso efetivo</a><a class="btn zen-action-secondary" href="{{ url('auditoria_corporativa') }}">Auditoria corporativa</a><a class="btn zen-action-secondary" href="{{ url('retencao_dados') }}">Retenção de dados</a></div>{% endif %}
-<p class="zen-admin-intro">Gerencie pessoas, setores, acessos e configurações em seções independentes.</p>
 <nav class="admin-secoes" aria-label="Seções da administração">
 {% for s in secoes_admin %}
   <a href="{{ url('administracao') }}?secao={{ s.id }}" class="admin-secao{% if secao_admin == s.id %} atual{% endif %}"{% if secao_admin == s.id %} aria-current="page"{% endif %}>
@@ -89,7 +88,7 @@
   <h2>Equipes</h2>
   <p>Setores da empresa. Uma pessoa pode estar em várias.</p>
   <div class="spacer"></div>
-  {{ acao("adicionar", "Equipe", url("criar_equipe"), { classe: "primary", dica: "Criar uma equipe" }) }}
+  {{ acao("adicionar", "Nova equipe", url("criar_equipe"), { classe: "primary", dica: "Criar uma equipe" }) }}
 </div>
 
 {{ organograma(raiz, equipes, sem_equipe, { administrar: true, arrastar: true }) }}
@@ -141,7 +140,7 @@
 {% elif secao_admin == "configuracoes" %}
 {# A paleta de cores (04/11/2026): cores criadas em hexadecimal, que valem em todo campo de cor. #}
 <section class="panel" id="paleta">
-  <header><h2>Paleta de cores</h2><span class="hint">Suas cores valem em todo campo de cor.</span><div class="spacer"></div>{{ acao("adicionar", "Cor", url("criar_cadastro", "cor") ~ "?next=" ~ (caminho_completo | urlencode), { classe: "primary tiny", dica: "Nova cor" }) }}</header>
+  <header><h2>Paleta de cores</h2><span class="hint">Suas cores valem em todo campo de cor.</span><div class="spacer"></div>{{ acao("adicionar", "Nova cor", url("criar_cadastro", "cor") ~ "?next=" ~ (caminho_completo | urlencode), { classe: "primary tiny", dica: "Nova cor" }) }}</header>
   <div class="body">
     <ul class="paleta">
       {% for c in cores %}

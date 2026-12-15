@@ -544,7 +544,7 @@ html[data-zen-density="compact"] .area-trabalho .zen-day-row{padding:7px 0}
 .area-trabalho .zen-monitor .monitor-kpi{border:0;border-radius:10px;gap:8px}
 /* Administration: tabs and a flat, inline action list; never float a popover
    out of the scrollable user table (would clip at the scroll container). */
-.area-trabalho .admin-secoes{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;gap:0;padding:0}
+.area-trabalho .admin-secoes{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;gap:0;padding:0;flex-wrap:wrap;overflow-x:visible}
 .area-trabalho .admin-secao{
  border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;box-shadow:none;
  min-height:44px;color:var(--muted);
