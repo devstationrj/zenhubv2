@@ -5,7 +5,7 @@ import {renderWikiMarkdown} from "../../../frontend/static/js/wiki-markdown.js";
 import { idDe,naoEncontrado } from "./comum.js";
 import { registrarAuditoriaPersistente } from "../auditoria.js";
 import {listarRevisoesWiki,detalheRevisaoWiki,enviarRevisaoWiki,decidirRevisaoWiki} from "../../dominio/wiki-revisao.js";
-import {criarAvisosLeituraWiki} from "../../dominio/wiki-avisos.js";
+import {criarAvisosLeituraWiki,perfilComAcesso} from "../../dominio/wiki-avisos.js";
 import {conformidadeWiki} from "../../dominio/wiki-conformidade.js";
 import {maturidadeWiki} from "../../dominio/wiki-maturidade.js";
 import { SETORES,nomeSetor } from "../../dominio/corporativo.js";
@@ -89,6 +89,7 @@ export function registrarConhecimento(app,{banco,registrar,hub}){
   if(!publicoValido(p,setor))return res.sendStatus(403);
   if(!Object.hasOwn(categorias,categoria)||titulo.length<5||conteudo.length<20||req.body.confirmar!=="1")return res.status(422).send("Preencha e confirme a publicação.");
   const novo=await banco.transacao(async tx=>{
+    if(!publicoValido(await perfilComAcesso(tx,req.usuario.id),setor))return {status:403};
     const pai=await paiValido(tx,setor,req.body.pai_id);if(!pai.ok)return null;
     const id=await tx.inserir("core_zen_conhecimento",{setor,categoria,pai_id:pai.id,criado_por:req.usuario.id});
     await tx.executar("INSERT INTO core_zen_conhecimento_versao(artigo_id,versao,titulo,conteudo,autor_id,publicado_em) VALUES (?,?,?,?,?,?)",[id,1,titulo,conteudo,req.usuario.id,agora()]);
@@ -96,6 +97,7 @@ export function registrarConhecimento(app,{banco,registrar,hub}){
     return {id,avisados:await criarAvisosLeituraWiki(tx,id,1,req.usuario.id)};
   });
   if(!novo)return res.status(422).send("Página principal indisponível para esse público.");
+  if(novo.status)return res.sendStatus(novo.status);
   emitirAvisos(novo);
   return res.redirect(303,"/conhecimento/"+novo.id+"/");
  });
@@ -201,7 +203,15 @@ export function registrarConhecimento(app,{banco,registrar,hub}){
   const id=idDe(req.params.pk),a=id?await banco.um(sql+" WHERE a.id=? AND a.arquivado=0",[id]):null;
   if(!a||!ler(req.corp,a))return naoEncontrado(res);
   if(Number(req.body.versao)!==Number(a.versao))return res.sendStatus(409);
-  await banco.executar("INSERT INTO core_zen_conhecimento_leitura(artigo_id,versao,usuario_id,lido_em) VALUES (?,?,?,?) ON CONFLICT(artigo_id,versao,usuario_id) DO NOTHING",[id,a.versao,req.usuario.id,agora()]);
+  const confirmado=await banco.transacao(async tx=>{
+   const p=await perfilComAcesso(tx,req.usuario.id,{leitura:true});
+   if(!p||!ler(p,a))return 404;
+   const lock=await tx.executar("UPDATE core_zen_conhecimento SET id=id WHERE id=? AND setor=? AND versao=? AND arquivado=0",[id,a.setor,a.versao]);
+   if(!lock.alterados)return 409;
+   await tx.executar("INSERT INTO core_zen_conhecimento_leitura(artigo_id,versao,usuario_id,lido_em) VALUES (?,?,?,?) ON CONFLICT(artigo_id,versao,usuario_id) DO NOTHING",[id,a.versao,req.usuario.id,agora()]);
+   return 303;
+  });
+  if(confirmado!==303)return res.sendStatus(confirmado);
   hub?.publicar("notificacoes:"+req.usuario.id);
   return res.redirect(303,"/conhecimento/"+id+"/");
  });
@@ -211,8 +221,7 @@ export function registrarConhecimento(app,{banco,registrar,hub}){
   const status=await banco.transacao(async tx=>{
    const a=await tx.um("SELECT * FROM core_zen_conhecimento WHERE id=? AND arquivado=0",[id]);
    if(!a||!ler(req.corp,a))return 404;
-   const conta=await tx.um("SELECT p.setor,p.papel FROM auth_user u JOIN core_corp_perfil p ON p.usuario_id=u.id WHERE u.id=? AND u.is_active=1 AND u.senha_provisoria=0 AND NOT EXISTS (SELECT 1 FROM core_insights_tv tv WHERE tv.usuario_id=u.id)",[req.usuario.id]);
-   const p=conta?await perfilEditorial(tx,conta,req.usuario.id):null;
+   const p=await perfilComAcesso(tx,req.usuario.id);
    if(!editar(p,a))return 403;
    if(Number(a.versao)!==base)return 409;
    const v=await tx.um("SELECT titulo,conteudo FROM core_zen_conhecimento_versao WHERE artigo_id=? AND versao=?",[id,origem]);
@@ -235,12 +244,14 @@ export function registrarConhecimento(app,{banco,registrar,hub}){
   if(req.body.confirmar!=="1"||(!arquivar&&(titulo.length<5||conteudo.length<20)))return res.sendStatus(422);
   if(Number(req.body.versao)!==Number(a.versao))return res.sendStatus(409);
   const ok=await banco.transacao(async tx=>{
+    if(!editar(await perfilComAcesso(tx,req.usuario.id),a))return {status:403};
     const r=await tx.executar("UPDATE core_zen_conhecimento SET "+(arquivar?"arquivado=1":"versao=versao+1")+" WHERE id=? AND versao=? AND arquivado=0",[id,a.versao]);
     if(!r.alterados)return false;
     if(!arquivar)await tx.executar("INSERT INTO core_zen_conhecimento_versao(artigo_id,versao,titulo,conteudo,autor_id,publicado_em) VALUES (?,?,?,?,?,?)",[id,Number(a.versao)+1,titulo,conteudo,req.usuario.id,agora()]);
     return {avisados:arquivar?[]:await criarAvisosLeituraWiki(tx,id,Number(a.versao)+1,req.usuario.id)};
   });
   if(!ok)return res.sendStatus(409);
+  if(ok.status)return res.sendStatus(ok.status);
   emitirAvisos(ok);
   return res.redirect(303,arquivar?"/conhecimento/":"/conhecimento/"+id+"/");
  });

@@ -1,17 +1,14 @@
 // Fluxo editorial: cada tentativa é um snapshot; a decisão não modifica seu conteúdo.
-import {perfilEditorial,podeDelegarWiki,podeRascunharNoSetor} from "./governanca.js";
+import {podeDelegarWiki,podeRascunharNoSetor} from "./governanca.js";
 import {setorValido} from "./corporativo.js";
-import {criarAvisosWiki,criarAvisosLeituraWiki} from "./wiki-avisos.js";
+import {criarAvisosWiki,criarAvisosLeituraWiki,perfilComAcesso} from "./wiki-avisos.js";
 const data=()=>new Date().toISOString();
 const categorias=new Set(["procedimento","politica","treinamento","onboarding"]);
 const texto=(v,n)=>typeof v==="string"?v.replace(/\u0000/g,"").trim().slice(0,n):"";
 const inteiro=v=>typeof v==="string"&&/^\d{1,10}$/.test(v)&&Number(v)>0&&Number(v)<=2147483647?Number(v):null;
 const mesmo=(a,b)=>a!=null&&b!=null&&Number(a)===Number(b);
 const falha=status=>({status});
-const perfilAtual=async(b,uid)=>{
- const p=await b.um("SELECT p.setor,p.papel FROM auth_user u JOIN core_corp_perfil p ON p.usuario_id=u.id WHERE u.id=? AND u.is_active=1 AND u.senha_provisoria=0 AND NOT EXISTS (SELECT 1 FROM core_insights_tv tv WHERE tv.usuario_id=u.id)",[uid]);
- return p?perfilEditorial(b,p,uid):null;
-};
+const perfilAtual=(b,uid)=>perfilComAcesso(b,uid);
 const equipeAtual=async(b,setor)=>(await b.um("SELECT equipe_id FROM core_org_setor_oficial WHERE setor=?",[setor]))?.equipe_id??null;
 const podeEnviar=p=>Boolean(p?.modoWiki==="oficial"&&p.editorWiki&&setorValido(p.setor));
 const revisar=(p,r)=>podeDelegarWiki(p,r.setor);

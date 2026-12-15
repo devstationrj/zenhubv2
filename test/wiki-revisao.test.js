@@ -157,6 +157,26 @@ test("11.04: snapshot editorial, devolução, reenvio e aprovação única com i
  assert.match(ranking.texto,/data-wiki-nota="financeiro">20</);
  assert.match(ranking.texto,/data-wiki-nota="cadastro">—</);
  assert.doesNotMatch(ranking.texto,/rev-leitor|rev-fora/);
+ // 11.10: regressões de leitura idempotente, público institucional e revogação.
+ assert.equal((await leitor.post(artigoRota+"leitura/",{versao:"2"})).status,409);
+ assert.equal((await leitor.post(artigoRota+"leitura/",{versao:"3"})).status,303);
+ assert.equal(Number((await s.banco.um("SELECT COUNT(*) AS n FROM core_zen_conhecimento_leitura WHERE artigo_id=? AND versao=3 AND usuario_id=?",[a.id,ids["rev-leitor"]])).n),1);
+ const geral=await dir.post("/conhecimento/novo/",{...doc,setor:"todos",categoria:"politica",titulo:"Política institucional 1110"});assert.equal(geral.status,303);
+ assert.equal((await fora.get(geral.local)).status,200);
+ assert.match((await lider.get(maturidade)).texto,/data-wiki-nota="financeiro">20</);
+ assert.match((await lider.get(conformidade)).texto,/data-wiki-conformidade="documentos">3</);
+ const outro=await dir.post("/conhecimento/novo/",{...doc,setor:"cadastro",titulo:"Manual cadastro 1110"});assert.equal(outro.status,303);
+ assert.equal((await fora.post(outro.local+"leitura/",{versao:"1"})).status,303);
+ assert.match((await dir.get(maturidade)).texto,/data-wiki-nota="cadastro">70</);
+ assert.equal((await leitor.get(outro.local)).status,404);
+ await vincularSetorOficial(s.banco,"financeiro",null);
+ assert.equal((await lider.get(maturidade)).status,403);
+ assert.equal((await lider.get(conformidade)).status,403);
+ assert.equal((await lider.post(artigoRota+"editar/",{...doc,versao:"3"})).status,403);
+ assert.equal((await lider.post(artigoRota+"restaurar/",{origem:"1",versao:"3",confirmar:"1"})).status,403);
+ assert.equal((await editor.get(outra.local)).status,404);
+ assert.equal((await dir.get(maturidade)).status,200);
+
 
 
 });
