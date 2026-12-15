@@ -491,11 +491,23 @@ export function registrarChat(app, ctx) {
       return res.redirect(`${url("conversa", conversa.id)}?erro=${encodeURIComponent(motivo)}`);
     }
     let legenda = String(req.body.texto ?? "");
-    for (const a of req.anexos) {
-      await gravar.enviar(req.usuario, conversa, legenda, { tipo: a.tipo, arquivo: a.arquivo, nome_arquivo: a.nome, tamanho: a.tamanho });
-      legenda = "";
+    // Enquanto grava, a limpeza dos provisorios espera (a conexao pode cair no meio);
+    // no fim, o anexo que nao virou mensagem sai do disco.
+    let enviados = 0;
+    req.anexosEmGravacao = true;
+    try {
+      for (const a of req.anexos) {
+        const id = await gravar.enviar(req.usuario, conversa, legenda, { tipo: a.tipo, arquivo: a.arquivo, nome_arquivo: a.nome, tamanho: a.tamanho });
+        if (!id) continue;
+        a.consumido = true;
+        enviados++;
+        legenda = "";
+      }
+    } finally {
+      req.anexosEmGravacao = false;
+      await req.limparAnexos?.();
     }
-    return responder(req, res, true, conversa.id);
+    return responder(req, res, enviados > 0, conversa.id);
   });
 
   /** Compartilhar uma demanda (dos seus quadros) ou um trabalho da esteira. */

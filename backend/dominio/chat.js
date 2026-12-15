@@ -455,15 +455,27 @@ export function criarGravacoesDoChat({ banco, hub }) {
       if (!outraId || outraId === usuario.id) return null;
       const outra = await banco.um("SELECT id FROM auth_user WHERE id = ? AND is_active = 1", [outraId]);
       if (!outra) return null;
-      const existente = await banco.um(
+      // A mais antiga primeiro: se um dia houver duas para o mesmo par, todos caem na mesma.
+      const achar = (bd) => bd.um(
         `SELECT a.conversa_id AS id FROM core_conversamembro a
            JOIN core_conversamembro b ON b.conversa_id = a.conversa_id AND b.usuario_id = ?
            JOIN core_conversa c ON c.id = a.conversa_id AND c.tipo = 'direta'
-          WHERE a.usuario_id = ?`,
+          WHERE a.usuario_id = ?
+          ORDER BY a.conversa_id LIMIT 1`,
         [outraId, usuario.id],
       );
+      const existente = await achar(banco);
       if (existente) return existente.id;
       return banco.transacao(async (tx) => {
+        // Dois cliques seguidos, ou as duas pessoas abrindo a conversa ao mesmo tempo,
+        // passavam juntos pela consulta acima e criavam duas conversas para o mesmo par.
+        // Trava as duas contas (sempre na mesma ordem, para nao cruzar) e confere de novo:
+        // quem chega depois espera a primeira gravar e encontra a conversa dela.
+        for (const id of [usuario.id, outraId].sort((a, b) => a - b)) {
+          await tx.executar("UPDATE auth_user SET is_active = is_active WHERE id = ?", [id]);
+        }
+        const criada = await achar(tx);
+        if (criada) return criada.id;
         const id = await tx.inserir("core_conversa", { tipo: "direta", nome: "", equipe_id: null, atualizado_em: agoraParaBanco() });
         for (const u of [usuario.id, outraId]) await tx.inserir("core_conversamembro", { conversa_id: id, usuario_id: u, lido_em: null }, { retorno: null });
         return id;

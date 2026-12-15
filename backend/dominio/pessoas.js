@@ -20,7 +20,14 @@ const ONDE_A_PESSOA_APARECE = [
 
 // Onde uma CONTA (auth_user) aparece pelo painel afora (para passar tudo de uma conta a
 // outra). A quarta coluna e a chave que nao pode repetir por conta (quadro, conversa,
-// mensagem): a linha repetida da conta que sai e removida antes.
+// mensagem): a linha repetida da conta que sai e removida antes. Uma lista de colunas
+// quando a chave e composta; lista vazia quando cada conta so pode ter UMA linha (a da
+// conta que recebe fica).
+//
+// Toda coluna que aponta para auth_user precisa estar aqui, em ESTANTES_DA_CONTA, em
+// O_QUE_NAO_PASSA_DE_CONTA ou em TRATADAS_A_PARTE: a que fica de fora e apagada (ON DELETE
+// CASCADE) ou perde o autor (SET NULL) quando a conta de origem sai, sem aviso. O teste
+// de transferir-conta confere esta cobertura contra o esquema a cada migracao.
 const ONDE_A_CONTA_APARECE = [
   ["core_quadro", "dono_id", "quadros", null],
   ["core_quadromembro", "usuario_id", "quadros compartilhados", "quadro_id"],
@@ -41,16 +48,135 @@ const ONDE_A_CONTA_APARECE = [
   ["core_conversapessoa", "usuario_id", "participações de grupos", "conversa_id"],
   ["core_conversamembro", "usuario_id", "conversas", "conversa_id"],
   ["core_mensagem", "usuario_id", "mensagens", null],
-  ["core_reacao", "usuario_id", "reações", "mensagem_id"],
+  ["core_reacao", "usuario_id", "reações", ["mensagem_id", "emoji"]],
   ["core_notificacao", "usuario_id", "notificações", null],
+  // Agenda.
+  ["core_agendagrupo", "dono_id", "grupos da agenda", null],
+  ["core_agendagrupomembro", "usuario_id", "participações em grupos da agenda", "grupo_id"],
+  ["core_agendacolaborador", "usuario_id", "itens da agenda em que colabora", "item_id"],
+  ["core_agenda_confirmacao", "usuario_id", "confirmações na agenda", "item_id"],
+  ["core_agenda_lembrete", "usuario_id", "lembretes da agenda já enviados", ["origem", "inicio"]],
+  ["core_agenda_preferencia", "usuario_id", "preferência de lembrete da agenda", []],
+  // Reunioes.
+  ["core_meet_agenda", "host_id", "reuniões agendadas", null],
+  ["core_meet_convite", "usuario_id", "convites de reunião", "reuniao_id"],
+  ["core_meet_confirmacao", "usuario_id", "confirmações de reunião", "reuniao_id"],
+  ["core_meet_deck_acesso", "usuario_id", "apresentações compartilhadas com a conta", "item_id"],
+  ["core_meet_quadro_acesso", "usuario_id", "quadros de reunião compartilhados com a conta", "item_id"],
+  ["core_meet_original_acesso", "usuario_id", "documentos compartilhados com a conta", "item_id"],
+  // Chamados.
+  ["core_ti_acesso", "usuario_id", "filas de chamados", "setor"],
+  ["core_ti_chamado", "solicitante_id", "chamados abertos", null],
+  ["core_ti_chamado", "responsavel_id", "chamados sob responsabilidade", null],
+  ["core_ti_evento", "autor_id", "registros em chamados", null],
+  ["core_ti_escalonamento", "usuario_id", "escalonamentos de chamados", ["chamado_id", "etapa", "marco"]],
+  // Demandas entre setores e automacoes.
+  ["core_corp_perfil", "usuario_id", "perfil corporativo (setor e papel)", []],
+  ["core_corp_demanda", "autor_id", "demandas entre setores abertas", null],
+  ["core_corp_demanda", "responsavel_id", "demandas entre setores sob responsabilidade", null],
+  ["core_corp_evento", "autor_id", "registros em demandas entre setores", null],
+  ["core_corp_aprovacao", "decisor_id", "aprovações decididas", null],
+  ["core_corp_aprovacao", "origem_decisor_id", "aprovações decididas na origem", null],
+  ["core_corp_aviso", "usuario_id", "avisos de demandas entre setores", ["evento_id", "motivo"]],
+  ["core_corp_lembrete", "usuario_id", "lembretes de demandas entre setores", ["demanda_id", "prazo", "etapa"]],
+  ["core_automacao_regra", "criado_por", "regras de automação criadas", null],
+  ["core_automacao_regra", "arquivado_por", "regras de automação arquivadas", null],
+  ["core_automacao_simulacao", "ator_id", "simulações de automação", null],
+  ["core_automacao_recorrencia", "autor_id", "recorrências criadas", null],
+  ["core_automacao_recorrencia", "responsavel_id", "recorrências sob responsabilidade", null],
+  ["core_automacao_recorrencia", "pausado_por", "recorrências pausadas", null],
+  // Conhecimento (WikiZen) e organograma.
+  ["core_wiki_editor", "usuario_id", "permissões de edição da WikiZen", "setor"],
+  ["core_wiki_editor", "concedido_por", "permissões da WikiZen concedidas", null],
+  ["core_wiki_revisao", "autor_id", "revisões da WikiZen", null],
+  ["core_wiki_revisao", "decisor_id", "revisões da WikiZen decididas", null],
+  ["core_wiki_aviso", "usuario_id", "avisos de revisão da WikiZen", ["revisao_id", "evento"]],
+  ["core_wiki_aviso_leitura", "usuario_id", "avisos de leitura da WikiZen", ["artigo_id", "versao"]],
+  ["core_zen_conhecimento", "criado_por", "artigos criados", null],
+  ["core_zen_conhecimento_versao", "autor_id", "versões de artigos", null],
+  ["core_zen_conhecimento_leitura", "usuario_id", "leituras de artigos", ["artigo_id", "versao"]],
+  ["core_zen_conhecimento_rascunho", "usuario_id", "rascunho de artigo", []],
+  ["core_zen_aviso_leitura", "usuario_id", "leituras de comunicados", ["aviso_id", "revisao"]],
+  ["core_org_editor", "usuario_id", "permissão de editar o organograma", []],
+  ["core_org_editor", "concedido_por", "permissões do organograma concedidas", null],
+  // O que e so da conta.
+  ["core_chat_setor", "usuario_id", "conversas com setores", "setor"],
+  ["core_onboarding_pessoal", "usuario_id", "etapas das boas-vindas", "etapa"],
+  ["core_notificacao_preferencia", "usuario_id", "preferências de notificação", []],
+  ["core_perfil_aniversario", "usuario_id", "aniversário do perfil", []],
+  ["core_insights_tv", "usuario_id", "painel de TV", []],
 ];
+
+// Materiais de reuniao que a conta salvou: cada conta tem lugares numerados, com teto (o
+// CHECK(slot BETWEEN 1 AND n) da tabela). O que vem da origem ocupa os lugares livres da
+// conta que recebe; se nao couber, a transferencia nem comeca.
+const ESTANTES_DA_CONTA = [
+  ["core_meet_deck_salvo", "core_meet_deck_acesso", 5, "apresentações salvas"],
+  ["core_meet_quadro_salvo", "core_meet_quadro_acesso", 20, "quadros de reunião salvos"],
+  ["core_meet_original_salvo", "core_meet_original_acesso", 3, "documentos salvos"],
+];
+
+// O que NAO passa: e do login e dos aparelhos da conta que sai (segundo fator, aparelhos
+// confiaveis, notificacoes no celular) ou e um vinculo externo que a propria pessoa
+// autorizou (Google Agenda, calendario assinado). Sai junto com a conta; com rotulo, o
+// relato avisa que precisa ser refeito na conta que recebe.
+const O_QUE_NAO_PASSA_DE_CONTA = [
+  ["core_mfa_pending", "usuario_id", null],
+  ["core_mfa_recovery", "usuario_id", "código(s) de recuperação da verificação em duas etapas"],
+  ["core_dispositivo_confiavel", "usuario_id", "aparelho(s) confiável(is)"],
+  ["core_pushinscricao", "usuario_id", "aparelho(s) com notificação ativada"],
+  ["core_google_agenda_oauth", "usuario_id", null],
+  ["core_google_agenda", "usuario_id", "vínculo com o Google Agenda"],
+  ["core_apple_agenda", "usuario_id", "assinatura do calendário"],
+];
+
+// Tratadas em passos proprios de transferirConta (nivel, pessoa, preferencia e sessoes).
+const TRATADAS_A_PARTE = [
+  ["auth_user_groups", "user_id"], ["core_responsavel", "usuario_id"],
+  ["core_preferenciavisao", "usuario_id"], ["sessoes", "usuario_id"],
+];
+
+/** Toda coluna de conta de que transferirConta cuida ("tabela.coluna"), para o teste de cobertura. */
+export function colunasDeContaNaTransferencia() {
+  return [
+    ...ONDE_A_CONTA_APARECE, ...O_QUE_NAO_PASSA_DE_CONTA, ...TRATADAS_A_PARTE,
+    ...ESTANTES_DA_CONTA.map(([salvo]) => [salvo, "owner_id"]),
+  ].map(([tabela, coluna]) => `${tabela}.${coluna}`);
+}
+
+/**
+ * Remove da conta que sai as linhas que a conta que recebe ja tem com a mesma chave
+ * (senao o UPDATE seguinte esbarra na chave unica). Em duas etapas, comparando aqui: o
+ * pg-mem nao resolve subconsulta correlacionada, e a chave pode ter varias colunas.
+ */
+async function tirarRepetidas(tx, tabela, coluna, chave, origemId, destinoId) {
+  const chaves = [].concat(chave);
+  const colunas = chaves.length ? chaves.join(", ") : coluna;
+  const dela = await tx.consultar(`SELECT ${colunas} FROM ${tabela} WHERE ${coluna} = ?`, [destinoId]);
+  if (!dela.length) return 0;
+  if (!chaves.length) return (await tx.executar(`DELETE FROM ${tabela} WHERE ${coluna} = ?`, [origemId])).alterados;
+  const assinatura = (linha) => JSON.stringify(chaves.map((c) => linha[c]));
+  const tem = new Set(dela.map(assinatura));
+  const minhas = await tx.consultar(`SELECT ${colunas} FROM ${tabela} WHERE ${coluna} = ?`, [origemId]);
+  let apagadas = 0;
+  for (const linha of minhas) {
+    if (!tem.has(assinatura(linha))) continue;
+    apagadas += (await tx.executar(
+      `DELETE FROM ${tabela} WHERE ${coluna} = ? AND ${chaves.map((c) => `${c} = ?`).join(" AND ")}`,
+      [origemId, ...chaves.map((c) => linha[c])],
+    )).alterados;
+  }
+  return apagadas;
+}
 
 /**
  * Passa TUDO de uma conta para outra e apaga a primeira: o nivel (superusuario e
- * grupos), a pessoa da equipe, quadros, conversas, mensagens, trabalhos, avisos e
- * notificacoes. Numa transacao. A conta que recebe nunca perde o que ja tinha; onde as
- * duas apareciam juntas (o mesmo quadro, a mesma conversa), fica a linha dela. Serve
- * para trocar a conta de administracao sem perder o historico.
+ * grupos), a pessoa da equipe, quadros, conversas, mensagens, trabalhos, avisos,
+ * notificacoes, agenda, reunioes, chamados, demandas entre setores e conhecimento. Numa
+ * transacao. A conta que recebe nunca perde o que ja tinha; onde as duas apareciam juntas
+ * (o mesmo quadro, a mesma conversa), fica a linha dela. So nao passa o que e do login e
+ * dos aparelhos da conta que sai (ver O_QUE_NAO_PASSA_DE_CONTA). Serve para trocar a conta
+ * de administracao sem perder o historico.
  *   node backend/cli.js transferir-conta <de> <para>
  */
 export async function transferirConta(banco, { de, para }) {
@@ -62,6 +188,23 @@ export async function transferirConta(banco, { de, para }) {
 
   return banco.transacao(async (tx) => {
     const relato = [];
+    // 0. Antes de mexer em qualquer coisa: os materiais salvos da origem cabem na conta
+    // que recebe? Se nao couberem, para aqui (apagar a conta levaria o que sobrou).
+    const mudancas = [];
+    for (const [salvo, , lugares, rotulo] of ESTANTES_DA_CONTA) {
+      const itens = await tx.consultar(`SELECT id FROM ${salvo} WHERE owner_id = ? ORDER BY slot`, [origem.id]);
+      if (!itens.length) continue;
+      const ocupados = new Set((await tx.consultar(`SELECT slot FROM ${salvo} WHERE owner_id = ?`, [destino.id])).map((l) => Number(l.slot)));
+      const livres = Array.from({ length: lugares }, (_, i) => i + 1).filter((n) => !ocupados.has(n));
+      if (livres.length < itens.length) {
+        throw new Error(
+          `"${destino.username}" só tem lugar para ${livres.length} de ${itens.length} ${rotulo} de "${origem.username}" (o limite é ${lugares} por conta). `
+          + "Exclua o que não precisa em uma das duas contas e rode de novo. Nada foi alterado.",
+        );
+      }
+      mudancas.push({ salvo, rotulo, itens: itens.map((item, i) => ({ id: item.id, slot: livres[i] })) });
+    }
+
     // 1. O nivel: superusuario e grupos (a uniao dos dois).
     if (origem.is_superuser && !destino.is_superuser) {
       await tx.executar("UPDATE auth_user SET is_superuser = 1, is_staff = 1 WHERE id = ?", [destino.id]);
@@ -112,23 +255,8 @@ export async function transferirConta(banco, { de, para }) {
     // 3. Tudo o que e da conta.
     for (const [tabela, coluna, rotulo, chave] of ONDE_A_CONTA_APARECE) {
       if (chave) {
-        let repetidas;
-        if (tabela === "core_reacao") {
-          // Em duas etapas (o pg-mem nao resolve subconsulta correlacionada): acha as
-          // reacoes da origem que a destino ja tem (mesma mensagem, mesmo emoji) e apaga.
-          const minhas = await tx.consultar("SELECT id, mensagem_id, emoji FROM core_reacao WHERE usuario_id = ?", [origem.id]);
-          const dela = await tx.consultar("SELECT mensagem_id, emoji FROM core_reacao WHERE usuario_id = ?", [destino.id]);
-          const chaves = new Set(dela.map((r) => `${r.mensagem_id}:${r.emoji}`));
-          const ids = minhas.filter((r) => chaves.has(`${r.mensagem_id}:${r.emoji}`)).map((r) => r.id);
-          repetidas = { alterados: 0 };
-          for (const id of ids) repetidas.alterados += (await tx.executar("DELETE FROM core_reacao WHERE id = ?", [id])).alterados;
-        } else {
-          repetidas = await tx.executar(
-            `DELETE FROM ${tabela} WHERE ${coluna} = ? AND ${chave} IN (SELECT ${chave} FROM ${tabela} WHERE ${coluna} = ?)`,
-            [origem.id, destino.id],
-          );
-        }
-        if (repetidas.alterados) relato.push(`${repetidas.alterados} ${rotulo} em comum: ficou a linha de "${destino.username}"`);
+        const repetidas = await tirarRepetidas(tx, tabela, coluna, chave, origem.id, destino.id);
+        if (repetidas) relato.push(`${repetidas} ${rotulo} em comum: ficou a linha de "${destino.username}"`);
       }
       const r = await tx.executar(`UPDATE ${tabela} SET ${coluna} = ? WHERE ${coluna} = ?`, [destino.id, origem.id]);
       if (r.alterados) relato.push(`${r.alterados} ${rotulo}: de "${origem.username}" para "${destino.username}"`);
@@ -141,7 +269,23 @@ export async function transferirConta(banco, { de, para }) {
     );
     if (donaEMembro.alterados) relato.push(`${donaEMembro.alterados} quadro(s) que uma compartilhava com a outra: agora são só de "${destino.username}"`);
 
-    // 4. A conta de origem sai (as sessoes dela caem junto).
+    // Os materiais salvos nas reunioes vao para os lugares livres reservados no passo 0.
+    for (const { salvo, rotulo, itens } of mudancas) {
+      for (const item of itens) await tx.executar(`UPDATE ${salvo} SET owner_id = ?, slot = ? WHERE id = ?`, [destino.id, item.slot, item.id]);
+      relato.push(`${itens.length} ${rotulo}: de "${origem.username}" para "${destino.username}"`);
+    }
+    // Dona do material nao precisa de "acesso" a ele (uma tinha compartilhado com a outra).
+    for (const [salvo, acesso] of ESTANTES_DA_CONTA) {
+      await tx.executar(`DELETE FROM ${acesso} WHERE usuario_id = ? AND item_id IN (SELECT id FROM ${salvo} WHERE owner_id = ?)`, [destino.id, destino.id]);
+    }
+
+    // 4. O que e do login e dos aparelhos da conta que sai nao passa: sai com ela.
+    for (const [tabela, coluna, rotulo] of O_QUE_NAO_PASSA_DE_CONTA) {
+      const r = await tx.executar(`DELETE FROM ${tabela} WHERE ${coluna} = ?`, [origem.id]);
+      if (r.alterados && rotulo) relato.push(`${rotulo} de "${origem.username}": não passa de conta; refaça em "${destino.username}" se precisar`);
+    }
+
+    // 5. A conta de origem sai (as sessoes dela caem junto).
     await tx.executar("DELETE FROM sessoes WHERE usuario_id = ?", [origem.id]);
     await tx.executar("DELETE FROM auth_user_groups WHERE user_id = ?", [origem.id]);
     await tx.executar("DELETE FROM auth_user WHERE id = ?", [origem.id]);

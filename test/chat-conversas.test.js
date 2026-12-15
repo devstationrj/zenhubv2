@@ -190,3 +190,25 @@ describe("arquivar so para mim (06/11/2026)", () => {
     assert.equal((await ana.post(`/chat/${direta}/arquivar/`, {}, { ...fundo, comCsrf: false })).status, 403);
   });
 });
+// Dois cliques seguidos em "conversar", ou as duas pessoas abrindo ao mesmo tempo: as duas
+// chamadas passavam juntas pela consulta "ja existe?" e nasciam duas conversas para o par.
+describe("conversa direta e uma so por par", () => {
+  test("aberturas simultaneas, dos dois lados, caem na mesma conversa", async () => {
+    const dora = await app.criarConta("dora", "Marketing", { pessoa: "Dora Paz" });
+    const enzo = await app.criarConta("enzo", "Marketing", { pessoa: "Enzo Sa" });
+    const gravar = chat.criarGravacoesDoChat({ banco: app.banco, hub: app.hub });
+    const ids = await Promise.all([
+      gravar.abrirDireta({ id: dora }, enzo), gravar.abrirDireta({ id: enzo }, dora),
+      gravar.abrirDireta({ id: dora }, enzo), gravar.abrirDireta({ id: enzo }, dora),
+    ]);
+    assert.ok(ids[0]);
+    assert.deepEqual(ids, [ids[0], ids[0], ids[0], ids[0]]);
+    const diretas = await app.banco.consultar(
+      `SELECT a.conversa_id AS id FROM core_conversamembro a
+         JOIN core_conversamembro b ON b.conversa_id = a.conversa_id AND b.usuario_id = ?
+         JOIN core_conversa c ON c.id = a.conversa_id AND c.tipo = 'direta'
+        WHERE a.usuario_id = ?`, [enzo, dora]);
+    assert.equal(diretas.length, 1);
+    assert.equal(await gravar.abrirDireta({ id: enzo }, dora), ids[0], "e continua a mesma depois");
+  });
+});

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -306,5 +307,20 @@ describe("PostgreSQL (simulado por pg-mem)", () => {
       /desfaz/,
     );
     assert.deepEqual(enviados, ["BEGIN", "INSERT", "ROLLBACK"]);
+  });
+
+  // O pg-pool emite "error" no proprio pool quando uma conexao ociosa cai. Sem ouvinte,
+  // o EventEmitter lanca e o processo morre: o adaptador precisa ouvir e seguir.
+  test("conexao ociosa que cai nao derruba o processo, e o log nao leva a mensagem do driver", (t) => {
+    const pool = new EventEmitter();
+    const registros = t.mock.method(console, "error", () => {});
+    new BancoPostgres(pool);
+    assert.equal(pool.listenerCount("error"), 1);
+    const erro = Object.assign(new Error("getaddrinfo ENOTFOUND banco.interno.exemplo"), { code: "ENOTFOUND" });
+    assert.doesNotThrow(() => pool.emit("error", erro));
+    assert.equal(registros.mock.callCount(), 1);
+    const linha = String(registros.mock.calls[0].arguments[0]);
+    assert.match(linha, /ENOTFOUND/);
+    assert.doesNotMatch(linha, /banco\.interno/);
   });
 });

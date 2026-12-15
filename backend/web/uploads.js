@@ -41,6 +41,13 @@ const TAMANHO_MAXIMO_DO_DOCUMENTO = 25 * 1024 * 1024;
  * antes de qualquer checagem, e o Render Starter tem 512 MB.
  */
 const TETO_DO_ENVIO_NA_MEMORIA = 40 * 1024 * 1024;
+// Quanto pode estar na memoria ao mesmo tempo, somando os envios em andamento (revisao de
+// 15/12/2026): 200 MB no total cabem na instancia de 512 MB; por conta, dois envios do
+// tamanho maximo. Envio leve (formulario sem arquivo, que o painel tambem manda como
+// multipart) nunca e recusado por isto.
+const ORCAMENTO_NA_MEMORIA = 200 * 1024 * 1024;
+const ORCAMENTO_NA_MEMORIA_POR_CONTA = 2 * TETO_DO_ENVIO_NA_MEMORIA;
+const ENVIO_LEVE = 1024 * 1024;
 
 /** Grava a arte em media/<pasta>/AAAA/MM/<id>.<ext> e devolve o caminho relativo. */
 export async function guardarImagem(pastaMidia, buffer, ext, agora = new Date(), pasta = "quadros") {
@@ -92,6 +99,7 @@ function lerAnexosParaODisco(pastaMidia) {
     const anexos = [];
     let recusa = null;
     let confirmado = false; // o token de CSRF ja chegou e bate?
+    let abortado = false; // a conexao caiu antes de o envio terminar
     const pendentes = [];
     const esperado = req.sessao?.csrf ?? null;
     const confere = (token) => Boolean(esperado && token && String(token) === esperado);
@@ -161,15 +169,27 @@ function lerAnexosParaODisco(pastaMidia) {
           if (aberto) aberto.then(fechar, fechar);
           else fechar();
         });
-        fluxo.on("error", () => { erro ??= "Falha ao receber o arquivo."; fechar(); });
+        fluxo.on("error", () => {
+          erro ??= "Falha ao receber o arquivo.";
+          if (aberto) aberto.then(fechar, fechar);
+          else fechar();
+        });
       });
       pendentes.push(tarefa);
     });
     leitor.on("filesLimit", () => { recusa ??= `Envie no máximo ${ANEXOS_POR_ENVIO} arquivos por vez.`; });
-    leitor.on("error", () => { if (!res.headersSent) res.status(400).type("text/plain").send("Formulário ilegível."); });
+    leitor.on("error", () => { if (!abortado && !res.headersSent) res.status(400).type("text/plain").send("Formulário ilegível."); });
+    // Quem fecha a aba no meio do envio: sem isto o leitor nunca termina, o .parte fica no
+    // disco e o arquivo aberto. O erro chega a cada fluxo, que fecha e apaga o seu pedaco.
+    req.once("close", () => {
+      if (req.complete || leitor.destroyed) return;
+      abortado = true;
+      leitor.destroy(new Error("envio interrompido"));
+    });
 
     leitor.on("close", async () => {
       const prontos = await Promise.all(pendentes);
+      if (abortado) recusa ??= "O envio foi interrompido.";
       for (const p of prontos) {
         if (p.erro || !p.tipo || recusa) {
           recusa ??= p.erro;
@@ -187,8 +207,21 @@ function lerAnexosParaODisco(pastaMidia) {
       }
       // Recusou um, recusa o envio inteiro (como nas artes): nada fica pela metade.
       if (recusa) for (const a of anexos) await unlink(path.join(pastaMidia, a.arquivo)).catch(() => {});
+      if (abortado) return;
+      // O arquivo so fica no disco se virar mensagem: a rota marca "consumido" em cada anexo
+      // gravado. Conversa que nao existe ou nao e da conta, grupo encerrado, legenda longa
+      // demais, CSRF recusado: o que sobrou e apagado quando a resposta sai.
+      const guardados = recusa ? [] : anexos;
+      req.limparAnexos = async () => {
+        if (req.anexosEmGravacao) return;
+        const sobras = guardados.filter((a) => !a.consumido && !a.apagado);
+        for (const a of sobras) a.apagado = true;
+        await Promise.all(sobras.map((a) => unlink(path.join(pastaMidia, a.arquivo)).catch(() => {})));
+      };
+      res.once("finish", req.limparAnexos);
+      res.once("close", req.limparAnexos);
       req.body = corpo;
-      req.anexos = recusa ? [] : anexos;
+      req.anexos = guardados;
       req.anexoRecusado = recusa;
       req.arquivos = [];
       req.arquivo = null;
@@ -427,6 +460,8 @@ export function lerCorpo({ pastaMidia } = {}) {
   // Imagens de alta fidelidade: JSON evita a expansão adicional do URLSearchParams.
   const presenterBody = express.json({ limit: "6mb", inflate: false });
   let presenterReads = 0;
+  let naMemoria = 0;
+  const naMemoriaPorConta = new Map();
   return (req, res, next) => {
     // Busboy pode concluir fora do contexto assíncrono da sessão. Preserva o
     // autor para notificações e histórico também nos formulários com arquivo.
@@ -456,6 +491,35 @@ export function lerCorpo({ pastaMidia } = {}) {
       if (pastaMidia && /^\/demandas\/cartoes\/\d+\/imagens\/$/.test(req.path)) return lerMidiasParaODisco(pastaMidia, "quadros")(req, res, continuar);
       if (pastaMidia && /^\/agenda\/\d+\/imagens\/$/.test(req.path)) return lerMidiasParaODisco(pastaMidia, "agenda")(req, res, continuar);
       if (req.path === "/demandas/importar/trello/") return lerImportacaoTrello(req, res, continuar);
+      // Daqui para baixo o envio fica inteiro na memoria ate a resposta sair, em qualquer
+      // rota: sem teto, uma conta com varios envios de 40 MB ao mesmo tempo esgota a
+      // memoria da instancia. Cada envio pesa o tamanho que declara (sem declarar, o
+      // maximo); o pesado que nao cabe no orcamento e recusado sem ler o corpo.
+      const conta = req.usuario.id;
+      const daConta = naMemoriaPorConta.get(conta) ?? 0;
+      const declarado = Number(req.headers["content-length"]);
+      const peso = Number.isFinite(declarado) && declarado >= 0 ? Math.min(declarado, TETO_DO_ENVIO_NA_MEMORIA) : TETO_DO_ENVIO_NA_MEMORIA;
+      if (peso > ENVIO_LEVE && (naMemoria + peso > ORCAMENTO_NA_MEMORIA || daConta + peso > ORCAMENTO_NA_MEMORIA_POR_CONTA)) {
+        res.set("Connection", "close");
+        res.set("Retry-After", "5");
+        return res.status(429).renderizar("paginas/403.html", {
+          titulo: "Muitos envios ao mesmo tempo",
+          mensagem: "Aguarde o envio anterior terminar e tente de novo.",
+        });
+      }
+      naMemoria += peso;
+      naMemoriaPorConta.set(conta, daConta + peso);
+      let solto = false;
+      const soltar = () => {
+        if (solto) return;
+        solto = true;
+        naMemoria -= peso;
+        const resta = (naMemoriaPorConta.get(conta) ?? peso) - peso;
+        if (resta > 0) naMemoriaPorConta.set(conta, resta);
+        else naMemoriaPorConta.delete(conta);
+      };
+      res.once("finish", soltar);
+      res.once("close", soltar);
       return lerMultipart(req, res, continuar);
     }
     const meetingAction = req.method === "POST" && /^\/chat\/reunioes\/[0-9a-f-]{36}\/acao\/$/.test(req.path) && Boolean(req.usuario && req.sessao?.csrf && req.headers["x-csrf-token"] === req.sessao.csrf);

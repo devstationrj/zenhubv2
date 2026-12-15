@@ -328,6 +328,50 @@ describe("quem enxerga as artes", () => {
     assert.ok(!(await app.banco.um("SELECT id FROM core_cartao WHERE titulo = 'De fora'")));
   });
 
+  // O envio comum fica inteiro na memoria ate a resposta sair: sem teto, uma sessao com
+  // varios envios grandes ao mesmo tempo esgota a memoria da instancia.
+  test("envios pesados simultaneos tem teto por conta: o excedente recebe 429 sem ser lido, o leve passa, e a vaga volta", async () => {
+    await editor.get(NOVO);
+    const cookie = [...editor.cookies].map(([k, v]) => `${k}=${v}`).join("; ");
+    const GRANDE = 39 * 1024 * 1024; // declara quase o maximo; so o comeco e enviado
+    const cabecalhos = { "Content-Type": "multipart/form-data; boundary=zen-teste", "Content-Length": GRANDE, Cookie: cookie };
+    // Um multipart que comeca e nao termina: ocupa o orcamento enquanto a conexao estiver aberta.
+    const segurar = () => new Promise((resolve, reject) => {
+      const req = http.request(app.base + NOVO, { method: "POST", headers: cabecalhos });
+      req.on("error", () => {});
+      req.on("response", (res) => { res.resume(); reject(new Error(`resposta ${res.statusCode} a um envio que ainda nao terminou`)); });
+      req.write(`--zen-teste\r\nContent-Disposition: form-data; name="_csrf"\r\n\r\n${editor.csrf}\r\n`, () => resolve(req));
+    });
+    // So os cabecalhos de mais um envio pesado: devolve o status se o servidor recusar sem
+    // ler o corpo, ou "aceito" se ele ficar esperando o corpo.
+    const tentar = () => new Promise((resolve, reject) => {
+      const req = http.request(app.base + NOVO, { method: "POST", headers: cabecalhos });
+      const espera = setTimeout(() => { resolve("aceito"); req.destroy(); }, 400);
+      req.on("response", (res) => { clearTimeout(espera); res.resume(); res.on("end", () => { resolve(res); req.destroy(); }); });
+      req.on("error", (erro) => { if (!req.destroyed) reject(erro); });
+      req.flushHeaders();
+    });
+    const presos = [await segurar(), await segurar()];
+    try {
+      const excedente = await tentar();
+      assert.equal(excedente.statusCode, 429);
+      assert.equal(excedente.headers["retry-after"], "5");
+      // O formulario leve da mesma conta (o painel manda acoes de fundo como multipart) segue passando.
+      const r = await editor.postArquivo(NOVO, campos({ titulo: "Leve durante o teto" }), { buffer: PNG });
+      assert.equal(r.status, 302);
+    } finally {
+      for (const req of presos) req.destroy();
+    }
+    // Conexoes derrubadas devolvem o orcamento: o envio pesado volta a ser aceito.
+    let depois;
+    for (let i = 0; i < 20; i++) {
+      depois = await tentar();
+      if (depois === "aceito") break;
+      await new Promise((ok) => setTimeout(ok, 25));
+    }
+    assert.equal(depois, "aceito");
+  });
+
   test("a pasta some do disco quando ninguem grava nela (sanidade do teste)", async () => {
     assert.ok(statSync(pasta).isDirectory());
   });

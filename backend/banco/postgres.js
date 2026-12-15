@@ -12,6 +12,7 @@ import { montarInsercao } from "./sql.js";
 
 const COMO_TEXTO = new Set([1082, 1083, 1114]); // DATE, TIME, TIMESTAMP
 const COMO_NUMERO = new Set([20, 1700]); // BIGINT, NUMERIC
+const PRAZO_DA_CONEXAO_MS = 10_000;
 
 const tipos = {
   getTypeParser(oid, formato) {
@@ -103,8 +104,18 @@ export class BancoPostgres {
   constructor(origem) {
     this.#pool =
       typeof origem === "string"
-        ? new pg.Pool({ connectionString: origem, max: 10, types: tipos })
+        ? // Sem prazo, um banco inalcancavel deixa cada pedido pendurado esperando conexao.
+          new pg.Pool({ connectionString: origem, max: 10, types: tipos, connectionTimeoutMillis: PRAZO_DA_CONEXAO_MS })
         : origem;
+    // O pool avisa por "error" quando uma conexao OCIOSA cai (o banco reiniciou, a rede
+    // cortou). Sem ninguem ouvindo, o EventEmitter lanca e derruba o processo inteiro, com
+    // as salas e os canais de tempo real junto. A conexao ja foi descartada pelo pool; a
+    // proxima consulta abre outra. So o codigo vai para o log: a mensagem pode trazer o host.
+    if (typeof this.#pool?.on === "function") {
+      this.#pool.on("error", (erro) => {
+        console.error(`[banco] conexão ociosa do pool caiu (${erro?.code ?? erro?.name ?? "erro"}); o pool segue com as demais.`);
+      });
+    }
   }
 
   #geral = null;

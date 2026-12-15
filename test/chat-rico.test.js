@@ -2,7 +2,8 @@
 // para o disco), demandas e trabalhos compartilhados, reacoes e apagar.
 
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -24,6 +25,15 @@ let contas;
 const fundo = { cabecalhos: { "X-Requested-With": "fetch" } };
 
 const ultimas = (conversa = 1) => app.banco.consultar("SELECT * FROM core_mensagem WHERE conversa_id = ? ORDER BY id", [conversa]);
+const arquivosEm = (dir) =>
+  existsSync(dir)
+    ? readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? arquivosEm(path.join(dir, e.name)) : [path.join(dir, e.name)])).sort()
+    : [];
+const arquivosDoChat = () => arquivosEm(path.join(pasta, "chat"));
+/** Espera (ate 3 s) uma condicao que depende de limpeza feita depois de a resposta sair. */
+async function ate(condicao) {
+  for (let i = 0; i < 150 && !condicao(); i++) await new Promise((r) => setTimeout(r, 20));
+}
 
 async function anexar(quem, conversa, arquivos, texto = "") {
   await quem.get(`/chat/${conversa}/`);
@@ -123,6 +133,50 @@ describe("anexos", () => {
     form.append("arquivo", new Blob([PNG], { type: "image/png" }), "a.png");
     const semToken = await ana.pedir(`/chat/${conversa.id}/anexar/`, { metodo: "POST", corpo: form, cabecalhos: { "X-Requested-With": "fetch" } });
     assert.equal(semToken.status, 403);
+  });
+
+  // O arquivo vai para o disco antes de a rota saber se a conversa existe e e da conta.
+  test("envio recusado pela rota nao deixa arquivo no disco: conversa alheia, inexistente ou legenda longa demais", async () => {
+    await ana.get("/chat/1/");
+    const r = await ana.post(`/chat/com/${contas.caio}/`);
+    const direta = Number(/\/chat\/(\d+)\//.exec(r.local)[1]);
+    const antes = arquivosDoChat();
+    assert.equal((await anexar(admin, direta, [["a.png", PNG, "image/png"]])).status, 404);
+    assert.equal((await anexar(ana, 999999, [["a.png", PNG, "image/png"], ["b.pdf", PDF, "application/pdf"]])).status, 404);
+    const mensagens = (await ultimas()).length;
+    assert.equal((await anexar(ana, 1, [["a.png", PNG, "image/png"]], "x".repeat(20000))).status, 422, "nada foi enviado");
+    assert.equal((await ultimas()).length, mensagens);
+    await ate(() => arquivosDoChat().length === antes.length);
+    assert.deepEqual(arquivosDoChat(), antes);
+  });
+
+  test("envio interrompido no meio do arquivo nao deixa pedaco no disco nem mensagem", async () => {
+    await ana.get("/chat/1/");
+    const antes = arquivosDoChat();
+    const mensagens = (await ultimas()).length;
+    const limite = "----zenplusteste";
+    const inicio = Buffer.concat([
+      Buffer.from(`--${limite}\r\nContent-Disposition: form-data; name="_csrf"\r\n\r\n${ana.csrf}\r\n`),
+      Buffer.from(`--${limite}\r\nContent-Disposition: form-data; name="arquivo"; filename="a.png"\r\nContent-Type: image/png\r\n\r\n`),
+      PNG, Buffer.alloc(64 * 1024),
+    ]);
+    await new Promise((resolver, rejeitar) => {
+      const req = http.request(`${app.base}/chat/1/anexar/`, { method: "POST", headers: {
+        cookie: [...ana.cookies].map(([k, v]) => `${k}=${v}`).join("; "),
+        "content-type": `multipart/form-data; boundary=${limite}`,
+        "content-length": inicio.length + 1024 * 1024, // promete mais do que manda
+      } });
+      req.on("error", () => resolver());
+      req.on("response", () => rejeitar(new Error("o servidor respondeu a um envio incompleto")));
+      req.write(inicio, async () => {
+        // O pedaco precisa chegar ao disco antes de a conexao cair.
+        await ate(() => arquivosDoChat().some((a) => a.endsWith(".parte")));
+        req.destroy();
+      });
+    });
+    await ate(() => arquivosDoChat().length === antes.length);
+    assert.deepEqual(arquivosDoChat(), antes);
+    assert.equal((await ultimas()).length, mensagens);
   });
 });
 
