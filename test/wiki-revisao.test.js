@@ -110,4 +110,7 @@ test("11.04: snapshot editorial, devolução, reenvio e aprovação única com i
  assert.equal((await lider.post(outra.local+"decidir/",{acao:"aprovar",confirmar:"1"})).status,409);
  assert.match((await leitor.get(artigoRota)).texto,/Conteúdo final sintético/);
  assert.equal(Number((await s.banco.um("SELECT restaurada_de FROM core_zen_conhecimento_versao WHERE artigo_id=? AND versao=3",[a.id])).restaurada_de),1);
+ // O CHECK real não é relaxado pelo contorno restrito ao simulador pg-mem.
+ await assert.rejects(s.banco.executar("UPDATE core_zen_conhecimento_versao SET restaurada_de=0 WHERE artigo_id=? AND versao=3",[a.id]),/check constraint|CHECK constraint/i);
+ assert.equal(Number((await s.banco.um("SELECT restaurada_de FROM core_zen_conhecimento_versao WHERE artigo_id=? AND versao=3",[a.id])).restaurada_de),1);
 });
