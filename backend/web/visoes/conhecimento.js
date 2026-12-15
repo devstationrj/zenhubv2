@@ -22,7 +22,8 @@ export async function artigosConhecimentoVisiveis(banco,p,{incluirConteudo=false
  return rows.filter(a=>ler(p,a)&&!Number(a.arquivado||0)&&(!categoria||a.categoria===categoria)).map(a=>({...a,categoria_nome:categorias[a.categoria],setor_nome:a.setor==="todos"?"Toda a empresa":nomeSetor(a.setor)}));
 }
 const normal=s=>String(s??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
-const setorDe=(p,b)=>podePublicarGlobalWiki(p)?texto(b.setor,30):p?.setor;
+// Mantém compatibilidade com publicações setoriais antigas sem campo de público.
+const setorDe=(p,b)=>podePublicarGlobalWiki(p)?(b.setor===undefined?p?.setor:texto(b.setor,30)):p?.setor;
 const publicoValido=podePublicarWiki;
 async function paiValido(banco,setor,valor){
  if(valor===undefined||valor===null||valor==="")return {ok:true,id:null};

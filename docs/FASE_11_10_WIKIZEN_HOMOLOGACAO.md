@@ -13,3 +13,6 @@ Produção NO-GO até aceitação explícita. Sem nova migração, dependência 
 
 ## Regra editorial solicitada
 Super Admin, Admin e Diretoria podem publicar diretamente manuais institucionais e setoriais, editar e restaurar versões. Admin/Super Admin não recebem automaticamente acesso a submissões privadas, delegação de editores ou indicadores nominais; essas permissões continuam regidas pela autoridade editorial anterior. A publicação global é exclusiva da Wiki, sem alterar permissões de outros módulos. Contas inativas, provisórias, TV ou sem módulo continuam bloqueadas. Testes de governança atualizados.
+
+### Correção da rodada e94994e
+SQLite e PostgreSQL: 1001/1003 aprovados em cada. Dois testes de integração falharam: formulário legado de administrador com setor não fornecia público explícito; piloto ainda exigia rejeição de publicação por Super Admin. Corrigido fallback somente quando o campo está ausente, mantendo rejeição de público explícito inválido. Piloto usa manual administrativo independente, verifica isolamento e arquiva antes da jornada original. Nenhum teste removido. Integração de chamados mantém autorização própria.

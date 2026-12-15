@@ -29,7 +29,11 @@ test("10.08: piloto de atendimento e conhecimento com isolamento intersetorial",
  assert.equal((await admin.post("/chamados/permissoes/",{...grant,acao:"conceder"})).status,302);
  assert.equal((await tec.get("/chamados/fila/")).status,200);
  assert.equal((await leitor.get("/chamados/fila/")).status,403);
- assert.equal((await admin.post("/conhecimento/novo/",{...artigo,setor:"ti"})).status,403);
+ // Super Admin pode publicar globalmente na Wiki; a fixture independente não interfere na busca do piloto.
+ const adminPub=await admin.post("/conhecimento/novo/",{...artigo,setor:"ti",titulo:"Manual administrativo do piloto",conteudo:"Documento sintético de controle da publicação administrativa."});
+ assert.equal(adminPub.status,303);
+ assert.equal((await sol.get(adminPub.local)).status,404);
+ assert.equal((await admin.post(adminPub.local+"editar/",{acao:"arquivar",versao:"1",confirmar:"1"})).status,303);
  assert.equal((await leitor.post("/conhecimento/novo/",artigo)).status,403);
  assert.equal((await tec.post("/conhecimento/rascunho/",artigo)).status,303);
  const busca="/busca/?q=pilotowiki1008&modulo=wiki&formato=json";

@@ -68,6 +68,14 @@ test("11.01: consulta administrativa e Wiki refletem autoridade independente",as
  assert.equal((await dev.get(r.local)).status,404);
  assert.equal((await leitor.post(r.local+"editar/",{...base,versao:"1"})).status,403);
  assert.equal((await dir.post("/conhecimento/novo/",base)).status,303);
+ // Compatibilidade com formulário legado: administrador com setor, sem campo público.
+ await s.banco.inserir("core_corp_perfil",{usuario_id:ids["tier-admin"],papel:"gestor",setor:"ti"},{retorno:null});
+ const legado={...base};delete legado.setor;
+ const legadoPub=await admin.post("/conhecimento/novo/",legado);assert.equal(legadoPub.status,303);
+ const legadoId=Number(legadoPub.local.split("/").filter(Boolean).at(-1));
+ assert.equal((await s.banco.um("SELECT setor FROM core_zen_conhecimento WHERE id=?",[legadoId])).setor,"ti");
+ assert.equal((await leitor.get(legadoPub.local)).status,404);
+ assert.equal((await admin.post("/conhecimento/novo/",{...legado,setor:""})).status,403);
  assert.match((await gestor.get("/conhecimento/")).texto,/Gestão setorial transitória/);
  await s.banco.executar("UPDATE core_corp_perfil SET papel='colaborador' WHERE usuario_id=?",[ids["tier-gestor"]]);
  assert.equal((await gestor.post(r.local+"editar/",{...base,versao:"1"})).status,403);
