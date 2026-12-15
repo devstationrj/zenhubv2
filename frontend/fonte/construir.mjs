@@ -14,10 +14,30 @@ import { build } from "esbuild";
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const SAIDA = path.join(AQUI, "..", "static", "js");
 
-export const PACOTES = ["login", "acoes", "mural", "graficos", "pesquisa"].map((nome) => ({
+// "base" leva o React inteiro e entra na página antes das ilhas (base.jsx); as outras são
+// as ilhas, que leem o React dele em vez de embutir uma cópia cada.
+export const PACOTES = ["base", "login", "acoes", "mural", "graficos", "pesquisa"].map((nome) => ({
   fonte: path.join(AQUI, `${nome}.jsx`),
   saida: path.join(SAIDA, `${nome}-react.js`),
+  ...(nome === "base" ? { base: true } : {}),
 }));
+
+// O que o pacote base expõe em globalThis.__zenReact (as mesmas chaves de base.jsx).
+const DO_PACOTE_BASE = /^(react|react-dom|react-dom\/client|react\/jsx-runtime)$/;
+
+/** Nas ilhas, importar o React vira ler do pacote base. Sem ele na página, o erro diz o que falta. */
+const reactCompartilhado = {
+  name: "react-compartilhado",
+  setup(obra) {
+    obra.onResolve({ filter: DO_PACOTE_BASE }, (pedido) => ({ path: pedido.path, namespace: "zen-react" }));
+    obra.onLoad({ filter: /.*/, namespace: "zen-react" }, (pedido) => ({
+      loader: "js",
+      contents: `const base = globalThis.__zenReact;
+if (!base) throw new Error("base-react.js precisa ser carregado antes das ilhas React.");
+module.exports = base[${JSON.stringify(pedido.path)}];`,
+    }));
+  },
+};
 
 // O temporário fica ao lado do destino: rename troca o arquivo pronto de uma vez,
 // inclusive quando a saída fica em outro disco. Falha não deixa JavaScript cortado.
@@ -49,6 +69,7 @@ export async function construir(pacote, { gravar = true } = {}) {
     define: { "process.env.NODE_ENV": '"production"' },
     logLevel: "silent",
     write: false,
+    plugins: pacote.base ? [] : [reactCompartilhado],
   });
   if (gravar) await publicar(resultado.outputFiles);
   return resultado;

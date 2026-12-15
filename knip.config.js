@@ -14,7 +14,7 @@ export default {
     ...new Set(scripts),
     "frontend/fonte/construir.mjs", "frontend/fonte/tailwind.mjs",
     // O esbuild recebe estes caminhos como dados em PACOTES.
-    "frontend/fonte/login.jsx", "frontend/fonte/acoes.jsx", "frontend/fonte/mural.jsx", "frontend/fonte/graficos.jsx", "frontend/fonte/pesquisa.jsx",
+    "frontend/fonte/base.jsx", "frontend/fonte/login.jsx", "frontend/fonte/acoes.jsx", "frontend/fonte/mural.jsx", "frontend/fonte/graficos.jsx", "frontend/fonte/pesquisa.jsx",
     "scripts/*.mjs", "test/**/*.test.js",
     // O service worker e servido por caminho (/sw.js, visoes/push.js), nao por template.
     "frontend/static/js/sw.js",

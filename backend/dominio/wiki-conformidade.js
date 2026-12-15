@@ -3,13 +3,13 @@ import {podeDelegarWiki} from "./governanca.js";
 import {setorValido} from "./corporativo.js";
 import {perfilComAcesso} from "./wiki-avisos.js";
 const percentual=(l,t)=>t?Math.round(l*1000/t)/10:null;
-export async function conformidadeWiki(banco,p,setor){
+export async function conformidadeWiki(banco,p,setor,memo=new Map()){
  if(typeof setor!=="string"||!setorValido(setor))return {status:400};
  if(!podeDelegarWiki(p,setor))return {status:403};
  const candidatos=await banco.consultar("SELECT u.id,u.username FROM auth_user u JOIN core_corp_perfil p ON p.usuario_id=u.id WHERE p.setor=? AND u.is_active=1 AND u.senha_provisoria=0 AND NOT EXISTS (SELECT 1 FROM core_insights_tv tv WHERE tv.usuario_id=u.id) ORDER BY u.username,u.id",[setor]);
  const pessoas=[];
  for(const c of candidatos){
-  const perfil=await perfilComAcesso(banco,c.id,{leitura:true});
+  const perfil=await perfilComAcesso(banco,c.id,{leitura:true,memo});
   if(perfil?.setor===setor)pessoas.push({id:Number(c.id),nome:c.username,lidas:0,pendentes:0,documentos:[]});
  }
  const artigos=await banco.consultar("SELECT a.id,a.setor,a.versao,a.categoria,v.titulo FROM core_zen_conhecimento a JOIN core_zen_conhecimento_versao v ON v.artigo_id=a.id AND v.versao=a.versao WHERE a.arquivado=0 AND (a.setor=? OR a.setor='todos') ORDER BY v.titulo,a.id",[setor]);

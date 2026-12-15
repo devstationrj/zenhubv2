@@ -370,6 +370,65 @@ describe("agendador", () => {
     ag.parar();
   });
 
+  test("REGRESSAO: o fechamento que falha tenta de novo (so o que faltou), com intervalo e limite", async () => {
+    const agora = { atual: new Date("2026-09-25T05:00:00Z") }; // 02:00 em Sao Paulo
+    const chamadas = [], avisos = [], erros = [];
+    let resposta = () => { throw new Error("banco caiu"); };
+    const ag = iniciarAgendador({
+      servico: { coletar: async (o) => { chamadas.push(o ?? {}); return resposta(); } },
+      hub: { temInteressados: () => false }, fuso: FUSO, intervaloMs: 3_600_000, agora: () => agora.atual,
+      registrar: { ...silencioso, warn: (m) => avisos.push(m), error: (m) => erros.push(m) },
+    });
+    const fechamento = { forcar: true, dia: "2026-09-24" };
+
+    agora.atual = new Date("2026-09-25T06:00:00Z"); // 03:00
+    await ag.passo();
+    assert.deepEqual(chamadas, [fechamento]);
+    assert.match(avisos[0], /tentativa 1 de 4.*banco caiu/);
+
+    agora.atual = new Date("2026-09-25T06:01:00Z");
+    await ag.passo();
+    assert.equal(chamadas.length, 1, "um minuto depois ainda nao: nada de rajada nas plataformas");
+
+    resposta = () => [{ chave: "ga4", nome: "Google Analytics", situacao: "gravado" }, { chave: "meta", nome: "Meta Ads", situacao: "falhou", erro: "503" }];
+    agora.atual = new Date("2026-09-25T06:15:00Z");
+    await ag.passo();
+    assert.deepEqual(chamadas[1], fechamento, "depois de uma excecao, tenta tudo de novo");
+    assert.match(avisos[1], /tentativa 2 de 4.*Meta Ads/);
+
+    resposta = () => [{ chave: "meta", nome: "Meta Ads", situacao: "gravado" }];
+    agora.atual = new Date("2026-09-25T06:30:00Z");
+    await ag.passo();
+    assert.deepEqual(chamadas[2], { ...fechamento, chaves: ["meta"] }, "so o canal que faltou");
+
+    agora.atual = new Date("2026-09-25T07:30:00Z");
+    await ag.passo();
+    assert.equal(chamadas.length, 3, "fechou: nao chama mais no mesmo dia");
+    assert.deepEqual(erros, []);
+    ag.parar();
+  });
+
+  test("o fechamento desiste depois de quatro tentativas e registra o que faltou", async () => {
+    const agora = { atual: new Date("2026-09-25T05:00:00Z") };
+    const chamadas = [], erros = [];
+    const ag = iniciarAgendador({
+      servico: { coletar: async (o) => { chamadas.push(o ?? {}); return [{ chave: "meta", nome: "Meta Ads", situacao: "falhou", erro: "503" }]; } },
+      hub: { temInteressados: () => false }, fuso: FUSO, intervaloMs: 3_600_000, agora: () => agora.atual,
+      registrar: { ...silencioso, error: (m) => erros.push(m) },
+    });
+    for (let minuto = 0; minuto <= 120; minuto += 5) {
+      agora.atual = new Date(Date.parse("2026-09-25T06:00:00Z") + minuto * 60_000);
+      await ag.passo();
+    }
+    assert.equal(chamadas.length, 4);
+    assert.match(erros[0], /2026-09-24 ficou incompleto depois de 4 tentativas: sem Meta Ads/);
+
+    agora.atual = new Date("2026-09-26T06:00:00Z");
+    await ag.passo();
+    assert.deepEqual(chamadas[4], { forcar: true, dia: "2026-09-25" }, "o dia seguinte comeca do zero, com todos os canais");
+    ag.parar();
+  });
+
   test("falha na coleta e registrada e nao derruba o agendador", async () => {
     const erros = [];
     const ag = iniciarAgendador({

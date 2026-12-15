@@ -7,9 +7,9 @@ const faixa=n=>n===null?"Sem base":n>=90?"Consolidada":n>=70?"Avançada":n>=50?"
 export async function maturidadeWiki(banco,p){
  const setores=SETORES.filter(s=>podeDelegarWiki(p,s.id));
  if(!setores.length)return {status:403};
- const institucional=p?.papel==="diretoria",linhas=[];
+ const institucional=p?.papel==="diretoria",linhas=[],memo=new Map();
  for(const s of setores){
-  const painel=await conformidadeWiki(banco,p,s.id);
+  const painel=await conformidadeWiki(banco,p,s.id,memo);
   if(painel.status!==200)return {status:painel.status};
   const proprios=painel.documentos.filter(d=>d.setor===s.id);
   const cobertas=categorias.filter(c=>proprios.some(d=>d.categoria===c));

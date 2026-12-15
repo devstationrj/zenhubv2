@@ -1477,6 +1477,12 @@ editar consta. No nginx, a rota `/eventos/` precisa de `proxy_buffering off` e
   pronto: sem JavaScript ele funciona igual, e o envio segue sendo um POST comum. Mexeu no
   `.jsx`? Rode `npm run build`; um teste (`test/react.test.js`) acusa pacote velho. Levar
   React a outra tela é reescrevê-la (tempo real, trava de edição): não é troca de biblioteca.
+  **O React vai num pacote só** (15/12/2026): `frontend/fonte/base.jsx` → `static/js/base-react.js`.
+  As ilhas não embutem mais a própria cópia (eram uns 225 KB cada; hoje têm de 4 a 12 KB): o
+  `construir.mjs` faz os `import ... from "react"` delas lerem de `globalThis.__zenReact`. Por
+  isso **`base-react.js` precisa vir antes da ilha no template** — `test/react.test.js` confere a
+  ordem e acusa ilha que voltou a embutir o React. Ilha nova: entre no `PACOTES`, no
+  `knip.config.js` e carregue o pacote base antes dela.
 - **A Visão geral é a única tela em Tailwind** (desde 07/10/2026), com o mesmo
   visual do resto. Fonte em `frontend/fonte/visao.css`: sem o reset (preflight), com prefixo
   `tw:` em toda classe e lendo só `_visao.html` e `visao_geral.html` — classe `tw:` em outro

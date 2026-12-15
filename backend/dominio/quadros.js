@@ -123,15 +123,19 @@ export async function quadrosDaConta(banco, usuario, hoje) {
       ORDER BY CASE WHEN o.posicao IS NULL THEN 1 ELSE 0 END, o.posicao, q.criado_em, q.id`,
     [usuario.id, usuario.id, usuario.id, usuario.id],
   );
-  const contagens = await banco.consultar(
+  // So os cartoes dos quadros desta conta: sem o filtro, cada abertura da tela (e cada
+  // atualizacao em tempo real) somava os cartoes do banco inteiro para usar meia duzia.
+  const ids = linhas.map((q) => q.id);
+  const contagens = ids.length ? await banco.consultar(
     `SELECT l.quadro_id,
             SUM(CASE WHEN c.tipo = 'demanda' AND c.concluida = 0 THEN 1 ELSE 0 END) AS abertas,
             SUM(CASE WHEN c.tipo = 'demanda' AND c.concluida = 0 AND c.prazo < ? THEN 1 ELSE 0 END) AS atrasadas,
             SUM(CASE WHEN c.tipo = 'anotacao' THEN 1 ELSE 0 END) AS anotacoes
        FROM core_cartao c JOIN core_lista l ON l.id = c.lista_id
-      WHERE c.arquivado = 0 AND l.arquivada = 0 GROUP BY l.quadro_id`,
-    [hoje],
-  );
+      WHERE c.arquivado = 0 AND l.arquivada = 0 AND l.quadro_id IN (${ids.map(() => "?").join(", ")})
+      GROUP BY l.quadro_id`,
+    [hoje, ...ids],
+  ) : [];
   const porQuadro = new Map(contagens.map((c) => [c.quadro_id, c]));
   const quadros = linhas.map((q) => {
     const c = porQuadro.get(q.id) ?? {};

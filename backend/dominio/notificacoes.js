@@ -34,13 +34,14 @@ async function visiveisPara(banco, usuarioId, linhas) {
   const usuario = await carregarUsuario(banco, usuarioId);
   if (!usuario?.is_active) return [];
   const acessos = new Map();
+  const memoWiki = new Map(); // o perfil da conta na WikiZen, lido uma vez por chamada e nao a cada aviso
   const perfil=linhas.some(n=>["corp_prazo","corp_evento"].includes(n.tipo))?await perfilCorporativo(banco,usuarioId):null;
   const corpPermitido=Boolean(perfil&&(perfil.setor||pleno(perfil))&&!usuario.senha_provisoria&&!(await banco.um("SELECT usuario_id FROM core_insights_tv WHERE usuario_id=?",[usuarioId])));
   const gestao=linhas.some(n=>n.tipo==="ti_escalonamento")&&!usuario.senha_provisoria&&!(await banco.um("SELECT usuario_id FROM core_insights_tv WHERE usuario_id=?",[usuarioId]))&&(await papeisTI(banco,usuario)).includes("gestao_ti")&&veAba(usuario,"chamados",await abasDaConta(banco,usuario,await abasLiberadas(banco)));
   const visiveis = [];
   for (const n of linhas) {
     if(n.tipo==="wiki_revisao"){
-      if(n.id&&await avisoWikiVisivel(banco,usuarioId,n))visiveis.push(n);
+      if(n.id&&await avisoWikiVisivel(banco,usuarioId,n,memoWiki))visiveis.push(n);
       continue;
     }
     if(n.tipo==="corp_evento"){

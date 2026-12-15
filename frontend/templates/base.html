@@ -130,6 +130,8 @@
 {% if usuario and not senha_provisoria and not mfa_obrigatorio %}{% include "parciais/_zen_comandos.html" %}{% include "parciais/_zen_painel_lateral.html" %}<script src="{{ estatico('js/zen-painel-lateral.js') }}" defer></script><script src="{{ estatico('js/zen-ux-v2.js') }}" defer></script><script src="{{ estatico('js/zen-ux-fluxos.js') }}" defer></script>{% endif %}
 <script src="{{ estatico('js/cartoes.js') }}" defer></script>
 <script src="{{ estatico('js/paginas.js') }}" defer></script>
+{# O React, uma vez só, antes de qualquer ilha (frontend/fonte/base.jsx): os botões, os gráficos e o Mural leem dele. #}
+{% if (usuario and not senha_provisoria and not mfa_obrigatorio) or aba == "metricas" or aba == "visao" or aba == "mural" %}<script src="{{ estatico('js/base-react.js') }}" defer></script>{% endif %}
 {% if usuario and not senha_provisoria and not mfa_obrigatorio %}<script src="{{ estatico('js/tempo-real.js') }}" defer></script>
 {# Os botões de adicionar, editar e excluir (frontend/fonte/acoes.jsx). #}
 <script src="{{ estatico('js/acoes-react.js') }}" defer></script>

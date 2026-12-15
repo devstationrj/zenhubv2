@@ -2,7 +2,8 @@
 // (funciona sem JavaScript), e o pacote gerado precisa estar em dia com o fonte.
 
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
 import { after, before, describe, test } from "node:test";
 
 import { construir, PACOTES } from "../frontend/fonte/construir.mjs";
@@ -52,6 +53,30 @@ describe("React na tela de entrar", () => {
       const gravado = await readFile(pacote.saida, "utf8");
       assert.equal(semCr(gravado), semCr(resultado.outputFiles[0].text), `${pacote.saida} esta velho — rode npm run build`);
     }
+  });
+
+  // Cada ilha embutia a propria copia do React (uns 190 KB): as Metricas e o Mural baixavam
+  // duas. Agora o React vai num pacote so (base.jsx), que precisa entrar antes das ilhas.
+  test("o React vai uma vez so: nenhuma ilha embute a propria copia, e o pacote base vem antes de cada uma", async () => {
+    const ilhas = PACOTES.filter((pacote) => !pacote.base);
+    assert.equal(PACOTES.length - ilhas.length, 1, "um pacote base");
+    for (const pacote of ilhas) {
+      const texto = await readFile(pacote.saida, "utf8");
+      assert.ok(texto.length < 60_000, `${path.basename(pacote.saida)} com ${texto.length} bytes: embutiu o React?`);
+      assert.match(texto, /__zenReact/, `${path.basename(pacote.saida)} le o React do pacote base`);
+    }
+    const pasta = new URL("../frontend/templates/", import.meta.url);
+    let conferidos = 0;
+    for (const nome of await readdir(pasta, { recursive: true })) {
+      if (!nome.endsWith(".html")) continue;
+      const html = (await readFile(new URL(nome.replaceAll("\\", "/"), pasta), "utf8")).replace(/\{#[\s\S]*?#\}/g, "");
+      const base = html.indexOf("estatico('js/base-react.js')");
+      for (const [, ilha] of html.matchAll(/estatico\('js\/(?!base-)([a-z-]+-react\.js)'\)/g)) {
+        conferidos++;
+        assert.ok(base >= 0 && base < html.indexOf(`estatico('js/${ilha}')`), `${nome}: base-react.js precisa vir antes de ${ilha}`);
+      }
+    }
+    assert.equal(conferidos, ilhas.length, "cada ilha e carregada em um template");
   });
 });
 

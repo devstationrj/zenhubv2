@@ -13,6 +13,10 @@
 import { hojeNoFuso, somarDias } from "../dominio/tempo.js";
 
 const HORA_DO_FECHAMENTO = 3;
+// O fechamento que falha tenta de novo, sem virar uma rajada: no maximo estas
+// vezes por dia, com este intervalo entre uma e outra.
+const TENTATIVAS_DO_FECHAMENTO = 4;
+const ESPERA_ENTRE_TENTATIVAS_MS = 15 * 60_000;
 
 export function iniciarAgendador({
   servico, hub, fuso, intervaloMs = 60_000, agora = () => new Date(), registrar = console,
@@ -27,17 +31,48 @@ export function iniciarAgendador({
   const inicio = agora();
   let fechamentoDe = horaLocal(inicio) >= HORA_DO_FECHAMENTO ? hojeNoFuso(fuso, inicio) : null;
 
+  // Antes o dia era dado por fechado ANTES da coleta: uma plataforma fora do ar
+  // as 3h (ou o banco) deixava aquele dia sem numero para sempre. Agora so fecha
+  // quando deu certo; o que falhou e tentado de novo, e so ele.
+  let tentativa = { dia: null, feitas: 0, proxima: 0, chaves: null };
+
+  /** Devolve true se usou este passo para o fechamento (com ou sem sucesso). */
+  async function fechar(hoje, instante) {
+    if (tentativa.dia !== hoje) tentativa = { dia: hoje, feitas: 0, proxima: 0, chaves: null };
+    if (instante.getTime() < tentativa.proxima) return false;
+    tentativa.feitas += 1;
+    // Marcado antes de esperar: um passo que chegue durante uma coleta lenta nao abre outra.
+    tentativa.proxima = instante.getTime() + ESPERA_ENTRE_TENTATIVAS_MS;
+    // O fechamento e do dia que terminou. No dia 1, ontem e o ultimo dia do
+    // mes anterior: sem isso, o mes fechava sem o seu ultimo dia.
+    const dia = somarDias(hoje, -1);
+    let falha = null;
+    try {
+      const lista = await servico.coletar({ forcar: true, dia, ...(tentativa.chaves ? { chaves: tentativa.chaves } : {}) });
+      const falhos = (Array.isArray(lista) ? lista : []).filter((r) => r?.situacao === "falhou");
+      if (falhos.length) {
+        tentativa.chaves = falhos.map((r) => r.chave);
+        falha = `sem ${falhos.map((r) => r.nome ?? r.chave).join(", ")}`;
+      }
+    } catch (erro) {
+      falha = erro.message;
+    }
+    if (!falha) {
+      fechamentoDe = hoje;
+    } else if (tentativa.feitas >= TENTATIVAS_DO_FECHAMENTO) {
+      fechamentoDe = hoje;
+      registrar.error(`[agendador] o fechamento de ${dia} ficou incompleto depois de ${tentativa.feitas} tentativas: ${falha}`);
+    } else {
+      registrar.warn(`[agendador] o fechamento de ${dia} falhou (tentativa ${tentativa.feitas} de ${TENTATIVAS_DO_FECHAMENTO}): ${falha}`);
+    }
+    return true;
+  }
+
   async function passo() {
     const agoraAgora = agora();
     try {
       const hoje = hojeNoFuso(fuso, agoraAgora);
-      if (horaLocal(agoraAgora) >= HORA_DO_FECHAMENTO && fechamentoDe !== hoje) {
-        fechamentoDe = hoje;
-        // O fechamento e do dia que terminou. No dia 1, ontem e o ultimo dia do
-        // mes anterior: sem isso, o mes fechava sem o seu ultimo dia.
-        await servico.coletar({ forcar: true, dia: somarDias(hoje, -1) });
-        return;
-      }
+      if (horaLocal(agoraAgora) >= HORA_DO_FECHAMENTO && fechamentoDe !== hoje && await fechar(hoje, agoraAgora)) return;
       if (hub.temInteressados("canais")) await servico.coletar();
     } catch (erro) {
       registrar.error(`[agendador] a coleta falhou: ${erro.message}`);

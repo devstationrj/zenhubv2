@@ -4,6 +4,7 @@ import {subir} from "./apoio-web.js";
 import {salvarEquipe} from "../backend/dominio/equipes.js";
 import {vincularSetorOficial} from "../backend/dominio/governanca.js";
 import {listar as listarAvisos} from "../backend/dominio/notificacoes.js";
+import {criarAvisosWiki} from "../backend/dominio/wiki-avisos.js";
 
 test("11.04: snapshot editorial, devolução, reenvio e aprovação única com isolamento",async t=>{
  const s=await subir();t.after(()=>s.encerrar());
@@ -179,4 +180,34 @@ test("11.04: snapshot editorial, devolução, reenvio e aprovação única com i
 
 
 
+});
+
+test("o sino lê o perfil da conta na WikiZen uma vez, e não a cada aviso",async t=>{
+ // Cada aviso da wiki relia a conta, as abas, o setor oficial e o líder: umas oito consultas por linha do sino.
+ const s=await subir();t.after(()=>s.encerrar());
+ const ids={},pessoas={};
+ for(const login of ["sino-lider","sino-autor"]){
+  ids[login]=await s.criarConta(login,"Marketing",{pessoa:login});
+  await s.banco.inserir("core_corp_perfil",{usuario_id:ids[login],papel:"colaborador",setor:"financeiro"},{retorno:null});
+  pessoas[login]=(await s.banco.um("SELECT id FROM core_responsavel WHERE usuario_id=?",[ids[login]])).id;
+ }
+ const e=(await salvarEquipe(s.banco,{nome:"Financeiro do sino",cor:"azul",lider:pessoas["sino-lider"],membros:Object.values(pessoas)})).id;
+ await vincularSetorOficial(s.banco,"financeiro",e);
+ const contar=async()=>{
+  let n=0;
+  const banco=new Proxy(s.banco,{get:(alvo,nome)=>{const v=alvo[nome];if(typeof v!=="function")return v;return (...a)=>{if(nome==="um"||nome==="consultar")n++;return v.apply(alvo,a);};}});
+  const linhas=await listarAvisos(banco,ids["sino-lider"],{tipos:["wiki_revisao"]});
+  return {avisos:linhas.length,consultas:n};
+ };
+ const submeter=async k=>{
+  const id=await s.banco.inserir("core_wiki_revisao",{setor:"financeiro",equipe_id:e,autor_id:ids["sino-autor"],categoria:"procedimento",titulo:"Submissão do sino "+k,conteudo:"Fixture do sino.",estado:"pendente",criado_em:"2026-12-15 10:00:0"+k});
+  assert.deepEqual(await criarAvisosWiki(s.banco,id,"pendente"),[ids["sino-lider"]]);
+ };
+ for(let k=0;k<2;k++)await submeter(k);
+ const poucos=await contar();
+ for(let k=2;k<8;k++)await submeter(k);
+ const muitos=await contar();
+ assert.deepEqual([poucos.avisos,muitos.avisos],[2,8],"a líder vê todos os avisos do setor");
+ const porAviso=(muitos.consultas-poucos.consultas)/6;
+ assert.ok(porAviso<=2,"cada aviso a mais custou "+porAviso+" consultas (de "+poucos.consultas+" para "+muitos.consultas+")");
 });
