@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block estilos %}<link rel="stylesheet" href="{{ estatico('css/wiki.css') }}">{% endblock %}
+{% block conteudo %}{% set modulo_shell="Biblioteca" %}{% set modulo_atual="wiki" %}{% include "parciais/_modulo-nav.html" %}
+<div class="wiki-central">
+<nav class="wiki-central-nav" aria-label="Áreas WikiZen"><a class="btn zen-action-secondary" href="/conhecimento/">Biblioteca</a><a class="btn zen-action-secondary" href="/conhecimento/revisoes/">Central editorial</a><a class="btn zen-action-secondary" href="/conhecimento/conformidade/">Conformidade documental</a><a class="btn zen-action-secondary" aria-current="page" href="/conhecimento/maturidade/">Maturidade documental</a></nav>
+<section class="panel"><header><h2>{{ "Ranking setorial" if institucional else "Diagnóstico do meu setor" }}</h2></header><div class="body">
+<p class="tip">Indicador interno inicial: 60% de confirmações de leitura de manuais próprios vigentes e 40% de cobertura das quatro categorias documentais. Manuais institucionais não pontuam. Setores sem manuais próprios ou sem leitores elegíveis não recebem nota. A presença de líder oficial é exibida, mas não altera a nota.</p>
+<p class="tip">Faixas: Inicial (abaixo de 50), Em evolução (50–69,9), Avançada (70–89,9), Consolidada (90–100). Empates na nota exibida compartilham posição. Não constitui auditoria jurídica ou avaliação individual.</p>
+{% if institucional %}<p><strong>{{ classificados }}</strong> de {{ linhas.length }} setores com base para classificação.</p>{% endif %}
+<div class="wiki-central-lista">
+{% for l in linhas %}<article class="wiki-maturidade-item" data-wiki-setor="{{ l.setor }}"><header><h3>{% if l.posicao != null %}{{ l.posicao }}º · {% endif %}{{ l.nome }}</h3><span class="pill">{{ l.faixa }}</span></header><div class="wiki-central-kpis">
+<div class="wiki-central-kpi"><span>Nota</span><strong data-wiki-nota="{{ l.setor }}">{% if l.nota == null %}—{% else %}{{ l.nota }}{% endif %}</strong>{% if l.nota != null %}<progress value="{{ l.nota }}" max="100" aria-label="Nota de maturidade"></progress>{% endif %}</div>
+<div class="wiki-central-kpi"><span>Confirmação de leitura (60%)</span><strong>{% if l.leitura == null %}—{% else %}{{ l.leitura }}%{% endif %}</strong><small>{{ l.lidas }} de {{ l.esperadas }} confirmações</small></div>
+<div class="wiki-central-kpi"><span>Cobertura documental (40%)</span><strong>{{ l.cobertura }}%</strong><small>{{ l.manuais }} manuais próprios</small></div>
+</div><p>{{ l.pessoas }} contas elegíveis · {{ l.pendentes }} confirmações pendentes · {{ "Líder oficial identificado" if l.lider_oficial else "Sem líder oficial elegível" }}</p>
+{% if l.faltantes.length %}<p class="tip">Categorias sem manual próprio: {% for c in l.faltantes %}{{ categorias[c] }}{% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+<a href="/conhecimento/conformidade/?setor={{ l.setor }}">Ver conformidade do setor</a></article>{% endfor %}
+</div></div></section></div>{% endblock %}

@@ -12,7 +12,7 @@ export async function conformidadeWiki(banco,p,setor){
   const perfil=await perfilComAcesso(banco,c.id,{leitura:true});
   if(perfil?.setor===setor)pessoas.push({id:Number(c.id),nome:c.username,lidas:0,pendentes:0,documentos:[]});
  }
- const artigos=await banco.consultar("SELECT a.id,a.setor,a.versao,v.titulo FROM core_zen_conhecimento a JOIN core_zen_conhecimento_versao v ON v.artigo_id=a.id AND v.versao=a.versao WHERE a.arquivado=0 AND (a.setor=? OR a.setor='todos') ORDER BY v.titulo,a.id",[setor]);
+ const artigos=await banco.consultar("SELECT a.id,a.setor,a.versao,a.categoria,v.titulo FROM core_zen_conhecimento a JOIN core_zen_conhecimento_versao v ON v.artigo_id=a.id AND v.versao=a.versao WHERE a.arquivado=0 AND (a.setor=? OR a.setor='todos') ORDER BY v.titulo,a.id",[setor]);
  const registros=await banco.consultar("SELECT l.artigo_id,l.versao,l.usuario_id,l.lido_em FROM core_zen_conhecimento_leitura l JOIN core_zen_conhecimento a ON a.id=l.artigo_id AND a.versao=l.versao JOIN core_corp_perfil p ON p.usuario_id=l.usuario_id WHERE a.arquivado=0 AND (a.setor=? OR a.setor='todos') AND p.setor=?",[setor,setor]);
  const mapa=new Map(registros.map(r=>[r.artigo_id+":"+r.versao+":"+r.usuario_id,r.lido_em]));
  let lidas=0;

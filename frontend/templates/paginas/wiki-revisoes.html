@@ -5,7 +5,7 @@
   <nav class="wiki-central-nav" aria-label="Áreas WikiZen">
     <a class="btn zen-action-secondary" href="/conhecimento/">Biblioteca</a>
     <a class="btn zen-action-secondary" href="/conhecimento/revisoes/" aria-current="page">Central editorial</a>
-    {% if pode_delegar %}<a class="btn zen-action-secondary" href="/conhecimento/conformidade/">Conformidade documental</a><a class="btn zen-action-secondary" href="/conhecimento/editores/">Gerenciar editores</a>{% endif %}
+    {% if pode_delegar %}<a class="btn zen-action-secondary" href="/conhecimento/conformidade/">Conformidade documental</a><a class="btn zen-action-secondary" href="/conhecimento/maturidade/">Maturidade documental</a><a class="btn zen-action-secondary" href="/conhecimento/editores/">Gerenciar editores</a>{% endif %}
     {% if pode_rascunhar %}<a class="btn primary" href="/conhecimento/#wiki-publicar">{{ "Novo artigo" if pode_publicar else "Preparar rascunho" }}</a>{% endif %}
   </nav>
   <section class="panel"><header><h2>Visão editorial</h2><span class="pill">{{ escopo }}</span></header><div class="body">

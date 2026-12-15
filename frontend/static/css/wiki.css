@@ -72,3 +72,6 @@
 
 /* 11.08: conformidade documental, detalhes nativos e responsivos. */
 .wiki-conformidade-item{padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.wiki-conformidade-item summary{cursor:pointer;min-height:44px}.wiki-conformidade-item summary span{font-weight:600}.wiki-conformidade-item summary small{display:block;color:var(--muted);margin-block-start:4px}.wiki-conformidade-item progress{accent-color:var(--accent-ink);max-width:100%}.wiki-conformidade-item li{margin:6px 0}.wiki-conformidade-item summary:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+/* 11.09: diagnóstico e ranking setorial. */
+.wiki-maturidade-item{padding:14px;border:1px solid var(--line);border-radius:10px;min-width:0}.wiki-maturidade-item header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px}.wiki-maturidade-item h3{font-size:16px;margin:0}.wiki-maturidade-item progress{width:100%;accent-color:var(--accent-ink)}.wiki-maturidade-item small{color:var(--muted)}

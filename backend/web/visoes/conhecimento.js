@@ -7,6 +7,7 @@ import { registrarAuditoriaPersistente } from "../auditoria.js";
 import {listarRevisoesWiki,detalheRevisaoWiki,enviarRevisaoWiki,decidirRevisaoWiki} from "../../dominio/wiki-revisao.js";
 import {criarAvisosLeituraWiki} from "../../dominio/wiki-avisos.js";
 import {conformidadeWiki} from "../../dominio/wiki-conformidade.js";
+import {maturidadeWiki} from "../../dominio/wiki-maturidade.js";
 import { SETORES,nomeSetor } from "../../dominio/corporativo.js";
 const categorias={procedimento:"Procedimento",politica:"Política interna",treinamento:"Treinamento",onboarding:"Onboarding"};
 const ler=(p,a)=>a.setor==="todos"||p?.setor===a.setor||p?.papel==="diretoria";
@@ -161,6 +162,12 @@ export function registrarConhecimento(app,{banco,registrar,hub}){
   emitirAvisos(r);
   await registrarAuditoriaPersistente(banco,registrar,"administracao",r.artigo?"wiki_revisao_publicada":"wiki_revisao_devolvida",req.usuario.id,id);
   return res.redirect(303,"/conhecimento/revisoes/"+id+"/");
+ });
+ app.get("/conhecimento/maturidade/",auth,async(req,res)=>{
+  const painel=await maturidadeWiki(banco,req.wikiPerfil);
+  if(painel.status!==200)return res.sendStatus(painel.status);
+  res.set("Cache-Control","private, no-store");
+  return res.renderizar("paginas/wiki-maturidade.html",{...dados(req),...painel,titulo:"Maturidade documental"});
  });
  app.get("/conhecimento/conformidade/",auth,async(req,res)=>{
   const opcoes=SETORES.filter(s=>podeDelegarWiki(req.wikiPerfil,s.id));

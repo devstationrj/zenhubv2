@@ -146,5 +146,17 @@ test("11.04: snapshot editorial, devolução, reenvio e aprovação única com i
  assert.match((await lider.get(conformidade)).texto,/data-wiki-conformidade="lidas">2</);
  assert.equal((await lider.post(novaDireta.local+"editar/",{...doc,versao:"1",titulo:"Manual direto revisado 1108"})).status,303);
  assert.match((await lider.get(conformidade)).texto,/data-wiki-conformidade="lidas">1</);
+ // 11.09: ranking institucional, diagnóstico isolado e base insuficiente.
+ const maturidade="/conhecimento/maturidade/";
+ for(const nav of [sup,editor,leitor,fora])assert.equal((await nav.get(maturidade)).status,403);
+ const diagnostico=await lider.get(maturidade);assert.equal(diagnostico.status,200);
+ assert.match(diagnostico.texto,/data-wiki-nota="financeiro">20</);
+ assert.doesNotMatch(diagnostico.texto,/data-wiki-setor="cadastro"/);
+ assert.doesNotMatch(diagnostico.texto,/rev-leitor|rev-fora/);
+ const ranking=await dir.get(maturidade);assert.equal(ranking.status,200);
+ assert.match(ranking.texto,/data-wiki-nota="financeiro">20</);
+ assert.match(ranking.texto,/data-wiki-nota="cadastro">—</);
+ assert.doesNotMatch(ranking.texto,/rev-leitor|rev-fora/);
+
 
 });
