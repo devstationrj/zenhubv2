@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {subir} from "./apoio-web.js";
 import {salvarEquipe} from "../backend/dominio/equipes.js";
 import {vincularSetorOficial} from "../backend/dominio/governanca.js";
+import {listar as listarAvisos} from "../backend/dominio/notificacoes.js";
 
 test("11.04: snapshot editorial, devolução, reenvio e aprovação única com isolamento",async t=>{
  const s=await subir();t.after(()=>s.encerrar());
@@ -25,6 +26,11 @@ test("11.04: snapshot editorial, devolução, reenvio e aprovação única com i
  assert.equal((await editor.post(envio,doc,{comCsrf:false})).status,403);
  const r=await editor.post(envio,doc);assert.equal(r.status,303);
  const id=Number(r.local.split("/").filter(Boolean).at(-1));
+ const avisos=uid=>listarAvisos(s.banco,uid,{tipos:["wiki_revisao"]});
+ assert.equal((await avisos(ids["rev-lider"])).filter(x=>x.link===r.local).length,1);
+ assert.equal((await avisos(ids["rev-dir"])).filter(x=>x.link===r.local).length,1);
+ assert.equal((await avisos(ids["rev-leitor"])).length,0);
+ assert.equal((await avisos(ids["rev-fora"])).length,0);
  assert.equal((await editor.post(envio,doc)).status,409);
  assert.equal((await editor.post("/conhecimento/rascunho/",{...doc,conteudo:"Alteração privada sem efeito na submissão."})).status,303);
  assert.match((await lider.get(r.local)).texto,/Conteúdo inicial sintético/);
@@ -39,14 +45,18 @@ test("11.04: snapshot editorial, devolução, reenvio e aprovação única com i
  assert.equal((await lider.post(r.local+"decidir/",{acao:"devolver",motivo:"curto",confirmar:"1"})).status,422);
  assert.equal((await lider.post(r.local+"decidir/",{acao:"devolver",motivo:"Corrigir as etapas descritas.",confirmar:"1"})).status,303);
  assert.match((await editor.get(r.local)).texto,/Corrigir as etapas descritas/);
+ assert.equal((await avisos(ids["rev-lider"])).filter(x=>x.link===r.local).length,0);
+ assert.equal((await avisos(ids["rev-editor"])).filter(x=>x.link===r.local).length,1);
  const corrigido={...doc,titulo:"Manual corrigido revisao1104",conteudo:"## Etapas\n\nConteúdo final sintético revisao1104."};
  const rr=await editor.post(r.local+"reenviar/",corrigido);assert.equal(rr.status,303);
  assert.equal((await editor.post(r.local+"reenviar/",corrigido)).status,409);
  assert.equal((await lider.post("/conhecimento/editores/",{...grant,acao:"revogar"})).status,303);
  assert.equal((await dir.post(rr.local+"decidir/",{acao:"aprovar",confirmar:"1"})).status,409);
  assert.equal((await editor.get(rr.local)).status,404);
+ assert.equal((await avisos(ids["rev-editor"])).length,0);
  assert.equal((await lider.post("/conhecimento/editores/",grant)).status,303);
  assert.equal((await dir.post(rr.local+"decidir/",{acao:"aprovar",confirmar:"1"})).status,303);
+ assert.equal((await avisos(ids["rev-editor"])).filter(x=>x.link===rr.local).length,1);
  assert.equal((await lider.post(rr.local+"decidir/",{acao:"aprovar",confirmar:"1"})).status,409);
  const rev=await s.banco.um("SELECT * FROM core_wiki_revisao WHERE anterior_id=?",[id]);
  assert.equal(rev.estado,"publicado");assert.equal(Number(rev.decisor_id),Number(ids["rev-dir"]));
@@ -110,7 +120,13 @@ test("11.04: snapshot editorial, devolução, reenvio e aprovação única com i
  assert.equal((await lider.post(outra.local+"decidir/",{acao:"aprovar",confirmar:"1"})).status,409);
  assert.match((await leitor.get(artigoRota)).texto,/Conteúdo final sintético/);
  assert.equal(Number((await s.banco.um("SELECT restaurada_de FROM core_zen_conhecimento_versao WHERE artigo_id=? AND versao=3",[a.id])).restaurada_de),1);
- // O CHECK real não é relaxado pelo contorno restrito ao simulador pg-mem.
  await assert.rejects(s.banco.executar("UPDATE core_zen_conhecimento_versao SET restaurada_de=0 WHERE artigo_id=? AND versao=3",[a.id]),/check constraint|CHECK constraint/i);
  assert.equal(Number((await s.banco.um("SELECT restaurada_de FROM core_zen_conhecimento_versao WHERE artigo_id=? AND versao=3",[a.id])).restaurada_de),1);
+ assert.equal((await avisos(ids["rev-leitor"])).filter(x=>x.link===artigoRota).length,1);
+ assert.equal((await avisos(ids["rev-fora"])).filter(x=>x.link===artigoRota).length,0);
+ assert.equal((await leitor.post(artigoRota+"leitura/",{versao:"3"})).status,303);
+ assert.equal((await avisos(ids["rev-leitor"])).filter(x=>x.link===artigoRota).length,0);
+ const novaDireta=await lider.post("/conhecimento/novo/",{...doc,setor:"financeiro",titulo:"Manual direto 1107"});assert.equal(novaDireta.status,303);
+ assert.equal((await avisos(ids["rev-leitor"])).filter(x=>x.link===novaDireta.local).length,1);
+ assert.equal((await avisos(ids["rev-fora"])).filter(x=>x.link===novaDireta.local).length,0);
 });

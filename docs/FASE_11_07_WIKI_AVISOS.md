@@ -1,0 +1,3 @@
+# 11.07 — Avisos editoriais e de leitura
+
+Base 11.06 cb49588 homologada. Migração 0089 cria vínculos de avisos por tentativa e por versão/destinatário. Avisos internos e transacionais: envio a revisores autorizados, devolução e aprovação ao autor, publicação direta, aprovação de atualização e restauração aos leitores autorizados (exceto ator). Textos genéricos, sem conteúdo de documentos. Aviso de leitura permanece visível enquanto a versão for vigente, o acesso persistir e não houver confirmação; confirmação invalida o aviso. Sem push externo. Testes de revogação, isolamento e confirmação; lista de migrações atualizada, contorno pg-mem da 11.06 preservado. CI e HML obrigatórios antes da 11.08. PROD NO-GO.

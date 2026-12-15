@@ -1,6 +1,7 @@
 // Fluxo editorial: cada tentativa é um snapshot; a decisão não modifica seu conteúdo.
 import {perfilEditorial,podeDelegarWiki,podeRascunharNoSetor} from "./governanca.js";
 import {setorValido} from "./corporativo.js";
+import {criarAvisosWiki,criarAvisosLeituraWiki} from "./wiki-avisos.js";
 const data=()=>new Date().toISOString();
 const categorias=new Set(["procedimento","politica","treinamento","onboarding"]);
 const texto=(v,n)=>typeof v==="string"?v.replace(/\u0000/g,"").trim().slice(0,n):"";
@@ -82,7 +83,7 @@ export async function enviarRevisaoWiki(banco,{uid,body,anterior=null}){
   }
   if(!await paiValido(tx,setor,pai))return falha(422);
   const id=await tx.inserir("core_wiki_revisao",{setor,equipe_id:equipe,autor_id:uid,anterior_id:anterior,pai_id:pai,alvo_id:alvo,versao_base:versao,categoria,titulo,conteudo,estado:"pendente",criado_em:data()});
-  return {status:303,id};
+  return {status:303,id,avisados:await criarAvisosWiki(tx,id,"pendente")};
  });
 }
 
@@ -100,7 +101,7 @@ export async function decidirRevisaoWiki(banco,{uid,id,acao,motivo,confirmar}){
   const stamp=data();
   if(acao==="devolver"){
    await tx.executar("UPDATE core_wiki_revisao SET estado='devolvido',decisor_id=?,decidido_em=?,motivo=? WHERE id=? AND estado='pendente'",[uid,stamp,nota,id]);
-   return {status:303,id};
+   return {status:303,id,avisados:await criarAvisosWiki(tx,id,"devolvido")};
   }
   const autor=r.autor_id?await perfilAtual(tx,r.autor_id):null;
   if(!mesmo(await equipeAtual(tx,r.setor),r.equipe_id)||!autor||autor.modoWiki!=="oficial"||autor.setor!==r.setor||!podeRascunharNoSetor(autor,r.setor)||!await paiValido(tx,r.setor,r.pai_id))return falha(409);
@@ -115,6 +116,6 @@ export async function decidirRevisaoWiki(banco,{uid,id,acao,motivo,confirmar}){
   await tx.executar("INSERT INTO core_zen_conhecimento_versao(artigo_id,versao,titulo,conteudo,autor_id,publicado_em) VALUES (?,?,?,?,?,?)",[artigo,versao,r.titulo,r.conteudo,r.autor_id,stamp]);
   const mudou=await tx.executar("UPDATE core_wiki_revisao SET estado='publicado',decisor_id=?,decidido_em=?,motivo=?,artigo_id=?,versao_publicada=? WHERE id=? AND estado='pendente'",[uid,stamp,nota,r.alvo_id?null:artigo,versao,id]);
   if(!mudou.alterados)throw Error("Decisão editorial concorrente");
-  return {status:303,id,artigo};
+  return {status:303,id,artigo,avisados:[...new Set([...await criarAvisosWiki(tx,id,"publicado"),...await criarAvisosLeituraWiki(tx,artigo,versao,uid)])]};
  });
 }

@@ -624,6 +624,12 @@ export const MIGRACOES = [
       "CREATE INDEX idx_wiki_revisao_alvo ON core_wiki_revisao(alvo_id,estado,id)"
     ]);
   }},
+  {id:"0089_wiki_avisos",descricao:"Avisos editoriais privados vinculados a tentativas e destinatários.",async aplicar(tx){
+    await tx.executarDdl([
+      "CREATE TABLE core_wiki_aviso (revisao_id integer NOT NULL REFERENCES core_wiki_revisao(id) ON DELETE CASCADE, usuario_id integer NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE, evento varchar(15) NOT NULL CHECK(evento IN ('pendente','devolvido','publicado')), notificacao_id integer UNIQUE REFERENCES core_notificacao(id) ON DELETE SET NULL, PRIMARY KEY(revisao_id,usuario_id,evento))",
+      "CREATE TABLE core_wiki_aviso_leitura (artigo_id integer NOT NULL, versao integer NOT NULL, usuario_id integer NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE, notificacao_id integer UNIQUE REFERENCES core_notificacao(id) ON DELETE SET NULL, PRIMARY KEY(artigo_id,versao,usuario_id), FOREIGN KEY(artigo_id,versao) REFERENCES core_zen_conhecimento_versao(artigo_id,versao) ON DELETE CASCADE)"
+    ]);
+  }},
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

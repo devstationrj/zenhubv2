@@ -11,11 +11,12 @@ import { carregarUsuario } from "./contas.js";
 import { agoraParaBanco } from "./tempo.js";
 import { pleno, perfilCorporativo } from "./corporativo.js";
 import { avisoCorporativoVisivel } from "./avisos-corporativos.js";
+import {avisoWikiVisivel} from "./wiki-avisos.js";
 import { motivosEscalonamento,papeisTI } from "./chamados.js";
 import { abasDaConta,abasLiberadas,veAba } from "./configuracao.js";
 
-const TIPOS_NO_SINO = ["agenda", "demanda", "corp_prazo", "ti_escalonamento", "corp_evento"];
-export const tiposVisiveis = req => TIPOS_NO_SINO.filter(t=>["corp_prazo","corp_evento"].includes(t)?Boolean(req.corp&&(req.corp.setor||pleno(req.corp))&&!req.tvDedicada):req.veAba(t==="ti_escalonamento"?"chamados":t==="demanda"?"demandas":"agenda"));
+const TIPOS_NO_SINO = ["agenda", "demanda", "corp_prazo", "ti_escalonamento", "corp_evento", "wiki_revisao"];
+export const tiposVisiveis = req => TIPOS_NO_SINO.filter(t=>t==="wiki_revisao"?Boolean(!req.tvDedicada&&req.veAba("mural")):["corp_prazo","corp_evento"].includes(t)?Boolean(req.corp&&(req.corp.setor||pleno(req.corp))&&!req.tvDedicada):req.veAba(t==="ti_escalonamento"?"chamados":t==="demanda"?"demandas":"agenda"));
 /** "tipo IN (...)" so com os tipos pedidos (os que a conta ve); sem nenhum valido, nada. */
 const soTipos = (tipos) => {
   const t = (tipos ?? TIPOS_NO_SINO).filter((x) => TIPOS_NO_SINO.includes(x));
@@ -38,6 +39,10 @@ async function visiveisPara(banco, usuarioId, linhas) {
   const gestao=linhas.some(n=>n.tipo==="ti_escalonamento")&&!usuario.senha_provisoria&&!(await banco.um("SELECT usuario_id FROM core_insights_tv WHERE usuario_id=?",[usuarioId]))&&(await papeisTI(banco,usuario)).includes("gestao_ti")&&veAba(usuario,"chamados",await abasDaConta(banco,usuario,await abasLiberadas(banco)));
   const visiveis = [];
   for (const n of linhas) {
+    if(n.tipo==="wiki_revisao"){
+      if(n.id&&await avisoWikiVisivel(banco,usuarioId,n))visiveis.push(n);
+      continue;
+    }
     if(n.tipo==="corp_evento"){
       if(corpPermitido&&n.id&&await avisoCorporativoVisivel(banco,usuarioId,perfil,n))visiveis.push(n);
       continue;
@@ -80,7 +85,7 @@ async function visiveisPara(banco, usuarioId, linhas) {
  * `dados` = { tipo, texto, link }. Devolve quantas foram criadas.
  */
 export async function notificar(banco, hub, contas, { tipo, texto, link = "" }, { exceto = null } = {}) {
-  if (!TIPOS_NO_SINO.includes(tipo)||["corp_prazo","ti_escalonamento","corp_evento"].includes(tipo)) return 0;
+  if (!TIPOS_NO_SINO.includes(tipo)||["corp_prazo","ti_escalonamento","corp_evento","wiki_revisao"].includes(tipo)) return 0;
   const destino = [...new Set(contas.map(Number).filter((id) => Number.isInteger(id) && id > 0 && id !== exceto))];
   if (!destino.length) return 0;
   const agora = agoraParaBanco();
@@ -107,7 +112,7 @@ export async function adiar(banco,hub,usuarioId,id,minutos,{tipos=null}={}){
  const r=await banco.executar("UPDATE core_notificacao SET adiada_ate=? WHERE usuario_id=? AND id=? AND lida=0",[minutos?Date.now()+minutos*60000:0,usuarioId,id]);
  if(r.alterados)hub?.publicar(assuntoDe(usuarioId));return Boolean(r.alterados);
 }
-export const categoriasNotificacao={ti_escalonamento:"Escalonamentos de TI",corp_prazo:"Prazos corporativos",corp_evento:"Ações corporativas",demanda:"Demandas",agenda:"Agenda"};
+export const categoriasNotificacao={ti_escalonamento:"Escalonamentos de TI",corp_prazo:"Prazos corporativos",corp_evento:"Ações corporativas",wiki_revisao:"WikiZen",demanda:"Demandas",agenda:"Agenda"};
 const prioridadeTipo=t=>t==="ti_escalonamento"?0:t==="corp_prazo"?1:t==="corp_evento"?2:3;
 export function organizarCentral(linhas,{agrupar=true}={}){
  const ordenadas=[...linhas].sort((a,b)=>Number(a.lida)-Number(b.lida)||prioridadeTipo(a.tipo)-prioridadeTipo(b.tipo)||b.id-a.id);
