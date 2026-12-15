@@ -633,8 +633,8 @@ body.sem-ceu #ceu{display:none !important}
    ===================================================================== */
 :root[data-tema="noite"] :is(.lista-menu-itens,.acao-dialogo){border:1px solid var(--line-strong)}
 :root[data-tema="noite"] :is(.panel,.metricas-cartao,.metricas-numero,.chcard,.proj,.registro-card):hover{border-color:var(--line-strong)}
-:root[data-tema="noite"] input,:root[data-tema="noite"] select,:root[data-tema="noite"] textarea{background:var(--surface-2)}
-:root[data-tema="noite"] :is(input,select,textarea):focus{background:var(--white)}
+:root[data-tema="noite"] input,:root[data-tema="noite"] select,:root[data-tema="noite"] textarea{background-color:var(--surface-2)}
+:root[data-tema="noite"] :is(input,select,textarea):focus{background-color:var(--white)}
 
 /* =====================================================================
    O SELETOR DE TEMA — Auto / Dia / Noite, na barra do topo

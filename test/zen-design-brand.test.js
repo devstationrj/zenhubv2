@@ -17,7 +17,23 @@ test("Design 3.0 mantém marca azul, contrastes de texto e ações nos dois tema
  }
 });
 test("Entradas independentes carregam os tokens compartilhados antes das superfícies",()=>{
- for(const [p,css] of [["base.html","painel.css"],["meet-externo-base.html","painel.css"],["paginas/insights-tv.html","insights-tv.css"]]){
-  const h=read("frontend/templates/"+p);assert.ok(h.includes("css/zen-brand.css"));assert.ok(h.indexOf("css/zen-brand.css")<h.indexOf("css/"+css));
+ // Login, 2FA, pedido de acesso e pesquisa têm <html> próprio: sem zen-brand.css os tokens do painel ficam vazios.
+ for(const [p,css] of [["base.html","painel.css"],["meet-externo-base.html","painel.css"],["paginas/insights-tv.html","insights-tv.css"],["paginas/entrar.html","painel.css"],["paginas/mfa-login.html","painel.css"],["paginas/pedir_acesso.html","painel.css"],["paginas/pesquisa.html","painel.css"]]){
+  const h=read("frontend/templates/"+p);assert.ok(h.includes("css/zen-brand.css"),p+" sem zen-brand.css");assert.ok(h.indexOf("css/zen-brand.css")<h.indexOf("css/"+css),p+" carrega zen-brand.css depois de "+css);
  }
+});
+test("Folhas do portal não apagam a seta do select com o atalho background",()=>{
+ // painel.css desenha a seta com background-image; `background:` numa regra posterior a remove (tema noite, filtros do quadro).
+ const base=read("frontend/templates/base.html"),folhas=[...base.matchAll(/estatico\('(css\/[\w-]+\.css)'\)/g)].map(m=>m[1]);
+ // Só conta o que vem depois da regra da seta, na ordem em que base.html carrega as folhas.
+ let seta=false;
+ for(const f of folhas){
+  const semComentarios=read("frontend/static/"+f).replace(/\/\*[\s\S]*?\*\//g,"");
+  for(const [,seletor,corpo] of semComentarios.matchAll(/([^{}]+)\{([^{}]*)\}/g)){
+   if(!/(^|[\s,>+~(])select(?![\w-])/.test(seletor))continue;
+   if(/background-image\s*:\s*var\(--seta-select\)/.test(corpo)){seta=true;continue;}
+   if(seta)assert.ok(!/(^|;)\s*background\s*:/.test(corpo),f+": "+seletor.trim().slice(0,80));
+  }
+ }
+ assert.ok(seta,"regra da seta do select não encontrada");
 });
