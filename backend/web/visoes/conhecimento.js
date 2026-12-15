@@ -1,8 +1,9 @@
 import { exigirAba } from "../seguranca.js";
 import { modeloAtaDeReuniao } from "../../dominio/integracoes-ux.js";
-import { podeGerirWiki,podePublicarWiki,resumoGovernanca,perfilEditorial } from "../../dominio/governanca.js";
+import { podeGerirWiki,podePublicarWiki,resumoGovernanca,perfilEditorial,podeRascunharWiki,podeRascunharNoSetor,podeDelegarWiki,listarEditoresWiki,alterarEditorWiki } from "../../dominio/governanca.js";
 import {renderWikiMarkdown} from "../../../frontend/static/js/wiki-markdown.js";
 import { idDe,naoEncontrado } from "./comum.js";
+import { registrarAuditoriaPersistente } from "../auditoria.js";
 import { SETORES,nomeSetor } from "../../dominio/corporativo.js";
 const categorias={procedimento:"Procedimento",politica:"Política interna",treinamento:"Treinamento",onboarding:"Onboarding"};
 const ler=(p,a)=>a.setor==="todos"||p?.setor===a.setor||p?.papel==="diretoria";
@@ -31,9 +32,9 @@ const modelos={
  treinamento:"# Objetivo de aprendizagem\n\n## Pré-requisitos\n\n## Conteúdo\n\n## Exercício prático\n\n## Verificação",
  onboarding:"# Boas-vindas\n\n## Primeiros passos\n\n- [ ] Conhecer a equipe\n- [ ] Configurar acessos autorizados\n\n## Materiais de referência"
 };
-export function registrarConhecimento(app,{banco}){
+export function registrarConhecimento(app,{banco,registrar}){
  const auth=[exigirAba("mural"),async(req,res,next)=>{req.wikiPerfil=await perfilEditorial(banco,req.corp,req.usuario.id);next();}];
- const dados=req=>({aba:"conhecimento",titulo:"Conhecimento",categorias,setores:SETORES,pode_publicar:podeGerirWiki(req.wikiPerfil),governanca:resumoGovernanca(req.usuario,req.wikiPerfil),diretoria:req.corp?.papel==="diretoria",setor:req.corp?.setor});
+ const dados=req=>({aba:"conhecimento",titulo:"Conhecimento",categorias,setores:SETORES,pode_publicar:podeGerirWiki(req.wikiPerfil),pode_rascunhar:podeRascunharWiki(req.wikiPerfil),pode_delegar:SETORES.some(s=>podeDelegarWiki(req.wikiPerfil,s.id)),governanca:resumoGovernanca(req.usuario,req.wikiPerfil),diretoria:req.corp?.papel==="diretoria",setor:req.corp?.setor});
  app.get("/conhecimento/",auth,async(req,res)=>{
   const p=req.wikiPerfil,q=texto(req.query.q,100),filtroSetor=texto(req.query.setor,30),filtroCategoria=texto(req.query.categoria,20);
   const rows=await artigosConhecimentoVisiveis(banco,p,{incluirConteudo:Boolean(q)});
@@ -53,10 +54,10 @@ export function registrarConhecimento(app,{banco}){
    }
    if(categoriasEspaco.length)grupos.push({nome:espaco.nome,categorias:categoriasEspaco});
   }
-  const podePublicar=podeGerirWiki(p);
-  const candidatos=podePublicar?rows.filter(a=>a.pai_id==null&&editar(p,a)).map(a=>({id:a.id,titulo:a.titulo,setor:a.setor_nome})): [];
-  const salvo=podePublicar?await banco.um("SELECT setor,categoria,pai_id,titulo,conteudo,atualizado_em FROM core_zen_conhecimento_rascunho WHERE usuario_id=?",[req.usuario.id]):null;
-  const rascunho=salvo&&publicoValido(p,salvo.setor)?salvo:null;
+  const podeRascunhar=podeRascunharWiki(p);
+  const candidatos=podeRascunhar?rows.filter(a=>a.pai_id==null&&podeRascunharNoSetor(p,a.setor)).map(a=>({id:a.id,titulo:a.titulo,setor:a.setor_nome})): [];
+  const salvo=podeRascunhar?await banco.um("SELECT setor,categoria,pai_id,titulo,conteudo,atualizado_em FROM core_zen_conhecimento_rascunho WHERE usuario_id=?",[req.usuario.id]):null;
+  const rascunho=salvo&&podeRascunharNoSetor(p,salvo.setor)?salvo:null;
   const pedidoAta=req.query.origem==="reuniao";
   const ata=pedidoAta?await modeloAtaDeReuniao(banco,req):null;
   if(pedidoAta&&!ata)return naoEncontrado(res);
@@ -66,13 +67,13 @@ export function registrarConhecimento(app,{banco}){
  });
  app.post("/conhecimento/rascunho/",auth,async(req,res)=>{
   const p=req.wikiPerfil;
-  if(!podeGerirWiki(p))return res.sendStatus(403);
+  if(!podeRascunharWiki(p))return res.sendStatus(403);
   if(req.body.acao==="descartar"){
    await banco.executar("DELETE FROM core_zen_conhecimento_rascunho WHERE usuario_id=?",[req.usuario.id]);
    return res.redirect(303,"/conhecimento/");
   }
   const setor=setorDe(p,req.body),categoria=texto(req.body.categoria,20),titulo=texto(req.body.titulo,140),conteudo=texto(req.body.conteudo,30000);
-  if(!publicoValido(p,setor))return res.sendStatus(403);
+  if(!podeRascunharNoSetor(p,setor))return res.sendStatus(403);
   if(!Object.hasOwn(categorias,categoria))return res.sendStatus(422);
   const pai=await paiValido(banco,setor,req.body.pai_id);if(!pai.ok)return res.sendStatus(422);
   await banco.executar("INSERT INTO core_zen_conhecimento_rascunho(usuario_id,setor,categoria,pai_id,titulo,conteudo,atualizado_em) VALUES (?,?,?,?,?,?,?) ON CONFLICT(usuario_id) DO UPDATE SET setor=excluded.setor,categoria=excluded.categoria,pai_id=excluded.pai_id,titulo=excluded.titulo,conteudo=excluded.conteudo,atualizado_em=excluded.atualizado_em",[req.usuario.id,setor,categoria,pai.id,titulo,conteudo,agora()]);
@@ -91,6 +92,24 @@ export function registrarConhecimento(app,{banco}){
   });
   if(!id)return res.status(422).send("Página principal indisponível para esse público.");
   return res.redirect(303,"/conhecimento/"+id+"/");
+ });
+ app.get("/conhecimento/editores/",auth,async(req,res)=>{
+  const opcoes=SETORES.filter(s=>podeDelegarWiki(req.wikiPerfil,s.id));
+  if(!opcoes.length)return res.sendStatus(403);
+  const setor=req.query.setor??opcoes[0].id;
+  if(typeof setor!=="string"||!opcoes.some(s=>s.id===setor))return res.sendStatus(403);
+  const lista=await listarEditoresWiki(banco,setor);
+  res.set("Cache-Control","private, no-store");
+  return res.renderizar("paginas/wiki-editores.html",{...dados(req),titulo:"Editores WikiZen",opcoes,setor,...lista});
+ });
+ app.post("/conhecimento/editores/",auth,async(req,res)=>{
+  const setor=req.body.setor,alvo=idDe(req.body.usuario_id),acao=req.body.acao;
+  if(typeof setor!=="string"||!podeDelegarWiki(req.wikiPerfil,setor))return res.sendStatus(403);
+  if(!alvo||!["conceder","revogar"].includes(acao)||req.body.confirmar!=="1")return res.sendStatus(400);
+  const status=await alterarEditorWiki(banco,{ator:req.usuario.id,setor,alvo,acao});
+  if(status!==303)return res.sendStatus(status);
+  await registrarAuditoriaPersistente(banco,registrar,"administracao",acao==="conceder"?"wiki_editor_concedido":"wiki_editor_revogado",req.usuario.id,alvo);
+  return res.redirect(303,"/conhecimento/editores/?setor="+setor);
  });
  app.get("/conhecimento/:pk/",auth,async(req,res)=>{
   const id=idDe(req.params.pk),a=id?await banco.um(sql+" WHERE a.id=? AND a.arquivado=0",[id]):null;

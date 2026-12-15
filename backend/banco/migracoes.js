@@ -601,6 +601,12 @@ export const MIGRACOES = [
   {id:"0085_governanca_setor",descricao:"Vínculo explícito de setor à equipe oficial.",async aplicar(tx){
     await tx.executarDdl(["CREATE TABLE core_org_setor_oficial (setor varchar(30) PRIMARY KEY, equipe_id integer UNIQUE REFERENCES core_equipe(id) ON DELETE SET NULL)"]);
   }},
+  {id:"0086_wiki_editores",descricao:"Delegações editoriais de rascunho vinculadas a setor e equipe oficial.",async aplicar(tx){
+    await tx.executarDdl([
+      "CREATE TABLE core_wiki_editor (setor varchar(30) NOT NULL REFERENCES core_org_setor_oficial(setor) ON DELETE CASCADE, equipe_id integer NOT NULL REFERENCES core_equipe(id) ON DELETE CASCADE, usuario_id integer NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE, concedido_por integer REFERENCES auth_user(id) ON DELETE SET NULL, criado_em text NOT NULL, PRIMARY KEY(setor,usuario_id))",
+      "CREATE INDEX idx_wiki_editor_usuario ON core_wiki_editor(usuario_id)"
+    ]);
+  }},
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

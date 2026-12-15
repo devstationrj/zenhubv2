@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block conteudo %}{% set modulo_shell="Biblioteca" %}{% set modulo_atual="wiki" %}{% include "parciais/_modulo-nav.html" %}
+<div class="zen-quick"><a class="btn zen-action-secondary" href="/conhecimento/">Voltar à WikiZen</a></div>
+<section class="panel"><header><h2>Delegação editorial</h2></header><div class="body">
+<p class="tip">Editores setoriais podem preparar rascunhos privados. Não podem publicar, aprovar, arquivar, delegar editores ou editar o organograma por essa função. É necessário vínculo oficial e liderança elegível.</p>
+<form method="get" action="/conhecimento/editores/" class="zen-quick"><label class="field"><span>Setor</span><select name="setor">{% for s in opcoes %}<option value="{{ s.id }}" {% if s.id == setor %}selected{% endif %}>{{ s.nome }}</option>{% endfor %}</select></label><button class="btn zen-action-secondary">Consultar</button></form>
+<p>{{ "Liderança oficial: " + lider.nome if lider else "Sem liderança elegível. Concessões suspensas." }}</p>
+</div></section>
+<section class="panel"><header><h2>Designar editor</h2></header><div class="body">
+{% if candidatos.length %}<form method="post" action="/conhecimento/editores/" class="corp-form"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="setor" value="{{ setor }}"><input type="hidden" name="acao" value="conceder"><label class="field"><span>Colaborador elegível</span><select name="usuario_id" required><option value="">Selecione</option>{% for u in candidatos %}<option value="{{ u.id }}">{{ u.nome }} · {{ u.username }}</option>{% endfor %}</select></label><label><input type="checkbox" name="confirmar" value="1" required> Confirmo a delegação de rascunhos</label><button type="submit" class="btn primary">Designar editor</button></form>{% else %}<p class="empty">Nenhum colaborador elegível disponível.</p>{% endif %}
+</div></section>
+<section class="panel"><header><h2>Delegações registradas</h2></header><div class="body">
+{% for u in delegados %}<form method="post" action="/conhecimento/editores/" class="zen-quick"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="setor" value="{{ setor }}"><input type="hidden" name="usuario_id" value="{{ u.id }}"><input type="hidden" name="acao" value="revogar"><b>{{ u.username }}</b><label><input type="checkbox" name="confirmar" value="1" required> Confirmar revogação</label><button class="btn zen-action-secondary" type="submit">Revogar editor</button></form>{% else %}<p class="empty">Nenhuma delegação registrada.</p>{% endfor %}
+<p class="tip">A validade é reavaliada a cada acesso conforme setor, equipe, liderança e conta. Revogar não apaga rascunhos.</p>
+</div></section>
+{% endblock %}
