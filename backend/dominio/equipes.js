@@ -10,6 +10,7 @@
 // mesma pessoa que trabalha no Marketing (antes ficava de fora de toda equipe).
 
 import * as repositorio from "./repositorio.js";
+import {protegerEquipeOficial} from "./governanca.js";
 import { coresPersonalizadas, rotuloDaCor } from "./paleta.js";
 
 /** "Matheus Passos" -> "MP". */
@@ -178,7 +179,7 @@ export async function equipesDaPessoa(banco, pessoaId) {
  * fora nao entra. Com `sem_lider`, a equipe fica sem lider de proposito (o organograma
  * nem mostra a vaga).
  */
-export async function salvarEquipe(banco, valores, equipe = null) {
+export async function salvarEquipe(banco, valores, equipe = null, {autorizarOficial=false}={}) {
   // Quem ja esta na equipe continua elegivel mesmo inativo (nao some ao editar);
   // quem esta inativo e de fora, nao entra.
   const jaNaEquipe = equipe ? [equipe.lider?.id, ...(equipe.membros ?? []).map((m) => m.id)].filter(Boolean) : [];
@@ -189,6 +190,7 @@ export async function salvarEquipe(banco, valores, equipe = null) {
   if (lider) membros.add(lider);
 
   return banco.transacao(async (tx) => {
+    if(equipe)await protegerEquipeOficial(tx,equipe.id,autorizarOficial);
     const todos=await tx.consultar("SELECT id,pai_id FROM core_equipe");
     const mapa=new Map(todos.map(e=>[Number(e.id),e]));
     const pai=valores.pai==null?null:Number(valores.pai);
@@ -209,8 +211,9 @@ export async function salvarEquipe(banco, valores, equipe = null) {
   });
 }
 
-export async function excluirEquipe(banco, id, {preservarVinculos=false}={}) {
+export async function excluirEquipe(banco, id, {preservarVinculos=false,autorizarOficial=false}={}) {
   return banco.transacao(async (tx) => {
+    await protegerEquipeOficial(tx,id,autorizarOficial);
     if(preservarVinculos){
       for(const tabela of ["core_projeto","core_arquivo","core_agendaequipe"]){
         if(await tx.um("SELECT equipe_id FROM "+tabela+" WHERE equipe_id=? LIMIT 1",[id]))throw Object.assign(new Error("Equipe possui registros vinculados. Transfira os registros antes de excluir."),{status:409});
@@ -253,7 +256,7 @@ export async function organogramaDaConta(banco, usuarioId, selecionada = null) {
  * de origem e sai dela deixa de lidera-la. Erros levam `status`: 404 (nao existe) e
  * 409 (a tela estava desatualizada: a pessoa ja nao esta na equipe de origem).
  */
-export async function moverPessoa(banco, { pessoa, de = null, para = null, clonar = false }) {
+export async function moverPessoa(banco, { pessoa, de = null, para = null, clonar = false, autorizarOficial=false }) {
   const falha = (status, mensagem) => Object.assign(new Error(mensagem), { status });
   if (!de && !para) throw falha(400, "Diga de onde a pessoa sai ou para onde vai.");
   const quem = await banco.um("SELECT id, nome, ativo FROM core_responsavel WHERE id = ?", [pessoa]);
@@ -265,6 +268,7 @@ export async function moverPessoa(banco, { pessoa, de = null, para = null, clona
   if (!quem.ativo && destino) throw falha(409, "Pessoa inativa não entra em equipe.");
 
   return banco.transacao(async (tx) => {
+    for(const id of [...new Set([de,para].filter(Boolean))].sort((a,b)=>a-b))await protegerEquipeOficial(tx,id,autorizarOficial);
     const estaNa = async (equipeId) => Boolean(await tx.um("SELECT 1 AS um FROM core_equipemembro WHERE equipe_id = ? AND pessoa_id = ?", [equipeId, pessoa]));
     if (origem && !(await estaNa(origem.id))) throw falha(409, `${quem.nome} já não está em ${origem.nome}. Recarregue a tela.`);
     if (destino && !(await estaNa(destino.id))) await tx.inserir("core_equipemembro", { equipe_id: destino.id, pessoa_id: pessoa });

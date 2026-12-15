@@ -1,6 +1,6 @@
 import { exigirAba } from "../seguranca.js";
 import { modeloAtaDeReuniao } from "../../dominio/integracoes-ux.js";
-import { podeGerirWiki,podePublicarWiki,resumoGovernanca } from "../../dominio/governanca.js";
+import { podeGerirWiki,podePublicarWiki,resumoGovernanca,perfilEditorial } from "../../dominio/governanca.js";
 import {renderWikiMarkdown} from "../../../frontend/static/js/wiki-markdown.js";
 import { idDe,naoEncontrado } from "./comum.js";
 import { SETORES,nomeSetor } from "../../dominio/corporativo.js";
@@ -32,10 +32,10 @@ const modelos={
  onboarding:"# Boas-vindas\n\n## Primeiros passos\n\n- [ ] Conhecer a equipe\n- [ ] Configurar acessos autorizados\n\n## Materiais de referência"
 };
 export function registrarConhecimento(app,{banco}){
- const auth=exigirAba("mural");
- const dados=req=>({aba:"conhecimento",titulo:"Conhecimento",categorias,setores:SETORES,pode_publicar:podeGerirWiki(req.corp),governanca:resumoGovernanca(req.usuario,req.corp),diretoria:req.corp?.papel==="diretoria",setor:req.corp?.setor});
+ const auth=[exigirAba("mural"),async(req,res,next)=>{req.wikiPerfil=await perfilEditorial(banco,req.corp,req.usuario.id);next();}];
+ const dados=req=>({aba:"conhecimento",titulo:"Conhecimento",categorias,setores:SETORES,pode_publicar:podeGerirWiki(req.wikiPerfil),governanca:resumoGovernanca(req.usuario,req.wikiPerfil),diretoria:req.corp?.papel==="diretoria",setor:req.corp?.setor});
  app.get("/conhecimento/",auth,async(req,res)=>{
-  const p=req.corp,q=texto(req.query.q,100),filtroSetor=texto(req.query.setor,30),filtroCategoria=texto(req.query.categoria,20);
+  const p=req.wikiPerfil,q=texto(req.query.q,100),filtroSetor=texto(req.query.setor,30),filtroCategoria=texto(req.query.categoria,20);
   const rows=await artigosConhecimentoVisiveis(banco,p,{incluirConteudo:Boolean(q)});
   const byId=new Map(rows.map(a=>[Number(a.id),a]));
   const permitidos=[...new Map(rows.map(a=>[a.setor,{id:a.setor,nome:a.setor_nome}])).values()].sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR"));
@@ -65,7 +65,7 @@ export function registrarConhecimento(app,{banco}){
   res.set("Cache-Control","private, no-store");return res.renderizar("paginas/conhecimento.html",{...dados(req),grupos,permitidos,q,filtroSetor,filtroCategoria,candidatos,rascunho,inicial,ata_sugerida:Boolean(ata&&!rascunho),ata_bloqueada:Boolean(ata&&rascunho),modelos,total:filtrados.length});
  });
  app.post("/conhecimento/rascunho/",auth,async(req,res)=>{
-  const p=req.corp;
+  const p=req.wikiPerfil;
   if(!podeGerirWiki(p))return res.sendStatus(403);
   if(req.body.acao==="descartar"){
    await banco.executar("DELETE FROM core_zen_conhecimento_rascunho WHERE usuario_id=?",[req.usuario.id]);
@@ -79,7 +79,7 @@ export function registrarConhecimento(app,{banco}){
   return res.redirect(303,"/conhecimento/#wiki-publicar");
  });
  app.post("/conhecimento/novo/",auth,async(req,res)=>{
-  const p=req.corp,setor=setorDe(p,req.body),categoria=texto(req.body.categoria,20),titulo=texto(req.body.titulo,140),conteudo=texto(req.body.conteudo,30000);
+  const p=req.wikiPerfil,setor=setorDe(p,req.body),categoria=texto(req.body.categoria,20),titulo=texto(req.body.titulo,140),conteudo=texto(req.body.conteudo,30000);
   if(!publicoValido(p,setor))return res.sendStatus(403);
   if(!Object.hasOwn(categorias,categoria)||titulo.length<5||conteudo.length<20||req.body.confirmar!=="1")return res.status(422).send("Preencha e confirme a publicação.");
   const id=await banco.transacao(async tx=>{
@@ -95,7 +95,7 @@ export function registrarConhecimento(app,{banco}){
  app.get("/conhecimento/:pk/",auth,async(req,res)=>{
   const id=idDe(req.params.pk),a=id?await banco.um(sql+" WHERE a.id=? AND a.arquivado=0",[id]):null;
   if(!a||!ler(req.corp,a))return naoEncontrado(res);
-  const editor=editar(req.corp,a);
+  const editor=editar(req.wikiPerfil,a);
   const versoes=await banco.consultar("SELECT versao,publicado_em FROM core_zen_conhecimento_versao WHERE artigo_id=? ORDER BY versao DESC",[id]);
   const revisao=Number(req.query.versao||a.versao);
   if(!Number.isInteger(revisao)||revisao<1||revisao>Number(a.versao))return naoEncontrado(res);
@@ -120,7 +120,7 @@ export function registrarConhecimento(app,{banco}){
  app.post("/conhecimento/:pk/editar/",auth,async(req,res)=>{
   const id=idDe(req.params.pk),a=id?await banco.um(sql+" WHERE a.id=? AND a.arquivado=0",[id]):null;
   if(!a||!ler(req.corp,a))return naoEncontrado(res);
-  if(!editar(req.corp,a))return res.sendStatus(403);
+  if(!editar(req.wikiPerfil,a))return res.sendStatus(403);
   const titulo=texto(req.body.titulo,140),conteudo=texto(req.body.conteudo,30000),arquivar=req.body.acao==="arquivar";
   if(req.body.confirmar!=="1"||(!arquivar&&(titulo.length<5||conteudo.length<20)))return res.sendStatus(422);
   if(Number(req.body.versao)!==Number(a.versao))return res.sendStatus(409);

@@ -15,7 +15,7 @@ import { SETORES,pleno,nomeSetor } from "../../dominio/corporativo.js";
 import { ABAS_DO_PAINEL, fontesDaConta } from "../../dominio/configuracao.js";
 import { papeisTI } from "../../dominio/chamados.js";
 import { carregarAcessoEfetivo } from "../acesso-efetivo.js";
-import { resumoGovernanca } from "../../dominio/governanca.js";
+import { resumoGovernanca,perfilEditorial,vincularSetorOficial } from "../../dominio/governanca.js";
 import * as equipes from "../../dominio/equipes.js";
 import { NIVEIS, podeMexerNaConta } from "../../dominio/permissoes.js";
 import { listaDePessoas } from "../../dominio/lista-pessoas.js";
@@ -64,7 +64,23 @@ export function registrarAdministracao(app, ctx) {
     for(const u of candidatos){
       if(u.ativo!=null||(!u.papel||u.papel==="colaborador")&&!podeAdministrar(await contas.carregarUsuario(banco,u.id))&&!(await banco.um("SELECT usuario_id FROM core_ti_acesso WHERE usuario_id=? LIMIT 1",[u.id])))televisores.push(u);
     }
-    return res.renderizar("paginas/perfis-setoriais.html",{aba:"administracao",titulo:"Perfis setoriais",usuarios,setores:SETORES,televisores});
+    const oficiais=await banco.consultar("SELECT setor,equipe_id FROM core_org_setor_oficial");
+    const equipesOficiais=await equipes.listarEquipes(banco);
+    const setoresOficiais=SETORES.map(s=>({...s,vinculo:oficiais.find(v=>v.setor===s.id)}));
+    res.set("Cache-Control","private, no-store");
+    return res.renderizar("paginas/perfis-setoriais.html",{aba:"administracao",titulo:"Perfis setoriais",usuarios,setores:SETORES,televisores,setoresOficiais,equipesOficiais});
+  });
+  app.post("/administracao/perfis-setoriais/oficial/",exigirAdministracao,async(req,res)=>{
+    if(!req.usuario.is_superuser)return res.sendStatus(403);
+    const {setor,acao}=req.body;
+    if(typeof setor!=="string"||!["vincular","suspender"].includes(acao)||req.body.confirmar!=="1")return res.sendStatus(400);
+    const id=acao==="vincular"?idDe(req.body.equipe_id):null;
+    if(acao==="vincular"&&!id)return res.sendStatus(400);
+    try{await vincularSetorOficial(banco,setor,id);}
+    catch(erro){if(!erro.status)throw erro;return res.status(erro.status).type("text/plain").send(erro.message);}
+    await anotar(req,acao==="vincular"?"setor_oficial_vinculado":"setor_oficial_suspenso",id);
+    hub.publicarVarios(["equipe","administracao"]);
+    return res.redirect(303,"/administracao/perfis-setoriais/");
   });
   app.post("/administracao/perfis-setoriais/",exigirAdministracao,async(req,res)=>{
     if(!req.usuario.is_superuser)return res.sendStatus(403);
@@ -115,7 +131,7 @@ export function registrarAdministracao(app, ctx) {
       const acesso=await carregarAcessoEfetivo(banco,alvo);
       const modulos=ABAS_DO_PAINEL.map(a=>({...a,...acesso.decidir(a.aba)}));
       consulta={id:alvo.id,username:alvo.username,grupos:alvo.grupos,superusuario:alvo.is_superuser,
-        governanca:resumoGovernanca(alvo,acesso.corp,{bloqueado:Boolean(acesso.bloqueado),moduloWiki:acesso.ve("mural")}),
+        governanca:resumoGovernanca(alvo,await perfilEditorial(banco,acesso.corp,alvo.id),{bloqueado:Boolean(acesso.bloqueado),moduloWiki:acesso.ve("mural")}),
         bloqueio:acesso.bloqueado,perfil:acesso.corp?.papel??null,setor:acesso.corp?.setor?nomeSetor(acesso.corp.setor):null,
         corporativo:!acesso.bloqueado&&Boolean(acesso.corp&&(acesso.corp.setor||pleno(acesso.corp))),
         pleno:!acesso.bloqueado&&pleno(acesso.corp),organograma:acesso.organograma,
@@ -225,7 +241,7 @@ export function registrarAdministracao(app, ctx) {
       const contasAntes = equipe ? await contasDaEquipe(banco, equipe.id) : [];
       if(!podeAdministrar(req.usuario))form.valores.edita_mural=Boolean(equipe?.edita_mural);
       let r;
-      try{r=await equipes.salvarEquipe(banco, form.valores, equipe);}
+      try{r=await equipes.salvarEquipe(banco, form.valores, equipe,{autorizarOficial:Boolean(req.usuario.is_superuser)});}
       catch(erro){if(!erro.status)throw erro;return res.status(erro.status).type("text/plain").send(erro.message);}
       hub.recarregarContas([...new Set([...contasAntes, ...await contasDaEquipe(banco, r.id)])], { exceto: req.usuario.id });
       await anotar(req, equipe ? "equipe_alterada" : "equipe_criada", r.id);
@@ -286,7 +302,7 @@ export function registrarAdministracao(app, ctx) {
       const afetadas = new Set([...(de ? await contasDaEquipe(banco, de) : []), ...(para ? await contasDaEquipe(banco, para) : [])]);
       const conta=await banco.um("SELECT usuario_id FROM core_responsavel WHERE id=?",[pessoa]);
       if(conta?.usuario_id)afetadas.add(conta.usuario_id);
-      await equipes.moverPessoa(banco, { pessoa, de, para, clonar });
+      await equipes.moverPessoa(banco, { pessoa, de, para, clonar,autorizarOficial:Boolean(req.usuario.is_superuser) });
       hub.recarregarContas([...afetadas], { exceto: req.usuario.id });
       await anotar(req, clonar ? "pessoa_incluida_em_equipe" : "pessoa_movida_de_equipe", pessoa);
       hub.publicarVarios(["equipe", "administracao"]);
@@ -363,7 +379,7 @@ export function registrarAdministracao(app, ctx) {
     if (!equipe) return naoEncontrado(res, "Esta equipe não existe.");
     if (req.method === "POST") {
       const afetadas = await contasDaEquipe(banco, equipe.id);
-      try{await equipes.excluirEquipe(banco, equipe.id, {preservarVinculos:estrutura(req)});}
+      try{await equipes.excluirEquipe(banco, equipe.id, {preservarVinculos:estrutura(req),autorizarOficial:Boolean(req.usuario.is_superuser)});}
       catch(erro){if(!erro.status)throw erro;return res.status(erro.status).type("text/plain").send(erro.message);}
       hub.recarregarContas(afetadas, { exceto: req.usuario.id });
       await anotar(req, "equipe_excluida", equipe.id);

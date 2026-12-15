@@ -598,6 +598,9 @@ export const MIGRACOES = [
   {id:"0084_onboarding_pessoal",descricao:"Checklist e visibilidade do guia de primeiros passos por conta.",async aplicar(tx){
     await tx.executarDdl(["CREATE TABLE core_onboarding_pessoal (usuario_id integer NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE, etapa varchar(20) NOT NULL CHECK(etapa IN ('perfil','seguranca','equipe','preferencias','ocultar')), PRIMARY KEY(usuario_id,etapa))"]);
   }},
+  {id:"0085_governanca_setor",descricao:"Vínculo explícito de setor à equipe oficial.",async aplicar(tx){
+    await tx.executarDdl(["CREATE TABLE core_org_setor_oficial (setor varchar(30) PRIMARY KEY, equipe_id integer UNIQUE REFERENCES core_equipe(id) ON DELETE SET NULL)"]);
+  }},
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

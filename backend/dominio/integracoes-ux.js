@@ -61,7 +61,7 @@ export async function rascunhoDeOrigem(banco,req){
 
 // A ata é um modelo vazio, não uma transcrição. O identificador da sala não entra no artigo.
 export async function modeloAtaDeReuniao(banco,req){
-  if(!req.veAba("chat")||!req.veAba("mural")||!podeGerirWiki(req.corp))return null;
+  if(!req.veAba("chat")||!req.veAba("mural")||!podeGerirWiki(req.wikiPerfil??req.corp))return null;
   if(req.query.origem!=="reuniao")return null;
   const origem=await rascunhoDeOrigem(banco,req);
   if(!origem)return null;
