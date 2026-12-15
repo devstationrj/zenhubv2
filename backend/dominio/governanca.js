@@ -18,7 +18,7 @@ export async function perfilEditorial(banco,perfil,usuarioId){
 // Serializa vinculação e alterações da mesma equipe, também em PostgreSQL.
 export async function protegerEquipeOficial(tx,id,autorizado=false){
  await tx.executar("UPDATE core_equipe SET id=id WHERE id=?",[id]);
- if(!autorizado&&await tx.um("SELECT setor FROM core_org_setor_oficial WHERE equipe_id=?",[id]))throw Object.assign(new Error("Equipe oficial: somente superusuário pode alterar a liderança e os membros."),{status:403});
+ if(!autorizado&&await tx.um("SELECT setor FROM core_org_setor_oficial WHERE equipe_id=?",[id]))throw Object.assign(new Error("Equipe oficial: somente Super Admin, Diretoria ou Admin pode alterar a liderança e os membros."),{status:403});
 }
 export async function vincularSetorOficial(banco,setor,equipeId){
  if(!setorValido(setor))throw Object.assign(new Error("Setor inválido."),{status:400});

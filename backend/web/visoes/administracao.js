@@ -16,6 +16,7 @@ import { ABAS_DO_PAINEL, fontesDaConta } from "../../dominio/configuracao.js";
 import { papeisTI } from "../../dominio/chamados.js";
 import { carregarAcessoEfetivo } from "../acesso-efetivo.js";
 import { resumoGovernanca,perfilEditorial,vincularSetorOficial } from "../../dominio/governanca.js";
+import { podeGerirEstrutura } from "../../dominio/organograma.js";
 import * as equipes from "../../dominio/equipes.js";
 import { NIVEIS, podeMexerNaConta } from "../../dominio/permissoes.js";
 import { listaDePessoas } from "../../dominio/lista-pessoas.js";
@@ -241,7 +242,7 @@ export function registrarAdministracao(app, ctx) {
       const contasAntes = equipe ? await contasDaEquipe(banco, equipe.id) : [];
       if(!podeAdministrar(req.usuario))form.valores.edita_mural=Boolean(equipe?.edita_mural);
       let r;
-      try{r=await equipes.salvarEquipe(banco, form.valores, equipe,{autorizarOficial:Boolean(req.usuario.is_superuser)});}
+      try{r=await equipes.salvarEquipe(banco, form.valores, equipe,{autorizarOficial:podeGerirEstrutura(req.usuario,req.corp)});}
       catch(erro){if(!erro.status)throw erro;return res.status(erro.status).type("text/plain").send(erro.message);}
       hub.recarregarContas([...new Set([...contasAntes, ...await contasDaEquipe(banco, r.id)])], { exceto: req.usuario.id });
       await anotar(req, equipe ? "equipe_alterada" : "equipe_criada", r.id);
@@ -302,7 +303,7 @@ export function registrarAdministracao(app, ctx) {
       const afetadas = new Set([...(de ? await contasDaEquipe(banco, de) : []), ...(para ? await contasDaEquipe(banco, para) : [])]);
       const conta=await banco.um("SELECT usuario_id FROM core_responsavel WHERE id=?",[pessoa]);
       if(conta?.usuario_id)afetadas.add(conta.usuario_id);
-      await equipes.moverPessoa(banco, { pessoa, de, para, clonar,autorizarOficial:Boolean(req.usuario.is_superuser) });
+      await equipes.moverPessoa(banco, { pessoa, de, para, clonar,autorizarOficial:podeGerirEstrutura(req.usuario,req.corp) });
       hub.recarregarContas([...afetadas], { exceto: req.usuario.id });
       await anotar(req, clonar ? "pessoa_incluida_em_equipe" : "pessoa_movida_de_equipe", pessoa);
       hub.publicarVarios(["equipe", "administracao"]);
@@ -379,7 +380,7 @@ export function registrarAdministracao(app, ctx) {
     if (!equipe) return naoEncontrado(res, "Esta equipe não existe.");
     if (req.method === "POST") {
       const afetadas = await contasDaEquipe(banco, equipe.id);
-      try{await equipes.excluirEquipe(banco, equipe.id, {preservarVinculos:estrutura(req),autorizarOficial:Boolean(req.usuario.is_superuser)});}
+      try{await equipes.excluirEquipe(banco, equipe.id, {preservarVinculos:estrutura(req),autorizarOficial:podeGerirEstrutura(req.usuario,req.corp)});}
       catch(erro){if(!erro.status)throw erro;return res.status(erro.status).type("text/plain").send(erro.message);}
       hub.recarregarContas(afetadas, { exceto: req.usuario.id });
       await anotar(req, "equipe_excluida", equipe.id);
@@ -410,25 +411,17 @@ export function registrarAdministracao(app, ctx) {
     return res.redirect(303,url("equipe")+"?ver=empresa");
   });
 
-  // Só administração de contas delega/revoga. O editor delegado nunca se autoconcede administração.
-  app.route(ROTAS.org_permissoes).get(exigirAdministracao,async(req,res)=>{
-    const usuarios=await banco.consultar(`SELECT u.id,u.username,u.is_superuser,COALESCE(p.nome,u.username) nome,c.papel,
-      CASE WHEN e.usuario_id IS NULL THEN 0 ELSE 1 END delegado
+  // Consulta de autoridade por cargo; delegação individual descontinuada.
+  app.route(ROTAS.org_permissoes).get(exigirOrganograma,async(req,res)=>{
+    const usuarios=await banco.consultar(`SELECT u.id,u.username,COALESCE(p.nome,u.username) nome,c.papel,
+      CASE WHEN e.usuario_id IS NULL THEN 0 ELSE 1 END legado
       FROM auth_user u LEFT JOIN core_responsavel p ON p.usuario_id=u.id
       LEFT JOIN core_corp_perfil c ON c.usuario_id=u.id LEFT JOIN core_org_editor e ON e.usuario_id=u.id
       WHERE u.is_active=1 ORDER BY nome`);
-    for(const u of usuarios){const conta=await contas.carregarUsuario(banco,u.id);u.automatico=podeAdministrar(conta)||["diretoria","desenvolvimento"].includes(u.papel);}
-    return res.renderizar("paginas/organograma-permissoes.html",{aba:"equipe",titulo:"Permissões do organograma",usuarios:usuarios.filter(u=>podeMexerNaConta(req.usuario,u))});
-  }).post(exigirAdministracao,async(req,res)=>{
-    const id=idDe(req.body.usuario_id),acao=req.body.acao;
-    const alvo=id?await contas.carregarUsuario(banco,id):null;
-    if(!alvo?.is_active||!podeMexerNaConta(req.usuario,alvo)||!["conceder","revogar"].includes(acao))return res.status(400).type("text/plain").send("Conta ou ação inválida.");
-    if(acao==="conceder")await banco.executar("INSERT INTO core_org_editor(usuario_id,concedido_por,criado_em) VALUES (?,?,?) ON CONFLICT(usuario_id) DO NOTHING",[id,req.usuario.id,agoraParaBanco()]);
-    else await banco.executar("DELETE FROM core_org_editor WHERE usuario_id=?",[id]);
-    await anotar(req,acao==="conceder"?"organograma_autorizado":"organograma_revogado",id);
-    hub.recarregarContas([id],{exceto:req.usuario.id});hub.publicar("equipe");
-    return res.redirect(303,url("org_permissoes"));
-  });
+    for(const u of usuarios){const conta=await contas.carregarUsuario(banco,u.id);u.automatico=podeGerirEstrutura(conta,{papel:u.papel});}
+    res.set("Cache-Control","private, no-store");
+    return res.renderizar("paginas/organograma-permissoes.html",{aba:"equipe",titulo:"Permissões do organograma",usuarios});
+  }).post(exigirOrganograma,(req,res)=>res.sendStatus(403));
 
   // ------------------------------------------------- abas em desenvolvimento
   //
