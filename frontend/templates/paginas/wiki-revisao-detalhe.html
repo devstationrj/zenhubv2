@@ -6,9 +6,10 @@
 <section class="panel"><header><h2>{{ r.titulo }}</h2></header><div class="body">
 <p class="tip">{{ setor_nome }} · {{ categorias[r.categoria] }} · {{ "Aguardando revisão" if r.estado == "pendente" else ("Devolvido" if r.estado == "devolvido" else "Publicado") }} · Envio #{{ r.id }}</p>
 {% if r.anterior_id %}<p><a href="/conhecimento/revisoes/{{ r.anterior_id }}/">Tentativa anterior</a></p>{% endif %}
+{% if r.alvo_id and r.base %}<section aria-label="Comparação de versões"><h3>Versão base {{ r.versao_base }} — {{ r.base.titulo }}</h3><div class="wiki-render">{{ base_renderizada | safe }}</div><h3>Proposta — {{ r.titulo }}</h3></section>{% endif %}
 <div class="wiki-render">{{ conteudo_renderizado | safe }}</div>
 {% if r.motivo %}<p><strong>Parecer:</strong> {{ r.motivo }}</p>{% endif %}
-{% if r.artigo_id %}<p><a href="/conhecimento/{{ r.artigo_id }}/">Consultar artigo publicado</a></p>{% endif %}
+{% if r.alvo_id %}<p><a href="/conhecimento/{{ r.alvo_id }}/">Consultar manual vigente</a>{% if r.versao_publicada %} · <a href="/conhecimento/{{ r.alvo_id }}/?versao={{ r.versao_publicada }}">Versão aprovada {{ r.versao_publicada }}</a>{% endif %}</p>{% elif r.artigo_id %}<p><a href="/conhecimento/{{ r.artigo_id }}/">Consultar artigo publicado</a></p>{% endif %}
 {% if r.reenviado %}<p class="tip">Há uma tentativa posterior.</p>{% endif %}
 </div></section>
 {% if r.pode_decidir %}<section class="panel"><header><h2>Decisão editorial</h2></header><div class="body">

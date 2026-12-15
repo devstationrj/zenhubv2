@@ -615,6 +615,15 @@ export const MIGRACOES = [
       "CREATE INDEX idx_wiki_revisao_autor ON core_wiki_revisao(autor_id,id)"
     ]);
   }},
+  {id:"0088_wiki_atualizacoes",descricao:"Propostas sobre versões publicadas e origem de restauração.",async aplicar(tx){
+    await tx.executarDdl([
+      "ALTER TABLE core_wiki_revisao ADD COLUMN alvo_id integer REFERENCES core_zen_conhecimento(id) ON DELETE RESTRICT",
+      "ALTER TABLE core_wiki_revisao ADD COLUMN versao_base integer CHECK(versao_base>0)",
+      "ALTER TABLE core_wiki_revisao ADD COLUMN versao_publicada integer CHECK(versao_publicada>0)",
+      "ALTER TABLE core_zen_conhecimento_versao ADD COLUMN restaurada_de integer CHECK(restaurada_de>0)",
+      "CREATE INDEX idx_wiki_revisao_alvo ON core_wiki_revisao(alvo_id,estado,id)"
+    ]);
+  }},
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

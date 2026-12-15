@@ -4,6 +4,7 @@ import {setorValido} from "./corporativo.js";
 const data=()=>new Date().toISOString();
 const categorias=new Set(["procedimento","politica","treinamento","onboarding"]);
 const texto=(v,n)=>typeof v==="string"?v.replace(/\u0000/g,"").trim().slice(0,n):"";
+const inteiro=v=>typeof v==="string"&&/^\d{1,10}$/.test(v)&&Number(v)>0&&Number(v)<=2147483647?Number(v):null;
 const mesmo=(a,b)=>a!=null&&b!=null&&Number(a)===Number(b);
 const falha=status=>({status});
 const perfilAtual=async(b,uid)=>{
@@ -33,7 +34,7 @@ export async function listarRevisoesWiki(banco,p,uid,{setor="",estado="",antes=n
  const f=[...filtros],v=[...args];
  if(estado){f.push("estado=?");v.push(estado);}
  if(antes!==null){f.push("id<?");v.push(antes);}
- const rows=await banco.consultar("SELECT id,setor,titulo,estado,criado_em,anterior_id,artigo_id FROM core_wiki_revisao"+where(f)+" ORDER BY id DESC LIMIT 31",v);
+ const rows=await banco.consultar("SELECT id,setor,titulo,estado,criado_em,anterior_id,artigo_id,alvo_id,versao_base,versao_publicada FROM core_wiki_revisao"+where(f)+" ORDER BY id DESC LIMIT 31",v);
  const lista=rows.slice(0,30),proximo=rows.length>30?Number(lista.at(-1).id):null;
  const rascunho=await banco.um("SELECT setor,titulo,atualizado_em FROM core_zen_conhecimento_rascunho WHERE usuario_id=?",[uid]);
  const pubf=["a.arquivado=0"],pubv=[];
@@ -47,13 +48,14 @@ export async function detalheRevisaoWiki(banco,p,uid,id){
  if(!r||!revisar(p,r)&&!proprio(p,r,uid))return null;
  const seguinte=Boolean(await banco.um("SELECT id FROM core_wiki_revisao WHERE anterior_id=?",[id]));
  const equipe=await equipeAtual(banco,r.setor);
- return {...r,pode_decidir:revisar(p,r)&&!mesmo(r.autor_id,uid)&&r.estado==="pendente",pode_reenviar:proprio(p,r,uid)&&podeEnviar(p)&&r.estado==="devolvido"&&!seguinte&&mesmo(equipe,r.equipe_id),reenviado:seguinte};
+ const base=r.alvo_id?await banco.um("SELECT v.titulo,v.conteudo FROM core_zen_conhecimento_versao v JOIN core_zen_conhecimento a ON a.id=v.artigo_id WHERE v.artigo_id=? AND v.versao=? AND a.setor=?",[r.alvo_id,r.versao_base,r.setor]):null;
+ return {...r,base,pode_decidir:revisar(p,r)&&!mesmo(r.autor_id,uid)&&r.estado==="pendente",pode_reenviar:proprio(p,r,uid)&&podeEnviar(p)&&r.estado==="devolvido"&&!seguinte&&mesmo(equipe,r.equipe_id),reenviado:seguinte};
 }
 
 export async function enviarRevisaoWiki(banco,{uid,body,anterior=null}){
  if(body.confirmar!=="1")return falha(422);
- const titulo=texto(body.titulo,140),conteudo=texto(body.conteudo,30000),categoria=texto(body.categoria,20);
- const raw=body.pai_id, pai=raw===undefined||raw===null||raw===""?null:Number(raw);
+ const titulo=texto(body.titulo,140),conteudo=texto(body.conteudo,30000);let categoria=texto(body.categoria,20);
+ const raw=body.pai_id;let pai=raw===undefined||raw===null||raw===""?null:Number(raw);
  if(titulo.length<5||conteudo.length<20||!categorias.has(categoria)||pai!==null&&(!/^\d{1,10}$/.test(String(raw))||!Number.isSafeInteger(pai)||pai<=0||pai>2147483647))return falha(422);
  return banco.transacao(async tx=>{
   // Serializa envios da mesma conta, inclusive duplo clique em PostgreSQL.
@@ -62,14 +64,24 @@ export async function enviarRevisaoWiki(banco,{uid,body,anterior=null}){
   if(!podeEnviar(p))return falha(403);
   const setor=p.setor,equipe=await equipeAtual(tx,setor);
   if(!equipe)return falha(409);
+  let alvo=body.alvo_id===undefined?null:inteiro(body.alvo_id),versao=body.versao_base===undefined?null:inteiro(body.versao_base);
+  if((body.alvo_id!==undefined&&!alvo)||(body.versao_base!==undefined&&!versao)||Boolean(alvo)!==Boolean(versao))return falha(422);
   if(anterior!==null){
    const r=await tx.um("SELECT * FROM core_wiki_revisao WHERE id=?",[anterior]);
    if(!r||!proprio(p,r,uid))return falha(404);
    if(r.estado!=="devolvido"||!mesmo(r.equipe_id,equipe)||await tx.um("SELECT id FROM core_wiki_revisao WHERE anterior_id=?",[anterior]))return falha(409);
+   if(alvo!==null&&!mesmo(alvo,r.alvo_id))return falha(422);
+   alvo=r.alvo_id??null;versao=r.versao_base??null;
   }
   if(await tx.um("SELECT id FROM core_wiki_revisao WHERE autor_id=? AND setor=? AND estado='pendente'",[uid,setor]))return falha(409);
+  if(alvo!==null){
+   const artigo=await tx.um("SELECT * FROM core_zen_conhecimento WHERE id=? AND setor=? AND arquivado=0",[alvo,setor]);
+   if(!artigo)return falha(404);
+   if(!mesmo(artigo.versao,versao))return falha(409);
+   categoria=artigo.categoria;pai=artigo.pai_id;
+  }
   if(!await paiValido(tx,setor,pai))return falha(422);
-  const id=await tx.inserir("core_wiki_revisao",{setor,equipe_id:equipe,autor_id:uid,anterior_id:anterior,pai_id:pai,categoria,titulo,conteudo,estado:"pendente",criado_em:data()});
+  const id=await tx.inserir("core_wiki_revisao",{setor,equipe_id:equipe,autor_id:uid,anterior_id:anterior,pai_id:pai,alvo_id:alvo,versao_base:versao,categoria,titulo,conteudo,estado:"pendente",criado_em:data()});
   return {status:303,id};
  });
 }
@@ -92,9 +104,16 @@ export async function decidirRevisaoWiki(banco,{uid,id,acao,motivo,confirmar}){
   }
   const autor=r.autor_id?await perfilAtual(tx,r.autor_id):null;
   if(!mesmo(await equipeAtual(tx,r.setor),r.equipe_id)||!autor||autor.modoWiki!=="oficial"||autor.setor!==r.setor||!podeRascunharNoSetor(autor,r.setor)||!await paiValido(tx,r.setor,r.pai_id))return falha(409);
-  const artigo=await tx.inserir("core_zen_conhecimento",{setor:r.setor,categoria:r.categoria,pai_id:r.pai_id,criado_por:r.autor_id});
-  await tx.executar("INSERT INTO core_zen_conhecimento_versao(artigo_id,versao,titulo,conteudo,autor_id,publicado_em) VALUES (?,?,?,?,?,?)",[artigo,1,r.titulo,r.conteudo,r.autor_id,stamp]);
-  const mudou=await tx.executar("UPDATE core_wiki_revisao SET estado='publicado',decisor_id=?,decidido_em=?,motivo=?,artigo_id=? WHERE id=? AND estado='pendente'",[uid,stamp,nota,artigo,id]);
+  let artigo,versao;
+  if(r.alvo_id){
+   artigo=r.alvo_id;versao=Number(r.versao_base)+1;
+   const atualizou=await tx.executar("UPDATE core_zen_conhecimento SET versao=versao+1 WHERE id=? AND setor=? AND versao=? AND arquivado=0",[artigo,r.setor,r.versao_base]);
+   if(!atualizou.alterados)return falha(409);
+  }else{
+   artigo=await tx.inserir("core_zen_conhecimento",{setor:r.setor,categoria:r.categoria,pai_id:r.pai_id,criado_por:r.autor_id});versao=1;
+  }
+  await tx.executar("INSERT INTO core_zen_conhecimento_versao(artigo_id,versao,titulo,conteudo,autor_id,publicado_em) VALUES (?,?,?,?,?,?)",[artigo,versao,r.titulo,r.conteudo,r.autor_id,stamp]);
+  const mudou=await tx.executar("UPDATE core_wiki_revisao SET estado='publicado',decisor_id=?,decidido_em=?,motivo=?,artigo_id=?,versao_publicada=? WHERE id=? AND estado='pendente'",[uid,stamp,nota,r.alvo_id?null:artigo,versao,id]);
   if(!mudou.alterados)throw Error("Decisão editorial concorrente");
   return {status:303,id,artigo};
  });

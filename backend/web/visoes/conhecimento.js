@@ -139,7 +139,7 @@ export function registrarConhecimento(app,{banco,registrar}){
   if(!r)return naoEncontrado(res);
   const candidatos=r.pode_reenviar?(await artigosConhecimentoVisiveis(banco,req.wikiPerfil)).filter(a=>a.setor===r.setor&&a.pai_id==null):[];
   res.set("Cache-Control","private, no-store");
-  return res.renderizar("paginas/wiki-revisao-detalhe.html",{...dados(req),titulo:"Revisão editorial",r,candidatos,setor_nome:nomeSetor(r.setor),conteudo_renderizado:renderWikiMarkdown(r.conteudo)});
+  return res.renderizar("paginas/wiki-revisao-detalhe.html",{...dados(req),titulo:"Revisão editorial",r,candidatos,setor_nome:nomeSetor(r.setor),conteudo_renderizado:renderWikiMarkdown(r.conteudo),base_renderizada:r.base?renderWikiMarkdown(r.base.conteudo):null});
  });
  app.post("/conhecimento/revisoes/:id/reenviar/",auth,async(req,res)=>{
   const id=idDe(req.params.id);if(!id)return naoEncontrado(res);
@@ -159,7 +159,7 @@ export function registrarConhecimento(app,{banco,registrar}){
   const id=idDe(req.params.pk),a=id?await banco.um(sql+" WHERE a.id=? AND a.arquivado=0",[id]):null;
   if(!a||!ler(req.corp,a))return naoEncontrado(res);
   const editor=editar(req.wikiPerfil,a);
-  const versoes=await banco.consultar("SELECT versao,publicado_em FROM core_zen_conhecimento_versao WHERE artigo_id=? ORDER BY versao DESC",[id]);
+  const versoes=await banco.consultar("SELECT versao,publicado_em,restaurada_de,autor_id FROM core_zen_conhecimento_versao WHERE artigo_id=? ORDER BY versao DESC",[id]);
   const revisao=Number(req.query.versao||a.versao);
   if(!Number.isInteger(revisao)||revisao<1||revisao>Number(a.versao))return naoEncontrado(res);
   const atual=revisao===Number(a.versao);
@@ -171,13 +171,34 @@ export function registrarConhecimento(app,{banco,registrar}){
   const filhos=(await banco.consultar("SELECT a.id,a.setor,v.titulo FROM core_zen_conhecimento a JOIN core_zen_conhecimento_versao v ON v.artigo_id=a.id AND v.versao=a.versao WHERE a.pai_id=? AND a.setor=? AND a.arquivado=0 ORDER BY v.titulo,a.id",[id,a.setor])).filter(x=>x.setor===a.setor&&ler(req.corp,x));
   const indice=[],conteudo_renderizado=renderWikiMarkdown(v.conteudo,{indice});
   res.set("Cache-Control","private, no-store");
-  return res.renderizar("paginas/conhecimento-detalhe.html",{...dados(req),a:{...a,...v},conteudo_renderizado,indice,pai:pai&&pai.setor===a.setor&&ler(req.corp,pai)?pai:null,filhos,revisao,atual,editor,versoes,leu,leitores,setor_nome:a.setor==="todos"?"Toda a empresa":nomeSetor(a.setor)});
+  return res.renderizar("paginas/conhecimento-detalhe.html",{...dados(req),a:{...a,...v},conteudo_renderizado,indice,pai:pai&&pai.setor===a.setor&&ler(req.corp,pai)?pai:null,filhos,revisao,atual,editor,versoes,leu,leitores,pode_propor:Boolean(req.wikiPerfil?.editorWiki&&req.wikiPerfil.setor===a.setor),setor_nome:a.setor==="todos"?"Toda a empresa":nomeSetor(a.setor)});
  });
  app.post("/conhecimento/:pk/leitura/",auth,async(req,res)=>{
   const id=idDe(req.params.pk),a=id?await banco.um(sql+" WHERE a.id=? AND a.arquivado=0",[id]):null;
   if(!a||!ler(req.corp,a))return naoEncontrado(res);
   if(Number(req.body.versao)!==Number(a.versao))return res.sendStatus(409);
   await banco.executar("INSERT INTO core_zen_conhecimento_leitura(artigo_id,versao,usuario_id,lido_em) VALUES (?,?,?,?) ON CONFLICT(artigo_id,versao,usuario_id) DO NOTHING",[id,a.versao,req.usuario.id,agora()]);
+  return res.redirect(303,"/conhecimento/"+id+"/");
+ });
+ app.post("/conhecimento/:pk/restaurar/",auth,async(req,res)=>{
+  const id=idDe(req.params.pk),origem=idDe(req.body.origem),base=idDe(req.body.versao);
+  if(!id||!origem||!base||req.body.confirmar!=="1"||origem>=base)return res.sendStatus(422);
+  const status=await banco.transacao(async tx=>{
+   const a=await tx.um("SELECT * FROM core_zen_conhecimento WHERE id=? AND arquivado=0",[id]);
+   if(!a||!ler(req.corp,a))return 404;
+   const conta=await tx.um("SELECT p.setor,p.papel FROM auth_user u JOIN core_corp_perfil p ON p.usuario_id=u.id WHERE u.id=? AND u.is_active=1 AND u.senha_provisoria=0 AND NOT EXISTS (SELECT 1 FROM core_insights_tv tv WHERE tv.usuario_id=u.id)",[req.usuario.id]);
+   const p=conta?await perfilEditorial(tx,conta,req.usuario.id):null;
+   if(!editar(p,a))return 403;
+   if(Number(a.versao)!==base)return 409;
+   const v=await tx.um("SELECT titulo,conteudo FROM core_zen_conhecimento_versao WHERE artigo_id=? AND versao=?",[id,origem]);
+   if(!v)return 404;
+   const r=await tx.executar("UPDATE core_zen_conhecimento SET versao=versao+1 WHERE id=? AND setor=? AND versao=? AND arquivado=0",[id,a.setor,base]);
+   if(!r.alterados)return 409;
+   await tx.executar("INSERT INTO core_zen_conhecimento_versao(artigo_id,versao,titulo,conteudo,autor_id,publicado_em,restaurada_de) VALUES (?,?,?,?,?,?,?)",[id,base+1,v.titulo,v.conteudo,req.usuario.id,agora(),origem]);
+   return 303;
+  });
+  if(status!==303)return res.sendStatus(status);
+  await registrarAuditoriaPersistente(banco,registrar,"administracao","wiki_versao_restaurada",req.usuario.id,id);
   return res.redirect(303,"/conhecimento/"+id+"/");
  });
  app.post("/conhecimento/:pk/editar/",auth,async(req,res)=>{

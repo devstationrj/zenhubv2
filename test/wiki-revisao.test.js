@@ -86,4 +86,28 @@ test("11.04: snapshot editorial, devolução, reenvio e aprovação única com i
  assert.equal((await lider.get(rota+"?estado=invalido")).status,400);
  assert.equal((await dir.get(rota+"?antes=abc")).status,400);
  assert.equal((await leitor.get(rota+"?setor=financeiro")).status,403);
+ // 11.06: atualização do mesmo artigo, histórico, restauração e concorrência.
+ const artigoRota="/conhecimento/"+a.id+"/";
+ const proposta={...doc,alvo_id:String(a.id),versao_base:"1",titulo:"Manual atualizado 1106",conteudo:"Conteúdo atualizado para validação editorial 1106."};
+ assert.match((await editor.get(artigoRota)).texto,/Propor atualização/);
+ assert.equal((await leitor.post(envio,proposta)).status,403);
+ assert.equal((await editor.post(envio,proposta,{comCsrf:false})).status,403);
+ const pr=await editor.post(envio,proposta);assert.equal(pr.status,303);
+ assert.match((await lider.get(pr.local)).texto,/Versão base 1/);
+ assert.doesNotMatch((await leitor.get(artigoRota)).texto,/Conteúdo atualizado para validação/);
+ assert.equal((await fora.get(pr.local)).status,404);
+ assert.equal((await editor.post(pr.local+"decidir/",{acao:"aprovar",confirmar:"1"})).status,403);
+ assert.equal((await lider.post(pr.local+"decidir/",{acao:"aprovar",confirmar:"1"})).status,303);
+ assert.match((await leitor.get(artigoRota)).texto,/Conteúdo atualizado para validação/);
+ assert.match((await leitor.get(artigoRota+"?versao=1")).texto,/Conteúdo final sintético/);
+ assert.equal(Number((await s.banco.um("SELECT versao FROM core_zen_conhecimento WHERE id=?",[a.id])).versao),2);
+ assert.equal((await editor.post(envio,proposta)).status,409);
+ const outra=await editor.post(envio,{...proposta,versao_base:"2",titulo:"Proposta concorrente 1106"});assert.equal(outra.status,303);
+ const restaurar={origem:"1",versao:"2",confirmar:"1"};
+ assert.equal((await editor.post(artigoRota+"restaurar/",restaurar)).status,403);
+ assert.equal((await lider.post(artigoRota+"restaurar/",restaurar,{comCsrf:false})).status,403);
+ assert.equal((await lider.post(artigoRota+"restaurar/",restaurar)).status,303);
+ assert.equal((await lider.post(outra.local+"decidir/",{acao:"aprovar",confirmar:"1"})).status,409);
+ assert.match((await leitor.get(artigoRota)).texto,/Conteúdo final sintético/);
+ assert.equal(Number((await s.banco.um("SELECT restaurada_de FROM core_zen_conhecimento_versao WHERE artigo_id=? AND versao=3",[a.id])).restaurada_de),1);
 });
