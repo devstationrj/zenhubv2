@@ -113,10 +113,20 @@ export function registrarConhecimento(app,{banco,registrar}){
   return res.redirect(303,"/conhecimento/editores/?setor="+setor);
  });
  app.get("/conhecimento/revisoes/",auth,async(req,res)=>{
-  const lista=await listarRevisoesWiki(banco,req.wikiPerfil,req.usuario.id);
-  if(!lista)return res.sendStatus(403);
+  const antes=req.query.antes===undefined?null:idDe(req.query.antes);
+  if(req.query.antes!==undefined&&(typeof req.query.antes!=="string"||!antes))return res.sendStatus(400);
+  const painel=await listarRevisoesWiki(banco,req.wikiPerfil,req.usuario.id,{setor:req.query.setor??"",estado:req.query.estado??"",antes});
+  if(painel.status!==200)return res.sendStatus(painel.status);
+  const nome=r=>({...r,setor_nome:r.setor==="todos"?"Toda a empresa":nomeSetor(r.setor)});
+  const link=(cursor=null)=>{
+   const q=new URLSearchParams();
+   if(painel.setor)q.set("setor",painel.setor);
+   if(painel.estado)q.set("estado",painel.estado);
+   if(cursor!==null)q.set("antes",String(cursor));
+   return "/conhecimento/revisoes/"+(q.size?"?"+q.toString():"");
+  };
   res.set("Cache-Control","private, no-store");
-  return res.renderizar("paginas/wiki-revisoes.html",{...dados(req),titulo:"Revisões WikiZen",lista:lista.map(r=>({...r,setor_nome:nomeSetor(r.setor)}))});
+  return res.renderizar("paginas/wiki-revisoes.html",{...dados(req),titulo:"Central editorial WikiZen",...painel,lista:painel.lista.map(nome),publicacoes:painel.publicacoes.map(nome),rascunho:painel.rascunho?nome(painel.rascunho):null,opcoes:SETORES,primeira:antes!==null?link():null,seguinte:painel.proximo!==null?link(painel.proximo):null});
  });
  app.post("/conhecimento/revisoes/enviar/",auth,async(req,res)=>{
   const r=await enviarRevisaoWiki(banco,{uid:req.usuario.id,body:req.body});

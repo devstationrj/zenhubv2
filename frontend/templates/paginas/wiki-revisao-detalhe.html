@@ -2,7 +2,7 @@
 {% from "parciais/_wiki_editor.html" import editor_wiki %}
 {% block estilos %}<link rel="stylesheet" href="{{ estatico('css/corporativo.css') }}"><link rel="stylesheet" href="{{ estatico('css/wiki.css') }}">{% endblock %}
 {% block conteudo %}{% set modulo_shell="Biblioteca" %}{% set modulo_atual="wiki" %}{% include "parciais/_modulo-nav.html" %}
-<div class="zen-quick"><a class="btn zen-action-secondary" href="/conhecimento/revisoes/">Voltar às revisões</a></div>
+<div class="zen-quick"><a class="btn zen-action-secondary" href="/conhecimento/revisoes/">Voltar à central editorial</a></div>
 <section class="panel"><header><h2>{{ r.titulo }}</h2></header><div class="body">
 <p class="tip">{{ setor_nome }} · {{ categorias[r.categoria] }} · {{ "Aguardando revisão" if r.estado == "pendente" else ("Devolvido" if r.estado == "devolvido" else "Publicado") }} · Envio #{{ r.id }}</p>
 {% if r.anterior_id %}<p><a href="/conhecimento/revisoes/{{ r.anterior_id }}/">Tentativa anterior</a></p>{% endif %}

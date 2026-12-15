@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block conteudo %}{% set modulo_shell="Biblioteca" %}{% set modulo_atual="wiki" %}{% include "parciais/_modulo-nav.html" %}
-<div class="zen-quick"><a class="btn zen-action-secondary" href="/conhecimento/">Voltar à WikiZen</a></div>
+<div class="zen-quick"><a class="btn zen-action-secondary" href="/conhecimento/">Voltar à WikiZen</a><a class="btn zen-action-secondary" href="/conhecimento/revisoes/">Central editorial</a></div>
 <section class="panel"><header><h2>Delegação editorial</h2></header><div class="body">
 <p class="tip">Editores setoriais podem preparar rascunhos privados. Não podem publicar, aprovar, arquivar, delegar editores ou editar o organograma por essa função. É necessário vínculo oficial e liderança elegível.</p>
 <form method="get" action="/conhecimento/editores/" class="zen-quick"><label class="field"><span>Setor</span><select name="setor">{% for s in opcoes %}<option value="{{ s.id }}" {% if s.id == setor %}selected{% endif %}>{{ s.nome }}</option>{% endfor %}</select></label><button class="btn zen-action-secondary">Consultar</button></form>

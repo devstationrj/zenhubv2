@@ -52,3 +52,20 @@
 .wiki-render :is(pre,.wiki-table-scroll):focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .wiki-render td,.wiki-render th{overflow-wrap:anywhere}
 @media(max-width:480px){.wiki-library .zen-search-form>*{min-inline-size:0;max-inline-size:100%}.wiki-modelos select{max-inline-size:100%}.wiki-guide dl{grid-template-columns:minmax(0,1fr)}.wiki-guide dt{font-weight:600}.wiki-guide dd{margin-block-end:8px}}
+
+/* 11.05: central editorial, fluida e compatível com os tokens de tema. */
+.wiki-central,.wiki-central-lateral,.wiki-central-lista{display:grid;gap:14px;min-width:0}
+.wiki-central-nav,.wiki-central-filtros{display:flex;flex-wrap:wrap;align-items:end;gap:8px}
+.wiki-central-nav a{white-space:normal}.wiki-central-nav [aria-current="page"]{background:var(--accent-soft);color:var(--accent-ink)}
+.wiki-central-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.wiki-central-kpi{display:grid;gap:6px;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);min-width:0;overflow-wrap:anywhere}
+.wiki-central-kpi span{font-size:13px;color:var(--muted)}.wiki-central-kpi strong{font-size:28px;line-height:1.2;font-variant-numeric:tabular-nums}
+.wiki-central-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(220px,1fr);gap:14px;align-items:start}
+.wiki-central-filtros .field{flex:1 1 140px;min-width:0}.wiki-central-filtros select{max-width:100%}
+.wiki-central-item{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.wiki-central-item>div,.wiki-central-publicacao{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.wiki-central-item>div{flex:1 1 180px}.wiki-central-item small,.wiki-central-publicacao small{color:var(--muted)}
+.wiki-central-publicacao{padding:10px 0;border-bottom:1px solid var(--line)}
+.wiki-central a:not(.btn){color:var(--accent-ink);text-decoration:underline}
+@media(max-width:850px){.wiki-central-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.wiki-central-kpis{grid-template-columns:minmax(0,1fr);gap:8px}.wiki-central-kpi{grid-template-columns:minmax(0,1fr) auto;align-items:center}.wiki-central-nav .btn,.wiki-central-filtros .btn{min-height:44px}.wiki-central-nav .btn{flex:1 1 140px}}

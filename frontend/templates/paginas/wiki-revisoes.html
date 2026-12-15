@@ -1,8 +1,40 @@
 {% extends "base.html" %}
+{% block estilos %}<link rel="stylesheet" href="{{ estatico('css/wiki.css') }}">{% endblock %}
 {% block conteudo %}{% set modulo_shell="Biblioteca" %}{% set modulo_atual="wiki" %}{% include "parciais/_modulo-nav.html" %}
-<div class="zen-quick"><a class="btn zen-action-secondary" href="/conhecimento/">Voltar à WikiZen</a></div>
-<section class="panel"><header><h2>Revisões editoriais</h2></header><div class="body">
-<p class="tip">Últimas 100 submissões do seu escopo. Os envios ainda não publicados não aparecem na biblioteca ou na busca geral.</p>
-{% for r in lista %}<div class="zen-day-row"><a href="/conhecimento/revisoes/{{ r.id }}/"><b>{{ r.titulo }}</b></a><small>{{ r.setor_nome }} · {{ "Aguardando revisão" if r.estado == "pendente" else ("Devolvido" if r.estado == "devolvido" else "Publicado") }} · {{ r.criado_em | data("d/m/Y H:i") }}</small></div>{% else %}<p class="empty">Nenhuma submissão disponível.</p>{% endfor %}
-</div></section>
+<div class="wiki-central" data-wiki-central>
+  <nav class="wiki-central-nav" aria-label="Áreas WikiZen">
+    <a class="btn zen-action-secondary" href="/conhecimento/">Biblioteca</a>
+    <a class="btn zen-action-secondary" href="/conhecimento/revisoes/" aria-current="page">Central editorial</a>
+    {% if pode_delegar %}<a class="btn zen-action-secondary" href="/conhecimento/editores/">Gerenciar editores</a>{% endif %}
+    {% if pode_rascunhar %}<a class="btn primary" href="/conhecimento/#wiki-publicar">{{ "Novo artigo" if pode_publicar else "Preparar rascunho" }}</a>{% endif %}
+  </nav>
+  <section class="panel"><header><h2>Visão editorial</h2><span class="pill">{{ escopo }}</span></header><div class="body">
+    <p class="tip">{{ governanca.editorial }} · {{ governanca.escopo }}. Indicadores de tentativas de revisão do recorte setorial; não representam todos os artigos publicados.</p>
+    <div class="wiki-central-kpis" aria-label="Indicadores editoriais">
+      {% for chave,rotulo in [["pendente","Aguardando revisão"],["devolvido","Tentativas devolvidas"],["publicado","Publicadas via revisão"]] %}
+      <div class="wiki-central-kpi"><span>{{ rotulo }}</span><strong data-wiki-contagem="{{ chave }}">{{ totais[chave] }}</strong></div>
+      {% endfor %}
+    </div>
+  </div></section>
+  <div class="wiki-central-grid">
+    <section class="panel"><header><h2>Revisões editoriais</h2></header><div class="body">
+      <form method="get" action="/conhecimento/revisoes/" class="wiki-central-filtros">
+      {% if diretoria %}<label class="field"><span>Setor</span><select name="setor"><option value="">Todos os setores</option>{% for s in opcoes %}<option value="{{ s.id }}" {% if setor == s.id %}selected{% endif %}>{{ s.nome }}</option>{% endfor %}</select></label>{% endif %}
+      <label class="field"><span>Status</span><select name="estado"><option value="">Todos os status</option>{% for chave,rotulo in [["pendente","Aguardando revisão"],["devolvido","Devolvido"],["publicado","Publicado"]] %}<option value="{{ chave }}" {% if estado == chave %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}</select></label>
+      <button class="btn zen-action-secondary" type="submit">Filtrar</button>
+      </form>
+      <p class="tip">Até 30 tentativas por página, da mais recente à mais antiga. Submissões privadas não aparecem na busca geral.</p>
+      <div class="wiki-central-lista">
+      {% for r in lista %}<div class="wiki-central-item" data-wiki-revisao="{{ r.id }}"><div><a href="/conhecimento/revisoes/{{ r.id }}/"><b>{{ r.titulo }}</b></a><small>{{ r.setor_nome }} · #{{ r.id }} · {{ r.criado_em | data("d/m/Y H:i") }}{% if r.anterior_id %} · Reenvio{% endif %}</small></div><span class="pill {% if r.estado == 'publicado' %}ok{% endif %}">{{ "Aguardando revisão" if r.estado == "pendente" else ("Devolvido" if r.estado == "devolvido" else "Publicado") }}</span></div>{% else %}<p class="empty">Nenhuma submissão neste recorte.</p>{% endfor %}
+      </div>
+      {% if primeira or seguinte %}<nav class="wiki-central-nav" aria-label="Paginação das revisões">{% if primeira %}<a class="btn zen-action-secondary" href="{{ primeira }}">Primeira página</a>{% endif %}{% if seguinte %}<a class="btn zen-action-secondary" data-wiki-seguinte href="{{ seguinte }}">Mais antigas</a>{% endif %}</nav>{% endif %}
+    </div></section>
+    <div class="wiki-central-lateral">
+      <section class="panel"><header><h2>Meu rascunho privado</h2></header><div class="body">{% if rascunho %}<p><b>{{ rascunho.titulo or "Rascunho sem título" }}</b></p><p class="tip">{{ rascunho.setor_nome }} · {{ rascunho.atualizado_em | data("d/m/Y H:i") }}</p><a class="btn zen-action-secondary" href="/conhecimento/#wiki-publicar">Continuar rascunho</a>{% else %}<p class="empty">Nenhum rascunho próprio disponível.</p>{% endif %}</div></section>
+      <section class="panel"><header><h2>Publicações recentes</h2></header><div class="body"><p class="tip">{{ "Seus artigos publicados no setor." if pode_enviar and not pode_publicar else "Artigos ativos do escopo editorial selecionado, incluindo publicação direta." }}</p>
+      {% for a in publicacoes %}<div class="wiki-central-publicacao"><a href="/conhecimento/{{ a.id }}/"><b>{{ a.titulo }}</b></a><small>{{ a.setor_nome }} · Versão {{ a.versao }}</small></div>{% else %}<p class="empty">Nenhuma publicação disponível.</p>{% endfor %}
+      </div></section>
+    </div>
+  </div>
+</div>
 {% endblock %}

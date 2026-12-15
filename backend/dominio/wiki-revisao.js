@@ -16,11 +16,31 @@ const revisar=(p,r)=>podeDelegarWiki(p,r.setor);
 const proprio=(p,r,uid)=>mesmo(r.autor_id,uid)&&p?.modoWiki==="oficial"&&p.setor===r.setor&&podeRascunharNoSetor(p,r.setor);
 const paiValido=async(b,setor,id)=>id==null||Boolean(await b.um("SELECT id FROM core_zen_conhecimento WHERE id=? AND setor=? AND pai_id IS NULL AND arquivado=0",[id,setor]));
 
-export async function listarRevisoesWiki(banco,p,uid){
- const revisoes=p?.papel==="diretoria"?await banco.consultar("SELECT id,setor,titulo,estado,criado_em FROM core_wiki_revisao ORDER BY id DESC LIMIT 100"):
- p?.modoWiki==="oficial"&&p.liderWiki?await banco.consultar("SELECT id,setor,titulo,estado,criado_em FROM core_wiki_revisao WHERE setor=? ORDER BY id DESC LIMIT 100",[p.setor]):
- podeEnviar(p)?await banco.consultar("SELECT id,setor,titulo,estado,criado_em FROM core_wiki_revisao WHERE setor=? AND autor_id=? ORDER BY id DESC LIMIT 100",[p.setor,uid]):null;
- return revisoes;
+// O escopo vem exclusivamente do perfil efetivo; filtros nunca ampliam acesso.
+// Os contadores abrangem todas as tentativas do recorte setorial, não só a página.
+export async function listarRevisoesWiki(banco,p,uid,{setor="",estado="",antes=null}={}){
+ const diretoria=p?.papel==="diretoria",lider=p?.modoWiki==="oficial"&&p.liderWiki,editor=podeEnviar(p);
+ if(!diretoria&&!lider&&!editor)return {status:403};
+ if(typeof setor!=="string"||typeof estado!=="string"||setor&&!setorValido(setor)||estado&&!["pendente","devolvido","publicado"].includes(estado)||antes!==null&&(!Number.isSafeInteger(antes)||antes<=0))return {status:400};
+ if(!diretoria&&setor&&setor!==p.setor)return {status:403};
+ const setorEfetivo=diretoria?setor:p.setor;
+ const filtros=[],args=[];
+ if(setorEfetivo){filtros.push("setor=?");args.push(setorEfetivo);}
+ if(editor&&!diretoria&&!lider){filtros.push("autor_id=?");args.push(uid);}
+ const where=f=>f.length?" WHERE "+f.join(" AND "):"";
+ const totais={pendente:0,devolvido:0,publicado:0};
+ for(const r of await banco.consultar("SELECT estado,COUNT(*) AS n FROM core_wiki_revisao"+where(filtros)+" GROUP BY estado",args))if(Object.hasOwn(totais,r.estado))totais[r.estado]=Number(r.n);
+ const f=[...filtros],v=[...args];
+ if(estado){f.push("estado=?");v.push(estado);}
+ if(antes!==null){f.push("id<?");v.push(antes);}
+ const rows=await banco.consultar("SELECT id,setor,titulo,estado,criado_em,anterior_id,artigo_id FROM core_wiki_revisao"+where(f)+" ORDER BY id DESC LIMIT 31",v);
+ const lista=rows.slice(0,30),proximo=rows.length>30?Number(lista.at(-1).id):null;
+ const rascunho=await banco.um("SELECT setor,titulo,atualizado_em FROM core_zen_conhecimento_rascunho WHERE usuario_id=?",[uid]);
+ const pubf=["a.arquivado=0"],pubv=[];
+ if(setorEfetivo){pubf.push("a.setor=?");pubv.push(setorEfetivo);}
+ if(editor&&!diretoria&&!lider){pubf.push("a.criado_por=?");pubv.push(uid);}
+ const publicacoes=await banco.consultar("SELECT a.id,a.setor,a.versao,v.titulo,v.publicado_em FROM core_zen_conhecimento a JOIN core_zen_conhecimento_versao v ON v.artigo_id=a.id AND v.versao=a.versao"+where(pubf)+" ORDER BY v.publicado_em DESC,a.id DESC LIMIT 8",pubv);
+ return {status:200,lista,proximo,totais,publicacoes,rascunho:rascunho&&podeRascunharNoSetor(p,rascunho.setor)?rascunho:null,setor:setorEfetivo,estado,escopo:diretoria?"Institucional":lider?"Meu setor":"Minhas submissões"};
 }
 export async function detalheRevisaoWiki(banco,p,uid,id){
  const r=await banco.um("SELECT * FROM core_wiki_revisao WHERE id=?",[id]);
