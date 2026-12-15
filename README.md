@@ -18,6 +18,7 @@ Portal interno de trabalho da Zen Seguros. Agenda, demandas, projetos, comunica�
 | Instrutores e responsáveis pelo piloto | [Plano de treinamento](docs/FASE_10_07_TREINAMENTO.md) |
 | Responsáveis pelo piloto | [Piloto controlado](docs/FASE_10_08_PILOTO_CONTROLADO.md) e [ficha de aceite](docs/MODELO_ACEITE_PILOTO_V10.md) |
 | TI, diretoria e financeiro | [Auditoria pré-produção](docs/FASE_10_09_AUDITORIA_PRE_PRODUCAO.md) e [gate institucional](docs/CHECKLIST_LIBERACAO_V10.md) |
+| Responsáveis pela liberação | [Pacote 10.10](docs/FASE_10_10_LIBERACAO_PRODUCAO.md) e [runbook de publicação/recuperação](docs/RUNBOOK_PUBLICACAO_V10.md) |
 
 Os guias descrevem a versão 10. Os documentos históricos registram decisões anteriores e não substituem o procedimento atual.
 
