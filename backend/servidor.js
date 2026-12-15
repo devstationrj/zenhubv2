@@ -4,7 +4,7 @@
 import { carregarEnv, montarConfig } from "./config.js";
 import { iniciar } from "./iniciar.js";
 import { abrirBanco } from "./banco/index.js";
-import { validarAmbiente, verificarBancoProducao } from "./ambiente.js";
+import { validarAmbiente, verificarBancoProducao, verificarBancoSemDemo } from "./ambiente.js";
 import { verificarMidiaProducao } from "./midia-producao.js";
 
 carregarEnv();
@@ -24,6 +24,7 @@ const banco=abrirBanco(config.bancoUrl,config.raiz);
 let central;
 try{
   if(config.ambiente==="prod")await verificarBancoProducao(banco);
+    else await verificarBancoSemDemo(banco);
   central=await iniciar({config,banco});
 }catch(erro){await banco.fechar();throw erro;}
 console.log(`Zen Plus no ar em http://${config.host}:${central.porta}/  (${config.ambiente.toUpperCase()})`);

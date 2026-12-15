@@ -19,16 +19,12 @@ function postgres(raw){
 export function validarAmbiente(env,config,{entrada="servidor",comando=null}={}){
  const declarado=role(env);
  if(declarado&&!["dev","hml","prod"].includes(declarado))throw Error("ZEN_AMBIENTE deve ser dev, hml ou prod.");
- if(entrada==="hml"){
-  if((declarado&&declarado!=="hml")||env.RENDER!=="true"||env.ZEN_HOMOLOGACAO!=="1")throw Error("Entrada de homologação exclusiva do Render HML.");
-  return "hml";
- }
- if(entrada==="demo"){
-  if((declarado&&declarado!=="dev")||env.RENDER||env.NODE_ENV==="production")throw Error("Demonstração local exige DEV.");
-  return "dev";
- }
+ // Esta branch é uma release limpa: os entrypoints de demonstração não podem iniciar.
+ if(entrada==="hml")throw Error("Entrada de homologação demonstrativa bloqueada na release limpa. Use npm start com o ambiente aprovado.");
+ if(entrada==="demo")throw Error("Demonstração DEV bloqueada na release limpa.");
+ if(comando==="popular-inicial")throw Error("Carga inicial de exemplo proibida na release limpa.");
  const ambiente=declarado||(config.debug?"dev":"");
- if(!ambiente||ambiente==="hml")throw Error("Defina ZEN_AMBIENTE explicitamente; HML usa apenas npm run demo:render.");
+ if(!ambiente||ambiente==="hml")throw Error("Defina ZEN_AMBIENTE explicitamente; HML demonstrativa é bloqueada na release limpa.");
  if(env.ZEN_HOMOLOGACAO==="1"||env.ZEN_HOMOLOGACAO_MIDIA==="1")throw Error("Marcador de homologação incompatível com esta entrada.");
  if(ambiente==="dev"){
   if(!config.debug||env.RENDER||env.NODE_ENV==="production")throw Error("DEV exige DEBUG=True e execução local.");
@@ -46,7 +42,6 @@ export function validarAmbiente(env,config,{entrada="servidor",comando=null}={})
  if(oficial==="central-zen-ux-ui.onrender.com"||oficial.endsWith(".localhost")||/(?:^|[.-])(?:hml|demo|dev|teste|test)(?:[.-]|$)/i.test(oficial))throw Error("Origem de homologação/desenvolvimento proibida em PROD.");
  if(config.hostsPermitidos.some(h=>h!==oficial&&h!==String(env.RENDER_EXTERNAL_HOSTNAME||"").trim().toLowerCase()))throw Error("PROD permite apenas host oficial e hostname exato do Render, sem aliases ou curingas.");
  if(env.DEMO_PASSWORD||env.DEMO_ADMIN_PASSWORD)throw Error("PROD não aceita credenciais de demonstração.");
- if(comando==="popular-inicial")throw Error("Carga inicial de exemplo proibida em PROD.");
  const db=postgres(config.bancoUrl);
  if(demoDb.test(db.banco)||demoDb.test(db.usuario)||/^dpg-dc4q81tg1s2s73fds6m0-a(?:\.|$)/.test(db.host))throw Error("Banco de demonstração/teste proibido em PROD.");
  const esperado={host:String(env.ZEN_PROD_DB_HOST||"").trim().toLowerCase(),porta:String(env.ZEN_PROD_DB_PORT||"5432"),banco:String(env.ZEN_PROD_DB_NAME||"").trim(),usuario:String(env.ZEN_PROD_DB_USER||"").trim()};
@@ -61,13 +56,23 @@ export function validarAmbiente(env,config,{entrada="servidor",comando=null}={})
 // converte banco suspeito. Banco sem dados de demo não é prova de origem legítima.
 export async function verificarBancoProducao(banco){
  if(banco.dialeto!=="postgres")throw Error("PROD exige PostgreSQL.");
- const tabelas=await banco.um("SELECT to_regclass('auth_user') AS contas,to_regclass('core_configuracao') AS configuracao");
+ await verificarBancoSemDemo(banco);
+}
+export async function verificarBancoSemDemo(banco){
+ let tabelas;
+ if(banco.dialeto==="postgres"){
+  tabelas=await banco.um("SELECT to_regclass('auth_user') AS contas,to_regclass('core_configuracao') AS configuracao");
+ }else if(banco.dialeto==="sqlite"){
+  const existentes=await banco.consultar("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('auth_user','core_configuracao')");
+  tabelas={contas:existentes.some(t=>t.name==="auth_user"),configuracao:existentes.some(t=>t.name==="core_configuracao")};
+ }else throw Error("Banco não reconhecido para release limpa.");
+
  if(tabelas?.configuracao){
   const marca=await banco.um("SELECT chave FROM core_configuracao WHERE chave IN ('demo_render_seed_v1','demo_organograma_v1') LIMIT 1");
-  if(marca)throw Error("Banco contém marcador de demonstração. PROD bloqueado.");
+  if(marca)throw Error("Banco contém marcador de demonstração. Release limpa bloqueada.");
  }
  if(tabelas?.contas){
   const contas=await banco.consultar("SELECT username,email FROM auth_user");
-  if(contas.some(c=>demo.test(c.username||"")||/@example\.invalid$/i.test(c.email||"")))throw Error("Banco contém contas reservadas de demonstração/teste. PROD bloqueado.");
+  if(contas.some(c=>demo.test(c.username||"")||/@example\.invalid$/i.test(c.email||"")))throw Error("Banco contém contas reservadas de demonstração/teste. Release limpa bloqueada.");
  }
 }

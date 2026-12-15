@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {randomBytes} from "node:crypto";
+import { BancoSqlite } from "../backend/banco/sqlite.js";
 import { montarConfig } from "../backend/config.js";
-import { validarAmbiente, verificarBancoProducao } from "../backend/ambiente.js";
+import { validarAmbiente, verificarBancoProducao, verificarBancoSemDemo } from "../backend/ambiente.js";
 const prod={MFA_KEY:randomBytes(32).toString("base64url"),MFA_PILOTO:"1",ZEN_AMBIENTE:"prod",DEBUG:"False",SECRET_KEY:"s".repeat(48),DATABASE_URL:"postgres://corporativo_user:fixture@pg-corporativo/central",ZEN_PROD_DB_HOST:"pg-corporativo",ZEN_PROD_DB_NAME:"central",ZEN_PROD_DB_USER:"corporativo_user",MEDIA_ROOT:"/var/data/media",ZEN_PUBLIC_ORIGIN:"https://portal.zen.example",ALLOWED_HOSTS:"portal.zen.example"};
 const validar=(env,op)=>validarAmbiente(env,montarConfig(env),op);
 test("10.01: DEV/HML/PROD independentes de DEBUG e entradas incompatíveis",()=>{
@@ -18,9 +19,10 @@ test("10.01: DEV/HML/PROD independentes de DEBUG e entradas incompatíveis",()=>
  assert.throws(()=>validar({...prod,ZEN_AMBIENTE:"hml"}),/HML/);
  assert.throws(()=>validar({...prod,ZEN_AMBIENTE:"errado"}),/ZEN_AMBIENTE/);
  assert.throws(()=>validar({...prod,ZEN_HOMOLOGACAO:"1"}),/homologação/);
- assert.equal(validarAmbiente({RENDER:"true",ZEN_HOMOLOGACAO:"1"},null,{entrada:"hml"}),"hml");
+ assert.throws(()=>validarAmbiente({RENDER:"true",ZEN_HOMOLOGACAO:"1"},null,{entrada:"hml"}),/release limpa/);
  assert.throws(()=>validarAmbiente({RENDER:"true",ZEN_HOMOLOGACAO:"1",ZEN_AMBIENTE:"prod"},null,{entrada:"hml"}),/homologação/);
- assert.equal(validarAmbiente({},null,{entrada:"demo"}),"dev");
+ assert.throws(()=>validarAmbiente({},null,{entrada:"demo"}),/release limpa/);
+ assert.throws(()=>validar({DEBUG:"True"},{entrada:"cli",comando:"popular-inicial"}),/Carga inicial/);
  assert.throws(()=>validarAmbiente({ZEN_AMBIENTE:"prod"},null,{entrada:"demo"}),/DEV/);
 });
 test("10.01: PROD falha antes de conexão se destino, mídia ou credenciais divergem",()=>{
@@ -60,4 +62,21 @@ test("10.06: PROD exige chave 2FA válida e cadastro habilitado",()=>{
  assert.throws(()=>validar({...prod,MFA_PILOTO:"0"}),/MFA_PILOTO/);
  assert.throws(()=>validar({...prod,MFA_KEY:Buffer.alloc(32,1).toString("base64url")}),/MFA_KEY/);
  assert.equal(validar(prod),"prod");
+});
+
+test("Release limpa: inspeção SQLite preserva banco e impede conteúdo demo antes de migrar",async()=>{
+ const b=new BancoSqlite(":memory:");
+ try{
+  await verificarBancoSemDemo(b);
+  await b.executarDdl(["CREATE TABLE core_configuracao (chave TEXT PRIMARY KEY)","CREATE TABLE auth_user (username TEXT,email TEXT)"]);
+  await b.executar("INSERT INTO auth_user VALUES (?,?)",["colaborador","colaborador@empresa.example"]);
+  await verificarBancoSemDemo(b);
+  await b.executar("INSERT INTO core_configuracao VALUES (?)",["demo_render_seed_v1"]);
+  await assert.rejects(verificarBancoSemDemo(b),/marcador/);
+  assert.equal((await b.um("SELECT COUNT(*) AS n FROM auth_user")).n,1);
+  await b.executar("DELETE FROM core_configuracao");
+  await b.executar("INSERT INTO auth_user VALUES (?,?)",["demo.admin",""]);
+  await assert.rejects(verificarBancoSemDemo(b),/contas/);
+  assert.equal((await b.um("SELECT COUNT(*) AS n FROM auth_user")).n,2);
+ }finally{await b.fechar();}
 });

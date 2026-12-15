@@ -28,7 +28,7 @@ import { abrirBanco } from "./banco/index.js";
 import { migrar } from "./banco/migracoes.js";
 import { popularInicial } from "./banco/semente.js";
 import { carregarEnv, montarConfig } from "./config.js";
-import { validarAmbiente, verificarBancoProducao } from "./ambiente.js";
+import { validarAmbiente, verificarBancoProducao, verificarBancoSemDemo } from "./ambiente.js";
 import * as contas from "./dominio/contas.js";
 import { ligarContaAPessoa, transferirConta } from "./dominio/pessoas.js";
 import { validarSenha } from "./dominio/senhas.js";
@@ -305,6 +305,7 @@ async function principal() {
   const banco = abrirBanco(config.bancoUrl, config.raiz);
   try {
     if(config.ambiente==="prod")await verificarBancoProducao(banco);
+    else await verificarBancoSemDemo(banco);
     await comando({ banco, config, opcoes, argumentos });
   } finally {
     await banco.fechar();
