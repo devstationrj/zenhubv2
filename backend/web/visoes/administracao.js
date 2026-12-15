@@ -15,6 +15,7 @@ import { SETORES,pleno,nomeSetor } from "../../dominio/corporativo.js";
 import { ABAS_DO_PAINEL, fontesDaConta } from "../../dominio/configuracao.js";
 import { papeisTI } from "../../dominio/chamados.js";
 import { carregarAcessoEfetivo } from "../acesso-efetivo.js";
+import { resumoGovernanca } from "../../dominio/governanca.js";
 import * as equipes from "../../dominio/equipes.js";
 import { NIVEIS, podeMexerNaConta } from "../../dominio/permissoes.js";
 import { listaDePessoas } from "../../dominio/lista-pessoas.js";
@@ -114,6 +115,7 @@ export function registrarAdministracao(app, ctx) {
       const acesso=await carregarAcessoEfetivo(banco,alvo);
       const modulos=ABAS_DO_PAINEL.map(a=>({...a,...acesso.decidir(a.aba)}));
       consulta={id:alvo.id,username:alvo.username,grupos:alvo.grupos,superusuario:alvo.is_superuser,
+        governanca:resumoGovernanca(alvo,acesso.corp,{bloqueado:Boolean(acesso.bloqueado),moduloWiki:acesso.ve("mural")}),
         bloqueio:acesso.bloqueado,perfil:acesso.corp?.papel??null,setor:acesso.corp?.setor?nomeSetor(acesso.corp.setor):null,
         corporativo:!acesso.bloqueado&&Boolean(acesso.corp&&(acesso.corp.setor||pleno(acesso.corp))),
         pleno:!acesso.bloqueado&&pleno(acesso.corp),organograma:acesso.organograma,

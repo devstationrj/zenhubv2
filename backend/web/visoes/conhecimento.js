@@ -1,11 +1,12 @@
 import { exigirAba } from "../seguranca.js";
 import { modeloAtaDeReuniao } from "../../dominio/integracoes-ux.js";
+import { podeGerirWiki,podePublicarWiki,resumoGovernanca } from "../../dominio/governanca.js";
 import {renderWikiMarkdown} from "../../../frontend/static/js/wiki-markdown.js";
 import { idDe,naoEncontrado } from "./comum.js";
-import { SETORES,setorValido,nomeSetor } from "../../dominio/corporativo.js";
+import { SETORES,nomeSetor } from "../../dominio/corporativo.js";
 const categorias={procedimento:"Procedimento",politica:"Política interna",treinamento:"Treinamento",onboarding:"Onboarding"};
 const ler=(p,a)=>a.setor==="todos"||p?.setor===a.setor||p?.papel==="diretoria";
-const editar=(p,a)=>Boolean(p&&(p.papel==="diretoria"||(p.papel==="gestor"&&p.setor===a.setor&&a.setor!=="todos")));
+const editar=(p,a)=>podePublicarWiki(p,a.setor);
 const texto=(v,n)=>typeof v==="string"?v.trim().slice(0,n):"";
 const agora=()=>new Date().toISOString();
 const sql="SELECT a.*,v.titulo,v.conteudo,v.publicado_em FROM core_zen_conhecimento a JOIN core_zen_conhecimento_versao v ON v.artigo_id=a.id AND v.versao=a.versao";
@@ -17,7 +18,7 @@ export async function artigosConhecimentoVisiveis(banco,p,{incluirConteudo=false
 }
 const normal=s=>String(s??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const setorDe=(p,b)=>p?.papel==="diretoria"?texto(b.setor,30):p?.setor;
-const publicoValido=(p,setor)=>editar(p,{setor})&&(setorValido(setor)||setor==="todos");
+const publicoValido=podePublicarWiki;
 async function paiValido(banco,setor,valor){
  if(valor===undefined||valor===null||valor==="")return {ok:true,id:null};
  const id=idDe(valor);if(!id)return {ok:false};
@@ -32,7 +33,7 @@ const modelos={
 };
 export function registrarConhecimento(app,{banco}){
  const auth=exigirAba("mural");
- const dados=req=>({aba:"conhecimento",titulo:"Conhecimento",categorias,setores:SETORES,pode_publicar:["gestor","diretoria"].includes(req.corp?.papel),diretoria:req.corp?.papel==="diretoria",setor:req.corp?.setor});
+ const dados=req=>({aba:"conhecimento",titulo:"Conhecimento",categorias,setores:SETORES,pode_publicar:podeGerirWiki(req.corp),governanca:resumoGovernanca(req.usuario,req.corp),diretoria:req.corp?.papel==="diretoria",setor:req.corp?.setor});
  app.get("/conhecimento/",auth,async(req,res)=>{
   const p=req.corp,q=texto(req.query.q,100),filtroSetor=texto(req.query.setor,30),filtroCategoria=texto(req.query.categoria,20);
   const rows=await artigosConhecimentoVisiveis(banco,p,{incluirConteudo:Boolean(q)});
@@ -52,7 +53,7 @@ export function registrarConhecimento(app,{banco}){
    }
    if(categoriasEspaco.length)grupos.push({nome:espaco.nome,categorias:categoriasEspaco});
   }
-  const podePublicar=["gestor","diretoria"].includes(p?.papel);
+  const podePublicar=podeGerirWiki(p);
   const candidatos=podePublicar?rows.filter(a=>a.pai_id==null&&editar(p,a)).map(a=>({id:a.id,titulo:a.titulo,setor:a.setor_nome})): [];
   const salvo=podePublicar?await banco.um("SELECT setor,categoria,pai_id,titulo,conteudo,atualizado_em FROM core_zen_conhecimento_rascunho WHERE usuario_id=?",[req.usuario.id]):null;
   const rascunho=salvo&&publicoValido(p,salvo.setor)?salvo:null;
@@ -65,7 +66,7 @@ export function registrarConhecimento(app,{banco}){
  });
  app.post("/conhecimento/rascunho/",auth,async(req,res)=>{
   const p=req.corp;
-  if(!["gestor","diretoria"].includes(p?.papel))return res.sendStatus(403);
+  if(!podeGerirWiki(p))return res.sendStatus(403);
   if(req.body.acao==="descartar"){
    await banco.executar("DELETE FROM core_zen_conhecimento_rascunho WHERE usuario_id=?",[req.usuario.id]);
    return res.redirect(303,"/conhecimento/");

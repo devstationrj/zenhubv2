@@ -3,6 +3,7 @@
 {% block estilos %}<link rel="stylesheet" href="{{ estatico('css/corporativo.css') }}"><link rel="stylesheet" href="{{ estatico('css/wiki.css') }}">{% endblock %}
 {% block conteudo %}{% set modulo_shell="Biblioteca" %}{% set modulo_atual="wiki" %}{% include "parciais/_modulo-nav.html" %}
 <p class="tip">Procedimentos, políticas, treinamentos e onboarding. Conteúdo autorizado para toda a empresa ou para o seu setor.</p>
+<p class="tip" data-wiki-governanca>Seu acesso editorial: <strong>{{ governanca.editorial }}</strong> · {{ governanca.escopo }}.{% if pode_publicar and not diretoria %} Gestão setorial transitória, até a vinculação ao organograma.{% endif %}</p>
 <div class="wiki-library">
 <aside class="panel wiki-spaces"><header><h2>Espaços</h2></header><div class="body"><a class="btn zen-action-secondary" href="/conhecimento/" {% if not filtroSetor %}aria-current="page"{% endif %}>Todos os espaços</a>{% for s in permitidos %}<a class="btn zen-action-secondary" href="/conhecimento/?setor={{ s.id }}" {% if filtroSetor == s.id %}aria-current="page"{% endif %}>{{ s.nome }}</a>{% endfor %}{% if pode_publicar %}<a class="btn primary" href="#wiki-publicar">Novo artigo</a>{% endif %}</div></aside>
 <div class="wiki-library-main">

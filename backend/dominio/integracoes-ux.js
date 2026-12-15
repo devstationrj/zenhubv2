@@ -2,6 +2,7 @@
 import { url } from "../web/rotas.js";
 import { acessoPeloCartao } from "./quadros.js";
 import { pleno,ve } from "./corporativo.js";
+import { podeGerirWiki } from "./governanca.js";
 import { papeisTI,podeVer } from "./chamados.js";
 import { acessoAConversa } from "./chat.js";
 const positivo=v=>typeof v==="string"&&/^\d{1,12}$/.test(v)&&Number(v)>0?Number(v):null;
@@ -60,7 +61,7 @@ export async function rascunhoDeOrigem(banco,req){
 
 // A ata é um modelo vazio, não uma transcrição. O identificador da sala não entra no artigo.
 export async function modeloAtaDeReuniao(banco,req){
-  if(!req.veAba("chat")||!req.veAba("mural")||!["gestor","diretoria"].includes(req.corp?.papel))return null;
+  if(!req.veAba("chat")||!req.veAba("mural")||!podeGerirWiki(req.corp))return null;
   if(req.query.origem!=="reuniao")return null;
   const origem=await rascunhoDeOrigem(banco,req);
   if(!origem)return null;
