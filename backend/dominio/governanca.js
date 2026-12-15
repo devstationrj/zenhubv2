@@ -1,10 +1,11 @@
-// Autoridade editorial independente do grupo técnico.
+// Super Admin e Admin têm publicação global na Wiki; delegação e revisão continuam independentes.
 import {setorValido,nomeSetor} from "./corporativo.js";
 import {podeAdministrar} from "./permissoes.js";
 
 const liderSetorial=p=>Boolean(setorValido(p?.setor)&&(p.modoWiki==="oficial"?p.liderWiki===true:p.modoWiki!=="suspenso"&&p.papel==="gestor"));
-export const podeGerirWiki=p=>p?.papel==="diretoria"||liderSetorial(p);
-export const podePublicarWiki=(p,setor)=>Boolean((setor==="todos"||setorValido(setor))&&(p?.papel==="diretoria"||(liderSetorial(p)&&p.setor===setor&&setor!=="todos")));
+export const podePublicarGlobalWiki=p=>Boolean(p?.papel==="diretoria"||p?.adminWiki===true);
+export const podeGerirWiki=p=>podePublicarGlobalWiki(p)||liderSetorial(p);
+export const podePublicarWiki=(p,setor)=>Boolean((setor==="todos"||setorValido(setor))&&(podePublicarGlobalWiki(p)||(liderSetorial(p)&&p.setor===setor&&setor!=="todos")));
 
 // Autoridade de rascunho não equivale a publicação ou gestão da estrutura.
 export const podeRascunharWiki=p=>podeGerirWiki(p)||Boolean(p?.modoWiki==="oficial"&&p.editorWiki&&setorValido(p.setor));
@@ -53,8 +54,9 @@ export function resumoGovernanca(usuario,perfil,{bloqueado=false,moduloWiki=true
  else if(liderSetorial(perfil))niveis.push({tier:"B",nome:perfil.modoWiki==="oficial"?"Líder oficial de setor":"Gestor setorial (transitório)"});
  else if(perfil?.editorWiki&&perfil.modoWiki==="oficial")niveis.push({tier:"C",nome:"Editor setorial"});
  if(!niveis.length)niveis.push({tier:"D",nome:"Colaborador"});
- const publica=moduloWiki&&podeGerirWiki(perfil),rascunho=moduloWiki&&podeRascunharWiki(perfil);
- return {niveis,modo:perfil?.modoWiki??null,editorial:!moduloWiki?"Módulo restrito":publica?"Publicação autorizada":rascunho?"Rascunhos privados autorizados":"Somente leitura autorizada",escopo:!moduloWiki?"Nenhum":publica&&perfil.papel==="diretoria"?"Toda a empresa e setores":rascunho?nomeSetor(perfil.setor):"Artigos permitidos pela política de leitura"};
+ const efetivo=podeAdministrar(usuario)?{...perfil,adminWiki:true}:perfil;
+ const publica=moduloWiki&&podeGerirWiki(efetivo),rascunho=moduloWiki&&podeRascunharWiki(efetivo);
+ return {niveis,modo:perfil?.modoWiki??null,editorial:!moduloWiki?"Módulo restrito":publica?"Publicação autorizada":rascunho?"Rascunhos privados autorizados":"Somente leitura autorizada",escopo:!moduloWiki?"Nenhum":publica&&podePublicarGlobalWiki(efetivo)?"Toda a empresa e setores":rascunho?nomeSetor(perfil.setor):"Artigos permitidos pela política de leitura"};
 }
 
 export async function listarEditoresWiki(banco,setor){

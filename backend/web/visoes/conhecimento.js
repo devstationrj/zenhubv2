@@ -1,6 +1,6 @@
 import { exigirAba } from "../seguranca.js";
 import { modeloAtaDeReuniao } from "../../dominio/integracoes-ux.js";
-import { podeGerirWiki,podePublicarWiki,resumoGovernanca,perfilEditorial,podeRascunharWiki,podeRascunharNoSetor,podeDelegarWiki,listarEditoresWiki,alterarEditorWiki } from "../../dominio/governanca.js";
+import { podeGerirWiki,podePublicarWiki,podePublicarGlobalWiki,resumoGovernanca,podeRascunharWiki,podeRascunharNoSetor,podeDelegarWiki,listarEditoresWiki,alterarEditorWiki } from "../../dominio/governanca.js";
 import {renderWikiMarkdown} from "../../../frontend/static/js/wiki-markdown.js";
 import { idDe,naoEncontrado } from "./comum.js";
 import { registrarAuditoriaPersistente } from "../auditoria.js";
@@ -10,7 +10,7 @@ import {conformidadeWiki} from "../../dominio/wiki-conformidade.js";
 import {maturidadeWiki} from "../../dominio/wiki-maturidade.js";
 import { SETORES,nomeSetor } from "../../dominio/corporativo.js";
 const categorias={procedimento:"Procedimento",politica:"Política interna",treinamento:"Treinamento",onboarding:"Onboarding"};
-const ler=(p,a)=>a.setor==="todos"||p?.setor===a.setor||p?.papel==="diretoria";
+const ler=(p,a)=>a.setor==="todos"||p?.setor===a.setor||podePublicarGlobalWiki(p);
 const editar=(p,a)=>podePublicarWiki(p,a.setor);
 const texto=(v,n)=>typeof v==="string"?v.trim().slice(0,n):"";
 const agora=()=>new Date().toISOString();
@@ -18,11 +18,11 @@ const sql="SELECT a.*,v.titulo,v.conteudo,v.publicado_em FROM core_zen_conhecime
 // A mesma política de leitura é usada pela Wiki e pela busca central.
 export async function artigosConhecimentoVisiveis(banco,p,{incluirConteudo=false,categoria=null}={}){
  if(categoria!==null&&!Object.hasOwn(categorias,categoria))return [];
- const rows=await banco.consultar("SELECT a.id,a.setor,a.categoria,a.versao,a.pai_id,v.titulo,v.publicado_em"+(incluirConteudo?",v.conteudo":"")+" FROM core_zen_conhecimento a JOIN core_zen_conhecimento_versao v ON v.artigo_id=a.id AND v.versao=a.versao WHERE a.arquivado=0"+(p?.papel==="diretoria"?"":" AND (a.setor=\'todos\' OR a.setor=?)")+(categoria?" AND a.categoria=?":"")+" ORDER BY v.publicado_em DESC,a.id DESC",[...(p?.papel==="diretoria"?[]:[p?.setor||""]),...(categoria?[categoria]:[])]);
+ const rows=await banco.consultar("SELECT a.id,a.setor,a.categoria,a.versao,a.pai_id,v.titulo,v.publicado_em"+(incluirConteudo?",v.conteudo":"")+" FROM core_zen_conhecimento a JOIN core_zen_conhecimento_versao v ON v.artigo_id=a.id AND v.versao=a.versao WHERE a.arquivado=0"+(podePublicarGlobalWiki(p)?"":" AND (a.setor=\'todos\' OR a.setor=?)")+(categoria?" AND a.categoria=?":"")+" ORDER BY v.publicado_em DESC,a.id DESC",[...(podePublicarGlobalWiki(p)?[]:[p?.setor||""]),...(categoria?[categoria]:[])]);
  return rows.filter(a=>ler(p,a)&&!Number(a.arquivado||0)&&(!categoria||a.categoria===categoria)).map(a=>({...a,categoria_nome:categorias[a.categoria],setor_nome:a.setor==="todos"?"Toda a empresa":nomeSetor(a.setor)}));
 }
 const normal=s=>String(s??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
-const setorDe=(p,b)=>p?.papel==="diretoria"?texto(b.setor,30):p?.setor;
+const setorDe=(p,b)=>podePublicarGlobalWiki(p)?texto(b.setor,30):p?.setor;
 const publicoValido=podePublicarWiki;
 async function paiValido(banco,setor,valor){
  if(valor===undefined||valor===null||valor==="")return {ok:true,id:null};
@@ -38,8 +38,8 @@ const modelos={
 };
 export function registrarConhecimento(app,{banco,registrar,hub}){
  const emitirAvisos=r=>{for(const uid of r.avisados??[])hub?.publicar("notificacoes:"+uid);};
- const auth=[exigirAba("mural"),async(req,res,next)=>{req.wikiPerfil=await perfilEditorial(banco,req.corp,req.usuario.id);next();}];
- const dados=req=>({aba:"conhecimento",titulo:"Conhecimento",categorias,setores:SETORES,pode_publicar:podeGerirWiki(req.wikiPerfil),pode_rascunhar:podeRascunharWiki(req.wikiPerfil),pode_enviar:Boolean(req.wikiPerfil?.editorWiki),pode_delegar:SETORES.some(s=>podeDelegarWiki(req.wikiPerfil,s.id)),governanca:resumoGovernanca(req.usuario,req.wikiPerfil),diretoria:req.corp?.papel==="diretoria",setor:req.corp?.setor});
+ const auth=[exigirAba("mural"),async(req,res,next)=>{req.wikiPerfil=await perfilComAcesso(banco,req.usuario.id,{leitura:true});if(!req.wikiPerfil)return res.sendStatus(403);next();}];
+ const dados=req=>({aba:"conhecimento",titulo:"Conhecimento",categorias,setores:SETORES,pode_publicar:podeGerirWiki(req.wikiPerfil),pode_rascunhar:podeRascunharWiki(req.wikiPerfil),pode_enviar:Boolean(req.wikiPerfil?.editorWiki),pode_delegar:SETORES.some(s=>podeDelegarWiki(req.wikiPerfil,s.id)),governanca:resumoGovernanca(req.usuario,req.wikiPerfil),diretoria:req.corp?.papel==="diretoria",publicacao_global:podePublicarGlobalWiki(req.wikiPerfil),setor:req.corp?.setor});
  app.get("/conhecimento/",auth,async(req,res)=>{
   const p=req.wikiPerfil,q=texto(req.query.q,100),filtroSetor=texto(req.query.setor,30),filtroCategoria=texto(req.query.categoria,20);
   const rows=await artigosConhecimentoVisiveis(banco,p,{incluirConteudo:Boolean(q)});
@@ -183,7 +183,7 @@ export function registrarConhecimento(app,{banco,registrar,hub}){
  });
  app.get("/conhecimento/:pk/",auth,async(req,res)=>{
   const id=idDe(req.params.pk),a=id?await banco.um(sql+" WHERE a.id=? AND a.arquivado=0",[id]):null;
-  if(!a||!ler(req.corp,a))return naoEncontrado(res);
+  if(!a||!ler(req.wikiPerfil,a))return naoEncontrado(res);
   const editor=editar(req.wikiPerfil,a);
   const versoes=await banco.consultar("SELECT versao,publicado_em,restaurada_de,autor_id FROM core_zen_conhecimento_versao WHERE artigo_id=? ORDER BY versao DESC",[id]);
   const revisao=Number(req.query.versao||a.versao);
@@ -194,14 +194,14 @@ export function registrarConhecimento(app,{banco,registrar,hub}){
   const leu=Boolean(await banco.um("SELECT 1 AS sim FROM core_zen_conhecimento_leitura WHERE artigo_id=? AND versao=? AND usuario_id=?",[id,revisao,req.usuario.id]));
   const leitores=editor?Number((await banco.um("SELECT COUNT(*) AS n FROM core_zen_conhecimento_leitura l JOIN auth_user u ON u.id=l.usuario_id LEFT JOIN core_corp_perfil p ON p.usuario_id=u.id WHERE l.artigo_id=? AND l.versao=? AND u.is_active=1 AND (?='todos' OR p.setor=? OR p.papel='diretoria')",[id,revisao,a.setor,a.setor])).n):null;
   const pai=a.pai_id?await banco.um("SELECT a.id,a.setor,v.titulo FROM core_zen_conhecimento a JOIN core_zen_conhecimento_versao v ON v.artigo_id=a.id AND v.versao=a.versao WHERE a.id=? AND a.setor=? AND a.arquivado=0",[a.pai_id,a.setor]):null;
-  const filhos=(await banco.consultar("SELECT a.id,a.setor,v.titulo FROM core_zen_conhecimento a JOIN core_zen_conhecimento_versao v ON v.artigo_id=a.id AND v.versao=a.versao WHERE a.pai_id=? AND a.setor=? AND a.arquivado=0 ORDER BY v.titulo,a.id",[id,a.setor])).filter(x=>x.setor===a.setor&&ler(req.corp,x));
+  const filhos=(await banco.consultar("SELECT a.id,a.setor,v.titulo FROM core_zen_conhecimento a JOIN core_zen_conhecimento_versao v ON v.artigo_id=a.id AND v.versao=a.versao WHERE a.pai_id=? AND a.setor=? AND a.arquivado=0 ORDER BY v.titulo,a.id",[id,a.setor])).filter(x=>x.setor===a.setor&&ler(req.wikiPerfil,x));
   const indice=[],conteudo_renderizado=renderWikiMarkdown(v.conteudo,{indice});
   res.set("Cache-Control","private, no-store");
-  return res.renderizar("paginas/conhecimento-detalhe.html",{...dados(req),a:{...a,...v},conteudo_renderizado,indice,pai:pai&&pai.setor===a.setor&&ler(req.corp,pai)?pai:null,filhos,revisao,atual,editor,versoes,leu,leitores,pode_propor:Boolean(req.wikiPerfil?.editorWiki&&req.wikiPerfil.setor===a.setor),setor_nome:a.setor==="todos"?"Toda a empresa":nomeSetor(a.setor)});
+  return res.renderizar("paginas/conhecimento-detalhe.html",{...dados(req),a:{...a,...v},conteudo_renderizado,indice,pai:pai&&pai.setor===a.setor&&ler(req.wikiPerfil,pai)?pai:null,filhos,revisao,atual,editor,versoes,leu,leitores,pode_propor:Boolean(req.wikiPerfil?.editorWiki&&req.wikiPerfil.setor===a.setor),setor_nome:a.setor==="todos"?"Toda a empresa":nomeSetor(a.setor)});
  });
  app.post("/conhecimento/:pk/leitura/",auth,async(req,res)=>{
   const id=idDe(req.params.pk),a=id?await banco.um(sql+" WHERE a.id=? AND a.arquivado=0",[id]):null;
-  if(!a||!ler(req.corp,a))return naoEncontrado(res);
+  if(!a||!ler(req.wikiPerfil,a))return naoEncontrado(res);
   if(Number(req.body.versao)!==Number(a.versao))return res.sendStatus(409);
   const confirmado=await banco.transacao(async tx=>{
    const p=await perfilComAcesso(tx,req.usuario.id,{leitura:true});
@@ -220,7 +220,7 @@ export function registrarConhecimento(app,{banco,registrar,hub}){
   if(!id||!origem||!base||req.body.confirmar!=="1"||origem>=base)return res.sendStatus(422);
   const status=await banco.transacao(async tx=>{
    const a=await tx.um("SELECT * FROM core_zen_conhecimento WHERE id=? AND arquivado=0",[id]);
-   if(!a||!ler(req.corp,a))return 404;
+   if(!a||!ler(req.wikiPerfil,a))return 404;
    const p=await perfilComAcesso(tx,req.usuario.id);
    if(!editar(p,a))return 403;
    if(Number(a.versao)!==base)return 409;
@@ -238,7 +238,7 @@ export function registrarConhecimento(app,{banco,registrar,hub}){
  });
  app.post("/conhecimento/:pk/editar/",auth,async(req,res)=>{
   const id=idDe(req.params.pk),a=id?await banco.um(sql+" WHERE a.id=? AND a.arquivado=0",[id]):null;
-  if(!a||!ler(req.corp,a))return naoEncontrado(res);
+  if(!a||!ler(req.wikiPerfil,a))return naoEncontrado(res);
   if(!editar(req.wikiPerfil,a))return res.sendStatus(403);
   const titulo=texto(req.body.titulo,140),conteudo=texto(req.body.conteudo,30000),arquivar=req.body.acao==="arquivar";
   if(req.body.confirmar!=="1"||(!arquivar&&(titulo.length<5||conteudo.length<20)))return res.sendStatus(422);

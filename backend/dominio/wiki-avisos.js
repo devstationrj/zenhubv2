@@ -1,7 +1,8 @@
 // Avisos sem título/conteúdo privado; gerados na mesma transação da revisão.
-import {perfilEditorial,podeDelegarWiki,podeRascunharNoSetor} from "./governanca.js";
+import {perfilEditorial,podeDelegarWiki,podeRascunharNoSetor,podePublicarGlobalWiki} from "./governanca.js";
 import {agoraParaBanco} from "./tempo.js";
 import {carregarUsuario} from "./contas.js";
+import {podeAdministrar} from "./permissoes.js";
 import {abasDaConta,abasLiberadas,veAba} from "./configuracao.js";
 const textos={pendente:"Uma submissão WikiZen aguarda revisão editorial.",devolvido:"Sua submissão WikiZen foi devolvida para correção.",publicado:"Sua submissão WikiZen foi aprovada e publicada."};
 export async function perfilComAcesso(b,uid,{leitura=false}={}){
@@ -9,7 +10,8 @@ export async function perfilComAcesso(b,uid,{leitura=false}={}){
  if(!u?.is_active||u.senha_provisoria||await b.um("SELECT usuario_id FROM core_insights_tv WHERE usuario_id=?",[uid]))return null;
  if(!veAba(u,"mural",await abasDaConta(b,u,await abasLiberadas(b))))return null;
  const p=await b.um("SELECT setor,papel FROM core_corp_perfil WHERE usuario_id=?",[uid]);
- return p?perfilEditorial(b,p,uid):leitura?{}:null;
+ const perfil=p?await perfilEditorial(b,p,uid):null;
+ return podeAdministrar(u)?{...perfil,adminWiki:true}:perfil??(leitura?{}:null);
 }
 function autorizado(p,r,uid,evento){
  if(!p||evento!==r.estado)return false;
@@ -32,7 +34,7 @@ export async function criarAvisosWiki(tx,id,evento){
  }
  return enviados;
 }
-const podeLer=(p,a)=>Boolean(p&&(a.setor==="todos"||p.setor===a.setor||p.papel==="diretoria"));
+const podeLer=(p,a)=>Boolean(p&&(a.setor==="todos"||p.setor===a.setor||podePublicarGlobalWiki(p)));
 export async function criarAvisosLeituraWiki(tx,artigo,versao,ator){
  const a=await tx.um("SELECT * FROM core_zen_conhecimento WHERE id=? AND versao=? AND arquivado=0",[artigo,versao]);
  if(!a)return [];

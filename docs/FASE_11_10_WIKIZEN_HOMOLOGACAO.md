@@ -10,3 +10,6 @@ Base 11.09 968d4de; aprovação dos quatro workflows e deploy HML da base obriga
 - Diretoria valida pesos 60/40 e faixas do indicador; não é certificação jurídica nem avaliação individual.
 
 Produção NO-GO até aceitação explícita. Sem nova migração, dependência ou serviço. Esta candidata não comprova aprovação dos testes nem revisão manual.
+
+## Regra editorial solicitada
+Super Admin, Admin e Diretoria podem publicar diretamente manuais institucionais e setoriais, editar e restaurar versões. Admin/Super Admin não recebem automaticamente acesso a submissões privadas, delegação de editores ou indicadores nominais; essas permissões continuam regidas pela autoridade editorial anterior. A publicação global é exclusiva da Wiki, sem alterar permissões de outros módulos. Contas inativas, provisórias, TV ou sem módulo continuam bloqueadas. Testes de governança atualizados.

@@ -10,7 +10,8 @@ test("11.01: tiers não são permissões cumulativas nem confundem grupo legado 
   assert.equal(resumoGovernanca(u,p).niveis[0].tier,tier);
  }
  assert.deepEqual(resumoGovernanca(conta(["Administracao"]),gestor).niveis.map(n=>n.tier),["A","B"]);
- assert.equal(resumoGovernanca(conta([],true),null).editorial,"Somente leitura autorizada");
+ assert.equal(resumoGovernanca(conta([],true),null).editorial,"Publicação autorizada");
+ assert.equal(resumoGovernanca(conta(["Administracao"]),null).escopo,"Toda a empresa e setores");
  assert.equal(resumoGovernanca(conta(["Marketing"]),gestor,{moduloWiki:false}).editorial,"Módulo restrito");
  assert.deepEqual(resumoGovernanca(conta([],true),diretoria,{bloqueado:true}).niveis,[]);
  assert.deepEqual(resumoGovernanca({...conta(),is_active:false},gestor).niveis,[]);
@@ -49,7 +50,18 @@ test("11.01: consulta administrativa e Wiki refletem autoridade independente",as
  }
  assert.equal((await admin.get(rota+ids["tier-gestor"])).status,403);
  const base={setor:"todos",categoria:"procedimento",titulo:"Manual fictício da governança",conteudo:"Procedimento sintético para testar a autoridade editorial.",confirmar:"1"};
- for(const nav of [sup,admin,leitor,dev])assert.equal((await nav.post("/conhecimento/novo/",base)).status,403);
+ for(const nav of [leitor,dev])assert.equal((await nav.post("/conhecimento/novo/",base)).status,403);
+ for(const nav of [sup,admin]){
+  assert.match((await nav.get("/conhecimento/")).texto,/Publicar novo artigo/);
+  const institucional=await nav.post("/conhecimento/novo/",{...base,titulo:"Manual administrativo institucional"});assert.equal(institucional.status,303);
+  const setorial=await nav.post("/conhecimento/novo/",{...base,setor:"ti",titulo:"Manual administrativo TI"});assert.equal(setorial.status,303);
+  assert.equal((await nav.get(setorial.local)).status,200);
+  assert.equal((await nav.post(setorial.local+"editar/",{...base,versao:"1",titulo:"Manual administrativo TI revisado"})).status,303);
+  assert.equal((await nav.post(setorial.local+"restaurar/",{origem:"1",versao:"2",confirmar:"1"})).status,303);
+  assert.equal((await nav.post("/conhecimento/novo/",{...base,setor:"inexistente"})).status,403);
+  assert.equal((await nav.post("/conhecimento/novo/",base,{comCsrf:false})).status,403);
+  assert.equal((await nav.get("/conhecimento/revisoes/")).status,403);
+ }
  const r=await gestor.post("/conhecimento/novo/",base);assert.equal(r.status,303);
  const id=Number(r.local.split("/").filter(Boolean).at(-1));
  assert.equal((await s.banco.um("SELECT setor FROM core_zen_conhecimento WHERE id=?",[id])).setor,"financeiro");
