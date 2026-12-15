@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "parciais/_wiki_editor.html" import editor_wiki %}
+{% block estilos %}<link rel="stylesheet" href="{{ estatico('css/corporativo.css') }}"><link rel="stylesheet" href="{{ estatico('css/wiki.css') }}">{% endblock %}
+{% block conteudo %}{% set modulo_shell="Biblioteca" %}{% set modulo_atual="wiki" %}{% include "parciais/_modulo-nav.html" %}
+<div class="zen-quick"><a class="btn zen-action-secondary" href="/conhecimento/revisoes/">Voltar às revisões</a></div>
+<section class="panel"><header><h2>{{ r.titulo }}</h2></header><div class="body">
+<p class="tip">{{ setor_nome }} · {{ categorias[r.categoria] }} · {{ "Aguardando revisão" if r.estado == "pendente" else ("Devolvido" if r.estado == "devolvido" else "Publicado") }} · Envio #{{ r.id }}</p>
+{% if r.anterior_id %}<p><a href="/conhecimento/revisoes/{{ r.anterior_id }}/">Tentativa anterior</a></p>{% endif %}
+<div class="wiki-render">{{ conteudo_renderizado | safe }}</div>
+{% if r.motivo %}<p><strong>Parecer:</strong> {{ r.motivo }}</p>{% endif %}
+{% if r.artigo_id %}<p><a href="/conhecimento/{{ r.artigo_id }}/">Consultar artigo publicado</a></p>{% endif %}
+{% if r.reenviado %}<p class="tip">Há uma tentativa posterior.</p>{% endif %}
+</div></section>
+{% if r.pode_decidir %}<section class="panel"><header><h2>Decisão editorial</h2></header><div class="body">
+<form method="post" action="/conhecimento/revisoes/{{ r.id }}/decidir/" class="corp-form"><input type="hidden" name="_csrf" value="{{ csrf }}"><label class="field"><span>Parecer (obrigatório ao devolver, mínimo de 10 caracteres)</span><textarea name="motivo" maxlength="1000" rows="4"></textarea></label><label><input type="checkbox" name="confirmar" value="1" required> Confirmo minha decisão sobre esta versão</label><div class="wiki-form-actions"><button class="btn primary" name="acao" value="aprovar" type="submit">Aprovar e publicar</button><button class="btn zen-action-secondary" name="acao" value="devolver" type="submit">Devolver para correção</button></div></form>
+</div></section>{% endif %}
+{% if r.pode_reenviar %}<section class="panel"><header><h2>Corrigir e reenviar</h2></header><div class="body"><form method="post" action="/conhecimento/revisoes/{{ r.id }}/reenviar/" class="corp-form"><input type="hidden" name="_csrf" value="{{ csrf }}">
+<label class="field"><span>Categoria</span><select name="categoria">{% for id,nome in categorias %}<option value="{{ id }}" {% if r.categoria == id %}selected{% endif %}>{{ nome }}</option>{% endfor %}</select></label>
+<label class="field"><span>Página principal (opcional)</span><select name="pai_id"><option value="">Artigo independente</option>{% for a in candidatos %}<option value="{{ a.id }}" {% if r.pai_id == a.id %}selected{% endif %}>{{ a.titulo }}</option>{% endfor %}</select></label>
+<label class="field"><span>Título</span><input name="titulo" value="{{ r.titulo }}" minlength="5" maxlength="140" required></label>
+{{ editor_wiki(r.conteudo,"wiki-reenvio") }}
+<label><input type="checkbox" name="confirmar" value="1" required> Confirmo o reenvio para revisão</label><button type="submit" class="btn primary">Reenviar</button></form></div></section>{% endif %}
+<script type="module" src="{{ estatico('js/wiki-editor.js') }}"></script>
+{% endblock %}

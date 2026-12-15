@@ -62,19 +62,21 @@ try{
  await origin.inserir("core_onboarding_pessoal",{usuario_id:admin,etapa:"perfil"},{retorno:null});
  await origin.inserir("core_notificacao_preferencia",{usuario_id:admin,silencio_ate:instante+3600000,agrupar:0},{retorno:null});
  const aviso=await origin.inserir("core_notificacao",{usuario_id:admin,tipo:"agenda",texto:"Aviso sintético adiado",link:"/agenda/",lida:0,criado_em:stamp,adiada_ate:instante+3600000});
+ const revisao=await origin.inserir("core_wiki_revisao",{setor:"ti",autor_id:admin,categoria:"procedimento",titulo:"Submissão sintética de recuperação",conteudo:"Snapshot editorial fictício para restaurar.",estado:"devolvido",criado_em:stamp,decisor_id:membro,decidido_em:stamp,motivo:"Revisar conteúdo sintético."});
  const dadosNovos=async b=>Promise.all([
   b.um("SELECT * FROM core_zen_conhecimento WHERE id=?",[artigo]),
   b.consultar("SELECT * FROM core_zen_conhecimento_versao WHERE artigo_id=? ORDER BY versao",[artigo]),
   b.consultar("SELECT * FROM core_zen_conhecimento_leitura WHERE artigo_id=? ORDER BY versao,usuario_id",[artigo]),
   b.um("SELECT * FROM core_onboarding_pessoal WHERE usuario_id=? AND etapa='perfil'",[admin]),
   b.um("SELECT * FROM core_notificacao_preferencia WHERE usuario_id=?",[admin]),
-  b.um("SELECT * FROM core_notificacao WHERE id=?",[aviso])
+  b.um("SELECT * FROM core_notificacao WHERE id=?",[aviso]),
+  b.um("SELECT * FROM core_wiki_revisao WHERE id=?",[revisao])
  ]);
  const estadoNovos=await dadosNovos(origin);
  assert.equal(estadoNovos[1].length,2);assert.equal(estadoNovos[2].length,1);assert.ok(estadoNovos.every(Boolean));
  const perfil=await dadosProprios(origin,admin);
  const sessao=await criarSessao(origin,configSessao,admin,"CI sintético");
- const tabelas=["auth_user","core_corp_demanda","core_corp_perfil","migracoes_node","core_automacao_regra","core_automacao_simulacao","core_automacao_recorrencia","core_automacao_ocorrencia","core_corp_lembrete","core_notificacao","core_auditoria","core_perfil_aniversario","core_ti_chamado","core_ti_evento","sessoes","core_zen_conhecimento","core_zen_conhecimento_versao","core_zen_conhecimento_leitura","core_zen_conhecimento_rascunho","core_cartao_dependencia","core_notificacao_preferencia","core_onboarding_pessoal"];
+ const tabelas=["auth_user","core_corp_demanda","core_corp_perfil","migracoes_node","core_automacao_regra","core_automacao_simulacao","core_automacao_recorrencia","core_automacao_ocorrencia","core_corp_lembrete","core_notificacao","core_auditoria","core_perfil_aniversario","core_ti_chamado","core_ti_evento","sessoes","core_zen_conhecimento","core_zen_conhecimento_versao","core_zen_conhecimento_leitura","core_zen_conhecimento_rascunho","core_cartao_dependencia","core_notificacao_preferencia","core_onboarding_pessoal","core_org_setor_oficial","core_wiki_editor","core_wiki_revisao"];
  const count=async b=>Promise.all(tabelas.map(async table=>Number((await b.um("SELECT COUNT(*) AS n FROM "+table)).n)));
  const expected=await count(origin);assert.equal(expected[1],51);assert.ok(expected[0]>=10);await origin.fechar();origin=null;
  const dump=call(["pg_dump","-U","central","--format=custom","--no-owner","--no-acl",src]);const attachment=Buffer.from("Anexo sintético independente para verificar integridade.");

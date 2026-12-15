@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block conteudo %}{% set modulo_shell="Biblioteca" %}{% set modulo_atual="wiki" %}{% include "parciais/_modulo-nav.html" %}
+<div class="zen-quick"><a class="btn zen-action-secondary" href="/conhecimento/">Voltar à WikiZen</a></div>
+<section class="panel"><header><h2>Revisões editoriais</h2></header><div class="body">
+<p class="tip">Últimas 100 submissões do seu escopo. Os envios ainda não publicados não aparecem na biblioteca ou na busca geral.</p>
+{% for r in lista %}<div class="zen-day-row"><a href="/conhecimento/revisoes/{{ r.id }}/"><b>{{ r.titulo }}</b></a><small>{{ r.setor_nome }} · {{ "Aguardando revisão" if r.estado == "pendente" else ("Devolvido" if r.estado == "devolvido" else "Publicado") }} · {{ r.criado_em | data("d/m/Y H:i") }}</small></div>{% else %}<p class="empty">Nenhuma submissão disponível.</p>{% endfor %}
+</div></section>
+{% endblock %}

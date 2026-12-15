@@ -607,6 +607,14 @@ export const MIGRACOES = [
       "CREATE INDEX idx_wiki_editor_usuario ON core_wiki_editor(usuario_id)"
     ]);
   }},
+  {id:"0087_wiki_revisoes",descricao:"Submissões editoriais versionadas por tentativa, com decisão e vínculo de publicação.",async aplicar(tx){
+    const pk=tx.dialeto==="sqlite"?"INTEGER PRIMARY KEY AUTOINCREMENT":"SERIAL PRIMARY KEY";
+    await tx.executarDdl([
+      "CREATE TABLE core_wiki_revisao (id "+pk+", setor varchar(30) NOT NULL, equipe_id integer REFERENCES core_equipe(id) ON DELETE SET NULL, autor_id integer REFERENCES auth_user(id) ON DELETE SET NULL, anterior_id integer UNIQUE REFERENCES core_wiki_revisao(id) ON DELETE SET NULL, pai_id integer REFERENCES core_zen_conhecimento(id) ON DELETE SET NULL, categoria varchar(20) NOT NULL CHECK(categoria IN ('procedimento','politica','treinamento','onboarding')), titulo varchar(140) NOT NULL, conteudo text NOT NULL, estado varchar(15) NOT NULL DEFAULT 'pendente' CHECK(estado IN ('pendente','devolvido','publicado')), criado_em text NOT NULL, decisor_id integer REFERENCES auth_user(id) ON DELETE SET NULL, decidido_em text, motivo text, artigo_id integer UNIQUE REFERENCES core_zen_conhecimento(id) ON DELETE SET NULL)",
+      "CREATE INDEX idx_wiki_revisao_setor ON core_wiki_revisao(setor,estado,id)",
+      "CREATE INDEX idx_wiki_revisao_autor ON core_wiki_revisao(autor_id,id)"
+    ]);
+  }},
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

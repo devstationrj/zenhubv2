@@ -4,6 +4,7 @@ import { podeGerirWiki,podePublicarWiki,resumoGovernanca,perfilEditorial,podeRas
 import {renderWikiMarkdown} from "../../../frontend/static/js/wiki-markdown.js";
 import { idDe,naoEncontrado } from "./comum.js";
 import { registrarAuditoriaPersistente } from "../auditoria.js";
+import {listarRevisoesWiki,detalheRevisaoWiki,enviarRevisaoWiki,decidirRevisaoWiki} from "../../dominio/wiki-revisao.js";
 import { SETORES,nomeSetor } from "../../dominio/corporativo.js";
 const categorias={procedimento:"Procedimento",politica:"Política interna",treinamento:"Treinamento",onboarding:"Onboarding"};
 const ler=(p,a)=>a.setor==="todos"||p?.setor===a.setor||p?.papel==="diretoria";
@@ -34,7 +35,7 @@ const modelos={
 };
 export function registrarConhecimento(app,{banco,registrar}){
  const auth=[exigirAba("mural"),async(req,res,next)=>{req.wikiPerfil=await perfilEditorial(banco,req.corp,req.usuario.id);next();}];
- const dados=req=>({aba:"conhecimento",titulo:"Conhecimento",categorias,setores:SETORES,pode_publicar:podeGerirWiki(req.wikiPerfil),pode_rascunhar:podeRascunharWiki(req.wikiPerfil),pode_delegar:SETORES.some(s=>podeDelegarWiki(req.wikiPerfil,s.id)),governanca:resumoGovernanca(req.usuario,req.wikiPerfil),diretoria:req.corp?.papel==="diretoria",setor:req.corp?.setor});
+ const dados=req=>({aba:"conhecimento",titulo:"Conhecimento",categorias,setores:SETORES,pode_publicar:podeGerirWiki(req.wikiPerfil),pode_rascunhar:podeRascunharWiki(req.wikiPerfil),pode_enviar:Boolean(req.wikiPerfil?.editorWiki),pode_delegar:SETORES.some(s=>podeDelegarWiki(req.wikiPerfil,s.id)),governanca:resumoGovernanca(req.usuario,req.wikiPerfil),diretoria:req.corp?.papel==="diretoria",setor:req.corp?.setor});
  app.get("/conhecimento/",auth,async(req,res)=>{
   const p=req.wikiPerfil,q=texto(req.query.q,100),filtroSetor=texto(req.query.setor,30),filtroCategoria=texto(req.query.categoria,20);
   const rows=await artigosConhecimentoVisiveis(banco,p,{incluirConteudo:Boolean(q)});
@@ -110,6 +111,39 @@ export function registrarConhecimento(app,{banco,registrar}){
   if(status!==303)return res.sendStatus(status);
   await registrarAuditoriaPersistente(banco,registrar,"administracao",acao==="conceder"?"wiki_editor_concedido":"wiki_editor_revogado",req.usuario.id,alvo);
   return res.redirect(303,"/conhecimento/editores/?setor="+setor);
+ });
+ app.get("/conhecimento/revisoes/",auth,async(req,res)=>{
+  const lista=await listarRevisoesWiki(banco,req.wikiPerfil,req.usuario.id);
+  if(!lista)return res.sendStatus(403);
+  res.set("Cache-Control","private, no-store");
+  return res.renderizar("paginas/wiki-revisoes.html",{...dados(req),titulo:"Revisões WikiZen",lista:lista.map(r=>({...r,setor_nome:nomeSetor(r.setor)}))});
+ });
+ app.post("/conhecimento/revisoes/enviar/",auth,async(req,res)=>{
+  const r=await enviarRevisaoWiki(banco,{uid:req.usuario.id,body:req.body});
+  if(r.status!==303)return res.sendStatus(r.status);
+  await registrarAuditoriaPersistente(banco,registrar,"administracao","wiki_revisao_enviada",req.usuario.id,r.id);
+  return res.redirect(303,"/conhecimento/revisoes/"+r.id+"/");
+ });
+ app.get("/conhecimento/revisoes/:id/",auth,async(req,res)=>{
+  const id=idDe(req.params.id),r=id?await detalheRevisaoWiki(banco,req.wikiPerfil,req.usuario.id,id):null;
+  if(!r)return naoEncontrado(res);
+  const candidatos=r.pode_reenviar?(await artigosConhecimentoVisiveis(banco,req.wikiPerfil)).filter(a=>a.setor===r.setor&&a.pai_id==null):[];
+  res.set("Cache-Control","private, no-store");
+  return res.renderizar("paginas/wiki-revisao-detalhe.html",{...dados(req),titulo:"Revisão editorial",r,candidatos,setor_nome:nomeSetor(r.setor),conteudo_renderizado:renderWikiMarkdown(r.conteudo)});
+ });
+ app.post("/conhecimento/revisoes/:id/reenviar/",auth,async(req,res)=>{
+  const id=idDe(req.params.id);if(!id)return naoEncontrado(res);
+  const r=await enviarRevisaoWiki(banco,{uid:req.usuario.id,body:req.body,anterior:id});
+  if(r.status!==303)return res.sendStatus(r.status);
+  await registrarAuditoriaPersistente(banco,registrar,"administracao","wiki_revisao_reenviada",req.usuario.id,r.id);
+  return res.redirect(303,"/conhecimento/revisoes/"+r.id+"/");
+ });
+ app.post("/conhecimento/revisoes/:id/decidir/",auth,async(req,res)=>{
+  const id=idDe(req.params.id);if(!id)return naoEncontrado(res);
+  const r=await decidirRevisaoWiki(banco,{uid:req.usuario.id,id,acao:req.body.acao,motivo:req.body.motivo,confirmar:req.body.confirmar});
+  if(r.status!==303)return res.sendStatus(r.status);
+  await registrarAuditoriaPersistente(banco,registrar,"administracao",r.artigo?"wiki_revisao_publicada":"wiki_revisao_devolvida",req.usuario.id,id);
+  return res.redirect(303,"/conhecimento/revisoes/"+id+"/");
  });
  app.get("/conhecimento/:pk/",auth,async(req,res)=>{
   const id=idDe(req.params.pk),a=id?await banco.um(sql+" WHERE a.id=? AND a.arquivado=0",[id]):null;
