@@ -1,0 +1,3 @@
+# 11.08 — Confirmações de leitura e conformidade documental
+
+Base 11.07 91adb03 homologada. Painel por setor exclusivo da Diretoria e liderança oficial, vinculado à central editorial. Denominador: contas ativas com setor vigente e acesso ao módulo Wiki (inclui líderes e autores; exclui contas TV, provisórias, inativas e sem acesso), multiplicado pelos manuais ativos setoriais e institucionais. Confirmações somente da versão vigente. Sem documentos ou pessoas elegíveis a taxa é indefinida. Detalhamento por manual e pessoa, sem conteúdo privado de submissões, exportação ou ranking nesta etapa. Não mede compreensão, SLA ou conformidade legal. Sem novas migrações/dependências. Testes integrados e HML obrigatórios; PROD NO-GO.

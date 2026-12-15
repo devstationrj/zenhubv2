@@ -69,3 +69,6 @@
 .wiki-central a:not(.btn){color:var(--accent-ink);text-decoration:underline}
 @media(max-width:850px){.wiki-central-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:520px){.wiki-central-kpis{grid-template-columns:minmax(0,1fr);gap:8px}.wiki-central-kpi{grid-template-columns:minmax(0,1fr) auto;align-items:center}.wiki-central-nav .btn,.wiki-central-filtros .btn{min-height:44px}.wiki-central-nav .btn{flex:1 1 140px}}
+
+/* 11.08: conformidade documental, detalhes nativos e responsivos. */
+.wiki-conformidade-item{padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.wiki-conformidade-item summary{cursor:pointer;min-height:44px}.wiki-conformidade-item summary span{font-weight:600}.wiki-conformidade-item summary small{display:block;color:var(--muted);margin-block-start:4px}.wiki-conformidade-item progress{accent-color:var(--accent-ink);max-width:100%}.wiki-conformidade-item li{margin:6px 0}.wiki-conformidade-item summary:focus-visible{outline:2px solid var(--ink);outline-offset:2px}

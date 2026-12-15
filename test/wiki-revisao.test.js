@@ -129,4 +129,22 @@ test("11.04: snapshot editorial, devolução, reenvio e aprovação única com i
  const novaDireta=await lider.post("/conhecimento/novo/",{...doc,setor:"financeiro",titulo:"Manual direto 1107"});assert.equal(novaDireta.status,303);
  assert.equal((await avisos(ids["rev-leitor"])).filter(x=>x.link===novaDireta.local).length,1);
  assert.equal((await avisos(ids["rev-fora"])).filter(x=>x.link===novaDireta.local).length,0);
+ // 11.08: apenas o setor atual e as versões vigentes entram na taxa.
+ const conformidade="/conhecimento/conformidade/";
+ for(const nav of [sup,editor,leitor,fora])assert.equal((await nav.get(conformidade)).status,403);
+ assert.equal((await lider.get(conformidade+"?setor=cadastro")).status,403);
+ assert.equal((await dir.get(conformidade+"?setor=cadastro")).status,200);
+ const painel=await lider.get(conformidade);assert.equal(painel.status,200);
+ assert.match(painel.texto,/data-wiki-conformidade="pessoas">3</);
+ assert.match(painel.texto,/data-wiki-conformidade="documentos">2</);
+ assert.match(painel.texto,/data-wiki-conformidade="esperadas">6</);
+ assert.match(painel.texto,/data-wiki-conformidade="lidas">1</);
+ assert.match(painel.texto,/data-wiki-conformidade="pendentes">5</);
+ assert.doesNotMatch(painel.texto,/rev-fora/);
+ assert.match(painel.texto,/rev-leitor/);
+ assert.equal((await leitor.post(novaDireta.local+"leitura/",{versao:"1"})).status,303);
+ assert.match((await lider.get(conformidade)).texto,/data-wiki-conformidade="lidas">2</);
+ assert.equal((await lider.post(novaDireta.local+"editar/",{...doc,versao:"1",titulo:"Manual direto revisado 1108"})).status,303);
+ assert.match((await lider.get(conformidade)).texto,/data-wiki-conformidade="lidas">1</);
+
 });

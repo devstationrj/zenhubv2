@@ -4,7 +4,7 @@ import {agoraParaBanco} from "./tempo.js";
 import {carregarUsuario} from "./contas.js";
 import {abasDaConta,abasLiberadas,veAba} from "./configuracao.js";
 const textos={pendente:"Uma submissão WikiZen aguarda revisão editorial.",devolvido:"Sua submissão WikiZen foi devolvida para correção.",publicado:"Sua submissão WikiZen foi aprovada e publicada."};
-async function perfilComAcesso(b,uid,{leitura=false}={}){
+export async function perfilComAcesso(b,uid,{leitura=false}={}){
  const u=await carregarUsuario(b,uid);
  if(!u?.is_active||u.senha_provisoria||await b.um("SELECT usuario_id FROM core_insights_tv WHERE usuario_id=?",[uid]))return null;
  if(!veAba(u,"mural",await abasDaConta(b,u,await abasLiberadas(b))))return null;

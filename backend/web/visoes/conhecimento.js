@@ -6,6 +6,7 @@ import { idDe,naoEncontrado } from "./comum.js";
 import { registrarAuditoriaPersistente } from "../auditoria.js";
 import {listarRevisoesWiki,detalheRevisaoWiki,enviarRevisaoWiki,decidirRevisaoWiki} from "../../dominio/wiki-revisao.js";
 import {criarAvisosLeituraWiki} from "../../dominio/wiki-avisos.js";
+import {conformidadeWiki} from "../../dominio/wiki-conformidade.js";
 import { SETORES,nomeSetor } from "../../dominio/corporativo.js";
 const categorias={procedimento:"Procedimento",politica:"Política interna",treinamento:"Treinamento",onboarding:"Onboarding"};
 const ler=(p,a)=>a.setor==="todos"||p?.setor===a.setor||p?.papel==="diretoria";
@@ -160,6 +161,16 @@ export function registrarConhecimento(app,{banco,registrar,hub}){
   emitirAvisos(r);
   await registrarAuditoriaPersistente(banco,registrar,"administracao",r.artigo?"wiki_revisao_publicada":"wiki_revisao_devolvida",req.usuario.id,id);
   return res.redirect(303,"/conhecimento/revisoes/"+id+"/");
+ });
+ app.get("/conhecimento/conformidade/",auth,async(req,res)=>{
+  const opcoes=SETORES.filter(s=>podeDelegarWiki(req.wikiPerfil,s.id));
+  if(!opcoes.length)return res.sendStatus(403);
+  const setor=req.query.setor??opcoes[0].id;
+  if(typeof setor!=="string"||!opcoes.some(s=>s.id===setor))return res.sendStatus(403);
+  const painel=await conformidadeWiki(banco,req.wikiPerfil,setor);
+  if(painel.status!==200)return res.sendStatus(painel.status);
+  res.set("Cache-Control","private, no-store");
+  return res.renderizar("paginas/wiki-conformidade.html",{...dados(req),...painel,titulo:"Conformidade documental",opcoes,setor_nome:nomeSetor(setor)});
  });
  app.get("/conhecimento/:pk/",auth,async(req,res)=>{
   const id=idDe(req.params.pk),a=id?await banco.um(sql+" WHERE a.id=? AND a.arquivado=0",[id]):null;
