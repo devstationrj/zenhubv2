@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {liberarAba} from "../backend/dominio/configuracao.js";
+import {aplicarRegraDoSetor} from "../backend/dominio/superusuario-setor.js";
 import {subir} from "./apoio-web.js";
 test("06.2: menu institucional conserva escopo e rotas de Marketing e TI",async t=>{
  const s=await subir();t.after(()=>s.encerrar());
@@ -9,6 +10,8 @@ test("06.2: menu institucional conserva escopo e rotas de Marketing e TI",async 
  for(const [login,setor,papel] of perfis){
   const id=await s.criarConta(login,"Marketing",{pessoa:login,superusuario:papel==="diretoria"});
   await s.banco.inserir("core_corp_perfil",{usuario_id:id,setor,papel},{retorno:null});
+  // Quem está em T.I. é superusuário e vê todos os setores (17/12/2026): a conta de teste passa pela mesma regra do portal.
+  if(setor==="ti")assert.equal(await aplicarRegraDoSetor(s.banco,id),"promovida");
   if(login==="nav-ti")await s.banco.inserir("core_ti_acesso",{usuario_id:id,setor:"suporte"},{retorno:null});
   const b=s.navegador();await b.entrar(login);browsers[login]=b;
  }
@@ -31,11 +34,11 @@ test("06.2: menu institucional conserva escopo e rotas de Marketing e TI",async 
   assert.ok(!html.includes('href="/trabalho/?aba=nova"'));
   assert.match(html,/href="\/chamados\/\?aba=meus"/);
   assert.equal(html.includes("data-operacao-chamados"),["nav-ti","nav-dir"].includes(login));
-  assert.equal(html.includes('aria-label="Marketing"'),["nav-mkt","nav-dir"].includes(login));
+  assert.equal(html.includes('aria-label="Marketing"'),["nav-mkt","nav-dir","nav-ti"].includes(login));
   const trabalho=await b.get("/trabalho/");assert.equal(trabalho.status,200);assert.match(menu(trabalho.texto),/href="\/demandas\/" title="Minhas demandas"\s+aria-current="location"/);assert.match(trabalho.texto,/data-module-nav="Trabalho"/);
-  const marketing=await b.get("/marketing/");assert.equal(marketing.status,["nav-mkt","nav-dir"].includes(login)?302:404);
+  const marketing=await b.get("/marketing/");assert.equal(marketing.status,["nav-mkt","nav-dir","nav-ti"].includes(login)?302:404);
   if(marketing.status===302){assert.equal(marketing.local,"/metricas/");const m=await b.get(marketing.local);assert.match(m.texto,/data-metricas-palco/);assert.match(menu(m.texto),/data-shell-group="Marketing"\s+open/);}
-  assert.equal((await b.get("/metricas/")).status,["nav-mkt","nav-dir"].includes(login)?200:404);
+  assert.equal((await b.get("/metricas/")).status,["nav-mkt","nav-dir","nav-ti"].includes(login)?200:404);
   assert.equal((await b.get("/insights/")).status,200);
   const meus=await b.get("/chamados/?aba=meus");assert.equal(meus.status,200);
   assert.match(menu(meus.texto),/title="Meus chamados"\s+aria-current="page"/);
@@ -57,10 +60,13 @@ test("07.9: superusuário de Administração da demo vê Marketing sem ampliar a
   ["mkt-demo-admin",true,null,"administracao","Administracao"],
   ["mkt-ti-admin",true,"ti","colaborador","Administracao"],
   ["mkt-admin-comum",false,null,"administracao","Administracao"],
-  ["mkt-ti-comum",false,"ti","colaborador","Marketing"],
+  ["mkt-fin-comum",false,"financeiro","colaborador","Marketing"],
+  // T.I. é a exceção: o setor faz da conta um superusuário, e ela passa a ver Marketing.
+  ["mkt-ti-setor",true,"ti","colaborador","Marketing"],
  ]){
-  const id=await s.criarConta(login,grupo,{superusuario});
+  const id=await s.criarConta(login,grupo,{superusuario:superusuario&&login!=="mkt-ti-setor"});
   await s.banco.inserir("core_corp_perfil",{usuario_id:id,setor,papel},{retorno:null});
+  if(login==="mkt-ti-setor")assert.equal(await aplicarRegraDoSetor(s.banco,id),"promovida");
   const b=s.navegador();await b.entrar(login);
   const inicio=await b.get("/meu-dia/");assert.equal(inicio.status,200,login);
   const menu=inicio.texto.match(/<nav class="navtopo-abas"[\s\S]*?<\/nav>/)?.[0]||"";

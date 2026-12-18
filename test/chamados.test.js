@@ -95,7 +95,8 @@ test("abas nativas, filas restritas por área, problema e histórico",async(t)=>
 test("fluxo revisado: categoria, prints privados, impacto, responsável e feedback",async t=>{
  const s=await subir();t.after(()=>s.encerrar());
  const n={};
- for(const [login,setor] of [["usuario","financeiro"],["tecnico","ti"],["tecnico2","ti"],["outro","cadastro"]]){
+ // tecnico2 é prestador de fora de T.I.: quem é de T.I. é gestão e poderia resolver o chamado de outro.
+ for(const [login,setor] of [["usuario","financeiro"],["tecnico","ti"],["tecnico2","sucesso"],["outro","cadastro"]]){
   const id=await s.criarConta(login,"Marketing",{pessoa:login});
   await s.banco.inserir("core_corp_perfil",{usuario_id:id,setor,papel:"colaborador"},{retorno:null});
   if(login==="tecnico"||login==="tecnico2")await s.banco.inserir("core_ti_acesso",{usuario_id:id,setor:"infraestrutura"},{retorno:null});
@@ -134,7 +135,8 @@ test("fluxo revisado: categoria, prints privados, impacto, responsável e feedba
  assert.match((await n.usuario.get(path)).texto,/4 de 5/);
 });
 
-test("fila exige concessão explícita; cargo TI, gestor e administrador comum não liberam operação",async t=>{
+// Desde 18/12/2026 todo o pessoal de T.I. opera a fila da empresa toda; fora de T.I., segue a concessão explícita.
+test("fila exige concessão explícita fora de T.I.; gestor e administrador comum não liberam operação",async t=>{
  const s=await subir();t.after(()=>s.encerrar());
  const n={},ids={};
  for(const [login,grupo,setor,papel,superusuario] of [["sup","Administracao","ti","desenvolvimento",true],["ti-leitor","Marketing","ti","colaborador",false],["ti-gestor","Marketing","ti","gestor",false],["admin-leitor","Administracao","financeiro","gestor",false],["diretor-leitor","Diretoria",null,"diretoria",false],["sol","Marketing","financeiro","colaborador",false]]){
@@ -145,7 +147,13 @@ test("fila exige concessão explícita; cargo TI, gestor e administrador comum n
  const dados={tipo:"incidente",categoria:"internet",impacto_informado:"medio",titulo:"Conexão exclusiva do teste",descricao:"Falha de conectividade na área financeira."};
  const r=await n.sol.post("/chamados/novo/",dados);assert.equal(r.status,302);
  const path=r.local;
- for(const nome of ["ti-leitor","ti-gestor","admin-leitor","diretor-leitor"]){
+ for(const nome of ["ti-leitor","ti-gestor"]){
+  const b=n[nome];
+  assert.match((await b.get("/chamados/")).texto,/data-operacao-chamados/,nome+": quem é de T.I. vê a operação");
+  assert.match((await b.get("/chamados/fila/?aba=pendentes")).texto,/Conexão exclusiva do teste/,nome+": a fila da empresa toda, sem concessão");
+  assert.equal((await b.get(path)).status,200,nome);
+ }
+ for(const nome of ["admin-leitor","diretor-leitor"]){
   const b=n[nome];
   assert.doesNotMatch((await b.get("/chamados/")).texto,/data-operacao-chamados/);
   for(const aba of ["pendentes","andamento","problemas","indicadores","permissoes"])assert.equal((await b.get("/chamados/?aba="+aba)).status,403);
@@ -160,18 +168,18 @@ test("fila exige concessão explícita; cargo TI, gestor e administrador comum n
  }
  assert.doesNotMatch((await n.sol.get(path)).texto,/Assumir chamado|Operação do atendimento|Salvar classificação|Nota interna/);
  assert.equal((await n.sol.post(path+"atualizar/",{acao:"assumir"})).status,403);
- const grant={usuario_id:String(ids["ti-leitor"]),setor:"infraestrutura"};
+ const grant={usuario_id:String(ids["admin-leitor"]),setor:"infraestrutura"};
  assert.equal((await n.sup.post("/chamados/permissoes/",{...grant,acao:"conceder"})).status,302);
- assert.match((await n["ti-leitor"].get("/chamados/?aba=pendentes")).texto,/Conexão exclusiva do teste/);
+ assert.match((await n["admin-leitor"].get("/chamados/?aba=pendentes")).texto,/Conexão exclusiva do teste/);
  const pesquisa="/busca/?q="+encodeURIComponent(dados.titulo);
- const autorizado=await n["ti-leitor"].get(pesquisa);
+ const autorizado=await n["admin-leitor"].get(pesquisa);
  assert.equal(autorizado.status,200);
  assert.ok(autorizado.texto.includes('href="'+path+'"'));
  assert.ok(autorizado.texto.includes("<b>"+dados.titulo+"</b>"));
- assert.equal((await n["ti-leitor"].post(path+"atualizar/",{acao:"assumir"})).status,302);
+ assert.equal((await n["admin-leitor"].post(path+"atualizar/",{acao:"assumir"})).status,302);
  assert.equal((await n.sup.post("/chamados/permissoes/",{...grant,acao:"revogar"})).status,302);
- assert.equal((await n["ti-leitor"].get(path)).status,404);
- const semAcesso=await n["ti-leitor"].get(pesquisa);
+ assert.equal((await n["admin-leitor"].get(path)).status,404);
+ const semAcesso=await n["admin-leitor"].get(pesquisa);
  assert.equal(semAcesso.status,200);
  assert.ok(!semAcesso.texto.includes('href="'+path+'"'));
  assert.ok(!semAcesso.texto.includes("<b>"+dados.titulo+"</b>"));

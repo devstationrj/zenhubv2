@@ -80,3 +80,31 @@ test("Release limpa: inspeção SQLite preserva banco e impede conteúdo demo an
   assert.equal((await b.um("SELECT COUNT(*) AS n FROM auth_user")).n,2);
  }finally{await b.fechar();}
 });
+
+// Homologação no mesmo servidor, num subdomínio com hml (18/12/2026; scripts/instalar-hml.sh).
+test("HML: aceita só o que é dela (endereço, banco e pasta com hml) e nada da produção",()=>{
+ const hml={ZEN_AMBIENTE:"hml",DEBUG:"False",SECRET_KEY:"h".repeat(48),ZEN_PUBLIC_ORIGIN:"https://hml.zen.example",ALLOWED_HOSTS:"hml.zen.example",DATABASE_URL:"postgres://central_hml:fixture@127.0.0.1:5432/central_hml",MEDIA_ROOT:"/var/lib/central-hml/media"};
+ assert.equal(validar(hml),"hml");
+ assert.equal(validar(hml,{entrada:"cli",comando:"migrar"}),"hml");
+ assert.equal(validar({...hml,ZEN_PUBLIC_ORIGIN:"https://central-hml.zen.example",ALLOWED_HOSTS:"central-hml.zen.example"}),"hml");
+ for(const [patch,erro] of [
+  [{DEBUG:"True"},/DEBUG/],
+  [{ZEN_PUBLIC_ORIGIN:"",ALLOWED_HOSTS:"hml.zen.example"},/ZEN_PUBLIC_ORIGIN/],
+  [{ZEN_PUBLIC_ORIGIN:"https://central.zen.example",ALLOWED_HOSTS:"central.zen.example"},/hml no endereço/],
+  [{ZEN_PUBLIC_ORIGIN:"https://html.zen.example",ALLOWED_HOSTS:"html.zen.example"},/hml no endereço/],
+  [{ALLOWED_HOSTS:"hml.zen.example,central.zen.example"},/ALLOWED_HOSTS/],
+  [{DATABASE_URL:"postgres://central:fixture@127.0.0.1:5432/central"},/hml no nome/],
+  [{DATABASE_URL:"postgres://central:fixture@127.0.0.1:5432/central_hml"},/hml no nome/],
+  [{DATABASE_URL:"sqlite:///hml.sqlite3"},/PostgreSQL/],
+  [{ZEN_PROD_DB_HOST:"127.0.0.1",ZEN_PROD_DB_NAME:"central",ZEN_PROD_DB_USER:"central"},/PROD/],
+  [{MEDIA_ROOT:""},/MEDIA_ROOT/],
+  [{MEDIA_ROOT:"/var/data/media"},/MEDIA_ROOT/],
+  [{MEDIA_ROOT:"media-hml"},/MEDIA_ROOT/],
+  [{DEMO_PASSWORD:"fixture"},/demonstração/],
+  [{ZEN_HOMOLOGACAO:"1"},/homologação/],
+ ])assert.throws(()=>validar({...hml,...patch}),erro,JSON.stringify(patch));
+ // A entrada antiga (servidor-homologacao.js, demonstração no Render) continua bloqueada.
+ assert.throws(()=>validarAmbiente(hml,montarConfig(hml),{entrada:"hml"}),/release limpa/);
+ // E a produção continua recusando o endereço da homologação.
+ assert.throws(()=>validar({...prod,ZEN_PUBLIC_ORIGIN:"https://hml.zen.example",ALLOWED_HOSTS:"hml.zen.example"}),/homologação/);
+});

@@ -169,4 +169,31 @@ describe("chat", () => {
     await intruso.fechar();
     await membro.fechar();
   });
+
+  // Como no WhatsApp (18/12/2026): responder citando, sem reação no duplo clique.
+  test("responder cita a mensagem da mesma conversa; a apagada vira 'Mensagem apagada'", async () => {
+    await ana.post("/chat/1/enviar/", { texto: "Pergunta original sobre o relatório" }, fundo);
+    const original = await app.banco.um("SELECT id FROM core_mensagem WHERE texto = ?", ["Pergunta original sobre o relatório"]);
+    assert.equal((await caio.post("/chat/1/enviar/", { texto: "Resposta citando", responde_a: String(original.id) }, fundo)).status, 204);
+    const resposta = await app.banco.um("SELECT id, responde_a FROM core_mensagem WHERE texto = ?", ["Resposta citando"]);
+    assert.equal(Number(resposta.responde_a), original.id);
+    const tela = html((await ana.get("/chat/1/")).texto);
+    assert.match(tela, new RegExp('id="msg-' + original.id + '"'));
+    assert.match(tela, new RegExp('<a class="msg-citacao minha" href="#msg-' + original.id + '" data-ir-para="' + original.id + '"><b>Você</b><span>Pergunta original sobre o relatório</span></a>'));
+    assert.match(html((await caio.get("/chat/1/")).texto), /<a class="msg-citacao" href="#msg-\d+" data-ir-para="\d+"><b>Ana Lima<\/b>/);
+    assert.match(tela, /data-msg-menu/, "o ⌄ do balão");
+    assert.match(tela, /data-responder="\d+"/);
+    // Só se cita mensagem desta conversa; id inválido não grava nada.
+    const { conversa: direta } = await chat.criarGravacoesDoChat({ banco: app.banco, hub: { publicar() {}, publicarVarios() {} } }).abrirDireta({ id: contas.ana }, contas.caio).then((c) => ({ conversa: c }));
+    const idDireta = direta?.id ?? direta;
+    await ana.post(`/chat/${idDireta}/enviar/`, { texto: "Segredo da direta" }, fundo);
+    const daDireta = await app.banco.um("SELECT id FROM core_mensagem WHERE texto = ?", ["Segredo da direta"]);
+    assert.equal((await leitor.post("/chat/1/enviar/", { texto: "Citando outra conversa", responde_a: String(daDireta.id) }, fundo)).status, 422);
+    assert.equal((await leitor.post("/chat/1/enviar/", { texto: "Citando lixo", responde_a: "abc" }, fundo)).status, 422);
+    assert.ok(!(await app.banco.um("SELECT id FROM core_mensagem WHERE texto IN (?, ?)", ["Citando outra conversa", "Citando lixo"])));
+    // A original apagada: a resposta continua, com a citação no lugar.
+    const apagar = await ana.post(`/chat/mensagens/${original.id}/apagar/`, {}, fundo);
+    assert.ok([200, 204].includes(apagar.status), String(apagar.status));
+    assert.match(html((await caio.get("/chat/1/")).texto), /<div class="msg-citacao apagada">Mensagem apagada<\/div>/);
+  });
 });

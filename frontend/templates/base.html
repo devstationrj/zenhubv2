@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="{{ estatico('img/icone-180.png') }}">
   <link rel="icon" type="image/png" sizes="192x192" href="{{ estatico('img/icone-192.png') }}">
   {% if usuario %}<meta name="usuario-id" content="{{ usuario.id }}"><meta name="zen-silencio-ate" content="{{ silencio_ate or 0 }}">{% endif %}
-  <title>{{ titulo }} — Zen Plus</title>
+  <title>{% if ambiente_hml %}[HML] {% endif %}{{ titulo }} — Zen Plus</title>
   {# O tema (Dia, Noite ou Auto) entra antes do CSS, sem defer, para a página não piscar. #}
   <script src="{{ estatico('js/tema.js') }}"></script>
   {% if usuario and not senha_provisoria and not mfa_obrigatorio and ve_aba("chat") %}<script src="{{ estatico('js/chamada-toque.js') }}"></script>{% endif %}
@@ -38,6 +38,7 @@
   {% if paleta_css %}<style>{{ paleta_css | safe }}</style>{% endif %}
 </head>
 <body class="area-trabalho {% block classe_da_pagina %}{% endblock %}" data-area="{{ aba }}"{% if ajustes_imagens and ajustes_imagens != "{}" %} data-ajustes="{{ ajustes_imagens }}"{% endif %}>
+{% include "parciais/_faixa_hml.html" %}
 
 {% if usuario and not senha_provisoria and not mfa_obrigatorio %}
 {#
@@ -155,6 +156,7 @@
 {% if aba == "chat" %}<script src="{{ estatico('js/chat.js') }}" defer></script><script src="{{ estatico('js/grupo.js') }}" defer></script><script src="{{ estatico('js/menu-chat.js') }}" defer></script>{% endif %}
 {# O botão direito na esteira dos projetos e na aba Arquivos (menu-areas.js). #}
 {% if projeto or aba == "arquivos" %}<script src="{{ estatico('js/menu-areas.js') }}" defer></script>{% endif %}
+{% if aba == "zen_meu_dia" %}<script src="{{ estatico('js/inicio-ordem.js') }}" defer></script>{% endif %}
 {% if aba == "agenda" %}<script src="{{ estatico('js/agenda.js') }}" defer></script><script src="{{ estatico('js/menu-agenda.js') }}" defer></script>{% endif %}
 {% if aba == "influenciadores" %}<script src="{{ estatico('js/previa.js') }}" defer></script>{% endif %}
 {# O mosaico e a esteira do Mural (frontend/fonte/mural.jsx). #}

@@ -117,6 +117,8 @@ export function criarMotorDeTemplates(config) {
   });
 
   env.addGlobal("url", url);
+  // Homologação (ZEN_AMBIENTE=hml): toda página mostra a faixa e o [HML] no título.
+  env.addGlobal("ambiente_hml", config.ambiente === "hml");
 
   // Cache-busting sem numero manual: o endereco muda quando o arquivo muda.
   const versoes = new Map();

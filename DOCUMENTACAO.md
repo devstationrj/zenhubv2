@@ -75,6 +75,45 @@ futuro, ainda não implementado.
 - `Diretoria` — só lê. Acompanha números e agenda sem risco de apagar algo. (Os quadros
   das Demandas são a exceção: são de cada conta, e a regra deles é outra — ver abaixo.)
 
+**O setor de T.I. é superusuário** (17/12/2026, `dominio/superusuario-setor.js`): a conta com
+perfil setorial em T.I. recebe `is_superuser` ao entrar no setor e perde ao sair, e vê as
+demandas corporativas de todos os setores, como a Diretoria (`pleno`, em `dominio/corporativo.js`).
+`core_superusuario_setor` guarda quem recebeu a marca pelo setor; as contas do
+`criar-superusuario` (de socorro) não são marcadas e seguem superusuárias em qualquer setor.
+Duas travas: **só um superusuário põe alguém em T.I.** (senão qualquer administrador criaria
+superusuários escolhendo o setor) e **conta de exibição em TV nunca é promovida**. A migração
+`0090` promoveu quem já estava no setor. Efeito a conhecer: como superusuário tem a Gestão de
+TI nos chamados, as filas separadas (suporte, infraestrutura, segurança) deixam de restringir
+quem é do setor.
+
+**A fila de chamados é de todo o pessoal de T.I.** (18/12/2026, `papeisTI` em `dominio/chamados.js`):
+quem tem perfil setorial em T.I. opera a fila de toda a empresa (Gestão de TI), mesmo sem concessão
+por fila e mesmo antes de a conta virar superusuária. Também recebe os alertas de escalonamento
+(`dominio/escalonamento-ti.js`) e, no Insights, o painel da Gestão de TI. Fora de T.I. vale a
+concessão explícita de sempre (Permissões da fila). Conta de TV não opera a fila.
+
+**Início arrumável** (18/12/2026, `static/js/inicio-ordem.js`, migração `0091`): cada conta arrasta
+os cards do Início pelo cabeçalho (mouse) ou pela alça ⠿ (toque; no teclado, foco na alça e setas).
+A ordem fica em `core_preferenciavisao.ordem_inicio` (`POST /inicio/ordem/`); card novo entra depois
+dos arrumados; "Voltar à ordem automática dos cards" (em Personalizar início) limpa a ordem.
+
+**Chat como no WhatsApp** (18/12/2026, migração `0092`): duplo clique no balão seleciona a palavra
+(antes reagia com ❤️ e impedia copiar); ⌄ no balão e o botão direito abrem o mesmo menu (reagir,
+Responder, Copiar, Criar demanda, abrir anexo, Apagar); "Responder" cita a mensagem
+(`core_mensagem.responde_a`, só da mesma conversa; a original apagada vira "Mensagem apagada") e
+tocar na citação leva até a original. "Copiar" funciona também fora de HTTPS. No celular,
+segurar a mensagem abre o menu e o texto do balão não entra em seleção (o Copiar copia tudo).
+
+**Homologação no mesmo servidor** (18/12/2026, `ZEN_AMBIENTE=hml`, `scripts/instalar-hml.sh` e
+`scripts/atualizar-hml.sh`): num subdomínio com hml (ex.: `https://hml.central.suaempresa.com.br`),
+com checkout, banco PostgreSQL (`central_hml`), pasta de arquivos (`/var/lib/central-hml/media`),
+serviço (`central-hml`, porta 8001) e sessão próprios. O painel recusa subir em HML com DEBUG=True,
+sem hml no endereço, no nome do banco/usuário ou no caminho dos arquivos, ou com `ZEN_PROD_DB_*`
+no `.env` (o da produção copiado por engano); a produção, por sua vez, recusa tudo que tem hml.
+Toda página mostra a faixa "Homologação" e `[HML]` no título, e fica fora dos buscadores. As
+rotinas internas rodam; a coleta das integrações às 3h só com `ZEN_HML_COLETA=1`. A entrada
+antiga de demonstração (`servidor-homologacao.js`, Render) continua bloqueada.
+
 Superusuário gerencia a operação e é a conta de socorro; dados pessoais exigem participação
 ou compartilhamento, como para qualquer conta. **Só superusuário mexe na conta de
 outro superusuário**: sem isso, um administrador comum trocaria a senha da conta de

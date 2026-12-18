@@ -12,6 +12,7 @@ import { ABAS_OCULTAVEIS, abasLiberadas, liberarAba, acessosDaEquipe, salvarAbas
 import * as contas from "../../dominio/contas.js";
 import { revogarTodosAcessos, mudarEstadoDaConta } from "../../dominio/gestao-sessoes.js";
 import { SETORES,pleno,nomeSetor } from "../../dominio/corporativo.js";
+import { aplicarRegraDoSetor, SETOR_SUPERUSUARIO } from "../../dominio/superusuario-setor.js";
 import { ABAS_DO_PAINEL, fontesDaConta } from "../../dominio/configuracao.js";
 import { papeisTI } from "../../dominio/chamados.js";
 import { carregarAcessoEfetivo } from "../acesso-efetivo.js";
@@ -57,9 +58,10 @@ export function registrarAdministracao(app, ctx) {
 
   // Atribuição explicitamente administrativa, sem inferir setores do nome da equipe
   // e sem conceder papéis plenos. Não altera pertencimento nem permissões legadas.
+  // A exceção é o setor de T.I.: quem entra nele vira superusuário e vê todos os setores.
   app.get("/administracao/perfis-setoriais/",exigirAdministracao,async(req,res)=>{
     if(!req.usuario.is_superuser)return res.sendStatus(403);
-    const usuarios=await banco.consultar("SELECT u.id,u.username,COALESCE(r.nome,u.username) nome,c.setor,c.papel FROM auth_user u LEFT JOIN core_responsavel r ON r.usuario_id=u.id LEFT JOIN core_corp_perfil c ON c.usuario_id=u.id WHERE u.is_active=1 AND u.is_superuser=0 AND (c.papel IS NULL OR c.papel IN ('colaborador','gestor')) ORDER BY u.username");
+    const usuarios=await banco.consultar("SELECT u.id,u.username,COALESCE(r.nome,u.username) nome,c.setor,c.papel FROM auth_user u LEFT JOIN core_responsavel r ON r.usuario_id=u.id LEFT JOIN core_corp_perfil c ON c.usuario_id=u.id WHERE u.is_active=1 AND (u.is_superuser=0 OR EXISTS (SELECT 1 FROM core_superusuario_setor m WHERE m.usuario_id=u.id)) AND (c.papel IS NULL OR c.papel IN ('colaborador','gestor')) ORDER BY u.username");
     const candidatos=await banco.consultar("SELECT u.id,u.username,t.setor,t.ativo,c.papel FROM auth_user u LEFT JOIN core_insights_tv t ON t.usuario_id=u.id LEFT JOIN core_corp_perfil c ON c.usuario_id=u.id WHERE u.is_active=1 AND u.is_superuser=0 ORDER BY u.username");
     const televisores=[];
     for(const u of candidatos){
@@ -88,13 +90,17 @@ export function registrarAdministracao(app, ctx) {
     const id=idDe(req.body.usuario_id),setor=String(req.body.setor||""),papel=String(req.body.papel||"");
     if(!id||Number(id)===Number(req.usuario.id)||!SETORES.some(s=>s.id===setor)||!["colaborador","gestor"].includes(papel))return res.sendStatus(400);
     const ok=await banco.transacao(async tx=>{
-      const alvo=await tx.um("SELECT u.id,c.papel FROM auth_user u LEFT JOIN core_corp_perfil c ON c.usuario_id=u.id WHERE u.id=? AND u.is_active=1 AND u.is_superuser=0",[id]);
+      // Conta de socorro (superusuária sem ser pelo setor) não passa por aqui; a que é superusuária por estar em T.I., sim: é o caminho para tirá-la do setor.
+      const alvo=await tx.um("SELECT u.id,c.papel FROM auth_user u LEFT JOIN core_corp_perfil c ON c.usuario_id=u.id WHERE u.id=? AND u.is_active=1 AND (u.is_superuser=0 OR EXISTS (SELECT 1 FROM core_superusuario_setor m WHERE m.usuario_id=u.id))",[id]);
       if(!alvo||(alvo.papel&&!["colaborador","gestor"].includes(alvo.papel)))return false;
       const r=await tx.executar("INSERT INTO core_corp_perfil(usuario_id,setor,papel) VALUES (?,?,?) ON CONFLICT(usuario_id) DO UPDATE SET setor=excluded.setor,papel=excluded.papel WHERE core_corp_perfil.papel IN ('colaborador','gestor')",[id,setor,papel]);
-      return Boolean(r.alterados);
+      if(!r.alterados)return false;
+      // T.I. é superusuário: entrar no setor concede o nível, sair retira (superusuario-setor.js).
+      return {regra:await aplicarRegraDoSetor(tx,id)};
     });
     if(!ok)return res.sendStatus(403);
     await anotar(req,"perfil_setorial_alterado",id);
+    if(ok.regra)await anotar(req,ok.regra==="promovida"?"superusuario_por_setor_concedido":"superusuario_por_setor_retirado",id);
     await derrubarAcesso(id);hub.publicarVarios(["equipe","administracao","agenda"]);
     return res.redirect(303,"/administracao/perfis-setoriais/");
   });
@@ -460,6 +466,7 @@ export function registrarAdministracao(app, ctx) {
         const v=form.valores;
         if(v.usuario){
           if(!SETORES.some(s=>s.id===v.setor_corporativo))form.erros.setor_corporativo=["Escolha o setor para a conta de teste."];
+          else if(v.setor_corporativo===SETOR_SUPERUSUARIO&&!req.usuario.is_superuser)form.erros.setor_corporativo=["O setor de T.I. faz da conta um superusuário: só outro superusuário pode criá-la."];
           if(!equipesDisponiveis.some(e=>String(e.id)===String(v.equipe_homologacao)))form.erros.equipe_homologacao=["Escolha a equipe correspondente no organograma."];
         }else if(v.setor_corporativo||v.equipe_homologacao){
           form.erros.usuario=["Informe um usuário de acesso para atribuir o perfil de teste."];
@@ -470,7 +477,7 @@ export function registrarAdministracao(app, ctx) {
     await form.carregar();
 
     if (enviado && (await form.validar())) {
-      const r = await salvarPessoaComConta(banco, form.valores, null);
+      const r = await salvarPessoaComConta(banco, form.valores, null, { atorSuperusuario: Boolean(req.usuario.is_superuser) });
       await anotar(req, "pessoa_criada", r.pessoaId);
       hub.publicarVarios(["equipe", "agenda"]);
       return res.redirect(destinoSeguro(req, url("administracao")));

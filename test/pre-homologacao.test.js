@@ -37,8 +37,9 @@ test("05.8.9: demanda entre setores, conversa privada e agenda pessoal com perfi
  const r=await marketing.post("/trabalho/nova/",{origem:"ti",destino:"financeiro",titulo,descricao:"Conferência interna de orçamento fictício para homologação.",categoria:"Conferência",prioridade:"normal"});
  assert.equal(r.status,303);
  const target=r.local;
- for(const nav of [marketing,finance,dir,dev])assert.equal((await nav.get(target)).status,200);
- for(const nav of [support,admin])assert.equal((await nav.get(target)).status,404);
+ // T.I. (demo.suporte) vê as demandas de todos os setores desde 17/12/2026, como a Diretoria.
+ for(const nav of [marketing,finance,dir,dev,support])assert.equal((await nav.get(target)).status,200);
+ for(const nav of [admin])assert.equal((await nav.get(target)).status,404);
  assert.equal((await marketing.post(target+"atualizar/",{acao:"estado",versao:"1",estado:"execucao",mensagem:"Tentativa sem autorização"})).status,403);
  assert.equal((await finance.post(target+"atualizar/",{acao:"atribuir",versao:"1",responsavel_id:financeId})).status,303);
  assert.equal((await finance.post(target+"atualizar/",{acao:"estado",versao:"1",estado:"execucao",mensagem:"Versão obsoleta"})).status,409);

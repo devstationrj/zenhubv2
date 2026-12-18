@@ -11,6 +11,7 @@ export const ROTAS = {
   zen_busca: "/busca/", 
   visao_geral: "/",
   preferencia_visao: "/visao/preferencia/",
+  ordem_inicio: "/inicio/ordem/",
 
 
   agenda: "/agenda/",

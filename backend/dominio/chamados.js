@@ -1,6 +1,7 @@
 // A autorização de suporte NÃO é o grupo de edição/administração da Central.
-// Apenas o superusuário tem gestão automática. Prestadores recebem concessões
-// explícitas, independentemente do setor, cargo ou grupo administrativo.
+// Têm gestão automática (a fila da empresa toda) o superusuário e todo o pessoal
+// do setor de T.I. (18/12/2026). Prestadores de fora de T.I. recebem concessões
+// explícitas por fila, independentemente do cargo ou grupo administrativo.
 export const SETORES=[
   {id:"suporte",nome:"Suporte técnico",ajuda:"Equipamentos, instalações de plugins, acessos e movimentações."},
   {id:"desenvolvimento",nome:"Desenvolvimento",ajuda:"Sistemas internos, erros de aplicações e melhorias."},
@@ -23,6 +24,8 @@ export const TRANSICOES_TI={triagem:["em_atendimento","cancelado"],em_atendiment
 export async function papeisTI(banco,usuario){
  if(!usuario?.id||usuario.is_active===false||usuario.is_active===0)return [];
  if(usuario.is_superuser)return ["gestao_ti"];
+ // Quem é de T.I. vê a fila de toda a empresa, mesmo sem concessão por fila. Conta de TV não opera.
+ if(await banco.um("SELECT p.usuario_id FROM core_corp_perfil p LEFT JOIN core_insights_tv t ON t.usuario_id=p.usuario_id WHERE p.usuario_id=? AND p.setor='ti' AND t.usuario_id IS NULL",[usuario.id]))return ["gestao_ti"];
  return acessosTI(banco,usuario.id);
 }
 export const ACESSOS=[...SETORES,{id:"gestao_ti",nome:"Gestão de TI (todos os setores)"}];

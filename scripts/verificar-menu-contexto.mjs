@@ -347,7 +347,7 @@ try {
   await t.navegar("/chat/1/");
   assert.equal(await t.direito(`${M} .msg-balao`), true, "o menu abre na mensagem");
   const daMensagem = await t.itens();
-  assert.ok(daMensagem.includes("Copiar texto") && daMensagem.at(-1) === "Apagar mensagem…", JSON.stringify(daMensagem));
+  assert.ok(daMensagem.includes("Responder") && daMensagem.includes("Copiar") && daMensagem.at(-1) === "Apagar mensagem…", JSON.stringify(daMensagem));
   assert.deepEqual((await t.cores()).map((b) => b.nome), ["👍", "❤️", "😂", "🎉", "👀", "✅"]);
   await t.foto("11-chat-mensagem");
   assert.ok(await t.pintar("👍"));

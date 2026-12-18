@@ -11,6 +11,9 @@
 // Separar "mexer no trabalho" de "mexer em quem tem acesso" e o ponto: quem
 // edita uma demanda nao precisa poder dar login para alguem de fora.
 //
+// O setor de T.I. e superusuario: a regra que da e tira a marca esta em
+// superusuario-setor.js. Aqui nada muda: as funcoes olham so is_superuser.
+//
 // Superusuario socorre a configuracao de acesso; conteudo pessoal exige
 // participacao ou compartilhamento. So um superusuario gerencia a conta de
 // outro superusuario. A troca da propria senha exige a senha atual.

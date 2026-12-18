@@ -6,7 +6,7 @@
 <nav class="projeto-abas ti-abas zen-ticket-tabs" aria-label="{{ 'Operação autorizada de chamados' if operacao_chamados else 'Acompanhamento de chamados' }}">
 {% for t in tabs %}{% if t.id != "novo" %}<a href="{{ url('chamados_fila' if operacao_chamados else 'chamados') }}?aba={{ t.id }}" {% if t.id == tab %}aria-current="page"{% endif %}>{{ t.nome }}{% if t.total is defined %}<span class="ti-contagem">{{ t.total }}</span>{% endif %}</a>{% endif %}{% endfor %}
 </nav>{% if not operacao_chamados %}<a class="btn primary" href="{{ url('chamados') }}?aba=novo" {% if tab == "novo" %}aria-current="page"{% endif %}>Novo chamado</a>{% endif %}</div>
-{% if operacao_chamados and tab != "permissoes" %}<p class="ti-contexto">Prestador de suporte · {% for s in areas %}{{ s.nome }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+{% if operacao_chamados and tab != "permissoes" %}<p class="ti-contexto">{% if "gestao_ti" in roles %}Gestão de TI · fila de toda a empresa ({% for s in areas %}{{ s.nome }}{% if not loop.last %} · {% endif %}{% endfor %}){% else %}Prestador de suporte · {% for s in areas %}{{ s.nome }}{% if not loop.last %} · {% endif %}{% endfor %}{% endif %}</p>{% endif %}
   {% if tab == "visao" %}
     <div class="sectionhead centro">
       <p>O que você precisa? Escolha um atendimento e acompanhe seu andamento.</p>

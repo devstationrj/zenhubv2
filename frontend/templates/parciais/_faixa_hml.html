@@ -1,0 +1,2 @@
+{# A faixa da homologação (ZEN_AMBIENTE=hml): em toda página, para ninguém confundir com a produção. #}
+{% if ambiente_hml %}<link rel="stylesheet" href="{{ estatico('css/faixa-hml.css') }}"><div class="faixa-hml" role="note"><b>Homologação</b> · ambiente de testes. O que é feito aqui não vale para a produção.</div>{% endif %}

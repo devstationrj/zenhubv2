@@ -65,7 +65,7 @@
 {% endmacro %}
 {% if not arquivados %}
 <div class="chat-lista-topo">
-  <input class="chat-busca" type="search" placeholder="Buscar conversa, equipe ou pessoa…" aria-label="Buscar conversa, equipe ou pessoa" data-chat-busca autocomplete="off">
+  <input class="chat-busca" type="search" placeholder="Buscar…" title="Buscar conversa, equipe ou pessoa" aria-label="Buscar conversa, equipe ou pessoa" data-chat-busca autocomplete="off">
   {{ acao("adicionar", "Novo grupo", url("criar_grupo"), { classe: "tiny", dica: "Criar um grupo com equipes ou pessoas" }) }}
 </div>
 {% else %}

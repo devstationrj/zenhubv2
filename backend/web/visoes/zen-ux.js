@@ -5,7 +5,7 @@ import { exigirLogin } from "../seguranca.js";
 import { hojeDaEmpresa } from "./comum.js";
 import { alcanceDaAgenda, listaDaAgenda, arquivos, projetos } from "../../dominio/consultas.js";
 import { alcanceDaEquipe } from "../../dominio/alcance-equipe.js";
-import { preferenciasDaVisao, organizarVisao } from "../../dominio/visao-pessoal.js";
+import { preferenciasDaVisao, organizarVisao, ordenarCardsDoInicio, salvarOrdemInicio } from "../../dominio/visao-pessoal.js";
 import { esteiraNaVisao, alcanceNaEsteira } from "../../dominio/esteira.js";
 import { demandasNaVisao, acessoPeloCartao } from "../../dominio/quadros.js";
 import { compartilhaveis, contasParaConversar, mensagensNaoLidas } from "../../dominio/chat.js";
@@ -23,6 +23,8 @@ export function corresponde(termo, ...campos) {
   return tokens.length > 0 && tokens.every(t => texto.includes(t));
 }
 const item = (titulo, detalhe, href) => ({ titulo, detalhe, href });
+// A chave de cada card do Início, para guardar a ordem que a conta arrumou: o título sem acento.
+const chaveDoCard = titulo => normal(titulo).replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,40);
 const linkAgenda = a => a.aniversario ? null : a.reuniao ? a.reuniao_href : a.demanda ? url("cartao_detalhe",a.cartao_id) : url("item_agenda_detalhe",a.id);
 const diaItem = a => item(a.titulo,[a.hora||"Sem horário",a.tipo_rotulo].filter(Boolean).join(" · "),linkAgenda(a));
 const perfilValido = req => Boolean(req.corp && (req.corp.setor || pleno(req.corp)));
@@ -99,8 +101,22 @@ export function registrarZenUx(app,{banco,config}){
     const hora=Number(new Intl.DateTimeFormat("pt-BR",{timeZone:config.fuso,hour:"numeric",hourCycle:"h23"}).format(new Date()));
     const saudacao=hora<12?"Bom dia":hora<18?"Boa tarde":"Boa noite";
     const setor=req.corp?.setor?nomeSetor(req.corp.setor):pleno(req.corp)?"Visão corporativa":"";
+    // Todos os cards numa lista só, para a conta arrumar a ordem arrastando (inicio-ordem.js).
+    const cartoes=ordenarCardsDoInicio([
+      ...[...criticos,...demais].map(b=>({...b,tipo:"bloco",chave:chaveDoCard(b.titulo),urgente:criticos.includes(b)})),
+      ...(req.veAba("mural")?[{tipo:"comunicados",chave:"comunicados",titulo:"Comunicados da empresa"}]:[]),
+      ...(aniversarios.length?[{tipo:"aniversarios",chave:"aniversarios",titulo:"Aniversariantes de hoje"}]:[]),
+      {tipo:"comunicacao",chave:"comunicacao",titulo:"Comunicação"}
+    ],preferencias.ordemInicio);
     res.set("Cache-Control","private, no-store");
-    return res.renderizar("paginas/zen-meu-dia.html",{aba:"zen_meu_dia",titulo:"Início",subtitulo:"Seu espaço de trabalho",onboarding:await onboardingPessoal(banco,req,{resumo:true}),hoje,blocos:[...criticos,...demais],resumo,mensagens,avisos,aniversarios,comunicados,saudacao,setor,perfil_valido:perfilValido(req),secoes,preferencia:preferencias.prioridade,atalhos:pessoal.atalhos,primeiro_compromisso:compromissos[0]?diaItem(compromissos[0]):proximos[0]?diaItem(proximos[0]):null});
+    return res.renderizar("paginas/zen-meu-dia.html",{aba:"zen_meu_dia",titulo:"Início",subtitulo:"Seu espaço de trabalho",onboarding:await onboardingPessoal(banco,req,{resumo:true}),hoje,cartoes,ordem_personalizada:preferencias.ordemInicio.length>0,resumo,mensagens,avisos,aniversarios,comunicados,saudacao,setor,perfil_valido:perfilValido(req),secoes,preferencia:preferencias.prioridade,atalhos:pessoal.atalhos,primeiro_compromisso:compromissos[0]?diaItem(compromissos[0]):proximos[0]?diaItem(proximos[0]):null});
+  });
+  // Guarda a ordem dos cards do Início. Vazio volta à ordem automática.
+  app.post(ROTAS.ordem_inicio,exigirLogin,async(req,res)=>{
+    const ok=await salvarOrdemInicio(banco,req.usuario.id,req.body.ordem);
+    if(req.get("X-Requested-With")==="fetch")return res.sendStatus(ok?204:400);
+    if(!ok)return res.status(400).type("text/plain").send("Ordem inválida.");
+    return res.redirect(303,url("zen_meu_dia"));
   });
   app.get(ROTAS.zen_busca,exigirLogin,async(req,res)=>{
     const q=typeof req.query.q==="string"?req.query.q.trim().slice(0,100):"";

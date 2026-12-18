@@ -12,7 +12,7 @@ test("busca normaliza acentos, combina palavras e recusa termo vazio",()=>{
 
 function preparar(banco){
   const rotas=new Map();
-  registrarZenUx({get:(rota,_auth,handler)=>rotas.set(rota,handler)},{banco,config:{fuso:"America/Sao_Paulo"}});
+  registrarZenUx({get:(rota,_auth,handler)=>rotas.set(rota,handler),post:()=>{}},{banco,config:{fuso:"America/Sao_Paulo"}});
   return rotas;
 }
 async function buscar(rotas,req){

@@ -25,7 +25,8 @@ let central;
 try{
   if(config.ambiente==="prod")await verificarBancoProducao(banco);
     else await verificarBancoSemDemo(banco);
-  central=await iniciar({config,banco});
+  // HML: as rotinas internas rodam (iniciar.js); a coleta das integrações externas só se pedida.
+  central=await iniciar({config,banco,agendar:config.ambiente!=="hml"||process.env.ZEN_HML_COLETA==="1"});
 }catch(erro){await banco.fechar();throw erro;}
 console.log(`Zen Plus no ar em http://${config.host}:${central.porta}/  (${config.ambiente.toUpperCase()})`);
 

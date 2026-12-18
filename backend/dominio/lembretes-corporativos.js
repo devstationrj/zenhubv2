@@ -4,7 +4,7 @@ import {hojeNoFuso,somarDias,dataValida,agoraParaBanco} from "./tempo.js";
 import {assuntoDe} from "./notificacoes.js";
 const etapa=(prazo,hoje)=>prazo<hoje?"vencido":prazo===hoje?"hoje":"proximo";
 const textos={proximo:"Prazo próximo de uma demanda interna atribuída a você.",hoje:"Uma demanda interna atribuída a você vence hoje.",vencido:"Uma demanda interna atribuída a você está com prazo vencido."};
-const elegivel="d.estado NOT IN ('concluida','cancelada') AND d.prazo>=? AND d.prazo<=? AND u.is_active=1 AND u.senha_provisoria=0 AND (p.setor=d.destino OR p.papel IN ('diretoria','desenvolvimento')) AND NOT EXISTS (SELECT 1 FROM core_insights_tv t WHERE t.usuario_id=u.id) AND NOT EXISTS (SELECT 1 FROM core_corp_aprovacao ap WHERE ap.demanda_id=d.id AND ap.estado IN ('pendente','recusada'))";
+const elegivel="d.estado NOT IN ('concluida','cancelada') AND d.prazo>=? AND d.prazo<=? AND u.is_active=1 AND u.senha_provisoria=0 AND (p.setor=d.destino OR p.setor='ti' OR p.papel IN ('diretoria','desenvolvimento')) AND NOT EXISTS (SELECT 1 FROM core_insights_tv t WHERE t.usuario_id=u.id) AND NOT EXISTS (SELECT 1 FROM core_corp_aprovacao ap WHERE ap.demanda_id=d.id AND ap.estado IN ('pendente','recusada'))";
 const base=" FROM core_corp_demanda d JOIN auth_user u ON u.id=d.responsavel_id JOIN core_corp_perfil p ON p.usuario_id=u.id WHERE ";
 export async function processarLembretesCorporativos({banco,hub,fuso,agora=Date.now()}){
  const hoje=hojeNoFuso(fuso,new Date(agora)),janela=[somarDias(hoje,-7),somarDias(hoje,3)];

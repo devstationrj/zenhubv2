@@ -7,6 +7,9 @@
 //     colando (Ctrl+V); vai em fluxo para o servidor, com barra de progresso;
 //   - compartilhar uma demanda dos seus quadros ou um trabalho da esteira;
 //   - reagir com um toque (a barra rápida ao passar o mouse / tocar) e apagar;
+//   - como no WhatsApp (18/12/2026): ⌄ no balão abre o menu da mensagem (Responder,
+//     Reagir, Copiar...), "Responder" cita a mensagem acima do campo, tocar na citação
+//     leva até a original. Duplo clique seleciona a palavra (não reage mais);
 //   - no celular, "Conversas" mostra a lista por cima da conversa;
 //   - a busca de "Conversar com alguém" filtra os nomes.
 // Sem este arquivo, o formulário envia do jeito comum e a página volta aqui.
@@ -18,6 +21,7 @@
   var lista = raiz.querySelector("[data-chat-lista]");
   var caixa = raiz.querySelector("[data-chat-mensagens]");
   var form = raiz.querySelector("[data-chat-form]");
+  raiz.classList.add("chat-js"); // mostra o ⌄ e o ↩, que só funcionam com este arquivo
 
   var EMOJIS = ("😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 🙃 😉 😍 🥰 😘 😋 😜 🤪 🤔 🤨 😐 😏 😒 🙄 😬 🤯 😳 🥺 😢 😭 😤 😡 🥳 🤩 😎 🤓 🫡 🤝 👍 👎 👏 🙌 🙏 💪 👀 🧠 ❤️ 🧡 💛 💚 💙 💜 🖤 💔 🔥 ✨ ⭐ 🎉 🎊 🎯 ✅ ❌ ⚠️ 📌 📎 📷 🎬 🎙️ 📝 📅 🕒 🚀 💡 💬 📣 🏆 🥇 ☕ 🍕 🍺 🌴 🌞 🌧️ 🫶 🤞 ✌️ 👋 🤙 💯 🆗 🔔 🔕 🎨 🖥️ 📱").split(" ");
   var FIGURINHAS = "🎉 🥳 🔥 🚀 ✅ 👏 🙌 💪 🙏 🤝 😂 😍 😎 🤯 🥺 😴 ☕ 🍕 🎯 💡 📣 🏆 💯 👀".split(" ");
@@ -319,22 +323,31 @@
       }
       if (!alvo.closest(".reacoes-rapidas")) fecharBarraRapida();
     });
-    // Toque duplo no balao = ❤️ (como no iMessage e no Instagram), com o coracao estourando.
-    caixa.addEventListener("dblclick", function (evento) {
+    // Duplo clique no balão NÃO reage (18/12/2026): no computador é o gesto de selecionar
+    // a palavra para copiar, e a reação acidental impedia copiar a mensagem.
+    // ⌄ do balão: o mesmo menu do botão direito (menu-chat.js), aberto embaixo da seta.
+    // Tocar na citação: rola até a mensagem original e a destaca.
+    caixa.addEventListener("click", function (evento) {
       var alvo = evento.target instanceof Element ? evento.target : null;
-      var balao = alvo && alvo.closest(".msg-balao");
-      var msg = balao && balao.closest(".msg[data-mensagem]");
-      if (!msg || (alvo && alvo.closest("a, button, video, input, form"))) return;
-      evento.preventDefault();
-      window.getSelection && window.getSelection().removeAllRanges();
-      var coracao = document.createElement("span");
-      coracao.className = "coracao-estoura";
-      coracao.textContent = "❤️";
-      coracao.style.left = evento.clientX + "px";
-      coracao.style.top = evento.clientY + "px";
-      document.body.appendChild(coracao);
-      window.setTimeout(function () { coracao.remove(); }, 900);
-      reagir(msg.getAttribute("data-mensagem"), "❤️");
+      if (!alvo) return;
+      var mais = alvo.closest("[data-msg-menu]");
+      if (mais && window.ZenMenu && window.ZenMenu.abrirEm) {
+        evento.preventDefault();
+        var r = mais.getBoundingClientRect();
+        window.ZenMenu.abrirEm(mais.closest(".msg[data-mensagem]"), r.left, r.bottom + 4, mais);
+        return;
+      }
+      var ir = alvo.closest("[data-ir-para]");
+      if (ir) {
+        var original = document.getElementById("msg-" + ir.getAttribute("data-ir-para"));
+        if (!original) return; // fora das últimas mensagens carregadas: segue o link
+        evento.preventDefault();
+        original.scrollIntoView({ behavior: "smooth", block: "center" });
+        original.classList.remove("destacada");
+        void original.offsetWidth;
+        original.classList.add("destacada");
+        window.setTimeout(function () { original.classList.remove("destacada"); }, 1800);
+      }
     });
     caixa.addEventListener("submit", function (evento) {
       var f = evento.target;
@@ -371,6 +384,44 @@
   }
   campo.addEventListener("input", ajustar);
 
+  /* ------------------------------------------------ responder (WhatsApp) */
+  var respondeA = form.querySelector("[data-responde-a]");
+  var barraResposta = form.querySelector("[data-respondendo]");
+  var ROTULOS = { imagem: "📷 Foto", video: "🎬 Vídeo", arquivo: "📎 Arquivo", cartao: "📌 Cartão", trabalho: "📌 Trabalho", quadro: "▦ Quadro", lista: "▤ Lista", figurinha: "Figurinha" };
+  function resumoDe(msg) {
+    var tipo = msg.getAttribute("data-zen-msg-type") || "texto";
+    var el = msg.querySelector(".msg-texto, .msg-figurinha");
+    var texto = el ? el.innerText.replace(/\s+/g, " ").trim() : "";
+    if (texto.length > 90) texto = texto.slice(0, 89) + "…";
+    var rotulo = tipo === "arquivo" && msg.getAttribute("data-zen-msg-name") ? "📎 " + msg.getAttribute("data-zen-msg-name") : ROTULOS[tipo];
+    if (tipo === "figurinha") return texto;
+    return rotulo ? (texto ? rotulo + " · " + texto : rotulo) : texto || "Mensagem";
+  }
+  function cancelarResposta() {
+    if (!respondeA || !respondeA.value) return false;
+    respondeA.value = "";
+    barraResposta.hidden = true;
+    return true;
+  }
+  function responderA(msg) {
+    if (!respondeA || !barraResposta || !msg) return;
+    respondeA.value = msg.getAttribute("data-mensagem");
+    barraResposta.querySelector("[data-respondendo-autor]").textContent = msg.classList.contains("minha") ? "Você" : (msg.getAttribute("data-zen-msg-author") || "");
+    barraResposta.querySelector("[data-respondendo-resumo]").textContent = resumoDe(msg);
+    barraResposta.hidden = false;
+    campo.focus();
+  }
+  window.zenChatResponder = responderA; // o menu da mensagem (menu-chat.js) usa
+  if (caixa) caixa.addEventListener("click", function (evento) {
+    var b = evento.target instanceof Element && evento.target.closest("[data-responder]");
+    if (!b) return;
+    evento.preventDefault();
+    responderA(b.closest(".msg[data-mensagem]"));
+  });
+  form.addEventListener("click", function (evento) {
+    if (evento.target instanceof Element && evento.target.closest("[data-cancelar-resposta]")) { evento.preventDefault(); cancelarResposta(); campo.focus(); }
+  });
+
   function fecharSeletores() {
     Object.keys(seletores).forEach(function (k) { seletores[k].hidden = true; });
     Array.prototype.forEach.call(form.querySelectorAll("[data-abrir]"), function (b) { b.setAttribute("aria-expanded", "false"); });
@@ -400,7 +451,7 @@
     if (alvo && !form.contains(alvo)) fecharSeletores();
   });
   document.addEventListener("keydown", function (evento) {
-    if (evento.key === "Escape") { fecharSeletores(); fecharBarraRapida(); }
+    if (evento.key === "Escape") { fecharSeletores(); fecharBarraRapida(); if (evento.target === campo) cancelarResposta(); }
   });
 
   // Emojis: entram no texto, onde o cursor estiver.
@@ -724,7 +775,7 @@
     return n;
   }
 
-  function mostrarProvisoria(texto, tipo) {
+  function mostrarProvisoria(texto, tipo, citada) {
     if (!caixa) return null;
     var vazio = caixa.querySelector(".chat-vazio");
     if (vazio) vazio.remove();
@@ -733,6 +784,14 @@
     el.className = "msg minha enviando tipo-" + tipo + (emojis ? " so-emoji emojis-" + emojis : "");
     var balao = document.createElement("div");
     balao.className = "msg-balao";
+    if (citada) {
+      var cit = document.createElement("div");
+      cit.className = "msg-citacao";
+      var quem = document.createElement("b"); quem.textContent = citada.autor;
+      var trecho = document.createElement("span"); trecho.textContent = citada.resumo;
+      cit.appendChild(quem); cit.appendChild(trecho);
+      balao.appendChild(cit);
+    }
     var corpo = document.createElement("div");
     corpo.className = tipo === "figurinha" ? "msg-figurinha" : "msg-texto";
     if (tipo === "figurinha") corpo.textContent = texto;
@@ -770,10 +829,12 @@
     botao.classList.add("voando");
     if (tipo === "figurinha") voar(texto, form.querySelector('[data-abrir="figurinhas"]'), true);
     if (tipo === "texto") { campo.value = ""; ajustar(); }
-    var provisoria = mostrarProvisoria(texto, tipo);
+    var citada = respondeA && respondeA.value ? { id: respondeA.value, autor: barraResposta.querySelector("[data-respondendo-autor]").textContent, resumo: barraResposta.querySelector("[data-respondendo-resumo]").textContent } : null;
+    var provisoria = mostrarProvisoria(texto, tipo, citada);
     var corpo = new URLSearchParams();
     corpo.set("texto", texto);
     corpo.set("tipo", tipo);
+    if (citada) { corpo.set("responde_a", citada.id); cancelarResposta(); }
     post(form.getAttribute("action"), corpo)
       .then(function (r) {
         if (r.status === 401) { window.location.reload(); return; }
@@ -791,6 +852,7 @@
       .catch(function () {
         if (provisoria) provisoria.remove();
         if (tipo === "texto") { campo.value = texto; ajustar(); }
+        if (citada) { var original = document.getElementById("msg-" + citada.id); if (original) responderA(original); }
         avisar("Não deu para enviar. Confira a conexão e tente de novo.");
       })
       .then(function () {

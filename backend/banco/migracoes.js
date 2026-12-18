@@ -630,6 +630,21 @@ export const MIGRACOES = [
       "CREATE TABLE core_wiki_aviso_leitura (artigo_id integer NOT NULL, versao integer NOT NULL, usuario_id integer NOT NULL REFERENCES auth_user(id) ON DELETE CASCADE, notificacao_id integer UNIQUE REFERENCES core_notificacao(id) ON DELETE SET NULL, PRIMARY KEY(artigo_id,versao,usuario_id), FOREIGN KEY(artigo_id,versao) REFERENCES core_zen_conhecimento_versao(artigo_id,versao) ON DELETE CASCADE)"
     ]);
   }},
+  {id:"0090_superusuario_do_setor_ti",descricao:"Quem está no setor de T.I. é superusuário; a tabela guarda quem recebeu a marca pelo setor.",async aplicar(tx){
+    await tx.executarDdl(["CREATE TABLE core_superusuario_setor (usuario_id integer PRIMARY KEY REFERENCES auth_user(id) ON DELETE CASCADE)"]);
+    // As contas que já estavam em T.I. Conta de exibição em TV fica de fora; superusuário de socorro não é marcado.
+    const contas=await tx.consultar("SELECT u.id FROM auth_user u JOIN core_corp_perfil p ON p.usuario_id=u.id LEFT JOIN core_insights_tv t ON t.usuario_id=u.id WHERE u.is_superuser=0 AND p.setor='ti' AND t.usuario_id IS NULL");
+    for(const c of contas){
+      await tx.executar("INSERT INTO core_superusuario_setor(usuario_id) VALUES (?)",[c.id]);
+      await tx.executar("UPDATE auth_user SET is_superuser=1 WHERE id=?",[c.id]);
+    }
+  }},
+  {id:"0091_ordem_dos_cards_do_inicio",descricao:"A ordem em que cada conta arrumou os cards do Início (arrastar e soltar).",async aplicar(tx){
+    await tx.executarDdl(["ALTER TABLE core_preferenciavisao ADD COLUMN ordem_inicio varchar(600) NOT NULL DEFAULT ''"]);
+  }},
+  {id:"0092_responder_mensagem_no_chat",descricao:"Responder uma mensagem do chat citando-a, como no WhatsApp. Sem chave estrangeira: a original pode ser apagada.",async aplicar(tx){
+    await tx.executarDdl(["ALTER TABLE core_mensagem ADD COLUMN responde_a integer NULL"]);
+  }},
 ];
 
 /** Aplica o que falta. Devolve os ids que rodaram agora. */

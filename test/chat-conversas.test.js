@@ -64,7 +64,7 @@ describe("a lista", () => {
     assert.ok(!nomes(lista).includes("Dani Rocha"), "sem conversa, a Dani nao esta na lista — so no diretorio");
     assert.match(lista, /data-secao="pessoas"[\s\S]*chat-subgrupo-nome[^>]*><i[^>]*><\/i>Design[\s\S]*Caio Reis/, "o Caio sob a equipe Design");
     assert.match(lista, /Sem equipe[\s\S]*data-pessoa-item="\d+" data-nome="dani rocha"/, "a Dani, sem equipe e sem conversa, aparece para abrir uma");
-    assert.match(lista, /placeholder="Buscar conversa, equipe ou pessoa…"/);
+    assert.match(lista, /placeholder="Buscar…" title="Buscar conversa, equipe ou pessoa" aria-label="Buscar conversa, equipe ou pessoa"/);
     assert.match(lista, /href="\/chat\/grupos\/novo\/"/);
     assert.match(lista, /href="\/chat\/arquivados\/"/);
     assert.ok(!lista.includes("Conversar com alguém"));

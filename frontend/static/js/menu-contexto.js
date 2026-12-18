@@ -37,7 +37,8 @@
     var a = aberto;
     aberto = null;
     a.menu.remove();
-    if (a.origem && a.origem.isConnected && a.devolverFoco) a.origem.focus({ preventScroll: true });
+    var foco = a.retorno && a.retorno.isConnected ? a.retorno : a.devolverFoco && a.origem && a.origem.isConnected ? a.origem : null;
+    if (foco) foco.focus({ preventScroll: true });
   }
 
   function montar(itens, origem) {
@@ -115,25 +116,31 @@
     menu.style.top = Math.max(8, topo) + "px";
   }
 
+  /* Abre o menu do elemento em (x, y). Também serve a um botão (o ⌄ do chat) e ao toque
+     longo: `retorno` recebe o foco quando o menu fecha. Devolve false se não há itens. */
+  function abrirEm(alvo, x, y, retorno) {
+    if (!alvo) return false;
+    var provedor = provedores[alvo.getAttribute("data-menu-contexto")];
+    if (!provedor) return false; // ainda sem ações para este tipo: menu do navegador
+    var itens = provedor(alvo) || [];
+    if (!itens.length) return false;
+    fechar();
+    var menu = montar(itens, alvo);
+    document.body.appendChild(menu);
+    posicionar(menu, x, y);
+    aberto = { menu: menu, origem: alvo, retorno: retorno || null, devolverFoco: alvo.matches("a, button, [tabindex]") };
+    var primeiro = menu.querySelector("[role=menuitem]:not([disabled])");
+    if (primeiro) primeiro.focus({ preventScroll: true });
+    return true;
+  }
+
   document.addEventListener("contextmenu", function (evento) {
     if (!(evento.target instanceof Element)) return;
     // Dentro de um campo de texto o menu nativo (colar, corrigir) é o que a pessoa quer.
     if (evento.target.closest("input, textarea, [contenteditable]")) return;
     var alvo = evento.target.closest("[data-menu-contexto]");
     if (!alvo) return;
-    var provedor = provedores[alvo.getAttribute("data-menu-contexto")];
-    if (!provedor) return; // ainda sem ações para este tipo: menu do navegador
-    var itens = provedor(alvo) || [];
-    if (!itens.length) return;
-
-    evento.preventDefault();
-    fechar();
-    var menu = montar(itens, alvo);
-    document.body.appendChild(menu);
-    posicionar(menu, evento.clientX, evento.clientY);
-    aberto = { menu: menu, origem: alvo, devolverFoco: alvo.matches("a, button, [tabindex]") };
-    var primeiro = menu.querySelector("[role=menuitem]:not([disabled])");
-    if (primeiro) primeiro.focus();
+    if (abrirEm(alvo, evento.clientX, evento.clientY)) evento.preventDefault();
   });
 
   document.addEventListener("pointerdown", function (evento) {
@@ -175,5 +182,5 @@
     });
   }
 
-  window.ZenMenu = { registrar: registrar, fechar: fechar, enviar: enviar };
+  window.ZenMenu = { registrar: registrar, fechar: fechar, enviar: enviar, abrirEm: abrirEm };
 })();

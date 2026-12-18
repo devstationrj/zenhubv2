@@ -110,7 +110,8 @@ test("os scripts não têm manipulador inline e o menu só toma o clique quando 
   }
   assert.match(inline, /"X-Requested-With": "fetch"/);
   assert.match(inline, /evento\.key !== "Enter" \|\| evento\.shiftKey/, "Shift+Enter continua quebrando linha");
-  assert.match(menu, /if \(!provedor\) return;/, "sem provedor, o menu do navegador continua");
+  assert.match(menu, /if \(!provedor\) return false;/, "sem provedor, o menu do navegador continua");
+  assert.match(menu, /if \(abrirEm\(alvo, evento\.clientX, evento\.clientY\)\) evento\.preventDefault\(\);/, "só toma o clique quando o menu abriu");
   assert.match(menu, /window\.ZenMenu = \{ registrar: registrar/);
 });
 

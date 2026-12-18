@@ -90,3 +90,26 @@ test("personalizacao exige login e CSRF, valida a area liberada e so altera a pr
   await navegador.post("/visao/preferencia/", { prioridade: "auto" });
   assert.equal((await preferenciasDaVisao(app.banco, ana)).prioridade, "auto");
 });
+
+test("cards do Início: a ordem arrastada fica na conta, aceita cards novos e volta ao automático", async () => {
+  const cards = (html) => [...html.matchAll(/data-card-inicio="([a-z0-9-]+)"/g)].map((m) => m[1]);
+  const antes = cards((await navegador.get("/meu-dia/")).texto);
+  assert.ok(antes.length >= 2, "o Início tem cards para arrumar");
+  assert.ok(antes.includes("comunicacao"));
+  assert.match((await navegador.get("/meu-dia/")).texto, /data-ordenar-inicio="\/inicio\/ordem\/"/);
+  // Sem CSRF, nada muda; chave inválida é recusada.
+  assert.equal((await navegador.post("/inicio/ordem/", { ordem: "comunicacao" }, { comCsrf: false })).status, 403);
+  assert.equal((await navegador.post("/inicio/ordem/", { ordem: "<script>" }, { cabecalhos: { "X-Requested-With": "fetch" } })).status, 400);
+  // O último card vai para o topo; quem não foi citado segue na ordem de sempre, depois.
+  const ultimo = antes.at(-1);
+  assert.equal((await navegador.post("/inicio/ordem/", { ordem: ultimo + ",card-que-nao-existe-mais" }, { cabecalhos: { "X-Requested-With": "fetch" } })).status, 204);
+  const depois = cards((await navegador.get("/meu-dia/")).texto);
+  assert.deepEqual(depois, [ultimo, ...antes.filter((c) => c !== ultimo)]);
+  assert.equal((await preferenciasDaVisao(app.banco, bia)).ordemInicio.length, 0, "a ordem é só da própria conta");
+  assert.match((await navegador.get("/meu-dia/")).texto, /Voltar à ordem automática dos cards/);
+  // Vazio volta ao automático (o formulário comum redireciona para o Início).
+  const r = await navegador.post("/inicio/ordem/", { ordem: "" });
+  assert.equal(r.status, 303); assert.equal(r.local, "/meu-dia/");
+  assert.deepEqual(cards((await navegador.get("/meu-dia/")).texto), antes);
+  assert.doesNotMatch((await navegador.get("/meu-dia/")).texto, /Voltar à ordem automática dos cards/);
+});

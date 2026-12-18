@@ -446,7 +446,10 @@ export function registrarChat(app, ctx) {
     const conversa = await conversaDe(req, res);
     if (!conversa) return;
     const tipo = req.body.tipo === "figurinha" ? "figurinha" : "texto";
-    const enviou = await gravar.enviar(req.usuario, conversa, req.body.texto, { tipo });
+    // responde_a: a mensagem citada (Responder); vazio = mensagem comum.
+    const respondeA = req.body.responde_a ? idDe(req.body.responde_a) : null;
+    if (req.body.responde_a && !respondeA) return responder(req, res, false, conversa.id);
+    const enviou = await gravar.enviar(req.usuario, conversa, req.body.texto, { tipo, responde_a: respondeA });
     return responder(req, res, Boolean(enviou), conversa.id);
   });
 

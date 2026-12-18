@@ -1,4 +1,6 @@
 // Escopo explícito: o nível administrativo legado não concede acesso corporativo pleno.
+// A exceção é o setor de T.I. (17/12/2026): mantém o portal e, por isso, vê e opera as
+// demandas de todos os setores, como a Diretoria. Ver também superusuario-setor.js.
 export const SETORES=[
   {id:"sucesso",nome:"Sucesso do Cliente",categorias:["Retorno interno","Reclamações","Melhoria de procedimentos"],foco:"Tempo de retorno e reincidência"},
   {id:"marketing",nome:"Marketing",categorias:["Peças e materiais","Campanhas","Aprovação de conteúdo"],foco:"Entregas, revisões e tempo de produção"},
@@ -27,7 +29,9 @@ export function podeAprovar(p,uid,d){
 export const rotuloEtapaAprovacao=d=>d.aprovacao_etapa==="origem"?"Liderança de origem":d.aprovacao_etapa==="diretoria"?"Diretoria":"Liderança de origem ou Diretoria";
 export const setorValido=id=>SETORES.some(s=>s.id===id);
 export const nomeSetor=id=>SETORES.find(s=>s.id===id)?.nome??id;
-export const pleno=p=>["diretoria","desenvolvimento"].includes(p?.papel);
+const SETOR_PLENO="ti";
+// Duas consultas repetem esta regra em SQL: avisos-corporativos.js e lembretes-corporativos.js.
+export const pleno=p=>["diretoria","desenvolvimento"].includes(p?.papel)||p?.setor===SETOR_PLENO;
 export const opera=(p,d)=>Boolean(p&&(pleno(p)||p.setor===d.destino));
 export const ve=(p,d)=>Boolean(p&&(opera(p,d)||p.setor===d.origem));
 export const ativo=d=>!["concluida","cancelada"].includes(d.estado);

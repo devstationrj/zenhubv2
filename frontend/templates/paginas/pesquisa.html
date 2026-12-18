@@ -23,7 +23,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pesquisa anônima — Zen Plus</title>
+  <title>{% if ambiente_hml %}[HML] {% endif %}Pesquisa anônima — Zen Plus</title>
   <script src="{{ estatico('js/tema.js') }}"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -39,6 +39,7 @@
   de estrelas no fim. Mudou as perguntas aqui? Mude lá também.
 #}
 <body class="pagina-acesso pagina-pesquisa" data-ceu="forte">
+{% include "parciais/_faixa_hml.html" %}
 <canvas id="ceu" aria-hidden="true"></canvas>
 
 <div class="pq-tela">

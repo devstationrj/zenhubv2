@@ -84,6 +84,8 @@ export function cabecalhosDeSeguranca(config) {
       // As artes e as paginas sao so de quem esta logado: nenhum outro site as embute.
       "Cross-Origin-Resource-Policy": "same-origin",
     });
+    // A homologação nunca entra em buscadores.
+    if (config.ambiente === "hml") res.set("X-Robots-Tag", "noindex, nofollow, noarchive");
     if (config.producao) {
       // Sem "preload": entrar na lista dos navegadores e um compromisso de anos com
       // HTTPS em todo subdominio, e nao se desfaz com um deploy.

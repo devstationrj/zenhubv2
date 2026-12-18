@@ -1478,8 +1478,6 @@ body.arrastando-cartao,body.arrastando-cartao *{cursor:grabbing!important; user-
 .reacoes-rapidas button:hover{background:var(--surface-2); transform:scale(1.15)}
 .chat-anexar-sem-js[hidden]{display:none}
 @media(max-width:900px){
-  .msg-acoes{display:inline-flex; opacity:.0}
-  .msg:focus-within .msg-acoes,.msg:active .msg-acoes{opacity:1}
   .msg-imagem,.msg-video,.msg-arquivo,.msg-cartao{max-width:100%}
   .chat-seletor{left:8px; width:calc(100% - 16px)}
   .chat-escrever{flex-wrap:wrap}
@@ -1634,15 +1632,6 @@ mark.mencao{background:var(--accent-soft); color:var(--accent-ink); border-radiu
 .chat-novas-abaixo svg{animation:pulo-seta 1.2s ease-in-out infinite}
 @keyframes pulo-seta{0%,100%{transform:translateY(0)} 50%{transform:translateY(3px)}}
 .chat-conversa{position:relative}
-/* O coração do toque duplo estoura onde a pessoa tocou. */
-.coracao-estoura{position:fixed; z-index:200; pointer-events:none; font-size:34px; line-height:1; transform:translate(-50%,-50%); animation:estourar .8s var(--mola) forwards}
-@keyframes estourar{0%{transform:translate(-50%,-50%) scale(.3); opacity:0} 25%{transform:translate(-50%,-50%) scale(1.4); opacity:1} 100%{transform:translate(-50%,calc(-50% - 50px)) scale(1); opacity:0}}
-/* No celular as ações da mensagem só aparecem ao tocar no balão (a animação de entrada não as revela). */
-@media(max-width:900px){
-  .msg-acoes{animation:none; opacity:0; transition:opacity .15s ease}
-  .msg:focus-within .msg-acoes,.msg:active .msg-acoes,.msg.com-acoes .msg-acoes{opacity:1}
-}
-
 /* A busca da aba Pessoas e a linha de quem ainda nao tem conversa. */
 .chat-busca{min-height:34px; padding:0 12px; font-size:13px; margin:0 0 6px; border-radius:17px}
 .chat-item-linha form,form.chat-item-linha{display:flex}
@@ -1740,3 +1729,42 @@ a.chat-topo-quem:hover{background:var(--surface-2)}
 .pesquisa-notas meter{width:100%; height:8px}
 .pesquisa-comentarios{list-style:none; margin:0; padding:0; display:grid; gap:10px}
 .pesquisa-comentarios li{background:var(--surface-2); border-radius:var(--r); padding:12px 14px; line-height:1.5; white-space:pre-line; min-width:0; overflow-wrap:anywhere}
+
+/* Chat como no WhatsApp (18/12/2026): ⌄ no balão abre o menu da mensagem; ao lado, reagir e
+   responder; a citação dentro do balão; a barra "Respondendo a" acima do campo. No toque, segurar
+   a mensagem abre o menu (menu-chat.js) e o texto do balão não entra em seleção. */
+.chat-js .msg-balao{min-width:64px}
+.msg-mais{display:none; position:absolute; top:3px; right:3px; z-index:1; width:24px; height:22px; place-items:center; padding:0; border:0; border-radius:8px; background:inherit; color:inherit; opacity:.75; cursor:pointer}
+.msg.so-emoji .msg-mais,.msg.tipo-figurinha .msg-mais{background:var(--flutuante); box-shadow:var(--sombra); color:var(--ink-2)}
+.chat-js .msg:hover .msg-mais,.chat-js .msg-mais:focus-visible{display:grid}
+.msg-mais:hover,.msg-mais:focus-visible{opacity:1}
+.msg-acoes [data-responder]{display:none}
+.chat-js .msg-acoes [data-responder]{display:inline-block}
+.chat-js .msg-acoes .msg-acao-extra{display:none}
+.chat-js .msg-acoes{top:calc(50% - 16px); right:auto; left:calc(100% + 6px)}
+.chat-js .msg.minha .msg-acoes{left:auto; right:calc(100% + 6px)}
+.chat-js .msg-acoes .reacoes-rapidas{right:auto; left:0; transform-origin:bottom left}
+.chat-js .msg.minha .msg-acoes .reacoes-rapidas{left:auto; right:0; transform-origin:bottom right}
+.msg-citacao{display:flex; flex-direction:column; gap:1px; margin:2px 0 4px; padding:5px 8px; border-radius:8px; border-inline-start:3px solid var(--accent); background:rgba(0,0,0,.06); color:inherit; text-decoration:none; font-size:12.5px; line-height:1.35; min-width:0; max-width:100%}
+.msg-citacao b{font-size:12px; font-weight:600; color:var(--accent-ink)}
+.msg-citacao span{display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; opacity:.85; overflow-wrap:anywhere}
+.msg.minha .msg-citacao{background:rgba(255,255,255,.16); border-inline-start-color:rgba(255,255,255,.85)}
+.msg.minha .msg-citacao b{color:inherit}
+a.msg-citacao:hover{background:rgba(0,0,0,.1)}
+.msg.minha a.msg-citacao:hover{background:rgba(255,255,255,.24)}
+.msg-citacao.apagada{font-style:italic; opacity:.75}
+.msg.destacada .msg-balao{animation:msg-destacada 1.6s ease}
+@keyframes msg-destacada{0%,35%{box-shadow:0 0 0 3px var(--accent)} 100%{box-shadow:0 1px 1px rgba(20,27,45,.08)}}
+.msg.segurada .msg-balao{transform:scale(.97); transition:transform .2s}
+.chat-respondendo{order:-1; flex:1 0 100%; display:flex; align-items:center; gap:8px; min-width:0; padding:6px 6px 6px 10px; border-radius:10px; border-inline-start:3px solid var(--accent); background:var(--surface-2)}
+.chat-escrever:has(.chat-respondendo:not([hidden])){flex-wrap:wrap}
+.chat-respondendo-texto{display:flex; flex-direction:column; flex:1; min-width:0; font-size:12.5px; line-height:1.35}
+.chat-respondendo-texto b{font-weight:600; color:var(--accent-ink)}
+.chat-respondendo-texto span{overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:var(--ink-2)}
+.chat-respondendo-fechar{flex:none; width:28px; height:28px; padding:0; border:0; border-radius:50%; background:transparent; color:var(--ink-2); font-size:20px; line-height:1; cursor:pointer}
+.chat-respondendo-fechar:hover{background:var(--surface-3)}
+@media(hover:none){
+  .msg-acoes,.chat-js .msg-mais{display:none!important}
+  .msg-balao{-webkit-touch-callout:none; -webkit-user-select:none; user-select:none}
+}
+@media(prefers-reduced-motion:reduce){.msg.destacada .msg-balao,.msg.segurada .msg-balao{animation:none; transition:none}}

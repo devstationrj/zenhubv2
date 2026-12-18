@@ -11,13 +11,15 @@
     <div class="msg-dia"><span>{% if dia == hoje %}Hoje{% else %}{{ m.criado_em | data("l, d/m") }}{% endif %}</span></div>
   {% endif %}
   {% set mesma = anterior and (anterior.criado_em | data("Y-m-d")) == dia and anterior.autor == m.autor and anterior.minha == m.minha %}
-  <div class="msg {% if m.minha %}minha{% endif %} {% if mesma %}seguida{% endif %} tipo-{{ m.tipo }}{% if m.emojis %} so-emoji emojis-{{ m.emojis }}{% endif %}" data-mensagem="{{ m.id }}" data-zen-msg-type="{{ m.tipo }}" data-zen-msg-author="{{ m.autor }}" data-zen-msg-name="{{ m.nome_arquivo or '' }}" data-menu-contexto="mensagem" data-menu-reagir="{{ url('reagir_mensagem', m.id) }}">
+  <div id="msg-{{ m.id }}" class="msg {% if m.minha %}minha{% endif %} {% if mesma %}seguida{% endif %} tipo-{{ m.tipo }}{% if m.emojis %} so-emoji emojis-{{ m.emojis }}{% endif %}" data-mensagem="{{ m.id }}" data-zen-msg-type="{{ m.tipo }}" data-zen-msg-author="{{ m.autor }}" data-zen-msg-name="{{ m.nome_arquivo or '' }}" data-menu-contexto="mensagem" data-menu-reagir="{{ url('reagir_mensagem', m.id) }}">
     {% if not mesma %}
       {% if m.foto %}<img class="avatar avatar-foto" src="/media/{{ m.foto }}" alt="" width="28" height="28">{% else %}<span class="avatar">{{ m.iniciais }}</span>{% endif %}
     {% endif %}
     <div class="msg-corpo">
       <div class="msg-balao">
         {% if not mesma %}<span class="msg-quem">{{ m.autor }}</span>{% endif %}
+        {% if m.citacao %}{% if m.citacao.apagada %}<div class="msg-citacao apagada">Mensagem apagada</div>{% else %}<a class="msg-citacao{% if m.citacao.minha %} minha{% endif %}" href="#msg-{{ m.citacao.id }}" data-ir-para="{{ m.citacao.id }}"><b>{{ m.citacao.autor }}</b><span>{{ m.citacao.resumo }}</span></a>{% endif %}{% endif %}
+        <button class="msg-mais" type="button" data-msg-menu aria-label="Mais opções da mensagem" title="Mais opções"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         {% if m.tipo == "figurinha" %}
           <div class="msg-figurinha" aria-label="figurinha">{{ m.texto }}</div>
         {% elif m.tipo == "imagem" %}
@@ -68,10 +70,11 @@
         </div>
       {% endif %}
       <div class="msg-acoes" aria-label="Ações da mensagem">
-        {% if atual and ve_aba("demandas") %}<a class="msg-acao" title="Criar demanda a partir desta mensagem" aria-label="Criar demanda a partir desta mensagem" href="{{ url('criar_cartao') }}?origem=chat&amp;conversa={{ atual.id }}&amp;mensagem={{ m.id }}">＋ Demanda</a>{% endif %}
+        <button class="msg-acao" type="button" data-responder="{{ m.id }}" title="Responder" aria-label="Responder">↩</button>
+        {% if atual and ve_aba("demandas") %}<a class="msg-acao msg-acao-extra" data-criar-demanda title="Criar demanda a partir desta mensagem" aria-label="Criar demanda a partir desta mensagem" href="{{ url('criar_cartao') }}?origem=chat&amp;conversa={{ atual.id }}&amp;mensagem={{ m.id }}">＋ Demanda</a>{% endif %}
         <button class="msg-acao" type="button" data-reagir-rapido="{{ m.id }}" title="Reagir" aria-label="Reagir">😊</button>
         {% if m.pode_apagar %}
-          <form method="post" action="{{ url('apagar_mensagem', m.id) }}" data-apagar-mensagem><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="msg-acao" type="submit" title="Apagar" aria-label="Apagar mensagem">🗑</button></form>
+          <form class="msg-acao-extra" method="post" action="{{ url('apagar_mensagem', m.id) }}" data-apagar-mensagem><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="msg-acao" type="submit" title="Apagar" aria-label="Apagar mensagem">🗑</button></form>
         {% endif %}
       </div>
     </div>

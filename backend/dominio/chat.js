@@ -315,6 +315,15 @@ function htmlDaMensagem(texto, contas) {
 }
 
 /** As mensagens de uma conversa (as ultimas `limite`), com quem mandou, os anexos, as referencias e as reacoes. */
+/** O trecho da mensagem citada, numa linha (Responder). */
+function resumoDaCitacao(m) {
+  const texto = String(m.texto ?? "").replace(/\s+/g, " ").trim();
+  const curto = texto.length > 90 ? `${texto.slice(0, 89)}…` : texto;
+  const rotulo = { imagem: "📷 Foto", video: "🎬 Vídeo", arquivo: `📎 ${m.nome_arquivo || "Arquivo"}`, cartao: "📌 Cartão", trabalho: "📌 Trabalho", quadro: "▦ Quadro", lista: "▤ Lista" }[m.tipo];
+  if (rotulo) return curto ? `${rotulo} · ${curto}` : rotulo;
+  return curto || "Mensagem";
+}
+
 export async function mensagens(banco, conversaId, usuario, { limite = 200 } = {}) {
   if (!(await acessoAConversa(banco, usuario, conversaId))) return [];
   // Quem apagou a conversa ve so o que veio depois.
@@ -378,6 +387,19 @@ export async function mensagens(banco, conversaId, usuario, { limite = 200 } = {
     if (acesso) listasVisiveis.set(lista.id, { ...lista, quadro: acesso.lista_restrita ? "" : lista.quadro });
   }
 
+  // As mensagens citadas (Responder). A que foi apagada aparece como "Mensagem apagada".
+  const citadasIds = [...new Set(linhas.map((m) => m.responde_a).filter(Boolean))];
+  const citadas = new Map();
+  if (citadasIds.length) {
+    const rows = await banco.consultar(
+      `SELECT m.id, m.tipo, m.texto, m.nome_arquivo, m.usuario_id, u.username, u.first_name, u.last_name, r.nome AS pessoa
+         FROM core_mensagem m LEFT JOIN auth_user u ON u.id = m.usuario_id LEFT JOIN core_responsavel r ON r.usuario_id = m.usuario_id
+        WHERE m.conversa_id = ? AND m.id IN (${citadasIds.map(() => "?").join(",")})`,
+      [conversaId, ...citadasIds],
+    );
+    for (const c of rows) citadas.set(c.id, { id: c.id, autor: c.usuario_id === usuario.id ? "Você" : nomeDaConta(c) || "alguém", minha: c.usuario_id === usuario.id, resumo: resumoDaCitacao(c) });
+  }
+
   return linhas.map((m) => {
     const nome = nomeDaConta(m) || "alguém";
     const tipo = TIPOS_DE_MENSAGEM.includes(m.tipo) ? m.tipo : "texto";
@@ -403,6 +425,8 @@ export async function mensagens(banco, conversaId, usuario, { limite = 200 } = {
       minha: m.usuario_id === usuario.id,
       pode_apagar: m.usuario_id === usuario.id,
       reacoes: reacoes.filter((r) => r.mensagem_id === m.id).map((r) => ({ emoji: r.emoji, n: Number(r.n), minha: Number(r.minha) > 0 })),
+      responde_a: m.responde_a ?? null,
+      citacao: m.responde_a ? citadas.get(m.responde_a) ?? { apagada: true } : null,
     };
   });
 }
@@ -557,9 +581,17 @@ export function criarGravacoesDoChat({ banco, hub }) {
         if (!trabalho) return null;
       }
 
+      // Responder (como no WhatsApp): só a uma mensagem desta mesma conversa.
+      let respondeA = null;
+      if (extra.responde_a) {
+        const citada = await banco.um("SELECT id FROM core_mensagem WHERE id = ? AND conversa_id = ?", [extra.responde_a, conversa.id]);
+        if (!citada) return null;
+        respondeA = citada.id;
+      }
+
       const agora = agoraParaBanco();
       const dados = {
-        conversa_id: conversa.id, usuario_id: usuario.id, texto, criado_em: agora, tipo,
+        conversa_id: conversa.id, usuario_id: usuario.id, texto, criado_em: agora, tipo, responde_a: respondeA,
         arquivo: extra.arquivo ?? "", nome_arquivo: String(extra.nome_arquivo ?? "").slice(0, 160), tamanho: Number(extra.tamanho ?? 0), ref_id: extra.ref_id ?? null,
         ref_edicao: ["cartao", "quadro", "lista"].includes(tipo) && extra.ref_edicao ? 1 : 0,
       };

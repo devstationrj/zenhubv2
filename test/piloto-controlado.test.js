@@ -24,11 +24,13 @@ test("10.08: piloto de atendimento e conhecimento com isolamento intersetorial",
  const admin=n["piloto-admin"],tec=n["piloto-tecnico"],leitor=n["piloto-leitor"],sol=n["piloto-solicitante"],fora=n["piloto-financeiro"];
  const grant={usuario_id:String(ids["piloto-tecnico"]),setor:"infraestrutura"};
  const artigo={categoria:"onboarding",titulo:"Rotina sintética de conectividade",conteudo:"## Orientação\n\nProcedimento de treinamento exclusivo com marcador pilotowiki1008.",confirmar:"1"};
- assert.equal((await tec.get("/chamados/fila/")).status,403);
+ // Todo o pessoal de T.I. opera a fila da empresa toda, com ou sem concessão (18/12/2026).
+ assert.equal((await tec.get("/chamados/fila/")).status,200);
  assert.equal((await fora.post("/chamados/permissoes/",{...grant,acao:"conceder"})).status,403);
  assert.equal((await admin.post("/chamados/permissoes/",{...grant,acao:"conceder"})).status,302);
  assert.equal((await tec.get("/chamados/fila/")).status,200);
- assert.equal((await leitor.get("/chamados/fila/")).status,403);
+ assert.equal((await leitor.get("/chamados/fila/")).status,200);
+ assert.equal((await fora.get("/chamados/fila/")).status,403);
  // Super Admin pode publicar globalmente na Wiki; a fixture independente não interfere na busca do piloto.
  const adminPub=await admin.post("/conhecimento/novo/",{...artigo,setor:"ti",titulo:"Manual administrativo do piloto",conteudo:"Documento sintético de controle da publicação administrativa."});
  assert.equal(adminPub.status,303);
@@ -56,7 +58,7 @@ test("10.08: piloto de atendimento e conhecimento com isolamento intersetorial",
  assert.equal(chamado.status,302);
  const ticket=chamado.local,tid=Number(ticket.match(/\d+/)[0]),fila="/chamados/fila/"+tid+"/",atualizar=ticket+"atualizar/";
  assert.equal((await fora.get(ticket)).status,404);
- assert.equal((await leitor.get(ticket)).status,404);
+ assert.equal((await leitor.get(ticket)).status,200,"T.I. vê o chamado aberto por outro setor");
  assert.equal((await sol.post(atualizar,{acao:"assumir"})).status,403);
  assert.equal((await tec.post(atualizar,{acao:"assumir"})).status,302);
  assert.equal((await tec.post(ticket+"conhecimento/",{artigo_id:String(wid)})).status,403);
@@ -84,8 +86,9 @@ test("10.08: piloto de atendimento e conhecimento com isolamento intersetorial",
  assert.doesNotMatch((await tec.get(fila)).texto,/Rotina sintética revisada/);
  assert.ok(!(await resultados(leitor)).some(x=>x.href===wiki));
  assert.equal((await admin.post("/chamados/permissoes/",{...grant,acao:"revogar"})).status,302);
- assert.equal((await tec.get("/chamados/fila/")).status,403);
- assert.equal((await tec.get(ticket)).status,404);
+ // Revogar a concessão não tira de quem é de T.I. a fila da empresa toda.
+ assert.equal((await tec.get("/chamados/fila/")).status,200);
+ assert.equal((await tec.get(ticket)).status,200);
  assert.equal((await sol.get(ticket)).status,200);
  assert.equal(Number((await s.banco.um("SELECT COUNT(*) AS n FROM core_zen_conhecimento_leitura WHERE artigo_id=? AND usuario_id=?",[wid,ids["piloto-leitor"]])).n),2);
 });

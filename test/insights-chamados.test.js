@@ -6,7 +6,7 @@ import { temposChamados, qualidadeChamados, painelChamados, alertasChamados } fr
 test("Insights agrega chamados sem duplicar problemas e respeita o escopo de leitura",async t=>{
  const s=await subir();t.after(()=>s.encerrar());
  const ids={},b={};
- for(const [login,setor,papel] of [["fin","financeiro","colaborador"],["cad","cadastro","colaborador"],["gestor","financeiro","gestor"],["diretor",null,"diretoria"],["prestador","ti","colaborador"],["dev","ti","desenvolvimento"]]){
+ for(const [login,setor,papel] of [["fin","financeiro","colaborador"],["cad","cadastro","colaborador"],["gestor","financeiro","gestor"],["diretor",null,"diretoria"],["prestador","sucesso","colaborador"],["dev","ti","desenvolvimento"]]){
   const nome="insights-ti-"+login;
   ids[login]=await s.criarConta(nome,"Marketing",{pessoa:nome});
   await s.banco.inserir("core_corp_perfil",{usuario_id:ids[login],setor,papel},{retorno:null});
@@ -31,8 +31,9 @@ test("Insights agrega chamados sem duplicar problemas e respeita o escopo de lei
  await conferir("diretor",{total:4,ativos:1,resolvidos:1,fechados:1,cancelados:1});
  await conferir("diretor",{total:2},periodo+"&setor=cadastro");
  await conferir("prestador",{total:2,ativos:1,fechados:1,cancelados:0});
- await conferir("dev",{total:0});
- for(const [quem,total] of [["fin",2],["gestor",2],["diretor",4],["prestador",2],["dev",0]]){
+ // Quem é de T.I. vê a fila da empresa toda (18/12/2026); o prestador de fora, só a fila concedida.
+ await conferir("dev",{total:4,ativos:1,resolvidos:1,fechados:1,cancelados:1});
+ for(const [quem,total] of [["fin",2],["gestor",2],["diretor",4],["prestador",2],["dev",4]]){
   const r=await b[quem].get(periodo+"&exportar=csv");assert.equal(r.status,200);assert.ok(r.texto.includes('"Chamados";"Chamados registrados";'+total+';'));assert.doesNotMatch(r.texto,/Título privado da fixture|Descrição privada da fixture/);
  }
  assert.equal((await b.gestor.get(periodo+"&setor=cadastro&exportar=csv")).status,404);
@@ -43,10 +44,11 @@ test("Insights agrega chamados sem duplicar problemas e respeita o escopo de lei
  const xlsx=await b.diretor.get(periodo+"&exportar=xlsx");assert.equal(xlsx.status,200);assert.ok(xlsx.texto.startsWith("PK"));assert.doesNotMatch(xlsx.texto,/Título privado da fixture/);
  assert.match((await b.diretor.get(periodo)).texto,/data-insights-export="xlsx"/);
  assert.match((await b.diretor.get(periodo)).texto,/data-insights-alertas/);
- assert.doesNotMatch((await b.dev.get(periodo)).texto,/data-alerta="resposta-vencida"/);
- for(const [quem,modo] of [["fin","individual"],["gestor","setorial"],["diretor","executivo"],["prestador","prestador"],["dev","individual"]]){
+ assert.doesNotMatch((await b.cad.get(periodo)).texto,/data-alerta="resposta-vencida"/);
+ assert.match((await b.dev.get(periodo)).texto,/data-alerta="resposta-vencida"/,"T.I. vê os alertas da fila da empresa toda");
+ for(const [quem,modo] of [["fin","individual"],["gestor","setorial"],["diretor","executivo"],["prestador","prestador"],["dev","gestao-ti"]]){
   const r=await b[quem].get(periodo);assert.match(r.texto,new RegExp('data-insights-perfil="'+modo+'"'));assert.match(r.texto,/Volume mensal/);
-  if(quem==="diretor")assert.match(r.texto,/Setores solicitantes/);else assert.doesNotMatch(r.texto,/Setores solicitantes/);
+  if(quem==="diretor"||quem==="dev")assert.match(r.texto,/Setores solicitantes/);else assert.doesNotMatch(r.texto,/Setores solicitantes/);
  }
  const tv=periodo+"&modo=tv";
  for(const quem of ["diretor","gestor","prestador"]){

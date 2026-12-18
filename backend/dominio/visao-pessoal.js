@@ -33,10 +33,37 @@ export async function registrarUso(banco, usuarioId, secao, agora = new Date()) 
 }
 
 export async function preferenciasDaVisao(banco, usuarioId) {
+  const pref = await banco.um("SELECT prioridade, ordem_inicio FROM core_preferenciavisao WHERE usuario_id = ?", [usuarioId]);
   return {
-    prioridade: (await banco.um("SELECT prioridade FROM core_preferenciavisao WHERE usuario_id = ?", [usuarioId]))?.prioridade ?? "auto",
+    prioridade: pref?.prioridade ?? "auto",
+    ordemInicio: lerOrdemInicio(pref?.ordem_inicio),
     uso: await banco.consultar("SELECT secao, acessos, ultimo_em FROM core_usosecao WHERE usuario_id = ?", [usuarioId]),
   };
+}
+
+/* A ordem dos cards do Início (18/12/2026): chaves curtas separadas por vírgula. Card que a
+   conta não arrumou (novo, ou que ela passou a ver depois) entra depois dos arrumados, na
+   ordem de sempre; chave que não existe mais é ignorada. Vazio = ordem automática. */
+const CHAVE_CARD = /^[a-z0-9-]{1,40}$/;
+function lerOrdemInicio(texto) {
+  if (typeof texto !== "string" || !texto) return [];
+  const chaves = texto.split(",").filter((c) => CHAVE_CARD.test(c));
+  return [...new Set(chaves)].slice(0, 30);
+}
+export function ordenarCardsDoInicio(cards, ordem) {
+  if (!ordem?.length) return cards;
+  const pos = new Map(ordem.map((c, i) => [c, i]));
+  return cards.map((c, i) => ({ c, i })).sort((a, b) => (pos.get(a.c.chave) ?? ordem.length + a.i) - (pos.get(b.c.chave) ?? ordem.length + b.i)).map((x) => x.c);
+}
+export async function salvarOrdemInicio(banco, usuarioId, texto) {
+  const bruto = typeof texto === "string" ? texto : "";
+  const ordem = bruto ? lerOrdemInicio(bruto) : [];
+  if (bruto && (!ordem.length || ordem.length !== bruto.split(",").length)) return false;
+  await banco.executar(
+    `INSERT INTO core_preferenciavisao (usuario_id, ordem_inicio) VALUES (?, ?)
+     ON CONFLICT (usuario_id) DO UPDATE SET ordem_inicio = excluded.ordem_inicio`, [usuarioId, ordem.join(",")],
+  );
+  return true;
 }
 
 export async function salvarPrioridade(banco, usuarioId, prioridade) {

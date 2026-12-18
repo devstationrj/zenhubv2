@@ -4,7 +4,7 @@ import {agoraParaBanco} from "./tempo.js";
 import {carregarUsuario} from "./contas.js";
 import {abasDaConta,abasLiberadas,veAba} from "./configuracao.js";
 
-const gestoresSql="SELECT u.id FROM auth_user u WHERE u.is_active=1 AND u.senha_provisoria=0 AND (u.is_superuser=1 OR EXISTS (SELECT 1 FROM core_ti_acesso a WHERE a.usuario_id=u.id AND a.setor='gestao_ti')) AND NOT EXISTS (SELECT 1 FROM core_insights_tv t WHERE t.usuario_id=u.id)";
+const gestoresSql="SELECT u.id FROM auth_user u WHERE u.is_active=1 AND u.senha_provisoria=0 AND (u.is_superuser=1 OR EXISTS (SELECT 1 FROM core_ti_acesso a WHERE a.usuario_id=u.id AND a.setor='gestao_ti') OR EXISTS (SELECT 1 FROM core_corp_perfil p WHERE p.usuario_id=u.id AND p.setor='ti')) AND NOT EXISTS (SELECT 1 FROM core_insights_tv t WHERE t.usuario_id=u.id)";
 const ativa="tipo<>'problema' AND status IN ('triagem','em_atendimento','aguardando_usuario')";
 export async function processarEscalonamentoTI({banco,hub,agora=Date.now()}){
  const gestores=await banco.consultar(gestoresSql+" ORDER BY u.id"),globais=await abasLiberadas(banco),destinos=[];

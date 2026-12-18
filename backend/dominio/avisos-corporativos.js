@@ -21,7 +21,7 @@ export async function criarAvisosCorporativos(tx,{eventoId,demandaId,autor,gatil
  if(!gatilho)return [];
  const d=await tx.um(sql,[demandaId]);if(!d)return [];
  const motivos=gatilho==="entrada"?(d.aprovacao_estado==="pendente"?["aprovar"]:["receber"]):gatilho==="decisao"?["decisao",...(d.aprovacao_estado==="pendente"?["aprovar"]:d.aprovacao_estado==="aprovada"?["receber"]:[])]:[gatilho];
- const contas=await tx.consultar(contaSql+" AND (p.setor IN (?,?) OR p.papel IN ('diretoria','desenvolvimento'))",[d.origem,d.destino]);
+ const contas=await tx.consultar(contaSql+" AND (p.setor IN (?,?) OR p.setor='ti' OR p.papel IN ('diretoria','desenvolvimento'))",[d.origem,d.destino]);
  const ids=new Set();
  for(const p of contas){
   const uid=Number(p.id);if(mesmo(uid,autor))continue;

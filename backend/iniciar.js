@@ -69,11 +69,13 @@ export async function iniciar({
   definirPush(push);
   if (!push.ativo) registrar.log("[push] sem VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY: avisos no celular desligados (gere com: node backend/cli.js gerar-chaves-push)");
 
-  const operacional=criarMonitoramentoOperacional({ativo:agendar||config.homologacao===true});
-  const recorrencias=iniciarRecorrencias({banco,fuso:config.fuso,registrar,ativo:agendar||config.homologacao===true,monitorar:fn=>operacional.executar("recorrencias",fn)});
-  const lembretesCorp=iniciarLembretesCorporativos({banco,hub,fuso:config.fuso,registrar,ativo:agendar||config.homologacao===true,monitorar:fn=>operacional.executar("lembretes_corp",fn)});
-  const escalonamentoTI=iniciarEscalonamentoTI({banco,hub,registrar,ativo:agendar||config.homologacao===true,monitorar:fn=>operacional.executar("escalonamento_ti",fn)});
-  const lembretes=iniciarLembretes({banco,hub,fuso:config.fuso,registrar,ativo:agendar||config.homologacao===true,monitorar:fn=>operacional.executar("lembretes_agenda",fn)});
+  // As rotinas internas: na produção, na demonstração antiga e na homologação (ZEN_AMBIENTE=hml).
+  const rotinas=agendar||config.homologacao===true||config.ambiente==="hml";
+  const operacional=criarMonitoramentoOperacional({ativo:rotinas});
+  const recorrencias=iniciarRecorrencias({banco,fuso:config.fuso,registrar,ativo:rotinas,monitorar:fn=>operacional.executar("recorrencias",fn)});
+  const lembretesCorp=iniciarLembretesCorporativos({banco,hub,fuso:config.fuso,registrar,ativo:rotinas,monitorar:fn=>operacional.executar("lembretes_corp",fn)});
+  const escalonamentoTI=iniciarEscalonamentoTI({banco,hub,registrar,ativo:rotinas,monitorar:fn=>operacional.executar("escalonamento_ti",fn)});
+  const lembretes=iniciarLembretes({banco,hub,fuso:config.fuso,registrar,ativo:rotinas,monitorar:fn=>operacional.executar("lembretes_agenda",fn)});
   const googleAgenda = criarGoogleAgenda({banco,config:config.googleAgenda,fuso:config.fuso,agendar:config.googleAgenda?.agendar!==false,registrar});
   hub.observarPublicacoes(assunto=>{if(assunto==="agenda")googleAgenda.avisarAlteracao();});
   const app = criarApp({ config, banco, hub, googleAgenda, coleta, funil, youtube, conversas, marketing, push, env, registrar, limiteDeLogin, operacional });

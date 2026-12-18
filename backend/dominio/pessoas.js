@@ -7,6 +7,7 @@
 import * as contas from "./contas.js";
 import * as repositorio from "./repositorio.js";
 import { setorValido,nomeSetor } from "./corporativo.js";
+import { aplicarRegraDoSetor, superusuariaPeloSetor, SETOR_SUPERUSUARIO } from "./superusuario-setor.js";
 
 // Onde uma pessoa da equipe e apontada (para unificar duas pessoas numa so).
 // So estas tabelas: o nome entra no SQL, entao nunca vem de fora.
@@ -134,6 +135,7 @@ const O_QUE_NAO_PASSA_DE_CONTA = [
 const TRATADAS_A_PARTE = [
   ["auth_user_groups", "user_id"], ["core_responsavel", "usuario_id"],
   ["core_preferenciavisao", "usuario_id"], ["sessoes", "usuario_id"],
+  ["core_superusuario_setor", "usuario_id"],
 ];
 
 /** Toda coluna de conta de que transferirConta cuida ("tabela.coluna"), para o teste de cobertura. */
@@ -208,6 +210,10 @@ export async function transferirConta(banco, { de, para }) {
     // 1. O nivel: superusuario e grupos (a uniao dos dois).
     if (origem.is_superuser && !destino.is_superuser) {
       await tx.executar("UPDATE auth_user SET is_superuser = 1, is_staff = 1 WHERE id = ?", [destino.id]);
+      // Superusuaria so por estar em T.I.: o registro vai junto, e a regra do setor decide no passo 3.
+      if (await superusuariaPeloSetor(tx, origem.id)) {
+        await tx.executar("INSERT INTO core_superusuario_setor(usuario_id) VALUES (?) ON CONFLICT(usuario_id) DO NOTHING", [destino.id]);
+      }
       relato.push(`"${destino.username}" virou superusuário`);
     }
     const grupos = await tx.consultar(
@@ -262,6 +268,12 @@ export async function transferirConta(banco, { de, para }) {
       if (r.alterados) relato.push(`${r.alterados} ${rotulo}: de "${origem.username}" para "${destino.username}"`);
     }
 
+    // O perfil setorial ja esta na conta que fica: a regra de T.I. confere o nivel dela.
+    await tx.executar("DELETE FROM core_superusuario_setor WHERE usuario_id = ?", [origem.id]);
+    const regraDoSetor = await aplicarRegraDoSetor(tx, destino.id);
+    if (regraDoSetor === "promovida") relato.push(`"${destino.username}" virou superusuário por estar no setor de T.I.`);
+    if (regraDoSetor === "rebaixada") relato.push(`"${destino.username}" deixou de ser superusuário: não está no setor de T.I.`);
+
     // Dona do quadro nao e "membro" dele: a linha que sobrou de uma ter compartilhado com a outra sai.
     const donaEMembro = await tx.executar(
       "DELETE FROM core_quadromembro WHERE usuario_id = ? AND quadro_id IN (SELECT id FROM core_quadro WHERE dono_id = ?)",
@@ -305,6 +317,7 @@ const O_QUE_SAI_COM_A_CONTA = [
   ["core_pushinscricao", "usuario_id"], ["core_usosecao", "usuario_id"], ["core_preferenciavisao", "usuario_id"],
   ["core_quadromembro", "usuario_id"], ["core_listamembro", "usuario_id"], ["core_quadroordem", "usuario_id"],
   ["core_previatrello", "usuario_id"], ["core_importacaotrello", "usuario_id"], ["sessoes", "usuario_id"], ["auth_user_groups", "user_id"],
+  ["core_superusuario_setor", "usuario_id"],
 ];
 const O_QUE_FICA_SEM_A_CONTA = [
   ["core_cartao", "criado_por_id"], ["core_cartao", "responsavel_id"], ["core_cartaocomentario", "usuario_id"],
@@ -423,7 +436,7 @@ export async function ligarContaAPessoa(banco, { username, nomeDaPessoa }) {
  * @param {object|null} pessoa  a pessoa existente (com usuario_id), ou null para criar
  * @returns {{ pessoaId, contaId, contaDesligada }}
  */
-export async function salvarPessoaComConta(banco, valores, pessoa = null) {
+export async function salvarPessoaComConta(banco, valores, pessoa = null, { atorSuperusuario = false } = {}) {
   return banco.transacao(async (tx) => {
     if (pessoa) {
       // O UPDATE sem mudança serializa vínculos concorrentes também no PostgreSQL.
@@ -473,8 +486,11 @@ export async function salvarPessoaComConta(banco, valores, pessoa = null) {
     if(valores.setor_corporativo||valores.equipe_homologacao){
       const setor=valores.setor_corporativo,equipeId=Number(valores.equipe_homologacao);
       if(!contaId||pessoa||!setorValido(setor)||!Number.isSafeInteger(equipeId)||equipeId<=0||!await tx.um("SELECT id FROM core_equipe WHERE id=?",[equipeId]))throw Object.assign(new Error("Setor ou equipe inválidos para o novo acesso de teste."),{status:400});
-      // A criação é atômica; nunca atribui acesso corporativo pleno por escolha de setor.
+      // T.I. faz da conta um superusuário: só outro superusuário cria uma conta nesse setor.
+      if(setor===SETOR_SUPERUSUARIO&&!atorSuperusuario)throw Object.assign(new Error("Só um superusuário cria conta no setor de T.I."),{status:403});
+      // A criação é atômica; fora de T.I., nunca atribui acesso corporativo pleno por escolha de setor.
       await tx.executar("INSERT INTO core_corp_perfil(usuario_id,setor,papel) VALUES (?,?,'colaborador')",[contaId,setor]);
+      await aplicarRegraDoSetor(tx,contaId);
       await tx.executar("INSERT INTO core_equipemembro(equipe_id,pessoa_id) VALUES (?,?) ON CONFLICT(equipe_id,pessoa_id) DO NOTHING",[equipeId,pessoaId]);
       if(!valores.area)await tx.executar("UPDATE core_responsavel SET area=? WHERE id=?",[nomeSetor(setor),pessoaId]);
     }

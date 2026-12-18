@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Entrar — Zen Plus</title>
+  <title>{% if ambiente_hml %}[HML] {% endif %}Entrar — Zen Plus</title>
   {# O tema (Dia, Noite ou Auto) entra antes do CSS, como no painel, para a página não piscar. #}
   <script src="{{ estatico('js/tema.js') }}"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -20,6 +20,7 @@
   O céu de estrelas fica no fundo nos dois temas (data-ceu="forte").
 #}
 <body class="pagina-acesso" data-ceu="forte">
+{% include "parciais/_faixa_hml.html" %}
 <canvas id="ceu" aria-hidden="true"></canvas>
 {# Pesquisa anônima (10/11/2026): fora da folha, no canto de cima, por cima do céu. #}
 {% if pesquisa_aberta %}<a class="login-pesquisa" href="{{ url('pesquisa') }}" aria-label="Pesquisa anônima">
